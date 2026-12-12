@@ -1,0 +1,1427 @@
+import React, { useState, useMemo } from 'react';
+import {
+  INITIAL_SCENES,
+  PRICING_COMPARISON_CATEGORIES,
+  PRICING_FAQ_ITEMS,
+  ROADMAP_ITEMS,
+  TESTIMONIALS,
+  UI_TRANSLATIONS,
+  SECTOR_BLUEPRINTS,
+  VelumTemplateId,
+  createTemplateSceneElements,
+  RoadmapItem,
+} from '../data/seedWorkspace';
+import { ExcalidrawElement, UILanguageCode } from '../types/excalidraw';
+import { ActiveAppView } from './MarketingChrome';
+import { HeroInteractiveCanvas } from './HeroInteractiveCanvas';
+import { SceneThumbnailSVG } from './SceneThumbnailSVG';
+import { VelumSelect } from './VelumSelect';
+import {
+  VelumBrandMark,
+  VelumPencilLoader,
+  IconCheck,
+  IconCheckCircle,
+  IconClose,
+  IconPlus,
+  IconMinus,
+  IconSpark,
+  IconFlowGraph,
+  IconCode,
+  IconLayers,
+  IconUsers,
+  IconShare,
+  IconPlay,
+  IconSearch,
+  IconUpvote,
+  IconArrowRight,
+  IconLibrary,
+} from './icons/VelumIcons';
+import { MultiLanguageCompilerFlowSVG } from './illustrations/VelumIllustrations';
+import {
+  VelumButton,
+  VelumKbd,
+  VelumDraftingPlate,
+  VelumNibSwatch,
+  VelumPaperSwitcher,
+  VelumPaperSurface,
+  getVelumPaperClass,
+} from './ui/VelumPrimitives';
+import { OverviewTypographySpecimen } from './OverviewTypographySpecimen';
+import {
+  CursiveInkCallout,
+  StudioStylePreferences,
+  loadStudioStylePreferences,
+  applyStudioStylePreferencesToDOM,
+  STUDIO_PALETTE_OPTIONS,
+} from './StudioStyleDrawer';
+import {
+  VelumSketchArtwork,
+  VelumHeroSketchBackdrop,
+} from './VelumSketchArtwork';
+
+const STUDIO_TEAMS = [
+  'Helios Cloud',
+  'Northstar',
+  'Kinetix',
+  'Strata Data',
+  'Veridian',
+  'Aether Labs',
+  'Lattice',
+  'Monolith',
+];
+
+interface HomeViewProps {
+  onNavigate: (view: ActiveAppView) => void;
+  onOpenEditorWithMode: (
+    mode?: 'default' | 'ai-diagram' | 'wireframe-code' | 'mermaid' | 'present'
+  ) => void;
+  onLaunchSectorTemplate?: (template: VelumTemplateId, title: string) => void;
+  onHeroSketchChange?: (elements: ExcalidrawElement[], isModified: boolean) => void;
+  lang: UILanguageCode;
+  onChangeLang: (lang: UILanguageCode) => void;
+  theme: 'light' | 'dark';
+}
+
+export function HomeMarketingView({
+  onNavigate,
+  onOpenEditorWithMode,
+  onLaunchSectorTemplate,
+  onHeroSketchChange,
+  lang,
+  theme,
+}: HomeViewProps) {
+  const t = UI_TRANSLATIONS[lang];
+  const [selectedUsecase, setSelectedUsecase] = useState<'uml' | 'wireframe' | 'presentation'>('uml');
+  const [activeSectorId, setActiveSectorId] = useState<VelumTemplateId>('architecture');
+  const [chapterPaper, setChapterPaper] = useState<VelumPaperSurface>('vellum');
+  const [pencilDurationSec, setPencilDurationSec] = useState<number>(3);
+  const [pencilPaused, setPencilPaused] = useState<boolean>(false);
+  const [stylePrefs, setStylePrefs] = useState<StudioStylePreferences>(() =>
+    loadStudioStylePreferences()
+  );
+
+  React.useEffect(() => {
+    const onStyleChange = (e: Event) => {
+      const custom = e as CustomEvent<StudioStylePreferences>;
+      if (custom.detail) {
+        setStylePrefs(custom.detail);
+      }
+    };
+    window.addEventListener('velum-style-change', onStyleChange);
+    return () => window.removeEventListener('velum-style-change', onStyleChange);
+  }, []);
+
+  const updateStylePref = <K extends keyof StudioStylePreferences>(
+    key: K,
+    val: StudioStylePreferences[K]
+  ) => {
+    const next = { ...stylePrefs, [key]: val };
+    setStylePrefs(next);
+    applyStudioStylePreferencesToDOM(next);
+  };
+
+  const handleCardSpotlight = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+  };
+
+  const activeSector =
+    SECTOR_BLUEPRINTS.find((s) => s.id === activeSectorId) || SECTOR_BLUEPRINTS[0];
+  const activeSectorElements = useMemo(
+    () => createTemplateSceneElements(activeSector.id),
+    [activeSector.id]
+  );
+
+  const archScene = INITIAL_SCENES[0];
+  const wireframeScene = INITIAL_SCENES[1] || INITIAL_SCENES[0];
+  const sprintScene = INITIAL_SCENES[2] || INITIAL_SCENES[0];
+
+  const activeUsecaseScene =
+    selectedUsecase === 'uml'
+      ? archScene
+      : selectedUsecase === 'wireframe'
+      ? wireframeScene
+      : sprintScene;
+
+  const previewBg = theme === 'dark' ? '#10141e' : '#fafbfe';
+
+  return (
+    <div className="bg-[var(--velum-bg)] text-[var(--velum-ink)] transition-colors">
+      {/* HERO: Calm Architectural Drafting Stage + Dominant Interactive Canvas */}
+      <section className="relative overflow-hidden velum-vellum-field pt-6 sm:pt-8 pb-9 sm:pb-11 px-4 sm:px-6 border-b border-[var(--velum-border)]">
+        <VelumHeroSketchBackdrop />
+
+        <div className="relative z-10 max-w-7xl mx-auto">
+          <div className="max-w-3xl mx-auto text-center">
+            <h1
+              className="font-display velum-hero-title font-bold text-[var(--velum-ink)]"
+              style={{ textWrap: 'balance' }}
+            >
+              <span className="inline-block velum-stagger-1">{t.heroHeadlinePre}</span>{' '}
+              <span className="relative inline-block velum-stagger-2">
+                <span className="font-editorial-italic text-[var(--velum-accent)]">
+                  {t.heroHeadlineHighlight}
+                </span>
+                <svg
+                  viewBox="0 0 260 18"
+                  fill="none"
+                  aria-hidden="true"
+                  className="absolute -bottom-2 left-0 w-full h-3.5 pointer-events-none"
+                >
+                  <path
+                    d="M4 11C58 4 148 3 256 12"
+                    stroke="var(--velum-accent)"
+                    strokeOpacity="0.22"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M4 11C58 4 148 3 256 12"
+                    stroke="var(--velum-accent)"
+                    strokeWidth="2.8"
+                    strokeLinecap="round"
+                    className="velum-ink-swoosh-path"
+                  />
+                </svg>
+              </span>{' '}
+              <span className="inline-block velum-stagger-3">{t.heroHeadlinePost}</span>
+            </h1>
+
+            <p className="mt-3.5 sm:mt-4 text-[15px] sm:text-[17px] text-[var(--velum-ink-secondary)] max-w-[54ch] mx-auto leading-relaxed velum-stagger-2">
+              {t.heroSubtitle}
+            </p>
+
+            <div className="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-3 velum-stagger-3">
+              <VelumButton variant="primary" size="lg" onClick={() => onOpenEditorWithMode('default')}>
+                {t.startDrawing}
+                <IconArrowRight size={15} />
+              </VelumButton>
+              <VelumButton variant="secondary" size="lg" onClick={() => onNavigate('workspace')}>
+                {t.exploreWorkspace}
+              </VelumButton>
+            </div>
+
+            {/* Circular Pigment Palette Strip & Atelier Jump Link */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-[var(--velum-ink-muted)] velum-stagger-3">
+              <span className="font-mono-tabular text-[11px] uppercase tracking-wider font-semibold text-[var(--velum-ink-secondary)]">
+                Studio Ink
+              </span>
+              <div className="inline-flex items-center gap-2" role="group" aria-label="Studio color palette">
+                {STUDIO_PALETTE_OPTIONS.map((pal) => (
+                  <VelumNibSwatch
+                    key={pal.id}
+                    color={pal.swatch}
+                    label={`${pal.label} palette`}
+                    active={stylePrefs.palette === pal.id}
+                    size="sm"
+                    onClick={() => updateStylePref('palette', pal.id)}
+                  />
+                ))}
+              </div>
+              <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-secondary)]">
+                {STUDIO_PALETTE_OPTIONS.find((p) => p.id === stylePrefs.palette)?.label}
+              </span>
+              <span className="text-[var(--velum-border-strong)]" aria-hidden="true">·</span>
+              <a
+                href="#typography-atelier"
+                className="font-medium text-[var(--velum-accent)] hover:underline underline-offset-4"
+              >
+                Typography &amp; Fonts ↓
+              </a>
+            </div>
+          </div>
+
+          {/* Immediate Dominant Above-the-Fold Interactive Canvas Anchor */}
+          <div className="max-w-6xl mx-auto mt-4">
+            <div className="flex items-center justify-between px-1 mb-1.5">
+              <CursiveInkCallout
+                text="Drag any node, double-click to edit text, or glide for a live ink trail"
+                direction="down-right"
+              />
+              <span className="text-xs font-mono-tabular text-[var(--velum-ink-muted)] hidden md:inline">
+                Interactive Vellum Stage · Light &amp; Obsidian Adaptive
+              </span>
+            </div>
+
+            <HeroInteractiveCanvas
+              theme={theme}
+              onSketchChange={onHeroSketchChange}
+              onOpenFullEditor={(mode) => onOpenEditorWithMode(mode)}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* QUIET PARTNER STRIP */}
+      <section className="py-9 px-4 sm:px-6 bg-[var(--velum-surface)] border-b border-[var(--velum-border)]">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+          <p className="text-xs font-semibold tracking-[0.04em] text-[var(--velum-ink-muted)] whitespace-nowrap shrink-0">
+            Trusted by product &amp; systems teams
+          </p>
+          <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-8 gap-y-3 text-[var(--velum-ink-muted)] font-display font-semibold text-[15px] tracking-tight select-none">
+            {STUDIO_TEAMS.map((team) => (
+              <span key={team} className="opacity-80 hover:opacity-100 hover:text-[var(--velum-ink)] transition-colors">
+                {team}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ASYMMETRIC SCULPTURAL EXHIBITION SPREAD: 3 Contrasting Shapes */}
+      <section className="py-14 sm:py-20 px-4 sm:px-6 bg-[var(--velum-bg)] border-b border-[var(--velum-border)]">
+        <div className="max-w-7xl mx-auto space-y-8">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--velum-accent)]">
+                Crafted directly in Velum
+              </div>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[var(--velum-ink)]">
+                Every stroke, arrow, and spec stays native to the canvas
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenEditorWithMode('default')}
+              className="text-xs font-semibold text-[var(--velum-accent)] hover:underline inline-flex items-center gap-1 cursor-pointer self-start sm:self-auto"
+            >
+              Open infinite studio <IconArrowRight size={13} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-stretch">
+            {/* Primary Left Asymmetric Sweep Frame (7 cols) */}
+            <VelumDraftingPlate
+              variant="asymmetric"
+              interactive
+              className="lg:col-span-7 overflow-hidden flex flex-col justify-between"
+            >
+              <div className="aspect-[16/10] w-full flex-1 bg-[var(--velum-canvas-bg)]">
+                <VelumSketchArtwork variant="atelier" className="w-full h-full" />
+              </div>
+              <div className="px-6 py-4 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                <div className="flex items-baseline gap-2.5">
+                  <span className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-accent)]">01</span>
+                  <span className="font-display text-base font-bold text-[var(--velum-ink)]">
+                    Connected topology &amp; smart arrows
+                  </span>
+                </div>
+                <span className="text-xs font-mono-tabular text-[var(--velum-ink-muted)]">
+                  Multi-plane ink · brass calipers
+                </span>
+              </div>
+            </VelumDraftingPlate>
+
+            {/* Secondary Stacked Contrasting Duo (5 cols): Layered Paper Stack + Dark Obsidian Card */}
+            <div className="lg:col-span-5 flex flex-col gap-6">
+              <VelumDraftingPlate
+                variant="layered"
+                interactive
+                className="flex flex-col flex-1 overflow-hidden"
+              >
+                <div className="aspect-[16/9] w-full bg-[var(--velum-canvas-bg)] rounded-t-[17px] overflow-hidden">
+                  <VelumSketchArtwork variant="spatial" className="w-full h-full" />
+                </div>
+                <div className="px-5 py-3.5 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] rounded-b-[17px] flex items-baseline justify-between gap-3">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-accent)]">02</span>
+                    <span className="font-display text-[15px] font-bold text-[var(--velum-ink)]">
+                      One-click Untangle &amp; Harmonize
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)] hidden sm:inline">
+                    Zero-Skill Polish
+                  </span>
+                </div>
+              </VelumDraftingPlate>
+
+              <VelumDraftingPlate
+                variant="obsidian"
+                interactive
+                className="flex flex-col flex-1 overflow-hidden"
+              >
+                <div className="aspect-[16/9] w-full bg-[#0e131e]">
+                  <VelumSketchArtwork variant="synthesis" className="w-full h-full" />
+                </div>
+                <div className="px-5 py-3.5 border-t border-white/10 bg-white/[0.03] flex items-baseline justify-between gap-3">
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-mono-tabular text-[11px] font-semibold text-[#84a6ff]">03</span>
+                    <span className="font-display text-[15px] font-bold text-white">
+                      Sketch wireframes to clean TSX
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono-tabular text-white/55 hidden sm:inline">
+                    AST Synthesis
+                  </span>
+                </div>
+              </VelumDraftingPlate>
+            </div>
+          </div>
+
+          {/* 04. Interactive Kinetic Drafting Pencil & Eraser Loader Specimen (Uiverse rare-pug-90) */}
+          <VelumDraftingPlate
+            variant="layered"
+            data-testid="overview-uiverse-pencil-specimen"
+            className="p-5 sm:p-6 bg-[var(--velum-surface)]"
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <div className="lg:col-span-4 p-5 rounded-[14px] border border-[var(--velum-border)] velum-paper-vellum flex flex-col items-center justify-center gap-3">
+                <VelumPencilLoader
+                  size={132}
+                  durationSec={pencilDurationSec}
+                  paused={pencilPaused}
+                  label="Kinetic Drafting Pencil and Eraser Loader"
+                />
+                <div className="flex items-center gap-2 text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                  <span>720° Orbit</span>
+                  <span aria-hidden="true">·</span>
+                  <span>3-Arc Barrel</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Skew Eraser</span>
+                </div>
+              </div>
+
+              <div className="lg:col-span-8 space-y-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex items-baseline gap-2.5">
+                    <span className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-accent)]">
+                      04
+                    </span>
+                    <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--velum-ink)]">
+                      Kinetic drafting instrument &amp; synthesis loader
+                    </h3>
+                  </div>
+                  <span className="text-xs font-mono-tabular text-[var(--velum-ink-muted)]">
+                    8 synchronized SVG keyframe channels
+                  </span>
+                </div>
+
+                <p className="text-xs sm:text-[13.5px] text-[var(--velum-ink-secondary)] leading-relaxed max-w-2xl">
+                  Every synthesis pass, cloud sync, and vector export uses a multi-layered kinetic drafting pencil that draws a live cobalt ink orbit while its ferrule and rubber eraser sweep and skew to refine the stroke.
+                </p>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[var(--velum-segment-track)]">
+                    {(
+                      [
+                        { label: 'Precision 4.8s', sec: 4.8 },
+                        { label: 'Standard 3.0s', sec: 3 },
+                        { label: 'Rapid 1.8s', sec: 1.8 },
+                      ] as const
+                    ).map((opt) => {
+                      const active = !pencilPaused && pencilDurationSec === opt.sec;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          data-testid={`pencil-speed-${opt.sec}`}
+                          onClick={() => {
+                            setPencilPaused(false);
+                            setPencilDurationSec(opt.sec);
+                          }}
+                          className={`px-2.5 py-1 rounded-[7px] text-[11.5px] font-medium transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-[var(--velum-shadow-xs)]'
+                              : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      data-testid="pencil-toggle-pause"
+                      onClick={() => setPencilPaused((p) => !p)}
+                      className={`px-2.5 py-1 rounded-[7px] text-[11.5px] font-medium transition-colors cursor-pointer ${
+                        pencilPaused
+                          ? 'bg-[var(--velum-segment-active)] text-[var(--velum-nib)] font-semibold shadow-[var(--velum-shadow-xs)]'
+                          : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                      }`}
+                    >
+                      {pencilPaused ? 'Resume Orbit' : 'Pause Orbit'}
+                    </button>
+                  </div>
+
+                  <VelumButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onOpenEditorWithMode('ai-diagram')}
+                  >
+                    <IconSpark size={14} />
+                    <span>Launch Synthesis Studio</span>
+                  </VelumButton>
+                </div>
+              </div>
+            </div>
+          </VelumDraftingPlate>
+        </div>
+      </section>
+
+      {/* INTERACTIVE TYPOGRAPHY, EDITORIAL SERIF & CURSIVE SPECIMEN WORKBENCH */}
+      <OverviewTypographySpecimen stylePrefs={stylePrefs} onUpdatePref={updateStylePref} />
+
+      {/* CHAPTERS 01–04: ARCHITECTURE, SYNTHESIS, WORKFLOWS & SECTORS */}
+      <section className="py-14 sm:py-20 px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto space-y-16 sm:space-y-24">
+          {/* CHAPTER 01 */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 items-center">
+            <div className="lg:col-span-5 space-y-5">
+              <div className="text-xs font-semibold tracking-[0.04em] text-[var(--velum-accent)]">
+                01. Spatial Drafting
+              </div>
+              <h2 className="font-display velum-section-title font-bold">
+                Tactile sketching meets architectural precision
+              </h2>
+              <p className="text-sm text-[var(--velum-ink-secondary)] leading-relaxed max-w-[54ch]">
+                Move seamlessly between organic freehand thinking and clean system diagrams. Switch canvas paper between dot matrix, blueprint grid, and isometric guides, with smart alignment snapping and soft gradient surfaces.
+              </p>
+
+              {/* Quantitative Craft Metrics directly adjacent to claim */}
+              <div className="grid grid-cols-3 gap-3 sm:gap-4 pt-3 pb-1 border-y border-[var(--velum-border)]">
+                <div>
+                  <div className="font-mono-tabular text-lg font-bold text-[var(--velum-ink)]">60fps</div>
+                  <div className="text-[11px] text-[var(--velum-ink-muted)]">Canvas Render</div>
+                </div>
+                <div>
+                  <div className="font-mono-tabular text-lg font-bold text-[var(--velum-ink)]">4 Grids</div>
+                  <div className="text-[11px] text-[var(--velum-ink-muted)]">Drafting Papers</div>
+                </div>
+                <div>
+                  <div className="font-mono-tabular text-lg font-bold text-[var(--velum-ink)]">6 Fonts</div>
+                  <div className="text-[11px] text-[var(--velum-ink-muted)]">Serif to Script</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[var(--velum-ink)]">
+                    <IconLayers size={15} className="text-[var(--velum-accent)]" />
+                    Layer Outline &amp; Auto-Tidy
+                  </div>
+                  <p className="text-xs text-[var(--velum-ink-muted)] leading-relaxed">
+                    Inspect Z-order, lock reference frames, and distribute messy brainstorms into aligned grids.
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[var(--velum-ink)]">
+                    <IconLibrary size={15} className="text-[var(--velum-accent)]" />
+                    Reusable Stencil Kits
+                  </div>
+                  <p className="text-xs text-[var(--velum-ink-muted)] leading-relaxed">
+                    Save any group of nodes into your personal component library for one-click reuse.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7">
+              <VelumDraftingPlate
+                variant="layered"
+                onPointerMove={handleCardSpotlight}
+                className="velum-spotlight-card overflow-visible"
+              >
+                <div className="relative z-10 rounded-[17px] overflow-hidden">
+                  <div className="px-4 py-2.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]/95 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-accent)] truncate">
+                        {archScene.title}
+                      </span>
+                      <span className="text-[var(--velum-border-strong)]">·</span>
+                      <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)]">
+                        {archScene.elements.length} objects
+                      </span>
+                    </div>
+                    <VelumPaperSwitcher compact value={chapterPaper} onChange={setChapterPaper} />
+                  </div>
+                  <div className={`aspect-[16/10] w-full p-4 ${getVelumPaperClass(chapterPaper)}`}>
+                    <SceneThumbnailSVG
+                      elements={archScene.elements}
+                      backgroundColor="transparent"
+                      theme={theme}
+                      className="w-full h-full"
+                    />
+                  </div>
+                </div>
+              </VelumDraftingPlate>
+            </div>
+          </div>
+
+          {/* CHAPTER 02: AI SYNTHESIS CONSOLE (High-Contrast Dark Obsidian Stage) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-7 order-2 lg:order-1">
+              <VelumDraftingPlate
+                variant="obsidian"
+                className="overflow-hidden divide-y divide-white/10"
+              >
+                {/* Live AST Flow inside Obsidian Console */}
+                <div className="p-5 sm:p-6">
+                  <div className="flex items-center justify-between text-[11px] font-mono-tabular text-white/55 mb-3">
+                    <span>Topological Wireframe AST Flow</span>
+                    <span className="font-cursive text-sm text-[#84a6ff]">Live compiler pulses</span>
+                  </div>
+                  <MultiLanguageCompilerFlowSVG className="w-full h-32" />
+                </div>
+
+                {/* Translucent Dark Interactive Synthesis Triggers */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
+                  <button
+                    type="button"
+                    onClick={() => onOpenEditorWithMode('ai-diagram')}
+                    className="text-left p-4 sm:p-5 bg-white/[0.02] hover:bg-white/[0.07] transition-colors group cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 text-[#84a6ff] mb-2">
+                      <IconSpark size={16} />
+                      <span className="font-mono-tabular text-[10.5px] uppercase tracking-[0.06em] opacity-80">Prompt</span>
+                    </div>
+                    <div className="text-sm font-semibold text-white group-hover:text-[#a8c2ff] transition-colors">
+                      Text to Diagram
+                    </div>
+                    <p className="text-xs text-white/60 mt-1.5 leading-relaxed">
+                      Describe an architecture or workflow in plain language and insert editable nodes directly.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenEditorWithMode('mermaid')}
+                    className="text-left p-4 sm:p-5 bg-white/[0.02] hover:bg-white/[0.07] transition-colors group cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 text-[#eba047] mb-2">
+                      <IconFlowGraph size={16} />
+                      <span className="font-mono-tabular text-[10.5px] uppercase tracking-[0.06em] opacity-80">Graph</span>
+                    </div>
+                    <div className="text-sm font-semibold text-white group-hover:text-[#ffd296] transition-colors">
+                      Mermaid Parser
+                    </div>
+                    <p className="text-xs text-white/60 mt-1.5 leading-relaxed">
+                      Convert Mermaid flowcharts into tactile, cleanly routed Velum nodes in milliseconds.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenEditorWithMode('wireframe-code')}
+                    className="text-left p-4 sm:p-5 bg-white/[0.02] hover:bg-white/[0.07] transition-colors group cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 text-[#35d49a] mb-2">
+                      <IconCode size={16} />
+                      <span className="font-mono-tabular text-[10.5px] uppercase tracking-[0.06em] opacity-80">Compile</span>
+                    </div>
+                    <div className="text-sm font-semibold text-white group-hover:text-[#74efc1] transition-colors">
+                      Wireframe to Code
+                    </div>
+                    <p className="text-xs text-white/60 mt-1.5 leading-relaxed">
+                      Compile low-fidelity canvas wireframes straight into React TSX, Vue 3, HTML, or Python UI.
+                    </p>
+                  </button>
+                </div>
+
+                {/* Console Footer Strip */}
+                <div className="px-5 py-3 bg-white/[0.04] flex flex-wrap items-center justify-between gap-3 text-xs text-white/60">
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex items-center gap-1.5">
+                      <kbd className="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono-tabular rounded-[4px] bg-white/10 border border-white/15 text-white/85">⌘K</kbd> Command Palette
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <kbd className="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono-tabular rounded-[4px] bg-white/10 border border-white/15 text-white/85">1–9</kbd> Instant Tools
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenEditorWithMode('ai-diagram')}
+                    className="font-semibold text-[#84a6ff] hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  >
+                    Open AI Studio <IconArrowRight size={13} />
+                  </button>
+                </div>
+              </VelumDraftingPlate>
+            </div>
+
+            <div className="lg:col-span-5 order-1 lg:order-2 space-y-5">
+              <div className="text-xs font-semibold tracking-[0.04em] text-[var(--velum-accent)]">
+                02. Intelligent Synthesis
+              </div>
+              <h2 className="font-display velum-section-title font-bold">
+                From rough idea to diagram or running code
+              </h2>
+              <p className="text-sm text-[var(--velum-ink-secondary)] leading-relaxed max-w-[54ch]">
+                Skip the blank canvas bottleneck. Generate structured system diagrams from prompts, parse Mermaid specs, or compile sketched UI frames into production-ready component code without leaving your workspace.
+              </p>
+
+              <div className="divide-y divide-[var(--velum-border)] border-y border-[var(--velum-border)] text-xs">
+                <div className="py-3 flex items-baseline justify-between gap-4">
+                  <span className="font-semibold text-[var(--velum-ink)]">Output targets</span>
+                  <span className="font-mono-tabular text-[var(--velum-ink-muted)]">React · Vue · Python · SVG</span>
+                </div>
+                <div className="py-3 flex items-baseline justify-between gap-4">
+                  <span className="font-semibold text-[var(--velum-ink)]">Routing engine</span>
+                  <span className="font-mono-tabular text-[var(--velum-ink-muted)]">Deterministic Sugiyama</span>
+                </div>
+                <div className="py-3 flex items-baseline justify-between gap-4">
+                  <span className="font-semibold text-[var(--velum-ink)]">Editability</span>
+                  <span className="font-mono-tabular text-[var(--velum-ink-muted)]">100% native canvas nodes</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* CHAPTER 03: PANORAMIC LIVE WORKFLOWS SHOWCASE (Full-Width Chamfer Viewport + Open 3-Col Feature Strip) */}
+          <div className="space-y-7">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <div className="space-y-2 max-w-xl">
+                <div className="text-xs font-semibold tracking-[0.04em] text-[var(--velum-accent)]">
+                  03. Live Workflows
+                </div>
+                <h2
+                  className="font-display velum-section-title font-bold"
+                  style={{ textWrap: 'balance' }}
+                >
+                  One studio for specs, wireframes, and live presentations
+                </h2>
+              </div>
+
+              <div className="inline-flex items-center border-b border-[var(--velum-border)] gap-6 self-start md:self-auto">
+                {(
+                  [
+                    { id: 'uml', label: 'Architecture' },
+                    { id: 'wireframe', label: 'Wireframes' },
+                    { id: 'presentation', label: 'Sprint Decks' },
+                  ] as const
+                ).map((tab) => {
+                  const active = selectedUsecase === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setSelectedUsecase(tab.id)}
+                      className={`relative pb-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? 'text-[var(--velum-ink)]'
+                          : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                      }`}
+                    >
+                      {tab.label}
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-[var(--velum-accent)]"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <VelumDraftingPlate variant="chamfer" className="overflow-hidden">
+              <div className="min-h-[260px] sm:min-h-[340px] lg:h-[380px] velum-blueprint-grid p-5 sm:p-7">
+                <SceneThumbnailSVG
+                  elements={activeUsecaseScene.elements}
+                  backgroundColor={previewBg}
+                  theme={theme}
+                  className="w-full h-full"
+                />
+              </div>
+            </VelumDraftingPlate>
+
+            {/* Unboxed 3-Column Horizontal Workflow Strip */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pt-2 items-center border-t border-[var(--velum-border)]">
+              <div className="md:col-span-9 grid grid-cols-1 sm:grid-cols-3 gap-6 sm:divide-x divide-[var(--velum-border)] pt-4">
+                <div className="flex items-start gap-3">
+                  <IconUsers size={18} className="text-[var(--velum-accent)] mt-0.5 shrink-0" />
+                  <div>
+                    <div className="text-xs font-semibold text-[var(--velum-ink)]">Real-Time Multiplayer</div>
+                    <p className="text-xs text-[var(--velum-ink-muted)] mt-1 leading-relaxed">
+                      Presence cursors, voice huddles, and pinned review threads.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3 sm:pl-6">
+                  <IconPlay size={18} className="text-[var(--velum-accent)] mt-0.5 shrink-0" />
+                  <div>
+                    <div className="text-xs font-semibold text-[var(--velum-ink)]">Frame-to-Slide Decks</div>
+                    <p className="text-xs text-[var(--velum-ink-muted)] mt-1 leading-relaxed">
+                      Ordered walkthrough slides with a built-in laser pointer.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3 sm:pl-6">
+                  <IconShare size={18} className="text-[var(--velum-accent)] mt-0.5 shrink-0" />
+                  <div>
+                    <div className="text-xs font-semibold text-[var(--velum-ink)]">Snapshot Sharing</div>
+                    <p className="text-xs text-[var(--velum-ink-muted)] mt-1 leading-relaxed">
+                      Export SVG, PNG, Markdown spec, and `.excalidraw` v2 bundles.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="md:col-span-3 flex md:justify-end pt-2 md:pt-4">
+                <VelumButton
+                  variant="primary"
+                  size="md"
+                  onClick={() =>
+                    onOpenEditorWithMode(
+                      selectedUsecase === 'uml'
+                        ? 'mermaid'
+                        : selectedUsecase === 'wireframe'
+                        ? 'wireframe-code'
+                        : 'present'
+                    )
+                  }
+                  className="w-full md:w-auto"
+                >
+                  {selectedUsecase === 'uml'
+                    ? 'Open Architecture Studio'
+                    : selectedUsecase === 'wireframe'
+                    ? 'Launch Wireframe Compiler'
+                    : 'Preview Presentation Mode'}
+                  <IconArrowRight size={14} />
+                </VelumButton>
+              </div>
+            </div>
+          </div>
+
+          {/* CHAPTER 04: CROSS-SECTOR DAILY-DRIVER BLUEPRINTS (Asymmetric Gallery Frame + Borderless Spec Column) */}
+          <div className="space-y-6">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <div className="space-y-2 max-w-2xl">
+                <div className="text-xs font-semibold tracking-[0.04em] text-[var(--velum-accent)]">
+                  04. Built for Every Sector
+                </div>
+                <h2
+                  className="font-display velum-section-title font-bold"
+                  style={{ textWrap: 'balance' }}
+                >
+                  Custom domain blueprints for every discipline
+                </h2>
+                <p className="text-sm text-[var(--velum-ink-secondary)] leading-relaxed max-w-[58ch]">
+                  From hospital emergency triage pathways and ISO 20022 financial clearing rails to university seminars, legal escrow trees, and spatial floorplans — launch any sector blueprint onto your infinite canvas in one click.
+                </p>
+              </div>
+            </div>
+
+            {/* Clean Underlined Sector Selector Tabs */}
+            <div
+              role="tablist"
+              aria-label="Industry Sector Blueprints"
+              className="flex items-center gap-6 border-b border-[var(--velum-border)] overflow-x-auto velum-thin-scroll"
+            >
+              {SECTOR_BLUEPRINTS.map((sec) => {
+                const isSelected = sec.id === activeSector.id;
+                return (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setActiveSectorId(sec.id)}
+                    className={`relative pb-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      isSelected
+                        ? 'text-[var(--velum-accent)]'
+                        : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                    }`}
+                  >
+                    {sec.sectorLabel}
+                    {isSelected && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-[var(--velum-accent)]"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Asymmetric Gallery Preview + Unboxed Editorial Spec Column */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center pt-2">
+              <VelumDraftingPlate
+                variant="asymmetric"
+                className="lg:col-span-7 aspect-[16/10] lg:aspect-auto lg:min-h-[380px] velum-paper-vellum p-5 overflow-hidden"
+              >
+                <SceneThumbnailSVG
+                  elements={activeSectorElements}
+                  backgroundColor="transparent"
+                  theme={theme}
+                  className="w-full h-full"
+                />
+              </VelumDraftingPlate>
+
+              <div className="lg:col-span-5 flex flex-col justify-between gap-6">
+                <div className="space-y-4">
+                  <div className="flex items-baseline justify-between gap-3 text-xs">
+                    <span className="font-mono-tabular uppercase tracking-wider font-semibold text-[var(--velum-accent)]">
+                      {activeSector.sectorLabel}
+                    </span>
+                    <span className="font-mono-tabular text-[var(--velum-ink-muted)]">
+                      {activeSectorElements.length} spatial nodes
+                    </span>
+                  </div>
+                  <h3 className="font-display text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[var(--velum-ink)]">
+                    {activeSector.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[var(--velum-ink-secondary)] leading-relaxed">
+                    {activeSector.summary}
+                  </p>
+                  <div className="divide-y divide-[var(--velum-border)] border-y border-[var(--velum-border)] text-xs">
+                    <div className="py-2.5 flex items-baseline justify-between gap-3">
+                      <span className="font-semibold text-[var(--velum-ink)] shrink-0">Daily Teams</span>
+                      <span className="text-[var(--velum-ink-secondary)] text-right">{activeSector.roles}</span>
+                    </div>
+                    <div className="py-2.5 flex items-baseline justify-between gap-3">
+                      <span className="font-semibold text-[var(--velum-pine)] shrink-0">Verified Impact</span>
+                      <span className="font-mono-tabular text-[var(--velum-ink)] text-right">{activeSector.outcomeMetric}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <VelumButton
+                    variant="primary"
+                    size="md"
+                    onClick={() => {
+                      if (onLaunchSectorTemplate) {
+                        onLaunchSectorTemplate(activeSector.id, activeSector.title);
+                      } else {
+                        onOpenEditorWithMode('default');
+                      }
+                    }}
+                  >
+                    Launch {activeSector.sectorLabel} Blueprint
+                    <IconArrowRight size={14} />
+                  </VelumButton>
+                  <VelumButton
+                    variant="secondary"
+                    size="md"
+                    onClick={() => onOpenEditorWithMode('ai-diagram')}
+                  >
+                    <IconSpark size={14} />
+                    Customize with AI
+                  </VelumButton>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ARCHITECTURAL EDITORIAL VOICES STRIP (No floating box grid) */}
+      <section className="py-14 sm:py-20 px-4 sm:px-6 bg-[var(--velum-surface)] border-y border-[var(--velum-border)]">
+        <div className="max-w-7xl mx-auto">
+          <div className="max-w-xl mb-8">
+            <div className="text-xs font-semibold tracking-[0.04em] text-[var(--velum-accent)]">
+              Studio Voices
+            </div>
+            <h2 className="font-display velum-section-title font-bold mt-2">
+              Built for teams who think visually
+            </h2>
+          </div>
+
+          <div className="border-y border-[var(--velum-border)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--velum-border)]">
+            {TESTIMONIALS.map((item) => (
+              <div
+                key={item.name}
+                className="p-6 sm:p-7 flex flex-col justify-between gap-6"
+              >
+                <p className="text-[13.5px] text-[var(--velum-ink-secondary)] leading-relaxed">
+                  &ldquo;{item.quote}&rdquo;
+                </p>
+                <div className="pt-3 border-t border-[var(--velum-border)]">
+                  <div className="text-xs font-semibold text-[var(--velum-ink)]">{item.name}</div>
+                  <div className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">
+                    {item.handle} · {item.role}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CLOSING EDITORIAL CALLOUT BAND */}
+      <section className="relative overflow-hidden velum-vellum-field py-16 sm:py-20 px-4 sm:px-6 border-b border-[var(--velum-border)]">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-8">
+          <div className="flex items-start gap-5 max-w-2xl">
+            <VelumBrandMark size={48} className="hidden sm:block shrink-0 mt-1" />
+            <div className="space-y-2">
+              <h2
+                className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em]"
+                style={{ textWrap: 'balance' }}
+              >
+                Start drafting in seconds — no account required
+              </h2>
+              <p className="text-sm text-[var(--velum-ink-secondary)] leading-relaxed">
+                Open the infinite studio immediately, or connect Google Sign-In for encrypted cloud sync, nested team folders, and version snapshots.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <VelumButton variant="primary" size="lg" onClick={() => onOpenEditorWithMode('default')}>
+              Open Studio
+              <IconArrowRight size={15} />
+            </VelumButton>
+            <VelumButton variant="secondary" size="lg" onClick={() => onNavigate('pricing')}>
+              Compare Plans
+            </VelumButton>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+interface PricingViewProps {
+  onNavigate: (view: ActiveAppView) => void;
+  onOpenEditor: () => void;
+}
+
+export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewProps) {
+  const [billingCycle, setBillingCycle] = useState<'annual' | 'monthly'>('annual');
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [teamSeats, setTeamSeats] = useState<number>(12);
+  const [calcSector, setCalcSector] = useState<string>('Software & Cloud');
+
+  const studioPrice = billingCycle === 'annual' ? 8 : 10;
+  const monthlyTotal = teamSeats * studioPrice;
+  const hoursSavedPerWeek = Math.round(teamSeats * 3.4);
+  const annualHoursSaved = hoursSavedPerWeek * 50;
+
+  return (
+    <div className="bg-[var(--velum-bg)] text-[var(--velum-ink)] transition-colors">
+      <div className="max-w-5xl mx-auto pt-16 pb-20 px-6">
+        {/* Header */}
+        <div className="text-center max-w-2xl mx-auto">
+          <div className="text-xs font-semibold tracking-[0.04em] text-[var(--velum-accent)]">
+            Transparent Pricing
+          </div>
+          <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-[-0.03em] mt-2">
+            Start free. Scale when your studio grows.
+          </h1>
+          <p className="text-sm text-[var(--velum-ink-secondary)] mt-3">
+            Full spatial canvas free forever for solo builders. Upgrade to Velum Studio for cloud workspaces, version history, and team RBAC.
+          </p>
+
+          {/* Billing Cycle Toggle */}
+          <div className="mt-7 velum-instrument-rail inline-flex items-center gap-1 p-1">
+            <button
+              type="button"
+              data-active={billingCycle === 'monthly' ? 'true' : 'false'}
+              onClick={() => setBillingCycle('monthly')}
+              className={`velum-instrument-btn px-4 py-1.5 rounded-[5px] text-xs font-semibold transition-colors cursor-pointer ${
+                billingCycle === 'monthly'
+                  ? 'text-[var(--velum-accent)]'
+                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              Monthly
+            </button>
+            <button
+              type="button"
+              data-active={billingCycle === 'annual' ? 'true' : 'false'}
+              onClick={() => setBillingCycle('annual')}
+              className={`velum-instrument-btn px-4 py-1.5 rounded-[5px] text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
+                billingCycle === 'annual'
+                  ? 'text-[var(--velum-accent)]'
+                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              <span>Annual</span>
+              <span className="font-mono-tabular text-[10px] opacity-80">-20%</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Two Distinct Tier Shapes: Calm Satin vs Flagship Chamfer */}
+        <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+          {/* SOLO */}
+          <VelumDraftingPlate variant="satin" className="overflow-hidden flex flex-col justify-between border border-[var(--velum-border-strong)]/70 bg-[var(--velum-surface)] shadow-[var(--velum-shadow-md)]">
+            <div className="p-8 flex-1 flex flex-col justify-between">
+              <div>
+                <div className="font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[var(--velum-ink-muted)] mb-2">
+                  Solo Edition · Local Vault
+                </div>
+                <div className="flex items-baseline justify-between pb-6 border-b border-[var(--velum-border)]">
+                  <div>
+                    <h2 className="font-display text-2xl font-bold">Velum Solo</h2>
+                    <p className="text-xs text-[var(--velum-ink-muted)] mt-1">Instant browser studio</p>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-mono-tabular text-3xl font-bold">$0</div>
+                    <div className="text-[11px] text-[var(--velum-ink-muted)]">free forever</div>
+                  </div>
+                </div>
+
+                <ul className="mt-6 space-y-3 text-xs text-[var(--velum-ink-secondary)]">
+                  {[
+                    'Full vector & hand-drawn studio canvas',
+                    'Gradient fills, blueprint & isometric grids',
+                    'Live multiplayer sessions via link',
+                    '15 AI diagram & code syntheses per day',
+                    'Unlimited Mermaid parser conversions',
+                    'Crisp PNG, SVG & JSON open export',
+                  ].map((feat) => (
+                    <li key={feat} className="flex items-center gap-2.5">
+                      <IconCheckCircle size={15} className="text-[var(--velum-accent)]" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-8 pt-6 border-t border-[var(--velum-border)]">
+                <VelumButton variant="secondary" size="lg" onClick={onOpenEditor} className="w-full">
+                  Open Solo Studio
+                </VelumButton>
+              </div>
+            </div>
+          </VelumDraftingPlate>
+
+          {/* STUDIO */}
+          <VelumDraftingPlate variant="chamfer" className="overflow-hidden flex flex-col justify-between border-[var(--velum-accent)]/60">
+            <div className="p-8 flex-1 flex flex-col justify-between">
+              <div>
+                <div className="font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-[var(--velum-accent)] mb-2">
+                  Studio Edition · Cloud &amp; RBAC
+                </div>
+                <div className="flex items-baseline justify-between pb-6 border-b border-[var(--velum-border)]">
+                  <div>
+                    <h2 className="font-display text-2xl font-bold">Velum Studio</h2>
+                    <p className="text-xs text-[var(--velum-accent)] font-medium mt-1">For product &amp; engineering teams</p>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-mono-tabular text-3xl font-bold">${studioPrice}</div>
+                    <div className="text-[11px] text-[var(--velum-ink-muted)]">
+                      per editor / mo {billingCycle === 'annual' ? '(billed yearly)' : ''}
+                    </div>
+                  </div>
+                </div>
+
+                <ul className="mt-6 space-y-3 text-xs text-[var(--velum-ink-secondary)]">
+                  {[
+                    'Everything in Solo, plus unlimited cloud scenes',
+                    'Google SSO & real-time Firestore cloud sync',
+                    'Nested collections, favorites & team RBAC',
+                    'Version history snapshots with instant restore',
+                    'Frame-to-Slide decks with live laser pointer',
+                    '200 AI syntheses per day + cloud component library',
+                  ].map((feat) => (
+                    <li key={feat} className="flex items-center gap-2.5">
+                      <IconCheckCircle size={15} className="text-[var(--velum-accent)]" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-8 pt-6 border-t border-[var(--velum-border)] space-y-2.5">
+                <VelumButton variant="primary" size="lg" onClick={() => onNavigate('workspace')} className="w-full">
+                  Start 14-day Studio Trial
+                  <IconArrowRight size={15} />
+                </VelumButton>
+                <p className="text-[11px] text-center text-[var(--velum-ink-muted)]">
+                  No credit card required · External guests always join free
+                </p>
+              </div>
+            </div>
+          </VelumDraftingPlate>
+        </div>
+
+        {/* Interactive Cross-Sector Team Value & Seat Calculator */}
+        <VelumDraftingPlate variant="satin" className="mt-16 max-w-4xl mx-auto overflow-hidden">
+          <div className="p-6 sm:p-8">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[var(--velum-border)]">
+              <div>
+                <div className="text-xs font-semibold tracking-[0.04em] text-[var(--velum-accent)]">
+                  Interactive Studio Estimator
+                </div>
+                <h2 className="font-display text-xl sm:text-2xl font-bold mt-1">
+                  Calculate team investment &amp; weekly hours reclaimed
+                </h2>
+              </div>
+              <VelumSelect
+                ariaLabel="Select Sector Workflow"
+                align="right"
+                value={calcSector}
+                onChange={setCalcSector}
+                className="min-w-[210px]"
+                options={SECTOR_BLUEPRINTS.map((s) => ({
+                  value: s.sectorLabel,
+                  label: `Sector: ${s.sectorLabel}`,
+                }))}
+              />
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+              <div className="md:col-span-6 space-y-3">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span>Active Studio Editors ({calcSector})</span>
+                  <span className="font-mono-tabular text-base text-[var(--velum-accent)]">{teamSeats} seats</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={100}
+                  value={teamSeats}
+                  onChange={(e) => setTeamSeats(Number(e.target.value))}
+                  aria-label="Active Studio Editors Count"
+                  className="velum-slider"
+                />
+                <div className="flex justify-between text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                  <span>1 solo</span>
+                  <span>25 pod</span>
+                  <span>50 dept</span>
+                  <span>100 org</span>
+                </div>
+              </div>
+
+              <div className="md:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
+                <div className="p-3.5 rounded-[11px] bg-[var(--velum-bg)] border border-[var(--velum-border)]">
+                  <div className="text-[11px] text-[var(--velum-ink-muted)]">Monthly Total</div>
+                  <div className="font-mono-tabular text-xl font-bold text-[var(--velum-ink)] mt-1">
+                    ${monthlyTotal}
+                  </div>
+                  <div className="text-[10px] text-[var(--velum-ink-muted)]">unlimited guests free</div>
+                </div>
+                <div className="p-3.5 rounded-[11px] bg-[var(--velum-bg)] border border-[var(--velum-border)]">
+                  <div className="text-[11px] text-[var(--velum-ink-muted)]">Weekly Saved</div>
+                  <div className="font-mono-tabular text-xl font-bold text-[var(--velum-pine)] mt-1">
+                    {hoursSavedPerWeek} hrs
+                  </div>
+                  <div className="text-[10px] text-[var(--velum-ink-muted)]">diagram + code sync</div>
+                </div>
+                <div className="p-3.5 rounded-[11px] bg-[var(--velum-bg)] border border-[var(--velum-border)]">
+                  <div className="text-[11px] text-[var(--velum-ink-muted)]">Annual Reclaimed</div>
+                  <div className="font-mono-tabular text-xl font-bold text-[var(--velum-accent)] mt-1">
+                    {annualHoursSaved.toLocaleString()}h
+                  </div>
+                  <div className="text-[10px] text-[var(--velum-ink-muted)]">across 50 sprint weeks</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </VelumDraftingPlate>
+
+        {/* Comparison Matrix */}
+        <div className="mt-20">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-center mb-8">
+            Detailed Plan Comparison
+          </h2>
+
+          <div className="rounded-[16px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[var(--velum-shadow-sm)] overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]">
+                  <th className="py-3.5 px-5 font-semibold text-[var(--velum-ink)]">Capability</th>
+                  <th className="py-3.5 px-5 text-center font-semibold text-[var(--velum-ink)] w-40">Solo</th>
+                  <th className="py-3.5 px-5 text-center font-semibold text-[var(--velum-accent)] w-40">Studio</th>
+                </tr>
+              </thead>
+              <tbody>
+                {PRICING_COMPARISON_CATEGORIES.map((cat) => (
+                  <React.Fragment key={cat.category}>
+                    <tr className="bg-[var(--velum-bg)] border-y border-[var(--velum-border)]">
+                      <td
+                        colSpan={3}
+                        className="py-2.5 px-5 font-semibold text-[11px] uppercase tracking-[0.08em] text-[var(--velum-ink-muted)]"
+                      >
+                        {cat.category}
+                      </td>
+                    </tr>
+                    {cat.rows.map((row) => (
+                      <tr
+                        key={row.feature}
+                        className="border-b border-[var(--velum-border)] last:border-b-0 hover:bg-[var(--velum-surface-muted)]/50 transition-colors"
+                      >
+                        <td className="py-3 px-5 text-[var(--velum-ink-secondary)]">
+                          <span>{row.feature}</span>
+                          {row.badge && (
+                            <span className="ml-2 text-[10px] font-mono-tabular uppercase text-[var(--velum-accent)]">
+                              {row.badge}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-5 text-center">
+                          {typeof row.freeValue === 'boolean' ? (
+                            row.freeValue ? (
+                              <IconCheck size={15} className="mx-auto text-[var(--velum-pine)]" />
+                            ) : (
+                              <IconClose size={14} className="mx-auto text-[var(--velum-ink-muted)] opacity-45" />
+                            )
+                          ) : (
+                            <span className="font-mono-tabular text-[var(--velum-ink-secondary)]">{row.freeValue}</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-5 text-center">
+                          {typeof row.plusValue === 'boolean' ? (
+                            row.plusValue ? (
+                              <IconCheck size={15} className="mx-auto text-[var(--velum-accent)]" />
+                            ) : (
+                              <IconClose size={14} className="mx-auto text-[var(--velum-ink-muted)] opacity-45" />
+                            )
+                          ) : (
+                            <span className="font-mono-tabular font-semibold text-[var(--velum-ink)]">{row.plusValue}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </React.Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* FAQ Accordion */}
+        <div className="mt-20 max-w-3xl mx-auto">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-center mb-8">
+            Frequently Asked Questions
+          </h2>
+          <div className="divide-y divide-[var(--velum-border)] border-y border-[var(--velum-border)]">
+            {PRICING_FAQ_ITEMS.map((faq, idx) => {
+              const isOpen = openFaqIndex === idx;
+              return (
+                <div key={faq.question} className="py-4">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                    className="w-full flex items-center justify-between gap-4 text-left cursor-pointer"
+                  >
+                    <span className="text-sm font-semibold text-[var(--velum-ink)]">{faq.question}</span>
+                    <span className="text-[var(--velum-ink-muted)] shrink-0">
+                      {isOpen ? <IconMinus size={16} /> : <IconPlus size={16} />}
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <p className="mt-2.5 text-xs sm:text-[13px] text-[var(--velum-ink-secondary)] leading-relaxed pr-8">
+                      {faq.answer}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function RoadmapMarketingView() {
+  const [items, setItems] = useState<RoadmapItem[]>(ROADMAP_ITEMS);
+  const [votedIds, setVotedIds] = useState<Record<string, boolean>>({});
+  const [search, setSearch] = useState('');
+
+  const handleVote = (id: string) => {
+    const alreadyVoted = !!votedIds[id];
+    setVotedIds((prev) => ({ ...prev, [id]: !alreadyVoted }));
+    setItems((prev) =>
+      prev.map((it) => (it.id === id ? { ...it, votes: it.votes + (alreadyVoted ? -1 : 1) } : it))
+    );
+  };
+
+  const filtered = items.filter(
+    (it) =>
+      it.title.toLowerCase().includes(search.toLowerCase()) ||
+      it.description.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const columns: { key: RoadmapItem['status']; title: string; subtitle: string }[] = [
+    { key: 'backlog', title: 'Planned', subtitle: 'Queued for upcoming cycles' },
+    { key: 'in_progress', title: 'In Craft', subtitle: 'Currently in active engineering' },
+    { key: 'shipped', title: 'Shipped', subtitle: 'Live in Velum Studio today' },
+  ];
+
+  return (
+    <div className="bg-[var(--velum-bg)] text-[var(--velum-ink)] transition-colors">
+      <div className="max-w-7xl mx-auto pt-14 pb-20 px-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[var(--velum-border)]">
+          <div>
+            <div className="text-xs font-semibold tracking-[0.04em] text-[var(--velum-accent)]">
+              Public Release Log
+            </div>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] mt-1.5">
+              Product Releases &amp; Roadmap
+            </h1>
+            <p className="text-sm text-[var(--velum-ink-secondary)] mt-2 max-w-xl">
+              Track what has shipped in Velum Studio and upvote the capabilities you want prioritized next.
+            </p>
+          </div>
+
+          <div className="relative w-full md:w-72">
+            <IconSearch
+              size={15}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--velum-ink-muted)]"
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter capabilities..."
+              className="w-full h-9 pl-9 pr-3 rounded-[9px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+            />
+          </div>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {columns.map((col) => {
+            const colItems = filtered.filter((it) => it.status === col.key);
+            return (
+              <VelumDraftingPlate
+                key={col.key}
+                variant="satin"
+                className="overflow-hidden flex flex-col"
+              >
+                <div className="p-5 flex-1 flex flex-col">
+                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--velum-border)]">
+                    <div>
+                      <div className="text-sm font-display font-bold text-[var(--velum-ink)]">{col.title}</div>
+                      <p className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">{col.subtitle}</p>
+                    </div>
+                    <span className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-accent)]">
+                      {colItems.length}
+                    </span>
+                  </div>
+
+                  <div className="space-y-3">
+                    {colItems.map((item) => {
+                      const voted = !!votedIds[item.id];
+                      return (
+                        <div
+                          key={item.id}
+                          className="p-3.5 rounded-[12px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] transition-colors flex items-start justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[var(--velum-ink)]">{item.title}</div>
+                            <p className="text-[11px] text-[var(--velum-ink-secondary)] mt-1 leading-relaxed">
+                              {item.description}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleVote(item.id)}
+                            aria-label={`Upvote ${item.title}`}
+                            className={`flex flex-col items-center justify-center min-w-[42px] py-1.5 px-2 rounded-[8px] border text-[11px] font-mono-tabular font-semibold transition-colors cursor-pointer shrink-0 ${
+                              voted
+                                ? 'bg-[var(--velum-accent-soft)] border-[var(--velum-accent)] text-[var(--velum-accent)]'
+                                : 'bg-[var(--velum-surface)] border-[var(--velum-border-strong)] text-[var(--velum-ink-secondary)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-ink)]'
+                            }`}
+                          >
+                            <IconUpvote size={12} filled={voted} />
+                            <span>{item.votes}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </VelumDraftingPlate>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

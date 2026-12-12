@@ -1,0 +1,467 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'anurudhpratapsingh870@gmail.com';
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isVerified()
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return isWorkspaceOwner(workspaceId)
+        || (
+          isVerified()
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid))
+        );
+    }
+
+    function isWorkspaceEditor(workspaceId) {
+      return isWorkspaceOwner(workspaceId)
+        || (
+          isVerified()
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid))
+          && get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role in ['Owner', 'Admin', 'Editor']
+        );
+    }
+
+    function isWorkspaceAdmin(workspaceId) {
+      return isWorkspaceOwner(workspaceId)
+        || isBootstrappedAdmin()
+        || (
+          isVerified()
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid))
+          && get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role in ['Owner', 'Admin']
+        );
+    }
+
+    // ---------------------------------------------------------
+    // Standalone Validation Blueprints (Anti-Update-Gap)
+    // ---------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'defaultWorkspaceId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'defaultWorkspaceId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && isValidId(data.defaultWorkspaceId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspace(data, workspaceId) {
+      return data.keys().hasAll(['id', 'name', 'ownerId', 'ssoEnabled', 'domainCaptureEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'ownerId', 'ssoEnabled', 'domainCaptureEnabled', 'verifiedDomain', 'createdAt', 'updatedAt'])
+        && data.id == workspaceId
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidId(data.ownerId)
+        && data.ssoEnabled is bool
+        && data.domainCaptureEnabled is bool
+        && (!('verifiedDomain' in data) || (data.verifiedDomain is string && data.verifiedDomain.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data, workspaceId) {
+      return data.keys().hasAll(['userId', 'workspaceId', 'displayName', 'email', 'role', 'status', 'avatarColor', 'twoFactorEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'workspaceId', 'displayName', 'email', 'role', 'status', 'avatarColor', 'twoFactorEnabled', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.workspaceId == workspaceId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.role in ['Owner', 'Admin', 'Editor', 'Viewer', 'Accountant (Free Seat)']
+        && data.status in ['Active', 'Invited']
+        && data.avatarColor is string && data.avatarColor.size() >= 3 && data.avatarColor.size() <= 20
+        && data.twoFactorEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFolder(data, workspaceId, folderId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'ownerId', 'name', 'parentId', 'color', 'iconName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'ownerId', 'name', 'parentId', 'color', 'iconName', 'createdAt', 'updatedAt'])
+        && data.id == folderId
+        && isValidId(data.id)
+        && data.workspaceId == workspaceId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.parentId is string && data.parentId.size() <= 128
+        && data.color is string && data.color.size() >= 3 && data.color.size() <= 20
+        && data.iconName is string && data.iconName.size() >= 1 && data.iconName.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTagList(tags) {
+      return tags is list
+        && tags.size() <= 10
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() <= 40));
+    }
+
+    function isValidScene(data, workspaceId, sceneId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'ownerId', 'title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'authorName', 'shareMode', 'elements', 'appState', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'ownerId', 'title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'authorName', 'shareMode', 'shareId', 'elements', 'appState', 'createdAt', 'updatedAt'])
+        && data.id == sceneId
+        && isValidId(data.id)
+        && data.workspaceId == workspaceId
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.folderId is string && data.folderId.size() <= 128
+        && isValidTagList(data.tags)
+        && data.isFavorite is bool
+        && data.isTrashed is bool
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && data.shareMode in ['private', 'view', 'edit']
+        && (!('shareId' in data) || (data.shareId is string && data.shareId.size() <= 128))
+        && data.elements is list && data.elements.size() <= 400
+        && (data.elements.size() == 0 || data.elements[0] is map)
+        && data.appState is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVersion(data, workspaceId, sceneId, versionId) {
+      return data.keys().hasAll(['id', 'sceneId', 'workspaceId', 'authorId', 'authorName', 'label', 'elementCount', 'elements', 'createdAt'])
+        && data.keys().hasOnly(['id', 'sceneId', 'workspaceId', 'authorId', 'authorName', 'label', 'elementCount', 'elements', 'createdAt'])
+        && data.id == versionId
+        && isValidId(data.id)
+        && data.sceneId == sceneId
+        && data.workspaceId == workspaceId
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.elementCount is number && data.elementCount >= 0 && data.elementCount <= 400
+        && data.elements is list && data.elements.size() <= 400
+        && (data.elements.size() == 0 || data.elements[0] is map)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidComment(data, workspaceId, sceneId, commentId) {
+      return data.keys().hasAll(['id', 'sceneId', 'workspaceId', 'authorId', 'authorName', 'x', 'y', 'text', 'resolved', 'replies', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'sceneId', 'workspaceId', 'authorId', 'authorName', 'x', 'y', 'text', 'resolved', 'replies', 'createdAt', 'updatedAt'])
+        && data.id == commentId
+        && isValidId(data.id)
+        && data.sceneId == sceneId
+        && data.workspaceId == workspaceId
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && data.x is number
+        && data.y is number
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+        && data.resolved is bool
+        && data.replies is list && data.replies.size() <= 50
+        && (data.replies.size() == 0 || data.replies[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLibrary(data, workspaceId, libraryId) {
+      return data.keys().hasAll(['id', 'workspaceId', 'ownerId', 'name', 'category', 'elements', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'ownerId', 'name', 'category', 'elements', 'createdAt', 'updatedAt'])
+        && data.id == libraryId
+        && isValidId(data.id)
+        && data.workspaceId == workspaceId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category in ['Personal', 'Workspace', 'Public']
+        && data.elements is list && data.elements.size() <= 100
+        && (data.elements.size() == 0 || data.elements[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicShare(data, shareId) {
+      return data.keys().hasAll(['shareId', 'workspaceId', 'sceneId', 'ownerId', 'title', 'shareMode', 'elements', 'appState', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['shareId', 'workspaceId', 'sceneId', 'ownerId', 'title', 'shareMode', 'elements', 'appState', 'createdAt', 'updatedAt'])
+        && data.shareId == shareId
+        && isValidId(data.shareId)
+        && isValidId(data.workspaceId)
+        && isValidId(data.sceneId)
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.shareMode in ['view', 'edit']
+        && data.elements is list && data.elements.size() <= 400
+        && (data.elements.size() == 0 || data.elements[0] is map)
+        && data.appState is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Rules
+    // ---------------------------------------------------------
+
+    // 1. Private User Profiles (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'defaultWorkspaceId', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Workspaces & Nested Subcollections
+    match /workspaces/{workspaceId} {
+      allow get: if isVerified() && isValidId(workspaceId) && (existing().ownerId == request.auth.uid || isWorkspaceMember(workspaceId));
+      allow list: if isVerified() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming(), workspaceId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming(), workspaceId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isWorkspaceAdmin(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'ssoEnabled', 'domainCaptureEnabled', 'verifiedDomain', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(workspaceId) && existing().ownerId == request.auth.uid;
+
+      // 2a. Workspace Members (RBAC Subcollection)
+      match /members/{memberId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(memberId) && (request.auth.uid == memberId || isWorkspaceMember(workspaceId));
+        allow list: if isVerified() && isWorkspaceMember(workspaceId);
+        allow create: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(memberId)
+          && isValidMember(incoming(), workspaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+          && (
+            isWorkspaceAdmin(workspaceId)
+            || (
+              memberId == request.auth.uid
+              && incoming().userId == request.auth.uid
+              && incoming().role == 'Owner'
+              && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid
+            )
+          );
+        allow update: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(memberId)
+          && isValidMember(incoming(), workspaceId)
+          && incoming().userId == existing().userId
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isWorkspaceAdmin(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'twoFactorEnabled', 'displayName', 'updatedAt']))
+          );
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(memberId) && isWorkspaceAdmin(workspaceId) && memberId != get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId;
+      }
+
+      // 2b. Workspace Folders & Sub-collections
+      match /folders/{folderId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(folderId) && isWorkspaceMember(workspaceId);
+        allow list: if isVerified() && isWorkspaceMember(workspaceId);
+        allow create: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(folderId)
+          && isValidFolder(incoming(), workspaceId, folderId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceEditor(workspaceId);
+        allow update: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(folderId)
+          && isValidFolder(incoming(), workspaceId, folderId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isWorkspaceEditor(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'parentId', 'color', 'iconName', 'updatedAt']))
+          );
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(folderId) && isWorkspaceEditor(workspaceId);
+      }
+
+      // 2c. Cloud Scenes
+      match /scenes/{sceneId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(sceneId) && isWorkspaceMember(workspaceId);
+        allow list: if isVerified() && isWorkspaceMember(workspaceId);
+        allow create: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(sceneId)
+          && isValidScene(incoming(), workspaceId, sceneId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceEditor(workspaceId);
+        allow update: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(sceneId)
+          && isValidScene(incoming(), workspaceId, sceneId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isWorkspaceEditor(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'shareMode', 'shareId', 'elements', 'appState', 'updatedAt']))
+          );
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(sceneId) && isWorkspaceEditor(workspaceId);
+
+        // 2c-i. Immutable Scene Version Snapshots
+        match /versions/{versionId} {
+          allow get: if isVerified() && isValidId(workspaceId) && isValidId(sceneId) && isValidId(versionId) && isWorkspaceMember(workspaceId);
+          allow list: if isVerified() && isWorkspaceMember(workspaceId);
+          allow create: if isVerified()
+            && isValidId(workspaceId)
+            && isValidId(sceneId)
+            && isValidId(versionId)
+            && isValidVersion(incoming(), workspaceId, sceneId, versionId)
+            && incoming().authorId == request.auth.uid
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/scenes/$(sceneId))
+            && isWorkspaceEditor(workspaceId);
+          allow update: if false;
+          allow delete: if isVerified() && isValidId(workspaceId) && isValidId(sceneId) && isValidId(versionId) && isWorkspaceAdmin(workspaceId);
+        }
+
+        // 2c-ii. Pinned Canvas Comments
+        match /comments/{commentId} {
+          allow get: if isVerified() && isValidId(workspaceId) && isValidId(sceneId) && isValidId(commentId) && isWorkspaceMember(workspaceId);
+          allow list: if isVerified() && isWorkspaceMember(workspaceId);
+          allow create: if isVerified()
+            && isValidId(workspaceId)
+            && isValidId(sceneId)
+            && isValidId(commentId)
+            && isValidComment(incoming(), workspaceId, sceneId, commentId)
+            && incoming().authorId == request.auth.uid
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/scenes/$(sceneId))
+            && isWorkspaceMember(workspaceId);
+          allow update: if isVerified()
+            && isValidId(workspaceId)
+            && isValidId(sceneId)
+            && isValidId(commentId)
+            && isValidComment(incoming(), workspaceId, sceneId, commentId)
+            && incoming().id == existing().id
+            && incoming().sceneId == existing().sceneId
+            && incoming().workspaceId == existing().workspaceId
+            && incoming().authorId == existing().authorId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && (
+              (isWorkspaceMember(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'replies', 'text', 'updatedAt']))
+            );
+          allow delete: if isVerified()
+            && isValidId(workspaceId)
+            && isValidId(sceneId)
+            && isValidId(commentId)
+            && (existing().authorId == request.auth.uid || isWorkspaceAdmin(workspaceId));
+        }
+      }
+
+      // 2d. Shape Libraries
+      match /libraries/{libraryId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(libraryId) && isWorkspaceMember(workspaceId);
+        allow list: if isVerified() && isWorkspaceMember(workspaceId);
+        allow create: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(libraryId)
+          && isValidLibrary(incoming(), workspaceId, libraryId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceEditor(workspaceId);
+        allow update: if isVerified()
+          && isValidId(workspaceId)
+          && isValidId(libraryId)
+          && isValidLibrary(incoming(), workspaceId, libraryId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isWorkspaceEditor(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'elements', 'updatedAt']))
+          );
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(libraryId) && isWorkspaceEditor(workspaceId);
+      }
+    }
+
+    // 3. Public Share Link Projections (No list scraping; zero PII)
+    match /publicShares/{shareId} {
+      allow get: if isValidId(shareId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(shareId)
+        && isValidPublicShare(incoming(), shareId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/workspaces/$(incoming().workspaceId)/scenes/$(incoming().sceneId))
+        && isWorkspaceEditor(incoming().workspaceId);
+      allow update: if isValidId(shareId)
+        && isValidPublicShare(incoming(), shareId)
+        && incoming().shareId == existing().shareId
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().sceneId == existing().sceneId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isVerified() && existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'shareMode', 'elements', 'appState', 'updatedAt']))
+          || (existing().shareMode == 'edit' && incoming().shareMode == existing().shareMode && incoming().diff(existing()).affectedKeys().hasOnly(['elements', 'appState', 'updatedAt']))
+        );
+      allow delete: if isVerified() && isValidId(shareId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Excalidraw+ Visual Collaboration & AI Whiteboard",
+  "description": "Complete Excalidraw+ marketing site, multi-scene cloud workspace, and Rough.js hand-drawn whiteboard editor powered by Gemini AI diagramming, Mermaid sync, and Wireframe-to-Code generation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

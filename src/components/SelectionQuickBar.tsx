@@ -1,0 +1,1375 @@
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import {
+  ExcalidrawElement,
+  ArrowRouting,
+  ArrowheadType,
+  ScenePage,
+  CameraBookmark,
+} from '../types/excalidraw';
+import {
+  computeSelectionCategories,
+  SelectionFilterKind,
+} from '../utils/usabilityEngine';
+import {
+  IconBranch,
+  IconCheck,
+  IconChevronDown,
+  IconCopy,
+  IconFlipHorizontal,
+  IconFlipVertical,
+  IconFlowPulse,
+  IconFormatPainter,
+  IconImage,
+  IconLink,
+  IconLock,
+  IconSpark,
+  IconSwap,
+  IconTrash,
+  IconUnlock,
+  IconUntangle,
+} from './icons/VelumIcons';
+
+interface SelectionQuickBarProps {
+  selectedElements: ExcalidrawElement[];
+  screenX: number;
+  screenY: number;
+  viewportWidth: number;
+  minLeftOffset?: number;
+  recognizedShapeLabel?: string | null;
+  onConvertRecognizedShape?: () => void;
+  onOpenColorStudio: (mode: 'stroke' | 'fill') => void;
+  onCycleArrowRouting: (routing: ArrowRouting) => void;
+  onCycleEndArrowhead: (head: ArrowheadType) => void;
+  onToggleAnimatedFlow: () => void;
+  onSpawnMindmapChild: () => void;
+  onFlip: (axis: 'horizontal' | 'vertical') => void;
+  onDuplicate: () => void;
+  onToggleLock: () => void;
+  onCopyPNG: () => void;
+  onDelete: () => void;
+  onTableAction?: (action: 'addRow' | 'addCol' | 'removeRow' | 'removeCol') => void;
+  formatPainterArmed?: boolean;
+  onToggleFormatPainter?: () => void;
+  onUntangleSelection?: () => void;
+  onSwapSelectedPair?: () => void;
+  onPreviewConnectorStyle?: (
+    patch: { arrowRouting?: ArrowRouting; endArrowhead?: ArrowheadType } | null
+  ) => void;
+  onFilterSelection?: (kind: SelectionFilterKind) => void;
+  onVoteElement?: (elementId: string, delta: number) => void;
+  pages?: ScenePage[];
+  bookmarks?: CameraBookmark[];
+  onSetElementLinkTarget?: (
+    elementId: string,
+    target: ExcalidrawElement['linkTarget'] | undefined
+  ) => void;
+  onSetTextAlign?: (align: 'left' | 'center' | 'right') => void;
+  onToggleBold?: () => void;
+  onStepFontSize?: (delta: number) => void;
+  onAlign?: (alignment: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => void;
+  onDistribute?: (axis: 'horizontal' | 'vertical') => void;
+  onSwitchShapeType?: (
+    target: 'rectangle' | 'pill' | 'diamond' | 'ellipse' | 'cylinder' | 'cloud' | 'sticky'
+  ) => void;
+  onBringToFront?: () => void;
+  onSendToBack?: () => void;
+  onToggleGroup?: () => void;
+  workspaceMode?: 'sketch' | 'workshop' | 'pro';
+  onAutoClusterStickies?: () => void;
+  onTidyGrid?: () => void;
+}
+
+const ROUTING_OPTIONS: { id: ArrowRouting; label: string; path: string }[] = [
+  { id: 'straight', label: 'Straight', path: 'M2.5 11.5L13.5 4.5' },
+  { id: 'curved', label: 'Curved', path: 'M2.5 12C4.5 4 11.5 12 13.5 4' },
+  { id: 'elbow', label: 'Elbow', path: 'M2.5 11.5H8V4.5H13.5' },
+];
+
+const ARROWHEAD_OPTIONS: { id: ArrowheadType; label: string }[] = [
+  { id: 'arrow', label: 'Arrow' },
+  { id: 'triangle', label: 'Triangle' },
+  { id: 'diamond', label: 'Diamond' },
+  { id: 'dot', label: 'Dot' },
+  { id: 'crowsfoot', label: "Crow's foot" },
+  { id: 'bar', label: 'Bar' },
+  { id: null, label: 'None' },
+];
+
+function ArrowheadGlyph({ type }: { type: ArrowheadType }) {
+  return (
+    <svg className="w-4 h-4 shrink-0" viewBox="0 0 18 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 7h11.5" />
+      {type === 'arrow' && <path d="M10.2 3.5L14 7l-3.8 3.5" />}
+      {type === 'triangle' && <path d="M9.8 3.8L14.5 7l-4.7 3.2V3.8z" fill="currentColor" />}
+      {type === 'diamond' && <path d="M10 7l2.5-2.6L15 7l-2.5 2.6L10 7z" fill="currentColor" />}
+      {type === 'dot' && <circle cx="13.5" cy="7" r="2.2" fill="currentColor" />}
+      {type === 'crowsfoot' && (
+        <>
+          <path d="M15 3.5L10.5 7L15 10.5" />
+          <path d="M10.5 4v6" />
+        </>
+      )}
+      {type === 'bar' && <path d="M14 3.2v7.6" />}
+    </svg>
+  );
+}
+
+export function SelectionQuickBar({
+  selectedElements,
+  screenX,
+  screenY,
+  viewportWidth,
+  minLeftOffset = 16,
+  recognizedShapeLabel,
+  onConvertRecognizedShape,
+  onOpenColorStudio,
+  onCycleArrowRouting,
+  onCycleEndArrowhead,
+  onToggleAnimatedFlow,
+  onSpawnMindmapChild,
+  onFlip,
+  onDuplicate,
+  onToggleLock,
+  onCopyPNG,
+  onDelete,
+  onTableAction,
+  formatPainterArmed,
+  onToggleFormatPainter,
+  onUntangleSelection,
+  onSwapSelectedPair,
+  onPreviewConnectorStyle,
+  onFilterSelection,
+  onVoteElement,
+  pages = [],
+  bookmarks = [],
+  onSetElementLinkTarget,
+  onSetTextAlign,
+  onToggleBold,
+  onStepFontSize,
+  onAlign,
+  onDistribute,
+  onSwitchShapeType,
+  onBringToFront,
+  onSendToBack,
+  onToggleGroup,
+  workspaceMode,
+  onAutoClusterStickies,
+  onTidyGrid,
+}: SelectionQuickBarProps) {
+  const [openMenu, setOpenMenu] = useState<'routing' | 'arrowhead' | 'link' | 'shape' | 'text' | 'align' | 'order' | null>(null);
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const [measuredWidth, setMeasuredWidth] = useState(520);
+
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setMeasuredWidth(Math.ceil(w));
+    };
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+  }, [selectedElements.length, selectedElements[0]?.id, viewportWidth]);
+
+  useEffect(() => {
+    setOpenMenu(null);
+    onPreviewConnectorStyle?.(null);
+  }, [selectedElements[0]?.id, selectedElements.length, onPreviewConnectorStyle]);
+
+  useEffect(() => {
+    if (!openMenu) {
+      onPreviewConnectorStyle?.(null);
+      return;
+    }
+    const onPointerDown = (e: PointerEvent) => {
+      if (barRef.current && !barRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+        onPreviewConnectorStyle?.(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpenMenu(null);
+        onPreviewConnectorStyle?.(null);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [openMenu, onPreviewConnectorStyle]);
+
+  if (selectedElements.length === 0) return null;
+
+  const primary = selectedElements[0];
+  const isConnector = primary.type === 'arrow' || primary.type === 'line';
+  const isTable = primary.type === 'table';
+  const allImages = selectedElements.every((el) => el.type === 'image');
+  const allPlainText = selectedElements.every((el) => el.type === 'text');
+  const showStrokeWell = !allImages || selectedElements.some((el) => el.imageMask === 'frame');
+  const showFillWell = !isConnector && !allImages && !allPlainText;
+  const showTextAlignControls = Boolean(onSetTextAlign) && (allPlainText || primary.type === 'sticky');
+  const isLocked = Boolean(primary.locked);
+  const currentRouting: ArrowRouting = primary.arrowRouting || 'straight';
+  const currentHead: ArrowheadType = primary.endArrowhead ?? 'arrow';
+
+  const showTextStyleControls = !allImages && primary.type !== 'frame';
+  const showAlignDistribute = selectedElements.length >= 2 && Boolean(onAlign);
+  const isGrouped = selectedElements.some((el) => el.groupIds && el.groupIds.length > 0);
+  const showGroupToggle = Boolean(onToggleGroup) && (selectedElements.length >= 2 || isGrouped);
+
+  const isMobile = viewportWidth < 640;
+  const minTopY = isMobile ? 108 : viewportWidth < 1280 ? 132 : 104;
+  const maxTopY =
+    isMobile && typeof window !== 'undefined'
+      ? Math.max(minTopY, window.innerHeight - 196)
+      : Infinity;
+  const effectiveMaxSpan = Math.max(240, viewportWidth - minLeftOffset - 24);
+  const halfBarAllowance = isMobile
+    ? viewportWidth / 2
+    : Math.min(measuredWidth, effectiveMaxSpan) / 2;
+  const minCenterX = isMobile ? viewportWidth / 2 : minLeftOffset + halfBarAllowance + 8;
+  const maxCenterX = isMobile ? viewportWidth / 2 : Math.max(minCenterX, viewportWidth - halfBarAllowance - 16);
+  const clampedX = Math.max(minCenterX, Math.min(maxCenterX, screenX));
+  const clampedY = Math.max(minTopY, Math.min(maxTopY, screenY));
+
+  const activeRoutingOption = ROUTING_OPTIONS.find((r) => r.id === currentRouting) || ROUTING_OPTIONS[0];
+  const activeHeadOption = ARROWHEAD_OPTIONS.find((h) => h.id === currentHead) || ARROWHEAD_OPTIONS[0];
+  const categorySummary =
+    selectedElements.length >= 2 ? computeSelectionCategories(selectedElements) : null;
+
+  if (workspaceMode === 'workshop') {
+    const tidyHandler = selectedElements.some((e) => e.type === 'sticky') && onAutoClusterStickies
+      ? onAutoClusterStickies
+      : onTidyGrid || onUntangleSelection;
+    return (
+      <div
+        ref={barRef}
+        data-testid="selection-quick-bar"
+        role="toolbar"
+        aria-label="Workshop selection actions"
+        className="absolute z-40 -translate-x-1/2 flex flex-col items-center gap-1 select-none"
+        style={{ left: `${clampedX}px`, top: `${clampedY}px` }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => {
+          if ((e.target as HTMLElement)?.tagName !== 'INPUT') {
+            e.preventDefault();
+          }
+        }}
+      >
+        <div className="flex items-center gap-0.5 px-1.5 py-1 rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_6px_20px_rgba(15,23,42,0.12)] text-[var(--velum-ink)]">
+          {/* 1. Color */}
+          <button
+            type="button"
+            data-testid="quickbar-fill-btn"
+            onClick={() => onOpenColorStudio(isConnector || allPlainText ? 'stroke' : 'fill')}
+            title="Color"
+            aria-label="Color"
+            className="w-8 h-8 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <span
+              className="w-4 h-4 rounded-full border border-black/15 dark:border-white/20 ring-1 ring-[var(--velum-border-strong)]"
+              style={{
+                background:
+                  isConnector || allPlainText
+                    ? primary.strokeColor
+                    : primary.backgroundColor === 'transparent'
+                    ? primary.strokeColor
+                    : primary.backgroundColor,
+              }}
+            />
+          </button>
+
+          {/* 2. Font / Text Style */}
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="quickbar-text-style-btn"
+              aria-haspopup="true"
+              aria-expanded={openMenu === 'text'}
+              title="Font & Text Size"
+              aria-label="Font and Text Size"
+              onClick={() => setOpenMenu((m) => (m === 'text' ? null : 'text'))}
+              className={`w-8 h-8 rounded-[6px] text-[12px] font-semibold flex items-center justify-center transition-colors cursor-pointer ${
+                openMenu === 'text'
+                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              <span>Aa</span>
+            </button>
+            {openMenu === 'text' && (
+              <div
+                data-testid="quickbar-text-style-popover"
+                className="absolute top-10 left-1/2 -translate-x-1/2 z-50 w-48 rounded-[10px] velum-menu-surface p-2 space-y-2 text-left"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  {onStepFontSize && (
+                    <div className="inline-flex items-center rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] px-0.5">
+                      <button
+                        type="button"
+                        onClick={() => onStepFontSize(-2)}
+                        aria-label="Decrease font size"
+                        className="w-6 h-6 rounded-[4px] hover:bg-[var(--velum-surface)] text-xs font-bold cursor-pointer"
+                      >
+                        −
+                      </button>
+                      <span className="px-1.5 text-[11px] font-mono-tabular font-semibold">
+                        {Math.round(primary.fontSize || 15)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onStepFontSize(2)}
+                        aria-label="Increase font size"
+                        className="w-6 h-6 rounded-[4px] hover:bg-[var(--velum-surface)] text-xs font-bold cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
+                  )}
+                  {onToggleBold && (
+                    <button
+                      type="button"
+                      onClick={onToggleBold}
+                      aria-pressed={primary.fontWeight === 'bold'}
+                      className={`h-6 px-2 rounded-[6px] text-[11px] font-bold cursor-pointer ${
+                        primary.fontWeight === 'bold'
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                          : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                      }`}
+                    >
+                      B
+                    </button>
+                  )}
+                </div>
+                {onSetTextAlign && (
+                  <div className="grid grid-cols-3 gap-1 pt-1 border-t border-[var(--velum-border)]">
+                    {(['left', 'center', 'right'] as const).map((al) => (
+                      <button
+                        key={al}
+                        type="button"
+                        onClick={() => onSetTextAlign(al)}
+                        className={`h-6 rounded-[5px] text-[11px] font-medium capitalize cursor-pointer ${
+                          (primary.textAlign || 'center') === al
+                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                            : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                        }`}
+                      >
+                        {al}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 3. Tidy Grid / Cluster */}
+          {tidyHandler && (
+            <button
+              type="button"
+              data-testid="quickbar-tidy-btn"
+              onClick={tidyHandler}
+              title="Tidy Grid / Auto-Cluster"
+              aria-label="Tidy Grid or Auto-Cluster"
+              className="w-8 h-8 rounded-[6px] hover:bg-[var(--velum-accent-soft)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <IconUntangle size={15} />
+            </button>
+          )}
+
+          <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
+
+          {/* 4. Duplicate */}
+          <button
+            type="button"
+            data-testid="quickbar-duplicate-btn"
+            onClick={onDuplicate}
+            title="Duplicate (⌘D)"
+            aria-label="Duplicate"
+            className="w-8 h-8 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <IconCopy size={15} />
+          </button>
+
+          {/* 5. Lock */}
+          <button
+            type="button"
+            data-testid="quickbar-lock-btn"
+            onClick={onToggleLock}
+            title={isLocked ? 'Unlock' : 'Lock'}
+            aria-label={isLocked ? 'Unlock' : 'Lock'}
+            aria-pressed={isLocked}
+            className={`w-8 h-8 rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
+              isLocked
+                ? 'bg-[var(--velum-brass-soft)] text-[var(--velum-brass)]'
+                : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+            }`}
+          >
+            {isLocked ? <IconLock size={15} /> : <IconUnlock size={15} />}
+          </button>
+
+          {/* 6. Delete */}
+          <button
+            type="button"
+            data-testid="quickbar-delete-btn"
+            onClick={onDelete}
+            title="Delete (⌫)"
+            aria-label="Delete"
+            className="w-8 h-8 rounded-[6px] hover:bg-[var(--velum-danger)]/12 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-danger)] flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <IconTrash size={15} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={barRef}
+      data-testid="selection-quick-bar"
+      role="toolbar"
+      aria-label="Selection quick actions"
+      className="absolute z-40 -translate-x-1/2 flex flex-col items-center gap-1 select-none max-w-[calc(100%-1rem)]"
+      style={{ left: `${clampedX}px`, top: `${clampedY}px` }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => {
+        if ((e.target as HTMLElement)?.tagName !== 'INPUT') {
+          e.preventDefault();
+        }
+      }}
+    >
+      <div className="velum-floating-rail flex flex-wrap sm:flex-nowrap items-center justify-center gap-0.5 px-2 py-1.5 text-[var(--velum-ink)] max-w-full">
+      {/* Multi-selection counter */}
+      {selectedElements.length > 1 && (
+        <>
+          <span className="px-2 text-[11px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap">
+            {selectedElements.length} selected
+          </span>
+          <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
+        </>
+      )}
+
+      {/* Stroke & Fill tactile circular pigment well triggers */}
+      {showStrokeWell && (
+        <button
+          type="button"
+          data-testid="quickbar-stroke-btn"
+          onClick={() => onOpenColorStudio('stroke')}
+          title={allPlainText ? 'Text ink color studio' : 'Stroke color studio'}
+          aria-label={allPlainText ? 'Text color studio' : 'Stroke color studio'}
+          className="w-7.5 h-7.5 rounded-[7px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
+        >
+          <span
+            className="relative w-[17px] h-[17px] rounded-full ring-1 ring-[var(--velum-border-strong)] flex items-center justify-center shadow-[inset_0_1px_2px_rgba(255,255,255,0.35),inset_0_-1px_2px_rgba(0,0,0,0.2)]"
+            style={{ backgroundColor: primary.strokeColor }}
+          >
+            <span className="w-[5px] h-[5px] rounded-full bg-[var(--velum-surface)] ring-1 ring-black/15" />
+          </span>
+        </button>
+      )}
+
+      {showFillWell && (
+        <button
+          type="button"
+          data-testid="quickbar-fill-btn"
+          onClick={() => onOpenColorStudio('fill')}
+          title="Fill & surface color studio"
+          aria-label="Fill and surface color studio"
+          className="w-7.5 h-7.5 rounded-[7px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
+        >
+          <span
+            className="w-[17px] h-[17px] rounded-full border border-black/15 dark:border-white/20 ring-1 ring-[var(--velum-border-strong)]/80 shadow-xs"
+            style={{
+              background:
+                primary.backgroundColor === 'transparent'
+                  ? 'repeating-conic-gradient(#d4d7de 0% 25%, #ffffff 0% 50%) 50% / 6px 6px'
+                  : primary.backgroundColor,
+            }}
+          />
+        </button>
+      )}
+
+      {/* Text Style Quick Popover (Size, Bold, Alignment) */}
+      {showTextStyleControls && (onSetTextAlign || onToggleBold || onStepFontSize) && (
+        <div className="relative">
+          <button
+            type="button"
+            data-testid="quickbar-text-style-btn"
+            aria-haspopup="true"
+            aria-expanded={openMenu === 'text'}
+            title="Text Style (Size, Bold, Align)"
+            aria-label="Text Style"
+            onClick={() => setOpenMenu((m) => (m === 'text' ? null : 'text'))}
+            className={`h-7.5 px-2 rounded-[8px] text-[11.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+              openMenu === 'text'
+                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+            }`}
+          >
+            <span className="font-serif font-bold text-[12px]">Aa</span>
+            <span className="hidden md:inline">Text</span>
+          </button>
+
+          {openMenu === 'text' && (
+            <div
+              data-testid="quickbar-text-style-popover"
+              className="absolute top-9.5 left-0 z-50 w-52 rounded-[12px] velum-menu-surface p-2 space-y-2 text-left"
+            >
+              <div className="flex items-center justify-between gap-1">
+                {onStepFontSize && (
+                  <div className="inline-flex items-center rounded-[7px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] px-0.5">
+                    <button
+                      type="button"
+                      onClick={() => onStepFontSize(-2)}
+                      title="Smaller text"
+                      aria-label="Decrease font size"
+                      className="w-6 h-6 rounded-[5px] hover:bg-[var(--velum-surface)] text-xs font-bold cursor-pointer"
+                    >
+                      −
+                    </button>
+                    <span className="px-1.5 text-[11px] font-mono-tabular font-semibold">
+                      {Math.round(primary.fontSize || (primary.type === 'text' ? 20 : 15))}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onStepFontSize(2)}
+                      title="Larger text"
+                      aria-label="Increase font size"
+                      className="w-6 h-6 rounded-[5px] hover:bg-[var(--velum-surface)] text-xs font-bold cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                )}
+                {onToggleBold && (
+                  <button
+                    type="button"
+                    onClick={onToggleBold}
+                    aria-pressed={primary.fontWeight === 'bold'}
+                    title="Bold text"
+                    aria-label="Toggle bold"
+                    className={`h-6.5 px-2.5 rounded-[7px] text-[11.5px] font-bold cursor-pointer ${
+                      primary.fontWeight === 'bold'
+                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                        : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                    }`}
+                  >
+                    B
+                  </button>
+                )}
+              </div>
+
+              {onSetTextAlign && (
+                <div className="flex items-center gap-1 pt-1 border-t border-[var(--velum-border)]">
+                  {(
+                    [
+                      { id: 'left' as const, label: 'Left' },
+                      { id: 'center' as const, label: 'Center' },
+                      { id: 'right' as const, label: 'Right' },
+                    ] as const
+                  ).map((al) => (
+                    <button
+                      key={al.id}
+                      type="button"
+                      onClick={() => onSetTextAlign(al.id)}
+                      className={`flex-1 py-1 rounded-[6px] text-[11px] font-medium cursor-pointer ${
+                        (primary.textAlign || 'center') === al.id
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                          : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                      }`}
+                    >
+                      {al.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Align & Distribute Dropdown (2+ Selected) */}
+      {showAlignDistribute && onAlign && (
+        <div className="relative">
+          <button
+            type="button"
+            data-testid="quickbar-align-btn"
+            aria-haspopup="true"
+            aria-expanded={openMenu === 'align'}
+            title="Align & Distribute Selection"
+            aria-label="Align and Distribute"
+            onClick={() => setOpenMenu((m) => (m === 'align' ? null : 'align'))}
+            className={`h-7.5 px-2 rounded-[8px] text-[11.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+              openMenu === 'align'
+                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+            }`}
+          >
+            <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+              <path d="M2.5 2.5v11" />
+              <rect x="5" y="4" width="8.5" height="3" rx="0.8" />
+              <rect x="5" y="9" width="5.5" height="3" rx="0.8" />
+            </svg>
+            <span>Align</span>
+            <IconChevronDown size={11} className="opacity-65" />
+          </button>
+
+          {openMenu === 'align' && (
+            <div
+              data-testid="quickbar-align-menu"
+              className="absolute top-9.5 left-0 z-50 w-48 rounded-[12px] velum-menu-surface p-2 space-y-1.5 text-left"
+            >
+              <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
+                Align
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: 'left' as const, label: 'Left' },
+                    { id: 'center' as const, label: 'Center' },
+                    { id: 'right' as const, label: 'Right' },
+                    { id: 'top' as const, label: 'Top' },
+                    { id: 'middle' as const, label: 'Middle' },
+                    { id: 'bottom' as const, label: 'Bottom' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-testid={`quickbar-align-${item.id}-opt`}
+                    onClick={() => {
+                      onAlign(item.id);
+                      setOpenMenu(null);
+                    }}
+                    className="py-1 px-1.5 rounded-[7px] text-[11px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              {onDistribute && selectedElements.length >= 3 && (
+                <>
+                  <div className="border-t border-[var(--velum-border)] pt-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
+                    Distribute
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      data-testid="quickbar-distribute-h"
+                      onClick={() => {
+                        onDistribute('horizontal');
+                        setOpenMenu(null);
+                      }}
+                      className="py-1 px-2 rounded-[7px] text-[11px] font-medium hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                    >
+                      Horizontal
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="quickbar-distribute-v"
+                      onClick={() => {
+                        onDistribute('vertical');
+                        setOpenMenu(null);
+                      }}
+                      className="py-1 px-2 rounded-[7px] text-[11px] font-medium hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                    >
+                      Vertical
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Switch Shape Type Dropdown */}
+      {onSwitchShapeType &&
+        selectedElements.length === 1 &&
+        !isConnector &&
+        !isTable &&
+        primary.type !== 'frame' &&
+        primary.type !== 'image' &&
+        primary.type !== 'text' && (
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="quickbar-switch-shape-btn"
+              onClick={() => setOpenMenu((m) => (m === 'shape' ? null : 'shape'))}
+              title="Switch shape type"
+              aria-haspopup="listbox"
+              aria-expanded={openMenu === 'shape'}
+              className={`h-7.5 px-2 rounded-[8px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+                openMenu === 'shape'
+                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                  : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              <span>Shape</span>
+              <IconChevronDown size={11} className="opacity-65" />
+            </button>
+            {openMenu === 'shape' && (
+              <div
+                role="listbox"
+                aria-label="Switch shape type"
+                className="absolute top-9.5 left-0 z-50 w-40 rounded-[12px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+              >
+                {(
+                  [
+                    { id: 'rectangle', label: 'Rectangle' },
+                    { id: 'pill', label: 'Rounded Pill' },
+                    { id: 'diamond', label: 'Diamond' },
+                    { id: 'ellipse', label: 'Ellipse' },
+                    { id: 'cylinder', label: 'Database' },
+                    { id: 'cloud', label: 'Cloud' },
+                    { id: 'sticky', label: 'Sticky Note' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      onSwitchShapeType(opt.id);
+                      setOpenMenu(null);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-left cursor-pointer"
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+      {showTextAlignControls && onSetTextAlign && (
+        <>
+          {(showStrokeWell || showFillWell) && <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />}
+          <div className="inline-flex items-center gap-0.5" role="group" aria-label="Text alignment">
+            {(
+              [
+                { id: 'left' as const, label: 'Align text left', paths: ['M3 4.5h10', 'M3 8h6.5', 'M3 11.5h8.5'] },
+                { id: 'center' as const, label: 'Align text center', paths: ['M3 4.5h10', 'M4.75 8h6.5', 'M3.75 11.5h8.5'] },
+                { id: 'right' as const, label: 'Align text right', paths: ['M3 4.5h10', 'M6.5 8h6.5', 'M4.5 11.5h8.5'] },
+              ] as const
+            ).map((al) => {
+              const active = (primary.textAlign || 'center') === al.id;
+              return (
+                <button
+                  key={al.id}
+                  type="button"
+                  data-testid={`quickbar-align-${al.id}`}
+                  aria-label={al.label}
+                  aria-pressed={active}
+                  title={al.label}
+                  onClick={() => onSetTextAlign(al.id)}
+                  className={`w-7 h-7.5 rounded-[7px] flex items-center justify-center transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                      : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                  }`}
+                >
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                    {al.paths.map((d, idx) => (
+                      <path key={idx} d={d} />
+                    ))}
+                  </svg>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {(showStrokeWell || showFillWell || showTextAlignControls) && (
+        <div className="w-px h-4 bg-[var(--velum-border)] mx-1" />
+      )}
+
+      {/* Smart Shape Recognition One-Click Convert */}
+      {recognizedShapeLabel && onConvertRecognizedShape && (
+        <>
+          <button
+            type="button"
+            onClick={onConvertRecognizedShape}
+            className="h-7.5 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-white text-[11.5px] font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <IconSpark size={14} />
+            <span>Clean to {recognizedShapeLabel}</span>
+          </button>
+          <div className="w-px h-4 bg-[var(--velum-border)] mx-1" />
+        </>
+      )}
+
+      {/* Connector-specific aesthetic dropdowns */}
+      {isConnector && (
+        <>
+          {/* Routing Style Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded={openMenu === 'routing'}
+              aria-label={`Connector routing: ${activeRoutingOption.label}`}
+              title="Connector path style"
+              onClick={() => setOpenMenu((m) => (m === 'routing' ? null : 'routing'))}
+              className={`h-7.5 px-2 rounded-[8px] text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                openMenu === 'routing'
+                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                  : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+              }`}
+            >
+              <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <path d={activeRoutingOption.path} />
+              </svg>
+              <span>{activeRoutingOption.label}</span>
+              <IconChevronDown
+                size={12}
+                className={`opacity-60 transition-transform ${openMenu === 'routing' ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {openMenu === 'routing' && (
+              <div
+                role="listbox"
+                aria-label="Connector path style"
+                className="absolute top-9.5 left-0 z-50 w-40 rounded-[12px] velum-menu-surface p-1.5 space-y-0.5"
+              >
+                {ROUTING_OPTIONS.map((opt) => {
+                  const active = currentRouting === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      onMouseEnter={() => onPreviewConnectorStyle?.({ arrowRouting: opt.id })}
+                      onMouseLeave={() => onPreviewConnectorStyle?.(null)}
+                      onClick={() => {
+                        onPreviewConnectorStyle?.(null);
+                        onCycleArrowRouting(opt.id);
+                        setOpenMenu(null);
+                      }}
+                      className={`w-full px-2.5 py-1.5 rounded-[8px] flex items-center justify-between gap-2 text-[12px] transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                          : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] font-medium'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                          <path d={opt.path} />
+                        </svg>
+                        <span>{opt.label}</span>
+                      </span>
+                      {active && <IconCheck size={14} className="text-[var(--velum-accent)]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Arrowhead Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded={openMenu === 'arrowhead'}
+              aria-label={`End arrowhead: ${activeHeadOption.label}`}
+              title="End arrowhead style"
+              onClick={() => setOpenMenu((m) => (m === 'arrowhead' ? null : 'arrowhead'))}
+              className={`h-7.5 px-2 rounded-[8px] text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                openMenu === 'arrowhead'
+                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                  : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+              }`}
+            >
+              <ArrowheadGlyph type={currentHead} />
+              <IconChevronDown
+                size={12}
+                className={`opacity-60 transition-transform ${openMenu === 'arrowhead' ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {openMenu === 'arrowhead' && (
+              <div
+                role="listbox"
+                aria-label="End arrowhead style"
+                className="absolute top-9.5 left-0 z-50 w-44 rounded-[12px] velum-menu-surface p-1.5 space-y-0.5"
+              >
+                {ARROWHEAD_OPTIONS.map((opt) => {
+                  const active = currentHead === opt.id;
+                  return (
+                    <button
+                      key={String(opt.id)}
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      onMouseEnter={() => onPreviewConnectorStyle?.({ endArrowhead: opt.id })}
+                      onMouseLeave={() => onPreviewConnectorStyle?.(null)}
+                      onClick={() => {
+                        onPreviewConnectorStyle?.(null);
+                        onCycleEndArrowhead(opt.id);
+                        setOpenMenu(null);
+                      }}
+                      className={`w-full px-2.5 py-1.5 rounded-[8px] flex items-center justify-between gap-2 text-[12px] transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                          : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] font-medium'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <ArrowheadGlyph type={opt.id} />
+                        <span>{opt.label}</span>
+                      </span>
+                      {active && <IconCheck size={14} className="text-[var(--velum-accent)]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Animated Data Flow Toggle */}
+          <button
+            type="button"
+            onClick={onToggleAnimatedFlow}
+            title="Toggle animated data flow"
+            aria-label="Toggle animated data flow"
+            aria-pressed={Boolean(primary.animatedFlow)}
+            className={`h-7.5 px-2 rounded-[8px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+              primary.animatedFlow
+                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+            }`}
+          >
+            <IconFlowPulse size={14} />
+            <span>Flow</span>
+          </button>
+          <div className="w-px h-4 bg-[var(--velum-border)] mx-1" />
+        </>
+      )}
+
+      {/* Table controls */}
+      {isTable && onTableAction && (
+        <>
+          <button
+            type="button"
+            onClick={() => onTableAction('addRow')}
+            className="h-7.5 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium whitespace-nowrap cursor-pointer"
+          >
+            + Row
+          </button>
+          <button
+            type="button"
+            onClick={() => onTableAction('addCol')}
+            className="h-7.5 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium whitespace-nowrap cursor-pointer"
+          >
+            + Column
+          </button>
+          <div className="w-px h-4 bg-[var(--velum-border)] mx-1" />
+        </>
+      )}
+
+      {/* Mindmap Branch Button for Single Nodes (excluded on connectors, tables, frames, images, plain text) */}
+      {!isConnector &&
+        !isTable &&
+        primary.type !== 'frame' &&
+        primary.type !== 'image' &&
+        primary.type !== 'text' &&
+        selectedElements.length === 1 && (
+        <button
+          type="button"
+          onClick={onSpawnMindmapChild}
+          title="Spawn connected mindmap branch (Alt+Tab)"
+          aria-label="Add connected branch"
+          className="h-7.5 px-2.5 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+        >
+          <IconBranch size={14} />
+          <span>Branch</span>
+        </button>
+      )}
+
+      {/* Pillar 4: Format Painter Brush (1-click style stamp) */}
+      {selectedElements.length === 1 && onToggleFormatPainter && (
+        <button
+          type="button"
+          data-testid="format-painter-btn"
+          onClick={onToggleFormatPainter}
+          aria-pressed={Boolean(formatPainterArmed)}
+          title="Format painter: click another shape to apply this style"
+          aria-label="Format painter"
+          className={`w-7.5 h-7.5 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer ${
+            formatPainterArmed
+              ? 'bg-[var(--velum-accent)] text-white'
+              : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+          }`}
+        >
+          <IconFormatPainter size={14} />
+        </button>
+      )}
+
+      {/* Quick +1 Vote on single sticky/card */}
+      {selectedElements.length === 1 &&
+        !isConnector &&
+        !isTable &&
+        onVoteElement &&
+        (primary.type === 'sticky' || primary.type === 'rectangle') && (
+          <button
+            type="button"
+            data-testid="quickbar-vote-btn"
+            onClick={() => onVoteElement(primary.id, 1)}
+            title="Add +1 dot vote"
+            aria-label={`Vote +1 (${primary.votes || 0})`}
+            className={`h-7.5 px-2 rounded-[8px] text-[11.5px] font-mono-tabular font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+              (primary.votes || 0) > 0
+                ? 'bg-[var(--velum-brass-soft)] text-[var(--velum-brass)]'
+                : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+            }`}
+          >
+            <span>+1</span>
+            {(primary.votes || 0) > 0 && <span>({primary.votes})</span>}
+          </button>
+        )}
+
+      {/* Jump-Link Portal Target (link card to any Page or Camera Bookmark) */}
+      {selectedElements.length === 1 &&
+        !isConnector &&
+        onSetElementLinkTarget &&
+        (pages.length > 1 || bookmarks.length > 0 || Boolean(primary.linkTarget)) && (
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="quickbar-link-btn"
+              aria-haspopup="listbox"
+              aria-expanded={openMenu === 'link'}
+              title={
+                primary.linkTarget
+                  ? `Linked to ${primary.linkTarget.label}`
+                  : 'Link card to a board page or saved view'
+              }
+              onClick={() => setOpenMenu((m) => (m === 'link' ? null : 'link'))}
+              className={`h-7.5 px-2 rounded-[8px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+                primary.linkTarget || openMenu === 'link'
+                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                  : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              <IconLink size={14} className="shrink-0" />
+              <span>{primary.linkTarget ? 'Linked' : 'Link'}</span>
+            </button>
+
+            {openMenu === 'link' && (
+              <div
+                role="listbox"
+                aria-label="Link card destination"
+                className="absolute top-9.5 right-0 z-50 w-52 rounded-[12px] velum-menu-surface p-1.5 space-y-1 text-left"
+              >
+                {pages.length > 1 && (
+                  <div>
+                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                      Board pages
+                    </div>
+                    {pages.map((pg) => (
+                      <button
+                        key={pg.id}
+                        type="button"
+                        onClick={() => {
+                          onSetElementLinkTarget(primary.id, {
+                            kind: 'page',
+                            targetId: pg.id,
+                            label: pg.name,
+                          });
+                          setOpenMenu(null);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-[8px] text-[12px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink)] text-left truncate cursor-pointer"
+                      >
+                        Page · {pg.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {bookmarks.length > 0 && (
+                  <div>
+                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                      Saved views
+                    </div>
+                    {bookmarks.map((bm) => (
+                      <button
+                        key={bm.id}
+                        type="button"
+                        onClick={() => {
+                          onSetElementLinkTarget(primary.id, {
+                            kind: 'bookmark',
+                            targetId: bm.id,
+                            label: bm.name,
+                          });
+                          setOpenMenu(null);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-[8px] text-[12px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink)] text-left truncate cursor-pointer"
+                      >
+                        View · {bm.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {primary.linkTarget && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSetElementLinkTarget(primary.id, undefined);
+                      setOpenMenu(null);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-[8px] text-[11.5px] font-semibold text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 text-left cursor-pointer"
+                  >
+                    Remove link
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+      {/* Pillar 4: Swap Positions when 2 non-connector shapes are selected */}
+      {selectedElements.length === 2 &&
+        onSwapSelectedPair &&
+        selectedElements.every((e) => e.type !== 'arrow' && e.type !== 'line') && (
+          <button
+            type="button"
+            data-testid="swap-pair-btn"
+            onClick={onSwapSelectedPair}
+            title="Swap positions (keeps arrows bound)"
+            aria-label="Swap positions"
+            className="h-7.5 px-2 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
+          >
+            <IconSwap size={14} />
+            <span>Swap</span>
+          </button>
+        )}
+
+      {/* Pillar 4: Untangle Selection when 2+ items selected */}
+      {selectedElements.length >= 2 && onUntangleSelection && (
+        <button
+          type="button"
+          data-testid="untangle-selection-btn"
+          onClick={onUntangleSelection}
+          title="Untangle & tidy selected shapes"
+          aria-label="Untangle selection"
+          className="h-7.5 px-2 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
+        >
+          <IconUntangle size={14} />
+          <span>Untangle</span>
+        </button>
+      )}
+
+      {/* Flip H / V with crisp vector icons */}
+      <button
+        type="button"
+        onClick={() => onFlip('horizontal')}
+        title="Flip horizontal (⇧H)"
+        aria-label="Flip horizontal"
+        className="w-7.5 h-7.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer"
+      >
+        <IconFlipHorizontal size={14} />
+      </button>
+      <button
+        type="button"
+        onClick={() => onFlip('vertical')}
+        title="Flip vertical (⇧V)"
+        aria-label="Flip vertical"
+        className="w-7.5 h-7.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer"
+      >
+        <IconFlipVertical size={14} />
+      </button>
+
+      <div className="w-px h-4 bg-[var(--velum-border)] mx-1" />
+
+      {/* Layer Order (Front / Back), Group / Ungroup, Duplicate, Copy PNG, Lock, Delete */}
+      {(onBringToFront || onSendToBack) && (
+        <div className="relative">
+          <button
+            type="button"
+            data-testid="quickbar-layer-order-btn"
+            aria-haspopup="true"
+            aria-expanded={openMenu === 'order'}
+            onClick={() => setOpenMenu((m) => (m === 'order' ? null : 'order'))}
+            title="Layer Order (Front / Back)"
+            aria-label="Layer Order"
+            className={`h-7.5 px-1.5 rounded-[8px] text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+              openMenu === 'order'
+                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+            }`}
+          >
+            <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2.5" y="2.5" width="7" height="7" rx="1.5" fill="currentColor" fillOpacity="0.18" />
+              <path d="M9.5 6.5h4v7h-7v-4" />
+            </svg>
+            <IconChevronDown size={10} className="opacity-65" />
+          </button>
+          {openMenu === 'order' && (
+            <div
+              data-testid="quickbar-layer-order-menu"
+              className="absolute top-9.5 right-0 z-50 w-40 rounded-[12px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+            >
+              {onBringToFront && (
+                <button
+                  type="button"
+                  data-testid="quickbar-bring-front-btn"
+                  onClick={() => {
+                    onBringToFront();
+                    setOpenMenu(null);
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center justify-between cursor-pointer"
+                >
+                  <span>Bring to Front</span>
+                  <span className="text-[10px] font-mono opacity-60">]</span>
+                </button>
+              )}
+              {onSendToBack && (
+                <button
+                  type="button"
+                  data-testid="quickbar-send-back-btn"
+                  onClick={() => {
+                    onSendToBack();
+                    setOpenMenu(null);
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center justify-between cursor-pointer"
+                >
+                  <span>Send to Back</span>
+                  <span className="text-[10px] font-mono opacity-60">[</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {showGroupToggle && onToggleGroup && (
+        <button
+          type="button"
+          data-testid="quickbar-group-btn"
+          onClick={onToggleGroup}
+          title={isGrouped ? 'Ungroup (⇧⌘G)' : 'Group selection (⌘G)'}
+          aria-label={isGrouped ? 'Ungroup' : 'Group'}
+          aria-pressed={isGrouped}
+          className={`h-7.5 px-2 rounded-[8px] text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+            isGrouped
+              ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+              : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+          }`}
+        >
+          <span>{isGrouped ? 'Ungroup' : 'Group'}</span>
+        </button>
+      )}
+
+      <button
+        type="button"
+        onClick={onDuplicate}
+        title="Duplicate (⌘D)"
+        aria-label="Duplicate selection"
+        className="w-7.5 h-7.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer"
+      >
+        <IconCopy size={14} />
+      </button>
+
+      <button
+        type="button"
+        onClick={onCopyPNG}
+        title="Copy selection as PNG"
+        aria-label="Copy selection as PNG"
+        className="w-7.5 h-7.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer"
+      >
+        <IconImage size={14} />
+      </button>
+
+      <button
+        type="button"
+        onClick={onToggleLock}
+        title={isLocked ? 'Unlock element' : 'Lock element'}
+        aria-label={isLocked ? 'Unlock element' : 'Lock element'}
+        aria-pressed={isLocked}
+        className={`w-7.5 h-7.5 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer ${
+          isLocked
+            ? 'bg-[var(--velum-brass-soft)] text-[var(--velum-brass)]'
+            : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+        }`}
+      >
+        {isLocked ? <IconLock size={14} /> : <IconUnlock size={14} />}
+      </button>
+
+      <button
+        type="button"
+        onClick={onDelete}
+        title="Delete (⌫)"
+        aria-label="Delete selection"
+        className="w-7.5 h-7.5 rounded-[8px] hover:bg-[var(--velum-danger)]/12 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-danger)] flex items-center justify-center transition-colors cursor-pointer"
+      >
+        <IconTrash size={14} />
+      </button>
+      </div>
+
+      {/* Mixed-Marquee Selection Filter Strip */}
+      {categorySummary && categorySummary.hasMixedTypes && onFilterSelection && (
+        <div
+          data-testid="selection-filter-strip"
+          className="velum-instrument-rail flex flex-wrap items-center justify-center gap-1 px-2 py-1 text-[11px] text-[var(--velum-ink-secondary)]"
+        >
+          <span className="text-[10px] uppercase tracking-[0.06em] font-semibold text-[var(--velum-ink-muted)] mr-0.5">
+            Keep
+          </span>
+          {categorySummary.shapesCount > 0 && categorySummary.shapesCount < categorySummary.total && (
+            <button
+              type="button"
+              data-testid="filter-sel-shapes"
+              onClick={() => onFilterSelection('shapes')}
+              className="px-2 py-0.5 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-medium transition-colors cursor-pointer"
+            >
+              Shapes · {categorySummary.shapesCount}
+            </button>
+          )}
+          {categorySummary.arrowsCount > 0 && categorySummary.arrowsCount < categorySummary.total && (
+            <button
+              type="button"
+              data-testid="filter-sel-arrows"
+              onClick={() => onFilterSelection('arrows')}
+              className="px-2 py-0.5 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-medium transition-colors cursor-pointer"
+            >
+              Arrows · {categorySummary.arrowsCount}
+            </button>
+          )}
+          {categorySummary.textCount > 0 && categorySummary.textCount < categorySummary.total && (
+            <button
+              type="button"
+              data-testid="filter-sel-text"
+              onClick={() => onFilterSelection('text')}
+              className="px-2 py-0.5 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-medium transition-colors cursor-pointer"
+            >
+              Text · {categorySummary.textCount}
+            </button>
+          )}
+          {categorySummary.sameStrokeCount > 0 && categorySummary.sameStrokeCount < categorySummary.total && (
+            <button
+              type="button"
+              data-testid="filter-sel-color"
+              onClick={() => onFilterSelection('same-stroke')}
+              className="px-2 py-0.5 rounded-[6px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] font-medium transition-colors cursor-pointer"
+            >
+              Same ink · {categorySummary.sameStrokeCount}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

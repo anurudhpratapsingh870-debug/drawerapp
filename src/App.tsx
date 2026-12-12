@@ -1,0 +1,1881 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { auth, signInWithGoogle, signOutUser } from './firebase';
+import {
+  ensureUserWorkspace,
+  loadWorkspaceSnapshot,
+  saveCloudScene,
+  deleteCloudScene,
+  saveCloudFolder,
+  deleteCloudFolder,
+  saveCloudLibrary,
+  createCloudVersionSnapshot,
+  saveCloudComment,
+  saveWorkspaceMember,
+  updateWorkspacePolicies,
+  publishPublicShare,
+  fetchPublicShare,
+  subscribeToSceneDetails,
+} from './services/cloudWorkspaceService';
+import {
+  SceneDocument,
+  WorkspaceFolder,
+  LibraryComponent,
+  WorkspaceMember,
+  UILanguageCode,
+  ExcalidrawElement,
+  SceneVersionSnapshot,
+  CommentThread,
+  LocalSaveStatus,
+  SubAppId,
+} from './types/excalidraw';
+import {
+  INITIAL_SCENES,
+  INITIAL_FOLDERS,
+  INITIAL_LIBRARIES,
+  VelumTemplateId,
+  createTemplateSceneElements,
+} from './data/seedWorkspace';
+import {
+  SUB_APP_DEFINITIONS,
+  resolveSceneSubApp,
+  subAppToComplexityMode,
+} from './utils/subAppEngine';
+import { MODE_AESTHETIC_PRESETS } from './utils/workspaceModeEngine';
+import { createExcalidrawElement } from './utils/excalidrawEngine';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import {
+  MarketingNavbar,
+  MarketingFooter,
+  ActiveAppView,
+} from './components/MarketingChrome';
+import {
+  HomeMarketingView,
+  PricingMarketingView,
+  RoadmapMarketingView,
+} from './components/MarketingViews';
+import { WorkspaceDashboard } from './components/WorkspaceDashboard';
+import { WhiteboardEditor } from './components/WhiteboardEditor';
+import { StudioStyleDrawer } from './components/StudioStyleDrawer';
+import { ShortcutsModal } from './components/ShortcutsModal';
+import { NewCanvasTemplateModal } from './components/NewCanvasTemplateModal';
+import { OfflineIndicator } from './components/PWAInstallControl';
+import {
+  CANVAS_TEMPLATES,
+  CanvasTemplateCategory,
+  CanvasTemplateDefinition,
+  CanvasTemplateFilterCategory,
+  CanvasTemplateId,
+  TemplateStartVariant,
+  cloneElementsWithRemappedBindings,
+  computeInitialTemplateViewport,
+  computeNonOverlappingInsertOrigin,
+  createAndSaveCustomTemplate,
+  deleteStoredCustomTemplate,
+  instantiateCanvasTemplate,
+  loadCustomTemplates,
+} from './utils/canvasTemplates';
+import { CanvasGridStyle } from './types/excalidraw';
+import {
+  loadFullVaultFromIndexedDB,
+  saveSceneToVault,
+  saveAllScenesToVault,
+  deleteSceneFromVault,
+  saveVaultMeta,
+  loadRecentColors,
+  serializeVaultBackup,
+  parseVaultBackup,
+  estimateVaultSizeBytes,
+  formatStorageBytes,
+  validateAndQuarantineScenes,
+} from './utils/offlineVault';
+import {
+  decodeBoardFromUrlHash,
+  OFFLINE_URL_HASH_PREFIX,
+} from './utils/canvasFlowEngine';
+import { parseImportedFileToElements } from './utils/usabilityEngine';
+import { buildCuratedTechnicalPacks } from './utils/excalidrawLib';
+
+const LEGACY_STORAGE_KEY_SCENES = 'velum_studio_scenes_v5';
+const LEGACY_STORAGE_KEY_FOLDERS = 'velum_studio_folders_v4';
+const LEGACY_STORAGE_KEY_LIBS = 'velum_studio_libs_v4';
+const LEGACY_STORAGE_KEY_MEMBERS = 'velum_studio_members_v2';
+const STORAGE_KEY_THEME = 'velum_theme_v1';
+const STORAGE_KEY_LAST_SCENE = 'velum_last_active_scene_v1';
+const STORAGE_KEY_LAST_VIEW = 'velum_last_view_v1';
+const STORAGE_KEY_RETURNING = 'velum_returning_user_v1';
+
+function AppShell() {
+  const [activeView, setActiveView] = useState<ActiveAppView>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const appParam = params.get('app');
+    if (
+      window.location.hash.startsWith(OFFLINE_URL_HASH_PREFIX) ||
+      params.get('share') ||
+      params.get('autostart') === '1' ||
+      params.get('view') === 'editor' ||
+      appParam === 'sketch' ||
+      appParam === 'workshop' ||
+      appParam === 'architect'
+    ) {
+      return 'editor';
+    }
+    if (params.get('view') === 'workspace') return 'workspace';
+    if (params.get('view') === 'home') return 'home';
+    if (params.get('view') === 'pricing') return 'pricing';
+    if (params.get('view') === 'roadmap') return 'roadmap';
+    // Overview-first architecture: Overview & Top Navbar launch into the 3 isolated sub-apps
+    return 'workspace';
+  });
+
+  const [lang, setLang] = useState<UILanguageCode>('EN');
+  const [appTheme, setAppTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_THEME);
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'light';
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', appTheme === 'dark');
+    try {
+      localStorage.setItem(STORAGE_KEY_THEME, appTheme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [appTheme]);
+
+  const handleToggleTheme = useCallback(() => {
+    setAppTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  const [showGlobalShortcuts, setShowGlobalShortcuts] = useState(false);
+  const [styleDrawerOpen, setStyleDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    const handleCloseTransient = () => {
+      setStyleDrawerOpen(false);
+    };
+    window.addEventListener('velum-close-all-transient', handleCloseTransient);
+    return () => window.removeEventListener('velum-close-all-transient', handleCloseTransient);
+  }, []);
+
+  const [quickStartModal, setQuickStartModal] = useState<{
+    open: boolean;
+    folderId?: string;
+    initialCategory?: CanvasTemplateFilterCategory;
+    mode?: 'create' | 'insert';
+    openSaveComposer?: boolean;
+  }>({ open: false });
+  const [customTemplates, setCustomTemplates] = useState<CanvasTemplateDefinition[]>(() =>
+    loadCustomTemplates()
+  );
+
+  useEffect(() => {
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable;
+
+      if (isTyping) return;
+
+      // Alt + 1..5 navigates smoothly between Overview, Workspace, Studio, Pricing, Releases
+      if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+        const navMap: Record<string, ActiveAppView> = {
+          '1': 'home',
+          '2': 'workspace',
+          '3': 'editor',
+          '4': 'pricing',
+          '5': 'roadmap',
+        };
+        const nextView = navMap[e.key];
+        if (nextView) {
+          e.preventDefault();
+          setEditorInitialMode('default');
+          setActiveView(nextView);
+          return;
+        }
+      }
+
+      if (activeView === 'editor') return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key === '/') {
+        e.preventDefault();
+        setShowGlobalShortcuts((v) => !v);
+        return;
+      }
+
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault();
+        setShowGlobalShortcuts((v) => !v);
+        return;
+      }
+
+      if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        handleToggleTheme();
+      }
+    };
+
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, [activeView, handleToggleTheme]);
+
+  const [editorInitialMode, setEditorInitialMode] = useState<
+    'default' | 'ai-diagram' | 'wireframe-code' | 'mermaid' | 'present'
+  >('default');
+
+  // Firebase Auth & Cloud Workspace state
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [cloudLoading, setCloudLoading] = useState(false);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<'guest' | 'saving' | 'synced'>('guest');
+
+  const [scenes, setScenes] = useState<SceneDocument[]>(() => {
+    try {
+      const saved = localStorage.getItem(LEGACY_STORAGE_KEY_SCENES);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const { validScenes } = validateAndQuarantineScenes(parsed);
+          if (validScenes.length > 0) return validScenes;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return INITIAL_SCENES;
+  });
+
+  const [folders, setFolders] = useState<WorkspaceFolder[]>(() => {
+    try {
+      const saved = localStorage.getItem(LEGACY_STORAGE_KEY_FOLDERS);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return INITIAL_FOLDERS;
+  });
+
+  const [libraries, setLibraries] = useState<LibraryComponent[]>(() => {
+    try {
+      const saved = localStorage.getItem(LEGACY_STORAGE_KEY_LIBS);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return [...INITIAL_LIBRARIES, ...buildCuratedTechnicalPacks()];
+  });
+
+  // Honest guest state: no fabricated teammates; populated strictly when signed into a Cloud workspace
+  const [members, setMembers] = useState<WorkspaceMember[]>([]);
+  const [folderContexts, setFolderContexts] = useState<Record<string, string>>({});
+  const [localSaveStatus, setLocalSaveStatus] = useState<LocalSaveStatus>('saved');
+  const [quarantinedCount, setQuarantinedCount] = useState<number>(0);
+
+  const [policies, setPolicies] = useState({
+    ssoEnabled: false,
+    domainCaptureEnabled: false,
+    verifiedDomain: '',
+  });
+
+  const [activeSceneId, setActiveSceneId] = useState<string>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const appParam = params.get('app');
+    if (appParam === 'sketch' || appParam === 'workshop' || appParam === 'architect') {
+      const matched = scenes.find(
+        (s) => !s.isTrashed && resolveSceneSubApp(s) === appParam
+      );
+      if (matched) return matched.id;
+    }
+    const sceneParam = params.get('scene');
+    if (sceneParam && scenes.some((s) => s.id === sceneParam)) {
+      return sceneParam;
+    }
+    try {
+      const lastId = localStorage.getItem(STORAGE_KEY_LAST_SCENE);
+      if (lastId && scenes.some((s) => s.id === lastId && !s.isTrashed)) {
+        return lastId;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return scenes[0]?.id || INITIAL_SCENES[0].id;
+  });
+  const [urlViewMode, setUrlViewMode] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('mode') === 'view';
+  });
+  const [sharedScene, setSharedScene] = useState<SceneDocument | null>(null);
+  const [focusElementId, setFocusElementId] = useState<string | null>(null);
+  const [globalDropActive, setGlobalDropActive] = useState(false);
+  const heroSketchRef = useRef<{ elements: ExcalidrawElement[]; isModified: boolean }>({
+    elements: [],
+    isModified: false,
+  });
+
+  // Debounced cloud scene save tracker (skip no-op writes & throttle >= 1.2s)
+  const saveTimerRef = useRef<number | null>(null);
+  const lastSavedHashRef = useRef<Record<string, string>>({});
+
+  // Resolve ?share=<shareId> public link if present on startup
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const shareParam = params.get('share');
+    if (!shareParam) return;
+    let cancelled = false;
+    void fetchPublicShare(shareParam)
+      .then((doc) => {
+        if (!cancelled && doc) {
+          setSharedScene(doc);
+          setActiveView('editor');
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to resolve public share link:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Resolve zero-backend offline share URL (#velum-board=...) on startup and hashchange
+  useEffect(() => {
+    let cancelled = false;
+    const loadFromHash = async () => {
+      if (!window.location.hash.startsWith(OFFLINE_URL_HASH_PREFIX)) return;
+      const decoded = await decodeBoardFromUrlHash(window.location.hash);
+      if (cancelled || !decoded) return;
+      const offlineScene: SceneDocument = {
+        id: `offline_shared_${Date.now()}`,
+        title: decoded.title || 'Offline Shared Board',
+        folderId: folders[0]?.id || 'folder_arch',
+        tags: ['Offline Share', 'Local'],
+        updatedAt: 'Just now',
+        isFavorite: false,
+        author: 'Offline Share Link',
+        collaboratorsCount: 1,
+        elements: decoded.elements,
+        comments: [],
+        appState: {
+          viewBackgroundColor: '#fbfbf9',
+          zoom: 1,
+          scrollX: 0,
+          scrollY: 0,
+          gridSize: 24,
+          gridStyle: 'dots',
+          theme: decoded.theme || appTheme,
+          zenModeEnabled: false,
+          viewModeEnabled: false,
+          roughBowing: 1,
+          hachureGap: 5,
+        },
+      };
+      setSharedScene(offlineScene);
+      setActiveView('editor');
+    };
+
+    void loadFromHash();
+    const onHashChange = () => {
+      void loadFromHash();
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('hashchange', onHashChange);
+    };
+  }, [appTheme, folders]);
+
+  // Subscribe to Firebase Authentication & hydrate Firestore workspace when signed in
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      setFirebaseUser(user);
+      if (!user) {
+        setWorkspaceId(null);
+        setCloudSyncStatus('guest');
+        return;
+      }
+
+      setCloudLoading(true);
+      try {
+        const wsId = await ensureUserWorkspace(
+          user,
+          INITIAL_FOLDERS,
+          INITIAL_SCENES,
+          INITIAL_LIBRARIES
+        );
+        setWorkspaceId(wsId);
+        const snap = await loadWorkspaceSnapshot(wsId);
+        if (snap.scenes.length > 0) {
+          setScenes(snap.scenes);
+          setActiveSceneId((prev) =>
+            snap.scenes.some((s) => s.id === prev) ? prev : snap.scenes[0].id
+          );
+        }
+        if (snap.folders.length > 0) setFolders(snap.folders);
+        if (snap.libraries.length > 0) setLibraries(snap.libraries);
+        if (snap.members.length > 0) setMembers(snap.members);
+        setPolicies(snap.policies);
+        setCloudSyncStatus('synced');
+      } catch (err) {
+        console.error('Workspace cloud hydration failed:', err);
+      } finally {
+        setCloudLoading(false);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Subscribe to active scene's cloud version snapshots & comment threads when signed in
+  useEffect(() => {
+    if (!firebaseUser || !workspaceId || !activeSceneId || sharedScene) return;
+    const unsub = subscribeToSceneDetails(
+      workspaceId,
+      activeSceneId,
+      (cloudVersions) => {
+        setScenes((prev) =>
+          prev.map((s) => (s.id === activeSceneId ? { ...s, versions: cloudVersions } : s))
+        );
+      },
+      (cloudComments) => {
+        setScenes((prev) =>
+          prev.map((s) => (s.id === activeSceneId ? { ...s, comments: cloudComments } : s))
+        );
+      }
+    );
+    return () => unsub();
+  }, [firebaseUser, workspaceId, activeSceneId, sharedScene]);
+
+  // Record tiny returning-user routing preferences (<100 bytes in localStorage)
+  useEffect(() => {
+    try {
+      if (activeView === 'editor' || activeView === 'workspace') {
+        localStorage.setItem(STORAGE_KEY_RETURNING, '1');
+        localStorage.setItem(STORAGE_KEY_LAST_VIEW, activeView);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [activeView]);
+
+  useEffect(() => {
+    if (!activeSceneId || sharedScene) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_LAST_SCENE, activeSceneId);
+    } catch {
+      // ignore storage errors
+    }
+  }, [activeSceneId, sharedScene]);
+
+  // Primary IndexedDB v2 vault hydration + automatic one-time migration out of 5MB localStorage
+  const vaultHydratedRef = useRef(false);
+  const pendingLocalWriteRef = useRef(false);
+  const dirtySceneIdsRef = useRef<Set<string>>(new Set());
+  const scenesRef = useRef(scenes);
+  scenesRef.current = scenes;
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadFullVaultFromIndexedDB().then(async (loaded) => {
+      if (cancelled) return;
+      if (loaded && loaded.scenes.length > 0 && !firebaseUser) {
+        setScenes(loaded.scenes);
+        if (loaded.folders.length > 0) setFolders(loaded.folders);
+        if (loaded.libraries.length > 0) setLibraries(loaded.libraries);
+        if (loaded.folderContexts) setFolderContexts(loaded.folderContexts);
+        if (loaded.quarantinedCount > 0) setQuarantinedCount(loaded.quarantinedCount);
+        try {
+          const lastId = localStorage.getItem(STORAGE_KEY_LAST_SCENE);
+          if (lastId && loaded.scenes.some((s) => s.id === lastId && !s.isTrashed)) {
+            setActiveSceneId(lastId);
+          } else if (!loaded.scenes.some((s) => s.id === activeSceneId)) {
+            setActiveSceneId(loaded.scenes[0].id);
+          }
+        } catch {
+          // ignore storage errors
+        }
+      } else if (!firebaseUser) {
+        await saveAllScenesToVault(scenesRef.current);
+        await saveVaultMeta({
+          folders,
+          libraries,
+          recentColors: loadRecentColors(),
+          folderContexts,
+          sceneOrder: scenesRef.current.map((s) => s.id),
+        });
+      }
+
+      // Remove bulky legacy localStorage keys so the 5MB browser cap never stalls or drops data
+      try {
+        localStorage.removeItem(LEGACY_STORAGE_KEY_SCENES);
+        localStorage.removeItem(LEGACY_STORAGE_KEY_FOLDERS);
+        localStorage.removeItem(LEGACY_STORAGE_KEY_LIBS);
+        localStorage.removeItem(LEGACY_STORAGE_KEY_MEMBERS);
+      } catch {
+        // ignore storage errors
+      }
+      vaultHydratedRef.current = true;
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firebaseUser]);
+
+  // Fast per-scene debounced IndexedDB v2 persistence
+  useEffect(() => {
+    if (!vaultHydratedRef.current) return;
+    pendingLocalWriteRef.current = true;
+    setLocalSaveStatus('saving');
+    const timer = window.setTimeout(async () => {
+      const dirtyIds = Array.from(dirtySceneIdsRef.current);
+      dirtySceneIdsRef.current.clear();
+      let ok = true;
+      if (dirtyIds.length > 0 && dirtyIds.length <= 4) {
+        for (const id of dirtyIds) {
+          const target = scenesRef.current.find((s) => s.id === id);
+          if (target) {
+            const res = await saveSceneToVault(target);
+            if (!res.ok) ok = false;
+          }
+        }
+      } else {
+        ok = await saveAllScenesToVault(scenesRef.current);
+      }
+      await saveVaultMeta({
+        folders,
+        libraries,
+        recentColors: loadRecentColors(),
+        folderContexts,
+        sceneOrder: scenesRef.current.map((s) => s.id),
+      });
+      pendingLocalWriteRef.current = false;
+      setLocalSaveStatus(ok ? 'saved' : 'error');
+    }, 420);
+    return () => window.clearTimeout(timer);
+  }, [scenes, folders, libraries, folderContexts]);
+
+  // Warn before unload strictly when a local IndexedDB write is actively pending
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (pendingLocalWriteRef.current) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
+
+  // Cleanup debounce timer on unmount
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, []);
+
+  const baseActiveScene =
+    sharedScene ||
+    scenes.find((s) => s.id === activeSceneId && !s.isTrashed) ||
+    scenes.find((s) => !s.isTrashed) ||
+    scenes[0] ||
+    INITIAL_SCENES[0];
+
+  const activeScene: SceneDocument =
+    !sharedScene && urlViewMode && !baseActiveScene.appState.viewModeEnabled
+      ? {
+          ...baseActiveScene,
+          appState: {
+            ...baseActiveScene.appState,
+            viewModeEnabled: true,
+          },
+        }
+      : baseActiveScene;
+
+  const handleSignInGoogle = useCallback(async () => {
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      console.error('Google Sign-In failed or cancelled:', err);
+    }
+  }, []);
+
+  const handleSignOut = useCallback(async () => {
+    try {
+      await signOutUser();
+      setWorkspaceId(null);
+      setCloudSyncStatus('guest');
+    } catch (err) {
+      console.error('Sign out error:', err);
+    }
+  }, []);
+
+  const scheduleCloudSceneSave = useCallback(
+    (updated: SceneDocument) => {
+      if (!firebaseUser || !workspaceId || sharedScene) return;
+
+      setCloudSyncStatus('saving');
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = window.setTimeout(async () => {
+        const hash = JSON.stringify({
+          title: updated.title,
+          folderId: updated.folderId,
+          isFavorite: updated.isFavorite,
+          isTrashed: updated.isTrashed,
+          elements: updated.elements,
+          appState: updated.appState,
+        });
+        if (lastSavedHashRef.current[updated.id] === hash) {
+          setCloudSyncStatus('synced');
+          return;
+        }
+        try {
+          await saveCloudScene(workspaceId, firebaseUser.uid, updated, false);
+          lastSavedHashRef.current[updated.id] = hash;
+          setCloudSyncStatus('synced');
+        } catch (err) {
+          console.error('Debounced cloud save error:', err);
+        }
+      }, 1400);
+    },
+    [firebaseUser, workspaceId, sharedScene]
+  );
+
+  const handleUpdateScene = useCallback(
+    (updated: SceneDocument) => {
+      if (sharedScene && updated.id === sharedScene.id) {
+        setSharedScene(updated);
+        return;
+      }
+      if (urlViewMode && !updated.appState.viewModeEnabled) {
+        setUrlViewMode(false);
+      }
+      dirtySceneIdsRef.current.add(updated.id);
+      setScenes((prev) => {
+        const exists = prev.some((s) => s.id === updated.id);
+        return exists ? prev.map((s) => (s.id === updated.id ? updated : s)) : [updated, ...prev];
+      });
+      scheduleCloudSceneSave(updated);
+    },
+    [sharedScene, urlViewMode, scheduleCloudSceneSave]
+  );
+
+  const handleCreateScene = (
+    title: string,
+    folderId: string,
+    template: VelumTemplateId = 'architecture'
+  ) => {
+    const starterElements = createTemplateSceneElements(template);
+    const tagMap: Record<VelumTemplateId, string> = {
+      blank: 'Canvas',
+      architecture: 'Architecture',
+      wireframe: 'Wireframe',
+      clinical: 'Healthcare',
+      finance: 'Finance',
+      education: 'Education',
+      legal: 'Legal',
+      floorplan: 'Floorplan',
+      logistics: 'Supply Chain',
+      journey: 'Journey',
+      sprint: 'Sprint',
+    };
+    const appType: SubAppId =
+      template === 'sprint' || template === 'journey'
+        ? 'workshop'
+        : template === 'blank' || template === 'wireframe' || template === 'floorplan'
+        ? 'sketch'
+        : 'architect';
+    const complexityMode = subAppToComplexityMode(appType);
+    const preset = MODE_AESTHETIC_PRESETS[complexityMode];
+    const modeSpec = appTheme === 'dark' ? preset.dark : preset.light;
+
+    const newScene: SceneDocument = {
+      id: `scene_${Date.now()}`,
+      appType,
+      title,
+      folderId,
+      tags: [tagMap[template], SUB_APP_DEFINITIONS[appType].name],
+      updatedAt: 'Just now',
+      isFavorite: false,
+      author: firebaseUser?.displayName || 'Guest Creator',
+      collaboratorsCount: 1,
+      elements: starterElements,
+      comments: [],
+      appState: {
+        viewBackgroundColor: modeSpec.canvasBg,
+        zoom: 1,
+        scrollX: 0,
+        scrollY: 0,
+        gridSize: 20,
+        gridStyle: modeSpec.gridStyle,
+        theme: appTheme,
+        zenModeEnabled: false,
+        viewModeEnabled: false,
+        complexityMode,
+        snapToPort: appType === 'architect',
+        sketchPaletteId: appType === 'sketch' ? (appTheme === 'dark' ? 'chalk-dark' : 'ink-paper') : undefined,
+        roughBowing: appType === 'sketch' ? 1 : 0,
+        hachureGap: 5,
+      },
+    };
+
+    setSharedScene(null);
+    setUrlViewMode(false);
+    setFocusElementId(null);
+    setScenes((prev) => [newScene, ...prev]);
+    setActiveSceneId(newScene.id);
+    setEditorInitialMode('default');
+    setActiveView('editor');
+
+    if (firebaseUser && workspaceId) {
+      void saveCloudScene(workspaceId, firebaseUser.uid, newScene, true);
+    }
+  };
+
+  const handleCreateSubAppScene = useCallback(
+    (app: SubAppId, initialMode: 'default' | 'ai-diagram' = 'default') => {
+      const def = SUB_APP_DEFINITIONS[app];
+      const complexityMode = subAppToComplexityMode(app);
+      const preset = MODE_AESTHETIC_PRESETS[complexityMode];
+      const modeSpec = appTheme === 'dark' ? preset.dark : preset.light;
+      const newScene: SceneDocument = {
+        id: `scene_${app}_${Date.now()}`,
+        appType: app,
+        title: def.defaultTitle,
+        folderId:
+          folders.find((f) =>
+            app === 'architect'
+              ? /arch/i.test(f.name)
+              : app === 'workshop'
+              ? /sprint|retro|workshop/i.test(f.name)
+              : /product|wireframe|sketch/i.test(f.name)
+          )?.id ||
+          folders[0]?.id ||
+          'folder_arch',
+        tags: [def.name],
+        updatedAt: 'Just now',
+        isFavorite: false,
+        author: firebaseUser?.displayName || 'Guest Creator',
+        collaboratorsCount: 1,
+        elements: [],
+        comments: [],
+        appState: {
+          viewBackgroundColor: modeSpec.canvasBg,
+          zoom: 1,
+          scrollX: 0,
+          scrollY: 0,
+          gridSize: 20,
+          gridStyle: modeSpec.gridStyle,
+          theme: appTheme,
+          zenModeEnabled: false,
+          viewModeEnabled: false,
+          complexityMode,
+          snapToPort: app === 'architect',
+          sketchPaletteId: app === 'sketch' ? (appTheme === 'dark' ? 'chalk-dark' : 'ink-paper') : undefined,
+          roughBowing: app === 'sketch' ? 1 : 0,
+          hachureGap: 5,
+        },
+      };
+
+      setSharedScene(null);
+      setUrlViewMode(false);
+      setFocusElementId(null);
+      setScenes((prev) => [newScene, ...prev]);
+      setActiveSceneId(newScene.id);
+      setEditorInitialMode(initialMode);
+      setActiveView('editor');
+
+      if (firebaseUser && workspaceId) {
+        void saveCloudScene(workspaceId, firebaseUser.uid, newScene, true);
+      }
+    },
+    [appTheme, firebaseUser, folders, workspaceId]
+  );
+
+  const handleLaunchSubApp = useCallback(
+    (app: SubAppId) => {
+      const existing = scenes.find((s) => !s.isTrashed && resolveSceneSubApp(s) === app);
+      if (!existing) {
+        handleCreateSubAppScene(app);
+        return;
+      }
+      setSharedScene(null);
+      setUrlViewMode(false);
+      setFocusElementId(null);
+      setActiveSceneId(existing.id);
+      setEditorInitialMode('default');
+      setActiveView('editor');
+    },
+    [handleCreateSubAppScene, scenes]
+  );
+
+  const handleOpenNewCanvasModal = useCallback(
+    (folderId?: string, initialCategory: CanvasTemplateFilterCategory = 'all') => {
+      setQuickStartModal({
+        open: true,
+        folderId: folderId || activeScene?.folderId || folders[0]?.id || 'folder_arch',
+        initialCategory,
+        mode: 'create',
+        openSaveComposer: false,
+      });
+    },
+    [activeScene?.folderId, folders]
+  );
+
+  const handleOpenTemplateStudio = useCallback(
+    (options?: {
+      mode?: 'create' | 'insert';
+      category?: CanvasTemplateFilterCategory;
+      openSave?: boolean;
+    }) => {
+      setQuickStartModal({
+        open: true,
+        folderId: activeScene?.folderId || folders[0]?.id || 'folder_arch',
+        initialCategory: options?.category || 'all',
+        mode: options?.mode || 'insert',
+        openSaveComposer: Boolean(options?.openSave),
+      });
+    },
+    [activeScene?.folderId, folders]
+  );
+
+  const handleSaveCustomTemplate = useCallback(
+    (input: {
+      title: string;
+      category: Exclude<CanvasTemplateCategory, 'blank' | 'custom'>;
+      subcategory: string;
+      description: string;
+      gridStyle: CanvasGridStyle;
+      elements: ExcalidrawElement[];
+    }): CanvasTemplateDefinition | null => {
+      const nextList = createAndSaveCustomTemplate(input);
+      setCustomTemplates(nextList);
+      return nextList[0] || null;
+    },
+    []
+  );
+
+  const handleDeleteCustomTemplate = useCallback((templateId: string) => {
+    const nextList = deleteStoredCustomTemplate(templateId);
+    setCustomTemplates(nextList);
+  }, []);
+
+  const handleCreateCanvasFromTemplate = useCallback(
+    ({
+      title,
+      folderId,
+      templateId,
+      variant = 'populated',
+    }: {
+      title: string;
+      folderId: string | null;
+      templateId: CanvasTemplateId;
+      variant?: TemplateStartVariant;
+    }) => {
+      const instantiated = instantiateCanvasTemplate(templateId, {
+        customTemplates,
+        variant,
+      });
+      const viewport = computeInitialTemplateViewport(instantiated.elements);
+      const cleanTitle = title.trim() || instantiated.defaultTitle;
+      const appType: SubAppId =
+        templateId.startsWith('workshop-') || instantiated.tags.some((t) => /retro|workshop|brainstorm|journey/i.test(t))
+          ? 'workshop'
+          : templateId.startsWith('arch-') ||
+            templateId.startsWith('erd-') ||
+            instantiated.tags.some((t) => /architecture|c4|erd|cloud|sql|kubernetes/i.test(t))
+          ? 'architect'
+          : 'sketch';
+      const complexityMode = subAppToComplexityMode(appType);
+      const preset = MODE_AESTHETIC_PRESETS[complexityMode];
+      const modeSpec = appTheme === 'dark' ? preset.dark : preset.light;
+
+      const newScene: SceneDocument = {
+        id: `scene_${Date.now()}`,
+        appType,
+        title: cleanTitle,
+        folderId: folderId || folders[0]?.id || 'folder_arch',
+        tags: instantiated.tags,
+        updatedAt: 'Just now',
+        isFavorite: false,
+        author: firebaseUser?.displayName || 'Guest Creator',
+        collaboratorsCount: 1,
+        elements: instantiated.elements,
+        comments: [],
+        appState: {
+          viewBackgroundColor: modeSpec.canvasBg,
+          zoom: viewport.zoom,
+          scrollX: viewport.scrollX,
+          scrollY: viewport.scrollY,
+          gridSize: 20,
+          gridStyle: instantiated.gridStyle || modeSpec.gridStyle,
+          theme: appTheme,
+          zenModeEnabled: false,
+          viewModeEnabled: false,
+          complexityMode,
+          snapToPort: appType === 'architect',
+          roughBowing: appType === 'sketch' ? 1 : 0,
+          hachureGap: 5,
+        },
+      };
+
+      setQuickStartModal((prev) => ({ ...prev, open: false }));
+      setSharedScene(null);
+      setUrlViewMode(false);
+      setFocusElementId(null);
+      setScenes((prev) => [newScene, ...prev]);
+      setActiveSceneId(newScene.id);
+      setEditorInitialMode('default');
+      setActiveView('editor');
+
+      if (firebaseUser && workspaceId) {
+        void saveCloudScene(workspaceId, firebaseUser.uid, newScene, true);
+      }
+    },
+    [appTheme, customTemplates, firebaseUser, folders, workspaceId]
+  );
+
+  const handleInsertTemplateIntoActive = useCallback(
+    ({
+      templateId,
+      variant = 'populated',
+    }: {
+      templateId: CanvasTemplateId;
+      variant?: TemplateStartVariant;
+    }) => {
+      const pool = [...CANVAS_TEMPLATES, ...customTemplates];
+      const tpl = pool.find((t) => t.id === templateId);
+      if (!tpl || tpl.id === 'blank') return;
+
+      const { offsetX, offsetY } = computeNonOverlappingInsertOrigin(
+        activeScene.elements,
+        tpl.previewElements
+      );
+      const instantiated = instantiateCanvasTemplate(templateId, {
+        customTemplates,
+        variant,
+        offset: { x: offsetX, y: offsetY },
+      });
+
+      const updated: SceneDocument = {
+        ...activeScene,
+        updatedAt: 'Just now',
+        elements: [...activeScene.elements, ...instantiated.elements],
+      };
+
+      setQuickStartModal((prev) => ({ ...prev, open: false }));
+      handleUpdateScene(updated);
+      if (instantiated.elements[0]?.id) {
+        setFocusElementId(instantiated.elements[0].id);
+      }
+    },
+    [activeScene, customTemplates, handleUpdateScene]
+  );
+
+  const handleCreatePageFromTemplate = useCallback(
+    ({
+      templateId,
+      title,
+      variant = 'populated',
+    }: {
+      templateId: CanvasTemplateId;
+      title: string;
+      variant?: TemplateStartVariant;
+    }) => {
+      if (!activeScene) return;
+      const instantiated = instantiateCanvasTemplate(templateId, {
+        customTemplates,
+        variant,
+      });
+      const existingPages =
+        activeScene.pages && activeScene.pages.length > 0
+          ? activeScene.pages.map((p) =>
+              p.id === (activeScene.activePageId || activeScene.pages![0].id)
+                ? { ...p, elements: activeScene.elements }
+                : p
+            )
+          : [
+              {
+                id: activeScene.activePageId || 'page_1',
+                name: 'Page 1',
+                elements: activeScene.elements,
+                guides: activeScene.guides,
+              },
+            ];
+      const newPageId = `page_${Date.now()}`;
+      const newPage = {
+        id: newPageId,
+        name: title.trim() || instantiated.defaultTitle || `Page ${existingPages.length + 1}`,
+        elements: instantiated.elements,
+      };
+      const viewport = computeInitialTemplateViewport(instantiated.elements);
+      const updated: SceneDocument = {
+        ...activeScene,
+        updatedAt: 'Just now',
+        activePageId: newPageId,
+        pages: [...existingPages, newPage],
+        elements: instantiated.elements,
+        appState: {
+          ...activeScene.appState,
+          zoom: viewport.zoom,
+          scrollX: viewport.scrollX,
+          scrollY: viewport.scrollY,
+        },
+      };
+      setQuickStartModal((prev) => ({ ...prev, open: false }));
+      handleUpdateScene(updated);
+    },
+    [activeScene, customTemplates, handleUpdateScene]
+  );
+
+  const handleCreateFromMermaid = useCallback(
+    ({
+      title,
+      folderId,
+      elements,
+    }: {
+      title: string;
+      folderId: string | null;
+      elements: ExcalidrawElement[];
+    }) => {
+      const cloned = cloneElementsWithRemappedBindings(elements, 0, 0, 'mmd');
+      const viewport = computeInitialTemplateViewport(cloned);
+      const newScene: SceneDocument = {
+        id: `scene_${Date.now()}`,
+        appType: 'architect',
+        title: title.trim() || 'Mermaid Diagram',
+        folderId: folderId || folders[0]?.id || 'folder_arch',
+        tags: ['Mermaid', 'Architect'],
+        updatedAt: 'Just now',
+        isFavorite: false,
+        author: firebaseUser?.displayName || 'Guest Creator',
+        collaboratorsCount: 1,
+        elements: cloned,
+        comments: [],
+        appState: {
+          viewBackgroundColor: appTheme === 'dark' ? '#0B1221' : '#F8FAFC',
+          zoom: viewport.zoom,
+          scrollX: viewport.scrollX,
+          scrollY: viewport.scrollY,
+          gridSize: 20,
+          gridStyle: appTheme === 'dark' ? 'blueprint' : 'grid',
+          theme: appTheme,
+          zenModeEnabled: false,
+          viewModeEnabled: false,
+          complexityMode: 'pro',
+          snapToPort: true,
+          roughBowing: 0,
+          hachureGap: 5,
+        },
+      };
+
+      setQuickStartModal((prev) => ({ ...prev, open: false }));
+      setSharedScene(null);
+      setUrlViewMode(false);
+      setFocusElementId(null);
+      setScenes((prev) => [newScene, ...prev]);
+      setActiveSceneId(newScene.id);
+      setEditorInitialMode('default');
+      setActiveView('editor');
+
+      if (firebaseUser && workspaceId) {
+        void saveCloudScene(workspaceId, firebaseUser.uid, newScene, true);
+      }
+    },
+    [appTheme, firebaseUser, folders, workspaceId]
+  );
+
+  const handleInsertFromMermaid = useCallback(
+    (elements: ExcalidrawElement[]) => {
+      if (elements.length === 0) return;
+      const { offsetX, offsetY } = computeNonOverlappingInsertOrigin(
+        activeScene.elements,
+        elements
+      );
+      const cloned = cloneElementsWithRemappedBindings(elements, offsetX, offsetY, 'mmd');
+      const updated: SceneDocument = {
+        ...activeScene,
+        updatedAt: 'Just now',
+        elements: [...activeScene.elements, ...cloned],
+      };
+
+      setQuickStartModal((prev) => ({ ...prev, open: false }));
+      handleUpdateScene(updated);
+      if (cloned[0]?.id) {
+        setFocusElementId(cloned[0].id);
+      }
+    },
+    [activeScene, handleUpdateScene]
+  );
+
+  const handleRenameScene = (sceneId: string, title: string) => {
+    const clean = title.trim();
+    if (!clean) return;
+    setScenes((prev) =>
+      prev.map((s) => {
+        if (s.id !== sceneId) return s;
+        const updated = { ...s, title: clean, updatedAt: 'Just now' };
+        if (firebaseUser && workspaceId) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, updated, false);
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleDuplicateScene = (sceneId: string) => {
+    const source = scenes.find((s) => s.id === sceneId);
+    if (!source) return;
+    const copy: SceneDocument = {
+      ...source,
+      id: `scene_${Date.now()}`,
+      title: `${source.title} (Copy)`,
+      updatedAt: 'Just now',
+      isFavorite: false,
+      isTrashed: false,
+      shareId: '',
+      shareMode: 'private',
+      elements: source.elements.map((el, idx) => ({
+        ...el,
+        id: `${el.id}_dup_${idx}`,
+      })),
+    };
+    setScenes((prev) => [copy, ...prev]);
+    if (firebaseUser && workspaceId) {
+      void saveCloudScene(workspaceId, firebaseUser.uid, copy, true);
+    }
+  };
+
+  const handleMoveSceneToFolder = (sceneId: string, folderId: string) => {
+    setScenes((prev) =>
+      prev.map((s) => {
+        if (s.id !== sceneId) return s;
+        const updated = { ...s, folderId, updatedAt: 'Just now' };
+        if (firebaseUser && workspaceId) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, updated, false);
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleCreateFolder = (name: string, parentId: string | null) => {
+    const newFolder: WorkspaceFolder = {
+      id: `folder_${Date.now()}`,
+      name,
+      parentId,
+      color: '#1d5bff',
+      iconName: 'Folder',
+    };
+    setFolders((prev) => [...prev, newFolder]);
+    if (firebaseUser && workspaceId) {
+      void saveCloudFolder(workspaceId, firebaseUser.uid, newFolder, true);
+    }
+  };
+
+  const handleRenameFolder = (folderId: string, name: string, color?: string) => {
+    setFolders((prev) =>
+      prev.map((f) => {
+        if (f.id !== folderId) return f;
+        const updated: WorkspaceFolder = {
+          ...f,
+          name: name.trim() || f.name,
+          color: color || f.color,
+        };
+        if (firebaseUser && workspaceId) {
+          void saveCloudFolder(workspaceId, firebaseUser.uid, updated, false);
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleDeleteFolder = (folderId: string) => {
+    if (folders.length <= 1) return;
+    const fallbackFolderId = folders.find((f) => f.id !== folderId)?.id || 'folder_arch';
+    setFolders((prev) => prev.filter((f) => f.id !== folderId && f.parentId !== folderId));
+    setScenes((prev) =>
+      prev.map((s) => {
+        if (s.folderId !== folderId) return s;
+        const updated = { ...s, folderId: fallbackFolderId };
+        if (firebaseUser && workspaceId) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, updated, false);
+        }
+        return updated;
+      })
+    );
+    if (firebaseUser && workspaceId) {
+      void deleteCloudFolder(workspaceId, folderId);
+    }
+  };
+
+  const handleToggleFavorite = (sceneId: string) => {
+    setScenes((prev) =>
+      prev.map((s) => {
+        if (s.id !== sceneId) return s;
+        const updated = { ...s, isFavorite: !s.isFavorite };
+        if (firebaseUser && workspaceId) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, updated, false);
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleTrashScene = (sceneId: string, restore = false) => {
+    setScenes((prev) =>
+      prev.map((s) => {
+        if (s.id !== sceneId) return s;
+        const updated = { ...s, isTrashed: !restore };
+        if (firebaseUser && workspaceId) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, updated, false);
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleDeletePermanent = (sceneId: string) => {
+    setScenes((prev) => prev.filter((s) => s.id !== sceneId));
+    void deleteSceneFromVault(sceneId);
+    if (firebaseUser && workspaceId) {
+      void deleteCloudScene(workspaceId, sceneId);
+    }
+  };
+
+  const handleImportLibraries = (imported: LibraryComponent[]) => {
+    if (imported.length === 0) return;
+    setLibraries((prev) => [...imported, ...prev]);
+    if (firebaseUser && workspaceId) {
+      for (const lib of imported) {
+        void saveCloudLibrary(workspaceId, firebaseUser.uid, lib, true);
+      }
+    }
+  };
+
+  const handleUpdateFolderContext = (folderId: string, contextText: string) => {
+    setFolderContexts((prev) => ({
+      ...prev,
+      [folderId]: contextText,
+    }));
+  };
+
+  const handleSaveSelectionToLibrary = (name: string, elements: ExcalidrawElement[]) => {
+    const newLib: LibraryComponent = {
+      id: `lib_${Date.now()}`,
+      name,
+      category: 'Personal',
+      elements: elements.map((el) => ({ ...el })),
+    };
+    setLibraries((prev) => [newLib, ...prev]);
+    if (firebaseUser && workspaceId) {
+      void saveCloudLibrary(workspaceId, firebaseUser.uid, newLib, true);
+    }
+  };
+
+  const handleInsertLibraryToNewScene = (
+    lib: LibraryComponent,
+    target: 'active' | 'new' = 'active'
+  ) => {
+    const existingTarget =
+      target === 'active'
+        ? !activeScene.isTrashed
+          ? activeScene
+          : scenes.find((s) => !s.isTrashed)
+        : undefined;
+
+    const cloned = lib.elements.map((el, idx) =>
+      createExcalidrawElement({
+        ...el,
+        id: `lib_inst_${Date.now()}_${idx}`,
+        x: 240 + idx * 190,
+        y: 220,
+      })
+    );
+
+    setSharedScene(null);
+    setUrlViewMode(false);
+    setFocusElementId(cloned[0]?.id || null);
+
+    if (existingTarget) {
+      const updatedTarget: SceneDocument = {
+        ...existingTarget,
+        updatedAt: 'Just now',
+        elements: [...existingTarget.elements, ...cloned],
+      };
+      setActiveSceneId(existingTarget.id);
+      handleUpdateScene(updatedTarget);
+    } else {
+      const created: SceneDocument = {
+        id: `scene_${Date.now()}`,
+        title: `${lib.name} Canvas`,
+        folderId: folders[0]?.id || 'folder_arch',
+        tags: ['Library', 'Studio'],
+        updatedAt: 'Just now',
+        isFavorite: false,
+        author: firebaseUser?.displayName || 'Guest Creator',
+        collaboratorsCount: 1,
+        elements: cloned,
+        comments: [],
+        appState: {
+          viewBackgroundColor: '#fbfbf9',
+          zoom: 1,
+          scrollX: 0,
+          scrollY: 0,
+          gridSize: 24,
+          gridStyle: 'dots',
+          theme: appTheme,
+          zenModeEnabled: false,
+          viewModeEnabled: false,
+          roughBowing: 1,
+          hachureGap: 5,
+        },
+      };
+      setScenes((prev) => [created, ...prev]);
+      setActiveSceneId(created.id);
+      if (firebaseUser && workspaceId) {
+        void saveCloudScene(workspaceId, firebaseUser.uid, created, true);
+      }
+    }
+
+    setEditorInitialMode('default');
+    setActiveView('editor');
+  };
+
+  const handleInviteMember = (email: string, role: WorkspaceMember['role']) => {
+    const displayName = email.split('@')[0] || 'Invited User';
+    const newMember: WorkspaceMember = {
+      id: `mem_${Date.now()}`,
+      name: displayName.charAt(0).toUpperCase() + displayName.slice(1),
+      email,
+      role,
+      status: 'Invited',
+      avatarColor: '#e67700',
+      twoFactorEnabled: false,
+    };
+    setMembers((prev) => [...prev, newMember]);
+    if (firebaseUser && workspaceId) {
+      void saveWorkspaceMember(workspaceId, newMember, true);
+    }
+  };
+
+  const handleUpdateMemberRole = (memberId: string, role: WorkspaceMember['role']) => {
+    setMembers((prev) =>
+      prev.map((m) => {
+        if (m.id !== memberId) return m;
+        const updated = { ...m, role };
+        if (firebaseUser && workspaceId) {
+          void saveWorkspaceMember(workspaceId, updated, false);
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleUpdatePolicies = (patch: {
+    ssoEnabled?: boolean;
+    domainCaptureEnabled?: boolean;
+  }) => {
+    setPolicies((prev) => ({ ...prev, ...patch }));
+    if (firebaseUser && workspaceId) {
+      void updateWorkspacePolicies(workspaceId, patch);
+    }
+  };
+
+  const handlePublishShareLink = async (
+    scene: SceneDocument,
+    mode: 'view' | 'edit'
+  ): Promise<string | null> => {
+    if (!firebaseUser || !workspaceId) {
+      return `${window.location.origin}/?view=editor&scene=${encodeURIComponent(scene.id)}&mode=${mode}`;
+    }
+    const shareId = await publishPublicShare(workspaceId, firebaseUser.uid, scene, mode);
+    const updated: SceneDocument = { ...scene, shareId, shareMode: mode };
+    setScenes((prev) => prev.map((s) => (s.id === scene.id ? updated : s)));
+    await saveCloudScene(workspaceId, firebaseUser.uid, updated, false);
+    return `${window.location.origin}/?share=${shareId}`;
+  };
+
+  const handleCreateCloudSnapshot = async (
+    sceneId: string,
+    snapshot: SceneVersionSnapshot
+  ): Promise<void> => {
+    if (!firebaseUser || !workspaceId) return;
+    await createCloudVersionSnapshot(
+      workspaceId,
+      sceneId,
+      firebaseUser.uid,
+      firebaseUser.displayName || 'User',
+      snapshot
+    );
+  };
+
+  const handleSaveCloudComment = async (
+    sceneId: string,
+    comment: CommentThread,
+    isCreate: boolean
+  ): Promise<void> => {
+    if (!firebaseUser || !workspaceId) return;
+    await saveCloudComment(workspaceId, sceneId, firebaseUser.uid, comment, isCreate);
+  };
+
+  const userInfo = firebaseUser
+    ? {
+        uid: firebaseUser.uid,
+        displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User',
+        email: firebaseUser.email || '',
+        photoURL: firebaseUser.photoURL || undefined,
+      }
+    : null;
+
+  const vaultSizeLabel = formatStorageBytes(
+    estimateVaultSizeBytes({
+      scenes,
+      folders,
+      libraries,
+      members,
+      recentColors: loadRecentColors(),
+    })
+  );
+
+  const handleDownloadFullVaultBackup = () => {
+    const json = serializeVaultBackup({
+      scenes,
+      folders,
+      libraries,
+      recentColors: loadRecentColors(),
+      folderContexts,
+    });
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `velum_offline_vault_${new Date().toISOString().slice(0, 10)}.velum.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportFullVaultBackup = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const parsed = parseVaultBackup(String(reader.result || ''));
+      if (!parsed) return;
+      if (parsed.scenes.length > 0) {
+        setScenes(parsed.scenes);
+        setActiveSceneId(parsed.scenes[0].id);
+      }
+      if (parsed.folders.length > 0) setFolders(parsed.folders);
+      if (parsed.libraries.length > 0) setLibraries(parsed.libraries);
+      if (parsed.folderContexts) setFolderContexts(parsed.folderContexts);
+    };
+    reader.readAsText(file);
+  };
+
+  const createSceneFromImportedElements = (
+    title: string,
+    elements: ExcalidrawElement[],
+    extraTag = 'Imported'
+  ) => {
+    const created: SceneDocument = {
+      id: `scene_${Date.now()}`,
+      title: title || 'Imported Canvas',
+      folderId: folders[0]?.id || 'folder_arch',
+      tags: [extraTag, 'Studio'],
+      updatedAt: 'Just now',
+      isFavorite: false,
+      author: firebaseUser?.displayName || 'Guest Creator',
+      collaboratorsCount: 1,
+      elements,
+      comments: [],
+      appState: {
+        viewBackgroundColor: '#fbfbf9',
+        zoom: 1,
+        scrollX: 0,
+        scrollY: 0,
+        gridSize: 24,
+        gridStyle: 'dots',
+        theme: appTheme,
+        zenModeEnabled: false,
+        viewModeEnabled: false,
+        roughBowing: 1,
+        hachureGap: 5,
+      },
+    };
+    setSharedScene(null);
+    setUrlViewMode(false);
+    setFocusElementId(elements[0]?.id || null);
+    setScenes((prev) => [created, ...prev]);
+    setActiveSceneId(created.id);
+    setEditorInitialMode('default');
+    setActiveView('editor');
+    if (firebaseUser && workspaceId) {
+      void saveCloudScene(workspaceId, firebaseUser.uid, created, true);
+    }
+  };
+
+  const handleGlobalFileDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.files || e.dataTransfer.files.length === 0) return;
+    e.preventDefault();
+    setGlobalDropActive(false);
+    const file = e.dataTransfer.files[0];
+
+    if (file.type.startsWith('image/') && !file.name.toLowerCase().endsWith('.svg')) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const imgEl = createExcalidrawElement({
+          type: 'image',
+          x: 160,
+          y: 120,
+          width: 420,
+          height: 300,
+          imageDataUrl: String(reader.result || ''),
+          strokeColor: 'transparent',
+          backgroundColor: 'transparent',
+          name: file.name,
+        });
+        createSceneFromImportedElements(file.name.replace(/\.[^/.]+$/, ''), [imgEl]);
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = parseImportedFileToElements(
+          file.name,
+          String(reader.result || ''),
+          { x: 360, y: 260 },
+          appTheme
+        );
+        if (parsed.elements.length > 0) {
+          createSceneFromImportedElements(parsed.title, parsed.elements);
+        }
+      } catch (err) {
+        console.error('Failed to import dropped file:', err);
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  if (activeView === 'editor') {
+    const activeFolderContext = folderContexts[activeScene.folderId] || '';
+    const activeFolderName =
+      folders.find((f) => f.id === activeScene.folderId)?.name || 'Workspace';
+
+    return (
+      <>
+        <WhiteboardEditor
+          key={activeScene.id}
+          scene={activeScene}
+          allScenes={scenes}
+          onSwitchScene={(id, focusElId) => {
+            setSharedScene(null);
+            setUrlViewMode(false);
+            setFocusElementId(focusElId || null);
+            setActiveSceneId(id);
+            setEditorInitialMode('default');
+          }}
+          onUpdateScene={handleUpdateScene}
+          onBackToWorkspace={() => {
+            setSharedScene(null);
+            setUrlViewMode(false);
+            setFocusElementId(null);
+            setActiveView('workspace');
+          }}
+          onBackToMarketing={() => {
+            setSharedScene(null);
+            setUrlViewMode(false);
+            setFocusElementId(null);
+            setActiveView('home');
+          }}
+          onSaveSelectionToLibrary={handleSaveSelectionToLibrary}
+          onImportLibraries={handleImportLibraries}
+          onPublishShareLink={handlePublishShareLink}
+          onCreateCloudSnapshot={handleCreateCloudSnapshot}
+          onSaveCloudComment={handleSaveCloudComment}
+          currentUserName={userInfo?.displayName || 'You'}
+          cloudSyncStatus={cloudSyncStatus}
+          localSaveStatus={localSaveStatus}
+          initialAIMode={editorInitialMode}
+          initialFocusElementId={focusElementId}
+          appTheme={appTheme}
+          onSetAppTheme={setAppTheme}
+          onOpenStyleStudio={() => setStyleDrawerOpen((v) => !v)}
+          customLibraries={libraries}
+          folderContext={activeFolderContext}
+          folderName={activeFolderName}
+          onUpdateFolderContext={(text) => handleUpdateFolderContext(activeScene.folderId, text)}
+          vaultSizeLabel={vaultSizeLabel}
+          onDownloadFullVaultBackup={handleDownloadFullVaultBackup}
+          onImportFullVaultBackup={handleImportFullVaultBackup}
+          onOpenNewCanvasModal={() => handleOpenNewCanvasModal(activeScene.folderId, 'all')}
+          onOpenTemplateStudio={handleOpenTemplateStudio}
+        />
+        <StudioStyleDrawer
+          theme={appTheme}
+          onToggleTheme={handleToggleTheme}
+          isOpen={styleDrawerOpen}
+          onOpenChange={setStyleDrawerOpen}
+          hideTrigger
+          onApplyBoardLook={(lookId) => {
+            window.dispatchEvent(new CustomEvent('velum-apply-board-look', { detail: lookId }));
+          }}
+        />
+        <NewCanvasTemplateModal
+          open={quickStartModal.open}
+          theme={appTheme}
+          folders={folders}
+          defaultFolderId={quickStartModal.folderId || activeScene.folderId || folders[0]?.id || 'folder_arch'}
+          initialCategory={quickStartModal.initialCategory}
+          initialMode={quickStartModal.mode || 'insert'}
+          initialOpenSaveComposer={quickStartModal.openSaveComposer}
+          canInsertIntoActive
+          activeSceneTitle={activeScene.title}
+          activeSceneElements={activeScene.elements}
+          activeSceneGridStyle={activeScene.appState.gridStyle}
+          customTemplates={customTemplates}
+          onSaveCustomTemplate={handleSaveCustomTemplate}
+          onDeleteCustomTemplate={handleDeleteCustomTemplate}
+          onClose={() => setQuickStartModal((prev) => ({ ...prev, open: false }))}
+          onCreateCanvas={handleCreateCanvasFromTemplate}
+          onInsertTemplate={handleInsertTemplateIntoActive}
+          onCreatePageFromTemplate={handleCreatePageFromTemplate}
+          onCreateFromMermaid={handleCreateFromMermaid}
+          onInsertFromMermaid={handleInsertFromMermaid}
+        />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
+  return (
+    <div
+      onDragOver={(e) => {
+        if (e.dataTransfer.types?.includes('Files')) {
+          e.preventDefault();
+          if (!globalDropActive) setGlobalDropActive(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setGlobalDropActive(false);
+      }}
+      onDrop={handleGlobalFileDrop}
+      className="relative min-h-screen flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)] transition-colors duration-200"
+    >
+      {globalDropActive && (
+        <div
+          data-testid="global-file-drop-overlay"
+          className="fixed inset-4 z-50 rounded-[18px] border-2 border-dashed border-[var(--velum-accent)] bg-[var(--velum-surface)]/92 backdrop-blur-md flex flex-col items-center justify-center gap-2 pointer-events-none shadow-[var(--velum-shadow-lg)]"
+        >
+          <div className="font-display text-lg font-bold text-[var(--velum-ink)]">
+            Drop to open directly in Velum Studio
+          </div>
+          <div className="text-xs text-[var(--velum-ink-secondary)]">
+            Supports .excalidraw, .mmd, .csv, .md, .svg, and images
+          </div>
+        </div>
+      )}
+
+      <MarketingNavbar
+        activeView={activeView}
+        activeSubApp={resolveSceneSubApp(activeScene)}
+        onLaunchSubApp={handleLaunchSubApp}
+        onNavigate={(view) => {
+          setEditorInitialMode('default');
+          setSharedScene(null);
+          setActiveView(view);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenAIStudio={() => {
+          const archScene = scenes.find((s) => !s.isTrashed && resolveSceneSubApp(s) === 'architect');
+          if (archScene) {
+            setActiveSceneId(archScene.id);
+          }
+          setEditorInitialMode('ai-diagram');
+          setActiveView('editor');
+        }}
+        lang={lang}
+        user={userInfo}
+        onSignInGoogle={handleSignInGoogle}
+        theme={appTheme}
+        onToggleTheme={handleToggleTheme}
+        onOpenShortcuts={() => setShowGlobalShortcuts(true)}
+      />
+
+      <div className="flex-1">
+        {activeView === 'home' && (
+          <HomeMarketingView
+            onNavigate={(view) => {
+              setActiveView(view);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onHeroSketchChange={(els, dirty) => {
+              heroSketchRef.current = { elements: els, isModified: dirty };
+            }}
+            onOpenEditorWithMode={(mode = 'default') => {
+              if (mode === 'default' && heroSketchRef.current.isModified && heroSketchRef.current.elements.length > 0) {
+                const cloned = heroSketchRef.current.elements.map((el, idx) =>
+                  createExcalidrawElement({
+                    ...el,
+                    id: `hero_carry_${Date.now()}_${idx}`,
+                  })
+                );
+                heroSketchRef.current.isModified = false;
+                createSceneFromImportedElements('Hero Playground Sketch', cloned, 'Hero Sketch');
+                return;
+              }
+              if (mode === 'wireframe-code') {
+                const wfScene = scenes.find((s) => s.id === 'scene_saas_wireframe');
+                if (wfScene) setActiveSceneId(wfScene.id);
+              }
+              setFocusElementId(null);
+              setEditorInitialMode(mode);
+              setActiveView('editor');
+            }}
+            onLaunchSectorTemplate={(template, title) => {
+              handleCreateScene(title, folders[0]?.id || 'folder_arch', template);
+            }}
+            lang={lang}
+            onChangeLang={setLang}
+            theme={appTheme}
+          />
+        )}
+
+        {activeView === 'pricing' && (
+          <PricingMarketingView
+            onNavigate={(view) => {
+              setActiveView(view);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenEditor={() => {
+              setEditorInitialMode('default');
+              setActiveView('editor');
+            }}
+          />
+        )}
+
+        {activeView === 'roadmap' && <RoadmapMarketingView />}
+
+        {activeView === 'workspace' && (
+          <WorkspaceDashboard
+            scenes={scenes}
+            folders={folders}
+            libraries={libraries}
+            members={members}
+            policies={policies}
+            folderContexts={folderContexts}
+            quarantinedCount={quarantinedCount}
+            activeSceneId={activeSceneId}
+            theme={appTheme}
+            user={userInfo}
+            cloudLoading={cloudLoading}
+            onSignInGoogle={handleSignInGoogle}
+            onSignOut={handleSignOut}
+            onOpenScene={(id, focusElId) => {
+              setSharedScene(null);
+              setUrlViewMode(false);
+              setFocusElementId(focusElId || null);
+              setActiveSceneId(id);
+              setEditorInitialMode('default');
+              setActiveView('editor');
+            }}
+            onLaunchSubApp={handleLaunchSubApp}
+            onCreateSubAppScene={handleCreateSubAppScene}
+            onCreateScene={handleCreateScene}
+            onOpenNewCanvasModal={handleOpenNewCanvasModal}
+            customTemplates={customTemplates}
+            onCreateCanvasFromTemplate={handleCreateCanvasFromTemplate}
+            onCreateFromMermaid={handleCreateFromMermaid}
+            onSaveCustomTemplate={handleSaveCustomTemplate}
+            onDeleteCustomTemplate={handleDeleteCustomTemplate}
+            onRenameScene={handleRenameScene}
+            onDuplicateScene={handleDuplicateScene}
+            onMoveSceneToFolder={handleMoveSceneToFolder}
+            onCreateFolder={handleCreateFolder}
+            onRenameFolder={handleRenameFolder}
+            onDeleteFolder={handleDeleteFolder}
+            onToggleFavorite={handleToggleFavorite}
+            onTrashScene={handleTrashScene}
+            onDeletePermanent={handleDeletePermanent}
+            onInsertLibraryToNewScene={handleInsertLibraryToNewScene}
+            onImportLibraries={handleImportLibraries}
+            onUpdateFolderContext={handleUpdateFolderContext}
+            onDownloadFullVaultBackup={handleDownloadFullVaultBackup}
+            onImportFullVaultBackup={handleImportFullVaultBackup}
+            onInviteMember={handleInviteMember}
+            onUpdateMemberRole={handleUpdateMemberRole}
+            onUpdatePolicies={handleUpdatePolicies}
+          />
+        )}
+      </div>
+
+      {activeView !== 'workspace' && (
+        <MarketingFooter
+          onNavigate={(view) => {
+            setActiveView(view);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          lang={lang}
+          onChangeLang={setLang}
+        />
+      )}
+
+      <StudioStyleDrawer
+        theme={appTheme}
+        onToggleTheme={handleToggleTheme}
+        isOpen={styleDrawerOpen}
+        onOpenChange={setStyleDrawerOpen}
+        hideTrigger
+      />
+      <ShortcutsModal
+        isOpen={showGlobalShortcuts}
+        onClose={() => setShowGlobalShortcuts(false)}
+      />
+      <NewCanvasTemplateModal
+        open={quickStartModal.open}
+        theme={appTheme}
+        folders={folders}
+        defaultFolderId={quickStartModal.folderId || folders[0]?.id || 'folder_arch'}
+        initialCategory={quickStartModal.initialCategory}
+        initialMode="create"
+        canInsertIntoActive={false}
+        activeSceneTitle={activeScene.title}
+        activeSceneElements={activeScene.elements}
+        activeSceneGridStyle={activeScene.appState.gridStyle}
+        customTemplates={customTemplates}
+        onSaveCustomTemplate={handleSaveCustomTemplate}
+        onDeleteCustomTemplate={handleDeleteCustomTemplate}
+        onClose={() => setQuickStartModal((prev) => ({ ...prev, open: false }))}
+        onCreateCanvas={handleCreateCanvasFromTemplate}
+        onCreateFromMermaid={handleCreateFromMermaid}
+      />
+      <OfflineIndicator />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AppShell />
+    </ErrorBoundary>
+  );
+}

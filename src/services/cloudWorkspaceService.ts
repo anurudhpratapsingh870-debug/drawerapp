@@ -1,0 +1,726 @@
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
+  query,
+  limit,
+  serverTimestamp,
+  Timestamp,
+  Unsubscribe,
+} from 'firebase/firestore';
+import { User } from 'firebase/auth';
+import { db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  SceneDocument,
+  WorkspaceFolder,
+  LibraryComponent,
+  WorkspaceMember,
+  SceneVersionSnapshot,
+  CommentThread,
+  ExcalidrawElement,
+} from '../types/excalidraw';
+
+function sanitizeId(raw: string, fallbackPrefix = 'id'): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+  return cleaned || `${fallbackPrefix}_${Date.now()}`;
+}
+
+function clampString(val: unknown, maxLen: number, fallback = ''): string {
+  const str = typeof val === 'string' ? val.trim() : fallback;
+  return (str || fallback).slice(0, maxLen);
+}
+
+function sanitizeElementsForFirestore(elements: ExcalidrawElement[]): Record<string, unknown>[] {
+  return elements.slice(0, 400).map((el) => {
+    const clean: Record<string, unknown> = {
+      id: sanitizeId(el.id || `el_${Date.now()}`),
+      type: el.type,
+      x: Number.isFinite(el.x) ? Math.round(el.x * 100) / 100 : 0,
+      y: Number.isFinite(el.y) ? Math.round(el.y * 100) / 100 : 0,
+      width: Number.isFinite(el.width) ? Math.round(el.width * 100) / 100 : 120,
+      height: Number.isFinite(el.height) ? Math.round(el.height * 100) / 100 : 60,
+      angle: Number.isFinite(el.angle) ? Math.round(el.angle * 1000) / 1000 : 0,
+      strokeColor: clampString(el.strokeColor, 30, '#1e1e1e'),
+      backgroundColor: clampString(el.backgroundColor, 30, 'transparent'),
+      fillStyle: el.fillStyle || 'hachure',
+      strokeWidth: Number.isFinite(el.strokeWidth) ? el.strokeWidth : 2,
+      strokeStyle: el.strokeStyle || 'solid',
+      roughness: Number.isFinite(el.roughness) ? el.roughness : 1,
+      opacity: Number.isFinite(el.opacity) ? el.opacity : 100,
+      seed: Number.isFinite(el.seed) ? el.seed : 1,
+      version: Number.isFinite(el.version) ? el.version : 1,
+      isDeleted: Boolean(el.isDeleted),
+      roundness: el.roundness || null,
+    };
+    if (typeof el.text === 'string') clean.text = el.text.slice(0, 2000);
+    if (el.fontSize) clean.fontSize = el.fontSize;
+    if (el.fontFamily) clean.fontFamily = el.fontFamily;
+    if (el.textAlign) clean.textAlign = el.textAlign;
+    if (el.name) clean.name = el.name.slice(0, 120);
+    if (el.frameName) clean.frameName = el.frameName.slice(0, 120);
+    if (Number.isFinite(el.slideOrder)) clean.slideOrder = el.slideOrder;
+    if (Number.isFinite(el.bowing)) clean.bowing = el.bowing;
+    if (Number.isFinite(el.votes) && (el.votes || 0) > 0) clean.votes = Math.round(el.votes!);
+    if (Array.isArray(el.points)) {
+      clean.points = el.points.slice(0, 400).map((p) => ({
+        x: Math.round(p.x * 100) / 100,
+        y: Math.round(p.y * 100) / 100,
+      }));
+    }
+    if (Array.isArray(el.groupIds) && el.groupIds.length > 0) {
+      clean.groupIds = el.groupIds.slice(0, 10);
+    }
+    if (el.locked) clean.locked = true;
+    if (el.startBinding) clean.startBinding = el.startBinding;
+    if (el.endBinding) clean.endBinding = el.endBinding;
+    if (el.arrowRouting) clean.arrowRouting = el.arrowRouting;
+    if (el.startArrowhead) clean.startArrowhead = el.startArrowhead;
+    if (el.endArrowhead) clean.endArrowhead = el.endArrowhead;
+    if (typeof el.imageDataUrl === 'string' && el.imageDataUrl.length <= 240000) {
+      clean.imageDataUrl = el.imageDataUrl;
+    }
+    return clean;
+  });
+}
+
+function formatRelativeTime(ts: unknown): string {
+  if (!ts) return 'Just now';
+  let date: Date | null = null;
+  if (ts instanceof Timestamp) {
+    date = ts.toDate();
+  } else if (typeof ts === 'string') {
+    return ts;
+  }
+  if (!date) return 'Just now';
+  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (diffSec < 60) return 'Just now';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} mins ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} hours ago`;
+  return date.toLocaleDateString();
+}
+
+export function getPersonalWorkspaceId(uid: string): string {
+  return sanitizeId(`ws_${uid}`);
+}
+
+export async function ensureUserWorkspace(
+  user: User,
+  seedFolders: WorkspaceFolder[],
+  seedScenes: SceneDocument[],
+  seedLibraries: LibraryComponent[]
+): Promise<string> {
+  const workspaceId = getPersonalWorkspaceId(user.uid);
+  const userPath = `users/${user.uid}`;
+  const wsPath = `workspaces/${workspaceId}`;
+
+  // 1. Ensure user profile doc
+  try {
+    const userRef = doc(db, 'users', user.uid);
+    const userSnap = await getDoc(userRef);
+    if (!userSnap.exists()) {
+      await setDoc(userRef, {
+        uid: user.uid,
+        displayName: clampString(user.displayName || user.email?.split('@')[0], 120, 'Velum Creator'),
+        email: clampString(user.email, 254, 'creator@velum.design'),
+        photoURL: clampString(user.photoURL || '', 500, ''),
+        defaultWorkspaceId: workspaceId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, userPath);
+  }
+
+  // 2. Ensure workspace doc & owner member doc
+  let workspaceExisted = false;
+  try {
+    const wsRef = doc(db, 'workspaces', workspaceId);
+    const wsSnap = await getDoc(wsRef);
+    workspaceExisted = wsSnap.exists();
+    if (!workspaceExisted) {
+      await setDoc(wsRef, {
+        id: workspaceId,
+        name: `${clampString(user.displayName?.split(' ')[0], 40, 'My')} Workspace`,
+        ownerId: user.uid,
+        ssoEnabled: false,
+        domainCaptureEnabled: false,
+        verifiedDomain: user.email?.split('@')[1]?.slice(0, 120) || '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      const ownerMemRef = doc(db, 'workspaces', workspaceId, 'members', user.uid);
+      await setDoc(ownerMemRef, {
+        userId: user.uid,
+        workspaceId,
+        displayName: clampString(user.displayName || user.email?.split('@')[0], 120, 'Workspace Owner'),
+        email: clampString(user.email, 254, 'owner@velum.design'),
+        role: 'Owner',
+        status: 'Active',
+        avatarColor: '#6965db',
+        twoFactorEnabled: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, wsPath);
+  }
+
+  // 3. One-time initial workspace seed (<= 10 docs total, guarded by !workspaceExisted)
+  if (!workspaceExisted) {
+    for (const folder of seedFolders.slice(0, 4)) {
+      await saveCloudFolder(workspaceId, user.uid, folder, true);
+    }
+    for (const scene of seedScenes.slice(0, 3)) {
+      await saveCloudScene(workspaceId, user.uid, scene, true);
+    }
+    for (const lib of seedLibraries.slice(0, 3)) {
+      await saveCloudLibrary(workspaceId, user.uid, lib, true);
+    }
+  }
+
+  return workspaceId;
+}
+
+export async function saveCloudFolder(
+  workspaceId: string,
+  ownerId: string,
+  folder: WorkspaceFolder,
+  isCreate = false
+): Promise<void> {
+  const folderId = sanitizeId(folder.id, 'folder');
+  const path = `workspaces/${workspaceId}/folders/${folderId}`;
+  const ref = doc(db, 'workspaces', workspaceId, 'folders', folderId);
+  try {
+    if (isCreate) {
+      await setDoc(ref, {
+        id: folderId,
+        workspaceId,
+        ownerId,
+        name: clampString(folder.name, 100, 'Untitled Collection'),
+        parentId: folder.parentId ? sanitizeId(folder.parentId) : '',
+        color: clampString(folder.color, 20, '#6965db'),
+        iconName: clampString(folder.iconName, 40, 'Folder'),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        name: clampString(folder.name, 100, 'Untitled Collection'),
+        parentId: folder.parentId ? sanitizeId(folder.parentId) : '',
+        color: clampString(folder.color, 20, '#6965db'),
+        iconName: clampString(folder.iconName, 40, 'Folder'),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteCloudFolder(workspaceId: string, folderId: string): Promise<void> {
+  const safeId = sanitizeId(folderId);
+  const path = `workspaces/${workspaceId}/folders/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'workspaces', workspaceId, 'folders', safeId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function saveCloudScene(
+  workspaceId: string,
+  ownerId: string,
+  scene: SceneDocument,
+  isCreate = false
+): Promise<void> {
+  const sceneId = sanitizeId(scene.id, 'scene');
+  const path = `workspaces/${workspaceId}/scenes/${sceneId}`;
+  const ref = doc(db, 'workspaces', workspaceId, 'scenes', sceneId);
+  const safeTags = (scene.tags || []).slice(0, 10).map((t) => clampString(t, 40, 'Scene'));
+  const safeElements = sanitizeElementsForFirestore(scene.elements || []);
+  const safeAppState: Record<string, unknown> = {
+    viewBackgroundColor: clampString(scene.appState?.viewBackgroundColor, 30, '#fbfbf9'),
+    zoom: Number.isFinite(scene.appState?.zoom) ? scene.appState.zoom : 1,
+    scrollX: Number.isFinite(scene.appState?.scrollX) ? scene.appState.scrollX : 0,
+    scrollY: Number.isFinite(scene.appState?.scrollY) ? scene.appState.scrollY : 0,
+    gridSize: scene.appState?.gridSize ?? null,
+    gridStyle: scene.appState?.gridStyle || 'dots',
+    theme: scene.appState?.theme === 'dark' ? 'dark' : 'light',
+    zenModeEnabled: Boolean(scene.appState?.zenModeEnabled),
+    viewModeEnabled: Boolean(scene.appState?.viewModeEnabled),
+    roughBowing: Number.isFinite(scene.appState?.roughBowing) ? scene.appState.roughBowing : 1,
+    hachureGap: Number.isFinite(scene.appState?.hachureGap) ? scene.appState.hachureGap : 5,
+  };
+
+  try {
+    if (isCreate) {
+      await setDoc(ref, {
+        id: sceneId,
+        workspaceId,
+        ownerId,
+        title: clampString(scene.title, 160, 'Untitled Scene'),
+        folderId: sanitizeId(scene.folderId || 'folder_arch'),
+        tags: safeTags,
+        isFavorite: Boolean(scene.isFavorite),
+        isTrashed: Boolean(scene.isTrashed),
+        authorName: clampString(scene.author, 120, 'Velum Creator'),
+        shareMode: scene.shareMode || 'private',
+        shareId: scene.shareId ? sanitizeId(scene.shareId) : '',
+        elements: safeElements,
+        appState: safeAppState,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        title: clampString(scene.title, 160, 'Untitled Scene'),
+        folderId: sanitizeId(scene.folderId || 'folder_arch'),
+        tags: safeTags,
+        isFavorite: Boolean(scene.isFavorite),
+        isTrashed: Boolean(scene.isTrashed),
+        shareMode: scene.shareMode || 'private',
+        shareId: scene.shareId ? sanitizeId(scene.shareId) : '',
+        elements: safeElements,
+        appState: safeAppState,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteCloudScene(workspaceId: string, sceneId: string): Promise<void> {
+  const safeId = sanitizeId(sceneId);
+  const path = `workspaces/${workspaceId}/scenes/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'workspaces', workspaceId, 'scenes', safeId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function saveCloudLibrary(
+  workspaceId: string,
+  ownerId: string,
+  lib: LibraryComponent,
+  isCreate = true
+): Promise<void> {
+  const libraryId = sanitizeId(lib.id, 'lib');
+  const path = `workspaces/${workspaceId}/libraries/${libraryId}`;
+  const ref = doc(db, 'workspaces', workspaceId, 'libraries', libraryId);
+  try {
+    if (isCreate) {
+      await setDoc(ref, {
+        id: libraryId,
+        workspaceId,
+        ownerId,
+        name: clampString(lib.name, 120, 'Saved Component'),
+        category: lib.category || 'Personal',
+        elements: sanitizeElementsForFirestore(lib.elements || []).slice(0, 100),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        name: clampString(lib.name, 120, 'Saved Component'),
+        category: lib.category || 'Personal',
+        elements: sanitizeElementsForFirestore(lib.elements || []).slice(0, 100),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function createCloudVersionSnapshot(
+  workspaceId: string,
+  sceneId: string,
+  authorId: string,
+  authorName: string,
+  snapshot: SceneVersionSnapshot
+): Promise<void> {
+  const versionId = sanitizeId(snapshot.id, 'ver');
+  const safeSceneId = sanitizeId(sceneId);
+  const path = `workspaces/${workspaceId}/scenes/${safeSceneId}/versions/${versionId}`;
+  try {
+    await setDoc(doc(db, 'workspaces', workspaceId, 'scenes', safeSceneId, 'versions', versionId), {
+      id: versionId,
+      sceneId: safeSceneId,
+      workspaceId,
+      authorId,
+      authorName: clampString(authorName, 120, 'User'),
+      label: clampString(snapshot.label, 120, 'Checkpoint'),
+      elementCount: Math.min(400, snapshot.elements.length),
+      elements: sanitizeElementsForFirestore(snapshot.elements),
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function saveCloudComment(
+  workspaceId: string,
+  sceneId: string,
+  authorId: string,
+  comment: CommentThread,
+  isCreate = true
+): Promise<void> {
+  const commentId = sanitizeId(comment.id, 'cmt');
+  const safeSceneId = sanitizeId(sceneId);
+  const path = `workspaces/${workspaceId}/scenes/${safeSceneId}/comments/${commentId}`;
+  const ref = doc(db, 'workspaces', workspaceId, 'scenes', safeSceneId, 'comments', commentId);
+  const firstMsg = comment.messages[0];
+  const safeReplies = comment.messages.slice(1, 51).map((r) => ({
+    id: sanitizeId(r.id, 'rep'),
+    author: clampString(r.author, 120, 'User'),
+    avatarColor: clampString(r.avatarColor, 20, '#6965db'),
+    text: clampString(r.text, 500, ''),
+    timestamp: clampString(r.timestamp, 40, 'Just now'),
+  }));
+  try {
+    if (isCreate) {
+      await setDoc(ref, {
+        id: commentId,
+        sceneId: safeSceneId,
+        workspaceId,
+        authorId,
+        authorName: clampString(firstMsg?.author, 120, 'User'),
+        x: Number.isFinite(comment.x) ? comment.x : 0,
+        y: Number.isFinite(comment.y) ? comment.y : 0,
+        text: clampString(firstMsg?.text, 1000, 'Comment'),
+        resolved: Boolean(comment.resolved),
+        replies: safeReplies,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        text: clampString(firstMsg?.text, 1000, 'Comment'),
+        resolved: Boolean(comment.resolved),
+        replies: safeReplies,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function saveWorkspaceMember(
+  workspaceId: string,
+  member: WorkspaceMember,
+  isCreate = true
+): Promise<void> {
+  const memberId = sanitizeId(member.id, 'mem');
+  const path = `workspaces/${workspaceId}/members/${memberId}`;
+  const ref = doc(db, 'workspaces', workspaceId, 'members', memberId);
+  try {
+    if (isCreate) {
+      await setDoc(ref, {
+        userId: memberId,
+        workspaceId,
+        displayName: clampString(member.name, 120, 'Invited Member'),
+        email: clampString(member.email, 254, 'member@example.com'),
+        role: member.role,
+        status: member.status,
+        avatarColor: clampString(member.avatarColor, 20, '#6965db'),
+        twoFactorEnabled: Boolean(member.twoFactorEnabled),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        role: member.role,
+        status: member.status,
+        twoFactorEnabled: Boolean(member.twoFactorEnabled),
+        displayName: clampString(member.name, 120, 'Member'),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function updateWorkspacePolicies(
+  workspaceId: string,
+  updates: { name?: string; ssoEnabled?: boolean; domainCaptureEnabled?: boolean; verifiedDomain?: string }
+): Promise<void> {
+  const path = `workspaces/${workspaceId}`;
+  try {
+    await updateDoc(doc(db, 'workspaces', workspaceId), {
+      ...updates,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function publishPublicShare(
+  workspaceId: string,
+  ownerId: string,
+  scene: SceneDocument,
+  shareMode: 'view' | 'edit'
+): Promise<string> {
+  const shareId = sanitizeId(scene.shareId || `sh_${scene.id}_${Date.now().toString(36)}`);
+  const path = `publicShares/${shareId}`;
+  const ref = doc(db, 'publicShares', shareId);
+  const safeElements = sanitizeElementsForFirestore(scene.elements);
+  const safeAppState = {
+    viewBackgroundColor: clampString(scene.appState?.viewBackgroundColor, 30, '#fbfbf9'),
+    zoom: Number.isFinite(scene.appState?.zoom) ? scene.appState.zoom : 1,
+    scrollX: Number.isFinite(scene.appState?.scrollX) ? scene.appState.scrollX : 0,
+    scrollY: Number.isFinite(scene.appState?.scrollY) ? scene.appState.scrollY : 0,
+    gridSize: scene.appState?.gridSize ?? null,
+    gridStyle: scene.appState?.gridStyle || 'dots',
+    theme: scene.appState?.theme === 'dark' ? 'dark' : 'light',
+    zenModeEnabled: false,
+    viewModeEnabled: shareMode === 'view',
+    roughBowing: scene.appState?.roughBowing ?? 1,
+    hachureGap: scene.appState?.hachureGap ?? 5,
+  };
+  try {
+    const existingSnap = await getDoc(ref);
+    if (!existingSnap.exists()) {
+      await setDoc(ref, {
+        shareId,
+        workspaceId,
+        sceneId: sanitizeId(scene.id),
+        ownerId,
+        title: clampString(scene.title, 160, 'Shared Scene'),
+        shareMode,
+        elements: safeElements,
+        appState: safeAppState,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        title: clampString(scene.title, 160, 'Shared Scene'),
+        shareMode,
+        elements: safeElements,
+        appState: safeAppState,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return shareId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchPublicShare(shareId: string): Promise<SceneDocument | null> {
+  const safeId = sanitizeId(shareId);
+  const path = `publicShares/${safeId}`;
+  try {
+    const snap = await getDoc(doc(db, 'publicShares', safeId));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    return {
+      id: data.sceneId || safeId,
+      title: data.title || 'Shared Whiteboard',
+      folderId: 'shared',
+      tags: ['Shared'],
+      updatedAt: formatRelativeTime(data.updatedAt),
+      isFavorite: false,
+      author: 'Shared Link',
+      collaboratorsCount: 2,
+      shareMode: data.shareMode || 'view',
+      shareId: safeId,
+      elements: (data.elements || []) as ExcalidrawElement[],
+      comments: [],
+      appState: data.appState || {
+        viewBackgroundColor: '#ffffff',
+        zoom: 1,
+        scrollX: 0,
+        scrollY: 0,
+        gridSize: null,
+        theme: 'light',
+        zenModeEnabled: false,
+        viewModeEnabled: data.shareMode === 'view',
+        roughBowing: 1,
+        hachureGap: 5,
+      },
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+}
+
+export async function loadWorkspaceSnapshot(workspaceId: string): Promise<{
+  scenes: SceneDocument[];
+  folders: WorkspaceFolder[];
+  libraries: LibraryComponent[];
+  members: WorkspaceMember[];
+  policies: { ssoEnabled: boolean; domainCaptureEnabled: boolean; verifiedDomain: string };
+}> {
+  const wsSnap = await getDoc(doc(db, 'workspaces', workspaceId));
+  const wsData = wsSnap.data();
+
+  const [scenesSnap, foldersSnap, libsSnap, membersSnap] = await Promise.all([
+    getDocs(query(collection(db, 'workspaces', workspaceId, 'scenes'), limit(60))),
+    getDocs(query(collection(db, 'workspaces', workspaceId, 'folders'), limit(40))),
+    getDocs(query(collection(db, 'workspaces', workspaceId, 'libraries'), limit(40))),
+    getDocs(query(collection(db, 'workspaces', workspaceId, 'members'), limit(40))),
+  ]);
+
+  const scenes: SceneDocument[] = scenesSnap.docs.map((d) => {
+    const data = d.data();
+    return {
+      id: d.id,
+      title: data.title || 'Untitled Scene',
+      folderId: data.folderId || 'folder_arch',
+      tags: Array.isArray(data.tags) ? data.tags : [],
+      updatedAt: formatRelativeTime(data.updatedAt),
+      isFavorite: Boolean(data.isFavorite),
+      isTrashed: Boolean(data.isTrashed),
+      author: data.authorName || 'Excalidraw User',
+      collaboratorsCount: 1,
+      shareMode: data.shareMode || 'private',
+      shareId: data.shareId || '',
+      elements: (data.elements || []) as ExcalidrawElement[],
+      comments: [],
+      appState: data.appState || {
+        viewBackgroundColor: '#ffffff',
+        zoom: 1,
+        scrollX: 0,
+        scrollY: 0,
+        gridSize: null,
+        theme: 'light',
+        zenModeEnabled: false,
+        viewModeEnabled: false,
+        roughBowing: 1,
+        hachureGap: 5,
+      },
+    };
+  });
+
+  const folders: WorkspaceFolder[] = foldersSnap.docs.map((d) => {
+    const data = d.data();
+    return {
+      id: d.id,
+      name: data.name || 'Collection',
+      parentId: data.parentId || null,
+      color: data.color || '#6965db',
+      iconName: data.iconName || 'Folder',
+    };
+  });
+
+  const libraries: LibraryComponent[] = libsSnap.docs.map((d) => {
+    const data = d.data();
+    return {
+      id: d.id,
+      name: data.name || 'Saved Shapes',
+      category: data.category || 'Personal',
+      elements: (data.elements || []) as ExcalidrawElement[],
+    };
+  });
+
+  const members: WorkspaceMember[] = membersSnap.docs.map((d) => {
+    const data = d.data();
+    return {
+      id: d.id,
+      name: data.displayName || 'Team Member',
+      email: data.email || '',
+      role: data.role || 'Editor',
+      status: data.status || 'Active',
+      avatarColor: data.avatarColor || '#6965db',
+      twoFactorEnabled: Boolean(data.twoFactorEnabled),
+    };
+  });
+
+  return {
+    scenes,
+    folders,
+    libraries,
+    members,
+    policies: {
+      ssoEnabled: Boolean(wsData?.ssoEnabled),
+      domainCaptureEnabled: Boolean(wsData?.domainCaptureEnabled),
+      verifiedDomain: wsData?.verifiedDomain || '',
+    },
+  };
+}
+
+export function subscribeToSceneDetails(
+  workspaceId: string,
+  sceneId: string,
+  onVersions: (versions: SceneVersionSnapshot[]) => void,
+  onComments: (comments: CommentThread[]) => void
+): Unsubscribe {
+  const safeSceneId = sanitizeId(sceneId);
+  const versionsPath = `workspaces/${workspaceId}/scenes/${safeSceneId}/versions`;
+  const commentsPath = `workspaces/${workspaceId}/scenes/${safeSceneId}/comments`;
+
+  const unsubVersions = onSnapshot(
+    query(collection(db, 'workspaces', workspaceId, 'scenes', safeSceneId, 'versions'), limit(25)),
+    (snap) => {
+      const list: SceneVersionSnapshot[] = snap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          label: data.label || 'Checkpoint',
+          timestamp: formatRelativeTime(data.createdAt),
+          author: data.authorName || 'User',
+          elementCount: data.elementCount ?? (data.elements?.length || 0),
+          elements: (data.elements || []) as ExcalidrawElement[],
+        };
+      });
+      onVersions(list);
+    },
+    (err) => handleFirestoreError(err, OperationType.LIST, versionsPath)
+  );
+
+  const unsubComments = onSnapshot(
+    query(collection(db, 'workspaces', workspaceId, 'scenes', safeSceneId, 'comments'), limit(50)),
+    (snap) => {
+      const list: CommentThread[] = snap.docs.map((d) => {
+        const data = d.data();
+        const createdLabel = formatRelativeTime(data.createdAt);
+        const rootMsg = {
+          id: `${d.id}_root`,
+          author: data.authorName || 'User',
+          avatarColor: '#6965db',
+          text: data.text || '',
+          timestamp: createdLabel,
+        };
+        const replies = Array.isArray(data.replies)
+          ? data.replies.map((r: Record<string, unknown>, idx: number) => ({
+              id: String(r.id || `${d.id}_rep_${idx}`),
+              author: String(r.author || 'User'),
+              avatarColor: String(r.avatarColor || '#1971c2'),
+              text: String(r.text || ''),
+              timestamp: String(r.timestamp || 'Just now'),
+            }))
+          : [];
+        return {
+          id: d.id,
+          x: Number(data.x) || 0,
+          y: Number(data.y) || 0,
+          createdAt: createdLabel,
+          resolved: Boolean(data.resolved),
+          messages: [rootMsg, ...replies],
+        };
+      });
+      onComments(list);
+    },
+    (err) => handleFirestoreError(err, OperationType.LIST, commentsPath)
+  );
+
+  return () => {
+    unsubVersions();
+    unsubComments();
+  };
+}

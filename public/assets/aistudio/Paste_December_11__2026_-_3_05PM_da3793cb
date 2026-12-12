@@ -1,0 +1,1305 @@
+# **Competitive analysis: Excalidraw+ and its alternatives**
+
+Your new feature is more than a template picker. It combines four product capabilities:
+
+1. **Canvas creation:** choosing how a new workspace or diagram begins.
+2. **Template discovery:** browsing, searching, previewing, and selecting ready-made structures.
+3. **Workspace organisation:** naming the canvas and assigning it to a collection.
+4. **Diagram intelligence:** preserving connectors, shape relationships, and editable structure when users rearrange elements.
+
+That means you should not study only Excalidraw alternatives. You should examine both collaborative whiteboards and specialist diagramming products.
+
+The most relevant competitors are:
+
+| Competitive group                                | Products to study                     |
+| ------------------------------------------------ | ------------------------------------- |
+| Closest canvas alternatives                      | tldraw, Miro, FigJam                  |
+| Flowchart and visual-workspace tools             | Whimsical, Lucidchart, Creately       |
+| Technical architecture diagramming               | Eraser, diagrams.net, Microsoft Visio |
+| Workshop and collaborative whiteboards           | Mural, Lucidspark                     |
+| Open-source and knowledge-workspace alternatives | AFFiNE, Obsidian Canvas               |
+
+The most important distinction is that Miro and FigJam are strong references for template discovery and collaboration, while Eraser and diagrams.net are especially relevant to system architecture, technical diagrams, and connected shapes.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://plus.excalidraw.com\&sz=32)
+
+plus.excalidraw\.com+4
+
+
+
+## **1. Template and new-canvas workflows: the strongest references**
+
+These products are particularly important because their onboarding and template-discovery flows directly overlap with your implementation.
+
+### **A. Miro — the strongest reference for your quick-start modal**
+
+[Templates – Central de ajuda da Miro](https://images.openai.com/static-rsc-4/xyrr7XqDPlg4cDc4OOdLndrnYzgKALmdbF8FOvf3QFYq0AhDtai0tmZ4EGgMslOrf_LkaHdpEU-yVeLPVTUs_a9Bt2BgOmi0uF2B4awjv5aBIaFZW1fbNR0LbMyK7MkV0cY2GKi0J5JVuG7k6M31GpdoiBMAZo5w2bmoEb2CRnY?purpose=inline)
+
+[Miro UI Design Examples - Collaboration UX Patterns | SaaSUI](https://images.openai.com/static-rsc-4/ZBKkvUpC8bfFvvNY4QRds78n87RkS5GJwKkviJoE7YTn4hpCnZwl6zXQzOyUDvw8-qi17hZ00L3YfaWTbn54DXhoPdje7zX_0hQkDuMkk-WQe2EQFQ0RAaWEKoyEYwhuqB-MFJ-9SJNGpiDXyNaAuez_iBsI3jbrl2-tIEIVp24?purpose=inline)
+
+[Diagram Maker | Create a Diagram | Miro](https://images.openai.com/static-rsc-4/YxU-JZ38_i1fu4h8W2rHIr-lD0kdFGMx7sp7GzBMcomLADntq8i0_Mc_l85rzT4ruMlsvlQYBqX7p2MHKCbLtGvj0bKfYSE39v2aTwYoB-4ByMl_6N7zOkhD31Sx1R3rbOcEZPdBcXGFuVq-HwwSydyC_nJmoC_N1xdNvpso2Os?purpose=inline)
+
+11
+
+**How the workflow operates**
+
+Miro provides two major ways to use templates:
+
+- From the dashboard: explore the template gallery and create a new board.
+- From an existing canvas: open the template picker and add a template to the current board.
+
+Its picker includes:
+
+- Search across standard and custom templates.
+- Categories and topic tags.
+- Featured templates.
+- Interactive previews.
+- Template authors and educational material.
+- Pre-populated and blank versions of certain templates.
+- An option to disable automatically showing the template picker whenever creating a board.
+
+It also has *Blueprints*: instead of starting with one diagram, teams can create a predefined workspace structure containing multiple boards and formats.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://help.miro.com\&sz=32)
+
+Miro Help Center+2
+
+
+
+**How its diagramming works**
+
+[ダイアグラム用のカスタム図形 – Miro Help Center](https://images.openai.com/static-rsc-4/1AVV5KTyA9-6A3XULQQQLCqSP8lAQEkY97c7N3u0Aiof6Bi4NdMccS47wwressUh78t2frcRjYklb9WzMOoC82OfYLe8eeIw_VbltlNOLX1x3DB_FVL9BfLp0wvUZACGr1e7-dNua_GuiEdNDTW-TB4fVf36atpZGYdA9zWPhAw?purpose=inline)
+
+[FREE Technical Diagrams Online | Miro](https://images.openai.com/static-rsc-4/bm1A1x5R9RGToby1J9nvcSUgvpO4XIl7PkuBt1v_F5KDps2wPbynpoAFmXRiq0fVRFi4W8rouPi56m0muYrY_wQ5Th6C_JwCMHeN6r4-DPArLun46J8noQpxRYmtkebz5mIBi4hVA2kav47Wf6TvmYpq2vKk6E5WtMjBKOSaomw?purpose=inline)
+
+[Process Map Symbols: Quick Guide from Basic to Advanced](https://images.openai.com/static-rsc-4/J9cjLhNepGlVjnBt-pqX4q67lNugvVteCB1XcUCe82xh4QNQ64W6pEh_DlQmSUlhBA04MWo3vbimGbQ-_hD-nDgc_NUO7oAnYu_oF__wWQzcV328oP5ftV6931bRNaRzEyezgggLkteF-F7dnLwAd4Oxri0TRQoRFxZvP0ANYKs?purpose=inline)
+
+14
+
+Miro goes substantially beyond ordinary sticky-note whiteboarding.
+
+| Feature        | How it works                                                                |
+| -------------- | --------------------------------------------------------------------------- |
+| Shape library  | Left-side diagramming panel with searchable shape collections.              |
+| Shape packs    | Basic, Flowchart, Connectors, BPMN, AWS, Azure, Kubernetes, UML and others. |
+| Diagram themes | Apply consistent visual styling before constructing a diagram.              |
+| Swimlanes      | Vertical or horizontal lanes, with controls to resize or add lanes.         |
+| Custom shapes  | Save reusable shapes for organisational standards.                          |
+| Smart drawing  | Converts recognised freehand strokes into shapes, notes and lines.          |
+| AI diagrams    | Generate and refine diagrams through Miro AI.                               |
+
+Specialist shape packs include cloud infrastructure, networking, data flow and engineering symbols.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://help.miro.com\&sz=32)
+
+Miro Help Center+4
+
+
+
+**What to learn from Miro:** Don't make templates accessible from just one location. The template gallery should be available during new-canvas creation and later from inside the editor. The ability to choose between a populated example and a clean starter is particularly valuable.
+
+### **B. FigJam — the strongest reference for contextual template insertion**
+
+[Introduction to FigJam](https://images.openai.com/static-rsc-4/FvVbtaCixi3tb8BBJezgsG6Gfryn9PAK9cWcFmmGhVMWIy7l5n0s1o8ZKeLGVC-uWgywd2ggBTF9oMRWuDrFDHbjLzgb5RHUQpZYx6EsVMMIBKl6my19ae0lJs9cjnPu3av8LcQ_uMFAI_BOam-9MoCAp74g04x2eMyltzhyGPc?purpose=inline)
+
+[Find and use FigJam templates – Figma Learn - Help Center](https://images.openai.com/static-rsc-4/U4QgaPzmSSHiDmxIc6DQOyiuzKW2Iqvs-roEPbBfFZaP54-G_keh0bMSvCfYMOF2ETheAOUinZwtksx9s1f0HNHX70lTxcDabeS6ikpF1tptrFhZ-_Ri4MAJn0StVu2jIe3pkNp0Yg3FA6zzVzlWEkpAmtdfY4hpbbBw4Nge35s?purpose=inline)
+
+[Obtenir des templates FigJam – Figma Learn - Centre d'aide](https://images.openai.com/static-rsc-4/6eReTds8Jx9-acfrJ8gPHdtz2pOq93SDETOeTqCKZza7NkayB38UVdcHfv1Q31hppP8BVE1YwvrnEBAuoYk8x_sHof29Ljk4zdGs_Kb4C9MTfUU67dwK9jqYkvalW1jVoxy-fFkRypow_pVo2rE8goiqQaXXk6lLOO4SgdfJmag?purpose=inline)
+
+12
+
+FigJam uses a different approach: templates are not restricted to the new-board creation experience.
+
+**Four entry points:**
+
+1. The new FigJam file template picker.
+2. Templates in the right-hand collaboration panel.
+3. The bottom-toolbar template tab.
+4. Templates attached to individual sections.
+
+The user can search or browse, hover over a template, and insert it. Community-created templates can also be accessed through Figma Community.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://help.figma.com\&sz=32)
+
+Help Center+1
+
+
+
+**Its editor presentation**
+
+The interface is organised into four tool groups:
+
+| Area       | Contents                                                          |
+| ---------- | ----------------------------------------------------------------- |
+| Navigation | Hand and move tools                                               |
+| Objects    | Drawing, stickies, shapes and connections                         |
+| Tools      | Text, sections, tables, stamps, comments and actions              |
+| Inserts    | Templates, widgets, plugins, sticker packs, code blocks and media |
+
+Collaboration tools are grouped separately on the right, including spotlight, music, voting, templates and sharing.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://help.figma.com\&sz=32)
+
+Help Center+3
+
+
+
+**Important capabilities:**
+
+- Temporary reactions and persistent stamps.
+- Sticky notes and tables.
+- Section-based organisation.
+- Comments.
+- Community resources and reusable components.
+- AI actions for generating diagrams and editing text.
+
+**What to learn from FigJam:** A template should also be insertable into an existing area of work. Users shouldn't have to create another canvas just because they need a reusable flowchart or architecture section.
+
+### **C. diagrams.net (draw\.io) — the strongest reference for technical templates**
+
+[Template diagrams with previews, subcategories and search | draw.io](https://images.openai.com/static-rsc-4/wkQYZYOnAhTLOiW7NPn35kLiCC38kzUuGNm_fi-HggKYeq6h5-ziLK26Meqr-ix0oNXXuQWTCaA3FYG-hNevS6jY6XtH0oRxvM-Tk_GPDyFyhDji-neADs0kvkRaMiDQX4ZPauKONYaO6r-FR-WA2T4gIvn-LUkDp6FFl4Hq49I?purpose=inline)
+
+[draw.io - Features, Reviews & Pricing (May 2026)](https://images.openai.com/static-rsc-4/H9V-qbaidRhRdh-QU9Mm6THSOMiFKF0pTl0a8umXCkRg81zzVD70aDoM1i720DtaPPI4ri6sjtBXGnbHqh_POh9qNzv0ojnf3L_B9yW5Fcct6I6eW5X0jkS6wfZXm6Us5Q1Rddhaw3MpKMEMh--0EXihpvIHiVqdpeAYwYzd338?purpose=inline)
+
+[Flowcharts with swimlanes | draw.io](https://images.openai.com/static-rsc-4/LpMyAcFl6Znq5wwMBpBMFghFJfAFTZuu9Ux2lNlWU7e9-ST5uPhM0MVUqPY6hSEwLP2QjqxJPOxXuxCoYQSF0isMv51j-xqRNAI8e2k8ZaKpn2Z5s_LEE49LCT8HTbkCXt4l1CkxoBUAWwBu8Q5_OvpQJjJ2duZmHIgqwOYd7Xo?purpose=inline)
+
+12
+
+This is one of the most important products to study for your system architecture and flowchart templates.
+
+**Its template workflow:**
+
+1. Create a new diagram.
+2. Select a template category.
+3. Browse subcategories.
+4. Search by name.
+5. Open a larger preview using the magnifying-glass control.
+6. Insert the selected template.
+7. Edit its existing shapes, labels, connectors and styles.
+
+The library has subcategories, which are especially useful when a category contains many similar templates—for example, cloud infrastructure diagrams. Templates can also be inserted into an existing diagram through the Arrange menu or toolbar.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.drawio.com\&sz=32)
+
+draw\.io+2
+
+
+
+**An especially useful feature: diagrams from text.**
+
+The From Text workflow supports:
+
+- Mermaid
+- SQL
+- CSV
+- PlantUML
+- Plain text
+
+This lets users create structured diagrams without manually constructing every element.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.drawio.com\&sz=32)
+
+draw\.io+1
+
+
+
+**The professional editor**
+
+[Diagrams.net: schémata a diagramy levou zadní a multiplatformně - Root.cz](https://images.openai.com/static-rsc-4/Tayr9Kl_ifVKFTFR1UgFITYnTwqxVd3C5qsSMUJ7AG1PzWHWgpMoQdpp8qtsJVTazeN1-T0SP5ehTREix3-BnTT5mWk2b3vCPjMY9GZF8d1_lZ6JQEl_n1Rh5HxdvVEWmhqao6PAcMG5MgyDDgWw5KLc4b6r95i9FRjYsyGK-w0?purpose=inline)
+
+[root.cz](https://www.root.cz/clanky/diagrams-net-schemata-a-diagramy-levou-zadni-a-multiplatformne/?utm_source=chatgpt.com)
+
+Its interface has three important parts:
+
+- Left: shapes and libraries.
+- Centre: diagram canvas.
+- Right: contextual format panel.
+
+The right panel changes according to the user's selection. Selecting a connector exposes arrowheads, line styles and routing options; selecting a shape exposes fill, outline and other properties; selecting text exposes text formatting. It also supports position, size, rotation, metadata and hyperlinks.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.drawio.com\&sz=32)
+
+draw\.io+1
+
+
+
+Other important features include automatic layouts, layers, rulers, grid snapping, multi-page diagrams, custom shape libraries and collaborative editing through supported storage integrations.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.drawio.com\&sz=32)
+
+draw\.io+2
+
+
+
+**What to learn from draw\.io:** Your template catalogue should have more than broad categories. Add subcategories and full previews. More importantly, a template must be a genuinely editable diagram, not a flattened picture.
+
+### **D. Whimsical — the strongest reference for quick, clean diagram creation**
+
+[Whimsical — Brandon Dorn](https://images.openai.com/static-rsc-4/TTyDaiRA-c_fRZw0MrhID_QwZJi-mebuKMDQX2pB7DZxxWdl4DfgftddDF0US7rgp8eLxLN-y2Ivq1SxB7hWCfUktPTE4AXZnVYZnp1zhbJzcd756kmqoJ64altN8suQOEm3od_RZOsk_alN7xJUodWbaEIlq3mIdDz882DBbvs?purpose=inline)
+
+[Whimsical Diagrams, Flowcharts, and Mind Maps](https://images.openai.com/static-rsc-4/5LW0UBiL43muL_oB0HWF39m4biOkBizKgSbCNFkyniO5ZYHaXagTIlZpSnvpPB-BFRvzFt9qXVe0eCAYRXSC43jbZq2CCbGOR07hIG7yLObx3wNo747dwXk1D4caaIhuhS_VRAha9eKHuUR_LrKCibVmwVWeKNSYqCteL0Pouec?purpose=inline)
+
+[Free Mind Map Maker - Whimsical](https://images.openai.com/static-rsc-4/JT1oUEq9RvZ5cbdcH-v8B6Kgl0TP0o802rp1HENhEK9zOHXgOpyTUeM57nPzoVnHSPmplDdkxc2rSfqB48D5n_vnKbwH4RHGrI3XP7FEenU0SaDNq_3Dkxvo2toGeMf92gpM9hfvdhl7-aS1Lxe3oU5w6X943X8Tbz4S4-UYniE?purpose=inline)
+
+18
+
+Whimsical combines diagrams, flowcharts, mind maps, wireframes and documents.
+
+Its template directory provides categories such as:
+
+- Diagrams
+- Flowcharts
+- Wireframes
+- Mind maps
+- Strategy and canvases
+- Retrospectives and meetings
+- Prioritisation and matrices
+- Brainstorming and workshops
+- Roadmaps and planning
+
+Users can search, browse and create custom templates. A template creates a regular editable file rather than a restricted read-only copy.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://whimsical.com\&sz=32)
+
+Whimsical+1
+
+
+
+**Its most interesting editing capabilities:**
+
+| Feature             | User experience                                                 |
+| ------------------- | --------------------------------------------------------------- |
+| Predictive shapes   | Quick-add controls make building flows faster.                  |
+| Keyboard creation   | Alt/Option + arrow keys help expand diagrams.                   |
+| Auto-layout         | Arrange connected shapes horizontally or vertically.            |
+| Connector rerouting | Connections are automatically reorganised after layout changes. |
+| Grid and alignment  | Keep larger diagrams visually consistent.                       |
+| Mind maps           | Create and rearrange branches.                                  |
+| Sequence diagrams   | Use dedicated diagram elements or Mermaid.                      |
+| Architecture icons  | AWS, Google Cloud and Azure icon collections.                   |
+| AI integration      | External AI agents can create and edit diagrams.                |
+
+[image](https://www.google.com/s2/favicons?domain=https://whimsical.com\&sz=32)
+
+Learn Whimsical+2
+
+Its auto-layout workflow is especially worth studying: users select connected shapes, choose horizontal or vertical layout from the context bar, and the software rearranges the nodes and reroutes connectors automatically.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://whimsical.com\&sz=32)
+
+Learn Whimsical+1
+
+
+
+**What to learn from Whimsical:** Speed is an interface feature. Users should be able to build an entire flowchart without repeatedly opening the shape library and manually drawing each connector.
+
+### **E. Lucidchart and Lucidspark — professional diagramming plus collaborative whiteboarding**
+
+[Commencer à partir d’un modèle – Lucid](https://images.openai.com/static-rsc-4/AHNEZXmZZp1nUvqkBLBTbi67lJGZyHmfzKGXQczLyGmiVEGXRRXLBScZdRRmkNIaN9EMLCgWidKqKO4xw_jzvC4KCa4cciuBq6xQNS59nfm0L533SA28-78jIcnFPPFO5lB93SBrZFkQXP0SFccr7yHQveOC4xJRpVc2pAeytAc?purpose=inline)
+
+[Stroomschema maken - maak een gratis diagram | Lucidchart](https://images.openai.com/static-rsc-4/yHuen_M4ixFttFxowMRnqLzUwalzz5DBpCSb8EjxyYqcRSd_wE5lI3XiWCT20P7dFNVxOuy5i5pNDm80Q74V_fbrsiR-S3vveEQwve7qFsbavfQOz2WWqCDgaqa4QKawtZDw1W-YYHqkAB-BjVNmv2lkOIbrkqPSRFpaE1k7VAM?purpose=inline)
+
+[AI Mind Map Generator - Free AI Mind Mapping | Lucidspark](https://images.openai.com/static-rsc-4/vgzWHBYGnkion1qlVwlQhDR7m2wWT0wD2CnQruaPuiCH60YnLaspMSjGsD2hX2GgGkv2mTbqcdWaoZDItljLwTRlcezftqjhd7VVcssD5-GZWlvK5ZH5titT-jJjnHx7M5yRtLE7nq1h9rDItPKzWseikHjcSTcV1JxOjeRpWXc?purpose=inline)
+
+14
+
+Lucid separates two related products:
+
+**Lucidchart:** structured professional diagramming.
+
+**Lucidspark:** collaborative whiteboarding and ideation.
+
+Both connect through a common Lucid workspace.
+
+**Template discovery**
+
+Lucid provides a template gallery from the home page and the in-editor search panel. Users can search, browse, select a template and use it. Previewing templates provides a larger view and a description. Users can also convert an existing document into a custom template, categorise it and share it.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://help.lucid.co\&sz=32)
+
+Lucid+2
+
+
+
+**Diagram editing**
+
+Lucidchart has several particularly useful interaction patterns:
+
+- Drag from a shape's connection point to create a line.
+- Release on empty canvas to select a new shape for that connection.
+- Use quick-add nodes around a shape to preview and insert the next connected shape.
+- Modify connectors and their appearance independently.
+- Use libraries containing standard or custom shapes.
+
+[image](https://www.google.com/s2/favicons?domain=https://help.lucid.co\&sz=32)
+
+Lucid+2
+
+**More advanced capabilities**
+
+- Layers for different system levels, phases and alternative states.
+- Presentation Builder with slide containers.
+- Reuse existing frames as presentation slides.
+- Import content from external applications.
+- AI-assisted diagram creation and editing.
+- Team-specific templates and sharing.
+
+[image](https://www.google.com/s2/favicons?domain=https://help.lucid.co\&sz=32)
+
+Lucid+3
+
+**What to learn from Lucid:** Your diagrams should have meaningful editing controls, not just generic resize and colour buttons. Contextual controls should appear according to whether a user selects a node, connector, text label or container.
+
+### **F. Eraser — the strongest specialist reference for system architecture**
+
+Very relevant to architecture templates
+
+[What is Eraser? – Eraser docs](https://images.openai.com/static-rsc-4/_Uw01I3jiLFHvyBeNT2sqGCe-ea_jEHMgCoMd3e8lMpIIylVcWRRJOFbH2VeWHq3b2v1SiQG9N7-Zl8inl5MC6Gmqgmp8nhFUOfzH_70i4IDPxbMpcsFka7tsrSp8hMybl9m2DBnGAk5duvdxt-Hl-8rpqE_tJ75yA-2mP_Y4ek?purpose=inline)
+
+[Another AI enhanced - Diagram as code - https://www.eraser.io/ | Patrick Debois](https://images.openai.com/static-rsc-4/cKHtVWdslxXjvPHrehjXtCOIHlkDH8_dpSi4NWL6kyLS5eY6O5wGg3k5A05K1Oh4jex9Ne202fabkmcv_rECpu2jxibH1Z8pxaoJ0t0zT7gCLvThInudqWo-JeL6DClrr4x-HSZR1s9Oee6Z8J88PAfYTakAtTdX9vDGwJjyBcc?purpose=inline)
+
+[Templates – Eraser docs](https://images.openai.com/static-rsc-4/hKlHcbgqOYOks8dQcDK4eix66ellt31CHLgof0HlZrj0QCik4CbWvbjw0O2WHk-y3Cn1Oz98HQZL_AzRDzpnNwH_GQz6ADKZzpId-cGTZrpLOBHz4VrmQPBwA7t9VAzKwoEEkFls3iVwQvbFC3w_Fo9UXGSv-BZkfP8DJLsCpXU?purpose=inline)
+
+14
+
+Eraser is particularly important because it connects technical diagramming with documentation, AI and software-development workflows.
+
+**It offers two relevant diagram approaches:**
+
+1. Freeform diagrams: manually editable shapes, icons, text, groups and connectors.
+2. Diagram-as-code: diagrams generated and maintained through structured text.
+
+Architecture diagrams and flowcharts can be created using either approach, depending on the team's configuration.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.eraser.io\&sz=32)
+
+Eraser docs+1
+
+
+
+**Template system**
+
+This is different from an ordinary gallery of static examples.
+
+An Eraser template is a complete editable file. It can contain a diagram, a document or both. When used for AI generation, it acts as a predefined structural scaffold.
+
+For example, a team can define:
+
+- Standard architecture diagram structure.
+- Approved naming conventions.
+- Standard document sections.
+- Organisation-specific styles.
+- References and rules.
+
+The template is published and then attached to an AI preset. The AI uses the published version, rather than unpublished edits.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.eraser.io\&sz=32)
+
+Eraser docs+2
+
+
+
+**Diagram generation**
+
+A user can:
+
+- Describe an architecture in plain English.
+- Paste relevant code.
+- Upload an existing diagram image.
+- Provide Terraform or database schema files.
+- Connect a Git repository.
+- Refine the result by prompting the AI or editing it directly.
+
+The result remains editable, and diagram-as-code allows the structure to be inspected and modified as text.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.eraser.io\&sz=32)
+
+Eraser docs+1
+
+
+
+**Its architecture Maps are particularly sophisticated.**
+
+A Map consists of:
+
+| Element | Purpose                                             |
+| ------- | --------------------------------------------------- |
+| Views   | Different levels or areas of an architecture        |
+| Records | Actual model entities associated with diagram boxes |
+| Filters | Narrow the visible architecture by fields           |
+| Flows   | Step-by-step journeys across components             |
+
+Users can move from a high-level system map into a more detailed view. In Present mode, they can inspect records and play flows.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.eraser.io\&sz=32)
+
+Eraser docs+1
+
+
+
+**What to learn from Eraser:** A technical template can become a reusable standard for how an organisation documents its systems. This is a much stronger proposition than simply offering a collection of pretty architecture diagrams.
+
+### **G. Creately — advanced connected objects and reusable visual assets**
+
+[Best ER Model Tools to Use in 2026](https://images.openai.com/static-rsc-4/OzrD7AOOU3AjURSh_W7-k-s2YsaHdkZ9xFutmXPwBpz8OPCi5Dsp7HxS9pmONX2Q32WEsPiDDLuDHoKciqMnJcFp_qnDJ0yX-CwPlCXMJ684ggaCismje9x_e8egE8Pylb2JFaCPnHSsjgoc5FOAkNkqQUKRvmjLb4o_RlUMHU0?purpose=inline)
+
+[Features | Creately](https://images.openai.com/static-rsc-4/k0EdFl_-EpvotccqsvkFgSKjdKJHwO-nqzdvkcuLarx-2UBp4rrMe8Sr8u_gcsOBsbLlFaCNZe01M7pWQsjZJWzJmAjKIjCt59-MrGAD49Ia8fydFy6kT8RpBRblCRko_n5B-uE1-uWr5vp81mMdEXkssMdWsn1Vz0mlIBsFfP0?purpose=inline)
+
+[Top 20 draw.io Alternative Tools for Cloud Architecture | Medium](https://images.openai.com/static-rsc-4/xiYZeqV1YCRDgh2mqumFENCYTvaqr-4dCwHcdVgKEuR7gR3iGR5_Km2Uh9HDIEDPtso6CqPfnJyy2Qjuq6wFlQYccRm-2hHCYcExbCfs-zW5r3wf09IbUn0w6JkjYnmeDH0dAioFibf55yND26G5g1457duCTRECfol-AFzHye8?purpose=inline)
+
+16
+
+Creately is an important competitor because it combines an infinite canvas, diagramming and workspace data.
+
+**Frontend organisation**
+
+The bottom-left Plus button opens a creation panel with:
+
+- All Shapes
+- Templates
+- Recently selected Shapes
+- Assets
+- Stickers
+- Frames
+
+Templates are organised by categories. Users can add a template using the Add to workspace action, and access a community library containing user-created templates. Multiple templates can be inserted into a single canvas.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.creately.com\&sz=32)
+
+Creately Help Center+1
+
+
+
+**Advanced editing features**
+
+| Feature              | Detailed behaviour                                                  |
+| -------------------- | ------------------------------------------------------------------- |
+| Plus Create          | Shows suitable next shapes beside an existing shape.                |
+| Tab shortcut         | Opens the next-shape selection options.                             |
+| Contextual connector | Creates connectors directly from selected shapes.                   |
+| Custom glue points   | Allows connections to be anchored at specific positions.            |
+| Grouping             | Moves multiple shapes and connectors together.                      |
+| Containerization     | Keeps nested objects inside a container when the container moves.   |
+| Locking              | Protects selected content from accidental editing.                  |
+| Cards                | Supports structured fields such as assignee, effort and estimation. |
+| History              | Provides version history and restoration.                           |
+
+[image](https://www.google.com/s2/favicons?domain=https://creately.com\&sz=32)
+
+Creately Help Center+3
+
+This is a particularly good product to study for your requirement that connected shapes remain correctly associated while being moved.
+
+### **H. Mural — structured collaborative workspace**
+
+[Project Collaboration Software for Effective Project Management | Mural](https://images.openai.com/static-rsc-4/cj9pxWFVKFMvqPNuUspOdtFwedQX62whrHht9h-6BFvPrSpdKVbGZD4Mg7GI3st5yE-EDgNq1nNTfCiDbOfM0rhckArAKfdh3LNNoV6atBP2aGOfG3XZiOpqfykuEg584e6sUhQAgAu4YyU__ZyJsXdImJYP2T-vrQxKa7cwFsw?purpose=inline)
+
+[External Help Center](https://images.openai.com/static-rsc-4/9SMeX78j9eE1hau-hQpVy6aoaVKtOdznYWSetujD7G_PCeBRah8MoOTCeSxnpiR3icbaKdlcBjkKX1v-LHi45svTsSRxAW-vSzI6Lrl5YB0z7yc6uGPqs_DyTDiYKAYE1WClqoIbRLkQdif1F23cALE1xCrbAQAVOukh_5gt-40?purpose=inline)
+
+[Mural vs. Microsoft Whiteboard: Why Mural is your partner in collaboration](https://images.openai.com/static-rsc-4/IuLLjYdwUJoC7LQKbhcoTRxV5UCfu7DN_xQS-uB5w-sionwo4TJaNRxfl5tLY78VgiBzyU94CCA7RUdQyJ9EyJAhZu63wF82K9S2G1utyxhEkXBnlrl7L2732n1a_nouljaJHhrY1OvzvOy1HmLRdLXVfqbbJSerzENtiz3VZkM?purpose=inline)
+
+12
+
+Mural separates the creation of a workspace from the insertion of visual activities.
+
+**New mural workflow:**
+
+1. Click New mural.
+2. Enter a name.
+3. Select a workspace and room.
+4. Optionally select a folder.
+5. Create the mural.
+
+Users can also initiate creation from an existing canvas. A new mural can be started from a template, and PDF import is another starting point.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://support.mural.co\&sz=32)
+
+support.mural.co+1
+
+
+
+**Editor facilities**
+
+- Templates and reusable activities.
+- Sticky notes and text.
+- Shapes and process diagrams.
+- Resizable and infinite canvases.
+- Images, GIFs and icons.
+- Areas for grouping content.
+- Comments and sharing.
+- Custom templates.
+
+Its most interesting differentiation is its facilitation layer:
+
+| Tool           | Function                              |
+| -------------- | ------------------------------------- |
+| Timer          | Time-box collaborative activities     |
+| Private mode   | Allow private contributions           |
+| Voting         | Collect and evaluate group decisions  |
+| Laser pointer  | Direct participants' attention        |
+| Custom toolbar | Give facilitators customised controls |
+
+These facilities are accessible through the facilitator menu.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://support.mural.co\&sz=32)
+
+your quickstart guide+2
+
+
+
+**What to learn:** Templates should sometimes represent a complete workflow, not just a diagram. For example, an architecture review canvas could include a system diagram, problem statement, review notes and decision section.
+
+### **I. Microsoft Whiteboard — straightforward template insertion**
+
+[Microsoft Whiteboard - Overview, Logging in and Training links – DotCIO - IT Services and Support Center](https://images.openai.com/static-rsc-4/24tTMRmxQ18qzT9L9QZuAN6HPLlkrGQZQul33bX63C8dUHW942clS6LJMKjC5KS8FPwaadZMUjvB_o5pakoCI4Xt7WfwRVGptEwnuDa6TNYDHUWZ23e6KdYqsUQlCBdcpyuJBhN5I0qK1XaXvEEqjNqZdArToa7ZhheHdTP0Pf0?purpose=inline)
+
+[CUMC - Login - Knowledge Portal](https://images.openai.com/static-rsc-4/ffGCfnsm8ZCTdNHRFenpMg7ux3bUt9CJjkNKTdiWgYMMz7AqZuapJeFH_eqB3FgKVIL7IpG0nYeKc1X5D5EQRqTpDWLw4n1Nx6isFcLlLSfhmX666RkXnRITb5pgBdcx81I3YLvjGCQw5sxvvvas2tYCHlm2sEbcUJqIgDHCRPY?purpose=inline)
+
+[M365 Whiteboard: Note grid encourages interaction during meetings and learning events | Digital toolkit | Tampere Universities](https://images.openai.com/static-rsc-4/7GdunTb_XgbtxQ99ej5yPzWY-U5C2k689kpxoLhnTxOLCD78YfkCsi2VgY6P17NazdnNEZvhGqPrudf7mKZuFiiGoqyfBGCHrx7qAOKonlwLMZvtynlSgqAVdmSvNDtQSdJOzk4wduVJ-YuDxxhpwIFlW53UbFlxg6xOtBeovqI?purpose=inline)
+
+14
+
+Whiteboard starts with a board picker. Users create a board and then access the Templates button from the Create panel.
+
+**Template insertion:**
+
+- Browse categories.
+- Hover to see template descriptions.
+- Drag the template onto the canvas.
+
+Categories include brainstorming, problem-solving, design and research, strategy, project planning, games, retrospectives, workshops and learning.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://support.microsoft.com\&sz=32)
+
+Microsoft Support+1
+
+
+
+**Other features:**
+
+- Sticky notes and note grids.
+- Shapes and reactions.
+- Freehand drawing and smart inking.
+- Images and document insertion.
+- Object snapping.
+- Context menus for colour, text editing, locking and ordering.
+- Custom templates saved to a personal template collection.
+
+An interesting limitation in its documented workflow is that an existing custom template cannot be edited directly; users must insert it, modify the board and save another template.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://support.microsoft.com\&sz=32)
+
+Microsoft Support+4
+
+
+
+### **J. Microsoft Visio — advanced technical diagramming**
+
+[Visio web 版概述 | Microsoft Support](https://images.openai.com/static-rsc-4/jz2-f4xr_5V5LKNn3bQ3N6F06lSli4aogg_tSnuTITOg1Jm7qgLph6HclDRgBv8lh1SOKr2PjJKUY9JuFnesxITfGzpgEVGan_W9l4mOrwnmhTGwXaiCy-BpohW1wBzWP969Vyg9meKw9PfjHnEKWP7M110_ybUdpXiDA7heGOY?purpose=inline)
+
+[Upgrade your diagramming game with Microsoft Visio for just $15 | TechSpot](https://images.openai.com/static-rsc-4/yTykF_fkQ-bXDo_jI3zdG1GwzaXuunGSjqKZf4-p8aPeebB3PMb2FWAa4_hcqONMBhIRt-haJRjYbpkLaJfugWUDwmlIwv1XTIEZOEIukrzFf6ngzBocq3TQG78A2qu77A5A8DpjXmhctOeCBPJMq0KdmoPk1rJIGKr_2oWdyMg?purpose=inline)
+
+[Microsoft Visio Training Online | {Date:mmmm} {Date:yyyy} Update](https://images.openai.com/static-rsc-4/UvlN6wA-QBvAUTiO18scqxRDOYX08YvThL5FPY3ovP6MWd1ezAdhdL9T6ljadcnE4exLSNNZqVzuDX-ClHxTKXposcJf3HNhtNXwX2Nxiu35nUJf8mcsVMIMaVZOZncZfprS1WlMGL7oaSWgqmVX0-Fb6oEoD-quGA5unTvOv4g?purpose=inline)
+
+15
+
+Visio is closer to a traditional professional diagramming application.
+
+Its template system is particularly interesting because a template contains more than drawing objects.
+
+A Visio template can define:
+
+- Initial diagram structure.
+- Shape stencils.
+- Relevant symbol libraries.
+- Grid dimensions.
+- Ruler measurements and engineering scales.
+- Special ribbon tabs.
+- Wizards for particular diagram types.
+
+It offers more than 80 template types, covering flowcharts, organisation charts, network diagrams, floor plans, engineering and software/database diagrams.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://support.microsoft.com\&sz=32)
+
+Microsoft Support+2
+
+
+
+**AutoConnect**
+
+When a user points to an existing shape, Visio displays directional arrows. Selecting one opens a small shape-selection toolbar and creates the new connected shape.
+
+This reduces the need to independently add and connect each object.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://support.microsoft.com\&sz=32)
+
+Microsoft Support+1
+
+
+
+**What to learn:** A System Architecture template could automatically enable the relevant cloud icon library, connector styling, visual conventions and initial diagram settings—not just place some shapes on the canvas.
+
+### **K. Canva Whiteboards — creative whiteboarding with connected diagrams**
+
+[Concept-Map erstellen: Anleitung, Beispiele & Vorlagen | Canva](https://images.openai.com/static-rsc-4/1fqZVtkOwf2nTEMAj0oRhxlKC3-jEbJl6eaMEaSdXxNUD-PNepDPNO6uH0foKlj761NtdXAddoK41Vw-oIxkoB0_5XtE51JSF-oucZdzN39Nf-1H3QY-gKO-H7TRoqtyEDyqFjig8eriaCxrZcrjd1q2ZIMBlQpw9xGKE99qWWs?purpose=inline)
+
+[Free Concept Map Maker and Examples Online | Canva](https://images.openai.com/static-rsc-4/kEWP32uqJZKyRMOkI8BR_3hlQX1cfliqzscPMQBQ0D7NvgrcLwWYgjJ7wJ0aHdWP2Oi6qxRotwQydsHoD_We8b_-2WOOL9Z1po703Ln71di201yl-iK1wZufI37Tcuae681aM46uQO87GcWwq1hPx17dN3cXO3oIc7BHEeWAV5c?purpose=inline)
+
+[Herramientas para organizar sesiones de brainstorming y dar vida a las ideas de tu equipo | Canva Business](https://images.openai.com/static-rsc-4/rLop8nRnAUrDwsMGUvL959U-LnLzu6KHBvNFs6kIg_i64Hy-ZuQYs2XyZptUf0Dl5-sB4eLMlhsDzc8NZIixq-toDZzs4Aip6uKVBZdNFYNtmUP_yNzRI9ucyDV4sXIU6YGPXt5qEhaSwi1XdIXMQW3_RNZ11ZtIxxYpPg_GLso?purpose=inline)
+
+18
+
+Canva combines template-driven creation with a creative asset library.
+
+Important features include:
+
+- Templates for concept maps, UML, roadmaps and data flow diagrams.
+- Infinite canvas expansion.
+- Connected nodes with quick-add controls.
+- Sticky notes, tables, shapes and freehand tools.
+- Named sections that move and export together.
+- Comments and real-time collaboration.
+- Brand Kit styling.
+- PDF, PNG and JPG exports.
+- AI-assisted whiteboard creation and editing for eligible users.
+
+Users can also expand an existing presentation into a whiteboard.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.canva.com\&sz=32)
+
+Canva Help Centre+3
+
+
+
+**What to learn:** The template preview and resulting diagram should have a consistent visual language, including colours, shapes and typography.
+
+## **2. More specialist competitors: architecture, modelling and canvas technology**
+
+These products are especially important because they deal with the underlying structure of diagrams rather than only their appearance.
+
+### **L. tldraw — the canvas interaction and rendering reference**
+
+[tldraw: Infinite Canvas SDK for React - Building for planning and process design – tldraw: Infinite Canvas SDK for React](https://images.openai.com/static-rsc-4/izYJR7uND9_Uo1Xhe3YcZ6xMYLj6mGJGf5WGQmwiusfysj1UXgJ4hJdxeU5httQn5-qJVtMs6c0mLyy9CpP2pxBmaH3C78549eHINxoGnmSdwlR7GMaL4KWe_W0M4pnwbiw9HCE6PHyFV6J8GJ8CQr_T9xBmFM1hlFGoWjiwzUA?purpose=inline)
+
+[Workflow starter kit • tldraw Docs](https://images.openai.com/static-rsc-4/cDrRlTaQI62u69wcGfIk6iAc-8wAdUE7xnU30OVoDEowoyquLLbhdoRr6FNXYghE10qptXgfFPw4LMfp3uWOgvF3kxpibfcTdlB_5x_PLhP2JjnfHID2FM-A3vY8GTiP0S6NTnUV_6o8b62G6HQz22WBuH_lFH9aTRAfQgtKuPA?purpose=inline)
+
+[Release Notes – February 23rd 2023 – tldraw: Infinite Canvas SDK for React](https://images.openai.com/static-rsc-4/WtOGcxjKQRV-oUeRXixr1iRKdvaw_1OjBFa7c4uBl3sZW0gj48_FYalX1RpeKNF7e8LFDNHFkcV-g87dB7dO__K99fLoFggRhbE6zQLk_RcyvDKFjEjFxYPXi4qoo1EYC7ZqKM-evPFUtuhA5TsZa3YxVRGkBB-WNId6BdQWoS4?purpose=inline)
+
+14
+
+There is an important distinction here: tldraw is both a hosted whiteboard product and an extensible SDK for developers building canvas applications.
+
+Its documented SDK capabilities include:
+
+- Custom shapes and drawing tools.
+- Shape-to-shape bindings.
+- Arrows and snapping.
+- Rich text.
+- Image and video assets.
+- Pressure-sensitive drawing.
+- Edge scrolling.
+- Image exports.
+- Real-time multiplayer through its sync system.
+- Custom UI components.
+- Runtime editor APIs.
+- AI integration primitives.
+
+Its editor maintains document data in a reactive store, including shape records, bindings, pages, assets and editor state.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub+2
+
+
+
+**Why it matters:** Study tldraw for canvas engineering, tool responsiveness, shape manipulation and extensible interactions. Do not treat it as a direct template-gallery reference. Its strongest competitive value is the underlying canvas technology.
+
+### **M. CloudSkew — cloud architecture diagramming**
+
+[Free Cloud Architecture Diagram Tool | CloudSkew](https://images.openai.com/static-rsc-4/uCT7Hbu2acPb6JkIaMFtbvyaapM9oV9qJMcnK9Zt3aM1tAHxo8zBBFjPDJSoHxuxrNRRwQ5_IUgRsTv5orJKIO0JU1Vbz1cTJh6qayx-PjMbDQ_e_zqLz1TuuH_ZzQjhV7ft9-GnbvH-Ryf-ivrddjMx11Vi67_X5IaUcfdi4dw?purpose=inline)
+
+[Online Diagram, Flowchart Maker | CloudSkew](https://images.openai.com/static-rsc-4/dO958IxQ2FJGbrqE1hp--dcoxb9hq2kmKpcdkWmHJ1ijQUQiwOO64DhQEDlK3_WN0Q4OciQvxkOuKJvLHiIILSRt6TiiWOqjEd5EuBQQljj7aAlZJ3j148v9BdILW_IGJP68bPPmBcnPJxmADK_Tr0ScQebVmJoaXZ78Idk4wWc?purpose=inline)
+
+[I wrote a free app for sketching cloud architecture diagrams : r/kubernetes](https://images.openai.com/static-rsc-4/w5b6ou0QzoJ9igrPbmbUfpkdS6FEhxwJbW12L6hmrPLIQKkd9jKsMvawG8KKQkSNNMQmXTpAOrS5EO3jS700tm67TCM9AjAGrXddl0PMOAF5SU_DLQjIG0E8BhsjH1AyZ85wdpUPcJcxl0c5LgZ2WQYH6mWLBrM4ESAuEVZ6efQ?purpose=inline)
+
+4
+
+CloudSkew specifically targets cloud architecture and flowcharts.
+
+Documented features include:
+
+- AWS, Azure, Google Cloud, Kubernetes and other cloud technology icons.
+- Templates and blank diagram creation.
+- Reusable user-defined templates.
+- Infinite multi-page canvas.
+- Built-in documentation editor.
+- Automatic saving.
+- Diagram sharing through viewer links.
+- Symbol locking.
+- Groups.
+- Undo and redo.
+- Search using icon names, categories or synonyms.
+- Image imports.
+- JSON, SVG, PDF, PNG and JPG exports.
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.cloudskew.com\&sz=32)
+
+CloudSkew+2
+
+**What to learn:** Technical icon discovery should understand synonyms. Searching `object storage`, for example, should help discover the relevant infrastructure symbols even when the library uses a more specific provider name.
+
+CloudSkew's published documentation also describes some capabilities as planned rather than currently available. Those should not be mistaken for released features.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.cloudskew.com\&sz=32)
+
+CloudSkew
+
+
+
+### **N. IcePanel — C4 architecture modelling**
+
+[IcePanel Promo Code: 15% CASHBACK - 2026 | NachoNacho](https://images.openai.com/static-rsc-4/pD4yJY8Whl03RI4VHCg209t2sECBfFBLbdqRzzVfKc1Y_vaoqMJfhBcBzDXinkJER3qsV3gKWTj0cn6DiFAeDaYl_ifTGnCFI4rcQEUSDvr_wGuQJ-s3wSPvnaC69UnU8_yP2qEDuGroPmR-oN68hdA3069kBw8j7MZYbCFnEzY?purpose=inline)
+
+13
+
+IcePanel is fundamentally different from a general drawing tool.
+
+It uses the C4 model to represent software architecture at multiple levels.
+
+| Level     | What it represents                       |
+| --------- | ---------------------------------------- |
+| Context   | Systems, external systems and users      |
+| Container | Applications and deployable components   |
+| Component | Internal components and responsibilities |
+
+The model is independent of its individual diagrams. The same object can appear in different diagrams, so users do not need to manually recreate the same system elements.
+
+Objects can carry properties such as names, types, connections, history, ownership and status.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://developer.icepanel.io\&sz=32)
+
+IcePanel Developer Docs+2
+
+
+
+**Its major benefit:** If an architecture component is reused across multiple views, changes to the underlying model can be reflected in the different diagrams.
+
+This is an advanced alternative to creating isolated graphical copies of an architecture template.
+
+### **O. Structurizr — architecture diagrams generated from a structured model**
+
+[Structurizr](https://images.openai.com/static-rsc-4/jeiYHQyhVJHa7l2YkyJTZduwZxDeuu_Cuk9YtEwB9r5So7BWv-GlUKTtiKfX72Fgd1wuYsw69oENaWUzllI_FLHnYIx_n4rBXkovXrusqiBcO8_sZVZeAX8qkEFnLrRjDZBX3Rpb4Nwm2m0kULdfSwWTj2zQwzjBFlBo5pHZf1c?purpose=inline)
+
+[Diagram editor | Structurizr](https://images.openai.com/static-rsc-4/QbpnuGFlKuCnqiX7zFdSoauGkci6PBk8caZN6QCRyjJ_U4eit5m-b7HXK-WUgrIzKy5WnnmpglxVC8CQ9bbhXpCafa8ee-KTUs8Z0t6HE0Kjg0PVMh2n3jOgzsrnEKuiOC5mmAI79R4M3hd91jao8PJm3fPsHgC_MEwqTmxUYNs?purpose=inline)
+
+[Dark mode | Structurizr](https://images.openai.com/static-rsc-4/unhCKhUtpGy1Nwwe_sNqL1R6RxMw56SJhEe46hE_t5VhJcc85mL3S5USC1Lq6OBtHuCfTwUeTOnKh6IpaGsYroFGJ8Hb8_5Am1lu38h1SlCHMOqlRqWfxVsFgQ00sjBvo5RtFbrzkTY9e64-drQwxbsH-PdVWqTkkefsFI7Fn8o?purpose=inline)
+
+11
+
+Structurizr follows a code/model-first approach.
+
+Users define a software architecture workspace using Structurizr DSL and generate different views of that architecture.
+
+It offers:
+
+- Architecture modelling.
+- Multiple C4 diagram views.
+- Browser-based diagram viewing.
+- Manual layout editing.
+- Automatic layout.
+- Export to PlantUML, Mermaid and static HTML.
+- Local, server and static-site workflows.
+
+Its diagram editor primarily changes layout, while the DSL controls the underlying architecture content. Automatic layout can also lock a diagram's elements in position until manual layout is enabled.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://docs.structurizr.com\&sz=32)
+
+Structurizr+2
+
+
+
+**What to learn:** Separate the architectural data model from its visual presentation. That enables several views of one underlying system.
+
+### **P. Mermaid Chart — code and visual editing together**
+
+[What is Mermaid? — Mermaid Chart](https://images.openai.com/static-rsc-4/wl9n72Hvq8N6rGBytZ53PLP--6g74v837Yg3uDbPGWMjcbU7r7ZXmRqxhlRpABqj04FpfPhy-zpniU4j6pXbtMyPGLpIrN3zAMsumfU9HA_LyiF0NgS7duJaWYppkudL-MX6HleBN6_mW6pgX5AFtm7gVB0l3XdWb68QG5uIhUE?purpose=inline)
+
+[Mermaid Whiteboard: Visual Collaboration Made Universal](https://images.openai.com/static-rsc-4/BpP4YrBxYVa1VQ_i3kYVYO913z4oifOQuFptvAW3vXgyDY1G_CRZ1Gxhb-79isrTdP4ymZP-_aJ7cfwsk3JLw3FoDJEO-tGvGxWqLA0c9nEHGgtzhuGUPCcMN5EAZ8VpZT7ix7mXCRrNffgKi8ROdlVXkC7oDp36EpsFBsHsdz8?purpose=inline)
+
+[Mermaid Chart](https://images.openai.com/static-rsc-4/qY2RAa9oDRPRyJBHH9yV4goy9ipbS0xYTrZaaBfiK_KJaIRKl7b7gjLF-1ECwUdeJXtcASFLMmTdcqbM3JI7USnWBVcZWPhaUyXn1K3a854KUHUavw287S2nYocxx52rD3OFiU2uPdfgSpS0KRdSWzilqRN3fm82eodLDhGJMcM?purpose=inline)
+
+7
+
+Mermaid Chart provides an interesting alternative to purely graphical template systems.
+
+Its diagram selection system supports:
+
+- Flowcharts
+- Class diagrams
+- Sequence diagrams
+- State diagrams
+- Mind maps
+- ER diagrams
+- Architecture diagrams
+- C4 diagrams
+- Gantt charts
+- User journeys
+- Timelines
+- Sankey diagrams
+- Additional chart and diagram types
+
+Templates can be filtered by diagram type. The visual editor and code editor stay synchronised, although visual editing is not available for every diagram type.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://mermaid-25331.zendesk.com\&sz=32)
+
+Mermaid Help Center+1
+
+
+
+**What to learn:** A user should eventually be able to switch between visual editing and a structured source representation without losing the diagram.
+
+### **Q. Obsidian Canvas — command-palette and local-first canvas**
+
+[Obsidian Canvas - Visualize your ideas](https://images.openai.com/static-rsc-4/hUkh75G-X-aknZdz0_Y4L7TnnrJpki4zBF7TzNpZIocpMgqAYSjoMnD9sJf-KYymkYLOxNPDZD_ldThvoKTsIxD3ZcvNf4deJY_FQVSqoZ7vdeH1HxlCJq2oLEYAaVv7rZnLIrZHunOhHAoNvzXxfkUKp4xGwoDDfzRWITqAaVc?purpose=inline)
+
+[Obsidian - The best note taking software ever! - n-anselm](https://images.openai.com/static-rsc-4/QH_0xu-G1FtsZa3VzuqMQOFgYrqLretILQlQVUuuPZtGVpaF_3IesK5ZSy2c1paOgnh-XQDjOzMjVfHo4hlYHnM5oHe2G5dEVWzUDjn7cl7heBoYwyMRKK8QJ6_wc9jbWk6gAGknSrRFHOho4FbTIV2O6U4p4_FJDvAehDyw8bs?purpose=inline)
+
+[Ilya Shabanov on X: "@JoelChan86 @obsdmd 11. Draw your own 📝 conclusions from the claims  This is called synthesizing ideas.   Create "statements" or hypothesis of your own.  Evidence not always supports your statements, note objections too.   This is where the magic happens.   As you continue you notice ideas emerge. https://t.co/xh8gqbSK1D" / X](https://images.openai.com/static-rsc-4/SD5lQGLnziDrT2w_OzQlqCMkdEJSFFnWKjv5L-RydzpuiceRemnbSWtLJcn-fxyYuv4-x2gkkPdUVAHLcwxUdaiwy4SCJGAzx5BHIRKItpBBtMYt7vYwuRU_E518fq-A5b2CWRLoxkiIaJrV4cQ46gSYyliE9Ea1yI4CULmlaP4?purpose=inline)
+
+14
+
+Obsidian Canvas is an interesting reference for command-driven creation.
+
+Users can create a canvas from the command palette or file explorer. The canvas is stored as a `.canvas` file using the open JSON Canvas format.
+
+Features include:
+
+- Text cards and linked notes.
+- Media and web-page cards.
+- Directional and labelled connectors.
+- Groups.
+- Snap-to-grid and snap-to-object.
+- Read-only mode.
+- Zoom-to-fit and zoom-to-selection.
+- PNG export.
+- Canvas navigation and command-palette actions.
+
+[image](https://www.google.com/s2/favicons?domain=https://obsidian.md\&sz=32)
+
+Obsidian Help+1
+
+**What to learn:** Command-palette creation can be a first-class workflow, rather than merely an alternative way to open the same dialog.
+
+### **R. Milanote — creative canvas and template library**
+
+[Free Visual Project Management Tool - Used By Top Creatives](https://images.openai.com/static-rsc-4/j89CE_Nf6kKASiRpZvA20g2t0CRrfHd8AqxBTGoEpyg4QJQKSfCPz4euX9aXQuY-i70WX0_i6AmgENF-W_933gZ8j80YSDJrg_qX9xCI8VhlGiQOPq4n2Fuf0bYMCQ_nQpbpelQW8OrxLbdZsfNKaaesYi3LMqFq7_LD77M0SrY?purpose=inline)
+
+[Milanote Review: Features, Pros & Cons, Pricing, and Alternatives](https://images.openai.com/static-rsc-4/xQD04N2LpmCROXWfi-2dbylNbyYAOwKCPAy1GSBTbwM7tk6zU7YQavPqSSOztK6IGrzBzk-zawEkfk7syyA6xfivU-IMYQSJGLQjtJMPXNe2FO50ldXHVg5NGE9rLGMDCjZ6uJag_2ZPRC7BUZqUCeeSYXeR6pyRkl0eoUWfmqU?purpose=inline)
+
+[Visual Workspace For Interior Designers - Milanote](https://images.openai.com/static-rsc-4/qFaM36KLRfjZGl_D1oiMxvhTkT9fyQ2C41zYfseHxeC3rRcroQfOXdjFqj18Wv4l3agjTDSxKWwaKpJKXingEuemzTKpctwjxMKtYYZKdGBPi26rkUchLAi8Is9rQzckLaVK-e6N7RykFCnh7esO-ZhPNs2kjzWA2oehM_oM2pU?purpose=inline)
+
+17
+
+Milanote specialises in creative organisation and visual planning.
+
+Its template picker appears in the bottom-right corner of a newly created board. Users can browse more than 100 templates, preview them and use them. Custom templates can also be created and shared.
+
+A distinctive feature is nested boards: boards can exist inside other boards, providing a hierarchical organisational structure.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://help.milanote.com\&sz=32)
+
+Milanote Help Center+1
+
+
+
+This is less suitable for technical diagramming, but useful for studying template discovery and workspace organisation.
+
+## **3. Consolidated competitive comparison**
+
+The following table compares the products according to the workflows most relevant to your feature.
+
+| Product              | New-canvas experience         | Template experience                             | Main differentiation            |
+| -------------------- | ----------------------------- | ----------------------------------------------- | ------------------------------- |
+| Excalidraw+          | Workspace/editor              | Scenes, libraries and diagram generation        | Sketching, AI and collaboration |
+| Miro                 | Dashboard and board           | Dedicated picker, search, tags, previews        | Blueprints and collaboration    |
+| FigJam               | New file                      | Picker, toolbar, right panel, sections          | Contextual insertion            |
+| Whimsical            | Workspace/file                | Categorised gallery and custom templates        | Fast diagram creation           |
+| Lucidchart           | Dashboard/editor              | Searchable gallery and previews                 | Professional diagramming        |
+| Lucidspark           | Dashboard/editor              | Template gallery and Launchpad                  | Collaborative workshops         |
+| draw\.io             | New diagram/editor            | Categories, subcategories and magnified preview | Technical templates             |
+| Eraser               | New canvas                    | Insert menu and AI templates                    | Architecture and AI             |
+| Creately             | Workspace/canvas              | Bottom-left template panel                      | Connected objects and data      |
+| Mural                | Dashboard/canvas              | New-board template option and insertion         | Facilitation workflows          |
+| Microsoft Whiteboard | Board picker                  | In-editor drag-and-drop gallery                 | Simplicity                      |
+| Visio                | New drawing                   | Template and stencil selection                  | Enterprise diagramming          |
+| Canva                | Whiteboard creation           | Design-side template search                     | Creative asset ecosystem        |
+| tldraw               | Canvas application            | Primarily developer-defined extensibility       | Canvas engineering              |
+| CloudSkew            | New diagram                   | Technical architecture templates                | Multi-cloud icon library        |
+| IcePanel             | Model/workspace               | Architecture views                              | C4 modelling                    |
+| Structurizr          | Architecture workspace        | Model-defined views                             | Architecture as code            |
+| Mermaid Chart        | New diagram                   | Diagram-type template picker                    | Code/visual synchronisation     |
+| Obsidian Canvas      | Command palette/file explorer | Mostly free-form creation                       | Local knowledge graphs          |
+| Milanote             | New board                     | Bottom-right template picker                    | Creative visual organisation    |
+
+Sources: Official product documentation for [Excalidraw+](https://plus.excalidraw.com/plus?utm_source=chatgpt.com), [Miro](https://help.miro.com/hc/en-us/articles/360017572134-Templates?utm_source=chatgpt.com), [FigJam](https://help.figma.com/hc/en-us/articles/1500004414082-Find-and-use-FigJam-templates?utm_source=chatgpt.com), [draw.io](https://www.drawio.com/docs/manual/templates/template-diagrams/?utm_source=chatgpt.com), [Lucid](https://help.lucid.co/hc/en-us/articles/360049440692-Start-with-a-template?utm_source=chatgpt.com), [Whimsical](https://whimsical.com/templates?utm_source=chatgpt.com), [Eraser](https://docs.eraser.io/templates?utm_source=chatgpt.com), and the other products discussed above.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://plus.excalidraw.com\&sz=32)
+
+plus.excalidraw\.com+18
+
+
+
+## **4. What these products collectively teach us about the frontend**
+
+There are six distinct interaction systems worth understanding.
+
+### **4.1 Template discovery**
+
+[Templates – Central de ajuda da Miro](https://images.openai.com/static-rsc-4/xyrr7XqDPlg4cDc4OOdLndrnYzgKALmdbF8FOvf3QFYq0AhDtai0tmZ4EGgMslOrf_LkaHdpEU-yVeLPVTUs_a9Bt2BgOmi0uF2B4awjv5aBIaFZW1fbNR0LbMyK7MkV0cY2GKi0J5JVuG7k6M31GpdoiBMAZo5w2bmoEb2CRnY?purpose=inline)
+
+[Template diagrams with previews, subcategories and search | draw.io](https://images.openai.com/static-rsc-4/wkQYZYOnAhTLOiW7NPn35kLiCC38kzUuGNm_fi-HggKYeq6h5-ziLK26Meqr-ix0oNXXuQWTCaA3FYG-hNevS6jY6XtH0oRxvM-Tk_GPDyFyhDji-neADs0kvkRaMiDQX4ZPauKONYaO6r-FR-WA2T4gIvn-LUkDp6FFl4Hq49I?purpose=inline)
+
+[Introduction to FigJam](https://images.openai.com/static-rsc-4/FvVbtaCixi3tb8BBJezgsG6Gfryn9PAK9cWcFmmGhVMWIy7l5n0s1o8ZKeLGVC-uWgywd2ggBTF9oMRWuDrFDHbjLzgb5RHUQpZYx6EsVMMIBKl6my19ae0lJs9cjnPu3av8LcQ_uMFAI_BOam-9MoCAp74g04x2eMyltzhyGPc?purpose=inline)
+
+14
+
+The leading products use variations of these patterns:
+
+| Pattern              | Where it appears             | Purpose                          |
+| -------------------- | ---------------------------- | -------------------------------- |
+| Category sidebar     | Miro, draw\.io               | Broad discovery                  |
+| Category tabs        | Whimsical                    | Quick filtering                  |
+| Search-first gallery | Lucid, Whimsical             | Find a known template            |
+| Featured templates   | Miro                         | Recommend common starting points |
+| Nested categories    | draw\.io                     | Handle large technical libraries |
+| Community library    | FigJam, Miro, Creately       | Extend the catalogue             |
+| Preview panel        | Miro, Lucid, draw\.io        | Inspect before creating          |
+| In-canvas insertion  | FigJam, Creately, Whiteboard | Reuse while already working      |
+
+My conclusion: use a combination of Miro's gallery, draw\.io's technical categorisation and FigJam's multiple access points.
+
+### **4.2 Object relationships and connectors**
+
+[New Diagramming Features Roundup | Lucidchart](https://images.openai.com/static-rsc-4/2zA-YbNCzUemgsrqfhfjbdekrfPqlXX6sLQmv3IvruRLfqtE0kJdAxgJ-8dxiJxeEexYiSMhCTHq3NAfj5TXb14fwZSIUsTD8gb82to0gnHAt0cwgbwYFKORO94iSKIIxlu3aA19vMUmcj2wK3U9lE6-pPgCOxgZxf3mN78EMc0?purpose=inline)
+
+[Connection lines – Miro Help Center](https://images.openai.com/static-rsc-4/Esgm3xs66-Dfpe04vF5iDAOPu0mnKFlKuXYVD0lZFYAbnEw6fOo6ujLJF6oMSnRKGUWbHqY-myFXc0tLvDDjemVIiWfTHZiQ8tDjUIFIkxcTiwESXnP7KeJcm5yTHna9hoVsxfkEVFQSwe4PACCKYWmf2Usv20tfPEBXpwZQoo4?purpose=inline)
+
+[How to add new node of Mind Map in Lucidchart | Community](https://images.openai.com/static-rsc-4/ZM9iMMBE6kTLYdvheYbaTxN1Fq_JLrk0cu8yocZLb3qvAfHMDCHYCVW85d0zNUpV-hKAa_jRdgRFRrThugmVVG2IbiqXHuq67Ea8SbcY0fxReCIv8qzqSztMvvbViaWHAwtW_KSMq2p7EZI7JNDD-gHYbLqpyOCrRsOqVf3_G5c?purpose=inline)
+
+19
+
+This is arguably more important than the template modal itself.
+
+A good diagramming application needs to distinguish between:
+
+- A shape placed at a coordinate.
+- A connector drawn between two coordinates.
+- A connector attached to two actual shapes.
+- A group containing several related shapes.
+- A container holding objects that must move together.
+
+These are different data relationships.
+
+The strongest examples are:
+
+- **Creately:** custom glue points, containerization and Plus Create.
+- **Lucidchart:** shape connection points and quick-add connectors.
+- **Whimsical:** automatic connector rerouting when applying layout.
+- **Miro:** diagram themes, specialised shapes and swimlanes.
+- **draw\.io:** adjustable connection routes and shape/connector-specific properties.
+
+[image](https://www.google.com/s2/favicons?domain=https://www.creately.com\&sz=32)
+
+Creately Help Center+5
+
+### **4.3 Contextual editing**
+
+A professional application does not display every editing control at once.
+
+Different selections should produce different interfaces.
+
+| Selection       | Relevant contextual controls           |
+| --------------- | -------------------------------------- |
+| Single shape    | Fill, border, radius, text, size       |
+| Connector       | Arrowhead, line style, routing, label  |
+| Multiple shapes | Align, distribute, group, arrange      |
+| Group           | Ungroup, rename, move, lock            |
+| Container       | Add/remove members, resize, layout     |
+| Text            | Font, alignment, emphasis, colour      |
+| Whole diagram   | Theme, background, grid, page settings |
+
+draw\.io's contextual right-hand panel and Lucidchart's quick-add controls are particularly good references for this approach.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.drawio.com\&sz=32)
+
+draw\.io+2
+
+
+
+### **4.4 Presentation and navigation**
+
+A canvas is not necessarily just something users edit.
+
+Many products support a second viewing mode.
+
+For example:
+
+- Excalidraw+ has presentations and live presentations.
+- Lucid supports slides using frames.
+- Eraser supports Present mode for architecture maps.
+- Miro supports sharing, presentation and collaboration.
+- Whimsical provides presentation functionality.
+- Obsidian supplies zoom-to-fit, zoom-to-selection and navigation controls.
+
+[image](https://www.google.com/s2/favicons?domain=https://plus.excalidraw.com\&sz=32)
+
+Excalidraw++4
+
+### **4.5 Organisation and asset management**
+
+Competitors use different organisational models:
+
+- Collections and teams.
+- Workspaces, rooms and folders.
+- Nested boards.
+- Team templates.
+- Personal libraries.
+- Global asset libraries.
+- Reusable diagram elements.
+
+Miro's Blueprints, Mural's workspace/room/folder model, Milanote's nested boards and Excalidraw+'s collections are relevant examples.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://help.miro.com\&sz=32)
+
+Miro Help Center+3
+
+
+
+### **4.6 AI and structured diagram creation**
+
+The next competitive layer is AI-assisted diagram generation, not simply adding an AI button.
+
+| Product       | Approach                                               |
+| ------------- | ------------------------------------------------------ |
+| Excalidraw+   | Text-to-diagram, Mermaid conversion, wireframe-to-code |
+| Eraser        | Prompt, image, file and Git-based diagram generation   |
+| Miro          | AI-assisted diagram creation and transformation        |
+| Whimsical     | External agent integration for diagram creation        |
+| Creately      | AI-based visual intelligence                           |
+| Mermaid Chart | Code and visual editing                                |
+| Structurizr   | Architecture model and DSL                             |
+
+[image](https://www.google.com/s2/favicons?domain=https://plus.excalidraw.com\&sz=32)
+
+Excalidraw++6
+
+## **5. My recommended product design based on this research**
+
+For your existing quick-start feature, I would use the following combined approach.
+
+### **A. New canvas modal: recommended interface**
+
+**Create a new canvas**
+
+Start with a blank workspace or a ready-made diagram.
+
+Recommended UI
+
+All
+
+Architecture
+
+Flowcharts
+
+UML
+
+Data
+
+Planning
+
+**Blank canvas**
+
+Start from an empty infinite canvas.
+
+Start from scratch
+
+**System architecture**
+
+A structured architecture starter diagram.
+
+Architecture
+
+**Flowchart**
+
+Create a process with connected decisions.
+
+Process
+
+**Data flow diagram**
+
+Visualise services, databases and data exchange.
+
+Data & Systems
+
+Canvas details
+
+Canvas name
+
+Save in collection
+
+My Projects
+
+Create canvas
+
+Illustrative interface concept, not a live template catalogue.
+
+### **B. The ideal template card**
+
+Every template should have:
+
+| Element             | Purpose                            |
+| ------------------- | ---------------------------------- |
+| Live vector preview | Shows the actual diagram structure |
+| Name                | Identifies the template            |
+| Description         | Explains its purpose               |
+| Category            | Architecture, flowchart, UML, etc. |
+| Tags                | AWS, Kubernetes, Database, API     |
+| Preview action      | Opens a larger interactive preview |
+| Use template        | Creates a new editable canvas      |
+| Favourite           | Saves it for quick access          |
+
+An additional advantage would be displaying the template's structure before selection: for example, `12 shapes · 9 connectors · 3 containers`.
+
+### **C. The connected-shape engine**
+
+This deserves its own development priority.
+
+A simple drawing engine stores a line at two coordinates. A proper diagramming engine stores the relationship between the line and its connected objects.
+
+For each connector, the underlying model should retain:
+
+- Source shape ID.
+- Destination shape ID.
+- Source connection anchor.
+- Destination connection anchor.
+- Arrow direction and style.
+- Routing type.
+- Optional waypoints.
+- Connector label.
+
+The resulting behaviour should be:
+
+**When a user rearranges a diagram**
+
+Incorrect
+
+Nodes move but the connector stays in the wrong position.
+
+Correct
+
+Both endpoints remain attached and the line updates.
+
+Expected behaviours:
+
+- Moving one shape preserves its connector bindings.
+- Resizing a shape updates its connection points.
+- Moving a group preserves internal relationships.
+- Moving a container carries its contents.
+- Deleting a shape handles associated connectors correctly.
+- Auto-layout rearranges the graph without losing relationships.
+
+For your implementation, use Creately's containerisation and glue-point behaviour, Whimsical's automatic rerouting and Lucid's quick-add interactions as the principal references.
+
+### **D. Build a proper technical template library**
+
+I recommend the following hierarchy rather than putting all diagrams into two generic categories.
+
+**System architecture**
+
+C4 models, AWS, Azure, Google Cloud, Kubernetes, microservices, deployment architecture, network topology, API architecture.
+
+**Flowcharts and processes**
+
+Basic flowcharts, decision trees, BPMN, swimlanes, data-flow diagrams, business processes, state machines.
+
+**Data and database diagrams**
+
+ER diagrams, database schemas, data pipelines, data warehouses, ETL workflows and entity relationships.
+
+**Software engineering**
+
+UML class, sequence, component, activity, use-case and state diagrams, package diagrams and software dependency maps.
+
+**General visualisation**
+
+Mind maps, organisational charts, decision matrices, timelines, roadmaps, wireframes and project workflows.
+
+## **6. Technical architecture of your template system**
+
+One final recommendation: don't store a template as just an SVG or PNG image.
+
+Store it as a structured diagram document.
+
+A useful template definition should contain:
+
+| Field             | Purpose                             |
+| ----------------- | ----------------------------------- |
+| Template ID       | Unique identifier                   |
+| Name              | Display name                        |
+| Description       | Explanation                         |
+| Category and tags | Discovery and filtering             |
+| Preview           | Rendered vector preview             |
+| Shapes            | Actual editable shape records       |
+| Connectors        | Relationships between shapes        |
+| Groups            | Related object collections          |
+| Containers        | Nested object structures            |
+| Assets            | Icons and other required assets     |
+| Viewport          | Initial canvas positioning and zoom |
+| Theme             | Initial appearance                  |
+| Version           | Template compatibility              |
+| Collection        | Organisation and ownership          |
+
+When a template is selected, the application should:
+
+1. Create a new canvas document.
+2. Deep-copy its template structure.
+3. Generate fresh object IDs and update all internal references.
+4. Preserve connector endpoints, group membership and container relationships.
+5. Resolve required icons and assets.
+6. Apply the initial theme.
+7. Calculate the diagram's overall bounds.
+8. Position it in the centre of the viewport.
+9. Apply an appropriate zoom-to-fit value.
+10. Save the document as one logical creation action.
+
+This will prevent many of the common problems associated with template duplication and rearranging connected shapes.
+
+## **7. Development priority: what to implement first**
+
+For your existing application, I would prioritise the following.
+
+| Priority | Feature                                              | Competitive reference          |
+| -------- | ---------------------------------------------------- | ------------------------------ |
+| P0       | Consistent creation workflow across all entry points | Miro, FigJam                   |
+| P0       | Searchable template gallery and categories           | Miro, Whimsical                |
+| P0       | Full editable templates, not image backgrounds       | draw\.io                       |
+| P0       | Stable connector bindings                            | Creately, Lucid                |
+| P0       | Auto-centering and zoom-to-fit                       | Obsidian, diagram editors      |
+| P0       | Naming and collection assignment                     | Mural, Excalidraw+             |
+| P1       | Template detail and preview panel                    | Miro, draw\.io                 |
+| P1       | Insert template into existing canvas                 | FigJam, Creately               |
+| P1       | Auto-layout and connector rerouting                  | Whimsical                      |
+| P1       | Custom templates                                     | Miro, Lucid, Eraser            |
+| P1       | Favourites and recently used templates               | Template-library best practice |
+| P2       | Diagram-from-text and Mermaid import                 | draw\.io, Mermaid Chart        |
+| P2       | AI-generated architecture diagrams                   | Eraser                         |
+| P2       | C4 multi-level architecture views                    | IcePanel, Eraser               |
+| P2       | Shared organisational templates                      | Miro, Eraser                   |
+
+**My final assessment:** Don't try to replicate the entire Miro product. Combine the best parts of five products: Miro's template-discovery experience, FigJam's contextual insertion, draw\.io's technical diagram library, Whimsical's editing speed, and Creately/Lucid's connected-object behaviour. Use Eraser and IcePanel as references for the next generation of architecture-specific functionality.
+
+That combination would make your canvas considerably more useful than a conventional whiteboard with a template modal.
+
+*Research basis: official product documentation and feature pages reviewed on December 11, 2026. Some capabilities depend on subscription tiers, and product documentation can describe planned functionality separately from released features.*
+
+The next useful deliverable would be a detailed, screen-by-screen implementation specification covering the modal, template gallery, preview panel, canvas creation lifecycle and diagram relationship engine.

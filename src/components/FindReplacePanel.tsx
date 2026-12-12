@@ -1,0 +1,170 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { ExcalidrawElement } from '../types/excalidraw';
+import { findMatchingElements } from '../utils/canvasProEngine';
+import { IconClose } from './icons/VelumIcons';
+
+interface FindReplacePanelProps {
+  isOpen: boolean;
+  elements: ExcalidrawElement[];
+  onClose: () => void;
+  onJumpToElement: (elementId: string) => void;
+  onReplaceOne: (elementId: string, findText: string, replaceText: string) => void;
+  onReplaceAll: (findText: string, replaceText: string) => void;
+}
+
+export function FindReplacePanel({
+  isOpen,
+  elements,
+  onClose,
+  onJumpToElement,
+  onReplaceOne,
+  onReplaceAll,
+}: FindReplacePanelProps) {
+  const [query, setQuery] = useState('');
+  const [replaceWith, setReplaceWith] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const matches = findMatchingElements(elements, query);
+
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [query]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onCloseRef.current();
+      }
+    };
+    const handleOutside = (e: PointerEvent | MouseEvent) => {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', handleOutside, { capture: true });
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('pointerdown', handleOutside, { capture: true });
+    };
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const currentMatch = matches[activeIdx] || null;
+
+  const jump = (delta: number) => {
+    if (matches.length === 0) return;
+    const next = (activeIdx + delta + matches.length) % matches.length;
+    setActiveIdx(next);
+    onJumpToElement(matches[next].elementId);
+  };
+
+  return (
+    <div
+      ref={panelRef}
+      data-testid="find-replace-panel"
+      role="region"
+      aria-label="Find and replace on canvas"
+      className="fixed top-18 sm:top-20 right-2.5 sm:right-3.5 z-40 w-[min(320px,calc(100vw-1.25rem))] rounded-[16px] velum-menu-surface text-[var(--velum-ink)] p-3.5 space-y-2.5 select-none shadow-2xl border border-[var(--velum-border-strong)]"
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12.5px] font-semibold text-[var(--velum-ink)]">
+          Find &amp; replace
+        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+            {matches.length > 0 ? `${activeIdx + 1} / ${matches.length}` : '0 matches'}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Find and Replace"
+            className="w-6.5 h-6.5 rounded-[7px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
+          >
+            <IconClose size={14} />
+          </button>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <input
+          type="text"
+          autoFocus
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            const nextMatches = findMatchingElements(elements, e.target.value);
+            if (nextMatches[0]) onJumpToElement(nextMatches[0].elementId);
+          }}
+          placeholder="Find text in shapes, frames, tables..."
+          className="w-full h-8.5 px-2.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
+        />
+        <input
+          type="text"
+          value={replaceWith}
+          onChange={(e) => setReplaceWith(e.target.value)}
+          placeholder="Replace with..."
+          className="w-full h-8.5 px-2.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-2 pt-0.5">
+        <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)]/90">
+          <button
+            type="button"
+            disabled={matches.length === 0}
+            onClick={() => jump(-1)}
+            aria-label="Previous match"
+            className="h-6.5 px-2 rounded-[6px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-segment-active)] disabled:opacity-35 transition-colors cursor-pointer"
+          >
+            Prev
+          </button>
+          <button
+            type="button"
+            disabled={matches.length === 0}
+            onClick={() => jump(1)}
+            aria-label="Next match"
+            className="h-6.5 px-2 rounded-[6px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-segment-active)] disabled:opacity-35 transition-colors cursor-pointer"
+          >
+            Next
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={!currentMatch}
+            onClick={() => currentMatch && onReplaceOne(currentMatch.elementId, query, replaceWith)}
+            className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-border)]/80 text-[11.5px] font-medium text-[var(--velum-ink)] disabled:opacity-35 transition-colors cursor-pointer"
+          >
+            Replace
+          </button>
+          <button
+            type="button"
+            disabled={matches.length === 0}
+            onClick={() => onReplaceAll(query, replaceWith)}
+            className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold disabled:opacity-35 transition-colors cursor-pointer"
+          >
+            All
+          </button>
+        </div>
+      </div>
+
+      {currentMatch && (
+        <div className="text-[11px] text-[var(--velum-ink-secondary)] bg-[var(--velum-surface-muted)]/75 px-2.5 py-1.5 rounded-[8px] truncate">
+          <span className="text-[var(--velum-ink-muted)] mr-1">{currentMatch.field}:</span>
+          {currentMatch.snippet}
+        </div>
+      )}
+    </div>
+  );
+}

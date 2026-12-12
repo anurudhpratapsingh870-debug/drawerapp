@@ -1,0 +1,1683 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+ * VELUM FLAGSHIP DESIGN SYSTEM — Crisp Neutral Light & True Pro Dark
+ * ============================================================================ */
+@layer base {
+  :root {
+    --font-display: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-cursive: 'Caveat', 'Dancing Script', cursive;
+    --font-hand: 'Caveat', 'Kalam', cursive;
+
+    /* Locked Light Mode Tokens */
+    --velum-bg: #f5f6f8;
+    --velum-canvas-bg: #f5f6f8;
+    --velum-surface: #ffffff;
+    --velum-surface-muted: #f3f4f6;
+    --velum-surface-hover: #f3f4f6;
+    --velum-surface-elevated: rgba(255, 255, 255, 0.98);
+    --velum-surface-rail: rgba(255, 255, 255, 0.98);
+    --velum-surface-glass: rgba(255, 255, 255, 0.97);
+    --velum-border: #e5e7eb;
+    --velum-border-strong: #d1d5db;
+    --velum-ink-frame: #4b5563;
+    --velum-ink: #111827;
+    --velum-ink-secondary: #4b5563;
+    --velum-ink-muted: #9ca3af;
+
+    /* Unified Primary Accent: Velum Royal Blue (#2563EB) */
+    --velum-accent: #2563eb;
+    --velum-accent-hover: #1d4ed8;
+    --velum-accent-soft: #eff6ff;
+    --velum-accent-ink: #1d4ed8;
+    --velum-accent-ring: rgba(37, 99, 235, 0.28);
+    --velum-selection-halo: #2563eb;
+    --velum-snap-guide: #ec4899;
+    --velum-nib: #e11d48;
+    --velum-brass: #d97706;
+    --velum-brass-soft: #fef3c7;
+    --velum-pine: #059669;
+    --velum-danger: #dc2626;
+
+    /* Subtle Refined Elevation Shadows */
+    --velum-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --velum-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
+    --velum-shadow-md: 0 6px 20px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+    --velum-shadow-lg: 0 14px 32px -8px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+    --velum-plate-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
+    --velum-plate-shadow-hover: 0 8px 24px -6px rgba(37, 99, 235, 0.14), 0 3px 10px -2px rgba(15, 23, 42, 0.07);
+
+    /* Custom Aesthetic Scrollbar Tokens */
+    --velum-scroll-thumb: rgba(17, 24, 39, 0.14);
+    --velum-scroll-thumb-hover: rgba(17, 24, 39, 0.28);
+
+    /* Segmented Control Elevation Tokens */
+    --velum-segment-track: #f3f4f6;
+    --velum-segment-active: #ffffff;
+
+    /* Motion Tokens */
+    --velum-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .dark {
+    /* Locked Pro Dark Mode Tokens */
+    --velum-bg: #0e1014;
+    --velum-canvas-bg: #0e1014;
+    --velum-surface: #16181d;
+    --velum-surface-muted: #22252e;
+    --velum-surface-hover: #22252e;
+    --velum-surface-elevated: rgba(22, 24, 29, 0.98);
+    --velum-surface-rail: rgba(22, 24, 29, 0.98);
+    --velum-surface-glass: rgba(22, 24, 29, 0.97);
+    --velum-border: #262a34;
+    --velum-border-strong: #374151;
+    --velum-ink-frame: #6b7280;
+    --velum-ink: #f3f4f6;
+    --velum-ink-secondary: #9ca3af;
+    --velum-ink-muted: #6b7280;
+
+    /* Unified Electric Blue Accent (#3B82F6) */
+    --velum-accent: #3b82f6;
+    --velum-accent-hover: #60a5fa;
+    --velum-accent-soft: rgba(59, 130, 246, 0.16);
+    --velum-accent-ink: #60a5fa;
+    --velum-accent-ring: rgba(59, 130, 246, 0.35);
+    --velum-selection-halo: #3b82f6;
+    --velum-snap-guide: #f472b6;
+    --velum-nib: #fb7185;
+    --velum-brass: #f59e0b;
+    --velum-brass-soft: rgba(245, 158, 11, 0.16);
+    --velum-pine: #10b981;
+    --velum-danger: #f87171;
+
+    --velum-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --velum-shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.42);
+    --velum-shadow-md: 0 10px 28px -4px rgba(0, 0, 0, 0.54);
+    --velum-shadow-lg: 0 20px 48px -10px rgba(0, 0, 0, 0.68);
+    --velum-plate-shadow: 0 6px 20px rgba(0, 0, 0, 0.44);
+    --velum-plate-shadow-hover: 0 12px 32px -6px rgba(0, 0, 0, 0.62);
+
+    --velum-scroll-thumb: rgba(243, 244, 246, 0.16);
+    --velum-scroll-thumb-hover: rgba(243, 244, 246, 0.3);
+
+    --velum-segment-track: #0e1014;
+    --velum-segment-active: #22252e;
+  }
+
+  /* ============================================================================
+   * COHESIVE MODE ACCENTS — Unified Velum Brand Across Sketch, Workshop & Architect
+   * ============================================================================ */
+  [data-workspace-mode="sketch"] {
+    --velum-bg: #f5f6f8;
+    --velum-canvas-bg: #f5f6f8;
+    --velum-surface: #ffffff;
+    --velum-border: #e5e7eb;
+    --velum-accent: #2563eb;
+    --velum-accent-hover: #1d4ed8;
+    --velum-accent-soft: #eff6ff;
+    --velum-selection-halo: #2563eb;
+  }
+
+  .dark [data-workspace-mode="sketch"],
+  [data-workspace-mode="sketch"].dark {
+    --velum-bg: #0e1014;
+    --velum-canvas-bg: #0e1014;
+    --velum-surface: #16181d;
+    --velum-border: #262a34;
+    --velum-accent: #3b82f6;
+    --velum-accent-hover: #60a5fa;
+    --velum-accent-soft: rgba(59, 130, 246, 0.16);
+    --velum-selection-halo: #3b82f6;
+  }
+
+  [data-workspace-mode="sketch"][data-sketch-heading="editorial"] .sketch-heading-font {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: -0.015em;
+  }
+
+  [data-workspace-mode="sketch"][data-sketch-heading="hand"] .sketch-heading-font {
+    font-family: 'Caveat', 'Kalam', cursive;
+    font-size: 1.15em;
+    letter-spacing: 0.01em;
+  }
+
+  [data-workspace-mode="workshop"] {
+    --velum-bg: #fafafb;
+    --velum-canvas-bg: #fafafb;
+    --velum-surface: #ffffff;
+    --velum-border: #e5e7eb;
+    --velum-accent: #2563eb;
+    --velum-accent-hover: #1d4ed8;
+    --velum-accent-soft: #eff6ff;
+    --velum-selection-halo: #2563eb;
+  }
+
+  .dark [data-workspace-mode="workshop"],
+  [data-workspace-mode="workshop"].dark {
+    --velum-bg: #0e1014;
+    --velum-canvas-bg: #0e1014;
+    --velum-surface: #16181d;
+    --velum-border: #262a34;
+    --velum-accent: #3b82f6;
+    --velum-accent-hover: #60a5fa;
+    --velum-accent-soft: rgba(59, 130, 246, 0.16);
+    --velum-selection-halo: #3b82f6;
+  }
+
+  [data-workspace-mode="workshop"] .velum-instrument-rail {
+    border-radius: 12px;
+    box-shadow: var(--velum-shadow-sm);
+  }
+
+  [data-workspace-mode="pro"] {
+    --velum-bg: #f8fafc;
+    --velum-canvas-bg: #f8fafc;
+    --velum-surface: #ffffff;
+    --velum-border: #e5e7eb;
+    --velum-accent: #2563eb;
+    --velum-accent-hover: #1d4ed8;
+    --velum-accent-soft: #eff6ff;
+    --velum-selection-halo: #2563eb;
+  }
+
+  .dark [data-workspace-mode="pro"],
+  [data-workspace-mode="pro"].dark {
+    --velum-bg: #0e1014;
+    --velum-canvas-bg: #0e1014;
+    --velum-surface: #16181d;
+    --velum-border: #262a34;
+    --velum-accent: #3b82f6;
+    --velum-accent-hover: #60a5fa;
+    --velum-accent-soft: rgba(59, 130, 246, 0.16);
+    --velum-selection-halo: #3b82f6;
+  }
+
+  [data-workspace-mode="pro"] .velum-instrument-rail {
+    border-radius: 10px;
+    border-width: 1px;
+    box-shadow: var(--velum-shadow-sm);
+  }
+
+  /* Studio Palette 2: Archival Warm Limestone & Deep Terracotta */
+  :root[data-palette="archival"] {
+    --velum-bg: #f8f5ee;
+    --velum-surface: #ffffff;
+    --velum-surface-muted: #efeae0;
+    --velum-border: #dfd8ca;
+    --velum-border-strong: #c8bfb0;
+    --velum-ink: #1b1815;
+    --velum-ink-secondary: #47413b;
+    --velum-ink-muted: #766e66;
+    --velum-accent: #9a3412;
+    --velum-accent-hover: #7c2d12;
+    --velum-accent-soft: rgba(154, 52, 18, 0.1);
+    --velum-accent-ring: rgba(154, 52, 18, 0.24);
+    --velum-nib: #1b43c6;
+    --velum-brass: #b45309;
+    --velum-pine: #14532d;
+  }
+  .dark[data-palette="archival"] {
+    --velum-bg: #12100e;
+    --velum-surface: #1c1917;
+    --velum-surface-muted: #26221f;
+    --velum-border: #36302b;
+    --velum-border-strong: #4a423b;
+    --velum-accent: #f97316;
+    --velum-accent-hover: #fb923c;
+    --velum-accent-soft: rgba(249, 115, 22, 0.16);
+    --velum-accent-ring: rgba(249, 115, 22, 0.32);
+  }
+
+  /* Studio Palette 3: Botanical Viridian & Warm Ivory */
+  :root[data-palette="emerald"] {
+    --velum-bg: #f8f8f4;
+    --velum-surface: #ffffff;
+    --velum-surface-muted: #eff2ed;
+    --velum-border: #dfe5dc;
+    --velum-border-strong: #c6d0c2;
+    --velum-ink: #0d1612;
+    --velum-ink-secondary: #394b42;
+    --velum-ink-muted: #62756b;
+    --velum-accent: #0b6e4f;
+    --velum-accent-hover: #08583f;
+    --velum-accent-soft: rgba(11, 110, 79, 0.1);
+    --velum-accent-ring: rgba(11, 110, 79, 0.24);
+  }
+  .dark[data-palette="emerald"] {
+    --velum-bg: #0a100d;
+    --velum-surface: #111a16;
+    --velum-surface-muted: #16221c;
+    --velum-border: #21332a;
+    --velum-border-strong: #2f473c;
+    --velum-accent: #2bc48d;
+    --velum-accent-hover: #47d4a1;
+    --velum-accent-soft: rgba(43, 196, 141, 0.16);
+    --velum-accent-ring: rgba(43, 196, 141, 0.32);
+  }
+
+  /* Studio Palette 4: Imperial Amethyst & Quartz Alabaster */
+  :root[data-palette="imperial"] {
+    --velum-bg: #f8f7fc;
+    --velum-surface: #ffffff;
+    --velum-surface-muted: #f1eff9;
+    --velum-border: #e3dff0;
+    --velum-border-strong: #cbc4e2;
+    --velum-ink: #120e21;
+    --velum-ink-secondary: #433c5c;
+    --velum-ink-muted: #6e668a;
+    --velum-accent: #5034d4;
+    --velum-accent-hover: #3f26b5;
+    --velum-accent-soft: rgba(80, 52, 212, 0.1);
+    --velum-accent-ring: rgba(80, 52, 212, 0.24);
+  }
+  .dark[data-palette="imperial"] {
+    --velum-bg: #0c0a14;
+    --velum-surface: #151223;
+    --velum-surface-muted: #1c182e;
+    --velum-border: #292342;
+    --velum-border-strong: #3b325e;
+    --velum-accent: #866bff;
+    --velum-accent-hover: #9e88ff;
+    --velum-accent-soft: rgba(134, 107, 255, 0.17);
+    --velum-accent-ring: rgba(134, 107, 255, 0.32);
+  }
+
+  /* Studio Palette 5: Swiss Drafting Monochrome & International Vermilion */
+  :root[data-palette="vermilion"] {
+    --velum-bg: #f6f7f8;
+    --velum-surface: #ffffff;
+    --velum-surface-muted: #eceef1;
+    --velum-border: #dcdfe5;
+    --velum-border-strong: #c3c8d1;
+    --velum-ink: #090b0f;
+    --velum-ink-secondary: #373d47;
+    --velum-ink-muted: #616977;
+    --velum-accent: #d1341b;
+    --velum-accent-hover: #b22812;
+    --velum-accent-soft: rgba(209, 52, 27, 0.1);
+    --velum-accent-ring: rgba(209, 52, 27, 0.24);
+  }
+  .dark[data-palette="vermilion"] {
+    --velum-bg: #0b0c0e;
+    --velum-surface: #131519;
+    --velum-surface-muted: #191c22;
+    --velum-border: #252932;
+    --velum-border-strong: #363c48;
+    --velum-accent: #f25a40;
+    --velum-accent-hover: #ff745c;
+    --velum-accent-soft: rgba(242, 90, 64, 0.17);
+    --velum-accent-ring: rgba(242, 90, 64, 0.32);
+  }
+
+  /* Curated Display Font Pairings (data-display-font & legacy data-typography) */
+  :root[data-display-font="bricolage"] {
+    --font-display: 'Bricolage Grotesque', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  :root[data-display-font="playfair"],
+  :root[data-typography="editorial"] {
+    --font-display: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
+  }
+  :root[data-display-font="cormorant"] {
+    --font-display: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+  }
+  :root[data-display-font="outfit"],
+  :root[data-typography="geometric"] {
+    --font-display: 'Outfit', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  :root[data-display-font="jakarta"],
+  :root[data-typography="neo-grotesque"] {
+    --font-display: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  :root[data-typography="technical"] {
+    --font-display: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'IBM Plex Mono', 'DM Sans', monospace;
+  }
+
+  /* Curated Cursive & Calligraphic Scripts (data-cursive-font) */
+  :root[data-cursive-font="caveat"] {
+    --font-cursive: 'Caveat', cursive;
+    --font-hand: 'Caveat', cursive;
+  }
+  :root[data-cursive-font="dancing"] {
+    --font-cursive: 'Dancing Script', cursive;
+    --font-hand: 'Dancing Script', cursive;
+  }
+  :root[data-cursive-font="sacramento"] {
+    --font-cursive: 'Sacramento', cursive;
+    --font-hand: 'Sacramento', cursive;
+  }
+  :root[data-cursive-font="kalam"] {
+    --font-cursive: 'Kalam', cursive;
+    --font-hand: 'Kalam', cursive;
+  }
+  :root[data-cursive-font="architects"] {
+    --font-cursive: 'Architects Daughter', cursive;
+    --font-hand: 'Architects Daughter', cursive;
+  }
+  :root[data-cursive-font="cormorant-italic"] {
+    --font-cursive: 'Cormorant Garamond', Georgia, serif;
+    --font-hand: 'Cormorant Garamond', Georgia, serif;
+  }
+
+  /* ============================================================================
+   * GLOBAL AESTHETIC CUSTOM SCROLLBARS (Zero default OS scrollbars site-wide)
+   * Note: Do NOT declare scrollbar-width on * in Chromium 121+, as Blink disables
+   * ::-webkit-scrollbar whenever scrollbar-width is set to anything other than auto.
+   * ============================================================================ */
+  *::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--velum-scroll-thumb);
+    border-radius: 9999px;
+    transition: background-color 160ms ease;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--velum-scroll-thumb-hover);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* Firefox-only thin hairline fallback (excluded in Blink/WebKit via @supports) */
+  @supports not selector(::-webkit-scrollbar) {
+    html,
+    body {
+      scrollbar-width: thin;
+      scrollbar-color: var(--velum-scroll-thumb) transparent;
+    }
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--velum-bg);
+    color: var(--velum-ink);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    letter-spacing: 0.005em;
+    word-spacing: 0.02em;
+  }
+
+  .dark body,
+  .dark {
+    letter-spacing: 0.008em;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.022em;
+    text-wrap: balance;
+  }
+
+  button,
+  a,
+  select,
+  input {
+    touch-action: manipulation;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.022em;
+}
+
+.font-cursive {
+  font-family: var(--font-cursive);
+}
+
+:root[data-cursive-font="cormorant-italic"] .font-cursive {
+  font-style: italic;
+}
+
+.font-editorial-italic {
+  font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+}
+
+.font-hand {
+  font-family: var(--font-hand);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fluid Typography & Tactile Hairline Surface Utilities (320px -> 2560px & 50% -> 200% browser zoom) */
+.velum-hero-title {
+  font-size: clamp(2.25rem, 3.6vw + 0.65rem, 3.85rem);
+  line-height: 1.06;
+  letter-spacing: -0.032em;
+  text-wrap: balance;
+}
+
+.velum-section-title {
+  font-size: clamp(1.6rem, 2vw + 0.65rem, 2.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+/* Invisible scrollbar utility for compact horizontal strips & tab bars */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Invisible silky scrollbar for floating studio panels, drawers, dropdowns & modals */
+.velum-thin-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.velum-thin-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Precision Tactile Studio Range Slider */
+.velum-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--velum-border-strong);
+  outline: none;
+  cursor: pointer;
+}
+
+.velum-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--velum-surface);
+  border: 2px solid var(--velum-accent);
+  box-shadow: 0 1px 4px rgba(11, 15, 25, 0.22);
+  cursor: pointer;
+  transition: transform 140ms var(--velum-ease), box-shadow 140ms var(--velum-ease);
+}
+
+.velum-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 4px var(--velum-accent-soft), 0 1px 4px rgba(11, 15, 25, 0.22);
+}
+
+.velum-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--velum-surface);
+  border: 2px solid var(--velum-accent);
+  box-shadow: 0 1px 4px rgba(11, 15, 25, 0.22);
+  cursor: pointer;
+  transition: transform 140ms var(--velum-ease), box-shadow 140ms var(--velum-ease);
+}
+
+.velum-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+.velum-hue-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+
+.velum-hue-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid rgba(11, 15, 25, 0.72);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition: transform 140ms var(--velum-ease);
+}
+
+.velum-hue-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+.velum-hue-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid rgba(11, 15, 25, 0.72);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+
+/* Unified Native Frosted Studio Surfaces (Modals, Drawers, Popovers & Dropdowns) */
+@keyframes velum-popover-enter {
+  from {
+    opacity: 0.96;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.velum-glass-surface {
+  background-color: color-mix(in srgb, var(--velum-surface) 92%, transparent);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--velum-border-strong) 62%, transparent);
+  box-shadow: var(--velum-shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.dark .velum-glass-surface {
+  background-color: color-mix(in srgb, var(--velum-surface) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--velum-border-strong) 72%, transparent);
+  box-shadow: var(--velum-shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.velum-menu-surface {
+  background-color: color-mix(in srgb, var(--velum-surface) 93%, transparent);
+  backdrop-filter: blur(20px) saturate(1.45);
+  -webkit-backdrop-filter: blur(20px) saturate(1.45);
+  border: 1px solid color-mix(in srgb, var(--velum-border-strong) 65%, transparent);
+  box-shadow: var(--velum-shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  animation: velum-popover-enter 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dark .velum-menu-surface {
+  background-color: color-mix(in srgb, var(--velum-surface) 91%, transparent);
+  border: 1px solid color-mix(in srgb, var(--velum-border-strong) 75%, transparent);
+  box-shadow: var(--velum-shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.velum-studio-hairline {
+  box-shadow: var(--velum-shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.dark .velum-studio-hairline {
+  box-shadow: var(--velum-shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* ============================================================================
+ * ARCHITECTURAL DRAFTING ATELIER SURFACES (Cotton Vellum, Blueprint, Sculpted Folios)
+ * ============================================================================ */
+
+/* Warm Cotton Vellum grain + drafting coordinate dots for Overview & Workspace */
+.velum-vellum-field {
+  background-color: var(--velum-bg);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 14% 0%, rgba(27, 67, 198, 0.065), transparent 46%),
+    radial-gradient(circle at 86% 8%, rgba(184, 106, 18, 0.045), transparent 42%),
+    radial-gradient(rgba(43, 48, 58, 0.1) 1px, transparent 1px);
+  background-size: 160px 160px, 100% 100%, 100% 100%, 24px 24px;
+  background-position: 0 0, 0 0, 0 0, 12px 12px;
+}
+
+.dark .velum-vellum-field {
+  background-color: var(--velum-bg);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 14% 0%, rgba(88, 130, 255, 0.12), transparent 46%),
+    radial-gradient(circle at 86% 8%, rgba(235, 160, 71, 0.07), transparent 42%),
+    radial-gradient(rgba(243, 244, 248, 0.07) 1px, transparent 1px);
+  background-size: 160px 160px, 100% 100%, 100% 100%, 24px 24px;
+  background-position: 0 0, 0 0, 0 0, 12px 12px;
+}
+
+/* Signature 4-Paper Surfaces (Overview Stage, Preview Folios & Studio Canvas Chrome) */
+.velum-paper-vellum {
+  background-color: var(--velum-canvas-bg);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)' opacity='0.036'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 82% 14%, rgba(184, 106, 18, 0.055), transparent 54%),
+    linear-gradient(to right, rgba(43, 48, 58, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(43, 48, 58, 0.035) 1px, transparent 1px);
+  background-size: 140px 140px, 100% 100%, 32px 32px, 32px 32px;
+}
+
+.dark .velum-paper-vellum {
+  background-color: var(--velum-canvas-bg);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)' opacity='0.025'/%3E%3C/svg%3E"),
+    radial-gradient(circle at 82% 14%, rgba(235, 160, 71, 0.075), transparent 54%),
+    linear-gradient(to right, rgba(243, 244, 248, 0.042) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(243, 244, 248, 0.042) 1px, transparent 1px);
+  background-size: 140px 140px, 100% 100%, 32px 32px, 32px 32px;
+}
+
+.velum-paper-blueprint,
+.velum-blueprint-grid {
+  background-color: #f3f6fc;
+  background-image:
+    radial-gradient(circle at 85% 15%, rgba(27, 67, 198, 0.075), transparent 52%),
+    linear-gradient(to right, rgba(27, 67, 198, 0.095) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(27, 67, 198, 0.095) 1px, transparent 1px),
+    linear-gradient(to right, rgba(27, 67, 198, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(27, 67, 198, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 112px 112px, 112px 112px, 28px 28px, 28px 28px;
+}
+
+.dark .velum-paper-blueprint,
+.dark .velum-blueprint-grid {
+  background-color: #0d1322;
+  background-image:
+    radial-gradient(circle at 85% 15%, rgba(88, 130, 255, 0.14), transparent 52%),
+    linear-gradient(to right, rgba(88, 130, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(88, 130, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(to right, rgba(88, 130, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(88, 130, 255, 0.06) 1px, transparent 1px);
+  background-size: 100% 100%, 112px 112px, 112px 112px, 28px 28px, 28px 28px;
+}
+
+.velum-paper-isometric {
+  background-color: var(--velum-canvas-bg);
+  background-image:
+    repeating-linear-gradient(
+      30deg,
+      rgba(27, 67, 198, 0.055) 0,
+      rgba(27, 67, 198, 0.055) 1px,
+      transparent 1px,
+      transparent 28px
+    ),
+    repeating-linear-gradient(
+      -30deg,
+      rgba(27, 67, 198, 0.055) 0,
+      rgba(27, 67, 198, 0.055) 1px,
+      transparent 1px,
+      transparent 28px
+    );
+}
+
+.dark .velum-paper-isometric {
+  background-color: var(--velum-canvas-bg);
+  background-image:
+    repeating-linear-gradient(
+      30deg,
+      rgba(125, 162, 255, 0.085) 0,
+      rgba(125, 162, 255, 0.085) 1px,
+      transparent 1px,
+      transparent 28px
+    ),
+    repeating-linear-gradient(
+      -30deg,
+      rgba(125, 162, 255, 0.085) 0,
+      rgba(125, 162, 255, 0.085) 1px,
+      transparent 1px,
+      transparent 28px
+    );
+}
+
+.velum-paper-dots {
+  background-color: var(--velum-surface);
+  background-image: radial-gradient(rgba(43, 48, 58, 0.18) 1px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: 9px 9px;
+}
+
+.dark .velum-paper-dots {
+  background-color: var(--velum-canvas-bg);
+  background-image: radial-gradient(rgba(243, 244, 248, 0.14) 1px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: 9px 9px;
+}
+
+/* Engraved perimeter drafting ruler edge marks */
+.velum-drafting-ruler {
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      var(--velum-ink-muted) 0,
+      var(--velum-ink-muted) 1px,
+      transparent 1px,
+      transparent 8px
+    ),
+    repeating-linear-gradient(
+      to right,
+      var(--velum-ink-frame) 0,
+      var(--velum-ink-frame) 1px,
+      transparent 1px,
+      transparent 40px
+    );
+  background-size: 100% 4px, 100% 8px;
+  background-position: top left, top left;
+  background-repeat: no-repeat;
+}
+
+/* Precision studio dark footer surface */
+.velum-footer-surface {
+  background-color: #0c0e12;
+  background-image:
+    radial-gradient(circle at 18% 0%, rgba(88, 130, 255, 0.11), transparent 46%),
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 26px 26px;
+}
+
+/* Varied Sculptural Architectural Surfaces — All layered inside @layer components */
+@layer components {
+  /* 1. Calm Satin Vellum Card (Default refined surface) */
+  .velum-drafting-plate {
+    position: relative;
+    border: 1px solid color-mix(in srgb, var(--velum-border-strong) 82%, transparent);
+    border-radius: 16px;
+    background-color: var(--velum-surface);
+    box-shadow: var(--velum-plate-shadow);
+    transition:
+      transform 200ms var(--velum-ease),
+      box-shadow 200ms var(--velum-ease),
+      border-color 200ms var(--velum-ease);
+  }
+
+  .velum-drafting-plate-interactive:hover {
+    transform: translate3d(0, -2px, 0);
+    box-shadow: var(--velum-plate-shadow-hover);
+    border-color: color-mix(in srgb, var(--velum-accent) 45%, var(--velum-border-strong));
+  }
+
+  /* 2. Diagonal Architectural Bevel-Cut Folio (Top-right folded chamfer cut) */
+  .velum-folio-chamfer {
+    position: relative;
+    border: 1px solid color-mix(in srgb, var(--velum-border-strong) 85%, transparent);
+    border-radius: 18px 4px 18px 18px;
+    background-color: var(--velum-surface);
+    box-shadow: var(--velum-shadow-md);
+    clip-path: polygon(
+      0 0,
+      calc(100% - 26px) 0,
+      100% 26px,
+      100% 100%,
+      0 100%
+    );
+    transition:
+      transform 200ms var(--velum-ease),
+      box-shadow 200ms var(--velum-ease),
+      border-color 200ms var(--velum-ease);
+  }
+
+  /* 3. Layered Vellum Sheet Stack (Staggered warm paper backing sheet) */
+  .velum-sheet-stack {
+    position: relative;
+    z-index: 1;
+    border: 1px solid color-mix(in srgb, var(--velum-border-strong) 85%, transparent);
+    border-radius: 18px;
+    background-color: var(--velum-surface);
+    box-shadow: var(--velum-shadow-md);
+    transition:
+      transform 200ms var(--velum-ease),
+      box-shadow 200ms var(--velum-ease);
+  }
+
+  .velum-sheet-stack::before {
+    content: "";
+    position: absolute;
+    inset: 4px -6px -7px 8px;
+    border-radius: 18px;
+    border: 1px solid var(--velum-border);
+    background-color: color-mix(in srgb, var(--velum-surface-muted) 72%, var(--velum-surface));
+    transform: rotate(-0.85deg);
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  /* 4. Sculpted Asymmetric Gallery Frame (28px opposite sweep corners) */
+  .velum-gallery-frame {
+    position: relative;
+    border: 1px solid color-mix(in srgb, var(--velum-border-strong) 85%, transparent);
+    border-radius: 28px 6px 28px 6px;
+    background-color: var(--velum-surface);
+    box-shadow: var(--velum-shadow-sm);
+    transition:
+      transform 200ms var(--velum-ease),
+      box-shadow 200ms var(--velum-ease),
+      border-color 200ms var(--velum-ease);
+  }
+
+  /* 5. High-Contrast Obsidian Console Stage (Deep slate contrast showcase) */
+  .velum-obsidian-stage {
+    position: relative;
+    border: 1px solid rgba(132, 162, 255, 0.22);
+    border-radius: 18px;
+    background-color: #0e131e;
+    background-image:
+      radial-gradient(circle at 82% 14%, rgba(88, 130, 255, 0.16), transparent 48%),
+      linear-gradient(to right, rgba(148, 178, 255, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(148, 178, 255, 0.05) 1px, transparent 1px);
+    background-size: 100% 100%, 30px 30px, 30px 30px;
+    color: #f3f4f8;
+    box-shadow: 0 18px 44px -14px rgba(10, 14, 24, 0.42);
+  }
+
+  .velum-drafting-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 1rem;
+    border-bottom: 1px solid var(--velum-border);
+    background-color: color-mix(in srgb, var(--velum-surface-muted) 42%, var(--velum-surface));
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--velum-ink-muted);
+  }
+
+  /* Studio Paper & Obsidian Studio Floating Glass Surface */
+  .velum-instrument-rail {
+    position: relative;
+    background-color: var(--velum-surface-elevated);
+    backdrop-filter: blur(12px) saturate(1.25);
+    -webkit-backdrop-filter: blur(12px) saturate(1.25);
+    border: 1px solid var(--velum-border);
+    border-radius: 14px;
+    box-shadow:
+      var(--velum-shadow-sm),
+      inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  }
+
+  .dark .velum-instrument-rail {
+    background-color: var(--velum-surface-elevated);
+    border-color: var(--velum-border);
+    box-shadow:
+      var(--velum-shadow-sm),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+}
+
+.velum-instrument-btn {
+  position: relative;
+  transition:
+    background-color 140ms var(--velum-ease),
+    color 140ms var(--velum-ease),
+    transform 120ms var(--velum-ease);
+}
+
+.velum-instrument-btn[data-active="true"] {
+  background-color: var(--velum-accent-soft);
+  color: var(--velum-accent);
+}
+
+.velum-instrument-btn[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 2px;
+  height: 1.5px;
+  border-radius: 9999px;
+  background-color: var(--velum-accent);
+}
+
+/* Signature Architectural Registration Corner Ticks */
+.velum-plate-ticks {
+  position: relative;
+}
+.velum-plate-ticks::before,
+.velum-plate-ticks::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  pointer-events: none;
+  z-index: 2;
+  border-color: var(--velum-border-strong);
+  transition: border-color 180ms var(--velum-ease);
+}
+.velum-plate-ticks::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid var(--velum-accent);
+  border-left: 2px solid var(--velum-accent);
+  border-top-left-radius: 5px;
+}
+.velum-plate-ticks::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid var(--velum-nib);
+  border-right: 2px solid var(--velum-nib);
+  border-bottom-right-radius: 5px;
+}
+
+/* Tactile architectural underline accent */
+.velum-mark-underline {
+  position: relative;
+  display: inline-block;
+}
+.velum-mark-underline::after {
+  content: "";
+  position: absolute;
+  left: -0.02em;
+  right: -0.02em;
+  bottom: 0.06em;
+  height: 0.16em;
+  background: var(--velum-accent-soft);
+  border-bottom: 2px solid var(--velum-accent);
+  border-radius: 2px;
+  z-index: -1;
+}
+
+/* ============================================================================
+ * BESPOKE ARCHITECTURAL AESTHETICS & LIGHT MOTION (De-Boxed Spreads & Ambient Light)
+ * ============================================================================ */
+
+/* Ambient light wash for subtle organic luminous atmosphere */
+@keyframes velum-ambient-sheen {
+  0%, 100% {
+    opacity: 0.35;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 0.65;
+    transform: translate3d(8px, -6px, 0) scale(1.03);
+  }
+}
+
+/* Organic breathing float for floating drafting instruments */
+@keyframes velum-light-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -3.5px, 0);
+  }
+}
+
+/* Subtle glowing pulse for focal anchors */
+@keyframes velum-glow-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(27, 67, 198, 0);
+  }
+  50% {
+    box-shadow: 0 0 16px 2px rgba(27, 67, 198, 0.12);
+  }
+}
+
+.velum-ambient-sheen {
+  animation: velum-ambient-sheen 10s ease-in-out infinite;
+}
+
+.velum-light-float {
+  animation: velum-light-float 5.5s ease-in-out infinite;
+}
+
+/* De-boxed open architectural spread: replaces heavy boxed cards with airy datum lines */
+.velum-open-spread {
+  position: relative;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+/* Hairline datum line separator */
+.velum-datum-line {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--velum-border-strong) 65%, transparent) 25%,
+    color-mix(in srgb, var(--velum-border-strong) 65%, transparent) 75%,
+    transparent 100%
+  );
+}
+
+/* Tactile button with light spring micro-interaction */
+.velum-tactile-btn {
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 140ms ease, box-shadow 140ms ease;
+}
+.velum-tactile-btn:hover {
+  transform: translate3d(0, -1px, 0);
+}
+.velum-tactile-btn:active {
+  transform: scale(0.975);
+}
+
+/* Luminous frosted floating instrument rail */
+.velum-floating-rail {
+  background-color: color-mix(in srgb, var(--velum-surface) 92%, transparent);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--velum-border-strong) 45%, transparent);
+  border-radius: 14px;
+  box-shadow:
+    0 4px 16px -2px rgba(18, 20, 23, 0.05),
+    0 12px 32px -6px rgba(18, 20, 23, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.82);
+}
+
+.dark .velum-floating-rail {
+  background-color: color-mix(in srgb, var(--velum-surface) 88%, transparent);
+  border-color: color-mix(in srgb, var(--velum-border-strong) 55%, transparent);
+  box-shadow:
+    0 8px 24px -4px rgba(0, 0, 0, 0.42),
+    0 16px 40px -8px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+/* Luminous soft card for showcase items (no heavy rigid borders) */
+.velum-luminous-plate {
+  position: relative;
+  border-radius: 20px;
+  background-color: var(--velum-surface);
+  border: 1px solid color-mix(in srgb, var(--velum-border) 60%, transparent);
+  box-shadow:
+    0 2px 8px -2px rgba(18, 20, 23, 0.035),
+    0 12px 28px -6px rgba(18, 20, 23, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  transition: transform 220ms var(--velum-ease), box-shadow 220ms var(--velum-ease), border-color 220ms var(--velum-ease);
+}
+.velum-luminous-plate:hover {
+  transform: translate3d(0, -2.5px, 0);
+  border-color: color-mix(in srgb, var(--velum-accent) 35%, var(--velum-border));
+  box-shadow:
+    0 6px 18px -3px rgba(27, 67, 198, 0.08),
+    0 20px 42px -10px rgba(18, 20, 23, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.dark .velum-luminous-plate {
+  border-color: color-mix(in srgb, var(--velum-border-strong) 50%, transparent);
+  box-shadow:
+    0 8px 24px -6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.dark .velum-luminous-plate:hover {
+  border-color: color-mix(in srgb, var(--velum-accent) 50%, var(--velum-border-strong));
+  box-shadow:
+    0 12px 32px -8px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(88, 130, 255, 0.16);
+}
+
+/* ============================================================================
+ * 4-LAYER COMPOSITOR-ONLY KINETIC & SVG ANIMATION SYSTEM
+ * ============================================================================ */
+@keyframes velum-fade-up {
+  from {
+    opacity: 0.96;
+    transform: translateY(6px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes velum-stroke-trace {
+  0% {
+    stroke-dashoffset: 68;
+    opacity: 0.45;
+  }
+  50% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -68;
+    opacity: 0.45;
+  }
+}
+
+/* Layer 1: Self-drawing SVG ink path animation */
+@keyframes velum-ink-draw {
+  0% {
+    stroke-dashoffset: 180;
+    opacity: 0.25;
+  }
+  45% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  85% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -180;
+    opacity: 0.25;
+  }
+}
+
+/* Layer 2: Floating isometric 3D vector layer levitation */
+@keyframes velum-iso-levitate-top {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes velum-iso-levitate-mid {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -3.5px, 0);
+  }
+}
+
+/* Layer 4: Live data packet flow along diagram connectors */
+@keyframes velum-connector-flow {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.velum-animate-in {
+  animation: velum-fade-up 200ms var(--velum-ease) both;
+}
+
+.velum-loader-path {
+  stroke-dasharray: 68;
+  animation: velum-stroke-trace 1.6s var(--velum-ease) infinite;
+}
+
+.velum-ink-arrow-path {
+  stroke-dasharray: 180;
+  animation: velum-ink-draw 4.2s var(--velum-ease) infinite;
+}
+
+.velum-iso-float-top {
+  animation: velum-iso-levitate-top 4.4s ease-in-out infinite;
+}
+
+.velum-iso-float-mid {
+  animation: velum-iso-levitate-mid 4.4s ease-in-out infinite 0.35s;
+}
+
+.velum-connector-pulse-line {
+  stroke-dasharray: 5 13;
+  animation: velum-connector-flow 1.35s linear infinite;
+}
+
+/* Layer 3: Spring hover micro-interactions & tactile card lift */
+.velum-spring-card {
+  transition:
+    transform 180ms var(--velum-ease),
+    box-shadow 180ms var(--velum-ease),
+    border-color 180ms var(--velum-ease);
+}
+
+.velum-spring-card:hover {
+  transform: translate3d(0, -3px, 0);
+  box-shadow: var(--velum-shadow-lg);
+}
+
+/* Overview Page Flagship Kinetic Animations (GPU Compositor Only) */
+@keyframes velum-orbit-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes velum-orbit-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes velum-stagger-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes velum-ink-swoosh {
+  0% {
+    stroke-dashoffset: 320;
+    opacity: 0.25;
+  }
+  45% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  85% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -320;
+    opacity: 0.25;
+  }
+}
+
+@keyframes velum-kenburns-slow {
+  0%, 100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.045) translate3d(-0.5%, -0.5%, 0);
+  }
+}
+
+.velum-orbit-slow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: velum-orbit-slow 42s linear infinite;
+}
+
+.velum-orbit-reverse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: velum-orbit-reverse 28s linear infinite;
+}
+
+.velum-stagger-1 {
+  animation: velum-stagger-rise 420ms var(--velum-ease) 40ms both;
+}
+.velum-stagger-2 {
+  animation: velum-stagger-rise 460ms var(--velum-ease) 130ms both;
+}
+.velum-stagger-3 {
+  animation: velum-stagger-rise 500ms var(--velum-ease) 220ms both;
+}
+
+.velum-ink-swoosh-path {
+  stroke-dasharray: 320;
+  animation: velum-ink-swoosh 5.2s var(--velum-ease) infinite;
+}
+
+.velum-kenburns-media {
+  animation: velum-kenburns-slow 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Pointer-reactive subtle studio spotlight surface */
+.velum-spotlight-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 180ms var(--velum-ease),
+    box-shadow 180ms var(--velum-ease),
+    border-color 180ms var(--velum-ease);
+}
+
+.velum-spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms var(--velum-ease);
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 50%),
+    var(--velum-accent-soft),
+    transparent 70%
+  );
+  z-index: 1;
+}
+
+.velum-spotlight-card:hover::before {
+  opacity: 1;
+}
+
+.velum-spotlight-card:hover {
+  transform: translate3d(0, -3px, 0);
+  box-shadow: var(--velum-shadow-lg);
+}
+
+/* Motion intensity governance */
+:root[data-motion-level="reduced"] .velum-animate-in,
+:root[data-motion-level="reduced"] .velum-loader-path,
+:root[data-motion-level="reduced"] .velum-ink-arrow-path,
+:root[data-motion-level="reduced"] .velum-iso-float-top,
+:root[data-motion-level="reduced"] .velum-iso-float-mid,
+:root[data-motion-level="reduced"] .velum-connector-pulse-line,
+:root[data-motion-level="reduced"] .velum-orbit-slow,
+:root[data-motion-level="reduced"] .velum-orbit-reverse,
+:root[data-motion-level="reduced"] .velum-stagger-1,
+:root[data-motion-level="reduced"] .velum-stagger-2,
+:root[data-motion-level="reduced"] .velum-stagger-3,
+:root[data-motion-level="reduced"] .velum-ink-swoosh-path,
+:root[data-motion-level="reduced"] .velum-kenburns-media,
+:root[data-connector-pulses="off"] .velum-connector-pulse-line {
+  animation: none !important;
+}
+
+:root[data-motion-level="reduced"] .velum-spring-card:hover,
+:root[data-motion-level="reduced"] .velum-spotlight-card:hover {
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .velum-animate-in,
+  .velum-loader-path,
+  .velum-ink-arrow-path,
+  .velum-iso-float-top,
+  .velum-iso-float-mid,
+  .velum-connector-pulse-line,
+  .velum-orbit-slow,
+  .velum-orbit-reverse,
+  .velum-stagger-1,
+  .velum-stagger-2,
+  .velum-stagger-3,
+  .velum-ink-swoosh-path,
+  .velum-kenburns-media {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ============================================================================
+ * PHASE 4: UNIVERSAL ACCESSIBILITY — HIGH-CONTRAST, TEXT SCALE & FOCUS RINGS
+ * ============================================================================ */
+
+:root[data-text-scale="115"] {
+  font-size: 112%;
+}
+
+:root[data-text-scale="125"] {
+  font-size: 120%;
+}
+
+:root[data-high-contrast="on"] {
+  --velum-bg: #ffffff;
+  --velum-canvas-bg: #ffffff;
+  --velum-surface: #ffffff;
+  --velum-surface-muted: #f2f4f8;
+  --velum-surface-elevated: #ffffff;
+  --velum-border: #647087;
+  --velum-border-strong: #0b0f19;
+  --velum-ink-frame: #000000;
+  --velum-ink: #000000;
+  --velum-ink-secondary: #111827;
+  --velum-ink-muted: #273043;
+  --velum-accent: #1336b5;
+  --velum-accent-hover: #0b2380;
+  --velum-accent-soft: rgba(19, 54, 181, 0.14);
+  --velum-accent-ring: rgba(19, 54, 181, 0.48);
+  --velum-segment-track: #e5e9f2;
+  --velum-segment-active: #ffffff;
+}
+
+.dark[data-high-contrast="on"] {
+  --velum-bg: #000000;
+  --velum-canvas-bg: #05070b;
+  --velum-surface: #0b0e16;
+  --velum-surface-muted: #171d2c;
+  --velum-surface-elevated: #0b0e16;
+  --velum-border: #6b7a99;
+  --velum-border-strong: #f4f6fb;
+  --velum-ink-frame: #f4f6fb;
+  --velum-ink: #ffffff;
+  --velum-ink-secondary: #edf2ff;
+  --velum-ink-muted: #cbd5e8;
+  --velum-accent: #7da2ff;
+  --velum-accent-hover: #a6c0ff;
+  --velum-accent-soft: rgba(125, 162, 255, 0.24);
+  --velum-accent-ring: rgba(125, 162, 255, 0.56);
+  --velum-segment-track: #101522;
+  --velum-segment-active: #25304a;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--velum-accent);
+  outline-offset: 2px;
+}
+
+:root[data-high-contrast="on"] button:focus-visible,
+:root[data-high-contrast="on"] a:focus-visible,
+:root[data-high-contrast="on"] input:focus-visible,
+:root[data-high-contrast="on"] [tabindex]:focus-visible {
+  outline: 3px solid var(--velum-accent);
+  outline-offset: 2px;
+}
+
+/* ============================================================================
+ * From Uiverse.io by gustavofusco - https://uiverse.io/gustavofusco/rare-pug-90
+ * MIT License, Copyright (c) gustavofusco (Gustavo Sperandio)
+ * Scoped for Velum Design System (.velum-uiverse-pencil)
+ * ============================================================================ */
+
+.velum-uiverse-pencil {
+  display: block;
+  width: 10em;
+  height: 10em;
+}
+
+.velum-uiverse-pencil__body1,
+.velum-uiverse-pencil__body2,
+.velum-uiverse-pencil__body3,
+.velum-uiverse-pencil__eraser,
+.velum-uiverse-pencil__eraser-skew,
+.velum-uiverse-pencil__point,
+.velum-uiverse-pencil__rotate,
+.velum-uiverse-pencil__stroke {
+  animation-duration: var(--velum-pencil-duration, 3s);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.velum-uiverse-pencil[data-paused="true"] .velum-uiverse-pencil__body1,
+.velum-uiverse-pencil[data-paused="true"] .velum-uiverse-pencil__body2,
+.velum-uiverse-pencil[data-paused="true"] .velum-uiverse-pencil__body3,
+.velum-uiverse-pencil[data-paused="true"] .velum-uiverse-pencil__eraser,
+.velum-uiverse-pencil[data-paused="true"] .velum-uiverse-pencil__eraser-skew,
+.velum-uiverse-pencil[data-paused="true"] .velum-uiverse-pencil__point,
+.velum-uiverse-pencil[data-paused="true"] .velum-uiverse-pencil__rotate,
+.velum-uiverse-pencil[data-paused="true"] .velum-uiverse-pencil__stroke {
+  animation-play-state: paused;
+}
+
+.velum-uiverse-pencil__body1,
+.velum-uiverse-pencil__body2,
+.velum-uiverse-pencil__body3 {
+  transform: rotate(-90deg);
+}
+
+.velum-uiverse-pencil__body1 {
+  animation-name: velumPencilBody1;
+}
+
+.velum-uiverse-pencil__body2 {
+  animation-name: velumPencilBody2;
+}
+
+.velum-uiverse-pencil__body3 {
+  animation-name: velumPencilBody3;
+}
+
+.velum-uiverse-pencil__eraser {
+  animation-name: velumPencilEraser;
+  transform: rotate(-90deg) translate(49px, 0);
+}
+
+.velum-uiverse-pencil__eraser-skew {
+  animation-name: velumPencilEraserSkew;
+  animation-timing-function: ease-in-out;
+}
+
+.velum-uiverse-pencil__point {
+  animation-name: velumPencilPoint;
+  transform: rotate(-90deg) translate(49px, -30px);
+}
+
+.velum-uiverse-pencil__rotate {
+  animation-name: velumPencilRotate;
+}
+
+.velum-uiverse-pencil__stroke {
+  animation-name: velumPencilStroke;
+  transform: translate(100px, 100px) rotate(-113deg);
+}
+
+@keyframes velumPencilBody1 {
+  from,
+  to {
+    stroke-dashoffset: 351.86;
+    transform: rotate(-90deg);
+  }
+
+  50% {
+    stroke-dashoffset: 150.8;
+    transform: rotate(-225deg);
+  }
+}
+
+@keyframes velumPencilBody2 {
+  from,
+  to {
+    stroke-dashoffset: 406.84;
+    transform: rotate(-90deg);
+  }
+
+  50% {
+    stroke-dashoffset: 174.36;
+    transform: rotate(-225deg);
+  }
+}
+
+@keyframes velumPencilBody3 {
+  from,
+  to {
+    stroke-dashoffset: 296.88;
+    transform: rotate(-90deg);
+  }
+
+  50% {
+    stroke-dashoffset: 127.23;
+    transform: rotate(-225deg);
+  }
+}
+
+@keyframes velumPencilEraser {
+  from,
+  to {
+    transform: rotate(-45deg) translate(49px, 0);
+  }
+
+  50% {
+    transform: rotate(0deg) translate(49px, 0);
+  }
+}
+
+@keyframes velumPencilEraserSkew {
+  from,
+  32.5%,
+  67.5%,
+  to {
+    transform: skewX(0);
+  }
+
+  35%,
+  65% {
+    transform: skewX(-4deg);
+  }
+
+  37.5%,
+  62.5% {
+    transform: skewX(8deg);
+  }
+
+  40%,
+  45%,
+  50%,
+  55%,
+  60% {
+    transform: skewX(-15deg);
+  }
+
+  42.5%,
+  47.5%,
+  52.5%,
+  57.5% {
+    transform: skewX(15deg);
+  }
+}
+
+@keyframes velumPencilPoint {
+  from,
+  to {
+    transform: rotate(-90deg) translate(49px, -30px);
+  }
+
+  50% {
+    transform: rotate(-225deg) translate(49px, -30px);
+  }
+}
+
+@keyframes velumPencilRotate {
+  from {
+    transform: translate(100px, 100px) rotate(0);
+  }
+
+  to {
+    transform: translate(100px, 100px) rotate(720deg);
+  }
+}
+
+@keyframes velumPencilStroke {
+  from {
+    stroke-dashoffset: 439.82;
+    transform: translate(100px, 100px) rotate(-113deg);
+  }
+
+  50% {
+    stroke-dashoffset: 164.93;
+    transform: translate(100px, 100px) rotate(-113deg);
+  }
+
+  75%,
+  to {
+    stroke-dashoffset: 439.82;
+    transform: translate(100px, 100px) rotate(112deg);
+  }
+}
+
+
