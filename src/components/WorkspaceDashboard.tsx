@@ -52,6 +52,12 @@ import {
   IconArrowRight,
   IconPen,
   IconFlowGraph,
+  IconLink,
+  IconShare,
+  IconDownload,
+  IconUpload,
+  IconBookmark,
+  IconHistory,
   VelumLoader,
 } from './icons/VelumIcons';
 import {
@@ -72,6 +78,21 @@ import {
   parseExcalidrawLibJSON,
   serializeToExcalidrawLibJSON,
 } from '../utils/excalidrawLib';
+import {
+  BoardShareUpdate,
+  COMMUNITY_LIBRARY_CATALOG,
+  WorkspacePlanTier,
+  buildEmbedIframeCode,
+  buildShareableUrl,
+  extractWorkspaceTags,
+  filterWorkspaceBoards,
+  getOpenSessionRemainingLabel,
+  isCommunityPackInstalled,
+  parseImportedSceneJSON,
+  revokeBoardShareConfig,
+} from '../utils/workspaceHubEngine';
+import { WorkspaceShareModal } from './workspace/WorkspaceShareModal';
+import { WorkspaceTeamPlanView } from './workspace/WorkspaceTeamPlanView';
 function formatCompactTime(val?: string): string {
   if (!val) return 'Just now';
   return val
@@ -95,7 +116,12 @@ interface WorkspaceDashboardProps {
   folders: WorkspaceFolder[];
   libraries: LibraryComponent[];
   members: WorkspaceMember[];
-  policies: { ssoEnabled: boolean; domainCaptureEnabled: boolean; verifiedDomain: string };
+  policies: {
+    ssoEnabled: boolean;
+    domainCaptureEnabled: boolean;
+    verifiedDomain: string;
+    allowOpenSessions?: boolean;
+  };
   folderContexts?: Record<string, string>;
   quarantinedCount?: number;
   activeSceneId: string;
@@ -141,15 +167,30 @@ interface WorkspaceDashboardProps {
   onDeleteFolder: (folderId: string) => void;
   onToggleFavorite: (sceneId: string) => void;
   onTrashScene: (sceneId: string, restore?: boolean) => void;
+  onArchiveScene?: (sceneId: string, restore?: boolean) => void;
+  onEmptyTrash?: () => void;
   onDeletePermanent: (sceneId: string) => void;
+  onUpdateSceneShare?: (sceneId: string, patch: BoardShareUpdate) => void;
+  onUpdateSceneTags?: (sceneId: string, tags: string[]) => void;
+  onImportBoardScene?: (scene: SceneDocument, openImmediately?: boolean) => void;
   onInsertLibraryToNewScene: (lib: LibraryComponent, target?: 'active' | 'new') => void;
   onImportLibraries?: (imported: LibraryComponent[]) => void;
+  onInstallCommunityPack?: (packId: string) => void;
+  onRemoveCommunityPack?: (packId: string) => void;
   onUpdateFolderContext?: (folderId: string, contextText: string) => void;
   onDownloadFullVaultBackup?: () => void;
   onImportFullVaultBackup?: (file: File) => void;
+  workspacePlan?: WorkspacePlanTier;
+  onChangeWorkspacePlan?: (plan: WorkspacePlanTier) => void;
   onInviteMember: (email: string, role: WorkspaceMember['role']) => void;
   onUpdateMemberRole: (memberId: string, role: WorkspaceMember['role']) => void;
-  onUpdatePolicies: (patch: { ssoEnabled?: boolean; domainCaptureEnabled?: boolean }) => void;
+  onRemoveMember?: (memberId: string) => void;
+  onUpdatePolicies: (patch: {
+    ssoEnabled?: boolean;
+    domainCaptureEnabled?: boolean;
+    allowOpenSessions?: boolean;
+    verifiedDomain?: string;
+  }) => void;
 }
 
 const TEMPLATE_OPTIONS: { id: VelumTemplateId; label: string; sector: string; description: string }[] = [
@@ -195,20 +236,48 @@ export function WorkspaceDashboard({
   onDeleteFolder,
   onToggleFavorite,
   onTrashScene,
+  onArchiveScene,
+  onEmptyTrash,
   onDeletePermanent,
+  onUpdateSceneShare,
+  onUpdateSceneTags,
+  onImportBoardScene,
   onInsertLibraryToNewScene,
   onImportLibraries,
+  onInstallCommunityPack,
+  onRemoveCommunityPack,
   onUpdateFolderContext,
   onDownloadFullVaultBackup,
   onImportFullVaultBackup,
+  workspacePlan = 'plus',
+  onChangeWorkspacePlan,
   onInviteMember,
   onUpdateMemberRole,
+  onRemoveMember,
   onUpdatePolicies,
 }: WorkspaceDashboardProps) {
   const [selectedNav, setSelectedNav] = useState<
-    'all' | 'favorites' | 'templates' | 'libraries' | 'vault' | 'teams' | 'trash' | string
+    | 'all'
+    | 'favorites'
+    | 'shared'
+    | 'templates'
+    | 'libraries'
+    | 'archived'
+    | 'vault'
+    | 'teams'
+    | 'trash'
+    | string
   >('all');
   const [appFilter, setAppFilter] = useState<'all' | SubAppId>(initialAppFilter);
+  const [selectedTagFilter, setSelectedTagFilter] = useState<string | null>(null);
+  const [shareModalSceneId, setShareModalSceneId] = useState<string | null>(null);
+  const [tagEditorSceneId, setTagEditorSceneId] = useState<string | null>(null);
+  const [tagInputDraft, setTagInputDraft] = useState('');
+  const [libraryTab, setLibraryTab] = useState<'installed' | 'community'>('installed');
+  const [communitySearch, setCommunitySearch] = useState('');
+  const [communityStudioFilter, setCommunityStudioFilter] = useState<'all' | 'sketch' | 'workshop'>('all');
+  const [workspaceNotice, setWorkspaceNotice] = useState<string | null>(null);
+  const [copiedShareSceneId, setCopiedShareSceneId] = useState<string | null>(null);
 
   useEffect(() => {
     setAppFilter(initialAppFilter);
@@ -236,9 +305,6 @@ export function WorkspaceDashboard({
   const [editingFolderName, setEditingFolderName] = useState('');
   const [bulkMoveOpen, setBulkMoveOpen] = useState(false);
 
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<WorkspaceMember['role']>('Editor');
-  const [inviteNotice, setInviteNotice] = useState('');
   const [libNotice, setLibNotice] = useState('');
   const [editingContextOpen, setEditingContextOpen] = useState(false);
   const [contextDraft, setContextDraft] = useState('');
@@ -276,29 +342,13 @@ export function WorkspaceDashboard({
     };
   }, []);
 
-  const navFilteredScenes = scenes.filter((scene) => {
-    if (selectedNav === 'trash') {
-      return Boolean(scene.isTrashed);
-    }
-    if (scene.isTrashed) return false;
-    if (selectedNav === 'favorites' && !scene.isFavorite) return false;
-    if (
-      selectedNav !== 'all' &&
-      selectedNav !== 'favorites' &&
-      selectedNav !== 'templates' &&
-      selectedNav !== 'libraries' &&
-      selectedNav !== 'vault' &&
-      selectedNav !== 'teams' &&
-      scene.folderId !== selectedNav
-    ) {
-      const childFolderIds = folders.filter((f) => f.parentId === selectedNav).map((f) => f.id);
-      if (!childFolderIds.includes(scene.folderId)) return false;
-    }
-    if (appFilter !== 'all' && resolveSceneSubApp(scene) !== appFilter) {
-      return false;
-    }
-    return true;
+  const navFilteredScenes = filterWorkspaceBoards(scenes, folders, {
+    section: selectedNav,
+    appFilter,
+    tagFilter: selectedTagFilter,
   });
+
+  const workspaceTags = extractWorkspaceTags(scenes);
 
   const deepSearchHits: DeepSceneSearchHit[] = searchScenesDeep(navFilteredScenes, searchQuery);
   const hitBySceneId = new Map<string, DeepSceneSearchHit>();
@@ -308,19 +358,25 @@ export function WorkspaceDashboard({
     sortMode
   );
 
-  const activeSceneDoc = scenes.find((s) => s.id === activeSceneId && !s.isTrashed);
+  const activeSceneDoc = scenes.find((s) => s.id === activeSceneId && !s.isTrashed && !s.isArchived);
   const activeSceneTitle = activeSceneDoc?.title || 'Active Board';
+  const shareModalScene = shareModalSceneId
+    ? scenes.find((s) => s.id === shareModalSceneId) || null
+    : null;
 
   const resolveCurrentFolderId = (): string => {
-    if (
-      selectedNav !== 'all' &&
-      selectedNav !== 'favorites' &&
-      selectedNav !== 'templates' &&
-      selectedNav !== 'libraries' &&
-      selectedNav !== 'vault' &&
-      selectedNav !== 'teams' &&
-      selectedNav !== 'trash'
-    ) {
+    const reserved = new Set([
+      'all',
+      'favorites',
+      'shared',
+      'templates',
+      'libraries',
+      'archived',
+      'vault',
+      'teams',
+      'trash',
+    ]);
+    if (!reserved.has(selectedNav)) {
       return selectedNav;
     }
     return folders[0]?.id || 'folder_arch';
@@ -392,6 +448,9 @@ export function WorkspaceDashboard({
         const sc = scenes.find((s) => s.id === id);
         if (sc && !sc.isFavorite) onToggleFavorite(id);
       });
+    } else if (targetId === 'archived') {
+      ids.forEach((id) => onArchiveScene?.(id, false));
+      setSelectedSceneIds(new Set());
     } else if (targetId === 'trash') {
       ids.forEach((id) => onTrashScene(id, false));
       setSelectedSceneIds(new Set());
@@ -429,30 +488,94 @@ export function WorkspaceDashboard({
     setShowNewFolderForm(false);
   };
 
-  const handleInviteSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inviteEmail.trim() || !inviteEmail.includes('@')) {
-      setInviteNotice('Please enter a valid work email address.');
-      return;
+  const handleExportSceneJSON = (scene: SceneDocument) => {
+    const payload = {
+      type: 'excalidraw',
+      version: 2,
+      source: 'velum-studio',
+      title: scene.title,
+      appType: resolveSceneSubApp(scene),
+      elements: scene.elements.filter((el) => !el.isDeleted),
+      appState: {
+        viewBackgroundColor: scene.appState.viewBackgroundColor,
+        gridSize: scene.appState.gridSize,
+      },
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'velum_board'}.excalidraw`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setWorkspaceNotice(`Exported "${scene.title}" as .excalidraw JSON.`);
+    window.setTimeout(() => setWorkspaceNotice(null), 2600);
+  };
+
+  const handleImportBoardFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const preferredApp: SubAppId = appFilter === 'all' ? 'sketch' : appFilter;
+      const parsed = parseImportedSceneJSON(
+        String(reader.result || ''),
+        file.name,
+        resolveCurrentFolderId(),
+        preferredApp
+      );
+      if (parsed && onImportBoardScene) {
+        onImportBoardScene(parsed, false);
+        setWorkspaceNotice(`Imported "${parsed.title}" (${parsed.elements.length} elements) into your workspace.`);
+      } else {
+        setWorkspaceNotice(`Could not parse "${file.name}". Please choose a valid .excalidraw or .json file.`);
+      }
+      window.setTimeout(() => setWorkspaceNotice(null), 3200);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleCopyBoardLink = async (scene: SceneDocument, kind: 'url' | 'embed' = 'url') => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://velum.design';
+    const text = kind === 'embed' ? buildEmbedIframeCode(scene, origin) : buildShareableUrl(scene, origin);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // ignore clipboard fallback
     }
-    onInviteMember(inviteEmail.trim(), inviteRole);
-    setInviteNotice(`Invitation queued for ${inviteEmail.trim()} as ${inviteRole}.`);
-    setInviteEmail('');
+    setCopiedShareSceneId(`${scene.id}:${kind}`);
+    window.setTimeout(() => setCopiedShareSceneId(null), 1800);
   };
 
   const topFolders = folders.filter((f) => !f.parentId);
   const activeSelectedFolder = folders.find((f) => f.id === selectedNav) || null;
+  const activeHomeCount = scenes.filter((s) => !s.isTrashed && !s.isArchived).length;
+  const sharedLinksCount = scenes.filter(
+    (s) =>
+      !s.isTrashed &&
+      !s.isArchived &&
+      (Boolean(s.shareId) || Boolean(s.shareLinkToken) || (s.shareMode && s.shareMode !== 'private'))
+  ).length;
+  const archivedCount = scenes.filter((s) => !s.isTrashed && Boolean(s.isArchived)).length;
+  const trashedCount = scenes.filter((s) => Boolean(s.isTrashed)).length;
+
   const currentFolderName =
     activeSelectedFolder?.name ||
     (selectedNav === 'favorites'
-      ? 'Starred Scenes'
+      ? 'Starred Boards'
+      : selectedNav === 'shared'
+      ? 'Shared & Open Links'
+      : selectedNav === 'archived'
+      ? 'Archived Boards'
       : selectedNav === 'templates'
       ? 'Template Studio'
+      : selectedNav === 'libraries'
+      ? 'Libraries & Kits'
       : selectedNav === 'vault'
-      ? 'Local Vault'
+      ? 'Backups & Local Vault'
+      : selectedNav === 'teams'
+      ? 'Team & Plan'
       : selectedNav === 'trash'
       ? 'Trash'
-      : 'All Studio Scenes');
+      : 'All Studio Boards');
 
   return (
     <div className="min-h-[calc(100dvh-64px)] velum-vellum-field text-[var(--velum-ink)] flex flex-col md:flex-row transition-colors">
@@ -516,15 +639,22 @@ export function WorkspaceDashboard({
                 id: 'all',
                 label: 'Home',
                 icon: <IconGridView size={15} />,
-                count: String(scenes.filter((s) => !s.isTrashed).length),
+                count: String(activeHomeCount),
                 acceptsDrop: false,
               },
               {
                 id: 'favorites',
                 label: 'Starred',
                 icon: <IconStar size={15} />,
-                count: String(scenes.filter((s) => !s.isTrashed && s.isFavorite).length),
+                count: String(scenes.filter((s) => !s.isTrashed && !s.isArchived && s.isFavorite).length),
                 acceptsDrop: true,
+              },
+              {
+                id: 'shared',
+                label: 'Shared & Links',
+                icon: <IconLink size={15} />,
+                count: String(sharedLinksCount),
+                acceptsDrop: false,
               },
               {
                 id: 'templates',
@@ -535,10 +665,17 @@ export function WorkspaceDashboard({
               },
               {
                 id: 'libraries',
-                label: 'Component Kits',
+                label: 'Libraries & Kits',
                 icon: <IconLibrary size={15} />,
                 count: String(libraries.length),
                 acceptsDrop: false,
+              },
+              {
+                id: 'archived',
+                label: 'Archive',
+                icon: <IconBookmark size={15} />,
+                count: String(archivedCount),
+                acceptsDrop: true,
               },
               {
                 id: 'vault',
@@ -547,22 +684,18 @@ export function WorkspaceDashboard({
                 count: '',
                 acceptsDrop: false,
               },
-              ...(user
-                ? [
-                    {
-                      id: 'teams',
-                      label: 'Team',
-                      icon: <IconUsers size={15} />,
-                      count: String(members.length),
-                      acceptsDrop: false,
-                    },
-                  ]
-                : []),
+              {
+                id: 'teams',
+                label: 'Team & Plan',
+                icon: <IconUsers size={15} />,
+                count: workspacePlan === 'free' ? 'Solo' : workspacePlan === 'plus' ? 'Plus' : 'Team',
+                acceptsDrop: false,
+              },
               {
                 id: 'trash',
                 label: 'Trash',
                 icon: <IconTrash size={15} />,
-                count: String(scenes.filter((s) => s.isTrashed).length),
+                count: String(trashedCount),
                 acceptsDrop: true,
               },
             ].map((item) => {
@@ -891,15 +1024,18 @@ export function WorkspaceDashboard({
           />
         ) : selectedNav === 'libraries' ? (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-[var(--velum-border)]">
               <div>
-                <h1 className="font-display text-2xl font-bold tracking-[-0.02em]">Component Kits</h1>
+                <h1 className="font-display text-2xl font-bold tracking-[-0.025em]">
+                  Libraries &amp; Kits
+                </h1>
                 <p className="text-xs text-[var(--velum-ink-secondary)] mt-1">
-                  Reusable technical blocks &amp; open .excalidrawlib packs. Insert any kit directly onto your active board or via / slash menu.
+                  Install curated Excalidraw &amp; FigJam community packs or manage your personal .excalidrawlib libraries.
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <label className="h-8 px-3 rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-xs font-semibold text-[var(--velum-ink)] inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                  <IconUpload size={13} />
                   Import .excalidrawlib
                   <input
                     type="file"
@@ -938,9 +1074,81 @@ export function WorkspaceDashboard({
                     setLibNotice(`Exported ${libraries.length} kits as standard .excalidrawlib v2 file.`);
                   }}
                 >
+                  <IconDownload size={13} />
                   Export .excalidrawlib
                 </VelumButton>
               </div>
+            </div>
+
+            {/* Segmented Switch: Installed Kits vs Public Community Catalog */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div
+                role="tablist"
+                aria-label="Library catalog views"
+                className="inline-flex items-center p-1 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] gap-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={libraryTab === 'installed'}
+                  data-testid="library-tab-installed"
+                  onClick={() => setLibraryTab('installed')}
+                  className={`h-8 px-3.5 rounded-[7px] text-xs font-semibold transition-colors cursor-pointer ${
+                    libraryTab === 'installed'
+                      ? 'bg-[#0F172A] text-white dark:bg-white dark:text-[#0F172A]'
+                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                  }`}
+                >
+                  Installed Kits ({libraries.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={libraryTab === 'community'}
+                  data-testid="library-tab-community"
+                  onClick={() => setLibraryTab('community')}
+                  className={`h-8 px-3.5 rounded-[7px] text-xs font-semibold transition-colors cursor-pointer ${
+                    libraryTab === 'community'
+                      ? 'bg-[#0F172A] text-white dark:bg-white dark:text-[#0F172A]'
+                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                  }`}
+                >
+                  Community Catalog ({COMMUNITY_LIBRARY_CATALOG.length})
+                </button>
+              </div>
+
+              {libraryTab === 'community' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <IconSearch
+                      size={13}
+                      className="text-[var(--velum-ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2"
+                    />
+                    <input
+                      type="text"
+                      value={communitySearch}
+                      onChange={(e) => setCommunitySearch(e.target.value)}
+                      placeholder="Filter public packs..."
+                      aria-label="Search community library packs"
+                      className="h-8 pl-8 pr-3 rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)] w-48"
+                    />
+                  </div>
+                  {(['all', 'sketch', 'workshop'] as const).map((fit) => (
+                    <button
+                      key={fit}
+                      type="button"
+                      onClick={() => setCommunityStudioFilter(fit)}
+                      className={`h-8 px-2.5 rounded-[8px] text-xs font-semibold border transition-colors cursor-pointer capitalize ${
+                        communityStudioFilter === fit
+                          ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                          : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)]'
+                      }`}
+                    >
+                      {fit}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {libNotice && (
@@ -956,47 +1164,142 @@ export function WorkspaceDashboard({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {libraries.map((lib) => (
-                <VelumDraftingPlate
-                  key={lib.id}
-                  interactive
-                  variant="satin"
-                  className="overflow-hidden flex flex-col"
-                >
-                  <div className="h-40 border-b border-[var(--velum-border)] p-2 velum-paper-vellum">
-                    <SceneThumbnailSVG elements={lib.elements} backgroundColor="transparent" theme={theme} />
-                  </div>
-                  <div className="p-4 flex flex-col gap-3">
-                    <div className="min-w-0">
-                      <div className="font-mono-tabular text-[10px] uppercase tracking-wider text-[var(--velum-accent)] mb-0.5">
-                        {lib.category} · {lib.elements.length} shapes
+            {libraryTab === 'installed' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {libraries.map((lib) => (
+                  <div
+                    key={lib.id}
+                    className="rounded-[14px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] overflow-hidden flex flex-col"
+                  >
+                    <div className="h-40 border-b border-[var(--velum-border)] p-2 velum-paper-vellum">
+                      <SceneThumbnailSVG elements={lib.elements} backgroundColor="transparent" theme={theme} />
+                    </div>
+                    <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
+                      <div className="min-w-0">
+                        <div className="font-mono-tabular text-[10.5px] uppercase tracking-wider text-[var(--velum-accent)] mb-0.5">
+                          {lib.category} · {lib.elements.length} shapes
+                        </div>
+                        <h3 className="text-sm font-semibold truncate">{lib.name}</h3>
                       </div>
-                      <h3 className="text-sm font-semibold truncate">{lib.name}</h3>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <VelumButton
-                        variant="primary"
-                        size="xs"
-                        className="flex-1 min-w-0"
-                        onClick={() => onInsertLibraryToNewScene(lib, 'active')}
-                      >
-                        <span className="truncate">Into {activeSceneTitle}</span>
-                        <IconArrowRight size={12} className="shrink-0" />
-                      </VelumButton>
-                      <VelumButton
-                        variant="secondary"
-                        size="xs"
-                        className="shrink-0"
-                        onClick={() => onInsertLibraryToNewScene(lib, 'new')}
-                      >
-                        New board
-                      </VelumButton>
+                      <div className="flex items-center gap-2">
+                        <VelumButton
+                          variant="primary"
+                          size="xs"
+                          className="flex-1 min-w-0"
+                          onClick={() => onInsertLibraryToNewScene(lib, 'active')}
+                        >
+                          <span className="truncate">Into {activeSceneTitle}</span>
+                          <IconArrowRight size={12} className="shrink-0" />
+                        </VelumButton>
+                        <VelumButton
+                          variant="secondary"
+                          size="xs"
+                          className="shrink-0"
+                          onClick={() => onInsertLibraryToNewScene(lib, 'new')}
+                        >
+                          New board
+                        </VelumButton>
+                      </div>
                     </div>
                   </div>
-                </VelumDraftingPlate>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {COMMUNITY_LIBRARY_CATALOG.filter((pack) => {
+                  if (
+                    communityStudioFilter !== 'all' &&
+                    pack.studioFit !== 'all' &&
+                    pack.studioFit !== communityStudioFilter
+                  ) {
+                    return false;
+                  }
+                  const q = communitySearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    pack.name.toLowerCase().includes(q) ||
+                    pack.description.toLowerCase().includes(q) ||
+                    pack.author.toLowerCase().includes(q)
+                  );
+                }).map((pack) => {
+                  const installed = isCommunityPackInstalled(libraries, pack.id);
+                  return (
+                    <div
+                      key={pack.id}
+                      data-testid={`community-pack-${pack.id}`}
+                      className="rounded-[14px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] overflow-hidden flex flex-col"
+                    >
+                      <div className="h-40 border-b border-[var(--velum-border)] p-2 velum-paper-vellum">
+                        <SceneThumbnailSVG
+                          elements={pack.elements}
+                          backgroundColor="transparent"
+                          theme={theme}
+                        />
+                      </div>
+                      <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
+                        <div className="min-w-0">
+                          <div className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)] mb-1">
+                            {pack.author} · {pack.downloadsLabel}
+                          </div>
+                          <h3 className="text-sm font-semibold text-[var(--velum-ink)] truncate">
+                            {pack.name}
+                          </h3>
+                          <p className="text-[11.5px] text-[var(--velum-ink-secondary)] mt-1 line-clamp-2">
+                            {pack.description}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 pt-2 border-t border-[var(--velum-border)]">
+                          {installed ? (
+                            <VelumButton
+                              variant="secondary"
+                              size="xs"
+                              className="flex-1"
+                              onClick={() => {
+                                onRemoveCommunityPack?.(pack.id);
+                                setLibNotice(`Removed "${pack.name}" from your installed kits.`);
+                              }}
+                            >
+                              <IconCheck size={12} className="text-[var(--velum-pine)]" />
+                              Installed · Remove
+                            </VelumButton>
+                          ) : (
+                            <VelumButton
+                              variant="primary"
+                              size="xs"
+                              className="flex-1"
+                              onClick={() => {
+                                onInstallCommunityPack?.(pack.id);
+                                setLibNotice(`Installed "${pack.name}" into your workspace library.`);
+                              }}
+                            >
+                              <IconPlus size={12} />
+                              Install to Library
+                            </VelumButton>
+                          )}
+                          <VelumButton
+                            variant="secondary"
+                            size="xs"
+                            onClick={() =>
+                              onInsertLibraryToNewScene(
+                                {
+                                  id: pack.id,
+                                  name: pack.name,
+                                  category: pack.category,
+                                  elements: pack.elements,
+                                },
+                                'new'
+                              )
+                            }
+                          >
+                            Try
+                          </VelumButton>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         ) : selectedNav === 'vault' ? (
           <LocalVaultPanel
@@ -1006,112 +1309,37 @@ export function WorkspaceDashboard({
             onDownloadFullVaultBackup={() => onDownloadFullVaultBackup?.()}
             onImportFullVaultBackup={(file) => onImportFullVaultBackup?.(file)}
           />
-        ) : selectedNav === 'teams' && user ? (
-          <div className="space-y-6">
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-[-0.02em]">Cloud Workspace Members</h1>
-              <p className="text-xs text-[var(--velum-ink-secondary)] mt-1">
-                Manage collaborators synced with your signed-in Firebase workspace.
-              </p>
-            </div>
-
-            <form
-              onSubmit={handleInviteSubmit}
-              className="p-5 rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border)] flex flex-wrap items-center gap-3"
-            >
-              <input
-                type="email"
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder="teammate@company.com"
-                className="flex-1 min-w-[220px] h-9 px-3 text-xs rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-bg)] focus:outline-none focus:border-[var(--velum-accent)]"
-              />
-              <VelumSelect
-                ariaLabel="Invite member role"
-                value={inviteRole}
-                onChange={(v) => setInviteRole(v as WorkspaceMember['role'])}
-                className="min-w-[175px]"
-                options={[
-                  { value: 'Admin', label: 'Admin' },
-                  { value: 'Editor', label: 'Editor' },
-                  { value: 'Viewer', label: 'Viewer' },
-                ]}
-              />
-              <VelumButton type="submit" variant="primary" size="md">
-                <IconUserPlus size={14} />
-                Add Member
-              </VelumButton>
-              {inviteNotice && <div className="w-full text-xs text-[var(--velum-pine)]">{inviteNotice}</div>}
-            </form>
-
-            <div className="rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border)] overflow-x-auto velum-thin-scroll">
-              <table className="w-full min-w-[540px] text-left text-xs">
-                <thead className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-[var(--velum-ink-muted)]">
-                  <tr>
-                    <th className="py-3 px-4 font-semibold">Member</th>
-                    <th className="py-3 px-4 font-semibold">Role</th>
-                    <th className="py-3 px-4 font-semibold text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--velum-border)]">
-                  {members.map((m) => (
-                    <tr key={m.id} className="hover:bg-[var(--velum-surface-muted)]/50">
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            style={{ backgroundColor: m.avatarColor }}
-                            className="w-7 h-7 rounded-full text-white font-bold flex items-center justify-center shrink-0"
-                          >
-                            {m.name.slice(0, 1).toUpperCase()}
-                          </span>
-                          <div>
-                            <div className="font-semibold">{m.name}</div>
-                            <div className="text-[11px] text-[var(--velum-ink-muted)]">{m.email}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        {m.role === 'Owner' ? (
-                          <span className="font-semibold text-[var(--velum-accent)]">Owner</span>
-                        ) : (
-                          <VelumSelect
-                            compact
-                            ariaLabel={`Role for ${m.name}`}
-                            value={m.role}
-                            onChange={(v) => onUpdateMemberRole(m.id, v as WorkspaceMember['role'])}
-                            className="w-40"
-                            options={[
-                              { value: 'Admin', label: 'Admin' },
-                              { value: 'Editor', label: 'Editor' },
-                              { value: 'Viewer', label: 'Viewer' },
-                            ]}
-                          />
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono-tabular text-[var(--velum-ink-secondary)]">
-                        {m.status}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+        ) : selectedNav === 'teams' ? (
+          <WorkspaceTeamPlanView
+            workspacePlan={workspacePlan}
+            onChangeWorkspacePlan={(nextPlan) => onChangeWorkspacePlan?.(nextPlan)}
+            members={members}
+            policies={policies}
+            user={user}
+            totalBoardsCount={activeHomeCount}
+            sharedBoardsCount={sharedLinksCount}
+            onSignInGoogle={onSignInGoogle}
+            onInviteMember={onInviteMember}
+            onUpdateMemberRole={onUpdateMemberRole}
+            onRemoveMember={onRemoveMember}
+            onUpdatePolicies={onUpdatePolicies}
+          />
         ) : (
-          /* SCENES BENTO DASHBOARD VIEW */
-          <div className="space-y-6 max-w-[1160px] mx-auto">
-            {/* Clean Greeting & Single Primary CTA */}
-            <div className="flex flex-wrap items-end justify-between gap-4">
+          /* WORKSPACE BOARDS VIEW */
+          <div className="space-y-5 max-w-[1180px] mx-auto">
+            {/* Clean Header & Primary Actions */}
+            <div className="flex flex-wrap items-end justify-between gap-4 pb-3 border-b border-[var(--velum-border)]">
               <div>
                 {selectedNav === 'all' ? (
                   <>
-                    <div className="inline-flex items-center px-3.5 py-1 rounded-[14px] bg-[#DCEEFF] dark:bg-blue-500/20">
-                      <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-[-0.025em] text-[#1D4ED8] dark:text-blue-300 leading-tight">
-                        Welcome back{user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}!
-                      </h1>
-                    </div>
-                    <p className="text-[15px] text-[var(--velum-ink-secondary)] font-medium mt-2">
-                      Pick up a recent board or start fresh in Sketch, Workshop, or Architect.
+                    <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-[-0.025em] text-[var(--velum-ink)] leading-tight">
+                      {user?.displayName
+                        ? `${user.displayName.split(' ')[0]}'s Workspace`
+                        : 'Velum Workspace'}
+                    </h1>
+                    <p className="text-xs sm:text-[13px] text-[var(--velum-ink-secondary)] mt-1">
+                      {activeHomeCount} active boards · {sharedLinksCount} shared links ·{' '}
+                      {libraries.length} installed kits
                     </p>
                   </>
                 ) : (
@@ -1119,202 +1347,214 @@ export function WorkspaceDashboard({
                     <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-[var(--velum-ink)]">
                       {currentFolderName}
                     </h1>
-                    <p className="text-xs text-[var(--velum-ink-muted)] mt-1">
-                      {filteredScenes.length} {filteredScenes.length === 1 ? 'board' : 'boards'}
+                    <p className="text-xs text-[var(--velum-ink-secondary)] mt-1">
+                      {selectedNav === 'shared'
+                        ? 'Manage read-only links, live edit rooms, embeds, and 24-hour guest Open Sessions.'
+                        : selectedNav === 'archived'
+                        ? 'Archived boards stay out of your main view without losing history.'
+                        : `${filteredScenes.length} ${filteredScenes.length === 1 ? 'board' : 'boards'}`}
                     </p>
                   </>
                 )}
               </div>
 
-              <button
-                type="button"
-                data-testid="instant-new-scene-btn"
-                onClick={() => triggerNewCanvasModal('all')}
-                className="h-10 px-4 rounded-[12px] bg-[#0F172A] hover:bg-[#1E293B] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-semibold inline-flex items-center gap-2 shadow-[0_6px_18px_rgba(15,23,42,0.16)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <IconPlus size={15} />
-                <span>New Board</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {selectedNav === 'trash' && trashedCount > 0 && onEmptyTrash && (
+                  <VelumButton variant="danger" size="sm" onClick={onEmptyTrash}>
+                    <IconTrash size={14} />
+                    Empty Trash ({trashedCount})
+                  </VelumButton>
+                )}
+                {selectedNav !== 'trash' && onImportBoardScene && (
+                  <label className="h-9 px-3.5 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-xs font-semibold text-[var(--velum-ink)] inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                    <IconUpload size={14} />
+                    <span>Import .excalidraw</span>
+                    <input
+                      type="file"
+                      accept=".excalidraw,.json"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleImportBoardFile(file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                )}
+                <button
+                  type="button"
+                  data-testid="instant-new-scene-btn"
+                  onClick={() => triggerNewCanvasModal('all')}
+                  className="h-9 px-4 rounded-[10px] bg-[#0F172A] hover:bg-[#1E293B] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <IconPlus size={14} />
+                  <span>New Board</span>
+                </button>
+              </div>
             </div>
 
-            {/* Stratify-Inspired Top Bento Row: Butter-Yellow Recently Opened + 3 Vibrant App Launch Tiles */}
-            {selectedNav === 'all' && !searchQuery.trim() && (
-              <section
-                aria-label="Quick Start"
-                data-testid="overview-subapp-launcher"
-                className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch"
-              >
-                {/* Warm Butter-Yellow Recently Opened Card */}
-                <div
-                  data-testid="dashboard-recent-card"
-                  className="lg:col-span-5 rounded-[22px] bg-[#FEF8DC] dark:bg-[#272213] border border-[#F2E09D] dark:border-[#493D1E] p-5 shadow-[0_8px_26px_rgba(245,158,11,0.08)] flex flex-col justify-between gap-3 transition-transform duration-200 lg:-rotate-[0.6deg] hover:rotate-0"
+            {workspaceNotice && (
+              <div className="px-4 py-2.5 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-xs text-[var(--velum-pine)] flex items-center justify-between gap-2">
+                <span>{workspaceNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceNotice(null)}
+                  className="text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-bold text-[#78530A] dark:text-[#FDE68A] tracking-[-0.01em]">
-                      Previously viewed boards
-                    </span>
-                    <span className="text-[11px] font-mono-tabular text-[#9A6F15] dark:text-[#FCD34D]/80">
-                      {scenes.filter((s) => !s.isTrashed).length} total
-                    </span>
-                  </div>
+                  Dismiss
+                </button>
+              </div>
+            )}
 
-                  <div className="space-y-2">
+            {/* Clean Balanced 3-Studio Quick-Launch Strip + Compact Recents */}
+            {selectedNav === 'all' && !searchQuery.trim() && !selectedTagFilter && (
+              <section
+                aria-label="Studio Quick Launch"
+                data-testid="overview-subapp-launcher"
+                className="space-y-3"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                  {SUB_APP_ORDER.map((appId) => {
+                    const def = SUB_APP_DEFINITIONS[appId];
+                    const boardCount = scenes.filter(
+                      (s) => !s.isTrashed && !s.isArchived && resolveSceneSubApp(s) === appId
+                    ).length;
+                    const AppIcon =
+                      appId === 'sketch'
+                        ? IconPen
+                        : appId === 'workshop'
+                        ? IconUsers
+                        : IconFlowGraph;
+                    const brandBg =
+                      appId === 'sketch'
+                        ? 'bg-[#EEF2FF] text-[#4F46E5] dark:bg-indigo-500/20 dark:text-indigo-300'
+                        : appId === 'workshop'
+                        ? 'bg-[#FFF1EB] text-[#FF5A1F] dark:bg-orange-500/20 dark:text-orange-300'
+                        : 'bg-[#EAF2FF] text-[#2563EB] dark:bg-blue-500/20 dark:text-blue-300';
+                    const brandBtn =
+                      appId === 'sketch'
+                        ? 'bg-[#4F46E5] hover:bg-[#4338CA]'
+                        : appId === 'workshop'
+                        ? 'bg-[#FF5A1F] hover:bg-[#E5480F]'
+                        : 'bg-[#2563EB] hover:bg-[#1D4ED8]';
+
+                    return (
+                      <div
+                        key={appId}
+                        data-testid={`overview-app-card-${appId}`}
+                        className="rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] p-4 flex flex-col justify-between gap-3.5"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className={`w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 ${brandBg}`}
+                            >
+                              <AppIcon size={17} />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="font-display text-[15px] font-bold text-[var(--velum-ink)] leading-tight truncate">
+                                {def.name}
+                              </div>
+                              <div className="text-[11.5px] text-[var(--velum-ink-secondary)] mt-0.5 truncate">
+                                {def.shortTagline}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] shrink-0">
+                            {boardCount} {boardCount === 1 ? 'board' : 'boards'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            data-testid={`overview-launch-${appId}`}
+                            onClick={() => {
+                              if (onLaunchSubApp) {
+                                onLaunchSubApp(appId);
+                              } else {
+                                const first = scenes.find(
+                                  (s) => !s.isTrashed && !s.isArchived && resolveSceneSubApp(s) === appId
+                                );
+                                if (first) onOpenScene(first.id);
+                              }
+                            }}
+                            className={`flex-1 h-8 px-3 rounded-[8px] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${brandBtn}`}
+                          >
+                            <span>Open {def.name.replace('Velum ', '')}</span>
+                            <IconArrowRight size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`overview-new-${appId}`}
+                            aria-label={`New ${def.name} board`}
+                            title={`Create new ${def.name} board`}
+                            onClick={() => {
+                              if (onCreateSubAppScene) {
+                                onCreateSubAppScene(appId);
+                              } else {
+                                onCreateScene(
+                                  def.defaultTitle,
+                                  folders[0]?.id || 'folder_arch',
+                                  appId === 'architect'
+                                    ? 'architecture'
+                                    : appId === 'workshop'
+                                    ? 'sprint'
+                                    : 'blank'
+                                );
+                              }
+                            }}
+                            className="w-8 h-8 rounded-[8px] bg-[var(--velum-bg)] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink)] text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                          >
+                            <IconPlus size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Compact Jump-Back-In Recents Strip */}
+                {activeHomeCount > 0 && (
+                  <div
+                    data-testid="dashboard-recent-card"
+                    className="rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] px-3.5 py-2.5 flex flex-wrap items-center gap-2"
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mr-1">
+                      <IconHistory size={13} />
+                      Recent
+                    </span>
                     {scenes
-                      .filter((s) => !s.isTrashed)
-                      .slice(0, 3)
+                      .filter((s) => !s.isTrashed && !s.isArchived)
+                      .slice(0, 4)
                       .map((recent) => {
                         const rApp = resolveSceneSubApp(recent);
-                        const rColor =
+                        const rDot =
                           rApp === 'sketch'
                             ? '#4F46E5'
                             : rApp === 'workshop'
                             ? '#FF5A1F'
                             : '#2563EB';
-                        const RIcon =
-                          rApp === 'sketch'
-                            ? IconPen
-                            : rApp === 'workshop'
-                            ? IconUsers
-                            : IconFlowGraph;
                         return (
                           <button
                             key={recent.id}
                             type="button"
                             onClick={() => onOpenScene(recent.id)}
-                            className="w-full px-3 py-2 rounded-[12px] bg-white/75 dark:bg-black/25 hover:bg-white dark:hover:bg-black/40 border border-[#EFE0A8]/80 dark:border-amber-500/20 flex items-center justify-between gap-3 text-left transition-all cursor-pointer group"
+                            className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[7px] bg-[var(--velum-bg)] hover:bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-xs font-medium text-[var(--velum-ink)] transition-colors cursor-pointer max-w-[230px]"
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <span
-                                style={{ backgroundColor: rColor }}
-                                className="w-6 h-6 rounded-[7px] text-white flex items-center justify-center shrink-0 shadow-xs"
-                              >
-                                <RIcon size={12} />
-                              </span>
-                              <span className="text-[13px] font-semibold text-[#2E2208] dark:text-[#FEF3C7] truncate group-hover:text-[#0F172A] dark:group-hover:text-white">
-                                {recent.title}
-                              </span>
-                            </div>
-                            <span className="text-[11px] font-mono-tabular text-[#8A671A] dark:text-amber-200/70 shrink-0">
+                            <span
+                              style={{ backgroundColor: rDot }}
+                              className="w-2 h-2 rounded-full shrink-0"
+                            />
+                            <span className="truncate">{recent.title}</span>
+                            <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
                               {formatCompactTime(recent.updatedAt)}
                             </span>
                           </button>
                         );
                       })}
                   </div>
-                </div>
-
-                {/* Crisp White 3-App Launch Bento Card */}
-                <div className="lg:col-span-7 rounded-[22px] bg-[var(--velum-surface)] border border-[var(--velum-border)] p-5 shadow-[0_6px_24px_rgba(15,23,42,0.045)] flex flex-col justify-between gap-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-display text-[14px] font-bold text-[var(--velum-ink)]">
-                      Start in a Velum app
-                    </h2>
-                    <span className="text-[11.5px] text-[var(--velum-ink-muted)]">
-                      3 focused studios · Auto-saved
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {SUB_APP_ORDER.map((appId) => {
-                      const def = SUB_APP_DEFINITIONS[appId];
-                      const boardCount = scenes.filter(
-                        (s) => !s.isTrashed && resolveSceneSubApp(s) === appId
-                      ).length;
-                      const AppIcon =
-                        appId === 'sketch'
-                          ? IconPen
-                          : appId === 'workshop'
-                          ? IconUsers
-                          : IconFlowGraph;
-                      const brandBg =
-                        appId === 'sketch'
-                          ? 'bg-[#EEF2FF] text-[#4F46E5] dark:bg-indigo-500/20 dark:text-indigo-300'
-                          : appId === 'workshop'
-                          ? 'bg-[#FFF1EB] text-[#FF5A1F] dark:bg-orange-500/20 dark:text-orange-300'
-                          : 'bg-[#EAF2FF] text-[#2563EB] dark:bg-blue-500/20 dark:text-blue-300';
-                      const brandBtn =
-                        appId === 'sketch'
-                          ? 'bg-[#4F46E5] hover:bg-[#4338CA]'
-                          : appId === 'workshop'
-                          ? 'bg-[#FF5A1F] hover:bg-[#E5480F]'
-                          : 'bg-[#2563EB] hover:bg-[#1D4ED8]';
-
-                      return (
-                        <div
-                          key={appId}
-                          data-testid={`overview-app-card-${appId}`}
-                          className="rounded-[16px] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] p-3.5 flex flex-col justify-between gap-3 transition-colors"
-                        >
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <div
-                                className={`w-9 h-9 rounded-[11px] flex items-center justify-center shrink-0 ${brandBg}`}
-                              >
-                                <AppIcon size={17} />
-                              </div>
-                              <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
-                                {boardCount}
-                              </span>
-                            </div>
-                            <div>
-                              <div className="font-display text-[14px] font-bold text-[var(--velum-ink)] leading-tight">
-                                {def.name}
-                              </div>
-                              <div className="text-[11px] text-[var(--velum-ink-secondary)] mt-0.5 line-clamp-1">
-                                {def.shortTagline}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              data-testid={`overview-launch-${appId}`}
-                              onClick={() => {
-                                if (onLaunchSubApp) {
-                                  onLaunchSubApp(appId);
-                                } else {
-                                  const first = scenes.find(
-                                    (s) => !s.isTrashed && resolveSceneSubApp(s) === appId
-                                  );
-                                  if (first) onOpenScene(first.id);
-                                }
-                              }}
-                              className={`flex-1 h-7.5 px-2.5 rounded-[9px] text-white text-[11.5px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${brandBtn}`}
-                            >
-                              <span>Open</span>
-                              <IconArrowRight size={11} />
-                            </button>
-                            <button
-                              type="button"
-                              data-testid={`overview-new-${appId}`}
-                              aria-label={`New ${def.name} board`}
-                              title={`Create new ${def.name} board`}
-                              onClick={() => {
-                                if (onCreateSubAppScene) {
-                                  onCreateSubAppScene(appId);
-                                } else {
-                                  onCreateScene(
-                                    def.defaultTitle,
-                                    folders[0]?.id || 'folder_arch',
-                                    appId === 'architect'
-                                      ? 'architecture'
-                                      : appId === 'workshop'
-                                      ? 'sprint'
-                                      : 'blank'
-                                  );
-                                }
-                              }}
-                              className="w-7.5 h-7.5 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink)] text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                            >
-                              <IconPlus size={13} />
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                )}
               </section>
             )}
 
@@ -1493,10 +1733,48 @@ export function WorkspaceDashboard({
               </div>
             </div>
 
+            {/* Interactive Tag Filter Strip */}
+            {workspaceTags.length > 0 && selectedNav !== 'trash' && selectedNav !== 'archived' && (
+              <div
+                aria-label="Filter boards by tag"
+                className="flex flex-wrap items-center gap-1.5 text-xs"
+              >
+                <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] mr-1">
+                  Tags:
+                </span>
+                {selectedTagFilter && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTagFilter(null)}
+                    className="h-6.5 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink)] hover:bg-[var(--velum-border)] cursor-pointer"
+                  >
+                    Clear ×
+                  </button>
+                )}
+                {workspaceTags.slice(0, 10).map(({ tag, count }) => {
+                  const active = selectedTagFilter?.toLowerCase() === tag.toLowerCase();
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setSelectedTagFilter(active ? null : tag)}
+                      className={`h-6.5 px-2.5 rounded-[6px] border text-[11px] font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                          : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:border-[var(--velum-border-strong)]'
+                      }`}
+                    >
+                      #{tag} <span className="font-mono-tabular opacity-65">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {selectedSceneIds.size > 0 && (
               <div
                 data-testid="workspace-bulk-bar"
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-[14px] bg-[var(--velum-accent-soft)] border border-[var(--velum-accent)]/30 text-xs"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-[12px] bg-[var(--velum-accent-soft)] border border-[var(--velum-accent)]/30 text-xs"
               >
                 <div className="font-semibold text-[var(--velum-accent)] font-mono-tabular">
                   {selectedSceneIds.size} selected
@@ -1553,6 +1831,20 @@ export function WorkspaceDashboard({
                   >
                     <IconCopy size={13} /> Duplicate
                   </VelumButton>
+                  {selectedNav !== 'trash' && onArchiveScene && (
+                    <VelumButton
+                      variant="secondary"
+                      size="xs"
+                      onClick={() => {
+                        selectedSceneIds.forEach((id) =>
+                          onArchiveScene(id, selectedNav === 'archived')
+                        );
+                        setSelectedSceneIds(new Set());
+                      }}
+                    >
+                      <IconBookmark size={13} /> {selectedNav === 'archived' ? 'Unarchive' : 'Archive'}
+                    </VelumButton>
+                  )}
                   {selectedNav === 'trash' ? (
                     <VelumButton
                       variant="secondary"
@@ -1588,17 +1880,17 @@ export function WorkspaceDashboard({
             )}
 
             {cloudLoading ? (
-              <div className="rounded-[20px] border border-[var(--velum-border)] bg-[var(--velum-surface)] py-20 flex flex-col items-center justify-center gap-3">
+              <div className="rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface)] py-20 flex flex-col items-center justify-center gap-3">
                 <VelumLoader size={88} />
                 <p className="text-xs font-medium text-[var(--velum-ink-muted)]">
                   Syncing your Velum workspace...
                 </p>
               </div>
             ) : filteredScenes.length === 0 ? (
-              <div className="rounded-[22px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-12 text-center flex flex-col items-center space-y-3">
+              <div className="rounded-[16px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-12 text-center flex flex-col items-center space-y-3">
                 {selectedNav === 'trash' ? (
                   <EmptyTrashIllustration />
-                ) : searchQuery.trim() ? (
+                ) : searchQuery.trim() || selectedTagFilter ? (
                   <EmptySearchIllustration />
                 ) : (
                   <EmptyWorkspaceIllustration />
@@ -1606,18 +1898,26 @@ export function WorkspaceDashboard({
                 <p className="font-display text-base font-bold">
                   {selectedNav === 'trash'
                     ? 'Trash is clear'
-                    : searchQuery.trim()
-                    ? 'No boards match your search'
+                    : selectedNav === 'shared'
+                    ? 'No shared or open-session links yet'
+                    : selectedNav === 'archived'
+                    ? 'No archived boards'
+                    : searchQuery.trim() || selectedTagFilter
+                    ? 'No boards match your filters'
                     : 'Create your first board'}
                 </p>
                 <p className="text-xs text-[var(--velum-ink-muted)] max-w-sm">
                   {selectedNav === 'trash'
                     ? 'Trashed boards stay here until you restore or remove them permanently.'
-                    : searchQuery.trim()
-                    ? 'Try a different keyword or clear the search filter.'
+                    : selectedNav === 'shared'
+                    ? 'Click the Share button on any board to create a Read-Only link, Live Edit room, iframe embed, or 24h Open Session.'
+                    : selectedNav === 'archived'
+                    ? 'Archive completed boards to keep Home uncluttered while preserving full history.'
+                    : searchQuery.trim() || selectedTagFilter
+                    ? 'Try a different keyword or clear the active filters.'
                     : 'Start from a clean blank canvas or pick a template from Sketch, Workshop, or Architect.'}
                 </p>
-                {selectedNav !== 'trash' && (
+                {selectedNav !== 'trash' && selectedNav !== 'archived' && selectedNav !== 'shared' && (
                   <div className="pt-1 flex items-center gap-2">
                     <VelumButton variant="primary" size="md" onClick={() => triggerNewCanvasModal('all')}>
                       <IconPlus size={15} />
@@ -1627,6 +1927,11 @@ export function WorkspaceDashboard({
                       Blank Canvas
                     </VelumButton>
                   </div>
+                )}
+                {selectedNav === 'shared' && (
+                  <VelumButton variant="secondary" size="sm" onClick={() => setSelectedNav('all')}>
+                    Browse All Boards
+                  </VelumButton>
                 )}
               </div>
             ) : viewLayout === 'grid' ? (
@@ -1748,8 +2053,118 @@ export function WorkspaceDashboard({
                               Matched: &ldquo;{searchHit.matchSnippet}&rdquo;
                             </div>
                           ) : (
-                            <div className="text-[11.5px] text-[var(--velum-ink-muted)] mt-0.5 font-mono-tabular">
-                              {activeCount} {activeCount === 1 ? 'object' : 'objects'}
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--velum-ink-muted)] mt-1">
+                              <span className="font-mono-tabular">
+                                {activeCount} {activeCount === 1 ? 'object' : 'objects'}
+                              </span>
+                              {scene.shareMode && scene.shareMode !== 'private' && (
+                                <>
+                                  <span>·</span>
+                                  <span className="font-semibold text-[var(--velum-pine)]">
+                                    {scene.shareMode === 'open-session'
+                                      ? `Open Session (${getOpenSessionRemainingLabel(scene.openSessionExpiresAt) || '24h'})`
+                                      : scene.shareMode === 'edit'
+                                      ? 'Live Link'
+                                      : 'Read-Only'}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Board Tags & Quick Tag Editor */}
+                          {selectedNav !== 'trash' && (
+                            <div className="mt-2 flex flex-wrap items-center gap-1">
+                              {(scene.tags || []).slice(0, 3).map((tag) => (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedTagFilter(tag);
+                                  }}
+                                  className="px-1.5 py-0.5 rounded-[5px] bg-[var(--velum-surface-muted)] text-[10px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] cursor-pointer"
+                                >
+                                  #{tag}
+                                </button>
+                              ))}
+                              {onUpdateSceneTags &&
+                                (tagEditorSceneId === scene.id ? (
+                                  <form
+                                    onSubmit={(e) => {
+                                      e.preventDefault();
+                                      const next = tagInputDraft.trim();
+                                      if (next) {
+                                        onUpdateSceneTags(scene.id, [...(scene.tags || []), next]);
+                                      }
+                                      setTagInputDraft('');
+                                      setTagEditorSceneId(null);
+                                    }}
+                                    className="inline-flex items-center gap-1"
+                                  >
+                                    <input
+                                      autoFocus
+                                      type="text"
+                                      value={tagInputDraft}
+                                      onChange={(e) => setTagInputDraft(e.target.value)}
+                                      onBlur={() => setTagEditorSceneId(null)}
+                                      placeholder="tag..."
+                                      aria-label={`Add tag to ${scene.title}`}
+                                      className="w-20 h-5 px-1.5 rounded-[4px] border border-[var(--velum-accent)] bg-[var(--velum-bg)] text-[10px] outline-none"
+                                    />
+                                  </form>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setTagEditorSceneId(scene.id);
+                                      setTagInputDraft('');
+                                    }}
+                                    aria-label={`Add tag to ${scene.title}`}
+                                    className="px-1.5 py-0.5 rounded-[5px] text-[10px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                                  >
+                                    + tag
+                                  </button>
+                                ))}
+                            </div>
+                          )}
+
+                          {/* Shared Links Quick Actions Strip */}
+                          {selectedNav === 'shared' && onUpdateSceneShare && (
+                            <div className="mt-2.5 pt-2 border-t border-[var(--velum-border)] flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyBoardLink(scene, 'url')}
+                                className="h-6.5 px-2 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                {copiedShareSceneId === `${scene.id}:url` ? (
+                                  <IconCheck size={11} />
+                                ) : (
+                                  <IconCopy size={11} />
+                                )}
+                                {copiedShareSceneId === `${scene.id}:url` ? 'Copied' : 'Copy Link'}
+                              </button>
+                              {scene.allowEmbed !== false && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleCopyBoardLink(scene, 'embed')}
+                                  className="h-6.5 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11px] font-medium cursor-pointer"
+                                >
+                                  {copiedShareSceneId === `${scene.id}:embed`
+                                    ? 'Embed Copied'
+                                    : 'Copy Embed'}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateSceneShare(scene.id, revokeBoardShareConfig())
+                                }
+                                className="h-6.5 px-2 rounded-[6px] text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 text-[11px] font-semibold ml-auto cursor-pointer"
+                              >
+                                Revoke
+                              </button>
                             </div>
                           )}
                         </div>
@@ -1773,26 +2188,69 @@ export function WorkspaceDashboard({
                                 Delete
                               </VelumButton>
                             </div>
+                          ) : selectedNav === 'archived' && onArchiveScene ? (
+                            <div className="flex items-center gap-2 w-full">
+                              <VelumButton
+                                variant="secondary"
+                                size="xs"
+                                onClick={() => onArchiveScene(scene.id, true)}
+                                className="flex-1"
+                              >
+                                <IconRotateCcw size={13} /> Unarchive
+                              </VelumButton>
+                              <VelumButton
+                                variant="danger"
+                                size="xs"
+                                onClick={() => onTrashScene(scene.id, false)}
+                              >
+                                Trash
+                              </VelumButton>
+                            </div>
                           ) : (
                             <>
                               <button
                                 type="button"
                                 data-testid={`scene-open-btn-${scene.id}`}
                                 onClick={() => onOpenScene(scene.id, focusElId)}
-                                className="inline-flex items-center gap-1.5 h-7.5 px-3 rounded-[9px] bg-[var(--velum-surface-muted)] hover:bg-[#0F172A] hover:text-white dark:hover:bg-white dark:hover:text-[#0F172A] text-[12px] font-semibold text-[var(--velum-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                className="inline-flex items-center gap-1.5 h-7.5 px-3 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[#0F172A] hover:text-white dark:hover:bg-white dark:hover:text-[#0F172A] text-[12px] font-semibold text-[var(--velum-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                               >
                                 <span>Open</span>
                                 <IconArrowRight size={12} />
                               </button>
-                              <div className="flex items-center gap-1">
+                              <div className="flex items-center gap-0.5">
+                                {onUpdateSceneShare && (
+                                  <button
+                                    type="button"
+                                    title="Share, Embed or 24h Open Session"
+                                    aria-label={`Share ${scene.title}`}
+                                    data-testid={`scene-share-btn-${scene.id}`}
+                                    onClick={() => setShareModalSceneId(scene.id)}
+                                    className={`w-7 h-7 rounded-[7px] flex items-center justify-center transition-colors cursor-pointer ${
+                                      scene.shareMode && scene.shareMode !== 'private'
+                                        ? 'text-[var(--velum-pine)] bg-[var(--velum-pine)]/10'
+                                        : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                                    }`}
+                                  >
+                                    <IconShare size={13} />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  title="Export .excalidraw JSON"
+                                  aria-label={`Export ${scene.title}`}
+                                  onClick={() => handleExportSceneJSON(scene)}
+                                  className="w-7 h-7 rounded-[7px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
+                                >
+                                  <IconDownload size={13} />
+                                </button>
                                 <button
                                   type="button"
                                   title="Duplicate board"
                                   aria-label={`Duplicate ${scene.title}`}
                                   onClick={() => onDuplicateScene(scene.id)}
-                                  className="w-7.5 h-7.5 rounded-[8px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
+                                  className="w-7 h-7 rounded-[7px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
                                 >
-                                  <IconCopy size={14} />
+                                  <IconCopy size={13} />
                                 </button>
                                 <div className="relative" data-move-folder-menu="true">
                                   <button
@@ -1804,13 +2262,13 @@ export function WorkspaceDashboard({
                                     onClick={() =>
                                       setMoveMenuSceneId((cur) => (cur === scene.id ? null : scene.id))
                                     }
-                                    className={`w-7.5 h-7.5 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer ${
+                                    className={`w-7 h-7 rounded-[7px] flex items-center justify-center transition-colors cursor-pointer ${
                                       moveMenuSceneId === scene.id
                                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
                                     }`}
                                   >
-                                    <IconFolderMove size={14} />
+                                    <IconFolderMove size={13} />
                                   </button>
                                   {moveMenuSceneId === scene.id && (
                                     <div
@@ -1846,14 +2304,26 @@ export function WorkspaceDashboard({
                                     </div>
                                   )}
                                 </div>
+                                {onArchiveScene && (
+                                  <button
+                                    type="button"
+                                    title="Archive board"
+                                    aria-label={`Archive ${scene.title}`}
+                                    data-testid={`scene-archive-btn-${scene.id}`}
+                                    onClick={() => onArchiveScene(scene.id, false)}
+                                    className="w-7 h-7 rounded-[7px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
+                                  >
+                                    <IconBookmark size={13} />
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   title="Move to trash"
                                   aria-label={`Move ${scene.title} to trash`}
                                   onClick={() => onTrashScene(scene.id, false)}
-                                  className="w-7.5 h-7.5 rounded-[8px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 flex items-center justify-center transition-colors cursor-pointer"
+                                  className="w-7 h-7 rounded-[7px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 flex items-center justify-center transition-colors cursor-pointer"
                                 >
-                                  <IconTrash size={14} />
+                                  <IconTrash size={13} />
                                 </button>
                               </div>
                             </>
@@ -2054,6 +2524,15 @@ export function WorkspaceDashboard({
             </div>
           </div>
         </div>
+      )}
+
+      {onUpdateSceneShare && (
+        <WorkspaceShareModal
+          scene={shareModalScene}
+          allowOpenSessions={policies.allowOpenSessions !== false}
+          onClose={() => setShareModalSceneId(null)}
+          onUpdateShare={onUpdateSceneShare}
+        />
       )}
     </div>
   );

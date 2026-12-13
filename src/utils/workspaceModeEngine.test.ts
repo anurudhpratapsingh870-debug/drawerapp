@@ -113,8 +113,9 @@ test('Workshop Smart Sticky, Checklist Card, Reactions, Dot-Voting, Clustering &
   assert.equal(cycleChecklistPriority(toggled).priority, 'P2');
 
   const matrix = createPrioritizationMatrix2x2({ x: 500, y: 400 }, 'light');
-  assert.equal(matrix.length, 4);
-  assert.ok(matrix.every((cell) => cell.locked && cell.shapeVariant === 'matrix-2x2'));
+  assert.equal(matrix.length, 8);
+  assert.ok(matrix.filter((c) => c.shapeVariant === 'matrix-2x2').length === 4);
+  assert.ok(matrix.filter((c) => c.shapeVariant === 'matrix-2x2').every((cell) => cell.locked === false));
 });
 
 test('Pro Studio Prisma Schema parser generates ERD tables + 1:N FK arrows', () => {

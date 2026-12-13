@@ -10,11 +10,13 @@ export function getServiceIconAccent(iconKey: ArchitectureIconKey): {
   switch (iconKey) {
     case 'web':
     case 'webapp':
+    case 'browser':
     case 'mobile':
     case 'gateway':
     case 'balancer':
     case 'loadbalancer':
     case 'cdn':
+    case 'cloud':
       return {
         bg: '#2563EB',
         fg: '#FFFFFF',
@@ -24,6 +26,8 @@ export function getServiceIconAccent(iconKey: ArchitectureIconKey): {
       };
     case 'service':
     case 'lambda':
+    case 'k8s':
+    case 'docker':
       return {
         bg: '#4F46E5',
         fg: '#FFFFFF',
@@ -40,6 +44,7 @@ export function getServiceIconAccent(iconKey: ArchitectureIconKey): {
         darkFg: '#A78BFA',
       };
     case 'queue':
+    case 'kafka':
       return {
         bg: '#D97706',
         fg: '#FFFFFF',
@@ -47,10 +52,20 @@ export function getServiceIconAccent(iconKey: ArchitectureIconKey): {
         darkSoftBg: 'rgba(245,158,11,0.18)',
         darkFg: '#FBBF24',
       };
+    case 'analytics':
+    case 'monitor':
+      return {
+        bg: '#0D9488',
+        fg: '#FFFFFF',
+        softBg: '#F0FDFA',
+        darkSoftBg: 'rgba(20,184,166,0.18)',
+        darkFg: '#2DD4BF',
+      };
     case 'postgres':
     case 'database':
     case 'storage':
     case 'auth':
+    case 'lock':
       return {
         bg: '#059669',
         fg: '#FFFFFF',
@@ -69,20 +84,21 @@ export function getServiceIconAccent(iconKey: ArchitectureIconKey): {
       };
     case 'external':
     case 'user':
+    case 'person':
     default:
       return {
-        bg: '#2563EB',
+        bg: '#475569',
         fg: '#FFFFFF',
-        softBg: '#EFF6FF',
-        darkSoftBg: 'rgba(59,130,246,0.18)',
-        darkFg: '#60A5FA',
+        softBg: '#F1F5F9',
+        darkSoftBg: 'rgba(148,163,184,0.18)',
+        darkFg: '#CBD5E1',
       };
   }
 }
 
 /**
- * Draws a razor-sharp 28×28 rounded-lg vector service icon badge
- * using refined tinted pairs for pure-white / dark-slate architecture cards.
+ * Draws a razor-sharp 28×28 / 32×32 rounded-lg vector service icon badge
+ * with crisp technical glyphs for Cloud, K8s, Kafka, Databases, Monitoring, and Auth.
  */
 export function drawArchitectureIconBadge(
   ctx: CanvasRenderingContext2D,
@@ -98,8 +114,11 @@ export function drawArchitectureIconBadge(
   const isTintedLight = badgeBg === 'tinted-light';
   const isTintedDark = badgeBg === 'tinted-dark';
   const useVibrantFill = badgeBg === 'vibrant';
+  const isBoldCard = badgeBg === 'on-bold';
 
-  const fillCol = isTintedDark
+  const fillCol = isBoldCard
+    ? 'rgba(255,255,255,0.18)'
+    : isTintedDark
     ? semantic.darkSoftBg
     : isTintedLight
     ? semantic.softBg
@@ -108,7 +127,9 @@ export function drawArchitectureIconBadge(
     : !badgeBg
     ? semantic.softBg
     : badgeBg;
-  const glyphCol = isTintedDark
+  const glyphCol = isBoldCard
+    ? '#FFFFFF'
+    : isTintedDark
     ? semantic.darkFg
     : isTintedLight || !badgeBg
     ? semantic.bg
@@ -118,7 +139,9 @@ export function drawArchitectureIconBadge(
 
   ctx.save();
   ctx.fillStyle = fillCol;
-  ctx.strokeStyle = isTintedDark
+  ctx.strokeStyle = isBoldCard
+    ? 'rgba(255,255,255,0.3)'
+    : isTintedDark
     ? 'rgba(255,255,255,0.12)'
     : isTintedLight || !badgeBg
     ? 'rgba(15,23,42,0.10)'
@@ -141,16 +164,22 @@ export function drawArchitectureIconBadge(
   const r = size * 0.28;
   ctx.strokeStyle = glyphCol;
   ctx.fillStyle = glyphCol;
-  ctx.lineWidth = 1.75;
+  ctx.lineWidth = 1.7;
 
   switch (iconKey) {
     case 'web':
-    case 'webapp': {
+    case 'webapp':
+    case 'browser': {
       ctx.strokeRect(cx - r, cy - r * 0.8, r * 2, r * 1.6);
       ctx.beginPath();
-      ctx.moveTo(cx - r, cy - r * 0.3);
-      ctx.lineTo(cx + r, cy - r * 0.3);
+      ctx.moveTo(cx - r, cy - r * 0.28);
+      ctx.lineTo(cx + r, cy - r * 0.28);
       ctx.stroke();
+      // Mini window dots
+      ctx.beginPath();
+      ctx.arc(cx - r * 0.65, cy - r * 0.54, 1.1, 0, Math.PI * 2);
+      ctx.arc(cx - r * 0.35, cy - r * 0.54, 1.1, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
     case 'mobile': {
@@ -171,6 +200,30 @@ export function drawArchitectureIconBadge(
       ctx.moveTo(cx - r * 0.35, cy - r * 0.7);
       ctx.lineTo(cx - r * 0.35, cy + r * 0.7);
       ctx.stroke();
+      break;
+    }
+    case 'k8s': {
+      // Kubernetes 7-spoke wheel
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.62, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2 - Math.PI / 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * r * 0.22, cy + Math.sin(a) * r * 0.22);
+        ctx.lineTo(cx + Math.cos(a) * r * 0.98, cy + Math.sin(a) * r * 0.98);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'docker': {
+      // Stacked container boxes
+      const cw = r * 0.52;
+      const ch = r * 0.44;
+      ctx.strokeRect(cx - cw * 1.15, cy - ch * 0.9, cw, ch);
+      ctx.strokeRect(cx + cw * 0.15, cy - ch * 0.9, cw, ch);
+      ctx.strokeRect(cx - cw * 1.15, cy + ch * 0.15, cw, ch);
+      ctx.strokeRect(cx + cw * 0.15, cy + ch * 0.15, cw, ch);
       break;
     }
     case 'service': {
@@ -196,6 +249,27 @@ export function drawArchitectureIconBadge(
       ctx.ellipse(cx, cy + r * 0.55, r * 0.85, r * 0.34, 0, Math.PI, 0, true);
       ctx.lineTo(cx + r * 0.85, cy - r * 0.5);
       ctx.stroke();
+      break;
+    }
+    case 'kafka': {
+      // Connected event-stream broker nodes
+      const pts = [
+        { x: cx - r * 0.6, y: cy },
+        { x: cx + r * 0.55, y: cy - r * 0.65 },
+        { x: cx + r * 0.55, y: cy },
+        { x: cx + r * 0.55, y: cy + r * 0.65 },
+      ];
+      ctx.beginPath();
+      for (let i = 1; i < pts.length; i++) {
+        ctx.moveTo(pts[0].x, pts[0].y);
+        ctx.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx.stroke();
+      for (const p of pts) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      }
       break;
     }
     case 'queue': {
@@ -227,6 +301,13 @@ export function drawArchitectureIconBadge(
       ctx.stroke();
       break;
     }
+    case 'lock': {
+      ctx.strokeRect(cx - r * 0.65, cy - r * 0.1, r * 1.3, r * 0.95);
+      ctx.beginPath();
+      ctx.arc(cx, cy - r * 0.15, r * 0.42, Math.PI, 0);
+      ctx.stroke();
+      break;
+    }
     case 'auth': {
       ctx.beginPath();
       ctx.moveTo(cx, cy - r);
@@ -235,6 +316,35 @@ export function drawArchitectureIconBadge(
       ctx.quadraticCurveTo(cx, cy + r, cx, cy + r);
       ctx.quadraticCurveTo(cx, cy + r, cx - r * 0.72, cy + r * 0.25);
       ctx.lineTo(cx - r * 0.82, cy - r * 0.55);
+      ctx.closePath();
+      ctx.stroke();
+      break;
+    }
+    case 'monitor': {
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 0.95, cy + r * 0.1);
+      ctx.lineTo(cx - r * 0.45, cy + r * 0.1);
+      ctx.lineTo(cx - r * 0.18, cy - r * 0.65);
+      ctx.lineTo(cx + r * 0.18, cy + r * 0.65);
+      ctx.lineTo(cx + r * 0.45, cy + r * 0.1);
+      ctx.lineTo(cx + r * 0.95, cy + r * 0.1);
+      ctx.stroke();
+      break;
+    }
+    case 'analytics': {
+      const bw = r * 0.34;
+      ctx.fillRect(cx - r * 0.75, cy + r * 0.1, bw, r * 0.7);
+      ctx.fillRect(cx - bw / 2, cy - r * 0.25, bw, r * 1.05);
+      ctx.fillRect(cx + r * 0.4, cy - r * 0.75, bw, r * 1.55);
+      break;
+    }
+    case 'cloud': {
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 0.62, cy + r * 0.55);
+      ctx.lineTo(cx + r * 0.65, cy + r * 0.55);
+      ctx.arc(cx + r * 0.55, cy + r * 0.15, r * 0.4, Math.PI * 0.5, -Math.PI * 0.5, true);
+      ctx.arc(cx, cy - r * 0.15, r * 0.52, 0, Math.PI, true);
+      ctx.arc(cx - r * 0.58, cy + r * 0.2, r * 0.35, -Math.PI * 0.5, Math.PI * 0.5, true);
       ctx.closePath();
       ctx.stroke();
       break;
@@ -285,6 +395,7 @@ export function drawArchitectureIconBadge(
       break;
     }
     case 'user':
+    case 'person':
     default: {
       ctx.beginPath();
       ctx.arc(cx, cy - r * 0.42, r * 0.36, 0, Math.PI * 2);

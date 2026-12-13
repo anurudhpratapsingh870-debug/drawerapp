@@ -126,3 +126,25 @@ Deterministic parsers in `src/utils/architectFileImporters.ts` transform uploade
   - Hovering or clicking an issue highlights & pans to affected canvas elements.
   - **`Not an issue`** dismisses a finding (persisted in `scene.dismissedRuleIds`) with a toggle to restore dismissed findings.
   - **`Re-run`** refreshes verification against the current live canvas.
+
+---
+
+## 6. Stage 3 — Full Eraser.io Multi-Diagram DSL & Technical RFC Parity
+
+### 6.1 Multi-Diagram Diagram-as-Code Family (`src/utils/architectDslEngine.ts`)
+Auto-detected or declared via `type cloud | erd | sequence | flowchart`, with `styleMode shadow | plain | watercolor` and `colorMode pastel | bold | outline`:
+1. **Cloud Architecture (`type cloud`)**:
+   - Chained connections (`A > B > C: Protocol`), nested groups, per-node `colorMode` overrides, extended technical icon library (`k8s`, `kafka`, `docker`, `monitor`, `lock`, `analytics`, `cloud`, `browser`), and structured color-swatch `legend-card` compilation.
+2. **Entity Relationship Diagrams (`type erd`)**:
+   - Table blocks with typed columns and `pk`, `fk`, `unique` (`uq`), and `not null` (`nn`) badges (`organizations [icon: cloud, color: indigo] { id uuid pk ... }`).
+   - Dot-notation cardinality relations: `<` (1:N `bar -> crowsfoot`), `>` (N:1 `crowsfoot -> bar`), `-` (1:1 `bar -> bar`), `<>` (N:M `crowsfoot -> crowsfoot`).
+   - Compiles to native editable `erd-table` elements with semantic colored table header strips and reverse-serializes back to ERD DSL.
+3. **Sequence Diagrams (`type sequence`)**:
+   - Participants with top + bottom cards, dashed vertical lifelines, `activate`/`deactivate` execution bars, chronological numbered message arrows (`>`, `<`, `-->`, `<--`), `note [over: A, B] "..."`, and UML/Eraser notched control frames (`alt`, `else`, `opt`, `loop`, `par`, `break`).
+4. **Flowcharts (`type flowchart`)**:
+   - Native typed shapes (`[shape: oval | diamond | rectangle | parallelogram | cylinder | document]`), chained edges, and conditional branch labels.
+
+### 6.2 Eraser-Grade Technical RFC Design Doc (`ArchitectDocSplitPane.tsx` & `architectDocMarkdown.ts`)
+- Collapsible **Document Outline (TOC)** extracted from Markdown `H1`/`H2`/`H3` headings with click-to-jump and live checklist progress counter.
+- Rich Preview supporting **Callouts** (`> [!NOTE]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`), **Fenced Code Blocks** with Copy button and **`Compile to Canvas`** action on ` ```eraser ` / ` ```dsl ` blocks, **Interactive Checklists** (`- [ ]` / `- [x]`) that toggle directly in Preview mode, ordered/bullet lists, tables, blockquotes, live synced `[[diagram:...]]` embeds, Write mode quick-block insert toolbar, Copy Markdown, and `.md` file download.
+

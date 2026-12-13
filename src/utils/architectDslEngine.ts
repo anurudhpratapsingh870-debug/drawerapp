@@ -3,11 +3,21 @@ import {
   ArchitectLayoutOverride,
   ArrowRouting,
   ExcalidrawElement,
+  ShapeVariant,
 } from '../types/excalidraw';
 
+export type ArchitectDiagramType = 'cloud' | 'erd' | 'sequence' | 'flowchart';
 export type ArchitectDslDirection = 'right' | 'down' | 'left' | 'up';
 export type ArchitectDslColorMode = 'pastel' | 'bold' | 'outline';
+export type ArchitectDslStyleMode = 'shadow' | 'plain' | 'watercolor';
 export type ArchitectDslConnectorStyle = 'elbow' | 'straight' | 'arc';
+export type ArchitectFlowchartShape =
+  | 'rectangle'
+  | 'oval'
+  | 'diamond'
+  | 'parallelogram'
+  | 'cylinder'
+  | 'document';
 
 export interface ParsedDslNode {
   id: string;
@@ -15,11 +25,14 @@ export interface ParsedDslNode {
   groupId: string | null;
   iconKey: ArchitectureIconKey;
   color: string;
+  colorMode?: ArchitectDslColorMode;
+  shape?: ArchitectFlowchartShape;
   subtitle?: string;
   owner?: string;
   sla?: string;
   roleLayer?: string;
   link?: string;
+  status?: ExcalidrawElement['healthStatus'];
 }
 
 export interface ParsedDslGroup {
@@ -42,6 +55,75 @@ export interface ParsedDslConnection {
   connectorStyle?: ArchitectDslConnectorStyle;
 }
 
+export interface ParsedErdColumn {
+  name: string;
+  dataType: string;
+  keyTag: string; // 'PK' | 'FK' | 'UQ' | 'NN' | ''
+  modifiers: string[];
+}
+
+export interface ParsedErdEntity {
+  id: string;
+  label: string;
+  color: string;
+  iconKey?: ArchitectureIconKey;
+  columns: ParsedErdColumn[];
+}
+
+export interface ParsedErdRelation {
+  id: string;
+  fromEntity: string;
+  fromColumn?: string;
+  toEntity: string;
+  toColumn?: string;
+  operator: '<' | '>' | '-' | '<>';
+  label?: string;
+  color?: string;
+}
+
+export interface ParsedSequenceParticipant {
+  id: string;
+  label: string;
+  color: string;
+  iconKey: ArchitectureIconKey;
+  subtitle?: string;
+}
+
+export interface ParsedSequenceMessage {
+  id: string;
+  stepIndex: number;
+  from: string;
+  to: string;
+  operator: '>' | '<' | '<>' | '-->' | '<--' | '<-->';
+  label: string;
+  color?: string;
+  blockId?: string;
+}
+
+export interface ParsedSequenceActivation {
+  participantId: string;
+  startStep: number;
+  endStep: number;
+}
+
+export interface ParsedSequenceBlock {
+  id: string;
+  kind: 'alt' | 'else' | 'opt' | 'loop' | 'par' | 'break';
+  label: string;
+  color: string;
+  startStep: number;
+  endStep: number;
+  participantIds: string[];
+}
+
+export interface ParsedSequenceNote {
+  id: string;
+  stepIndex: number;
+  participants: string[];
+  text: string;
+  color?: string;
+}
+
 export interface ParsedDslLegendItem {
   label: string;
   color?: string;
@@ -51,13 +133,22 @@ export interface ParsedDslLegendItem {
 }
 
 export interface ParsedArchitectDsl {
+  diagramType: ArchitectDiagramType;
   title?: string;
   direction: ArchitectDslDirection;
   colorMode: ArchitectDslColorMode;
+  styleMode: ArchitectDslStyleMode;
   connectorStyle: ArchitectDslConnectorStyle;
   nodes: ParsedDslNode[];
   groups: ParsedDslGroup[];
   connections: ParsedDslConnection[];
+  erdEntities: ParsedErdEntity[];
+  erdRelations: ParsedErdRelation[];
+  sequenceParticipants: ParsedSequenceParticipant[];
+  sequenceMessages: ParsedSequenceMessage[];
+  sequenceActivations: ParsedSequenceActivation[];
+  sequenceBlocks: ParsedSequenceBlock[];
+  sequenceNotes: ParsedSequenceNote[];
   legendPosition: string;
   legendItems: ParsedDslLegendItem[];
   errors: Array<{ line: number; message: string }>;
@@ -72,9 +163,11 @@ const NAMED_COLORS: Record<string, { stroke: string; pastel: string; bold: strin
   green: { stroke: '#16a34a', pastel: '#f0fdf4', bold: '#15803d' },
   teal: { stroke: '#0d9488', pastel: '#f0fdfa', bold: '#0f766e' },
   amber: { stroke: '#d97706', pastel: '#fffbeb', bold: '#b45309' },
+  yellow: { stroke: '#ca8a04', pastel: '#fefce8', bold: '#a16207' },
   orange: { stroke: '#ea580c', pastel: '#fff7ed', bold: '#c2410c' },
   red: { stroke: '#dc2626', pastel: '#fef2f2', bold: '#b91c1c' },
   rose: { stroke: '#e11d48', pastel: '#fff1f2', bold: '#be123c' },
+  pink: { stroke: '#db2777', pastel: '#fdf2f8', bold: '#be185d' },
   slate: { stroke: '#475569', pastel: '#f8fafc', bold: '#334155' },
   gray: { stroke: '#64748b', pastel: '#f8fafc', bold: '#475569' },
   cyan: { stroke: '#0891b2', pastel: '#ecfeff', bold: '#0e7490' },
@@ -86,26 +179,33 @@ const ICON_ALIAS_MAP: Record<string, ArchitectureIconKey> = {
   'azure-api-management': 'gateway',
   gateway: 'gateway',
   'api-gateway': 'gateway',
+  envoy: 'gateway',
   'aws-alb': 'balancer',
   'aws-elb': 'balancer',
+  'aws-nlb': 'balancer',
   'load-balancer': 'balancer',
   balancer: 'balancer',
   cdn: 'cdn',
   cloudfront: 'cdn',
+  cloudflare: 'cdn',
   'aws-cloudfront': 'cdn',
   'aws-ec2': 'service',
   'aws-ecs': 'service',
-  'aws-eks': 'service',
-  'gcp-gke': 'service',
+  'aws-fargate': 'service',
   'gcp-cloud-run': 'service',
-  k8s: 'service',
-  kubernetes: 'service',
-  docker: 'service',
+  'aws-eks': 'k8s',
+  'gcp-gke': 'k8s',
+  'azure-aks': 'k8s',
+  k8s: 'k8s',
+  kubernetes: 'k8s',
+  docker: 'docker',
+  container: 'docker',
   service: 'service',
   server: 'service',
   compute: 'service',
   'aws-lambda': 'lambda',
   'gcp-functions': 'lambda',
+  'azure-functions': 'lambda',
   lambda: 'lambda',
   serverless: 'lambda',
   'aws-rds': 'database',
@@ -115,26 +215,44 @@ const ICON_ALIAS_MAP: Record<string, ArchitectureIconKey> = {
   postgres: 'postgres',
   postgresql: 'postgres',
   mysql: 'database',
+  sqlite: 'database',
+  mongodb: 'database',
   database: 'database',
   db: 'database',
   'aws-elasticache': 'redis',
   redis: 'redis',
   cache: 'cache',
+  memcached: 'cache',
   'aws-sqs': 'queue',
   'aws-sns': 'queue',
   'aws-eventbridge': 'queue',
-  kafka: 'queue',
+  'aws-kinesis': 'kafka',
+  kafka: 'kafka',
+  redpanda: 'kafka',
+  pubsub: 'queue',
   rabbitmq: 'queue',
   queue: 'queue',
   'aws-s3': 'storage',
   'gcp-storage': 'storage',
+  'azure-blob': 'storage',
   s3: 'storage',
   storage: 'storage',
   bucket: 'storage',
   'aws-cognito': 'auth',
   auth0: 'auth',
+  okta: 'auth',
   auth: 'auth',
   iam: 'auth',
+  lock: 'lock',
+  vault: 'lock',
+  kms: 'lock',
+  secrets: 'lock',
+  monitor: 'monitor',
+  datadog: 'monitor',
+  prometheus: 'monitor',
+  grafana: 'monitor',
+  observability: 'monitor',
+  logs: 'monitor',
   user: 'user',
   users: 'user',
   person: 'person',
@@ -143,11 +261,16 @@ const ICON_ALIAS_MAP: Record<string, ArchitectureIconKey> = {
   webapp: 'webapp',
   browser: 'browser',
   mobile: 'mobile',
+  ios: 'mobile',
+  android: 'mobile',
   ai: 'ai',
   llm: 'ai',
   openai: 'ai',
   gemini: 'ai',
   analytics: 'analytics',
+  clickhouse: 'analytics',
+  bigquery: 'analytics',
+  snowflake: 'analytics',
   cloud: 'cloud',
   vpc: 'cloud',
   external: 'external',
@@ -186,6 +309,203 @@ legend [position: top-right] {
   [connection: -->, color: orange, label: Async Event Stream]
   [color: emerald, label: Primary Datastore]
 }`;
+
+export const ERD_BILLING_DSL = `// Entity Relationship Diagram — Multi-Tenant Billing Schema
+type erd
+title SaaS Multi-Tenant Billing ERD
+colorMode pastel
+
+organizations [icon: cloud, color: indigo] {
+  id uuid pk
+  slug string unique
+  plan_tier enum
+  stripe_customer_id string unique
+  created_at timestamp
+}
+
+users [icon: user, color: blue] {
+  id uuid pk
+  org_id uuid fk
+  email string unique
+  role enum
+  mfa_enabled boolean
+}
+
+subscriptions [icon: service, color: emerald] {
+  id uuid pk
+  org_id uuid fk
+  status enum
+  seats_limit integer
+  renews_at timestamp
+}
+
+invoices [icon: storage, color: amber] {
+  id uuid pk
+  subscription_id uuid fk
+  amount_cents bigint
+  currency char(3)
+  paid_at timestamp
+}
+
+api_keys [icon: lock, color: rose] {
+  id uuid pk
+  org_id uuid fk
+  created_by uuid fk
+  key_hash string unique
+  revoked_at timestamp
+}
+
+organizations.id < users.org_id
+organizations.id < subscriptions.org_id
+subscriptions.id < invoices.subscription_id
+organizations.id < api_keys.org_id
+users.id < api_keys.created_by`;
+
+export const SEQUENCE_CHECKOUT_DSL = `// Sequence Diagram — Idempotent Payment Authorization
+type sequence
+title Checkout Payment Authorization Flow
+colorMode pastel
+
+Client [icon: browser, color: slate, subtitle: "Web Checkout"]
+Gateway [icon: aws-api-gateway, color: blue, subtitle: "Envoy Edge"]
+Payments [icon: service, color: indigo, subtitle: "Go · gRPC"]
+Ledger [icon: postgres, color: emerald, subtitle: "PostgreSQL 16"]
+Kafka [icon: kafka, color: orange, subtitle: "Event Bus"]
+
+Client > Gateway: POST /v1/checkout (Idempotency-Key)
+activate Gateway
+Gateway > Payments: AuthorizeCharge(orderId, cents)
+activate Payments
+alt [label: "Card Authorized", color: emerald] {
+  Payments > Ledger: BEGIN + INSERT ledger_entry
+  Ledger --> Payments: 201 Committed (tx_id)
+  Payments --> Kafka: Publish PaymentSettled
+  Payments --> Gateway: 200 OK (receipt_id)
+} else [label: "Risk / Declined", color: rose] {
+  Payments --> Gateway: 402 Payment Declined
+}
+deactivate Payments
+Gateway --> Client: JSON CheckoutResponse
+deactivate Gateway`;
+
+export const FLOWCHART_INCIDENT_DSL = `// Flowchart — Automated SEV-1 Incident Triage
+type flowchart
+title Production Incident Triage Flow
+direction down
+colorMode pastel
+
+Alert [shape: oval, color: rose, label: "PagerDuty Alert Triggered"]
+Inspect [shape: rectangle, color: blue, label: "Query SLO & Error Budget"]
+Severity [shape: diamond, color: amber, label: "Customer Impact > 1%?"]
+DeclareSev1 [shape: rectangle, color: red, label: "Page Incident Commander"]
+Mitigate [shape: parallelogram, color: indigo, label: "Rollback / Toggle Kill-Switch"]
+CreateTicket [shape: document, color: slate, label: "Create Backlog Ticket"]
+Postmortem [shape: cylinder, color: emerald, label: "Write Blameless Postmortem"]
+
+Alert > Inspect > Severity
+Severity > DeclareSev1: Yes [color: red]
+Severity > CreateTicket: No [color: slate]
+DeclareSev1 > Mitigate > Postmortem`;
+
+export interface ArchitectDslPreset {
+  id: string;
+  label: string;
+  diagramType: ArchitectDiagramType;
+  code: string;
+}
+
+export const ARCHITECT_DSL_PRESETS: ArchitectDslPreset[] = [
+  {
+    id: 'payments',
+    label: 'Cloud Arch',
+    diagramType: 'cloud',
+    code: DEFAULT_ARCHITECT_DSL,
+  },
+  {
+    id: 'erd-billing',
+    label: 'ERD Schema',
+    diagramType: 'erd',
+    code: ERD_BILLING_DSL,
+  },
+  {
+    id: 'seq-checkout',
+    label: 'Sequence',
+    diagramType: 'sequence',
+    code: SEQUENCE_CHECKOUT_DSL,
+  },
+  {
+    id: 'flow-incident',
+    label: 'Flowchart',
+    diagramType: 'flowchart',
+    code: FLOWCHART_INCIDENT_DSL,
+  },
+  {
+    id: 'event-mesh',
+    label: 'Event Mesh',
+    diagramType: 'cloud',
+    code: `// Event-Driven Order & Analytics Mesh
+title Event-Driven Commerce Mesh
+direction right
+colorMode pastel
+connectorStyle elbow
+
+WebApp [icon: webapp, color: slate, subtitle: "Next.js · Edge", owner: "Storefront"]
+
+Ingestion Tier [color: indigo] {
+  APIGateway [icon: aws-api-gateway, color: indigo, label: "API Gateway", subtitle: "TLS 1.3 · WAF", owner: "Platform", sla: "99.99%"]
+  OrderAPI [icon: k8s, color: blue, label: "Order Service", subtitle: "Rust · gRPC", owner: "Commerce", sla: "99.95%"]
+}
+
+Streaming Core [color: orange] {
+  Kafka [icon: kafka, color: orange, label: "Order Events", subtitle: "Kafka 3.7 · 12 partitions", owner: "Data Eng", sla: "99.99%"]
+  Fulfillment [icon: lambda, color: violet, label: "Fulfillment Worker", subtitle: "AWS Lambda", owner: "Logistics", sla: "99.9%"]
+  Analytics [icon: analytics, color: teal, label: "ClickHouse Sink", subtitle: "Real-Time OLAP", owner: "Data Eng", sla: "99.5%"]
+}
+
+Storage Layer [color: emerald] {
+  OrdersDB [icon: postgres, color: emerald, label: "Orders Primary", subtitle: "PostgreSQL 16", owner: "Commerce", sla: "99.99%"]
+  ArchiveS3 [icon: aws-s3, color: amber, label: "Event Lake", subtitle: "S3 Parquet", owner: "Data Eng", sla: "99.99%"]
+}
+
+WebApp > APIGateway > OrderAPI: HTTPS / gRPC
+OrderAPI > OrdersDB: ACID Write
+OrderAPI --> Kafka: OrderCreated [color: orange]
+Kafka --> Fulfillment, Analytics: Fan-out [color: orange]
+Analytics --> ArchiveS3: Hourly Compaction
+
+legend [position: top-right] {
+  [connection: >, color: blue, label: Synchronous RPC]
+  [connection: -->, color: orange, label: Async Event Bus]
+}`,
+  },
+  {
+    id: 'multi-region',
+    label: 'Multi-Region HA',
+    diagramType: 'cloud',
+    code: `// Active-Passive Multi-Region Architecture
+title Global Active-Standby Topology
+direction down
+colorMode pastel
+
+GlobalDNS [icon: cdn, color: indigo, label: "Global Anycast DNS", subtitle: "Health-Checked Failover", owner: "SRE", sla: "99.999%"]
+
+us-east-1 Primary [color: blue] {
+  EastALB [icon: balancer, color: blue, label: "Primary ALB", subtitle: "Multi-AZ Ingress", owner: "SRE", sla: "99.99%"]
+  EastAPI [icon: aws-eks, color: blue, label: "Core API Cluster", subtitle: "EKS · 12 pods", owner: "Core", sla: "99.99%"]
+  EastDB [icon: postgres, color: emerald, label: "Primary DB", subtitle: "Aurora PostgreSQL", owner: "Data", sla: "99.99%"]
+}
+
+us-west-2 Standby [color: slate] {
+  WestALB [icon: balancer, color: slate, label: "Standby ALB", subtitle: "Warm Failover", owner: "SRE", sla: "99.95%"]
+  WestDB [icon: postgres, color: teal, label: "Read Replica", subtitle: "WAL Streaming RPO < 5s", owner: "Data", sla: "99.99%"]
+}
+
+GlobalDNS > EastALB: Active Traffic
+GlobalDNS --> WestALB: Failover Route [color: amber]
+EastALB > EastAPI > EastDB: Read/Write
+EastDB --> WestDB: Async WAL Replication [color: emerald]`,
+  },
+];
 
 function resolveIconKey(raw?: string): ArchitectureIconKey {
   if (!raw) return 'service';
@@ -319,14 +639,25 @@ function splitListRespectingQuotes(raw: string): string[] {
 
 const CONNECTOR_OPS = ['<-->', '-->', '<--', '<>', '--', '>', '<', '-'] as const;
 
-function findTopLevelConnectionOperator(
-  line: string
-): { left: string; operator: ParsedDslConnection['operator']; right: string } | null {
+interface ChainedSegment {
+  operands: string[];
+  operators: Array<ParsedDslConnection['operator']>;
+}
+
+/**
+ * Splits chained connection expressions like `A > B > C` or `Client > CDN, Edge > API`
+ * while respecting quotes and `[...]` attribute blocks.
+ */
+function parseChainedConnectionExpr(expr: string): ChainedSegment | null {
+  const operands: string[] = [];
+  const operators: Array<ParsedDslConnection['operator']> = [];
   let inQuote = false;
   let bracketDepth = 0;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"' && line[i - 1] !== '\\') {
+  let segStart = 0;
+
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (ch === '"' && expr[i - 1] !== '\\') {
       inQuote = !inQuote;
       continue;
     }
@@ -341,38 +672,565 @@ function findTopLevelConnectionOperator(
     }
     if (bracketDepth > 0) continue;
 
+    let matchedOp: ParsedDslConnection['operator'] | null = null;
     for (const op of CONNECTOR_OPS) {
-      if (line.startsWith(op, i)) {
-        // For single `-`, require surrounding whitespace so hyphenated identifiers like `web-01` stay intact
+      if (expr.startsWith(op, i)) {
         if (op === '-') {
-          const prev = line[i - 1] || '';
-          const next = line[i + 1] || '';
+          const prev = expr[i - 1] || '';
+          const next = expr[i + 1] || '';
           if (!/\s/.test(prev) || !/\s/.test(next)) continue;
         }
-        const left = line.slice(0, i).trim();
-        const right = line.slice(i + op.length).trim();
-        if (left && right) {
-          return { left, operator: op, right };
-        }
+        matchedOp = op;
+        break;
+      }
+    }
+
+    if (matchedOp) {
+      const left = expr.slice(segStart, i).trim();
+      if (!left) return null;
+      operands.push(left);
+      operators.push(matchedOp);
+      i += matchedOp.length - 1;
+      segStart = i + 1;
+    }
+  }
+
+  if (operators.length === 0) return null;
+  const tail = expr.slice(segStart).trim();
+  if (!tail) return null;
+  operands.push(tail);
+  return { operands, operators };
+}
+
+function findConnectionColon(line: string): number {
+  let inQuote = false;
+  let bracketDepth = 0;
+  let sawConnector = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"' && line[i - 1] !== '\\') {
+      inQuote = !inQuote;
+    } else if (!inQuote && ch === '[') {
+      bracketDepth++;
+    } else if (!inQuote && ch === ']') {
+      bracketDepth = Math.max(0, bracketDepth - 1);
+    } else if (!inQuote && bracketDepth === 0) {
+      if (ch === '>' || ch === '<' || ch === '-') {
+        sawConnector = true;
+      } else if (ch === ':' && sawConnector) {
+        return i;
       }
     }
   }
-  return null;
+  return -1;
+}
+
+/**
+ * Automatically detects which of Eraser's 4 official diagram languages a DSL snippet uses.
+ */
+export function detectArchitectDiagramType(source: string): ArchitectDiagramType {
+  const lines = source
+    .split(/\r?\n/)
+    .map((l) => stripInlineComment(l).trim())
+    .filter(Boolean);
+
+  for (const line of lines) {
+    const explicit = line.match(/^type\s+(cloud|erd|sequence|flowchart)\b/i);
+    if (explicit) {
+      return explicit[1].toLowerCase() as ArchitectDiagramType;
+    }
+  }
+
+  const hasErdRelation = lines.some((l) =>
+    /^[A-Za-z0-9_]+\.[A-Za-z0-9_]+\s*(<>|<|>|-)\s*[A-Za-z0-9_]+\.[A-Za-z0-9_]+/.test(l)
+  );
+  const hasErdColumnLine = lines.some((l) =>
+    /^[a-z_][a-z0-9_]*\s+(uuid|string|varchar|text|int|integer|bigint|float|decimal|boolean|bool|timestamp|date|datetime|json|jsonb|enum|char\(\d+\))(?:\s+(pk|fk|unique|uq|nn|not null|nullable|index))*\b/i.test(
+      l
+    )
+  );
+  if (hasErdRelation || hasErdColumnLine) return 'erd';
+
+  const hasSequenceSyntax = lines.some(
+    (l) =>
+      /^(activate|deactivate)\s+\S+/i.test(l) ||
+      /^(alt|opt|loop|par|break)\s*(\[.*\])?\s*\{$/i.test(l) ||
+      /^}\s*else\s*(\[.*\])?\s*\{$/i.test(l) ||
+      /^note\s*\[/i.test(l)
+  );
+  if (hasSequenceSyntax) return 'sequence';
+
+  const hasFlowchartShape = lines.some((l) =>
+    /\[[^\]]*\bshape\s*:\s*(oval|diamond|parallelogram|cylinder|document|rectangle)\b/i.test(l)
+  );
+  if (hasFlowchartShape) return 'flowchart';
+
+  return 'cloud';
+}
+
+function parseErdDsl(lines: string[], result: ParsedArchitectDsl): ParsedArchitectDsl {
+  const entityMap = new Map<string, ParsedErdEntity>();
+  let activeEntity: ParsedErdEntity | null = null;
+
+  const ensureEntity = (name: string, props: Record<string, string> = {}) => {
+    const cleanId = unquote(name).trim();
+    if (!cleanId) return null;
+    const existing = entityMap.get(cleanId);
+    if (existing) {
+      if (props.label) existing.label = props.label;
+      if (props.color) existing.color = props.color;
+      if (props.icon) existing.iconKey = resolveIconKey(props.icon);
+      return existing;
+    }
+    const entity: ParsedErdEntity = {
+      id: cleanId,
+      label: props.label || cleanId,
+      color: props.color || 'indigo',
+      iconKey: props.icon ? resolveIconKey(props.icon) : 'database',
+      columns: [],
+    };
+    entityMap.set(cleanId, entity);
+    result.erdEntities.push(entity);
+    // Mirror into result.nodes for consistent counts in headers/HUD
+    result.nodes.push({
+      id: cleanId,
+      label: entity.label,
+      groupId: null,
+      iconKey: entity.iconKey || 'database',
+      color: entity.color,
+      roleLayer: 'ERD Table',
+    });
+    return entity;
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const lineNum = idx + 1;
+    const line = stripInlineComment(rawLine).trim();
+    if (!line) return;
+
+    if (line === '}') {
+      if (activeEntity) {
+        activeEntity = null;
+      } else {
+        result.errors.push({ line: lineNum, message: 'Unexpected closing brace `}` in ERD.' });
+      }
+      return;
+    }
+
+    if (!activeEntity) {
+      if (/^type\s+/i.test(line)) return;
+      const titleMatch = line.match(/^title\s+(.+)$/i);
+      if (titleMatch) {
+        result.title = unquote(titleMatch[1]);
+        return;
+      }
+      const dirMatch = line.match(/^direction\s+(right|down|left|up)$/i);
+      if (dirMatch) {
+        result.direction = dirMatch[1].toLowerCase() as ArchitectDslDirection;
+        return;
+      }
+      const colorModeMatch = line.match(/^colorMode\s+(pastel|bold|outline)$/i);
+      if (colorModeMatch) {
+        result.colorMode = colorModeMatch[1].toLowerCase() as ArchitectDslColorMode;
+        return;
+      }
+      const styleModeMatch = line.match(/^styleMode\s+(shadow|plain|watercolor)$/i);
+      if (styleModeMatch) {
+        result.styleMode = styleModeMatch[1].toLowerCase() as ArchitectDslStyleMode;
+        return;
+      }
+      const connStyleMatch = line.match(/^connectorStyle\s+(elbow|straight|arc)$/i);
+      if (connStyleMatch) {
+        result.connectorStyle = connStyleMatch[1].toLowerCase() as ArchitectDslConnectorStyle;
+        return;
+      }
+    }
+
+    // Entity block open: `users [icon: user, color: blue] {`
+    if (!activeEntity && line.endsWith('{')) {
+      const headerRaw = line.slice(0, -1).trim();
+      const { name, props } = parseEntityHeader(headerRaw);
+      if (!name) {
+        result.errors.push({ line: lineNum, message: 'ERD entity is missing a table name before `{`.' });
+        return;
+      }
+      activeEntity = ensureEntity(name, props);
+      return;
+    }
+
+    // Inside entity block: parse column `name type [pk|fk|unique|not null]`
+    if (activeEntity) {
+      const cleaned = line.replace(/,$/, '').trim();
+      const bracketIdx = cleaned.indexOf('[');
+      const colMain = bracketIdx !== -1 ? cleaned.slice(0, bracketIdx).trim() : cleaned;
+      const bracketMeta = bracketIdx !== -1 ? cleaned.slice(bracketIdx).toLowerCase() : '';
+      const tokens = colMain.split(/\s+/).filter(Boolean);
+      if (tokens.length >= 1) {
+        const colName = tokens[0];
+        const dataType = tokens[1] || 'string';
+        const modTokens = tokens.slice(2).map((t) => t.toLowerCase());
+        if (bracketMeta.includes('pk') || bracketMeta.includes('primary')) modTokens.push('pk');
+        if (bracketMeta.includes('fk') || bracketMeta.includes('foreign')) modTokens.push('fk');
+        if (bracketMeta.includes('unique')) modTokens.push('unique');
+        if (bracketMeta.includes('not null')) modTokens.push('nn');
+
+        let keyTag = '';
+        if (modTokens.includes('pk') || modTokens.includes('primary')) keyTag = 'PK';
+        else if (modTokens.includes('fk') || modTokens.includes('foreign')) keyTag = 'FK';
+        else if (modTokens.includes('unique') || modTokens.includes('uq')) keyTag = 'UQ';
+        else if (modTokens.includes('nn') || (modTokens.includes('not') && modTokens.includes('null'))) {
+          keyTag = 'NN';
+        }
+
+        activeEntity.columns.push({
+          name: colName,
+          dataType,
+          keyTag,
+          modifiers: modTokens,
+        });
+      }
+      return;
+    }
+
+    // ERD relation: `organizations.id < users.org_id` or `a.id <> b.id: membership`
+    let mainExpr = line;
+    let relLabel: string | undefined;
+    let relColor: string | undefined;
+    const colonIdx = findConnectionColon(line);
+    if (colonIdx !== -1) {
+      mainExpr = line.slice(0, colonIdx).trim();
+      const tail = line.slice(colonIdx + 1).trim();
+      const bIdx = tail.indexOf('[');
+      if (bIdx !== -1 && tail.endsWith(']')) {
+        relLabel = unquote(tail.slice(0, bIdx)).trim() || undefined;
+        relColor = parseBracketProperties(tail.slice(bIdx)).color;
+      } else {
+        relLabel = unquote(tail).trim() || undefined;
+      }
+    }
+
+    const relMatch = mainExpr.match(
+      /^([A-Za-z0-9_"-]+)(?:\.([A-Za-z0-9_]+))?\s*(<>|<|>|-)\s*([A-Za-z0-9_"-]+)(?:\.([A-Za-z0-9_]+))?$/
+    );
+    if (relMatch) {
+      const fromEntity = unquote(relMatch[1]);
+      const fromCol = relMatch[2];
+      const op = relMatch[3] as ParsedErdRelation['operator'];
+      const toEntity = unquote(relMatch[4]);
+      const toCol = relMatch[5];
+      ensureEntity(fromEntity);
+      ensureEntity(toEntity);
+      const relId = `erd_rel:${fromEntity}.${fromCol || ''}|${op}|${toEntity}.${toCol || ''}|${result.erdRelations.length}`;
+      result.erdRelations.push({
+        id: relId,
+        fromEntity,
+        fromColumn: fromCol,
+        toEntity,
+        toColumn: toCol,
+        operator: op,
+        label: relLabel,
+        color: relColor,
+      });
+      result.connections.push({
+        id: relId,
+        from: fromEntity,
+        to: toEntity,
+        operator: op,
+        label: relLabel,
+        color: relColor,
+      });
+    }
+  });
+
+  return result;
+}
+
+function parseSequenceDsl(lines: string[], result: ParsedArchitectDsl): ParsedArchitectDsl {
+  const participantMap = new Map<string, ParsedSequenceParticipant>();
+  const activeStacks = new Map<string, number[]>();
+  const openBlocks: ParsedSequenceBlock[] = [];
+  let stepCounter = 0;
+
+  const ensureParticipant = (rawName: string, props: Record<string, string> = {}) => {
+    const id = unquote(rawName).trim();
+    if (!id) return null;
+    const existing = participantMap.get(id);
+    if (existing) {
+      if (props.label) existing.label = props.label;
+      if (props.color) existing.color = props.color;
+      if (props.icon) existing.iconKey = resolveIconKey(props.icon);
+      if (props.subtitle) existing.subtitle = props.subtitle;
+      return existing;
+    }
+    const p: ParsedSequenceParticipant = {
+      id,
+      label: props.label || id,
+      color: props.color || 'blue',
+      iconKey: resolveIconKey(props.icon),
+      subtitle: props.subtitle,
+    };
+    participantMap.set(id, p);
+    result.sequenceParticipants.push(p);
+    result.nodes.push({
+      id,
+      label: p.label,
+      groupId: null,
+      iconKey: p.iconKey,
+      color: p.color,
+      subtitle: p.subtitle,
+      roleLayer: 'Participant',
+    });
+    return p;
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const lineNum = idx + 1;
+    const line = stripInlineComment(rawLine).trim();
+    if (!line) return;
+
+    // Directives
+    if (/^type\s+/i.test(line)) return;
+    const titleMatch = line.match(/^title\s+(.+)$/i);
+    if (titleMatch) {
+      result.title = unquote(titleMatch[1]);
+      return;
+    }
+    const colorModeMatch = line.match(/^colorMode\s+(pastel|bold|outline)$/i);
+    if (colorModeMatch) {
+      result.colorMode = colorModeMatch[1].toLowerCase() as ArchitectDslColorMode;
+      return;
+    }
+    const styleModeMatch = line.match(/^styleMode\s+(shadow|plain|watercolor)$/i);
+    if (styleModeMatch) {
+      result.styleMode = styleModeMatch[1].toLowerCase() as ArchitectDslStyleMode;
+      return;
+    }
+
+    // `} else [label: ...] {`
+    const elseMatch = line.match(/^}\s*else(?:\s*(\[.*\]))?\s*\{$/i);
+    if (elseMatch) {
+      const closing = openBlocks.pop();
+      if (closing) {
+        closing.endStep = Math.max(closing.startStep, stepCounter - 1);
+      }
+      const props = elseMatch[1] ? parseBracketProperties(elseMatch[1]) : {};
+      const block: ParsedSequenceBlock = {
+        id: `seq_blk_${result.sequenceBlocks.length}`,
+        kind: 'else',
+        label: props.label || 'Else',
+        color: props.color || 'rose',
+        startStep: stepCounter,
+        endStep: stepCounter,
+        participantIds: [],
+      };
+      result.sequenceBlocks.push(block);
+      openBlocks.push(block);
+      return;
+    }
+
+    if (line === '}') {
+      const closing = openBlocks.pop();
+      if (closing) {
+        closing.endStep = Math.max(closing.startStep, stepCounter - 1);
+      } else {
+        result.errors.push({ line: lineNum, message: 'Unexpected closing brace `}` in Sequence diagram.' });
+      }
+      return;
+    }
+
+    // Control block open: `alt [label: "..."] {` | `opt` | `loop` | `par` | `break`
+    const blkMatch = line.match(/^(alt|opt|loop|par|break)(?:\s*(\[.*\]))?\s*\{$/i);
+    if (blkMatch) {
+      const kind = blkMatch[1].toLowerCase() as ParsedSequenceBlock['kind'];
+      const props = blkMatch[2] ? parseBracketProperties(blkMatch[2]) : {};
+      const defaultColor =
+        kind === 'alt'
+          ? 'emerald'
+          : kind === 'loop'
+          ? 'indigo'
+          : kind === 'opt'
+          ? 'amber'
+          : kind === 'break'
+          ? 'rose'
+          : 'blue';
+      const block: ParsedSequenceBlock = {
+        id: `seq_blk_${result.sequenceBlocks.length}`,
+        kind,
+        label: props.label || kind.toUpperCase(),
+        color: props.color || defaultColor,
+        startStep: stepCounter,
+        endStep: stepCounter,
+        participantIds: [],
+      };
+      result.sequenceBlocks.push(block);
+      openBlocks.push(block);
+      return;
+    }
+
+    // activate / deactivate
+    const actMatch = line.match(/^activate\s+(.+)$/i);
+    if (actMatch) {
+      const p = ensureParticipant(actMatch[1]);
+      if (p) {
+        const stack = activeStacks.get(p.id) || [];
+        stack.push(Math.max(0, stepCounter - 1));
+        activeStacks.set(p.id, stack);
+      }
+      return;
+    }
+    const deactMatch = line.match(/^deactivate\s+(.+)$/i);
+    if (deactMatch) {
+      const id = unquote(deactMatch[1]).trim();
+      const stack = activeStacks.get(id);
+      if (stack && stack.length > 0) {
+        const startStep = stack.pop()!;
+        result.sequenceActivations.push({
+          participantId: id,
+          startStep,
+          endStep: Math.max(startStep, stepCounter - 1),
+        });
+      }
+      return;
+    }
+
+    // note [over: A, B] "text" or note [over: A]: text
+    const noteMatch = line.match(/^note\s*(\[[^\]]+\])\s*:?\s*(.+)$/i);
+    if (noteMatch) {
+      const props = parseBracketProperties(noteMatch[1]);
+      const targets = (props.over || props.on || '')
+        .split(',')
+        .map((s) => unquote(s).trim())
+        .filter(Boolean);
+      targets.forEach((t) => ensureParticipant(t));
+      result.sequenceNotes.push({
+        id: `seq_note_${result.sequenceNotes.length}`,
+        stepIndex: stepCounter,
+        participants: targets.length > 0 ? targets : [result.sequenceParticipants[0]?.id || 'Client'],
+        text: unquote(noteMatch[2]),
+        color: props.color || 'amber',
+      });
+      stepCounter++;
+      return;
+    }
+
+    // Message arrow: `Client > Gateway: POST /v1/checkout [color: blue]`
+    let mainExpr = line;
+    let msgLabel = '';
+    let edgeProps: Record<string, string> = {};
+    const colonIdx = findConnectionColon(line);
+    if (colonIdx !== -1) {
+      mainExpr = line.slice(0, colonIdx).trim();
+      const tail = line.slice(colonIdx + 1).trim();
+      const bIdx = tail.indexOf('[');
+      if (bIdx !== -1 && tail.endsWith(']')) {
+        msgLabel = unquote(tail.slice(0, bIdx)).trim();
+        edgeProps = parseBracketProperties(tail.slice(bIdx));
+      } else {
+        msgLabel = unquote(tail).trim();
+      }
+    }
+
+    const chain = parseChainedConnectionExpr(mainExpr);
+    if (chain && chain.operands.length >= 2) {
+      for (let s = 0; s < chain.operators.length; s++) {
+        const fromEnt = parseEntityHeader(chain.operands[s]);
+        const toEnt = parseEntityHeader(chain.operands[s + 1]);
+        const op = chain.operators[s];
+        const fromP = ensureParticipant(fromEnt.name, fromEnt.props);
+        const toP = ensureParticipant(toEnt.name, toEnt.props);
+        if (!fromP || !toP) continue;
+        const seqOp =
+          op === '-'
+            ? '>'
+            : op === '--'
+            ? '-->'
+            : (op as ParsedSequenceMessage['operator']);
+
+        const msgId = `seq_msg:${stepCounter}:${fromP.id}:${toP.id}`;
+        const activeBlock = openBlocks[openBlocks.length - 1];
+        result.sequenceMessages.push({
+          id: msgId,
+          stepIndex: stepCounter,
+          from: fromP.id,
+          to: toP.id,
+          operator: seqOp,
+          label: msgLabel,
+          color: edgeProps.color,
+          blockId: activeBlock?.id,
+        });
+        result.connections.push({
+          id: msgId,
+          from: fromP.id,
+          to: toP.id,
+          operator: seqOp,
+          label: msgLabel,
+          color: edgeProps.color,
+        });
+        for (const blk of openBlocks) {
+          if (!blk.participantIds.includes(fromP.id)) blk.participantIds.push(fromP.id);
+          if (!blk.participantIds.includes(toP.id)) blk.participantIds.push(toP.id);
+          blk.endStep = stepCounter;
+        }
+        stepCounter++;
+      }
+      return;
+    }
+
+    // Standalone participant declaration
+    const { name, props } = parseEntityHeader(line);
+    if (name) {
+      ensureParticipant(name, props);
+    }
+  });
+
+  // Close any unclosed activations cleanly at final step
+  for (const [participantId, stack] of activeStacks.entries()) {
+    while (stack.length > 0) {
+      const startStep = stack.pop()!;
+      result.sequenceActivations.push({
+        participantId,
+        startStep,
+        endStep: Math.max(startStep, stepCounter - 1),
+      });
+    }
+  }
+
+  return result;
 }
 
 export function parseArchitectDsl(source: string): ParsedArchitectDsl {
+  const diagramType = detectArchitectDiagramType(source);
   const result: ParsedArchitectDsl = {
-    direction: 'right',
+    diagramType,
+    direction: diagramType === 'flowchart' ? 'down' : 'right',
     colorMode: 'pastel',
+    styleMode: 'shadow',
     connectorStyle: 'elbow',
     nodes: [],
     groups: [],
     connections: [],
+    erdEntities: [],
+    erdRelations: [],
+    sequenceParticipants: [],
+    sequenceMessages: [],
+    sequenceActivations: [],
+    sequenceBlocks: [],
+    sequenceNotes: [],
     legendPosition: 'top-right',
     legendItems: [],
     errors: [],
   };
 
+  const lines = source.split(/\r?\n/);
+
+  if (diagramType === 'erd') {
+    return parseErdDsl(lines, result);
+  }
+  if (diagramType === 'sequence') {
+    return parseSequenceDsl(lines, result);
+  }
+
+  // Cloud Architecture & Flowchart unified parser (supports nested groups, chained edges, shapes, styleMode, legends)
   const nodeMap = new Map<string, ParsedDslNode>();
   const groupMap = new Map<string, ParsedDslGroup>();
   const groupStack: string[] = [];
@@ -382,16 +1240,49 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
     const id = unquote(rawName).trim();
     if (!id) return null;
     if (groupMap.has(id)) return id;
+    const validShape = (s?: string): ArchitectFlowchartShape | undefined => {
+      if (!s) return undefined;
+      const lower = s.trim().toLowerCase();
+      if (
+        lower === 'oval' ||
+        lower === 'diamond' ||
+        lower === 'rectangle' ||
+        lower === 'parallelogram' ||
+        lower === 'cylinder' ||
+        lower === 'document'
+      ) {
+        return lower;
+      }
+      return undefined;
+    };
+    const validColorMode = (m?: string): ArchitectDslColorMode | undefined => {
+      if (!m) return undefined;
+      const lower = m.trim().toLowerCase();
+      if (lower === 'pastel' || lower === 'bold' || lower === 'outline') return lower;
+      return undefined;
+    };
+    const validStatus = (s?: string): ExcalidrawElement['healthStatus'] | undefined => {
+      if (!s) return undefined;
+      const lower = s.trim().toLowerCase();
+      if (lower === 'production' || lower === 'healthy' || lower === 'staging' || lower === 'degraded') {
+        return lower;
+      }
+      return undefined;
+    };
+
     const existing = nodeMap.get(id);
     if (existing) {
       if (props.label) existing.label = props.label;
       if (props.icon) existing.iconKey = resolveIconKey(props.icon);
       if (props.color) existing.color = props.color;
+      if (props.colorMode) existing.colorMode = validColorMode(props.colorMode);
+      if (props.shape) existing.shape = validShape(props.shape);
       if (props.subtitle) existing.subtitle = props.subtitle;
       if (props.owner) existing.owner = props.owner;
       if (props.sla) existing.sla = props.sla;
       if (props.role) existing.roleLayer = props.role;
       if (props.link) existing.link = props.link;
+      if (props.status) existing.status = validStatus(props.status);
       return id;
     }
     const parentGroupId = explicitGroup !== undefined ? explicitGroup : groupStack[groupStack.length - 1] || null;
@@ -401,11 +1292,14 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
       groupId: parentGroupId,
       iconKey: resolveIconKey(props.icon),
       color: props.color || 'blue',
+      colorMode: validColorMode(props.colorMode),
+      shape: validShape(props.shape),
       subtitle: props.subtitle,
       owner: props.owner,
       sla: props.sla,
       roleLayer: props.role,
       link: props.link,
+      status: validStatus(props.status),
     };
     nodeMap.set(id, node);
     result.nodes.push(node);
@@ -417,8 +1311,6 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
     }
     return id;
   };
-
-  const lines = source.split(/\r?\n/);
 
   lines.forEach((rawLine, idx) => {
     const lineNum = idx + 1;
@@ -452,7 +1344,6 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
       return;
     }
 
-    // Legend block start
     const legendMatch = line.match(/^legend(?:\s*(\[.*\]))?\s*\{$/i);
     if (legendMatch) {
       inLegend = true;
@@ -463,8 +1354,8 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
       return;
     }
 
-    // Top-level directives (when unquoted)
     if (!line.startsWith('"')) {
+      if (/^type\s+/i.test(line)) return;
       const titleMatch = line.match(/^title\s+(.+)$/i);
       if (titleMatch) {
         result.title = unquote(titleMatch[1]);
@@ -480,12 +1371,17 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
         result.colorMode = colorModeMatch[1].toLowerCase() as ArchitectDslColorMode;
         return;
       }
+      const styleModeMatch = line.match(/^styleMode\s+(shadow|plain|watercolor)$/i);
+      if (styleModeMatch) {
+        result.styleMode = styleModeMatch[1].toLowerCase() as ArchitectDslStyleMode;
+        return;
+      }
       const connStyleMatch = line.match(/^connectorStyle\s+(elbow|straight|arc)$/i);
       if (connStyleMatch) {
         result.connectorStyle = connStyleMatch[1].toLowerCase() as ArchitectDslConnectorStyle;
         return;
       }
-      if (/^(styleMode|typeface|textSize|wrap)\s+/i.test(line)) {
+      if (/^(typeface|textSize|wrap)\s+/i.test(line)) {
         return;
       }
     }
@@ -520,8 +1416,7 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
       return;
     }
 
-    // Connection statement: `A > B, C: Label [color: orange]`
-    // Split off optional `: Label [edgeProps]` only outside quotes/brackets
+    // Connection statement: supports `A > B, C: Label [color: orange]` AND chained `A > B > C: Label`
     let mainExpr = line;
     let edgeLabel: string | undefined;
     let edgeProps: Record<string, string> = {};
@@ -539,32 +1434,35 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
       }
     }
 
-    const connParsed = findTopLevelConnectionOperator(mainExpr);
-    if (connParsed) {
-      const leftList = splitListRespectingQuotes(connParsed.left);
-      const operator = connParsed.operator;
-      const rightList = splitListRespectingQuotes(connParsed.right);
+    const chain = parseChainedConnectionExpr(mainExpr);
+    if (chain) {
+      for (let segIdx = 0; segIdx < chain.operators.length; segIdx++) {
+        const leftList = splitListRespectingQuotes(chain.operands[segIdx]);
+        const operator = chain.operators[segIdx];
+        const rightList = splitListRespectingQuotes(chain.operands[segIdx + 1]);
+        const isLastSeg = segIdx === chain.operators.length - 1;
 
-      for (const rawFrom of leftList) {
-        const fromEntity = parseEntityHeader(rawFrom);
-        const fromId = ensureNode(fromEntity.name, fromEntity.props);
-        if (!fromId) continue;
+        for (const rawFrom of leftList) {
+          const fromEntity = parseEntityHeader(rawFrom);
+          const fromId = ensureNode(fromEntity.name, fromEntity.props);
+          if (!fromId) continue;
 
-        for (const rawTo of rightList) {
-          const toEntity = parseEntityHeader(rawTo);
-          const toId = ensureNode(toEntity.name, toEntity.props);
-          if (!toId) continue;
+          for (const rawTo of rightList) {
+            const toEntity = parseEntityHeader(rawTo);
+            const toId = ensureNode(toEntity.name, toEntity.props);
+            if (!toId) continue;
 
-          const connId = `edge:${fromId}|${operator}|${toId}|${result.connections.length}`;
-          result.connections.push({
-            id: connId,
-            from: fromId,
-            to: toId,
-            operator,
-            label: edgeLabel,
-            color: edgeProps.color,
-            connectorStyle: (edgeProps.connectorStyle as ArchitectDslConnectorStyle) || undefined,
-          });
+            const connId = `edge:${fromId}|${operator}|${toId}|${result.connections.length}`;
+            result.connections.push({
+              id: connId,
+              from: fromId,
+              to: toId,
+              operator,
+              label: isLastSeg ? edgeLabel : undefined,
+              color: edgeProps.color,
+              connectorStyle: (edgeProps.connectorStyle as ArchitectDslConnectorStyle) || undefined,
+            });
+          }
         }
       }
       return;
@@ -578,29 +1476,6 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
   });
 
   return result;
-}
-
-function findConnectionColon(line: string): number {
-  let inQuote = false;
-  let bracketDepth = 0;
-  let sawConnector = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"' && line[i - 1] !== '\\') {
-      inQuote = !inQuote;
-    } else if (!inQuote && ch === '[') {
-      bracketDepth++;
-    } else if (!inQuote && ch === ']') {
-      bracketDepth = Math.max(0, bracketDepth - 1);
-    } else if (!inQuote && bracketDepth === 0) {
-      if (ch === '>' || ch === '<' || ch === '-') {
-        sawConnector = true;
-      } else if (ch === ':' && sawConnector) {
-        return i;
-      }
-    }
-  }
-  return -1;
 }
 
 function hashSeed(input: string): number {
@@ -618,10 +1493,628 @@ function mapConnectorStyleToRouting(style: ArchitectDslConnectorStyle): ArrowRou
   return 'elbow';
 }
 
+type BoxRect = { x: number; y: number; width: number; height: number };
+
+function computeBoxPortAnchor(
+  fromBox: BoxRect,
+  toBox: BoxRect,
+  gap = 4,
+  preferredFromY?: number,
+  preferredToY?: number
+): {
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  startPort: 'top' | 'right' | 'bottom' | 'left';
+  endPort: 'top' | 'right' | 'bottom' | 'left';
+} {
+  const fromCx = fromBox.x + fromBox.width / 2;
+  const fromCy = preferredFromY ?? fromBox.y + fromBox.height / 2;
+  const toCx = toBox.x + toBox.width / 2;
+  const toCy = preferredToY ?? toBox.y + toBox.height / 2;
+  const dx = toCx - fromCx;
+  const dy = toCy - fromCy;
+
+  // Prefer horizontal right -> left when target is clearly to the right
+  if (toBox.x >= fromBox.x + fromBox.width - 8 && Math.abs(dx) >= Math.abs(dy) * 0.45) {
+    return {
+      startX: Math.round(fromBox.x + fromBox.width + gap),
+      startY: Math.round(fromCy),
+      endX: Math.round(toBox.x - gap),
+      endY: Math.round(toCy),
+      startPort: 'right',
+      endPort: 'left',
+    };
+  }
+  // Prefer horizontal left -> right when target is clearly to the left
+  if (fromBox.x >= toBox.x + toBox.width - 8 && Math.abs(dx) >= Math.abs(dy) * 0.45) {
+    return {
+      startX: Math.round(fromBox.x - gap),
+      startY: Math.round(fromCy),
+      endX: Math.round(toBox.x + toBox.width + gap),
+      endY: Math.round(toCy),
+      startPort: 'left',
+      endPort: 'right',
+    };
+  }
+  // Vertical bottom -> top
+  if (dy >= 0) {
+    return {
+      startX: Math.round(fromCx),
+      startY: Math.round(fromBox.y + fromBox.height + gap),
+      endX: Math.round(toCx),
+      endY: Math.round(toBox.y - gap),
+      startPort: 'bottom',
+      endPort: 'top',
+    };
+  }
+  // Vertical top -> bottom
+  return {
+    startX: Math.round(fromCx),
+    startY: Math.round(fromBox.y - gap),
+    endX: Math.round(toCx),
+    endY: Math.round(toBox.y + toBox.height + gap),
+    startPort: 'top',
+    endPort: 'bottom',
+  };
+}
+
 export interface CompiledDslResult {
   parsed: ParsedArchitectDsl;
   elements: ExcalidrawElement[];
   appliedOverrideCount: number;
+}
+
+function compileErdToElements(
+  parsed: ParsedArchitectDsl,
+  manualOverrides: Record<string, ArchitectLayoutOverride>,
+  originX: number,
+  originY: number
+): CompiledDslResult {
+  const TABLE_W = 264;
+  const HEADER_H = 38;
+  const ROW_H = 28;
+  const H_GAP = 104;
+  const V_GAP = 72;
+
+  // Compute dependency rank from relations so parent tables appear on the left
+  const inDegree = new Map<string, number>();
+  const adj = new Map<string, string[]>();
+  for (const ent of parsed.erdEntities) {
+    inDegree.set(ent.id, 0);
+    adj.set(ent.id, []);
+  }
+  for (const rel of parsed.erdRelations) {
+    const src = rel.operator === '>' ? rel.toEntity : rel.fromEntity;
+    const dst = rel.operator === '>' ? rel.fromEntity : rel.toEntity;
+    if (adj.has(src) && inDegree.has(dst) && src !== dst) {
+      adj.get(src)!.push(dst);
+      inDegree.set(dst, (inDegree.get(dst) || 0) + 1);
+    }
+  }
+
+  const rank = new Map<string, number>();
+  const queue: string[] = [];
+  for (const ent of parsed.erdEntities) {
+    if ((inDegree.get(ent.id) || 0) === 0) {
+      rank.set(ent.id, 0);
+      queue.push(ent.id);
+    }
+  }
+  const visited = new Set<string>();
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    if (visited.has(cur)) continue;
+    visited.add(cur);
+    const curRank = rank.get(cur) || 0;
+    for (const next of adj.get(cur) || []) {
+      rank.set(next, Math.max(rank.get(next) || 0, curRank + 1));
+      if (!visited.has(next)) queue.push(next);
+    }
+  }
+  for (const ent of parsed.erdEntities) {
+    if (!rank.has(ent.id)) rank.set(ent.id, 0);
+  }
+
+  const byRank = new Map<number, ParsedErdEntity[]>();
+  for (const ent of parsed.erdEntities) {
+    const r = rank.get(ent.id) || 0;
+    if (!byRank.has(r)) byRank.set(r, []);
+    byRank.get(r)!.push(ent);
+  }
+
+  const boxes = new Map<string, { x: number; y: number; width: number; height: number }>();
+  const maxRank = Math.max(0, ...Array.from(rank.values()));
+  let appliedOverrideCount = 0;
+
+  for (let r = 0; r <= maxRank; r++) {
+    const colEntities = byRank.get(r) || [];
+    let cursorY = originY;
+    colEntities.forEach((ent) => {
+      const autoH = Math.max(96, HEADER_H + Math.max(1, ent.columns.length) * ROW_H + 8);
+      const dslKey = `erd:${ent.id}`;
+      const manual = manualOverrides[dslKey];
+      if (manual) {
+        boxes.set(ent.id, { ...manual });
+        appliedOverrideCount++;
+        cursorY = Math.max(cursorY, manual.y + manual.height + V_GAP);
+      } else {
+        const x = originX + r * (TABLE_W + H_GAP);
+        const y = cursorY;
+        boxes.set(ent.id, { x, y, width: TABLE_W, height: autoH });
+        cursorY += autoH + V_GAP;
+      }
+    });
+  }
+
+  const elements: ExcalidrawElement[] = [];
+  const entityElId = new Map<string, string>();
+  const styleShadow = parsed.styleMode === 'shadow' ? 'subtle' : 'none';
+
+  for (const ent of parsed.erdEntities) {
+    const box = boxes.get(ent.id)!;
+    const colors = resolveColorSpec(ent.color, parsed.colorMode, 'indigo');
+    const id = `dsl_erd_${hashSeed(ent.id)}`;
+    entityElId.set(ent.id, id);
+
+    const rows: string[][] = [
+      [ent.label, '', ''],
+      ...ent.columns.map((c) => [c.name, c.dataType, c.keyTag]),
+    ];
+
+    elements.push({
+      id,
+      dslKey: `erd:${ent.id}`,
+      type: 'table',
+      x: box.x,
+      y: box.y,
+      width: box.width,
+      height: box.height,
+      angle: 0,
+      strokeColor: colors.strokeColor,
+      backgroundColor: '#ffffff',
+      fillStyle: 'solid',
+      strokeWidth: 1.5,
+      strokeStyle: 'solid',
+      roughness: parsed.styleMode === 'watercolor' ? 1 : 0,
+      opacity: 100,
+      roundness: true,
+      borderRadius: 10,
+      seed: hashSeed(id),
+      version: 1,
+      isDeleted: false,
+      shapeVariant: 'erd-table',
+      iconKey: ent.iconKey || 'database',
+      name: ent.label,
+      text: ent.label,
+      roleLayer: 'ERD Table',
+      tableData: { rows, headerRow: true },
+      fontSize: 12.5,
+      fontWeight: 'bold',
+      fontFamily: 2,
+      textAlign: 'left',
+      verticalAlign: 'top',
+      textColor: '#0f172a',
+      shadow: styleShadow,
+    });
+  }
+
+  for (const rel of parsed.erdRelations) {
+    const fromId = entityElId.get(rel.fromEntity);
+    const toId = entityElId.get(rel.toEntity);
+    const fromBox = boxes.get(rel.fromEntity);
+    const toBox = boxes.get(rel.toEntity);
+    const fromEnt = parsed.erdEntities.find((e) => e.id === rel.fromEntity);
+    const toEnt = parsed.erdEntities.find((e) => e.id === rel.toEntity);
+    if (!fromId || !toId || !fromBox || !toBox) continue;
+
+    // Anchor Y directly to the exact PK / FK column row inside each ERD table!
+    const fromColIdx = rel.fromColumn
+      ? (fromEnt?.columns.findIndex((c) => c.name === rel.fromColumn) ?? -1)
+      : -1;
+    const toColIdx = rel.toColumn
+      ? (toEnt?.columns.findIndex((c) => c.name === rel.toColumn) ?? -1)
+      : -1;
+    const fromRowH =
+      fromEnt && fromEnt.columns.length > 0 ? (fromBox.height - HEADER_H) / fromEnt.columns.length : ROW_H;
+    const toRowH =
+      toEnt && toEnt.columns.length > 0 ? (toBox.height - HEADER_H) / toEnt.columns.length : ROW_H;
+    const prefFromY =
+      fromColIdx >= 0 ? fromBox.y + HEADER_H + fromColIdx * fromRowH + fromRowH / 2 : undefined;
+    const prefToY =
+      toColIdx >= 0 ? toBox.y + HEADER_H + toColIdx * toRowH + toRowH / 2 : undefined;
+
+    const anchor = computeBoxPortAnchor(fromBox, toBox, 4, prefFromY, prefToY);
+
+    const startArrowhead =
+      rel.operator === '>' || rel.operator === '<>' ? 'crowsfoot' : 'bar';
+    const endArrowhead =
+      rel.operator === '<' || rel.operator === '<>' ? 'crowsfoot' : 'bar';
+    const defaultCard =
+      rel.operator === '<'
+        ? '1 : N'
+        : rel.operator === '>'
+        ? 'N : 1'
+        : rel.operator === '<>'
+        ? 'N : M'
+        : '1 : 1';
+    const edgeLabel = rel.label || defaultCard;
+    const edgeColors = resolveColorSpec(rel.color || 'slate', 'outline', 'slate');
+    const id = `dsl_erd_rel_${hashSeed(rel.id)}`;
+
+    elements.push({
+      id,
+      dslKey: rel.id,
+      type: 'arrow',
+      x: anchor.startX,
+      y: anchor.startY,
+      width: anchor.endX - anchor.startX,
+      height: anchor.endY - anchor.startY,
+      angle: 0,
+      strokeColor: edgeColors.strokeColor,
+      backgroundColor: 'transparent',
+      fillStyle: 'solid',
+      strokeWidth: 1.75,
+      strokeStyle: 'solid',
+      roughness: 0,
+      opacity: 100,
+      roundness: true,
+      seed: hashSeed(id),
+      version: 1,
+      isDeleted: false,
+      points: [
+        { x: 0, y: 0 },
+        { x: anchor.endX - anchor.startX, y: anchor.endY - anchor.startY },
+      ],
+      startBinding: { elementId: fromId, focus: 0, gap: 4, port: anchor.startPort },
+      endBinding: { elementId: toId, focus: 0, gap: 4, port: anchor.endPort },
+      startArrowhead,
+      endArrowhead,
+      arrowRouting: mapConnectorStyleToRouting(parsed.connectorStyle),
+      text: edgeLabel,
+      fontSize: 10.5,
+      fontFamily: 3,
+      textColor: edgeColors.strokeColor,
+    });
+  }
+
+  return { parsed, elements, appliedOverrideCount };
+}
+
+function compileSequenceToElements(
+  parsed: ParsedArchitectDsl,
+  manualOverrides: Record<string, ArchitectLayoutOverride>,
+  originX: number,
+  originY: number
+): CompiledDslResult {
+  const ACTOR_W = 180;
+  const ACTOR_H = 62;
+  const COL_GAP = 104;
+  const STEP_H = 66;
+  const FIRST_STEP_Y = originY + ACTOR_H + 64;
+  const totalSteps = Math.max(
+    1,
+    ...parsed.sequenceMessages.map((m) => m.stepIndex + 1),
+    ...parsed.sequenceNotes.map((n) => n.stepIndex + 1)
+  );
+  const lifelineBottomY = FIRST_STEP_Y + totalSteps * STEP_H + 38;
+
+  const actorCenters = new Map<string, number>();
+  const actorBoxes = new Map<string, { x: number; y: number; width: number; height: number }>();
+  let appliedOverrideCount = 0;
+
+  parsed.sequenceParticipants.forEach((p, idx) => {
+    const dslKey = `seq_actor:${p.id}`;
+    const manual = manualOverrides[dslKey];
+    const x = manual ? manual.x : originX + idx * (ACTOR_W + COL_GAP);
+    const y = manual ? manual.y : originY;
+    const width = manual ? manual.width : ACTOR_W;
+    const height = manual ? manual.height : ACTOR_H;
+    if (manual) appliedOverrideCount++;
+    actorBoxes.set(p.id, { x, y, width, height });
+    actorCenters.set(p.id, Math.round(x + width / 2));
+  });
+
+  const elements: ExcalidrawElement[] = [];
+  const styleShadow = parsed.styleMode === 'shadow' ? 'subtle' : 'none';
+
+  // 1. Control-Flow Frames (ALT / ELSE / OPT / LOOP / PAR / BREAK) behind lifelines & arrows
+  for (const blk of parsed.sequenceBlocks) {
+    const involvedX =
+      blk.participantIds.length > 0
+        ? blk.participantIds.map((pid) => actorCenters.get(pid)).filter((v): v is number => v !== undefined)
+        : Array.from(actorCenters.values());
+    if (involvedX.length === 0) continue;
+    const minX = Math.min(...involvedX) - 188;
+    const maxX = Math.max(...involvedX) + 84;
+    const topY = FIRST_STEP_Y + blk.startStep * STEP_H - 42;
+    const botY = FIRST_STEP_Y + blk.endStep * STEP_H + 22;
+    const colors = resolveColorSpec(blk.color, 'pastel', 'indigo');
+    const id = `dsl_seq_blk_${hashSeed(blk.id)}`;
+
+    elements.push({
+      id,
+      dslKey: `seq_block:${blk.id}`,
+      type: 'rectangle',
+      x: Math.round(minX),
+      y: Math.round(topY),
+      width: Math.max(240, Math.round(maxX - minX)),
+      height: Math.max(66, Math.round(botY - topY)),
+      angle: 0,
+      strokeColor: colors.strokeColor,
+      backgroundColor: colors.backgroundColor,
+      fillStyle: 'solid',
+      strokeWidth: 1.5,
+      strokeStyle: 'dashed',
+      roughness: 0,
+      opacity: 100,
+      fillOpacity: 36,
+      roundness: true,
+      borderRadius: 10,
+      seed: hashSeed(id),
+      version: 1,
+      isDeleted: false,
+      shapeVariant: 'vpc-boundary',
+      roleLayer: 'SequenceBlock',
+      text: `${blk.kind.toUpperCase()} · ${blk.label}`,
+      fontSize: 11.5,
+      fontWeight: 'bold',
+      fontFamily: 3,
+      textAlign: 'left',
+      verticalAlign: 'top',
+      textColor: colors.strokeColor,
+    });
+  }
+
+  // 2. Vertical Dashed Lifelines
+  for (const p of parsed.sequenceParticipants) {
+    const cx = actorCenters.get(p.id)!;
+    const box = actorBoxes.get(p.id)!;
+    const startY = box.y + box.height;
+    const lineH = Math.max(80, lifelineBottomY - startY);
+    const id = `dsl_seq_life_${hashSeed(p.id)}`;
+
+    elements.push({
+      id,
+      dslKey: `seq_lifeline:${p.id}`,
+      type: 'line',
+      x: cx,
+      y: startY,
+      width: 0,
+      height: lineH,
+      angle: 0,
+      strokeColor: '#94a3b8',
+      backgroundColor: 'transparent',
+      fillStyle: 'solid',
+      strokeWidth: 1.5,
+      strokeStyle: 'dashed',
+      roughness: 0,
+      opacity: 85,
+      roundness: false,
+      seed: hashSeed(id),
+      version: 1,
+      isDeleted: false,
+      points: [
+        { x: 0, y: 0 },
+        { x: 0, y: lineH },
+      ],
+      startArrowhead: null,
+      endArrowhead: null,
+      arrowRouting: 'straight',
+    });
+  }
+
+  // 3. Activation Bars on Lifelines
+  parsed.sequenceActivations.forEach((act, idx) => {
+    const cx = actorCenters.get(act.participantId);
+    if (cx === undefined) return;
+    const p = parsed.sequenceParticipants.find((it) => it.id === act.participantId);
+    const colors = resolveColorSpec(p?.color || 'blue', 'pastel', 'blue');
+    const barW = 14;
+    const topY = FIRST_STEP_Y + act.startStep * STEP_H - 8;
+    const botY = FIRST_STEP_Y + act.endStep * STEP_H + 14;
+    const id = `dsl_seq_act_${hashSeed(`${act.participantId}_${idx}`)}`;
+
+    elements.push({
+      id,
+      dslKey: `seq_act:${act.participantId}:${idx}`,
+      type: 'rectangle',
+      x: Math.round(cx - barW / 2),
+      y: Math.round(topY),
+      width: barW,
+      height: Math.max(28, Math.round(botY - topY)),
+      angle: 0,
+      strokeColor: colors.strokeColor,
+      backgroundColor: colors.backgroundColor,
+      fillStyle: 'solid',
+      strokeWidth: 1.5,
+      strokeStyle: 'solid',
+      roughness: 0,
+      opacity: 100,
+      roundness: true,
+      borderRadius: 4,
+      seed: hashSeed(id),
+      version: 1,
+      isDeleted: false,
+    });
+  });
+
+  // 4. Top & Bottom Participant Header Cards
+  for (const p of parsed.sequenceParticipants) {
+    const box = actorBoxes.get(p.id)!;
+    const colors = resolveColorSpec(p.color, parsed.colorMode, 'blue');
+    const topId = `dsl_seq_actor_${hashSeed(p.id)}`;
+    elements.push({
+      id: topId,
+      dslKey: `seq_actor:${p.id}`,
+      type: 'rectangle',
+      x: box.x,
+      y: box.y,
+      width: box.width,
+      height: box.height,
+      angle: 0,
+      strokeColor: colors.strokeColor,
+      backgroundColor: colors.backgroundColor,
+      fillStyle: 'solid',
+      strokeWidth: 1.75,
+      strokeStyle: 'solid',
+      roughness: parsed.styleMode === 'watercolor' ? 1 : 0,
+      opacity: 100,
+      roundness: true,
+      borderRadius: 10,
+      seed: hashSeed(topId),
+      version: 1,
+      isDeleted: false,
+      shapeVariant: 'c4-container',
+      iconKey: p.iconKey,
+      text: p.label,
+      subtitle: p.subtitle,
+      roleLayer: 'Participant',
+      fontSize: 13,
+      fontWeight: 'bold',
+      fontFamily: 2,
+      textAlign: 'left',
+      verticalAlign: 'middle',
+      textColor: colors.textColor,
+      shadow: styleShadow,
+    });
+
+    // Bottom anchor participant pill
+    const botId = `dsl_seq_actor_bot_${hashSeed(p.id)}`;
+    elements.push({
+      id: botId,
+      dslKey: `seq_actor_bot:${p.id}`,
+      type: 'rectangle',
+      x: box.x + 12,
+      y: lifelineBottomY,
+      width: box.width - 24,
+      height: 36,
+      angle: 0,
+      strokeColor: colors.strokeColor,
+      backgroundColor: colors.backgroundColor,
+      fillStyle: 'solid',
+      strokeWidth: 1.25,
+      strokeStyle: 'solid',
+      roughness: 0,
+      opacity: 92,
+      roundness: true,
+      borderRadius: 8,
+      seed: hashSeed(botId),
+      version: 1,
+      isDeleted: false,
+      text: p.label,
+      fontSize: 12,
+      fontWeight: 'bold',
+      fontFamily: 2,
+      textAlign: 'center',
+      verticalAlign: 'middle',
+      textColor: colors.textColor,
+    });
+  }
+
+  // 5. Chronological Sequence Message Arrows
+  parsed.sequenceMessages.forEach((msg, msgIdx) => {
+    const fromX = actorCenters.get(msg.from);
+    const toX = actorCenters.get(msg.to);
+    if (fromX === undefined || toX === undefined) return;
+
+    const y = FIRST_STEP_Y + msg.stepIndex * STEP_H;
+    const isDashed = msg.operator === '-->' || msg.operator === '<--' || msg.operator === '<-->';
+    const hasStartArrow = msg.operator === '<' || msg.operator === '<>' || msg.operator === '<--' || msg.operator === '<-->';
+    const hasEndArrow = msg.operator === '>' || msg.operator === '<>' || msg.operator === '-->' || msg.operator === '<-->';
+    const edgeColors = resolveColorSpec(msg.color || (isDashed ? 'slate' : 'blue'), 'outline', 'blue');
+    const id = `dsl_seq_msg_${hashSeed(msg.id)}`;
+
+    // Offset slightly from lifeline center so arrow meets activation bar cleanly
+    const dir = toX >= fromX ? 1 : -1;
+    const startX = fromX === toX ? fromX + 7 : fromX + dir * 8;
+    const endX = fromX === toX ? fromX + 7 : toX - dir * 8;
+    const points =
+      fromX === toX
+        ? [
+            { x: 0, y: 0 },
+            { x: 46, y: 0 },
+            { x: 46, y: 24 },
+            { x: 0, y: 24 },
+          ]
+        : [
+            { x: 0, y: 0 },
+            { x: endX - startX, y: 0 },
+          ];
+
+    elements.push({
+      id,
+      dslKey: msg.id,
+      type: 'arrow',
+      x: startX,
+      y,
+      width: fromX === toX ? 46 : endX - startX,
+      height: fromX === toX ? 24 : 0,
+      angle: 0,
+      strokeColor: edgeColors.strokeColor,
+      backgroundColor: 'transparent',
+      fillStyle: 'solid',
+      strokeWidth: 1.75,
+      strokeStyle: isDashed ? 'dashed' : 'solid',
+      roughness: 0,
+      opacity: 100,
+      roundness: false,
+      seed: hashSeed(id),
+      version: 1,
+      isDeleted: false,
+      points,
+      startArrowhead: hasStartArrow ? 'triangle' : null,
+      endArrowhead: hasEndArrow ? 'triangle' : null,
+      arrowRouting: 'straight',
+      text: msg.label ? `${msgIdx + 1}. ${msg.label}` : `${msgIdx + 1}.`,
+      fontSize: 11.5,
+      fontFamily: 3,
+      textColor: edgeColors.strokeColor,
+    });
+  });
+
+  // 6. Optional Sequence Notes
+  for (const note of parsed.sequenceNotes) {
+    const xs = note.participants.map((pid) => actorCenters.get(pid)).filter((v): v is number => v !== undefined);
+    if (xs.length === 0) continue;
+    const minX = Math.min(...xs) - 70;
+    const maxX = Math.max(...xs) + 70;
+    const y = FIRST_STEP_Y + note.stepIndex * STEP_H - 18;
+    const colors = resolveColorSpec(note.color || 'amber', 'pastel', 'amber');
+    const id = `dsl_seq_note_${hashSeed(note.id)}`;
+
+    elements.push({
+      id,
+      dslKey: `seq_note:${note.id}`,
+      type: 'rectangle',
+      x: Math.round(minX),
+      y: Math.round(y),
+      width: Math.max(160, Math.round(maxX - minX)),
+      height: 36,
+      angle: 0,
+      strokeColor: colors.strokeColor,
+      backgroundColor: colors.backgroundColor,
+      fillStyle: 'solid',
+      strokeWidth: 1.25,
+      strokeStyle: 'solid',
+      roughness: 0,
+      opacity: 100,
+      roundness: true,
+      borderRadius: 6,
+      seed: hashSeed(id),
+      version: 1,
+      isDeleted: false,
+      text: note.text,
+      fontSize: 11.5,
+      fontFamily: 2,
+      textAlign: 'center',
+      verticalAlign: 'middle',
+      textColor: '#0f172a',
+    });
+  }
+
+  return { parsed, elements, appliedOverrideCount };
 }
 
 export function compileArchitectDslToElements(
@@ -637,13 +2130,21 @@ export function compileArchitectDslToElements(
   const originX = options?.originX ?? 120;
   const originY = options?.originY ?? 120;
 
-  const NODE_W = 204;
-  const NODE_H = 74;
-  const H_GAP = 86;
-  const V_GAP = 56;
-  const GROUP_PAD_X = 28;
-  const GROUP_PAD_TOP = 46;
-  const GROUP_PAD_BOTTOM = 26;
+  if (parsed.diagramType === 'erd') {
+    return compileErdToElements(parsed, manualOverrides, originX, originY);
+  }
+  if (parsed.diagramType === 'sequence') {
+    return compileSequenceToElements(parsed, manualOverrides, originX, originY);
+  }
+
+  const isFlowchart = parsed.diagramType === 'flowchart';
+  const NODE_W = isFlowchart ? 206 : 204;
+  const NODE_H = isFlowchart ? 68 : 74;
+  const H_GAP = isFlowchart ? 104 : 96;
+  const V_GAP = isFlowchart ? 72 : 64;
+  const GROUP_PAD_X = 32;
+  const GROUP_PAD_TOP = 56;
+  const GROUP_PAD_BOTTOM = 28;
 
   // Compute topological rank for each node
   const inDegree = new Map<string, number>();
@@ -707,13 +2208,15 @@ export function compileArchitectDslToElements(
       parsed.direction === 'left' || parsed.direction === 'up' ? maxRank - r : r;
 
     list.forEach((node, rowIdx) => {
+      const w = node.shape === 'diamond' ? 224 : NODE_W;
+      const h = node.shape === 'diamond' ? 104 : node.shape === 'cylinder' ? 84 : NODE_H;
       const x = isHorizontal
         ? originX + effectiveRank * (NODE_W + H_GAP)
-        : originX + rowIdx * (NODE_W + H_GAP);
+        : originX + rowIdx * (NODE_W + H_GAP) - Math.round((w - NODE_W) / 2);
       const y = isHorizontal
         ? originY + rowIdx * (NODE_H + V_GAP)
-        : originY + effectiveRank * (NODE_H + V_GAP);
-      nodeBoxes.set(node.id, { x, y, width: NODE_W, height: NODE_H });
+        : originY + effectiveRank * (NODE_H + V_GAP + (isFlowchart ? 16 : 0));
+      nodeBoxes.set(node.id, { x, y, width: w, height: h });
     });
   }
 
@@ -728,7 +2231,7 @@ export function compileArchitectDslToElements(
     }
   }
 
-  // Compute group bounds bottom-up (deepest groups first so parent groups wrap children cleanly)
+  // Compute group bounds bottom-up
   const groupDepth = (g: ParsedDslGroup): number => {
     let d = 0;
     let cur = g.parentId;
@@ -780,8 +2283,10 @@ export function compileArchitectDslToElements(
 
   const elements: ExcalidrawElement[] = [];
   const entityElementId = new Map<string, string>();
+  const styleRoughness = parsed.styleMode === 'watercolor' ? 1 : 0;
+  const styleShadow = parsed.styleMode === 'shadow' ? 'subtle' : 'none';
 
-  // 1. Emit groups (outermost first so z-order keeps children clickable on top)
+  // 1. Emit groups (outermost first)
   const outerToInnerGroups = [...parsed.groups].sort((a, b) => groupDepth(a) - groupDepth(b));
   for (const grp of outerToInnerGroups) {
     const box = groupBoxes.get(grp.id)!;
@@ -803,7 +2308,7 @@ export function compileArchitectDslToElements(
       fillStyle: 'solid',
       strokeWidth: 1.5,
       strokeStyle: 'dashed',
-      roughness: 0,
+      roughness: styleRoughness,
       opacity: 100,
       fillOpacity: 42,
       roundness: true,
@@ -825,54 +2330,104 @@ export function compileArchitectDslToElements(
     });
   }
 
-  // 2. Emit nodes
+  // 2. Emit nodes (Cloud C4 cards or Flowchart typed shapes)
   for (const node of parsed.nodes) {
     const box = nodeBoxes.get(node.id)!;
-    const colors = resolveColorSpec(node.color, parsed.colorMode, 'blue');
+    const effectiveColorMode = node.colorMode || parsed.colorMode;
+    const colors = resolveColorSpec(node.color, effectiveColorMode, 'blue');
     const id = `dsl_node_${hashSeed(node.id)}`;
     entityElementId.set(node.id, id);
 
-    elements.push({
-      id,
-      dslKey: `node:${node.id}`,
-      type: 'rectangle',
-      x: box.x,
-      y: box.y,
-      width: box.width,
-      height: box.height,
-      angle: 0,
-      strokeColor: colors.strokeColor,
-      backgroundColor: colors.backgroundColor,
-      fillStyle: 'solid',
-      strokeWidth: 1.75,
-      strokeStyle: 'solid',
-      roughness: 0,
-      opacity: 100,
-      roundness: true,
-      borderRadius: 10,
-      seed: hashSeed(id),
-      version: 1,
-      isDeleted: false,
-      shapeVariant: 'c4-container',
-      iconKey: node.iconKey,
-      text: node.label,
-      subtitle: node.subtitle || undefined,
-      ownerName: node.owner || undefined,
-      slaMetric: node.sla || undefined,
-      roleLayer: node.roleLayer || undefined,
-      docsUrl: node.link || undefined,
-      healthStatus: 'production',
-      fontSize: 13.5,
-      fontWeight: 'bold',
-      fontFamily: 2,
-      textAlign: 'left',
-      verticalAlign: 'middle',
-      textColor: colors.textColor,
-      shadow: 'subtle',
-    });
+    if (isFlowchart) {
+      const shape = node.shape || 'rectangle';
+      const elType: ExcalidrawElement['type'] =
+        shape === 'oval' ? 'ellipse' : shape === 'diamond' ? 'diamond' : 'rectangle';
+      const shapeVariant: ShapeVariant | undefined =
+        shape === 'cylinder'
+          ? 'cylinder'
+          : shape === 'parallelogram'
+          ? 'parallelogram'
+          : shape === 'document'
+          ? 'document'
+          : undefined;
+
+      elements.push({
+        id,
+        dslKey: `node:${node.id}`,
+        type: elType,
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: box.height,
+        angle: 0,
+        strokeColor: colors.strokeColor,
+        backgroundColor: colors.backgroundColor,
+        fillStyle: 'solid',
+        strokeWidth: 1.75,
+        strokeStyle: 'solid',
+        roughness: styleRoughness,
+        opacity: 100,
+        roundness: true,
+        borderRadius: shape === 'rectangle' ? 10 : undefined,
+        seed: hashSeed(id),
+        version: 1,
+        isDeleted: false,
+        shapeVariant,
+        text: node.label,
+        subtitle: node.subtitle,
+        ownerName: node.owner,
+        roleLayer: shape === 'diamond' ? 'Decision' : shape === 'oval' ? 'Terminal' : 'Step',
+        fontSize: 13,
+        fontWeight: 'bold',
+        fontFamily: 2,
+        textAlign: 'center',
+        verticalAlign: 'middle',
+        textColor: colors.textColor,
+        shadow: styleShadow,
+      });
+    } else {
+      elements.push({
+        id,
+        dslKey: `node:${node.id}`,
+        type: 'rectangle',
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: box.height,
+        angle: 0,
+        strokeColor: colors.strokeColor,
+        backgroundColor: colors.backgroundColor,
+        fillStyle: 'solid',
+        strokeWidth: 1.75,
+        strokeStyle: 'solid',
+        roughness: styleRoughness,
+        opacity: 100,
+        roundness: true,
+        borderRadius: 10,
+        seed: hashSeed(id),
+        version: 1,
+        isDeleted: false,
+        shapeVariant: 'c4-container',
+        iconKey: node.iconKey,
+        text: node.label,
+        subtitle: node.subtitle || undefined,
+        ownerName: node.owner || undefined,
+        slaMetric: node.sla || undefined,
+        roleLayer: node.roleLayer || undefined,
+        docsUrl: node.link || undefined,
+        healthStatus: node.status,
+        fontSize: 13.5,
+        fontWeight: 'bold',
+        fontFamily: 2,
+        textAlign: 'left',
+        verticalAlign: 'middle',
+        textColor: colors.textColor,
+        shadow: styleShadow,
+      });
+    }
   }
 
-  // 3. Emit bound connectors
+  // 3. Emit bound connectors anchored cleanly on shape edge ports
   for (const conn of parsed.connections) {
     const fromId = entityElementId.get(conn.from);
     const toId = entityElementId.get(conn.to);
@@ -880,10 +2435,7 @@ export function compileArchitectDslToElements(
     const toBox = nodeBoxes.get(conn.to) || groupBoxes.get(conn.to);
     if (!fromId || !toId || !fromBox || !toBox) continue;
 
-    const startX = Math.round(fromBox.x + fromBox.width / 2);
-    const startY = Math.round(fromBox.y + fromBox.height / 2);
-    const endX = Math.round(toBox.x + toBox.width / 2);
-    const endY = Math.round(toBox.y + toBox.height / 2);
+    const anchor = computeBoxPortAnchor(fromBox, toBox, 4);
 
     const isDashed =
       conn.operator === '--' ||
@@ -909,10 +2461,10 @@ export function compileArchitectDslToElements(
       id,
       dslKey: conn.id,
       type: 'arrow',
-      x: startX,
-      y: startY,
-      width: endX - startX,
-      height: endY - startY,
+      x: anchor.startX,
+      y: anchor.startY,
+      width: anchor.endX - anchor.startX,
+      height: anchor.endY - anchor.startY,
       angle: 0,
       strokeColor: edgeColors.strokeColor,
       backgroundColor: 'transparent',
@@ -927,10 +2479,10 @@ export function compileArchitectDslToElements(
       isDeleted: false,
       points: [
         { x: 0, y: 0 },
-        { x: endX - startX, y: endY - startY },
+        { x: anchor.endX - anchor.startX, y: anchor.endY - anchor.startY },
       ],
-      startBinding: { elementId: fromId, focus: 0, gap: 6 },
-      endBinding: { elementId: toId, focus: 0, gap: 6 },
+      startBinding: { elementId: fromId, focus: 0, gap: 4, port: anchor.startPort },
+      endBinding: { elementId: toId, focus: 0, gap: 4, port: anchor.endPort },
       startArrowhead: hasStartArrow ? 'arrow' : null,
       endArrowhead: hasEndArrow ? 'arrow' : null,
       arrowRouting: routing,
@@ -941,18 +2493,33 @@ export function compileArchitectDslToElements(
     });
   }
 
-  // 4. Emit optional Legend card
+  // 4. Emit Legend card with structured tableData rows so color swatches render crisply on canvas
   if (parsed.legendItems.length > 0) {
     const allRects = [...nodeBoxes.values(), ...groupBoxes.values()];
     const maxRight = allRects.length > 0 ? Math.max(...allRects.map((r) => r.x + r.width)) : originX + 500;
     const minTop = allRects.length > 0 ? Math.min(...allRects.map((r) => r.y)) : originY;
     const legendKey = 'legend:main';
     const manual = manualOverrides[legendKey];
-    const legendW = manual?.width ?? 230;
-    const legendH = manual?.height ?? Math.max(88, 44 + parsed.legendItems.length * 24);
+    const legendW = manual?.width ?? 236;
+    const legendH = manual?.height ?? Math.max(104, 68 + parsed.legendItems.length * 24);
     const legendX = manual?.x ?? Math.round(maxRight + 44);
     const legendY = manual?.y ?? Math.round(minTop);
     if (manual) appliedOverrideCount++;
+
+    const protoList = Array.from(
+      new Set(parsed.connections.map((c) => c.label?.trim()).filter(Boolean))
+    )
+      .slice(0, 4)
+      .join(' · ');
+
+    const legendRows: string[][] = [
+      ['__HEADER__', 'DIAGRAM LEGEND', protoList || 'HTTPS · gRPC · Events'],
+      ...parsed.legendItems.map((it) => {
+        const swatch = resolveColorSpec(it.color || 'blue', 'outline', 'blue').strokeColor;
+        const badge = it.connection ? it.connection : it.icon ? it.icon : '';
+        return [swatch, it.label, badge];
+      }),
+    ];
 
     const legendText = [
       'LEGEND',
@@ -971,10 +2538,10 @@ export function compileArchitectDslToElements(
       width: legendW,
       height: legendH,
       angle: 0,
-      strokeColor: '#94a3b8',
-      backgroundColor: '#f8fafc',
+      strokeColor: '#2563eb',
+      backgroundColor: '#ffffff',
       fillStyle: 'solid',
-      strokeWidth: 1.25,
+      strokeWidth: 1.5,
       strokeStyle: 'solid',
       roughness: 0,
       opacity: 100,
@@ -984,7 +2551,9 @@ export function compileArchitectDslToElements(
       version: 1,
       isDeleted: false,
       shapeVariant: 'legend-card',
+      tableData: { rows: legendRows, headerRow: true },
       text: legendText,
+      subtitle: protoList || 'HTTPS · gRPC · Events',
       fontSize: 11.5,
       fontFamily: 3,
       textAlign: 'left',
@@ -1008,14 +2577,14 @@ export function extractManualOverridesFromElements(
   const auto = compileArchitectDslToElements(source, { manualOverrides: {} });
   const autoByKey = new Map<string, ExcalidrawElement>();
   for (const el of auto.elements) {
-    if (el.dslKey && el.type !== 'arrow') {
+    if (el.dslKey && el.type !== 'arrow' && el.type !== 'line') {
       autoByKey.set(el.dslKey, el);
     }
   }
 
   const next: Record<string, ArchitectLayoutOverride> = { ...existingOverrides };
   for (const el of liveElements) {
-    if (!el.dslKey || el.isDeleted || el.type === 'arrow') continue;
+    if (!el.dslKey || el.isDeleted || el.type === 'arrow' || el.type === 'line') continue;
     const base = autoByKey.get(el.dslKey);
     if (!base) continue;
     const moved =
@@ -1039,13 +2608,56 @@ export function extractManualOverridesFromElements(
 
 /**
  * Reverse-serializes native canvas elements into clean Velum Architecture DSL
- * so any existing canvas diagram can be edited as code immediately.
+ * (auto-detecting ERD tables vs Cloud Architecture topology).
  */
 export function serializeElementsToArchitectDsl(
   elements: ExcalidrawElement[],
   boardTitle?: string
 ): string {
   const active = elements.filter((e) => !e.isDeleted && !e.isHidden);
+  const erdTables = active.filter((e) => e.shapeVariant === 'erd-table' && e.tableData?.rows?.length);
+
+  // If canvas is primarily an ERD diagram, serialize into Eraser ERD syntax
+  if (erdTables.length >= 2) {
+    const lines: string[] = [
+      '// Synced from Velum Architect ERD Canvas',
+      'type erd',
+      `title ${boardTitle || 'Database Schema'}`,
+      'colorMode pastel',
+      '',
+    ];
+    const idToTable = new Map<string, string>();
+    for (const tbl of erdTables) {
+      const rows = tbl.tableData!.rows;
+      const rawName = (rows[0]?.[0] || tbl.name || 'table').trim().replace(/\s+/g, '_');
+      idToTable.set(tbl.id, rawName);
+      lines.push(`${rawName} [icon: ${tbl.iconKey || 'database'}, color: ${tbl.strokeColor || 'indigo'}] {`);
+      for (const row of rows.slice(1)) {
+        const colName = row[0] || 'column';
+        const colType = row[1] || 'string';
+        const keyTag = row[2] ? ` ${row[2].toLowerCase()}` : '';
+        lines.push(`  ${colName} ${colType}${keyTag}`);
+      }
+      lines.push('}', '');
+    }
+    const connectors = active.filter((e) => e.type === 'arrow');
+    for (const c of connectors) {
+      const from = c.startBinding?.elementId ? idToTable.get(c.startBinding.elementId) : null;
+      const to = c.endBinding?.elementId ? idToTable.get(c.endBinding.elementId) : null;
+      if (!from || !to) continue;
+      const op =
+        c.startArrowhead === 'crowsfoot' && c.endArrowhead === 'crowsfoot'
+          ? '<>'
+          : c.startArrowhead === 'crowsfoot'
+          ? '>'
+          : c.endArrowhead === 'crowsfoot'
+          ? '<'
+          : '-';
+      lines.push(`${from}.id ${op} ${to}.id`);
+    }
+    return lines.join('\n').trim();
+  }
+
   const boundaries = active.filter(
     (e) => e.shapeVariant === 'vpc-boundary' || e.shapeVariant === 'swimlane'
   );
@@ -1086,7 +2698,7 @@ export function serializeElementsToArchitectDsl(
 
   const formatNodeLine = (n: ExcalidrawElement, indent = '') => {
     const name = idToName.get(n.id) || 'Service';
-    const quotedName = /[:,\->]|^(title|direction|legend|colorMode|connectorStyle)\b/i.test(name)
+    const quotedName = /[:,\->]|^(title|direction|legend|colorMode|styleMode|connectorStyle|type)\b/i.test(name)
       ? `"${name}"`
       : name;
     const props: string[] = [];

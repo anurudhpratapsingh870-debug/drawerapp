@@ -254,7 +254,7 @@ export function computeWrappedTextHeight(
   measureTextWidth?: (str: string) => number
 ): number {
   const effSize =
-    fontFamily === 1 || fontFamily === 5 || fontFamily === 6
+    fontFamily === 6
       ? Math.round(fontSize * 1.12 * 10) / 10
       : fontSize;
   const lines = wrapTextLinesToWidth(

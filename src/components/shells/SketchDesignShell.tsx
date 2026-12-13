@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowheadType,
+  ArrowRouting,
   CanvasGridStyle,
   CommentThread,
   ElementShadow,
@@ -14,6 +16,11 @@ import {
   SketchPaletteId,
   StrokeStyle,
 } from '../../types/excalidraw';
+import {
+  SKETCH_FONT_FAMILIES,
+  SKETCH_FONT_SIZE_PRESETS,
+  SKETCH_STROKE_WIDTHS,
+} from '../../utils/sketchDefaults';
 import { getNormalizedBounds } from '../../utils/excalidrawGeometry';
 import {
   BASIC_FLOWCHART_SHAPES,
@@ -35,6 +42,7 @@ import {
   getNextCalloutNumber,
 } from '../../utils/workspaceModeEngine';
 import { CANVAS_TEMPLATES, CanvasTemplateId } from '../../utils/canvasTemplates';
+import { SKETCH_FRAME_PRESETS, SketchFramePreset, getOrderedSlideFrames } from '../../utils/sketchPlusEngine';
 import {
   IconAlignBottom,
   IconAlignCenterH,
@@ -129,6 +137,26 @@ export interface SketchDesignShellProps {
   sketchFillStyle: FillStyle;
   sketchFillSoftWash: boolean;
   onChangeSketchFillTexture: (texture: 'solid' | 'hachure' | 'cross-hatch' | 'soft-wash') => void;
+  sketchStrokeWidth: number;
+  onChangeSketchStrokeWidth: (w: number) => void;
+  sketchStrokeStyle: StrokeStyle;
+  onChangeSketchStrokeStyle: (s: StrokeStyle) => void;
+  sketchRoundness: boolean;
+  onChangeSketchRoundness: (r: boolean) => void;
+  sketchOpacity: number;
+  onChangeSketchOpacity: (op: number) => void;
+  sketchFontFamily: FontFamilyId;
+  onChangeSketchFontFamily: (ff: FontFamilyId) => void;
+  sketchFontSize: number;
+  onChangeSketchFontSize: (sz: number) => void;
+  sketchTextAlign: 'left' | 'center' | 'right';
+  onChangeSketchTextAlign: (al: 'left' | 'center' | 'right') => void;
+  sketchArrowRouting: ArrowRouting;
+  onChangeSketchArrowRouting: (r: ArrowRouting) => void;
+  sketchStartArrowhead: ArrowheadType;
+  onChangeSketchStartArrowhead: (ah: ArrowheadType) => void;
+  sketchEndArrowhead: ArrowheadType;
+  onChangeSketchEndArrowhead: (ah: ArrowheadType) => void;
   sketchPaletteId: SketchPaletteId;
   onApplySketchPalette: (paletteId: SketchPaletteId) => void;
   sketchHeadingFont: SketchHeadingFont;
@@ -183,6 +211,16 @@ export interface SketchDesignShellProps {
   zenFocusActive?: boolean;
   onToggleZenFocus?: () => void;
   zenMode?: boolean;
+  // Layer 2: Sketch Plus Super-Tools (Web Embed, AI/Code, Find, Slides/PDF/PPTX)
+  onOpenWebEmbed?: () => void;
+  onOpenSketchAI?: (tab: 'diagram' | 'mermaid' | 'wireframe') => void;
+  onOpenFindReplace?: () => void;
+  onInsertPresetFrame?: (presetId: SketchFramePreset['id']) => void;
+  onAutoWrapBoardAsSlide?: () => void;
+  onReorderSlideFrame?: (frameId: string, direction: 'up' | 'down') => void;
+  onUpdateFrameMeta?: (frameId: string, patch: { frameName?: string; speakerNotes?: string }) => void;
+  onExportPDF?: () => void;
+  onExportPPTX?: () => void;
   children: React.ReactNode;
 }
 
@@ -505,6 +543,26 @@ export function SketchDesignShell({
   sketchFillStyle,
   sketchFillSoftWash,
   onChangeSketchFillTexture,
+  sketchStrokeWidth,
+  onChangeSketchStrokeWidth,
+  sketchStrokeStyle,
+  onChangeSketchStrokeStyle,
+  sketchRoundness,
+  onChangeSketchRoundness,
+  sketchOpacity,
+  onChangeSketchOpacity,
+  sketchFontFamily,
+  onChangeSketchFontFamily,
+  sketchFontSize,
+  onChangeSketchFontSize,
+  sketchTextAlign,
+  onChangeSketchTextAlign,
+  sketchArrowRouting,
+  onChangeSketchArrowRouting,
+  sketchStartArrowhead,
+  onChangeSketchStartArrowhead,
+  sketchEndArrowhead,
+  onChangeSketchEndArrowhead,
   sketchPaletteId,
   onApplySketchPalette,
   sketchHeadingFont,
@@ -555,6 +613,15 @@ export function SketchDesignShell({
   zenFocusActive = false,
   onToggleZenFocus,
   zenMode = false,
+  onOpenWebEmbed,
+  onOpenSketchAI,
+  onOpenFindReplace,
+  onInsertPresetFrame,
+  onAutoWrapBoardAsSlide,
+  onReorderSlideFrame,
+  onUpdateFrameMeta,
+  onExportPDF,
+  onExportPPTX,
   children,
 }: SketchDesignShellProps) {
   const [showBrushPop, setShowBrushPop] = useState(false);
@@ -570,8 +637,11 @@ export function SketchDesignShell({
   const [showCollaboratorsPop, setShowCollaboratorsPop] = useState(false);
   const [showHelpShortcutsPop, setShowHelpShortcutsPop] = useState(false);
   const [manualStyleOpen, setManualStyleOpen] = useState(false);
-  const [libraryTab, setLibraryTab] = useState<'library' | 'templates' | 'layers'>('library');
+  const [libraryTab, setLibraryTab] = useState<'library' | 'slides' | 'templates' | 'layers'>('library');
   const [assetQuery, setAssetQuery] = useState('');
+  const [linkEditorOpen, setLinkEditorOpen] = useState(false);
+  const [linkUrlDraft, setLinkUrlDraft] = useState('');
+  const [expandedNotesFrameId, setExpandedNotesFrameId] = useState<string | null>(null);
 
   // Auto-dismiss all non-permanent popovers / drawers when clicking canvas or pressing Escape
   useEffect(() => {
@@ -693,7 +763,11 @@ export function SketchDesignShell({
     setFillHexInput(
       targetFill && targetFill !== 'transparent' ? targetFill.toUpperCase() : 'NONE'
     );
-  }, [primary?.id, primary?.strokeColor, primary?.backgroundColor, sketchStrokeColor, sketchFillColor]);
+    setLinkUrlDraft(primary?.docsUrl || '');
+    setLinkEditorOpen(false);
+  }, [primary?.id, primary?.strokeColor, primary?.backgroundColor, primary?.docsUrl, sketchStrokeColor, sketchFillColor]);
+
+  const orderedSlides = useMemo(() => getOrderedSlideFrames(allPageElements), [allPageElements]);
 
   const commitStrokeHex = () => {
     const clean = strokeHexInput.trim();
@@ -1014,6 +1088,39 @@ export function SketchDesignShell({
   }, [primary, sketchFillSoftWash, sketchFillStyle]);
 
   const activeRoughness = primary ? primary.roughness : sketchRoughness;
+  const activeStrokeWidth = primary ? primary.strokeWidth : sketchStrokeWidth;
+  const activeStrokeStyle = primary ? primary.strokeStyle : sketchStrokeStyle;
+  const activeRoundness = primary
+    ? primary.roundness !== false && (primary.borderRadius ?? 1) > 0
+    : sketchRoundness;
+  const activeOpacity = primary ? primary.opacity ?? 100 : sketchOpacity;
+  const activeFontFamily = primary ? primary.fontFamily ?? 1 : sketchFontFamily;
+  const activeFontSize = primary ? primary.fontSize ?? 20 : sketchFontSize;
+  const activeTextAlign = primary ? primary.textAlign ?? 'center' : sketchTextAlign;
+  const activeArrowRouting = primary ? primary.arrowRouting ?? 'straight' : sketchArrowRouting;
+  const activeStartArrowhead = primary ? primary.startArrowhead ?? null : sketchStartArrowhead;
+  const activeEndArrowhead = primary
+    ? primary.endArrowhead ?? (primary.type === 'arrow' ? 'arrow' : null)
+    : sketchEndArrowhead;
+
+  const subjectType = primary ? primary.type : tool === 'cylinder' ? 'rectangle' : tool;
+  const hasFillableShape =
+    subjectType === 'rectangle' ||
+    subjectType === 'diamond' ||
+    subjectType === 'ellipse' ||
+    subjectType === 'sticky';
+  const isConnectorSubject = subjectType === 'arrow' || subjectType === 'line';
+  const isArrowSubject = subjectType === 'arrow';
+  const isFreehandSubject = subjectType === 'freedraw' || subjectType === 'highlighter';
+  const isTextSubject =
+    subjectType === 'text' || Boolean(primary && primary.text && primary.text.trim().length > 0);
+  const isShapeWithEdges =
+    subjectType === 'rectangle' ||
+    subjectType === 'diamond' ||
+    subjectType === 'sticky' ||
+    (isConnectorSubject && activeArrowRouting === 'elbow');
+  const isStrokeCapable =
+    subjectType !== 'text' && subjectType !== 'image' && subjectType !== 'frame';
 
   const excalidrawTools: Array<{
     id: ElementType;
@@ -1341,7 +1448,7 @@ export function SketchDesignShell({
               {showMoreShapesPop && (
                 <div
                   data-testid="sketch-more-shapes-popover"
-                  className="absolute top-10 right-0 z-50 w-64 p-2.5 rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-xl space-y-2.5"
+                  className="absolute top-10 right-0 z-50 w-72 p-2.5 rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-xl space-y-2.5"
                 >
                   <div className="text-[11px] font-semibold text-[var(--velum-ink-secondary)] px-1">
                     Extra Tools
@@ -1358,6 +1465,46 @@ export function SketchDesignShell({
                     >
                       <IconFrame className="w-3.5 h-3.5" />
                       <span>Frame (F)</span>
+                    </button>
+                    {onInsertPresetFrame && (
+                      <button
+                        type="button"
+                        data-testid="sketch-tool-slide-frame"
+                        onClick={() => {
+                          onInsertPresetFrame('slide-16-9');
+                          setShowMoreShapesPop(false);
+                        }}
+                        className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] flex items-center gap-2 text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                      >
+                        <IconPlay className="w-3.5 h-3.5" />
+                        <span>16:9 Slide</span>
+                      </button>
+                    )}
+                    {onOpenWebEmbed && (
+                      <button
+                        type="button"
+                        data-testid="sketch-tool-web-embed"
+                        onClick={() => {
+                          setShowMoreShapesPop(false);
+                          onOpenWebEmbed();
+                        }}
+                        className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] flex items-center gap-2 text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                      >
+                        <IconLinkGlyph className="w-3.5 h-3.5" />
+                        <span>Web Embed</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="sketch-tool-laser"
+                      onClick={() => {
+                        onSelectTool('laser');
+                        setShowMoreShapesPop(false);
+                      }}
+                      className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] flex items-center gap-2 text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                    >
+                      <IconLaser className="w-3.5 h-3.5" />
+                      <span>Laser (K)</span>
                     </button>
                     <button
                       type="button"
@@ -1383,21 +1530,62 @@ export function SketchDesignShell({
                       <TableToolIcon className="w-3.5 h-3.5" />
                       <span>Table</span>
                     </button>
-                    <button
-                      type="button"
-                      data-testid="sketch-tool-laser"
-                      onClick={() => {
-                        onSelectTool('laser');
-                        setShowMoreShapesPop(false);
-                      }}
-                      className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] flex items-center gap-2 text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer"
-                    >
-                      <IconLaser className="w-3.5 h-3.5" />
-                      <span>Laser (K)</span>
-                    </button>
                   </div>
 
-                  <div className="pt-1 border-t border-[var(--velum-border)]">
+                  {onOpenSketchAI && (
+                    <div className="pt-1.5 border-t border-[var(--velum-border)] space-y-1">
+                      <div className="text-[11px] font-semibold text-[var(--velum-ink-secondary)] px-1">
+                        Generate &amp; Code
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="sketch-ai-text-to-diagram"
+                        onClick={() => {
+                          setShowMoreShapesPop(false);
+                          onOpenSketchAI('diagram');
+                        }}
+                        className="w-full h-8 px-2.5 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center justify-between text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      >
+                        <span className="flex items-center gap-2">
+                          <IconSpark className="w-3.5 h-3.5 text-[#6965db]" />
+                          <span>Text to Diagram</span>
+                        </span>
+                        <span className="text-[10px] text-[var(--velum-ink-muted)]">AI</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="sketch-ai-mermaid"
+                        onClick={() => {
+                          setShowMoreShapesPop(false);
+                          onOpenSketchAI('mermaid');
+                        }}
+                        className="w-full h-8 px-2.5 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center justify-between text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      >
+                        <span className="flex items-center gap-2">
+                          <IconLayers className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" />
+                          <span>Mermaid to Sketch</span>
+                        </span>
+                        <span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">.mmd</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="sketch-ai-wireframe-code"
+                        onClick={() => {
+                          setShowMoreShapesPop(false);
+                          onOpenSketchAI('wireframe');
+                        }}
+                        className="w-full h-8 px-2.5 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center justify-between text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      >
+                        <span className="flex items-center gap-2">
+                          <IconFrame className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" />
+                          <span>Wireframe to Code</span>
+                        </span>
+                        <span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">TSX</span>
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="pt-1.5 border-t border-[var(--velum-border)]">
                     <div className="text-[11px] font-semibold text-[var(--velum-ink-secondary)] px-1 mb-1.5">
                       Diagram Shapes
                     </div>
@@ -1429,7 +1617,24 @@ export function SketchDesignShell({
                     </div>
                   </div>
 
-                  <div className="pt-1 border-t border-[var(--velum-border)]">
+                  <div className="pt-1.5 border-t border-[var(--velum-border)] space-y-1">
+                    {onOpenFindReplace && (
+                      <button
+                        type="button"
+                        data-testid="sketch-tool-find"
+                        onClick={() => {
+                          setShowMoreShapesPop(false);
+                          onOpenFindReplace();
+                        }}
+                        className="w-full h-8 px-2.5 rounded-[8px] text-[11.5px] font-medium flex items-center justify-between text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      >
+                        <span className="flex items-center gap-2">
+                          <IconSearch className="w-3.5 h-3.5" />
+                          <span>Find on Canvas</span>
+                        </span>
+                        <span className="text-[10px] font-mono">⌘F</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       data-testid="sketch-bottom-ink-to-shape"
@@ -1860,322 +2065,490 @@ export function SketchDesignShell({
                 </div>
               </div>
 
-              {/* Background Fill */}
-              <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                  Background
-                </div>
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <div className="flex items-center gap-1 shrink-0">
-                    {QUICK_FILL_SWATCHES.map((hex) => {
+              {/* Background Fill & Fill Texture (only for fillable shapes or general inspector) */}
+              {(hasFillableShape || (!primary && subjectType === 'selection')) && (
+                <>
+                  <div className="space-y-1.5">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      Background
+                    </div>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex items-center gap-1 shrink-0">
+                        {QUICK_FILL_SWATCHES.map((hex) => {
+                          const active =
+                            (primary?.backgroundColor ?? sketchFillColor).toLowerCase() === hex.toLowerCase();
+                          return (
+                            <button
+                              key={hex}
+                              type="button"
+                              title={hex === 'transparent' ? 'No Fill' : hex}
+                              onClick={() => {
+                                if (primary) {
+                                  onPatchSelected({ backgroundColor: hex }, 'Fill Color');
+                                } else {
+                                  onSelectSketchFillColor(hex);
+                                }
+                              }}
+                              className={`w-5 h-5 rounded-[5px] border cursor-pointer transition-transform ${
+                                active
+                                  ? 'border-[var(--velum-accent)] ring-1 ring-[var(--velum-accent)] scale-110'
+                                  : 'border-black/15 dark:border-white/20 hover:scale-105'
+                              }`}
+                              style={{
+                                background:
+                                  hex === 'transparent'
+                                    ? 'repeating-conic-gradient(#cbd5e1 0% 25%, transparent 0% 50%) 50% / 8px 8px'
+                                    : hex,
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
+                      <input
+                        type="text"
+                        aria-label="Fill hex"
+                        data-testid="sketch-inspector-fill-hex"
+                        value={fillHexInput}
+                        onChange={(e) => setFillHexInput(e.target.value)}
+                        onBlur={commitFillHex}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            commitFillHex();
+                            (e.target as HTMLInputElement).blur();
+                          }
+                        }}
+                        className="min-w-0 flex-1 h-6 px-1.5 rounded-[5px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono-tabular text-[10px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                      />
+                      <button
+                        type="button"
+                        title="Pick Fill Color (Eyedropper)"
+                        aria-label="Pick Fill Color"
+                        onClick={() => triggerEyedropper('fill')}
+                        className="w-6 h-6 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink-muted)] cursor-pointer shrink-0 transition-colors"
+                      >
+                        <IconEyedropper className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Fill Texture: Hachure / Cross-Hatch / Solid */}
+                  <div className="space-y-1.5">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      Fill
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="sketch-fill-texture-hachure"
+                        title="Hachure"
+                        onClick={() => {
+                          if (primary) onPatchSelected({ fillStyle: 'hachure', fillOpacity: 100 }, 'Hachure Fill');
+                          else onChangeSketchFillTexture('hachure');
+                        }}
+                        className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                          activeFillTexture === 'hachure'
+                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
+                            : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                        }`}
+                      >
+                        <IconFillHachure className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="sketch-fill-texture-cross-hatch"
+                        title="Cross-hatch"
+                        onClick={() => {
+                          if (primary) onPatchSelected({ fillStyle: 'cross-hatch', fillOpacity: 100 }, 'Cross-hatch Fill');
+                          else onChangeSketchFillTexture('cross-hatch');
+                        }}
+                        className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                          activeFillTexture === 'cross-hatch'
+                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
+                            : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                        }`}
+                      >
+                        <IconFillCrossHatch className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="sketch-fill-texture-solid"
+                        title="Solid"
+                        onClick={() => {
+                          if (primary) onPatchSelected({ fillStyle: 'solid', fillOpacity: 100 }, 'Solid Fill');
+                          else onChangeSketchFillTexture('solid');
+                        }}
+                        className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                          activeFillTexture === 'solid'
+                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
+                            : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                        }`}
+                      >
+                        <IconFillSolid className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Stroke Width: Thin (1), Bold (2), Extra bold (4) */}
+              {isStrokeCapable && (
+                <div className="space-y-1.5">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    Stroke width
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {SKETCH_STROKE_WIDTHS.map((w, idx) => {
                       const active =
-                        (primary?.backgroundColor ?? sketchFillColor).toLowerCase() === hex.toLowerCase();
+                        idx === 0
+                          ? activeStrokeWidth <= 1.4
+                          : idx === 1
+                          ? activeStrokeWidth > 1.4 && activeStrokeWidth <= 3
+                          : activeStrokeWidth > 3;
+                      const title = idx === 0 ? 'Thin (1px)' : idx === 1 ? 'Bold (2px)' : 'Extra bold (4px)';
                       return (
                         <button
-                          key={hex}
+                          key={w}
                           type="button"
-                          title={hex === 'transparent' ? 'No Fill' : hex}
+                          data-testid={`sketch-stroke-width-${w}`}
+                          title={title}
                           onClick={() => {
-                            if (primary) {
-                              onPatchSelected({ backgroundColor: hex }, 'Fill Color');
-                            } else {
-                              onSelectSketchFillColor(hex);
-                            }
+                            if (primary) onPatchSelected({ strokeWidth: w }, title);
+                            else onChangeSketchStrokeWidth(w);
                           }}
-                          className={`w-5 h-5 rounded-[5px] border cursor-pointer transition-transform ${
+                          className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
                             active
-                              ? 'border-[var(--velum-accent)] ring-1 ring-[var(--velum-accent)] scale-110'
-                              : 'border-black/15 dark:border-white/20 hover:scale-105'
+                              ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
+                              : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                           }`}
-                          style={{
-                            background:
-                              hex === 'transparent'
-                                ? 'repeating-conic-gradient(#cbd5e1 0% 25%, transparent 0% 50%) 50% / 8px 8px'
-                                : hex,
-                          }}
-                        />
+                        >
+                          {idx === 0 ? (
+                            <IconStrokeWidthThin className="w-5 h-2.5" />
+                          ) : idx === 1 ? (
+                            <IconStrokeWidthMedium className="w-5 h-2.5" />
+                          ) : (
+                            <IconStrokeWidthBold className="w-5 h-2.5" />
+                          )}
+                        </button>
                       );
                     })}
                   </div>
-                  <input
-                    type="text"
-                    aria-label="Fill hex"
-                    data-testid="sketch-inspector-fill-hex"
-                    value={fillHexInput}
-                    onChange={(e) => setFillHexInput(e.target.value)}
-                    onBlur={commitFillHex}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        commitFillHex();
-                        (e.target as HTMLInputElement).blur();
-                      }
-                    }}
-                    className="min-w-0 flex-1 h-6 px-1.5 rounded-[5px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono-tabular text-[10px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
-                  />
-                  <button
-                    type="button"
-                    title="Pick Fill Color (Eyedropper)"
-                    aria-label="Pick Fill Color"
-                    onClick={() => triggerEyedropper('fill')}
-                    className="w-6 h-6 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink-muted)] cursor-pointer shrink-0 transition-colors"
-                  >
-                    <IconEyedropper className="w-3.5 h-3.5" />
-                  </button>
                 </div>
-              </div>
-
-              {/* Fill Texture: Hachure / Cross-Hatch / Solid */}
-              <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                  Fill
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="sketch-fill-texture-hachure"
-                    title="Hachure"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ fillStyle: 'hachure', fillOpacity: 100 }, 'Hachure Fill');
-                      else onChangeSketchFillTexture('hachure');
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      activeFillTexture === 'hachure'
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconFillHachure className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="sketch-fill-texture-cross-hatch"
-                    title="Cross-hatch"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ fillStyle: 'cross-hatch', fillOpacity: 100 }, 'Cross-hatch Fill');
-                      else onChangeSketchFillTexture('cross-hatch');
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      activeFillTexture === 'cross-hatch'
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconFillCrossHatch className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="sketch-fill-texture-solid"
-                    title="Solid"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ fillStyle: 'solid', fillOpacity: 100 }, 'Solid Fill');
-                      else onChangeSketchFillTexture('solid');
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      activeFillTexture === 'solid'
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconFillSolid className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Stroke Width */}
-              <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                  Stroke width
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    title="Thin"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ strokeWidth: 1.5 }, 'Thin Stroke');
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      primary && Math.abs(primary.strokeWidth - 1.5) < 0.4
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconStrokeWidthThin className="w-5 h-2.5" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Medium"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ strokeWidth: 2.5 }, 'Medium Stroke');
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      !primary || Math.abs(primary.strokeWidth - 2.5) < 0.4
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconStrokeWidthMedium className="w-5 h-2.5" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Bold"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ strokeWidth: 4 }, 'Bold Stroke');
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      primary && Math.abs(primary.strokeWidth - 4) < 0.4
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconStrokeWidthBold className="w-5 h-2.5" />
-                  </button>
-                </div>
-              </div>
+              )}
 
               {/* Stroke Style */}
-              <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                  Stroke style
+              {isStrokeCapable && !isFreehandSubject && (
+                <div className="space-y-1.5">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    Stroke style
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'solid' as StrokeStyle, title: 'Solid', Icon: IconStrokeStyleSolid },
+                        { id: 'dashed' as StrokeStyle, title: 'Dashed', Icon: IconStrokeStyleDashed },
+                        { id: 'dotted' as StrokeStyle, title: 'Dotted', Icon: IconStrokeStyleDotted },
+                      ] as const
+                    ).map(({ id, title, Icon }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        data-testid={`sketch-stroke-style-${id}`}
+                        title={title}
+                        onClick={() => {
+                          if (primary) onPatchSelected({ strokeStyle: id }, `${title} Stroke`);
+                          else onChangeSketchStrokeStyle(id);
+                        }}
+                        className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                          activeStrokeStyle === id
+                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
+                            : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                        }`}
+                      >
+                        <Icon className="w-5 h-2.5" />
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    title="Solid"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ strokeStyle: 'solid' }, 'Solid Stroke');
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      !primary || primary.strokeStyle === 'solid'
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconStrokeStyleSolid className="w-5 h-2.5" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Dashed"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ strokeStyle: 'dashed' }, 'Dashed Stroke');
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      primary && primary.strokeStyle === 'dashed'
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconStrokeStyleDashed className="w-5 h-2.5" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Dotted"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ strokeStyle: 'dotted' }, 'Dotted Stroke');
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      primary && primary.strokeStyle === 'dotted'
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconStrokeStyleDotted className="w-5 h-2.5" />
-                  </button>
-                </div>
-              </div>
+              )}
 
               {/* Sloppiness / Stroke Feel */}
-              <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                  Sloppiness
+              {isStrokeCapable && !isFreehandSubject && (
+                <div className="space-y-1.5">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    Sloppiness
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="sketch-roughness-0"
+                      title="Architect (Straight)"
+                      onClick={() => {
+                        if (primary) onPatchSelected({ roughness: 0 }, 'Architect Feel');
+                        else onChangeSketchRoughness(0);
+                      }}
+                      className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                        activeRoughness === 0
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
+                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                      }`}
+                    >
+                      <IconSloppinessArchitect className="w-5 h-2.5" />
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="sketch-roughness-1"
+                      title="Artist (Slight curve)"
+                      onClick={() => {
+                        if (primary) onPatchSelected({ roughness: 1 }, 'Artist Feel');
+                        else onChangeSketchRoughness(1);
+                      }}
+                      className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                        activeRoughness === 1
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
+                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                      }`}
+                    >
+                      <IconSloppinessArtist className="w-5 h-2.5" />
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="sketch-roughness-2"
+                      title="Cartoonist (Rough curve)"
+                      onClick={() => {
+                        if (primary) onPatchSelected({ roughness: 2 }, 'Cartoonist Feel');
+                        else onChangeSketchRoughness(2);
+                      }}
+                      className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                        activeRoughness === 2
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
+                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                      }`}
+                    >
+                      <IconSloppinessCartoonist className="w-5 h-2.5" />
+                    </button>
+                  </div>
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="sketch-roughness-0"
-                    title="Architect (Straight)"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ roughness: 0 }, 'Architect Feel');
-                      else onChangeSketchRoughness(0);
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      activeRoughness === 0
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconSloppinessArchitect className="w-5 h-2.5" />
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="sketch-roughness-1"
-                    title="Artist (Slight curve)"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ roughness: 1 }, 'Artist Feel');
-                      else onChangeSketchRoughness(1);
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      activeRoughness === 1
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconSloppinessArtist className="w-5 h-2.5" />
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="sketch-roughness-2"
-                    title="Cartoonist (Rough curve)"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ roughness: 2 }, 'Cartoonist Feel');
-                      else onChangeSketchRoughness(2);
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      activeRoughness === 2
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconSloppinessCartoonist className="w-5 h-2.5" />
-                  </button>
-                </div>
-              </div>
+              )}
 
-              {/* Edges */}
-              <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                  Edges
+              {/* Edges: Sharp vs Adaptive Round */}
+              {isShapeWithEdges && (
+                <div className="space-y-1.5">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    Edges
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="sketch-edges-sharp"
+                      title="Sharp Edges"
+                      onClick={() => {
+                        if (primary) onPatchSelected({ roundness: false, borderRadius: 0 }, 'Sharp Edges');
+                        else onChangeSketchRoundness(false);
+                      }}
+                      className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                        !activeRoundness
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
+                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                      }`}
+                    >
+                      <IconEdgesSharp className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="sketch-edges-round"
+                      title="Round Edges"
+                      onClick={() => {
+                        if (primary) onPatchSelected({ roundness: true, borderRadius: undefined }, 'Round Edges');
+                        else onChangeSketchRoundness(true);
+                      }}
+                      className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                        activeRoundness
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
+                          : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                      }`}
+                    >
+                      <IconEdgesRound className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    title="Sharp Edges"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ roundness: false, borderRadius: 0 }, 'Sharp Edges');
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      primary && !primary.roundness && (primary.borderRadius ?? 0) === 0
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconEdgesSharp className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Round Edges"
-                    onClick={() => {
-                      if (primary) onPatchSelected({ roundness: true, borderRadius: 12 }, 'Round Edges');
-                    }}
-                    className={`h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
-                      !primary || primary.roundness || (primary.borderRadius ?? 0) > 0
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 shadow-xs'
-                        : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    <IconEdgesRound className="w-4 h-4" />
-                  </button>
+              )}
+
+              {/* Arrow Type & Arrowheads */}
+              {isConnectorSubject && (
+                <div className="space-y-2">
+                  <div className="space-y-1.5">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      Arrow type
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          { id: 'straight' as ArrowRouting, label: 'Sharp' },
+                          { id: 'curved' as ArrowRouting, label: 'Curved' },
+                          { id: 'elbow' as ArrowRouting, label: 'Elbow' },
+                        ] as const
+                      ).map((rt) => (
+                        <button
+                          key={rt.id}
+                          type="button"
+                          data-testid={`sketch-arrow-routing-${rt.id}`}
+                          onClick={() => {
+                            if (primary) onPatchSelected({ arrowRouting: rt.id }, `${rt.label} Arrow`);
+                            else onChangeSketchArrowRouting(rt.id);
+                          }}
+                          className={`h-7 rounded-[6px] text-[10.5px] font-medium cursor-pointer transition-colors ${
+                            activeArrowRouting === rt.id
+                              ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 font-semibold'
+                              : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                          }`}
+                        >
+                          {rt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {isArrowSubject && (
+                    <div className="space-y-1.5">
+                      <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                        Arrowheads
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <label className="flex flex-col gap-0.5 text-[10px] text-[var(--velum-ink-muted)]">
+                          <span>Start</span>
+                          <select
+                            aria-label="Start arrowhead"
+                            data-testid="sketch-start-arrowhead"
+                            value={activeStartArrowhead || 'none'}
+                            onChange={(e) => {
+                              const val = e.target.value === 'none' ? null : (e.target.value as ArrowheadType);
+                              if (primary) onPatchSelected({ startArrowhead: val }, 'Start Arrowhead');
+                              else onChangeSketchStartArrowhead(val);
+                            }}
+                            className="h-7 px-1.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                          >
+                            <option value="none">None</option>
+                            <option value="arrow">Arrow</option>
+                            <option value="triangle">Triangle</option>
+                            <option value="bar">Bar</option>
+                            <option value="dot">Dot</option>
+                            <option value="diamond">Diamond</option>
+                          </select>
+                        </label>
+                        <label className="flex flex-col gap-0.5 text-[10px] text-[var(--velum-ink-muted)]">
+                          <span>End</span>
+                          <select
+                            aria-label="End arrowhead"
+                            data-testid="sketch-end-arrowhead"
+                            value={activeEndArrowhead || 'none'}
+                            onChange={(e) => {
+                              const val = e.target.value === 'none' ? null : (e.target.value as ArrowheadType);
+                              if (primary) onPatchSelected({ endArrowhead: val }, 'End Arrowhead');
+                              else onChangeSketchEndArrowhead(val);
+                            }}
+                            className="h-7 px-1.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                          >
+                            <option value="none">None</option>
+                            <option value="arrow">Arrow</option>
+                            <option value="triangle">Triangle</option>
+                            <option value="bar">Bar</option>
+                            <option value="dot">Dot</option>
+                            <option value="diamond">Diamond</option>
+                          </select>
+                        </label>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
+
+              {/* Typography: Font Family (Excalifont/Nunito/Cascadia/Comic Shanns), Size (S/M/L/XL), Align */}
+              {isTextSubject && (
+                <div className="space-y-2">
+                  <div className="space-y-1.5">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      Font family
+                    </div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {SKETCH_FONT_FAMILIES.map((ff) => (
+                        <button
+                          key={ff.id}
+                          type="button"
+                          data-testid={`sketch-font-family-${ff.id}`}
+                          title={ff.label}
+                          onClick={() => {
+                            if (primary) onPatchSelected({ fontFamily: ff.id }, ff.label);
+                            else onChangeSketchFontFamily(ff.id);
+                          }}
+                          className={`h-7 rounded-[6px] text-[10.5px] font-medium cursor-pointer transition-colors ${
+                            activeFontFamily === ff.id
+                              ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 font-semibold'
+                              : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                          }`}
+                        >
+                          {ff.shortLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      Font size
+                    </div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {SKETCH_FONT_SIZE_PRESETS.map((preset) => {
+                        const active = Math.abs(activeFontSize - preset.size) <= 2;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            data-testid={`sketch-font-size-${preset.id}`}
+                            title={`${preset.label} (${preset.size}px)`}
+                            onClick={() => {
+                              if (primary) onPatchSelected({ fontSize: preset.size }, `${preset.label} Text`);
+                              else onChangeSketchFontSize(preset.size);
+                            }}
+                            className={`h-7 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 font-semibold'
+                                : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                            }`}
+                          >
+                            {preset.id}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      Text align
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(['left', 'center', 'right'] as const).map((al) => (
+                        <button
+                          key={al}
+                          type="button"
+                          data-testid={`sketch-text-align-${al}`}
+                          onClick={() => {
+                            if (primary) onPatchSelected({ textAlign: al }, `Align ${al}`);
+                            else onChangeSketchTextAlign(al);
+                          }}
+                          className={`h-7 rounded-[6px] text-[10.5px] font-medium capitalize cursor-pointer transition-colors ${
+                            activeTextAlign === al
+                              ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 font-semibold'
+                              : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                          }`}
+                        >
+                          {al}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Opacity */}
               <div className="space-y-1.5">
@@ -2184,7 +2557,7 @@ export function SketchDesignShell({
                     Opacity
                   </span>
                   <span className="font-mono-tabular text-[10px] text-[var(--velum-ink-muted)]">
-                    {Math.round(primary?.opacity ?? 100)}
+                    {Math.round(activeOpacity)}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -2192,215 +2565,266 @@ export function SketchDesignShell({
                   <input
                     type="range"
                     aria-label="Opacity"
+                    data-testid="sketch-opacity-slider"
                     min={0}
                     max={100}
-                    value={Math.round(primary?.opacity ?? 100)}
+                    value={Math.round(activeOpacity)}
                     onChange={(e) => {
-                      if (primary) onPatchSelected({ opacity: Number(e.target.value) }, 'Opacity');
+                      const val = Number(e.target.value);
+                      if (primary) onPatchSelected({ opacity: val }, 'Opacity');
+                      else onChangeSketchOpacity(val);
                     }}
                     className="flex-1 accent-[#6965db] cursor-pointer"
                   />
                   <span className="font-mono-tabular text-[10.5px] font-medium text-[var(--velum-ink)]">
-                    {Math.round(primary?.opacity ?? 100)}
+                    {Math.round(activeOpacity)}
                   </span>
-                </div>
-              </div>
-
-              {/* Layers Elevation */}
-              {onReorderLayer && (
-                <div className="space-y-1.5">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                    Layers
-                  </div>
-                  <div className="grid grid-cols-4 gap-1">
-                    <button
-                      type="button"
-                      title="Send to back"
-                      aria-label="Send to back"
-                      onClick={() => onReorderLayer('back')}
-                      className="h-7 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]/80 cursor-pointer"
-                    >
-                      <IconLayerSendToBack className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Send backward"
-                      aria-label="Send backward"
-                      onClick={() => onReorderLayer('backward')}
-                      className="h-7 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]/80 cursor-pointer"
-                    >
-                      <IconLayerSendBackward className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Bring forward"
-                      aria-label="Bring forward"
-                      onClick={() => onReorderLayer('forward')}
-                      className="h-7 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]/80 cursor-pointer"
-                    >
-                      <IconLayerBringForward className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Bring to front"
-                      aria-label="Bring to front"
-                      onClick={() => onReorderLayer('front')}
-                      className="h-7 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]/80 cursor-pointer"
-                    >
-                      <IconLayerBringToFront className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Align & Distribute */}
-              <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                  Align
-                </div>
-                <div className="grid grid-cols-4 gap-1">
-                  <button
-                    type="button"
-                    title="Align Left"
-                    onClick={() => onAlign('left')}
-                    className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
-                  >
-                    <IconAlignLeft className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Align Center H"
-                    onClick={() => onAlign('center')}
-                    className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
-                  >
-                    <IconAlignCenterH className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Align Right"
-                    onClick={() => onAlign('right')}
-                    className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
-                  >
-                    <IconAlignRight className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Align Top"
-                    onClick={() => onAlign('top')}
-                    className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
-                  >
-                    <IconAlignTop className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Align Middle V"
-                    onClick={() => onAlign('middle')}
-                    className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
-                  >
-                    <IconAlignMiddleV className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Align Bottom"
-                    onClick={() => onAlign('bottom')}
-                    className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
-                  >
-                    <IconAlignBottom className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Distribute Horizontally"
-                    onClick={() => onDistribute('horizontal')}
-                    className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
-                  >
-                    <IconDistributeHorizontal className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    title="Distribute Vertically"
-                    onClick={() => onDistribute('vertical')}
-                    className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
-                  >
-                    <IconDistributeVertical className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Action: Duplicate, Trash, Link */}
-              <div className="space-y-1.5 pt-1 border-t border-[var(--velum-border)]">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                  Action
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {onDuplicate && (
-                    <button
-                      type="button"
-                      title="Duplicate"
-                      onClick={onDuplicate}
-                      className="w-7 h-7 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center cursor-pointer transition-colors"
-                    >
-                      <IconCopy className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                  {isSingle && (
-                    <button
-                      type="button"
-                      title="Delete"
-                      onClick={() => onDeleteElement(primary.id)}
-                      className="w-7 h-7 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 flex items-center justify-center cursor-pointer transition-colors"
-                    >
-                      <IconTrash className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    title="Copy Link to Element"
-                    onClick={() => {
-                      if (primary && typeof window !== 'undefined') {
-                        navigator.clipboard?.writeText(`${window.location.origin}${window.location.pathname}#element=${primary.id}`);
-                      }
-                    }}
-                    className="w-7 h-7 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center cursor-pointer transition-colors"
-                  >
-                    <IconLinkGlyph className="w-3.5 h-3.5" />
-                  </button>
                 </div>
               </div>
 
               {primary && (
                 <>
-                  {/* Typography if text element */}
-                  <div className="space-y-1.5 pt-2 border-t border-[var(--velum-border)]">
-                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                      Font &amp; Text
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      {(
-                        [
-                          { id: 1 as FontFamilyId, label: 'Hand' },
-                          { id: 2 as FontFamilyId, label: 'Sans' },
-                          { id: 3 as FontFamilyId, label: 'Code' },
-                        ] as const
-                      ).map((ff) => (
+                  {/* Layers Elevation */}
+                  {onReorderLayer && (
+                    <div className="space-y-1.5">
+                      <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                        Layers
+                      </div>
+                      <div className="grid grid-cols-4 gap-1">
                         <button
-                          key={ff.id}
                           type="button"
-                          onClick={() => onPatchSelected({ fontFamily: ff.id }, 'Font Family')}
-                          className={`h-6.5 rounded-[5px] text-[10.5px] font-medium cursor-pointer ${
-                            (primary.fontFamily ?? 1) === ff.id
-                              ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                              : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
-                          }`}
+                          title="Send to back"
+                          aria-label="Send to back"
+                          onClick={() => onReorderLayer('back')}
+                          className="h-7 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]/80 cursor-pointer"
                         >
-                          {ff.label}
+                          <IconLayerSendToBack className="w-3.5 h-3.5" />
                         </button>
-                      ))}
+                        <button
+                          type="button"
+                          title="Send backward"
+                          aria-label="Send backward"
+                          onClick={() => onReorderLayer('backward')}
+                          className="h-7 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]/80 cursor-pointer"
+                        >
+                          <IconLayerSendBackward className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Bring forward"
+                          aria-label="Bring forward"
+                          onClick={() => onReorderLayer('forward')}
+                          className="h-7 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]/80 cursor-pointer"
+                        >
+                          <IconLayerBringForward className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Bring to front"
+                          aria-label="Bring to front"
+                          onClick={() => onReorderLayer('front')}
+                          className="h-7 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]/80 cursor-pointer"
+                        >
+                          <IconLayerBringToFront className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
+                  )}
+
+                  {/* Align & Distribute */}
+                  {selectedElements.length > 1 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                        Align
+                      </div>
+                      <div className="grid grid-cols-4 gap-1">
+                        <button
+                          type="button"
+                          title="Align Left"
+                          onClick={() => onAlign('left')}
+                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                        >
+                          <IconAlignLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Align Center H"
+                          onClick={() => onAlign('center')}
+                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                        >
+                          <IconAlignCenterH className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Align Right"
+                          onClick={() => onAlign('right')}
+                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                        >
+                          <IconAlignRight className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Align Top"
+                          onClick={() => onAlign('top')}
+                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                        >
+                          <IconAlignTop className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Align Middle V"
+                          onClick={() => onAlign('middle')}
+                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                        >
+                          <IconAlignMiddleV className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Align Bottom"
+                          onClick={() => onAlign('bottom')}
+                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                        >
+                          <IconAlignBottom className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Distribute Horizontally"
+                          onClick={() => onDistribute('horizontal')}
+                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                        >
+                          <IconDistributeHorizontal className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Distribute Vertically"
+                          onClick={() => onDistribute('vertical')}
+                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                        >
+                          <IconDistributeVertical className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Action: Duplicate, Trash, Link */}
+                  <div className="space-y-1.5 pt-1 border-t border-[var(--velum-border)]">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      Actions
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {onDuplicate && (
+                        <button
+                          type="button"
+                          title="Duplicate"
+                          onClick={onDuplicate}
+                          className="w-7 h-7 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <IconCopy className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {isSingle && (
+                        <button
+                          type="button"
+                          title="Delete"
+                          onClick={() => onDeleteElement(primary.id)}
+                          className="w-7 h-7 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <IconTrash className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {onToggleGroup && selectedElements.length > 1 && (
+                        <button
+                          type="button"
+                          title="Group / Ungroup"
+                          onClick={onToggleGroup}
+                          className="w-7 h-7 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <IconGroup className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        data-testid="sketch-element-link-btn"
+                        title={primary.docsUrl ? `Edit URL (${primary.docsUrl})` : 'Attach URL link to shape'}
+                        onClick={() => setLinkEditorOpen((v) => !v)}
+                        className={`w-7 h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                          linkEditorOpen || primary.docsUrl
+                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                            : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                        }`}
+                      >
+                        <IconLinkGlyph className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {linkEditorOpen && (
+                      <form
+                        data-testid="sketch-element-link-form"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const raw = linkUrlDraft.trim();
+                          if (!raw) {
+                            onPatchSelected({ docsUrl: undefined }, 'Clear Link');
+                            setLinkEditorOpen(false);
+                            return;
+                          }
+                          if (/^(javascript|data|vbscript):/i.test(raw)) return;
+                          const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+                          onPatchSelected({ docsUrl: normalized }, 'Attach Link');
+                          setLinkEditorOpen(false);
+                        }}
+                        className="space-y-1.5 pt-1"
+                      >
+                        <input
+                          type="text"
+                          data-testid="sketch-element-link-input"
+                          value={linkUrlDraft}
+                          onChange={(e) => setLinkUrlDraft(e.target.value)}
+                          placeholder="https://docs.example.com"
+                          className="w-full h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border-strong)] text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                        />
+                        <div className="flex items-center justify-between gap-1">
+                          <button
+                            type="submit"
+                            data-testid="sketch-element-link-save"
+                            className="flex-1 h-6.5 rounded-[5px] bg-[#6965db] hover:bg-[#5b57d1] text-white text-[10.5px] font-semibold cursor-pointer"
+                          >
+                            Save link
+                          </button>
+                          {primary.docsUrl && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onPatchSelected({ docsUrl: undefined }, 'Remove Link');
+                                setLinkUrlDraft('');
+                                setLinkEditorOpen(false);
+                              }}
+                              className="h-6.5 px-2 rounded-[5px] border border-[var(--velum-border)] text-[10.5px] text-[var(--velum-danger)] cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                      </form>
+                    )}
+
+                    {primary.docsUrl && !linkEditorOpen && (
+                      <div className="flex items-center justify-between gap-1 px-2 py-1 rounded-[6px] bg-[var(--velum-accent-soft)]/50 text-[10.5px]">
+                        <a
+                          href={primary.docsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[var(--velum-accent)] font-medium truncate hover:underline"
+                        >
+                          {primary.docsUrl.replace(/^https?:\/\//i, '')}
+                        </a>
+                      </div>
+                    )}
                   </div>
                 </>
               )}
 
-              {!primary && (
+              {!primary && (tool === 'selection' || tool === 'hand') && (
                 <>
                   {/* Canvas & Curated Sketch Palettes (Nothing Selected) */}
                   <div className="space-y-1.5 pt-2 border-t border-[var(--velum-border)]">
@@ -2536,12 +2960,13 @@ export function SketchDesignShell({
             onPointerDown={(e) => e.stopPropagation()}
             className="hidden sm:flex absolute top-14 right-3 z-30 w-[280px] max-h-[calc(100dvh-160px)] flex-col rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_8px_30px_rgba(15,23,42,0.14)] select-none overflow-hidden"
           >
-            {/* Header Tabs: Library | Templates | Layers */}
+            {/* Header Tabs: Library | Slides | Templates | Layers */}
             <div className="h-10 px-2 border-b border-[var(--velum-border)] flex items-center justify-between gap-1 shrink-0">
-              <div className="flex items-center gap-0.5">
+              <div className="flex items-center gap-0.5 min-w-0">
                 {(
                   [
                     { id: 'library' as const, label: 'Library' },
+                    { id: 'slides' as const, label: `Slides${orderedSlides.length > 0 ? ` (${orderedSlides.length})` : ''}` },
                     { id: 'templates' as const, label: 'Templates' },
                     { id: 'layers' as const, label: 'Layers' },
                   ] as const
@@ -2551,7 +2976,7 @@ export function SketchDesignShell({
                     type="button"
                     data-testid={`sketch-library-tab-${tab.id}`}
                     onClick={() => setLibraryTab(tab.id)}
-                    className={`h-7 px-2 rounded-[6px] text-[11.5px] font-medium cursor-pointer transition-colors ${
+                    className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                       libraryTab === tab.id
                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                         : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
@@ -2565,7 +2990,7 @@ export function SketchDesignShell({
                 type="button"
                 aria-label="Close Library"
                 onClick={() => setShowLibraryDrawer(false)}
-                className="w-6 h-6 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                className="w-6 h-6 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
               >
                 <IconClose className="w-3.5 h-3.5" />
               </button>
@@ -2689,6 +3114,182 @@ export function SketchDesignShell({
                       </div>
                     </section>
                   )}
+                </div>
+              </div>
+            ) : libraryTab === 'slides' ? (
+              <div data-testid="sketch-slides-panel" className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div className="p-2.5 border-b border-[var(--velum-border)] space-y-2 shrink-0">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    Add Slide Frame
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {SKETCH_FRAME_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        data-testid={`sketch-add-frame-${preset.id}`}
+                        onClick={() => onInsertPresetFrame?.(preset.id)}
+                        className="px-2 py-1.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/55 text-left cursor-pointer transition-colors"
+                      >
+                        <div className="text-[11px] font-semibold text-[var(--velum-ink)] leading-tight">
+                          + {preset.label}
+                        </div>
+                        <div className="text-[10px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                          {preset.dimensionsLabel}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto velum-thin-scroll p-2.5 space-y-2">
+                  {orderedSlides.length === 0 ? (
+                    <div className="py-5 px-2.5 text-center space-y-2.5 rounded-[10px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/35">
+                      <div className="text-[12px] font-semibold text-[var(--velum-ink)]">
+                        No slide frames yet
+                      </div>
+                      <p className="text-[11px] text-[var(--velum-ink-muted)] leading-relaxed">
+                        Wrap your current sketch into Slide 1 or drop 16:9 frames to present and export to PDF &amp; PPTX.
+                      </p>
+                      {onAutoWrapBoardAsSlide && (
+                        <button
+                          type="button"
+                          data-testid="sketch-wrap-board-slide-btn"
+                          onClick={onAutoWrapBoardAsSlide}
+                          className="w-full h-8 rounded-[8px] bg-[#6965db] hover:bg-[#5b57d1] text-white text-[11.5px] font-semibold cursor-pointer transition-colors"
+                        >
+                          Wrap Board as Slide 1
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    orderedSlides.map((frame, idx) => {
+                      const notesOpen = expandedNotesFrameId === frame.id;
+                      return (
+                        <div
+                          key={frame.id}
+                          data-testid={`sketch-slide-card-${idx + 1}`}
+                          className="p-2 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 space-y-1.5"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono-tabular text-[10.5px] font-bold text-[var(--velum-accent)] w-5 shrink-0">
+                              {String(idx + 1).padStart(2, '0')}
+                            </span>
+                            <input
+                              type="text"
+                              aria-label={`Slide ${idx + 1} title`}
+                              value={frame.frameName || `Slide ${idx + 1}`}
+                              onChange={(e) =>
+                                onUpdateFrameMeta?.(frame.id, { frameName: e.target.value })
+                              }
+                              className="flex-1 min-w-0 h-6.5 px-1.5 rounded-[5px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                            />
+                            <button
+                              type="button"
+                              title="Focus slide"
+                              onClick={() => {
+                                onSelectIds([frame.id]);
+                                onFocusElement(frame.id);
+                              }}
+                              className="h-6 px-1.5 rounded-[5px] text-[10px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface)] cursor-pointer"
+                            >
+                              Go
+                            </button>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-1 text-[10.5px]">
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => onReorderSlideFrame?.(frame.id, 'up')}
+                                className="h-5.5 px-1.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] disabled:opacity-35 cursor-pointer"
+                              >
+                                Up
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === orderedSlides.length - 1}
+                                onClick={() => onReorderSlideFrame?.(frame.id, 'down')}
+                                className="h-5.5 px-1.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] disabled:opacity-35 cursor-pointer"
+                              >
+                                Down
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setExpandedNotesFrameId(notesOpen ? null : frame.id)}
+                                className={`h-5.5 px-1.5 rounded-[4px] border cursor-pointer ${
+                                  notesOpen || frame.speakerNotes
+                                    ? 'border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-medium'
+                                    : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)]'
+                                }`}
+                              >
+                                Notes
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              aria-label={`Delete Slide ${idx + 1}`}
+                              onClick={() => onDeleteElement(frame.id)}
+                              className="w-5.5 h-5.5 rounded-[4px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] cursor-pointer"
+                            >
+                              <IconTrash className="w-3 h-3" />
+                            </button>
+                          </div>
+
+                          {notesOpen && (
+                            <textarea
+                              rows={2}
+                              aria-label={`Speaker notes for Slide ${idx + 1}`}
+                              value={frame.speakerNotes || ''}
+                              onChange={(e) =>
+                                onUpdateFrameMeta?.(frame.id, { speakerNotes: e.target.value })
+                              }
+                              placeholder="Speaker notes shown during presentation and exported to PDF/PPTX..."
+                              className="w-full p-2 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] resize-none"
+                            />
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                <div className="p-2.5 border-t border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 space-y-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="sketch-slides-present-btn"
+                    onClick={() => {
+                      setShowLibraryDrawer(false);
+                      onStartPresent();
+                    }}
+                    className="w-full h-8 rounded-[8px] bg-[#6965db] hover:bg-[#5b57d1] text-white text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <IconPlay className="w-3.5 h-3.5" />
+                    <span>Present Slides</span>
+                  </button>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {onExportPDF && (
+                      <button
+                        type="button"
+                        data-testid="sketch-slides-export-pdf"
+                        onClick={onExportPDF}
+                        className="h-7.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      >
+                        Export PDF
+                      </button>
+                    )}
+                    {onExportPPTX && (
+                      <button
+                        type="button"
+                        data-testid="sketch-slides-export-pptx"
+                        onClick={onExportPPTX}
+                        className="h-7.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      >
+                        Export PPTX
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ) : libraryTab === 'templates' ? (

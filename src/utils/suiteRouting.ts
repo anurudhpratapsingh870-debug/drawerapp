@@ -80,7 +80,7 @@ export function resolveRouteFromLocation(
   if (cleanPath === '/architect') {
     return { view: 'product-architect', workspaceLens: 'architect', subApp: 'architect' };
   }
-  if (cleanPath === '/workspace') {
+  if (cleanPath === '/workspace' || cleanPath === '/app/workspace') {
     return {
       view: 'workspace',
       workspaceLens: validAppParam || 'all',

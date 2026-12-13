@@ -56,3 +56,42 @@ export async function saveWorkspaceToServer(payload: {
     return { ok: false };
   }
 }
+
+export async function saveSceneToServer(scene: SceneDocument): Promise<{
+  ok: boolean;
+  sceneId?: string;
+  updatedAt?: string;
+  sceneCount?: number;
+}> {
+  try {
+    const res = await fetch(`/api/workspace/scenes/${encodeURIComponent(scene.id)}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(scene),
+    });
+    if (!res.ok) return { ok: false };
+    return (await res.json()) as { ok: boolean; sceneId?: string; updatedAt?: string; sceneCount?: number };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function deleteSceneFromServer(sceneId: string): Promise<{
+  ok: boolean;
+  deleted?: boolean;
+  updatedAt?: string;
+}> {
+  try {
+    const res = await fetch(`/api/workspace/scenes/${encodeURIComponent(sceneId)}`, {
+      method: 'DELETE',
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return { ok: false };
+    return (await res.json()) as { ok: boolean; deleted?: boolean; updatedAt?: string };
+  } catch {
+    return { ok: false };
+  }
+}

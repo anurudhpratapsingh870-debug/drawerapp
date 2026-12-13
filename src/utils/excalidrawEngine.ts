@@ -42,6 +42,7 @@ export function createExcalidrawElement(
 ): ExcalidrawElement {
   const id = partial.id || `el_${Math.random().toString(36).slice(2, 10)}`;
   return {
+    ...partial,
     id,
     type: partial.type,
     x: partial.x,
@@ -161,13 +162,49 @@ export function hitTestElement(el: ExcalidrawElement, worldPoint: Point, toleran
   }
 
   if ((el.type === 'arrow' || el.type === 'line') && el.points && el.points.length >= 2) {
-    const p1 = { x: el.x + el.points[0].x, y: el.y + el.points[0].y };
-    const p2 = {
-      x: el.x + el.points[el.points.length - 1].x,
-      y: el.y + el.points[el.points.length - 1].y,
-    };
-    const dist = distanceToSegment(worldPoint, p1, p2);
-    return dist <= tolerance + 6;
+    const geom = computeConnectorGeometry(el);
+    const hitTol = tolerance + 6;
+    if (el.arrowRouting === 'curved' || el.controlPoint) {
+      const steps = 20;
+      let prevPt = geom.start;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const omt = 1 - t;
+        const pt = {
+          x: omt * omt * geom.start.x + 2 * omt * t * geom.control.x + t * t * geom.end.x,
+          y: omt * omt * geom.start.y + 2 * omt * t * geom.control.y + t * t * geom.end.y,
+        };
+        if (distanceToSegment(worldPoint, prevPt, pt) <= hitTol) return true;
+        prevPt = pt;
+      }
+    } else if (el.arrowRouting === 'elbow' && geom.elbowPoints.length >= 2) {
+      for (let i = 0; i < geom.elbowPoints.length - 1; i++) {
+        if (distanceToSegment(worldPoint, geom.elbowPoints[i], geom.elbowPoints[i + 1]) <= hitTol) {
+          return true;
+        }
+      }
+    } else if (el.points.length > 2) {
+      for (let i = 0; i < el.points.length - 1; i++) {
+        const a = { x: el.x + el.points[i].x, y: el.y + el.points[i].y };
+        const bPt = { x: el.x + el.points[i + 1].x, y: el.y + el.points[i + 1].y };
+        if (distanceToSegment(worldPoint, a, bPt) <= hitTol) return true;
+      }
+    } else {
+      const dist = distanceToSegment(worldPoint, geom.start, geom.end);
+      if (dist <= hitTol) return true;
+    }
+
+    if (el.text && el.text.trim().length > 0) {
+      const labelPt = computePointOnConnector(el, el.labelPosition ?? 0.5);
+      const labelHalfW = Math.max(24, el.text.trim().length * 5);
+      if (
+        Math.abs(worldPoint.x - labelPt.x) <= labelHalfW + tolerance &&
+        Math.abs(worldPoint.y - labelPt.y) <= 16 + tolerance
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   const b = getNormalizedBounds(el);

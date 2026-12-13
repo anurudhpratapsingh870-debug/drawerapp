@@ -217,12 +217,12 @@ export function CanvasDirectOverlays({
     };
   };
 
-  // Pillar 2: Corner radius handle for single rectangle or sticky
+  // Pillar 2: Corner radius handle for single rectangle (not sticky notes)
   const showCornerRadiusHandle =
     canShowDirectHandles &&
     single &&
     !single.locked &&
-    (single.type === 'rectangle' || single.type === 'sticky') &&
+    single.type === 'rectangle' &&
     singleScreen &&
     singleScreen.w >= 84 &&
     singleScreen.h >= 56;
@@ -458,6 +458,51 @@ export function CanvasDirectOverlays({
                 <span>↗</span>
                 <span className="max-w-[110px] truncate">{el.linkTarget.label}</span>
               </button>
+            );
+          })}
+
+      {/* Clickable External URL Link Badges (Excalidraw+ Shape Links) */}
+      {!isInteracting &&
+        !isEditingText &&
+        !isPresenting &&
+        zoom >= 0.35 &&
+        allVisibleElements
+          .filter(
+            (el) =>
+              Boolean(el.docsUrl) &&
+              el.shapeVariant !== 'web-embed' &&
+              /^https?:\/\//i.test(el.docsUrl || '')
+          )
+          .slice(0, 12)
+          .map((el) => {
+            const b = getNormalizedBounds(el);
+            const sx = b.maxX * zoom + scrollX;
+            const sy = b.minY * zoom + scrollY;
+            if (sx < 24 || sx > viewportWidth - 24 || sy < 60 || sy > viewportHeight - 40) {
+              return null;
+            }
+            let host = el.docsUrl || '';
+            try {
+              host = new URL(el.docsUrl!).hostname.replace(/^www\./i, '');
+            } catch {
+              // keep raw
+            }
+            return (
+              <a
+                key={`ext_link_badge_${el.id}`}
+                href={el.docsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid={`element-external-link-${el.id}`}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+                title={`Open ${el.docsUrl}`}
+                style={{ left: `${sx}px`, top: `${sy - 6}px` }}
+                className="pointer-events-auto absolute -translate-x-full -translate-y-full h-5.5 px-2 rounded-[6px] bg-[var(--velum-surface)] border border-[#6965db]/40 shadow-xs text-[10px] font-semibold text-[#6965db] hover:bg-[#6965db] hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span>↗</span>
+                <span className="max-w-[116px] truncate">{host}</span>
+              </a>
             );
           })}
 

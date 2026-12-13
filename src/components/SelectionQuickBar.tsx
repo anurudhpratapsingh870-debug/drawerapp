@@ -3,6 +3,7 @@ import {
   ExcalidrawElement,
   ArrowRouting,
   ArrowheadType,
+  FontFamilyId,
   ScenePage,
   CameraBookmark,
 } from '../types/excalidraw';
@@ -11,10 +12,19 @@ import {
   SelectionFilterKind,
 } from '../utils/usabilityEngine';
 import {
+  WORKSHOP_SECTION_PALETTE,
+  WORKSHOP_STICKY_PALETTE,
+  WorkshopClusterCriterion,
+  WorkshopSectionColorSpec,
+  WorkshopStickyColorSpec,
+} from '../utils/workspaceModeEngine';
+import {
   IconBranch,
   IconCheck,
   IconChevronDown,
   IconCopy,
+  IconEye,
+  IconEyeOff,
   IconFlipHorizontal,
   IconFlipVertical,
   IconFlowPulse,
@@ -22,6 +32,7 @@ import {
   IconImage,
   IconLink,
   IconLock,
+  IconSection,
   IconSpark,
   IconSwap,
   IconTrash,
@@ -75,8 +86,26 @@ interface SelectionQuickBarProps {
   onSendToBack?: () => void;
   onToggleGroup?: () => void;
   workspaceMode?: 'sketch' | 'workshop' | 'pro';
+  theme?: 'light' | 'dark';
   onAutoClusterStickies?: () => void;
+  onClusterStickiesBy?: (criterion: WorkshopClusterCriterion) => void;
+  onSummarizeWorkshop?: () => void;
   onTidyGrid?: () => void;
+  onSelectStickyPalette?: (spec: WorkshopStickyColorSpec) => void;
+  onSelectSectionPalette?: (spec: WorkshopSectionColorSpec) => void;
+  onSetFontFamily?: (family: FontFamilyId) => void;
+  onToggleStickySize?: () => void;
+  onToggleStickyAuthor?: () => void;
+  onWrapInSection?: () => void;
+  onToggleSectionCollapsed?: (sectionId: string) => void;
+  onCopySectionLink?: (sectionId: string) => void;
+  onRebalanceMindMap?: (nodeId: string) => void;
+  onToggleMindMapCollapse?: (nodeId: string) => void;
+  hasMindMapChildren?: boolean;
+  onChangeCodeLanguage?: (lang: NonNullable<ExcalidrawElement['codeLanguage']>) => void;
+  onRichTableAction?: (
+    action: 'sortAsc' | 'sortDesc' | 'exportCsv' | 'importCsv' | 'mergeHeader' | 'highlightCell' | 'boldHeader'
+  ) => void;
 }
 
 const ROUTING_OPTIONS: { id: ArrowRouting; label: string; path: string }[] = [
@@ -153,10 +182,26 @@ export function SelectionQuickBar({
   onSendToBack,
   onToggleGroup,
   workspaceMode,
+  theme = 'light',
   onAutoClusterStickies,
+  onClusterStickiesBy,
+  onSummarizeWorkshop,
   onTidyGrid,
+  onSelectStickyPalette,
+  onSelectSectionPalette,
+  onSetFontFamily,
+  onToggleStickySize,
+  onToggleStickyAuthor,
+  onWrapInSection,
+  onToggleSectionCollapsed,
+  onCopySectionLink,
+  onRebalanceMindMap,
+  onToggleMindMapCollapse,
+  hasMindMapChildren,
+  onChangeCodeLanguage,
+  onRichTableAction,
 }: SelectionQuickBarProps) {
-  const [openMenu, setOpenMenu] = useState<'routing' | 'arrowhead' | 'link' | 'shape' | 'text' | 'align' | 'order' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'routing' | 'arrowhead' | 'link' | 'shape' | 'text' | 'align' | 'order' | 'wsColor' | 'wsOrganize' | 'wsTable' | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
   const [measuredWidth, setMeasuredWidth] = useState(520);
 
@@ -247,16 +292,22 @@ export function SelectionQuickBar({
     selectedElements.length >= 2 ? computeSelectionCategories(selectedElements) : null;
 
   if (workspaceMode === 'workshop') {
-    const tidyHandler = selectedElements.some((e) => e.type === 'sticky') && onAutoClusterStickies
-      ? onAutoClusterStickies
-      : onTidyGrid || onUntangleSelection;
+    const hasSticky = selectedElements.some((e) => e.type === 'sticky');
+    const isSingleSection = selectedElements.length === 1 && primary.type === 'frame';
+    const showWrapSection = selectedElements.length >= 2 || (selectedElements.length === 1 && !isSingleSection);
+    const isWideSticky =
+      hasSticky && Math.abs(primary.width) > Math.abs(primary.height) * 1.28;
+    const isAuthorHidden = selectedElements.some((e) => e.type === 'sticky' && e.hideAuthor);
+    const isMindMapNode = selectedElements.length === 1 && (Boolean(primary.mindmapParentId) || Boolean(hasMindMapChildren));
+    const isCodeBlock = selectedElements.length === 1 && primary.shapeVariant === 'code-block';
+
     return (
       <div
         ref={barRef}
         data-testid="selection-quick-bar"
         role="toolbar"
         aria-label="Workshop selection actions"
-        className="absolute z-40 -translate-x-1/2 flex flex-col items-center gap-1 select-none"
+        className="absolute z-40 -translate-x-1/2 flex flex-col items-center gap-1 select-none max-w-[calc(100%-1rem)]"
         style={{ left: `${clampedX}px`, top: `${clampedY}px` }}
         onPointerDown={(e) => e.stopPropagation()}
         onMouseDown={(e) => {
@@ -265,130 +316,491 @@ export function SelectionQuickBar({
           }
         }}
       >
-        <div className="flex items-center gap-0.5 px-1.5 py-1 rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_6px_20px_rgba(15,23,42,0.12)] text-[var(--velum-ink)]">
-          {/* 1. Color */}
-          <button
-            type="button"
-            data-testid="quickbar-fill-btn"
-            onClick={() => onOpenColorStudio(isConnector || allPlainText ? 'stroke' : 'fill')}
-            title="Color"
-            aria-label="Color"
-            className="w-8 h-8 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
-          >
-            <span
-              className="w-4 h-4 rounded-full border border-black/15 dark:border-white/20 ring-1 ring-[var(--velum-border-strong)]"
-              style={{
-                background:
-                  isConnector || allPlainText
-                    ? primary.strokeColor
-                    : primary.backgroundColor === 'transparent'
-                    ? primary.strokeColor
-                    : primary.backgroundColor,
-              }}
-            />
-          </button>
-
-          {/* 2. Font / Text Style */}
+        <div className="flex items-center gap-0.5 px-1.5 py-1 rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_8px_24px_rgba(15,23,42,0.14)] text-[var(--velum-ink)]">
+          {/* 1. FigJam-style Instant Pastel Swatch Popover (Stickies / Sections) or Color Studio */}
           <div className="relative">
             <button
               type="button"
-              data-testid="quickbar-text-style-btn"
+              data-testid="quickbar-fill-btn"
               aria-haspopup="true"
-              aria-expanded={openMenu === 'text'}
-              title="Font & Text Size"
-              aria-label="Font and Text Size"
-              onClick={() => setOpenMenu((m) => (m === 'text' ? null : 'text'))}
-              className={`w-8 h-8 rounded-[6px] text-[12px] font-semibold flex items-center justify-center transition-colors cursor-pointer ${
-                openMenu === 'text'
-                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+              aria-expanded={openMenu === 'wsColor'}
+              onClick={() => {
+                if ((hasSticky && onSelectStickyPalette) || (isSingleSection && onSelectSectionPalette)) {
+                  setOpenMenu((m) => (m === 'wsColor' ? null : 'wsColor'));
+                } else {
+                  onOpenColorStudio(isConnector || allPlainText ? 'stroke' : 'fill');
+                }
+              }}
+              title={isSingleSection ? 'Section Color' : 'Sticky & Fill Color'}
+              aria-label="Color"
+              className={`h-8 px-1.5 rounded-[6px] flex items-center gap-1 transition-colors cursor-pointer ${
+                openMenu === 'wsColor'
+                  ? 'bg-[var(--velum-accent-soft)]'
+                  : 'hover:bg-[var(--velum-surface-muted)]'
               }`}
             >
-              <span>Aa</span>
+              <span
+                className="w-4 h-4 rounded-full border border-black/15 dark:border-white/25 ring-1 ring-[var(--velum-border-strong)]"
+                style={{
+                  background:
+                    isConnector || allPlainText
+                      ? primary.strokeColor
+                      : primary.backgroundColor === 'transparent'
+                      ? primary.strokeColor
+                      : primary.backgroundColor,
+                }}
+              />
+              {(hasSticky || isSingleSection) && (
+                <IconChevronDown size={11} className="text-[var(--velum-ink-muted)]" />
+              )}
             </button>
-            {openMenu === 'text' && (
+            {openMenu === 'wsColor' && (
               <div
-                data-testid="quickbar-text-style-popover"
-                className="absolute top-10 left-1/2 -translate-x-1/2 z-50 w-48 rounded-[10px] velum-menu-surface p-2 space-y-2 text-left"
+                data-testid="quickbar-ws-color-popover"
+                className="absolute top-10 left-0 z-50 w-[204px] rounded-[11px] velum-menu-surface p-2 space-y-2 text-left"
               >
-                <div className="flex items-center justify-between gap-1">
-                  {onStepFontSize && (
-                    <div className="inline-flex items-center rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] px-0.5">
-                      <button
-                        type="button"
-                        onClick={() => onStepFontSize(-2)}
-                        aria-label="Decrease font size"
-                        className="w-6 h-6 rounded-[4px] hover:bg-[var(--velum-surface)] text-xs font-bold cursor-pointer"
-                      >
-                        −
-                      </button>
-                      <span className="px-1.5 text-[11px] font-mono-tabular font-semibold">
-                        {Math.round(primary.fontSize || 15)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onStepFontSize(2)}
-                        aria-label="Increase font size"
-                        className="w-6 h-6 rounded-[4px] hover:bg-[var(--velum-surface)] text-xs font-bold cursor-pointer"
-                      >
-                        +
-                      </button>
-                    </div>
-                  )}
-                  {onToggleBold && (
-                    <button
-                      type="button"
-                      onClick={onToggleBold}
-                      aria-pressed={primary.fontWeight === 'bold'}
-                      className={`h-6 px-2 rounded-[6px] text-[11px] font-bold cursor-pointer ${
-                        primary.fontWeight === 'bold'
-                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                          : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
-                      }`}
-                    >
-                      B
-                    </button>
-                  )}
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    {isSingleSection ? 'Section Tint' : 'Sticky Swatches'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onOpenColorStudio('fill');
+                    }}
+                    className="text-[10.5px] font-medium text-[var(--velum-accent)] hover:underline cursor-pointer"
+                  >
+                    Custom
+                  </button>
                 </div>
-                {onSetTextAlign && (
-                  <div className="grid grid-cols-3 gap-1 pt-1 border-t border-[var(--velum-border)]">
-                    {(['left', 'center', 'right'] as const).map((al) => (
-                      <button
-                        key={al}
-                        type="button"
-                        onClick={() => onSetTextAlign(al)}
-                        className={`h-6 rounded-[5px] text-[11px] font-medium capitalize cursor-pointer ${
-                          (primary.textAlign || 'center') === al
-                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                            : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
-                        }`}
-                      >
-                        {al}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <div className="grid grid-cols-6 gap-1.5">
+                  {isSingleSection && onSelectSectionPalette
+                    ? WORKSHOP_SECTION_PALETTE.map((spec) => {
+                        const swatchFill = theme === 'dark' ? spec.darkBorder : spec.lightBorder;
+                        return (
+                          <button
+                            key={spec.id}
+                            type="button"
+                            title={spec.label}
+                            data-testid={`quickbar-section-color-${spec.id}`}
+                            onClick={() => {
+                              onSelectSectionPalette(spec);
+                              setOpenMenu(null);
+                            }}
+                            className="w-6 h-6 rounded-full border border-black/15 dark:border-white/20 hover:scale-110 transition-transform cursor-pointer"
+                            style={{ backgroundColor: swatchFill }}
+                          />
+                        );
+                      })
+                    : WORKSHOP_STICKY_PALETTE.map((spec) => {
+                        const swatchFill = theme === 'dark' ? spec.darkBg : spec.lightBg;
+                        const active =
+                          primary.backgroundColor?.toLowerCase() === swatchFill.toLowerCase();
+                        return (
+                          <button
+                            key={spec.id}
+                            type="button"
+                            title={spec.label}
+                            data-testid={`quickbar-sticky-color-${spec.id}`}
+                            onClick={() => {
+                              onSelectStickyPalette?.(spec);
+                              setOpenMenu(null);
+                            }}
+                            className={`w-6 h-6 rounded-full border transition-transform hover:scale-110 cursor-pointer flex items-center justify-center ${
+                              active
+                                ? 'ring-2 ring-[var(--velum-accent)] border-white'
+                                : 'border-black/15 dark:border-white/20'
+                            }`}
+                            style={{ backgroundColor: swatchFill }}
+                          >
+                            {active && <IconCheck size={11} className="text-[var(--velum-ink)]" />}
+                          </button>
+                        );
+                      })}
+                </div>
               </div>
             )}
           </div>
 
-          {/* 3. Tidy Grid / Cluster */}
-          {tidyHandler && (
+          {/* 2. Font / Text Size / Font Family */}
+          {!isSingleSection && (
+            <div className="relative">
+              <button
+                type="button"
+                data-testid="quickbar-text-style-btn"
+                aria-haspopup="true"
+                aria-expanded={openMenu === 'text'}
+                title="Font Family, Size & Formatting"
+                aria-label="Font and Text Size"
+                onClick={() => setOpenMenu((m) => (m === 'text' ? null : 'text'))}
+                className={`w-8 h-8 rounded-[6px] text-[12px] font-semibold flex items-center justify-center transition-colors cursor-pointer ${
+                  openMenu === 'text'
+                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                    : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                }`}
+              >
+                <span>Aa</span>
+              </button>
+              {openMenu === 'text' && (
+                <div
+                  data-testid="quickbar-text-style-popover"
+                  className="absolute top-10 left-1/2 -translate-x-1/2 z-50 w-52 rounded-[11px] velum-menu-surface p-2.5 space-y-2 text-left"
+                >
+                  {onSetFontFamily && (
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          { id: 2 as FontFamilyId, label: 'Simple' },
+                          { id: 1 as FontFamilyId, label: 'Hand' },
+                          { id: 3 as FontFamilyId, label: 'Code' },
+                        ]
+                      ).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          data-testid={`quickbar-font-${f.label.toLowerCase()}`}
+                          onClick={() => onSetFontFamily(f.id)}
+                          className={`h-6.5 rounded-[5px] text-[11px] font-medium cursor-pointer ${
+                            (primary.fontFamily || 2) === f.id
+                              ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                              : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-1 pt-1 border-t border-[var(--velum-border)]">
+                    {onStepFontSize && (
+                      <div className="inline-flex items-center rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] px-0.5">
+                        <button
+                          type="button"
+                          onClick={() => onStepFontSize(-2)}
+                          aria-label="Decrease font size"
+                          className="w-6 h-6 rounded-[4px] hover:bg-[var(--velum-surface)] text-xs font-bold cursor-pointer"
+                        >
+                          −
+                        </button>
+                        <span className="px-1.5 text-[11px] font-mono-tabular font-semibold">
+                          {Math.round(primary.fontSize || 15)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onStepFontSize(2)}
+                          aria-label="Increase font size"
+                          className="w-6 h-6 rounded-[4px] hover:bg-[var(--velum-surface)] text-xs font-bold cursor-pointer"
+                        >
+                          +
+                        </button>
+                      </div>
+                    )}
+                    {onToggleBold && (
+                      <button
+                        type="button"
+                        onClick={onToggleBold}
+                        aria-pressed={primary.fontWeight === 'bold'}
+                        className={`h-6 px-2.5 rounded-[6px] text-[11px] font-bold cursor-pointer ${
+                          primary.fontWeight === 'bold'
+                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                            : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                        }`}
+                      >
+                        B
+                      </button>
+                    )}
+                  </div>
+                  {onSetTextAlign && (
+                    <div className="grid grid-cols-3 gap-1 pt-1 border-t border-[var(--velum-border)]">
+                      {(['left', 'center', 'right'] as const).map((al) => (
+                        <button
+                          key={al}
+                          type="button"
+                          onClick={() => onSetTextAlign(al)}
+                          className={`h-6 rounded-[5px] text-[11px] font-medium capitalize cursor-pointer ${
+                            (primary.textAlign || 'center') === al
+                              ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                              : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                          }`}
+                        >
+                          {al}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 2b. Sticky Square <-> Wide Toggle & Author Signature Toggle */}
+          {hasSticky && onToggleStickySize && (
             <button
               type="button"
-              data-testid="quickbar-tidy-btn"
-              onClick={tidyHandler}
-              title="Tidy Grid / Auto-Cluster"
-              aria-label="Tidy Grid or Auto-Cluster"
-              className="w-8 h-8 rounded-[6px] hover:bg-[var(--velum-accent-soft)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] flex items-center justify-center transition-colors cursor-pointer"
+              data-testid="quickbar-sticky-size-btn"
+              onClick={onToggleStickySize}
+              title={isWideSticky ? 'Switch to Square Sticky' : 'Switch to Wide Sticky'}
+              className="h-8 px-2 rounded-[6px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
             >
-              <IconUntangle size={15} />
+              {isWideSticky ? 'Wide' : 'Square'}
             </button>
+          )}
+          {hasSticky && onToggleStickyAuthor && (
+            <button
+              type="button"
+              data-testid="quickbar-sticky-author-btn"
+              onClick={onToggleStickyAuthor}
+              aria-pressed={!isAuthorHidden}
+              title={isAuthorHidden ? 'Show Author Signature' : 'Hide Author Signature'}
+              className={`h-8 px-2 rounded-[6px] text-[11px] font-semibold cursor-pointer transition-colors ${
+                !isAuthorHidden
+                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                  : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)]'
+              }`}
+            >
+              @
+            </button>
+          )}
+
+          {/* 3. Section Hide / Reveal & Copy Section Link */}
+          {isSingleSection && onToggleSectionCollapsed && (
+            <button
+              type="button"
+              data-testid="quickbar-section-hide-btn"
+              onClick={() => onToggleSectionCollapsed(primary.id)}
+              title={primary.sectionCollapsed ? 'Reveal section contents' : 'Hide section contents'}
+              className={`h-8 px-2 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                primary.sectionCollapsed
+                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              {primary.sectionCollapsed ? <IconEye size={14} /> : <IconEyeOff size={14} />}
+              <span>{primary.sectionCollapsed ? 'Reveal' : 'Hide'}</span>
+            </button>
+          )}
+          {isSingleSection && onCopySectionLink && (
+            <button
+              type="button"
+              data-testid="quickbar-section-link-btn"
+              onClick={() => onCopySectionLink(primary.id)}
+              title="Copy direct link to this section"
+              className="h-8 px-2 rounded-[6px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer"
+            >
+              <IconLink size={13} />
+              <span className="hidden sm:inline">Link</span>
+            </button>
+          )}
+
+          {/* 3a. Native Code Block Language Selector */}
+          {isCodeBlock && onChangeCodeLanguage && (
+            <select
+              data-testid="quickbar-code-lang-select"
+              aria-label="Code block language"
+              value={primary.codeLanguage || 'typescript'}
+              onChange={(e) => onChangeCodeLanguage(e.target.value as NonNullable<ExcalidrawElement['codeLanguage']>)}
+              className="h-7 px-1.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11px] font-mono text-[var(--velum-ink)] cursor-pointer focus:outline-none"
+            >
+              <option value="typescript">TypeScript</option>
+              <option value="javascript">JavaScript</option>
+              <option value="python">Python</option>
+              <option value="sql">SQL</option>
+              <option value="json">JSON</option>
+              <option value="bash">Bash</option>
+            </select>
+          )}
+
+          {/* 3b. Structured Mind Map Tree Controls */}
+          {isMindMapNode && (
+            <div className="flex items-center gap-0.5 px-0.5">
+              <button
+                type="button"
+                data-testid="quickbar-mindmap-child-btn"
+                onClick={onSpawnMindmapChild}
+                title="Add Mind Map Child Node (Tab)"
+                className="h-8 px-2 rounded-[6px] text-[11px] font-medium text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] hover:brightness-95 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                <IconBranch size={13} />
+                <span>+ Branch</span>
+              </button>
+              {onRebalanceMindMap && (
+                <button
+                  type="button"
+                  data-testid="quickbar-mindmap-rebalance-btn"
+                  onClick={() => onRebalanceMindMap(primary.id)}
+                  title="Auto-balance Mind Map layout"
+                  className="h-8 px-2 rounded-[6px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
+                >
+                  Rebalance
+                </button>
+              )}
+              {hasMindMapChildren && onToggleMindMapCollapse && (
+                <button
+                  type="button"
+                  data-testid="quickbar-mindmap-collapse-btn"
+                  onClick={() => onToggleMindMapCollapse(primary.id)}
+                  title={primary.mindmapCollapsed ? 'Expand sub-branches' : 'Collapse sub-branches'}
+                  className="h-8 px-2 rounded-[6px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
+                >
+                  {primary.mindmapCollapsed ? 'Expand' : 'Collapse'}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* 3c. Rich Table Actions (Rows/Cols, Sort, CSV Import/Export, Cell Styles, Merge) */}
+          {isTable && onTableAction && (
+            <div className="relative flex items-center gap-0.5">
+              <button
+                type="button"
+                data-testid="quickbar-table-add-row"
+                onClick={() => onTableAction('addRow')}
+                className="h-7 px-1.5 rounded-[5px] text-[11px] font-medium hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
+              >
+                +Row
+              </button>
+              <button
+                type="button"
+                data-testid="quickbar-table-add-col"
+                onClick={() => onTableAction('addCol')}
+                className="h-7 px-1.5 rounded-[5px] text-[11px] font-medium hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
+              >
+                +Col
+              </button>
+              {onRichTableAction && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="quickbar-table-menu-btn"
+                    onClick={() => setOpenMenu((m) => (m === 'wsTable' ? null : 'wsTable'))}
+                    className="h-7 px-2 rounded-[5px] text-[11px] font-semibold text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] cursor-pointer whitespace-nowrap"
+                  >
+                    Table Pro ▾
+                  </button>
+                  {openMenu === 'wsTable' && (
+                    <div
+                      data-testid="quickbar-table-menu"
+                      className="absolute top-10 left-0 z-50 w-44 rounded-[10px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+                    >
+                      <button type="button" data-testid="quickbar-table-sort-asc" onClick={() => { onRichTableAction('sortAsc'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Sort A → Z (Col 1)</button>
+                      <button type="button" data-testid="quickbar-table-sort-desc" onClick={() => { onRichTableAction('sortDesc'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Sort Z → A (Col 1)</button>
+                      <button type="button" data-testid="quickbar-table-highlight" onClick={() => { onRichTableAction('highlightCell'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Highlight Row 2</button>
+                      <button type="button" data-testid="quickbar-table-merge" onClick={() => { onRichTableAction('mergeHeader'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Merge Top Cells</button>
+                      <button type="button" data-testid="quickbar-table-import-csv" onClick={() => { onRichTableAction('importCsv'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Import CSV…</button>
+                      <button type="button" data-testid="quickbar-table-export-csv" onClick={() => { onRichTableAction('exportCsv'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer">Export CSV</button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {/* 3b. Wrap Selection in Section (Shift+S) */}
+          {showWrapSection && onWrapInSection && (
+            <button
+              type="button"
+              data-testid="quickbar-wrap-section-btn"
+              onClick={onWrapInSection}
+              title="Wrap selection in Section (⇧S)"
+              aria-label="Wrap in Section"
+              className="h-8 px-2 rounded-[6px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <IconSection size={14} />
+              <span className="hidden md:inline">Section</span>
+            </button>
+          )}
+
+          {/* 4. Organize / Cluster & Summarize Popover */}
+          {(onClusterStickiesBy || onAutoClusterStickies || onTidyGrid) && (
+            <div className="relative">
+              <button
+                type="button"
+                data-testid="quickbar-tidy-btn"
+                aria-haspopup="true"
+                aria-expanded={openMenu === 'wsOrganize'}
+                onClick={() => {
+                  if (onClusterStickiesBy || onSummarizeWorkshop) {
+                    setOpenMenu((m) => (m === 'wsOrganize' ? null : 'wsOrganize'));
+                  } else {
+                    (hasSticky && onAutoClusterStickies ? onAutoClusterStickies : onTidyGrid)?.();
+                  }
+                }}
+                title="Organize, Cluster & Summarize"
+                aria-label="Organize and Cluster"
+                className={`h-8 px-2 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                  openMenu === 'wsOrganize'
+                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                    : 'hover:bg-[var(--velum-accent-soft)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)]'
+                }`}
+              >
+                <IconUntangle size={14} />
+                <span className="hidden sm:inline">Organize</span>
+              </button>
+              {openMenu === 'wsOrganize' && (
+                <div
+                  data-testid="quickbar-ws-organize-popover"
+                  className="absolute top-10 left-1/2 -translate-x-1/2 z-50 w-52 rounded-[11px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+                >
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    Cluster into Sections
+                  </div>
+                  {(
+                    [
+                      { id: 'color', label: 'Cluster by Color' },
+                      { id: 'votes', label: 'Cluster by Votes' },
+                      { id: 'author', label: 'Cluster by Author' },
+                      { id: 'sentiment', label: 'Cluster by Theme' },
+                    ] as Array<{ id: WorkshopClusterCriterion; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`quickbar-cluster-${opt.id}`}
+                      onClick={() => {
+                        onClusterStickiesBy?.(opt.id);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full h-7.5 px-2 rounded-[6px] text-left text-[12px] text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                  {onTidyGrid && (
+                    <button
+                      type="button"
+                      data-testid="quickbar-tidy-grid-option"
+                      onClick={() => {
+                        onTidyGrid();
+                        setOpenMenu(null);
+                      }}
+                      className="w-full h-7.5 px-2 rounded-[6px] text-left text-[12px] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                    >
+                      Tidy into Grid
+                    </button>
+                  )}
+                  {onSummarizeWorkshop && (
+                    <button
+                      type="button"
+                      data-testid="quickbar-summarize-btn"
+                      onClick={() => {
+                        onSummarizeWorkshop();
+                        setOpenMenu(null);
+                      }}
+                      className="w-full h-8 px-2 mt-1 border-t border-[var(--velum-border)] rounded-[6px] text-left text-[12px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <IconSpark size={13} />
+                      <span>Summarize Selection</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           )}
 
           <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
 
-          {/* 4. Duplicate */}
+          {/* 5. Duplicate */}
           <button
             type="button"
             data-testid="quickbar-duplicate-btn"
@@ -400,7 +812,7 @@ export function SelectionQuickBar({
             <IconCopy size={15} />
           </button>
 
-          {/* 5. Lock */}
+          {/* 6. Lock */}
           <button
             type="button"
             data-testid="quickbar-lock-btn"
@@ -417,7 +829,7 @@ export function SelectionQuickBar({
             {isLocked ? <IconLock size={15} /> : <IconUnlock size={15} />}
           </button>
 
-          {/* 6. Delete */}
+          {/* 7. Delete */}
           <button
             type="button"
             data-testid="quickbar-delete-btn"

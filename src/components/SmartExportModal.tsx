@@ -40,6 +40,8 @@ interface SmartExportModalProps {
   onExportCanvasJSON?: () => void;
   onExportMarkdown: () => void;
   onExportDeck: () => void;
+  onExportPDF?: () => void;
+  onExportPPTX?: () => void;
   onDownloadFullVaultBackup: () => void;
   onImportFullVaultBackup: (file: File) => void;
 }
@@ -62,6 +64,8 @@ export function SmartExportModal({
   onExportCanvasJSON,
   onExportMarkdown,
   onExportDeck,
+  onExportPDF,
+  onExportPPTX,
   onDownloadFullVaultBackup,
   onImportFullVaultBackup,
 }: SmartExportModalProps) {
@@ -415,6 +419,26 @@ export function SmartExportModal({
               >
                 Markdown
               </button>
+              {onExportPDF && (
+                <button
+                  type="button"
+                  data-testid="export-pdf-btn"
+                  onClick={onExportPDF}
+                  className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                >
+                  PDF Slides
+                </button>
+              )}
+              {onExportPPTX && (
+                <button
+                  type="button"
+                  data-testid="export-pptx-btn"
+                  onClick={onExportPPTX}
+                  className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/12 hover:bg-amber-500/20 transition-colors cursor-pointer"
+                >
+                  PowerPoint .pptx
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onExportDeck}

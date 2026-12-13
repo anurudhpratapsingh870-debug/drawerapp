@@ -912,6 +912,88 @@ export function getSpecializedShapeSVGPath(
       const mainPath = `M ${x + r} ${y} L ${rx - r} ${y} A ${r} ${r} 0 0 1 ${rx - r} ${by} L ${x + r} ${by} A ${r} ${r} 0 0 1 ${x + r} ${y} Z`;
       return { mainPath, detailPaths: [] };
     }
+    case 'pentagon': {
+      const mainPath = `M ${cx} ${y} L ${rx} ${y + h * 0.38} L ${x + w * 0.8} ${by} L ${x + w * 0.2} ${by} L ${x} ${y + h * 0.38} Z`;
+      return { mainPath, detailPaths: [] };
+    }
+    case 'octagon': {
+      const c = Math.min(w, h) * 0.28;
+      const mainPath = `M ${x + c} ${y} L ${rx - c} ${y} L ${rx} ${y + c} L ${rx} ${by - c} L ${rx - c} ${by} L ${x + c} ${by} L ${x} ${by - c} L ${x} ${y + c} Z`;
+      return { mainPath, detailPaths: [] };
+    }
+    case 'chevron': {
+      const tip = Math.min(w * 0.22, 32);
+      const mainPath = `M ${x} ${y} L ${rx - tip} ${y} L ${rx} ${cy} L ${rx - tip} ${by} L ${x} ${by} L ${x + tip} ${cy} Z`;
+      return { mainPath, detailPaths: [] };
+    }
+    case 'plus-cross': {
+      const tX = w * 0.32;
+      const tY = h * 0.32;
+      const mainPath = `M ${x + tX} ${y} L ${rx - tX} ${y} L ${rx - tX} ${y + tY} L ${rx} ${y + tY} L ${rx} ${by - tY} L ${rx - tX} ${by - tY} L ${rx - tX} ${by} L ${x + tX} ${by} L ${x + tX} ${by - tY} L ${x} ${by - tY} L ${x} ${y + tY} L ${x + tX} ${y + tY} Z`;
+      return { mainPath, detailPaths: [] };
+    }
+    case 'speech-bubble': {
+      const tailH = Math.min(20, h * 0.22);
+      const boxB = by - tailH;
+      const r = 12;
+      const mainPath = `M ${x + r} ${y} L ${rx - r} ${y} Q ${rx} ${y} ${rx} ${y + r} L ${rx} ${boxB - r} Q ${rx} ${boxB} ${rx - r} ${boxB} L ${x + w * 0.4} ${boxB} L ${x + w * 0.24} ${by} L ${x + w * 0.28} ${boxB} L ${x + r} ${boxB} Q ${x} ${boxB} ${x} ${boxB - r} L ${x} ${y + r} Q ${x} ${y} ${x + r} ${y} Z`;
+      return { mainPath, detailPaths: [] };
+    }
+    case 'callout-arrow': {
+      const headW = Math.min(w * 0.28, 42);
+      const neckY = h * 0.22;
+      const mainPath = `M ${x} ${y + neckY} L ${rx - headW} ${y + neckY} L ${rx - headW} ${y} L ${rx} ${cy} L ${rx - headW} ${by} L ${rx - headW} ${by - neckY} L ${x} ${by - neckY} Z`;
+      return { mainPath, detailPaths: [] };
+    }
+    case 'folder': {
+      const tabH = Math.min(18, h * 0.18);
+      const tabW = Math.min(w * 0.42, 74);
+      const mainPath = `M ${x} ${y + 6} Q ${x} ${y} ${x + 6} ${y} L ${x + tabW} ${y} L ${x + tabW + 10} ${y + tabH} L ${rx - 6} ${y + tabH} Q ${rx} ${y + tabH} ${rx} ${y + tabH + 6} L ${rx} ${by - 6} Q ${rx} ${by} ${rx - 6} ${by} L ${x + 6} ${by} Q ${x} ${by} ${x} ${by - 6} Z`;
+      return { mainPath, detailPaths: [] };
+    }
+    case 'multi-document': {
+      const waveH = Math.min(14, h * 0.14);
+      const off = 8;
+      const mainPath = `M ${x} ${y + off} L ${rx - off} ${y + off} L ${rx - off} ${by - waveH} Q ${x + w * 0.68} ${by - waveH * 2} ${x + (w - off) * 0.5} ${by - waveH * 0.85} Q ${x + w * 0.22} ${by + waveH * 0.35} ${x} ${by - waveH} Z`;
+      const backStack = `M ${x + off} ${y + off} L ${x + off} ${y} L ${rx} ${y} L ${rx} ${by - waveH - off} L ${rx - off} ${by - waveH - off}`;
+      return { mainPath, detailPaths: [backStack] };
+    }
+    case 'predefined-process': {
+      const inset = Math.min(w * 0.12, 18);
+      const mainPath = `M ${x} ${y} L ${rx} ${y} L ${rx} ${by} L ${x} ${by} Z`;
+      const lBar = `M ${x + inset} ${y} L ${x + inset} ${by}`;
+      const rBar = `M ${rx - inset} ${y} L ${rx - inset} ${by}`;
+      return { mainPath, detailPaths: [lBar, rBar] };
+    }
+    case 'shield': {
+      const mainPath = `M ${cx} ${y} L ${rx - 6} ${y + h * 0.16} L ${rx - 10} ${y + h * 0.56} Q ${rx - 14} ${by - h * 0.12} ${cx} ${by} Q ${x + 14} ${by - h * 0.12} ${x + 10} ${y + h * 0.56} L ${x + 6} ${y + h * 0.16} Z`;
+      return { mainPath, detailPaths: [] };
+    }
+    case 'trapezoid': {
+      const inset = Math.min(w * 0.16, 26);
+      const mainPath = `M ${x} ${y} L ${rx} ${y} L ${rx - inset} ${by} L ${x + inset} ${by} Z`;
+      return { mainPath, detailPaths: [] };
+    }
+    case 'manual-input': {
+      const drop = Math.min(h * 0.26, 24);
+      const mainPath = `M ${x} ${y + drop} L ${rx} ${y} L ${rx} ${by} L ${x} ${by} Z`;
+      return { mainPath, detailPaths: [] };
+    }
+    case 'internal-storage': {
+      const band = Math.min(20, w * 0.16, h * 0.22);
+      const mainPath = `M ${x} ${y} L ${rx} ${y} L ${rx} ${by} L ${x} ${by} Z`;
+      const vLine = `M ${x + band} ${y} L ${x + band} ${by}`;
+      const hLine = `M ${x} ${y + band} L ${rx} ${y + band}`;
+      return { mainPath, detailPaths: [vLine, hLine] };
+    }
+    case 'summing-junction': {
+      const radX = w / 2;
+      const radY = h / 2;
+      const mainPath = `M ${cx - radX} ${cy} A ${radX} ${radY} 0 1 0 ${cx + radX} ${cy} A ${radX} ${radY} 0 1 0 ${cx - radX} ${cy} Z`;
+      const d1 = `M ${cx - radX * 0.7} ${cy - radY * 0.7} L ${cx + radX * 0.7} ${cy + radY * 0.7}`;
+      const d2 = `M ${cx + radX * 0.7} ${cy - radY * 0.7} L ${cx - radX * 0.7} ${cy + radY * 0.7}`;
+      return { mainPath, detailPaths: [d1, d2] };
+    }
     case 'wire-input':
     case 'wire-button':
     case 'tape':
@@ -1442,15 +1524,34 @@ export function hitTestTableCell(
   }
   const rowCount = el.tableData.rows.length;
   const colCount = Math.max(1, el.tableData.rows[0].length);
-  const cellW = b.width / colCount;
+  const customWidths = el.tableData.colWidths && el.tableData.colWidths.length === colCount
+    ? (() => {
+        const sum = el.tableData.colWidths.reduce((a, c) => a + c, 0) || b.width;
+        return el.tableData.colWidths.map((w) => (w / sum) * b.width);
+      })()
+    : Array.from({ length: colCount }, () => b.width / colCount);
   const cellH = b.height / rowCount;
   const row = Math.min(rowCount - 1, Math.max(0, Math.floor((worldPoint.y - b.minY) / cellH)));
-  const col = Math.min(colCount - 1, Math.max(0, Math.floor((worldPoint.x - b.minX) / cellW)));
+  const relX = worldPoint.x - b.minX;
+  let accX = 0;
+  let col = colCount - 1;
+  let cellX = b.minX;
+  let cellW = customWidths[col] || b.width / colCount;
+  for (let c = 0; c < colCount; c++) {
+    const cw = customWidths[c];
+    if (relX <= accX + cw || c === colCount - 1) {
+      col = c;
+      cellX = b.minX + accX;
+      cellW = cw;
+      break;
+    }
+    accX += cw;
+  }
   return {
     row,
     col,
     rect: {
-      x: b.minX + col * cellW,
+      x: cellX,
       y: b.minY + row * cellH,
       width: cellW,
       height: cellH,

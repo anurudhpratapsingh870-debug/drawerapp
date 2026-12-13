@@ -1,7 +1,12 @@
 import { initializeApp } from 'firebase/app';
 import {
+  Auth,
+  browserLocalPersistence,
   getAuth,
   GoogleAuthProvider,
+  indexedDBLocalPersistence,
+  inMemoryPersistence,
+  initializeAuth,
   signInWithPopup,
   signOut,
   User,
@@ -15,7 +20,22 @@ import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
+
+function createResilientAuth(): Auth {
+  try {
+    return initializeAuth(app, {
+      persistence: [
+        indexedDBLocalPersistence,
+        browserLocalPersistence,
+        inMemoryPersistence,
+      ],
+    });
+  } catch {
+    return getAuth(app);
+  }
+}
+
+export const auth = createResilientAuth();
 const googleProvider = new GoogleAuthProvider();
 
 export enum OperationType {

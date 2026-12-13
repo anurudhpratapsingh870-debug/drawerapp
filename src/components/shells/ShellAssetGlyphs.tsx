@@ -213,6 +213,66 @@ export function WorkshopWidgetGlyph({ id }: { id: string }) {
           <path d="M9 16h14" stroke="var(--velum-accent)" strokeWidth="2" />
         </>
       )}
+      {id === 'mind-map' && (
+        <>
+          <rect x="4" y="12" width="9" height="8" rx="2.5" fill="var(--velum-accent-soft)" stroke="var(--velum-accent)" />
+          <path d="M13 16c3.5 0 3.5-6.5 7-6.5M13 16h7M13 16c3.5 0 3.5 6.5 7 6.5" />
+          <rect x="20" y="6.5" width="8" height="5" rx="2" />
+          <rect x="20" y="13.5" width="8" height="5" rx="2" />
+          <rect x="20" y="20.5" width="8" height="5" rx="2" />
+        </>
+      )}
+      {id === 'code-block' && (
+        <>
+          <rect x="4" y="6" width="24" height="20" rx="3" fill="#0F172A" stroke="#334155" />
+          <path d="M11 13l-3 3 3 3M21 13l3 3-3 3M17.5 11.5l-3 9" stroke="#38BDF8" />
+        </>
+      )}
+      {id === 'live-poll' && (
+        <>
+          <rect x="4" y="5.5" width="24" height="21" rx="3" />
+          <rect x="7.5" y="10" width="13" height="3.5" rx="1.2" fill="var(--velum-accent)" stroke="none" />
+          <rect x="7.5" y="16" width="9" height="3.5" rx="1.2" fill="#10B981" stroke="none" />
+          <rect x="7.5" y="21.5" width="15" height="2" rx="1" fill="currentColor" opacity="0.3" stroke="none" />
+        </>
+      )}
+      {id === 'project-tracker' && (
+        <>
+          <rect x="4" y="6" width="24" height="20" rx="3" />
+          <path d="M4 11.5h24" />
+          <rect x="7.5" y="14.5" width="6" height="3.5" rx="1.5" fill="#10B981" stroke="none" />
+          <path d="M15.5 16.2h8.5" />
+          <rect x="7.5" y="20" width="6" height="3.5" rx="1.5" fill="#F59E0B" stroke="none" />
+          <path d="M15.5 21.8h6.5" />
+        </>
+      )}
+      {id === 'rich-table' && (
+        <>
+          <rect x="4" y="6" width="24" height="20" rx="2.5" />
+          <path d="M4 12h24M4 18.5h24M12 6v20M20 6v20" />
+        </>
+      )}
+      {id === 'media-card' && (
+        <>
+          <rect x="4" y="7" width="24" height="18" rx="3" />
+          <polygon points="13.5,12 20.5,16 13.5,20" fill="var(--velum-accent)" stroke="none" />
+        </>
+      )}
+      {id === 'face-stamp' && (
+        <>
+          <circle cx="16" cy="16" r="10.5" fill="var(--velum-accent-soft)" stroke="var(--velum-accent)" />
+          <circle cx="16" cy="13.5" r="3.2" />
+          <path d="M10.5 22c1.2-2.6 3.2-3.8 5.5-3.8s4.3 1.2 5.5 3.8" />
+        </>
+      )}
+      {id === 'outline-mindmap' && (
+        <>
+          <path d="M6 9h10M10 16h14M10 23h12" />
+          <circle cx="5" cy="9" r="1.2" fill="var(--velum-accent)" stroke="none" />
+          <circle cx="8" cy="16" r="1.2" fill="var(--velum-accent)" stroke="none" />
+          <circle cx="8" cy="23" r="1.2" fill="var(--velum-accent)" stroke="none" />
+        </>
+      )}
     </svg>
   );
 }

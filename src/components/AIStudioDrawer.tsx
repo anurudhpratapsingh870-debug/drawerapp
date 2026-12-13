@@ -981,7 +981,7 @@ export function AIStudioDrawer({
       <div className="flex items-center justify-between gap-0.5 px-2 pt-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 text-[10.5px] font-semibold overflow-x-auto no-scrollbar shrink-0">
         {([
           { id: 'rfc' as const, label: 'RFC Brief', icon: <IconCopy size={12} />, modes: ['pro'] },
-          { id: 'mermaid' as const, label: 'Mermaid', icon: <IconFlowGraph size={12} />, modes: ['pro'] },
+          { id: 'mermaid' as const, label: 'Mermaid', icon: <IconFlowGraph size={12} />, modes: ['sketch', 'pro'] },
           { id: 'schema' as const, label: 'SQL/ERD', icon: <IconCode size={12} />, modes: ['pro'] },
           { id: 'diagram' as const, label: workspaceMode === 'workshop' ? 'Synthesis AI' : 'AI Assistant', icon: <IconSpark size={12} />, modes: ['sketch', 'workshop', 'pro'] },
           { id: 'wireframe' as const, label: 'UI Code', icon: <IconCode size={12} />, modes: ['sketch', 'pro'] },

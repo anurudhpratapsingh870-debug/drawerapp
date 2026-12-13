@@ -135,7 +135,7 @@ service cloud.firestore {
 
     function isValidScene(data, workspaceId, sceneId) {
       return data.keys().hasAll(['id', 'workspaceId', 'ownerId', 'title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'authorName', 'shareMode', 'elements', 'appState', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'workspaceId', 'ownerId', 'title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'authorName', 'shareMode', 'shareId', 'appType', 'proposalMarkdown', 'architectureReview', 'elements', 'appState', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'ownerId', 'title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'authorName', 'shareMode', 'shareId', 'appType', 'proposalMarkdown', 'architectureReview', 'pages', 'activePageId', 'guides', 'bookmarks', 'elements', 'appState', 'createdAt', 'updatedAt'])
         && data.id == sceneId
         && isValidId(data.id)
         && data.workspaceId == workspaceId
@@ -151,6 +151,10 @@ service cloud.firestore {
         && (!('appType' in data) || (data.appType is string && data.appType in ['sketch', 'workshop', 'architect']))
         && (!('proposalMarkdown' in data) || (data.proposalMarkdown is string && data.proposalMarkdown.size() <= 30000))
         && (!('architectureReview' in data) || data.architectureReview is map)
+        && (!('pages' in data) || (data.pages is list && data.pages.size() <= 25 && (data.pages.size() == 0 || data.pages[0] is map)))
+        && (!('activePageId' in data) || (data.activePageId is string && data.activePageId.size() <= 128))
+        && (!('guides' in data) || (data.guides is list && data.guides.size() <= 50 && (data.guides.size() == 0 || data.guides[0] is map)))
+        && (!('bookmarks' in data) || (data.bookmarks is list && data.bookmarks.size() <= 25 && (data.bookmarks.size() == 0 || data.bookmarks[0] is map)))
         && data.elements is list && data.elements.size() <= 400
         && (data.elements.size() == 0 || data.elements[0] is map)
         && data.appState is map
@@ -358,7 +362,7 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && (
-            (isWorkspaceEditor(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'shareMode', 'shareId', 'appType', 'proposalMarkdown', 'architectureReview', 'elements', 'appState', 'updatedAt']))
+            (isWorkspaceEditor(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'shareMode', 'shareId', 'appType', 'proposalMarkdown', 'architectureReview', 'pages', 'activePageId', 'guides', 'bookmarks', 'elements', 'appState', 'updatedAt']))
           );
         allow delete: if isVerified() && isValidId(workspaceId) && isValidId(sceneId) && isWorkspaceEditor(workspaceId);
 

@@ -80,9 +80,10 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
 
   const headerText = rows[0]?.[0] || el.name || 'Table';
   const bodyRows = rows.slice(1);
-  const headerH = Math.min(36, Math.max(28, b.height * 0.22));
+  const headerH = Math.min(38, Math.max(30, b.height * 0.2));
   const rowH = bodyRows.length > 0 ? (b.height - headerH) / bodyRows.length : b.height - headerH;
   const rad = 10;
+  const accentStroke = el.strokeColor && el.strokeColor.startsWith('#') ? el.strokeColor : '#4F46E5';
 
   ctx.save();
   ctx.beginPath();
@@ -93,30 +94,40 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
   ctx.fillStyle = theme === 'dark' ? '#131722' : '#FFFFFF';
   ctx.fillRect(b.minX, b.minY, b.width, b.height);
 
-  // Header bar
-  ctx.fillStyle = theme === 'dark' ? '#1E293B' : '#1E293B';
+  // Semantic colored table header bar (Eraser ERD style)
+  ctx.fillStyle = theme === 'dark' ? '#1A2234' : '#0F172A';
   ctx.fillRect(b.minX, b.minY, b.width, headerH);
+  // Crisp 3px top accent bar inside header
+  ctx.fillStyle = accentStroke;
+  ctx.fillRect(b.minX, b.minY, b.width, 3);
 
-  // Header accent dot + Table Title
-  ctx.fillStyle = '#818CF8';
+  // Header accent dot + Table Title + column count
+  ctx.fillStyle = accentStroke;
   ctx.beginPath();
-  ctx.arc(b.minX + 14, b.minY + headerH / 2, 3.5, 0, Math.PI * 2);
+  ctx.arc(b.minX + 14, b.minY + headerH / 2 + 1, 4, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = '#F8FAFC';
-  ctx.font = `700 13px ${fontName}`;
+  ctx.font = `700 12.5px "Plus Jakarta Sans", ${fontName}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(headerText, b.minX + 24, b.minY + headerH / 2, b.width - 36);
+  ctx.fillText(headerText, b.minX + 25, b.minY + headerH / 2 + 1, b.width - 62);
+
+  if (bodyRows.length > 0) {
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.58)';
+    ctx.font = '600 9.5px "JetBrains Mono", ui-monospace, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${bodyRows.length} cols`, b.maxX - 10, b.minY + headerH / 2 + 1);
+  }
 
   // Rows
   bodyRows.forEach((row, rIdx) => {
     const ry = b.minY + headerH + rIdx * rowH;
     if (rIdx % 2 === 1) {
-      ctx.fillStyle = theme === 'dark' ? 'rgba(255,255,255,0.03)' : '#F8FAFC';
+      ctx.fillStyle = theme === 'dark' ? 'rgba(255,255,255,0.028)' : '#F8FAFC';
       ctx.fillRect(b.minX, ry, b.width, rowH);
     }
-    ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.09)' : '#E2E8F0';
+    ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.08)' : '#E2E8F0';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(b.minX, ry);
@@ -125,42 +136,39 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
 
     const colName = row[0] || '';
     const colType = row[1] || '';
-    const keyTag = (row[2] || '').trim();
+    const keyTag = (row[2] || '').trim().toUpperCase();
     const midY = ry + rowH / 2;
 
-    let leftPad = b.minX + 12;
-    if (/^PK$/i.test(keyTag)) {
-      ctx.fillStyle = theme === 'dark' ? '#422006' : '#FEF3C7';
+    let leftPad = b.minX + 11;
+    const badgeSpec: Record<string, { bgLight: string; bgDark: string; fgLight: string; fgDark: string; text: string }> = {
+      PK: { bgLight: '#FEF3C7', bgDark: '#422006', fgLight: '#B45309', fgDark: '#FBBF24', text: 'PK' },
+      FK: { bgLight: '#EEF2FF', bgDark: '#1E1B4B', fgLight: '#4338CA', fgDark: '#A5B4FC', text: 'FK' },
+      UQ: { bgLight: '#CCFBF1', bgDark: '#134E4A', fgLight: '#0F766E', fgDark: '#5EEAD4', text: 'UQ' },
+      NN: { bgLight: '#F1F5F9', bgDark: '#1E293B', fgLight: '#475569', fgDark: '#94A3B8', text: 'NN' },
+    };
+    const tag = badgeSpec[keyTag] || (keyTag.startsWith('FK') ? badgeSpec.FK : null);
+    if (tag) {
+      ctx.fillStyle = theme === 'dark' ? tag.bgDark : tag.bgLight;
       ctx.beginPath();
       ctx.roundRect(leftPad, midY - 8, 24, 16, 4);
       ctx.fill();
-      ctx.fillStyle = theme === 'dark' ? '#FBBF24' : '#B45309';
-      ctx.font = '700 9.5px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillStyle = theme === 'dark' ? tag.fgDark : tag.fgLight;
+      ctx.font = '700 9px "JetBrains Mono", ui-monospace, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('PK', leftPad + 12, midY + 0.5);
-      leftPad += 30;
-    } else if (/^FK/i.test(keyTag)) {
-      ctx.fillStyle = theme === 'dark' ? '#1E1B4B' : '#EEF2FF';
-      ctx.beginPath();
-      ctx.roundRect(leftPad, midY - 8, 24, 16, 4);
-      ctx.fill();
-      ctx.fillStyle = theme === 'dark' ? '#A5B4FC' : '#4338CA';
-      ctx.font = '700 9.5px "JetBrains Mono", ui-monospace, monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('FK', leftPad + 12, midY + 0.5);
+      ctx.fillText(tag.text, leftPad + 12, midY + 0.5);
       leftPad += 30;
     }
 
     ctx.fillStyle = theme === 'dark' ? '#E2E8F0' : '#0F172A';
-    ctx.font = `600 12px ${fontName}`;
+    ctx.font = `600 11.5px ${fontName}`;
     ctx.textAlign = 'left';
-    ctx.fillText(colName, leftPad, midY, b.width * 0.48);
+    ctx.fillText(colName, leftPad, midY, b.width * 0.52);
 
     if (colType) {
       ctx.fillStyle = theme === 'dark' ? '#94A3B8' : '#64748B';
-      ctx.font = '500 11px "JetBrains Mono", ui-monospace, monospace';
+      ctx.font = '500 10.5px "JetBrains Mono", ui-monospace, monospace';
       ctx.textAlign = 'right';
-      ctx.fillText(colType, b.maxX - 10, midY, b.width * 0.42);
+      ctx.fillText(colType, b.maxX - 10, midY, b.width * 0.38);
     }
   });
 
@@ -168,7 +176,7 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
 
   // Crisp outer border
   ctx.save();
-  ctx.strokeStyle = stroke;
+  ctx.strokeStyle = theme === 'dark' ? 'rgba(148,163,184,0.34)' : accentStroke;
   ctx.lineWidth = Math.max(1.5, el.strokeWidth);
   ctx.beginPath();
   ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
@@ -1346,7 +1354,7 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
     return true;
   }
 
-  // 9. Pro Studio Nested Dashed/Tinted VPC / Subnet / Region Boundary Frame
+  // 9. Pro Studio Nested Dashed/Tinted VPC / Subnet / Region Boundary Frame & Sequence Control Blocks
   if (variant === 'vpc-boundary') {
     const isDark = theme === 'dark';
     const radius = el.borderRadius ?? 10;
@@ -1354,17 +1362,19 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
     const parts = rawLabel.split('·').map((p) => p.trim()).filter(Boolean);
     const zoneTitle = parts[0] || rawLabel;
     const zoneMeta = parts.slice(1).join(' · ');
+    const isSequenceBlock = el.roleLayer === 'SequenceBlock';
+    const boundaryStroke = stroke || '#3B82F6';
 
     ctx.save();
     if (fill && fill !== 'transparent') {
-      ctx.globalAlpha = elemOpacity * (isDark ? 0.28 : 0.85);
+      ctx.globalAlpha = elemOpacity * (isDark ? 0.2 : 0.78);
       ctx.fillStyle = fill;
       ctx.beginPath();
       ctx.roundRect(b.minX, b.minY, b.width, b.height, radius);
       ctx.fill();
     }
     ctx.globalAlpha = elemOpacity;
-    ctx.strokeStyle = isDark ? 'rgba(96, 165, 250, 0.55)' : stroke || '#3B82F6';
+    ctx.strokeStyle = boundaryStroke;
     ctx.lineWidth = Math.max(1.5, el.strokeWidth);
     ctx.setLineDash([7, 5]);
     ctx.beginPath();
@@ -1372,10 +1382,49 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
     ctx.stroke();
     ctx.setLineDash([]);
 
+    if (isSequenceBlock) {
+      // Authentic UML / Eraser notched pentagon operator tag (ALT / ELSE / OPT / LOOP)
+      ctx.font = '700 10.5px "JetBrains Mono", ui-monospace, monospace';
+      const opText = zoneTitle.toUpperCase();
+      const opW = Math.max(46, ctx.measureText(opText).width + 20);
+      const tagH = 22;
+      ctx.fillStyle = boundaryStroke;
+      ctx.beginPath();
+      ctx.moveTo(b.minX, b.minY + 6);
+      ctx.quadraticCurveTo(b.minX, b.minY, b.minX + 6, b.minY);
+      ctx.lineTo(b.minX + opW + 6, b.minY);
+      ctx.lineTo(b.minX + opW + 6, b.minY + tagH - 7);
+      ctx.lineTo(b.minX + opW - 2, b.minY + tagH);
+      ctx.lineTo(b.minX, b.minY + tagH);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(opText, b.minX + 10, b.minY + tagH / 2 + 0.5);
+
+      if (zoneMeta) {
+        const condText = `[${zoneMeta}]`;
+        ctx.font = `600 10.5px "Plus Jakarta Sans", ${fontName}`;
+        const condMaxW = Math.max(40, b.width - opW - 28);
+        const condW = Math.min(condMaxW, ctx.measureText(condText).width + 12);
+        const condX = b.minX + opW + 10;
+        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(255, 255, 255, 0.94)';
+        ctx.beginPath();
+        ctx.roundRect(condX, b.minY + 3, condW, tagH - 6, 4);
+        ctx.fill();
+        ctx.fillStyle = isDark ? '#F1F5F9' : '#0F172A';
+        ctx.fillText(condText, condX + 6, b.minY + tagH / 2 + 0.5, condW - 10);
+      }
+      ctx.restore();
+      return true;
+    }
+
     // Clean top-left Eraser-style header chip (vector icon + crisp zone label + monospace CIDR tag)
     const headerX = b.minX + 14;
     const headerY = b.minY + 18;
-    const iconCol = isDark ? '#60A5FA' : el.textColor || '#1D4ED8';
+    const iconCol = isDark ? boundaryStroke : el.textColor || boundaryStroke;
 
     ctx.strokeStyle = iconCol;
     ctx.lineWidth = 1.6;
@@ -1795,7 +1844,7 @@ export function drawSmartStickyExtras(
   }
 
   // 3. FigJam-style clean author footer bottom-left
-  if (el.authorName) {
+  if (el.authorName && !el.hideAuthor) {
     ctx.save();
     ctx.font = '600 11px "DM Sans", "Plus Jakarta Sans", sans-serif';
     ctx.fillStyle = theme === 'dark' ? 'rgba(241,245,249,0.68)' : 'rgba(30,30,30,0.58)';
@@ -1876,8 +1925,8 @@ export function drawC4HealthStatusTag(
     ctx.restore();
   }
 
-  // Optional bottom-right monospace SLA / Protocol badge on Architect cards
-  if (el.slaMetric && el.shapeVariant !== 'sla-pill' && b.width >= 150 && b.height >= 68) {
+  // Optional bottom-right monospace SLA / Protocol badge on tall Architect cards (avoid colliding with subtitle on 74px cards)
+  if (el.slaMetric && el.shapeVariant !== 'sla-pill' && b.width >= 160 && (b.height >= 92 || !el.subtitle)) {
     ctx.save();
     const slaText = el.slaMetric.slice(0, 20);
     ctx.font = '700 8.5px "JetBrains Mono", ui-monospace, monospace';

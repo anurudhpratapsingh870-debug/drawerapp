@@ -1544,5 +1544,44 @@ export function IconFileText({ size = 16, className, ...rest }: VelumIconProps) 
   );
 }
 
+export function IconStamp({ size = 18, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <circle cx="10" cy="10" r="6.8" stroke="currentColor" strokeWidth="1.55" />
+      <circle cx="7.7" cy="8.6" r="0.95" fill="currentColor" />
+      <circle cx="12.3" cy="8.6" r="0.95" fill="currentColor" />
+      <path
+        d="M7.2 11.7C7.9 12.9 8.9 13.4 10 13.4C11.1 13.4 12.1 12.9 12.8 11.7"
+        stroke="currentColor"
+        strokeWidth="1.55"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function IconEyeOff({ size = 16, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <path
+        d="M3.2 3.2L16.8 16.8M8.3 5.5C8.85 5.3 9.42 5.2 10 5.2C13.1 5.2 15.8 6.8 17.4 10C16.7 11.4 15.8 12.5 14.7 13.3M6.1 6.5C4.6 7.3 3.4 8.5 2.6 10C4.2 13.2 6.9 14.8 10 14.8C11.1 14.8 12.1 14.6 13.1 14.1"
+        stroke="currentColor"
+        strokeWidth="1.55"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function IconSection({ size = 16, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <rect x="3" y="4.5" width="14" height="12" rx="2.4" stroke="currentColor" strokeWidth="1.55" />
+      <path d="M3 8.2H9.6C10.2 8.2 10.6 7.8 10.6 7.2V4.5" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
 
 

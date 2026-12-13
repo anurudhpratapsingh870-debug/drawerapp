@@ -17,6 +17,9 @@ import { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
   SceneDocument,
+  ScenePage,
+  CanvasGuide,
+  CameraBookmark,
   WorkspaceFolder,
   LibraryComponent,
   WorkspaceMember,
@@ -114,8 +117,78 @@ function sanitizeElementsForFirestore(elements: ExcalidrawElement[]): Record<str
     if (el.tableData && typeof el.tableData === 'object') {
       clean.tableData = el.tableData;
     }
+    if (el.brushStyle) clean.brushStyle = el.brushStyle;
+    if (Array.isArray(el.pointPressures)) {
+      clean.pointPressures = el.pointPressures
+        .slice(0, 400)
+        .map((p) => (Number.isFinite(p) ? Math.round(p * 1000) / 1000 : 0.5));
+    }
+    if (Number.isFinite(el.borderRadius)) clean.borderRadius = Math.round(el.borderRadius! * 100) / 100;
+    if (el.controlPoint && Number.isFinite(el.controlPoint.x) && Number.isFinite(el.controlPoint.y)) {
+      clean.controlPoint = {
+        x: Math.round(el.controlPoint.x * 100) / 100,
+        y: Math.round(el.controlPoint.y * 100) / 100,
+      };
+    }
+    if (Number.isFinite(el.labelPosition)) clean.labelPosition = Math.round(el.labelPosition! * 1000) / 1000;
+    if (el.animatedFlow) clean.animatedFlow = true;
+    if (el.gradientEndColor) clean.gradientEndColor = clampString(el.gradientEndColor, 30, '');
+    if (Number.isFinite(el.gradientAngle)) clean.gradientAngle = Math.round(el.gradientAngle!);
+    if (el.verticalAlign) clean.verticalAlign = el.verticalAlign;
+    if (el.fontWeight) clean.fontWeight = el.fontWeight;
+    if (el.fontStyle) clean.fontStyle = el.fontStyle;
+    if (el.textColor) clean.textColor = clampString(el.textColor, 30, '');
+    if (el.textHighlightColor) clean.textHighlightColor = clampString(el.textHighlightColor, 30, '');
+    if (typeof el.textAutoWidth === 'boolean') clean.textAutoWidth = el.textAutoWidth;
+    if (typeof el.aspectRatioLocked === 'boolean') clean.aspectRatioLocked = el.aspectRatioLocked;
+    if (typeof el.authorName === 'string' && el.authorName.trim()) {
+      clean.authorName = clampString(el.authorName, 80, '');
+    }
+    if (el.hideAuthor) clean.hideAuthor = true;
+    if (el.sectionCollapsed) clean.sectionCollapsed = true;
+    if (el.isHidden) clean.isHidden = true;
     return clean;
   });
+}
+
+function sanitizeGuidesForFirestore(guides?: CanvasGuide[]): CanvasGuide[] | undefined {
+  if (!Array.isArray(guides)) return undefined;
+  return guides
+    .slice(0, 50)
+    .filter((g) => g && (g.axis === 'x' || g.axis === 'y') && Number.isFinite(g.position))
+    .map((g) => ({
+      id: sanitizeId(g.id || 'guide'),
+      axis: g.axis,
+      position: Math.round(g.position * 100) / 100,
+    }));
+}
+
+function sanitizePagesForFirestore(pages?: ScenePage[]): Record<string, unknown>[] | undefined {
+  if (!Array.isArray(pages)) return undefined;
+  return pages.slice(0, 25).map((p, idx) => {
+    const cleanPage: Record<string, unknown> = {
+      id: sanitizeId(p?.id || `page_${idx + 1}`),
+      name: clampString(p?.name, 80, `Page ${idx + 1}`),
+      elements: sanitizeElementsForFirestore(Array.isArray(p?.elements) ? p.elements : []),
+    };
+    const safeGuides = sanitizeGuidesForFirestore(p?.guides);
+    if (safeGuides) cleanPage.guides = safeGuides;
+    return cleanPage;
+  });
+}
+
+function sanitizeBookmarksForFirestore(bookmarks?: CameraBookmark[]): CameraBookmark[] | undefined {
+  if (!Array.isArray(bookmarks)) return undefined;
+  return bookmarks
+    .slice(0, 25)
+    .filter((b) => b && Number.isFinite(b.scrollX) && Number.isFinite(b.scrollY) && Number.isFinite(b.zoom))
+    .map((b, idx) => ({
+      id: sanitizeId(b.id || `bm_${idx + 1}`),
+      name: clampString(b.name, 80, `View ${idx + 1}`),
+      scrollX: Math.round(b.scrollX * 100) / 100,
+      scrollY: Math.round(b.scrollY * 100) / 100,
+      zoom: Math.round(b.zoom * 1000) / 1000,
+    }));
 }
 
 function formatRelativeTime(ts: unknown): string {
@@ -255,6 +328,19 @@ export async function saveCloudFolder(
   }
 }
 
+export async function deleteWorkspaceMember(
+  workspaceId: string,
+  memberId: string
+): Promise<void> {
+  const safeId = sanitizeId(memberId, 'mem');
+  const path = `workspaces/${workspaceId}/members/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'workspaces', workspaceId, 'members', safeId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
 export async function deleteCloudFolder(workspaceId: string, folderId: string): Promise<void> {
   const safeId = sanitizeId(folderId);
   const path = `workspaces/${workspaceId}/folders/${safeId}`;
@@ -288,6 +374,11 @@ export async function saveCloudScene(
     viewModeEnabled: Boolean(scene.appState?.viewModeEnabled),
     roughBowing: Number.isFinite(scene.appState?.roughBowing) ? scene.appState.roughBowing : 1,
     hachureGap: Number.isFinite(scene.appState?.hachureGap) ? scene.appState.hachureGap : 5,
+    ...(scene.appState?.workshopStage ? { workshopStage: scene.appState.workshopStage } : {}),
+    ...(typeof scene.appState?.privateBrainstormActive === 'boolean'
+      ? { privateBrainstormActive: scene.appState.privateBrainstormActive }
+      : {}),
+    ...(scene.appState?.votingSession ? { votingSession: scene.appState.votingSession } : {}),
   };
 
   const sceneAppType = scene.appType && ['sketch', 'workshop', 'architect'].includes(scene.appType) ? scene.appType : 'sketch';
@@ -308,19 +399,39 @@ export async function saveCloudScene(
   if (scene.architectureReview && typeof scene.architectureReview === 'object') {
     basePayload.architectureReview = scene.architectureReview;
   }
+  const safePages = sanitizePagesForFirestore(scene.pages);
+  if (safePages) basePayload.pages = safePages;
+  if (typeof scene.activePageId === 'string' && scene.activePageId.trim()) {
+    basePayload.activePageId = sanitizeId(scene.activePageId);
+  }
+  const safeGuides = sanitizeGuidesForFirestore(scene.guides);
+  if (safeGuides) basePayload.guides = safeGuides;
+  const safeBookmarks = sanitizeBookmarksForFirestore(scene.bookmarks);
+  if (safeBookmarks) basePayload.bookmarks = safeBookmarks;
+
+  const fullCreatePayload = {
+    id: sceneId,
+    workspaceId,
+    ownerId,
+    authorName: clampString(scene.author, 120, 'Velum Creator'),
+    createdAt: serverTimestamp(),
+    ...basePayload,
+  };
 
   try {
     if (isCreate) {
-      await setDoc(ref, {
-        id: sceneId,
-        workspaceId,
-        ownerId,
-        authorName: clampString(scene.author, 120, 'Velum Creator'),
-        createdAt: serverTimestamp(),
-        ...basePayload,
-      });
+      await setDoc(ref, fullCreatePayload);
     } else {
-      await updateDoc(ref, basePayload);
+      try {
+        await updateDoc(ref, basePayload);
+      } catch (updateErr) {
+        const errCode = (updateErr as { code?: string })?.code;
+        if (errCode === 'not-found' || (updateErr instanceof Error && /not-found|no document to update/i.test(updateErr.message))) {
+          await setDoc(ref, fullCreatePayload);
+        } else {
+          throw updateErr;
+        }
+      }
     }
   } catch (err) {
     handleFirestoreError(err, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
@@ -629,6 +740,10 @@ export async function loadWorkspaceSnapshot(workspaceId: string): Promise<{
       shareId: data.shareId || '',
       proposalMarkdown: typeof data.proposalMarkdown === 'string' ? data.proposalMarkdown : undefined,
       architectureReview: data.architectureReview && typeof data.architectureReview === 'object' ? data.architectureReview : undefined,
+      pages: Array.isArray(data.pages) ? (data.pages as ScenePage[]) : undefined,
+      activePageId: typeof data.activePageId === 'string' ? data.activePageId : undefined,
+      guides: Array.isArray(data.guides) ? (data.guides as CanvasGuide[]) : undefined,
+      bookmarks: Array.isArray(data.bookmarks) ? (data.bookmarks as CameraBookmark[]) : undefined,
       elements: (data.elements || []) as ExcalidrawElement[],
       comments: [],
       appState: data.appState || {

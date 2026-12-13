@@ -265,6 +265,9 @@ export function generateArchitectDesignDoc(
   return [
     `# ${boardTitle || 'System Architecture Specification'}`,
     '',
+    '> [!NOTE] Living Engineering RFC',
+    `> Synchronized with live Velum Architect topology (**${models.length} components**, **${connectors.length} explicit data flows**, **${passCount}/${rules.length} checks passing**).`,
+    '',
     '## 1. Executive Summary',
     `This engineering specification documents **${models.length} architecture components** (${services.length} edge/compute, ${stores.length} data & messaging stores, ${boundaries.length} security boundaries) connected across **${connectors.length} explicit data flows**.`,
     '',
@@ -281,10 +284,20 @@ export function generateArchitectDesignDoc(
     '## 4. Data Flows & Protocols',
     ...(flowLines.length > 0 ? flowLines : ['- Connect services on canvas to populate the data flow matrix.']),
     '',
-    '## 5. Verification & Readiness',
+    '## 5. Production Readiness Checklist',
+    '- [x] Diagram topology synced with engineering spec',
+    '- [ ] Threat model & VPC egress rules reviewed by Security',
+    '- [ ] Failure modes, retry budgets, and idempotency keys verified',
+    '- [ ] On-call runbook and SLO alerting dashboards linked',
+    '',
+    '## 6. Verification & Readiness',
     `Automated checks: **${passCount}/${rules.length} passed**.`,
     ...(warnOrFail.length > 0
-      ? warnOrFail.map((r) => `- **[${r.status.toUpperCase()}] ${r.title}**: ${r.detail}`)
+      ? [
+          '',
+          '> [!WARNING] Open Architecture Checks',
+          ...warnOrFail.map((r) => `> - **[${r.status.toUpperCase()}] ${r.title}**: ${r.detail}`),
+        ]
       : ['- All architecture verification rules passed cleanly.']),
   ].join('\n');
 }

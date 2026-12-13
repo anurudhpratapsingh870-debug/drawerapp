@@ -59,9 +59,33 @@ export type ShapeVariant =
   | 'wire-navbar'
   | 'wire-avatar'
   | 'status-badge'
-  | 'c4-container';
+  | 'c4-container'
+  | 'web-embed'
+  | 'pentagon'
+  | 'octagon'
+  | 'chevron'
+  | 'plus-cross'
+  | 'callout-arrow'
+  | 'folder'
+  | 'multi-document'
+  | 'predefined-process'
+  | 'shield'
+  | 'trapezoid'
+  | 'manual-input'
+  | 'internal-storage'
+  | 'summing-junction'
+  | 'tech-aws'
+  | 'tech-azure'
+  | 'tech-k8s'
+  | 'tech-gcp'
+  | 'code-block'
+  | 'live-poll'
+  | 'project-tracker'
+  | 'media-card'
+  | 'face-stamp'
+  | 'washi-tape';
 
-export type SketchBrushStyle = 'fineliner' | 'calligraphy' | 'highlighter';
+export type SketchBrushStyle = 'fineliner' | 'calligraphy' | 'highlighter' | 'marker' | 'washi';
 export type SketchPaletteId = 'ink-paper' | 'earth-terracotta' | 'chalk-dark';
 export type SketchHeadingFont = 'editorial' | 'hand' | 'sans';
 
@@ -98,7 +122,12 @@ export type ArchitectureIconKey =
   | 'cdn'
   | 'cloud'
   | 'browser'
-  | 'analytics';
+  | 'analytics'
+  | 'k8s'
+  | 'kafka'
+  | 'docker'
+  | 'monitor'
+  | 'lock';
 
 export interface Point {
   x: number;
@@ -112,9 +141,31 @@ export interface ArrowBinding {
   port?: PortSide;
 }
 
+export interface TableCellStyle {
+  bg?: string;
+  color?: string;
+  bold?: boolean;
+  align?: 'left' | 'center' | 'right';
+  link?: string;
+}
+
+export interface TableMergedCell {
+  r: number;
+  c: number;
+  rowSpan: number;
+  colSpan: number;
+}
+
 export interface TableData {
   rows: string[][];
   headerRow?: boolean;
+  colWidths?: number[];
+  rowHeights?: number[];
+  cellStyles?: Record<string, TableCellStyle>;
+  mergedCells?: TableMergedCell[];
+  sortCol?: number;
+  sortDir?: 'asc' | 'desc';
+  filterText?: string;
 }
 
 export interface ImageCropRect {
@@ -133,6 +184,7 @@ export interface CanvasGuide {
 export interface ScenePage {
   id: string;
   name: string;
+  isDivider?: boolean;
   elements: ExcalidrawElement[];
   guides?: CanvasGuide[];
 }
@@ -221,6 +273,8 @@ export interface ExcalidrawElement {
   voteDots?: string[];
   reactions?: Record<string, number>;
   authorName?: string;
+  hideAuthor?: boolean;
+  sectionCollapsed?: boolean;
   ownerName?: string;
   stageEmotion?: string;
   stageTouchpoint?: string;
@@ -249,6 +303,35 @@ export interface ExcalidrawElement {
     label: string;
   };
   dslKey?: string;
+  embedUrl?: string;
+  embedSrc?: string;
+  embedTitle?: string;
+  embedProvider?: 'youtube' | 'vimeo' | 'figma' | 'loom' | 'codepen' | 'web';
+  embedInteractive?: boolean;
+  washiPattern?: 'diagonal' | 'dots' | 'grid' | 'stars';
+  codeLanguage?: 'typescript' | 'javascript' | 'python' | 'sql' | 'json' | 'bash' | 'html';
+  pollData?: {
+    question: string;
+    options: Array<{ id: string; label: string; votes: number; voterIds?: string[] }>;
+    allowMultiple?: boolean;
+    closed?: boolean;
+  };
+  trackerData?: {
+    title: string;
+    items: Array<{
+      id: string;
+      task: string;
+      owner: string;
+      status: 'Todo' | 'In Progress' | 'Done';
+      due: string;
+    }>;
+  };
+  mindmapCollapsed?: boolean;
+  mindmapColor?: string;
+  mediaUrl?: string;
+  mediaKind?: 'audio' | 'video' | 'gif' | 'link';
+  stampAvatarInitials?: string;
+  stampAvatarColor?: string;
 }
 
 export interface CommentMessage {
@@ -341,6 +424,7 @@ export type HarmonizePaletteId = 'cobalt' | 'terracotta' | 'botanical' | 'monoch
 
 export interface DotVotingSession {
   active: boolean;
+  prompt?: string;
   budgetPerUser: number;
   votesUsed: number;
   blindMode: boolean;
@@ -391,11 +475,15 @@ export interface SceneDocument {
   tags: string[];
   updatedAt: string;
   isFavorite: boolean;
+  isArchived?: boolean;
   isTrashed?: boolean;
   accessLevel?: 'edit' | 'view-only' | 'private';
-  shareMode?: 'private' | 'view' | 'edit';
+  shareMode?: 'private' | 'view' | 'edit' | 'open-session';
   shareId?: string;
   shareLinkToken?: string;
+  openSessionExpiresAt?: number;
+  allowEmbed?: boolean;
+  sharePasswordHint?: string;
   author: string;
   collaboratorsCount: number;
   elements: ExcalidrawElement[];

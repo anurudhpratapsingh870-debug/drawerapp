@@ -1133,31 +1133,64 @@ export function createPrioritizationMatrix2x2(
 
 const COLOR_CLUSTER_NAMES: Record<string, string> = {
   '#FEF08A': 'Butter Yellow',
+  '#FEF3C7': 'Butter Yellow',
   '#FFF3BF': 'Butter Yellow',
+  '#FFE066': 'Butter Yellow',
+  '#FDE68A': 'Butter Yellow',
+  '#FEF9C3': 'Butter Yellow',
   '#3B3318': 'Butter Yellow',
   '#423306': 'Butter Yellow',
   '#D1FAE5': 'Mint',
+  '#DCFCE7': 'Mint',
+  '#A7F3D0': 'Mint',
   '#BBF7D0': 'Mint',
+  '#CCFBF1': 'Mint',
   '#13332A': 'Mint',
   '#063729': 'Mint',
   '#FFE4E6': 'Coral Rose',
+  '#FCE7F3': 'Coral Rose',
+  '#FFB3C6': 'Coral Rose',
   '#FECDD3': 'Coral Rose',
+  '#FBCFE8': 'Coral Rose',
   '#3B1A24': 'Coral Rose',
   '#420F1D': 'Coral Rose',
   '#E0F2FE': 'Sky',
   '#BAE6FD': 'Sky',
+  '#DBEAFE': 'Sky',
   '#152B3F': 'Sky',
   '#0C2D48': 'Sky',
   '#EDE9FE': 'Lavender',
   '#F3E8FF': 'Lavender',
   '#E9D5FF': 'Lavender',
+  '#D8B4FE': 'Lavender',
+  '#DDD6FE': 'Lavender',
   '#261C42': 'Lavender',
   '#2E1065': 'Lavender',
   '#FFEDD5': 'Peach',
+  '#FED7AA': 'Peach',
   '#3B2516': 'Peach',
   '#EEF2FF': 'Indigo Ideas',
   '#1E1B4B': 'Indigo Ideas',
 };
+
+function resolveStickyColorFamilyLabel(rawHex?: string): string {
+  const hex = (rawHex || '#FEF3C7').trim().toUpperCase();
+  if (COLOR_CLUSTER_NAMES[hex]) return COLOR_CLUSTER_NAMES[hex];
+  const m = /^#([0-9A-F]{6})$/i.exec(hex);
+  if (m) {
+    const num = parseInt(m[1], 16);
+    const r = (num >> 16) & 255;
+    const g = (num >> 8) & 255;
+    const b = num & 255;
+    if (g >= r && g >= b && b < g - 20) return 'Mint';
+    if (r > 210 && g > 195 && b < 170) return 'Butter Yellow';
+    if (r > 210 && g > 170 && g < 225 && b < 195) return 'Peach';
+    if (r > 195 && b > g + 15 && r > g + 15) return 'Coral Rose';
+    if (b > r + 15 && b >= g) return 'Sky';
+    if (b >= 200 && r >= 180) return 'Lavender';
+  }
+  return 'Ideas';
+}
 
 /**
  * 1-Click Affinity Clustering by Color:
@@ -1216,7 +1249,7 @@ export function clusterStickiesByColor(
     });
 
     const colMaxW = Math.max(212, ...sorted.map((it) => Math.ceil(getNormalizedBounds(it).width)));
-    const clusterTitle = `${COLOR_CLUSTER_NAMES[colorHex] || `Cluster ${colIdx + 1}`} (${sorted.length})`;
+    const clusterTitle = `${resolveStickyColorFamilyLabel(colorHex)} (${sorted.length})`;
     headerElements.push(
       createExcalidrawElement({
         type: 'text',
@@ -2544,3 +2577,530 @@ export function adaptElementsToDarkTheme(
   });
 }
 
+export interface WorkshopSectionColorSpec {
+  id: 'slate' | 'mint' | 'amber' | 'sky' | 'violet' | 'rose';
+  label: string;
+  lightBg: string;
+  lightBorder: string;
+  lightText: string;
+  darkBg: string;
+  darkBorder: string;
+  darkText: string;
+}
+
+export const WORKSHOP_SECTION_PALETTE: WorkshopSectionColorSpec[] = [
+  {
+    id: 'slate',
+    label: 'Neutral',
+    lightBg: '#F8FAFC',
+    lightBorder: '#CBD5E1',
+    lightText: '#334155',
+    darkBg: '#161A23',
+    darkBorder: '#3B4559',
+    darkText: '#E2E8F0',
+  },
+  {
+    id: 'mint',
+    label: 'Mint',
+    lightBg: '#F0FDF4',
+    lightBorder: '#4ADE80',
+    lightText: '#166534',
+    darkBg: '#0E241C',
+    darkBorder: '#34D399',
+    darkText: '#A7F3D0',
+  },
+  {
+    id: 'amber',
+    label: 'Warm Amber',
+    lightBg: '#FFF7ED',
+    lightBorder: '#FB923C',
+    lightText: '#9A3412',
+    darkBg: '#2B1B10',
+    darkBorder: '#FB923C',
+    darkText: '#FED7AA',
+  },
+  {
+    id: 'sky',
+    label: 'Sky',
+    lightBg: '#F0F9FF',
+    lightBorder: '#38BDF8',
+    lightText: '#075985',
+    darkBg: '#112233',
+    darkBorder: '#38BDF8',
+    darkText: '#BAE6FD',
+  },
+  {
+    id: 'violet',
+    label: 'Violet',
+    lightBg: '#F5F3FF',
+    lightBorder: '#A78BFA',
+    lightText: '#5B21B6',
+    darkBg: '#1E1736',
+    darkBorder: '#A78BFA',
+    darkText: '#DDD6FE',
+  },
+  {
+    id: 'rose',
+    label: 'Rose',
+    lightBg: '#FFF1F2',
+    lightBorder: '#FB7185',
+    lightText: '#9F1239',
+    darkBg: '#2C141E',
+    darkBorder: '#FB7185',
+    darkText: '#FECDD3',
+  },
+];
+
+/**
+ * FigJam Cmd/Ctrl+Enter rapid ideation:
+ * Creates a sibling sticky directly beside (or wrapped cleanly on next row if >4 across) matching color & author.
+ */
+export function createSiblingStickyElement(
+  source: ExcalidrawElement,
+  existingElements: ExcalidrawElement[],
+  theme: 'light' | 'dark'
+): ExcalidrawElement {
+  const b = getNormalizedBounds(source);
+  const w = Math.max(168, Math.round(b.width));
+  const h = Math.max(160, Math.round(b.height));
+  const gap = 22;
+
+  let candidateX = Math.round(b.maxX + gap);
+  let candidateY = Math.round(b.minY);
+  const active = existingElements.filter((e) => !e.isDeleted && e.type !== 'frame');
+
+  const overlapsAny = (x: number, y: number) =>
+    active.some((other) => {
+      const ob = getNormalizedBounds(other);
+      return !(
+        x + w - 8 < ob.minX ||
+        x + 8 > ob.maxX ||
+        y + h - 8 < ob.minY ||
+        y + 8 > ob.maxY
+      );
+    });
+
+  // Try placing to the right up to 4 across, then drop below the source sticky
+  let attempts = 0;
+  while (overlapsAny(candidateX, candidateY) && attempts < 2) {
+    candidateX += w + gap;
+    attempts++;
+  }
+  if (overlapsAny(candidateX, candidateY)) {
+    candidateX = Math.round(b.minX);
+    candidateY = Math.round(b.maxY + gap);
+    let downAttempts = 0;
+    while (overlapsAny(candidateX, candidateY) && downAttempts < 4) {
+      candidateY += h + gap;
+      downAttempts++;
+    }
+  }
+
+  return createExcalidrawElement({
+    type: 'sticky',
+    x: candidateX,
+    y: candidateY,
+    width: w,
+    height: h,
+    text: '',
+    authorName: source.authorName || 'Facilitator',
+    hideAuthor: source.hideAuthor,
+    backgroundColor: source.backgroundColor || (theme === 'dark' ? '#3B3318' : '#FEF3C7'),
+    strokeColor: source.strokeColor || (theme === 'dark' ? '#FACC15' : '#FDE68A'),
+    textColor: source.textColor || (theme === 'dark' ? '#F3F4F6' : '#1F2937'),
+    fillStyle: 'solid',
+    fontFamily: source.fontFamily || 2,
+    fontSize: source.fontSize,
+    fontWeight: source.fontWeight,
+    textAlign: source.textAlign || 'center',
+    roughness: 0,
+    borderRadius: source.borderRadius ?? 6,
+  });
+}
+
+/**
+ * Wraps the currently selected elements inside a real FigJam-style labeled section frame (`Shift+S`).
+ */
+export function wrapSelectionInSection(
+  elements: ExcalidrawElement[],
+  selectedIds: string[],
+  theme: 'light' | 'dark',
+  title = 'New Section'
+): { elements: ExcalidrawElement[]; section: ExcalidrawElement } | null {
+  const idSet = new Set(selectedIds);
+  const targets = elements.filter((e) => !e.isDeleted && idSet.has(e.id) && e.type !== 'frame');
+  if (targets.length === 0) return null;
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const el of targets) {
+    const b = getNormalizedBounds(el);
+    minX = Math.min(minX, b.minX);
+    minY = Math.min(minY, b.minY);
+    maxX = Math.max(maxX, b.maxX);
+    maxY = Math.max(maxY, b.maxY);
+  }
+
+  const padX = 28;
+  const padTop = 58;
+  const padBottom = 28;
+  const spec = WORKSHOP_SECTION_PALETTE[0];
+  const isDark = theme === 'dark';
+
+  const section = createExcalidrawElement({
+    type: 'frame',
+    frameStyle: 'section',
+    frameName: title,
+    x: Math.round(minX - padX),
+    y: Math.round(minY - padTop),
+    width: Math.max(280, Math.round(maxX - minX + padX * 2)),
+    height: Math.max(220, Math.round(maxY - minY + padTop + padBottom)),
+    backgroundColor: isDark ? spec.darkBg : spec.lightBg,
+    strokeColor: isDark ? spec.darkBorder : spec.lightBorder,
+    textColor: isDark ? spec.darkText : spec.lightText,
+    fillStyle: 'solid',
+    strokeWidth: 1.5,
+    roughness: 0,
+    borderRadius: 18,
+  });
+
+  // Insert section behind target items (prepend frames before non-frame items)
+  return {
+    section,
+    elements: [section, ...elements],
+  };
+}
+
+/**
+ * Computes all element IDs that live inside a collapsed (`sectionCollapsed: true`) Workshop section
+ * so they remain hidden on canvas & unclickable until the section is expanded again.
+ */
+export function getHiddenSectionChildIds(elements: ExcalidrawElement[]): Set<string> {
+  const hiddenIds = new Set<string>();
+  const collapsedSections = elements.filter(
+    (e) => !e.isDeleted && e.type === 'frame' && Boolean(e.sectionCollapsed)
+  );
+  if (collapsedSections.length === 0) return hiddenIds;
+
+  for (const el of elements) {
+    if (el.isDeleted || el.type === 'frame') continue;
+    const eb = getNormalizedBounds(el);
+    for (const sec of collapsedSections) {
+      const sb = getNormalizedBounds(sec);
+      if (
+        eb.centerX >= sb.minX &&
+        eb.centerX <= sb.maxX &&
+        eb.centerY >= sb.minY &&
+        eb.centerY <= sb.maxY
+      ) {
+        hiddenIds.add(el.id);
+        break;
+      }
+    }
+  }
+  return hiddenIds;
+}
+
+export type WorkshopClusterCriterion = 'color' | 'votes' | 'author' | 'sentiment';
+
+function classifyStickyBucket(
+  el: ExcalidrawElement,
+  criterion: WorkshopClusterCriterion
+): { key: string; title: string; paletteIdx: number } {
+  if (criterion === 'color') {
+    const label = resolveStickyColorFamilyLabel(el.backgroundColor);
+    const paletteMap: Record<string, number> = {
+      'Butter Yellow': 2,
+      Mint: 1,
+      'Coral Rose': 5,
+      Sky: 3,
+      Lavender: 4,
+      Peach: 2,
+      'Indigo Ideas': 4,
+    };
+    return { key: label.toLowerCase(), title: label, paletteIdx: paletteMap[label] ?? 0 };
+  }
+  if (criterion === 'votes') {
+    const v = el.voteDots?.length ?? el.votes ?? 0;
+    if (v >= 3) return { key: 'top', title: 'High Conviction (3+ votes)', paletteIdx: 1 };
+    if (v >= 1) return { key: 'mid', title: 'Contenders (1-2 votes)', paletteIdx: 3 };
+    return { key: 'unvoted', title: 'Backlog (0 votes)', paletteIdx: 0 };
+  }
+  if (criterion === 'author') {
+    const author = (el.authorName || el.authorTag || 'Unassigned').trim();
+    const hash = Array.from(author).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    return { key: author.toLowerCase(), title: author, paletteIdx: hash % WORKSHOP_SECTION_PALETTE.length };
+  }
+  const txt = (el.text || '').toLowerCase();
+  if (/(shipped|fast|love|great|win|boost|smooth|zero-downtime|early)/.test(txt)) {
+    return { key: 'wins', title: 'Wins & Momentum', paletteIdx: 1 };
+  }
+  if (/(pain|slow|bug|hard|jumpy|long|blocker|attention|fix|issue|debt|needs)/.test(txt)) {
+    return { key: 'pain', title: 'Friction & Risks', paletteIdx: 5 };
+  }
+  if (/(launch|next|bet|ship|auto|build|1-click|experiment|roadmap|template)/.test(txt)) {
+    return { key: 'bets', title: 'Next Bets & Ideas', paletteIdx: 4 };
+  }
+  return { key: 'notes', title: 'Open Observations', paletteIdx: 3 };
+}
+
+/**
+ * FigJam/Miro Organize & Cluster:
+ * Groups stickies by color, votes, author, or topic/sentiment AND wraps each column inside a real interactive Section frame.
+ */
+export function sortOrClusterStickiesIntoSections(
+  elements: ExcalidrawElement[],
+  selectedIds: string[],
+  criterion: WorkshopClusterCriterion,
+  theme: 'light' | 'dark'
+): { elements: ExcalidrawElement[]; clusterCount: number; movedCount: number } {
+  const active = elements.filter((e) => !e.isDeleted);
+  const selectedStickies = active.filter(
+    (e) => selectedIds.includes(e.id) && e.type === 'sticky' && !e.locked
+  );
+  const targets =
+    selectedStickies.length >= 2
+      ? selectedStickies
+      : active.filter((e) => e.type === 'sticky' && !e.locked);
+
+  if (targets.length === 0) {
+    return { elements, clusterCount: 0, movedCount: 0 };
+  }
+
+  let minX = Infinity;
+  let minY = Infinity;
+  for (const t of targets) {
+    const b = getNormalizedBounds(t);
+    minX = Math.min(minX, b.minX);
+    minY = Math.min(minY, b.minY);
+  }
+  const originX = Math.round(minX);
+  const originY = Math.round(minY);
+
+  const buckets = new Map<
+    string,
+    { title: string; paletteIdx: number; items: ExcalidrawElement[] }
+  >();
+  for (const el of targets) {
+    const info = classifyStickyBucket(el, criterion);
+    const entry = buckets.get(info.key) || {
+      title: info.title,
+      paletteIdx: info.paletteIdx,
+      items: [],
+    };
+    entry.items.push(el);
+    buckets.set(info.key, entry);
+  }
+
+  const colSpacing = 36;
+  const rowGap = 20;
+  const padX = 22;
+  const padTop = 58;
+  const padBottom = 24;
+  const isDark = theme === 'dark';
+
+  const posById = new Map<string, { x: number; y: number }>();
+  const sectionElements: ExcalidrawElement[] = [];
+  let cursorX = originX;
+
+  for (const bucket of buckets.values()) {
+    const sorted = [...bucket.items].sort((a, b) => {
+      const va = a.voteDots?.length ?? a.votes ?? 0;
+      const vb = b.voteDots?.length ?? b.votes ?? 0;
+      if (vb !== va) return vb - va;
+      return a.y - b.y;
+    });
+
+    const colInnerW = Math.max(180, ...sorted.map((it) => Math.ceil(getNormalizedBounds(it).width)));
+    const secW = colInnerW + padX * 2;
+    let cursorY = originY + padTop;
+    for (const item of sorted) {
+      const b = getNormalizedBounds(item);
+      posById.set(item.id, { x: cursorX + padX, y: cursorY });
+      cursorY += Math.ceil(b.height) + rowGap;
+    }
+    const secH = Math.max(240, cursorY - originY - rowGap + padBottom);
+    const spec = WORKSHOP_SECTION_PALETTE[bucket.paletteIdx % WORKSHOP_SECTION_PALETTE.length];
+
+    sectionElements.push(
+      createExcalidrawElement({
+        type: 'frame',
+        frameStyle: 'section',
+        name: '__velum_cluster_section__',
+        frameName: `${bucket.title} (${sorted.length})`,
+        x: cursorX,
+        y: originY,
+        width: secW,
+        height: secH,
+        backgroundColor: isDark ? spec.darkBg : spec.lightBg,
+        strokeColor: isDark ? spec.darkBorder : spec.lightBorder,
+        textColor: isDark ? spec.darkText : spec.lightText,
+        fillStyle: 'solid',
+        strokeWidth: 1.5,
+        roughness: 0,
+        borderRadius: 18,
+      })
+    );
+
+    cursorX += secW + colSpacing;
+  }
+
+  const isWholeBoardCluster = selectedStickies.length < 2;
+  const cleanedBase = elements.filter(
+    (el) => el.name !== '__velum_cluster_header__' && el.name !== '__velum_cluster_section__'
+  );
+  // If clustering across the whole board, remove old section frames that only held moved stickies
+  // so fresh affinity cluster sections don't overlap stale empty retro containers.
+  const remainingUnmoved = cleanedBase.filter(
+    (el) => !el.isDeleted && el.type !== 'frame' && !posById.has(el.id)
+  );
+  const cleaned = isWholeBoardCluster
+    ? cleanedBase.filter((el) => {
+        if (el.type !== 'frame' || el.frameStyle !== 'section' || el.locked) return true;
+        const sb = getNormalizedBounds(el);
+        const hasOtherContentInside = remainingUnmoved.some((other) => {
+          const ob = getNormalizedBounds(other);
+          return (
+            ob.centerX >= sb.minX &&
+            ob.centerX <= sb.maxX &&
+            ob.centerY >= sb.minY &&
+            ob.centerY <= sb.maxY
+          );
+        });
+        return hasOtherContentInside;
+      })
+    : cleanedBase;
+
+  const updated = cleaned.map((el) => {
+    const nextPos = posById.get(el.id);
+    if (!nextPos) return el;
+    return {
+      ...el,
+      x: nextPos.x,
+      y: nextPos.y,
+      version: el.version + 1,
+    };
+  });
+
+  // Put sections before stickies so sections sit cleanly behind
+  const nonFrames = updated.filter((e) => e.type !== 'frame');
+  const existingFrames = updated.filter((e) => e.type === 'frame');
+
+  return {
+    elements: [...existingFrames, ...sectionElements, ...nonFrames],
+    clusterCount: buckets.size,
+    movedCount: posById.size,
+  };
+}
+
+export interface VotingLeaderboardEntry {
+  rank: number;
+  elementId: string;
+  snippet: string;
+  authorName?: string;
+  votes: number;
+  sharePct: number;
+  backgroundColor: string;
+}
+
+export function buildVotingLeaderboard(
+  elements: ExcalidrawElement[]
+): { entries: VotingLeaderboardEntry[]; totalVotes: number } {
+  const candidates = elements.filter(
+    (e) =>
+      !e.isDeleted &&
+      !e.locked &&
+      (e.type === 'sticky' || e.type === 'rectangle') &&
+      ((e.voteDots?.length ?? e.votes ?? 0) > 0)
+  );
+  const totalVotes = candidates.reduce(
+    (sum, el) => sum + (el.voteDots?.length ?? el.votes ?? 0),
+    0
+  );
+  const sorted = [...candidates].sort(
+    (a, b) => (b.voteDots?.length ?? b.votes ?? 0) - (a.voteDots?.length ?? a.votes ?? 0)
+  );
+  let lastVotes = -1;
+  let currentRank = 0;
+  const entries: VotingLeaderboardEntry[] = sorted.map((el, idx) => {
+    const v = el.voteDots?.length ?? el.votes ?? 0;
+    if (v !== lastVotes) {
+      currentRank = idx + 1;
+      lastVotes = v;
+    }
+    const raw = (el.text || el.frameName || 'Untitled idea').replace(/\s+/g, ' ').trim();
+    return {
+      rank: currentRank,
+      elementId: el.id,
+      snippet: raw.length > 72 ? `${raw.slice(0, 69)}...` : raw,
+      authorName: el.authorName,
+      votes: v,
+      sharePct: totalVotes > 0 ? Math.round((v / totalVotes) * 100) : 0,
+      backgroundColor: el.backgroundColor || '#FEF3C7',
+    };
+  });
+  return { entries, totalVotes };
+}
+
+export function summarizeWorkshopStickiesLocally(
+  elements: ExcalidrawElement[],
+  selectedIds: string[] = []
+): {
+  title: string;
+  stickyCount: number;
+  topThemes: Array<{ label: string; count: number }>;
+  topVoted: string[];
+  actionSuggestions: string[];
+  summaryText: string;
+} {
+  const activeStickies = elements.filter((e) => !e.isDeleted && e.type === 'sticky');
+  const selected =
+    selectedIds.length >= 2
+      ? activeStickies.filter((s) => selectedIds.includes(s.id))
+      : activeStickies;
+  const themeCounts = new Map<string, number>();
+  for (const st of selected) {
+    const info = classifyStickyBucket(st, 'sentiment');
+    themeCounts.set(info.title, (themeCounts.get(info.title) || 0) + 1);
+  }
+  const topThemes = Array.from(themeCounts.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count);
+
+  const ranked = [...selected]
+    .sort((a, b) => {
+      const va = a.voteDots?.length ?? a.votes ?? 0;
+      const vb = b.voteDots?.length ?? b.votes ?? 0;
+      if (vb !== va) return vb - va;
+      const ra = Object.values(a.reactions || {}).reduce((s, n) => s + n, 0);
+      const rb = Object.values(b.reactions || {}).reduce((s, n) => s + n, 0);
+      return rb - ra;
+    })
+    .slice(0, 3)
+    .map((s) => (s.text || 'Untitled sticky').trim());
+
+  const actionSuggestions = selected
+    .filter((s) => /(launch|ship|fix|automate|need|add|build|checklist|1-click)/i.test(s.text || ''))
+    .slice(0, 3)
+    .map((s) => (s.text || '').trim());
+
+  const lines = [
+    `**Workshop Synthesis (${selected.length} stickies)**`,
+    ...topThemes.map((t) => `- ${t.label}: ${t.count} note${t.count > 1 ? 's' : ''}`),
+    ...(ranked.length > 0 ? ['', '**Top Signals**', ...ranked.map((r) => `- ${r}`)] : []),
+    ...(actionSuggestions.length > 0
+      ? ['', '**Suggested Next Steps**', ...actionSuggestions.map((a) => `[ ] ${a}`)]
+      : []),
+  ];
+
+  return {
+    title: 'Workshop Synthesis',
+    stickyCount: selected.length,
+    topThemes,
+    topVoted: ranked,
+    actionSuggestions,
+    summaryText: lines.join('\n'),
+  };
+}

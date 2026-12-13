@@ -126,17 +126,17 @@ export function resolveFontStack(fontFamily?: FontFamilyId | number): string {
     case 7:
       return '"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Plus Jakarta Sans", sans-serif';
     case 3:
-      return '"JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace';
+      return '"Cascadia", "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace';
     case 4:
-      return '"Playfair Display", Georgia, serif';
+      return '"Comic Shanns", "Lilita One", "Playfair Display", Georgia, serif';
     case 5:
     case 1:
-      return '"Caveat", "Kalam", cursive, sans-serif';
+      return '"Excalifont", "Caveat", "Kalam", cursive, sans-serif';
     case 6:
-      return '"Dancing Script", cursive';
+      return '"Dancing Script", "Excalifont", cursive';
     case 2:
     default:
-      return '"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Plus Jakarta Sans", sans-serif';
+      return '"Nunito", "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Plus Jakarta Sans", sans-serif';
   }
 }
 
@@ -148,8 +148,8 @@ export function getEffectiveFontSize(el: Pick<ExcalidrawElement, 'type' | 'fontS
   const base =
     el.type === 'sticky'
       ? computeStickySmartFontSize(el.text || '', Math.abs(el.width), Math.abs(el.height))
-      : el.fontSize || (el.type === 'text' ? 20 : 15);
-  return isHandFont(el.fontFamily) ? Math.round(base * 1.12 * 10) / 10 : base;
+      : el.fontSize || (el.type === 'text' ? 20 : 16);
+  return el.fontFamily === 6 ? Math.round(base * 1.12 * 10) / 10 : base;
 }
 
 /**

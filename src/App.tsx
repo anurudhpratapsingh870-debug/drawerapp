@@ -18,6 +18,7 @@ import {
   saveCloudComment,
   deleteCloudComment,
   saveWorkspaceMember,
+  deleteWorkspaceMember,
   updateWorkspacePolicies,
   publishPublicShare,
   fetchPublicShare,
@@ -114,6 +115,13 @@ import {
 } from './utils/canvasFlowEngine';
 import { parseImportedFileToElements } from './utils/usabilityEngine';
 import { buildCuratedTechnicalPacks } from './utils/excalidrawLib';
+import {
+  BoardShareUpdate,
+  WorkspacePlanTier,
+  installCommunityLibraryPack,
+  removeCommunityLibraryPack,
+  routeTargetSceneForSubApp,
+} from './utils/workspaceHubEngine';
 
 const LEGACY_STORAGE_KEY_SCENES = 'velum_studio_scenes_v5';
 const LEGACY_STORAGE_KEY_FOLDERS = 'velum_studio_folders_v4';
@@ -123,6 +131,39 @@ const STORAGE_KEY_THEME = 'velum_theme_v1';
 const STORAGE_KEY_LAST_SCENE = 'velum_last_active_scene_v1';
 const STORAGE_KEY_LAST_VIEW = 'velum_last_view_v1';
 const STORAGE_KEY_RETURNING = 'velum_returning_user_v1';
+const STORAGE_KEY_PLAN = 'velum_workspace_plan_v1';
+const STORAGE_KEY_LOCAL_MEMBERS = 'velum_local_members_v1';
+
+/**
+ * Ensures legacy single-board vaults (which previously only had scene_cloud_arch)
+ * also include starter Sketch & Workshop boards when none exist for those studios.
+ */
+function ensureMultiStudioStarters(loadedScenes: SceneDocument[]): SceneDocument[] {
+  const result = [...loadedScenes];
+  const hasSketch = result.some((s) => resolveSceneSubApp(s) === 'sketch');
+  const hasWorkshop = result.some((s) => resolveSceneSubApp(s) === 'workshop');
+  const hasArchitect = result.some((s) => resolveSceneSubApp(s) === 'architect');
+
+  if (!hasSketch) {
+    const starter = INITIAL_SCENES.find((s) => resolveSceneSubApp(s) === 'sketch');
+    if (starter && !result.some((s) => s.id === starter.id)) {
+      result.push(starter);
+    }
+  }
+  if (!hasWorkshop) {
+    const starter = INITIAL_SCENES.find((s) => resolveSceneSubApp(s) === 'workshop');
+    if (starter && !result.some((s) => s.id === starter.id)) {
+      result.push(starter);
+    }
+  }
+  if (!hasArchitect) {
+    const starter = INITIAL_SCENES.find((s) => resolveSceneSubApp(s) === 'architect');
+    if (starter && !result.some((s) => s.id === starter.id)) {
+      result.push(starter);
+    }
+  }
+  return result;
+}
 
 function AppShell() {
   const initialResolvedRoute = resolveRouteFromLocation(
@@ -188,6 +229,12 @@ function AppShell() {
       );
       setActiveView(resolved.view);
       setWorkspaceLens(resolved.workspaceLens);
+      if (resolved.view === 'editor' && resolved.subApp) {
+        const targetId = routeTargetSceneForSubApp(scenesRef.current, resolved.subApp);
+        if (targetId) {
+          setActiveSceneId(targetId);
+        }
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -344,8 +391,48 @@ function AppShell() {
     return [...INITIAL_LIBRARIES, ...buildCuratedTechnicalPacks()];
   });
 
-  // Honest guest state: no fabricated teammates; populated strictly when signed into a Cloud workspace
-  const [members, setMembers] = useState<WorkspaceMember[]>([]);
+  const [workspacePlan, setWorkspacePlan] = useState<WorkspacePlanTier>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_PLAN);
+      if (saved === 'free' || saved === 'plus' || saved === 'team') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'plus';
+  });
+
+  const handleChangeWorkspacePlan = useCallback((nextPlan: WorkspacePlanTier) => {
+    setWorkspacePlan(nextPlan);
+    try {
+      localStorage.setItem(STORAGE_KEY_PLAN, nextPlan);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  // Members persist locally for guest/preview workspaces and sync to Firestore when signed in
+  const [members, setMembers] = useState<WorkspaceMember[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_LOCAL_MEMBERS);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    if (firebaseUser) return;
+    try {
+      localStorage.setItem(STORAGE_KEY_LOCAL_MEMBERS, JSON.stringify(members));
+    } catch {
+      // ignore storage errors
+    }
+  }, [members, firebaseUser]);
+
   const [folderContexts, setFolderContexts] = useState<Record<string, string>>({});
   const [localSaveStatus, setLocalSaveStatus] = useState<LocalSaveStatus>('saved');
   const [quarantinedCount, setQuarantinedCount] = useState<number>(0);
@@ -354,30 +441,28 @@ function AppShell() {
     ssoEnabled: false,
     domainCaptureEnabled: false,
     verifiedDomain: '',
+    allowOpenSessions: true,
   });
 
   const [activeSceneId, setActiveSceneId] = useState<string>(() => {
     const params = new URLSearchParams(window.location.search);
-    const appParam = initialResolvedRoute.subApp || params.get('app');
-    if (appParam === 'sketch' || appParam === 'workshop' || appParam === 'architect') {
-      const matched = scenes.find(
-        (s) => !s.isTrashed && resolveSceneSubApp(s) === appParam
-      );
-      if (matched) return matched.id;
-    }
     const sceneParam = params.get('scene');
     if (sceneParam && scenes.some((s) => s.id === sceneParam)) {
       return sceneParam;
     }
+    const appParam = initialResolvedRoute.subApp || (params.get('app') as SubAppId | null);
+    const preferredSubApp =
+      appParam === 'sketch' || appParam === 'workshop' || appParam === 'architect'
+        ? appParam
+        : undefined;
+    let lastId: string | null = null;
     try {
-      const lastId = localStorage.getItem(STORAGE_KEY_LAST_SCENE);
-      if (lastId && scenes.some((s) => s.id === lastId && !s.isTrashed)) {
-        return lastId;
-      }
+      lastId = localStorage.getItem(STORAGE_KEY_LAST_SCENE);
     } catch {
       // ignore storage errors
     }
-    return scenes[0]?.id || INITIAL_SCENES[0].id;
+    const resolvedId = routeTargetSceneForSubApp(scenes, preferredSubApp, lastId);
+    return resolvedId || scenes[0]?.id || INITIAL_SCENES[0].id;
   });
   const [urlViewMode, setUrlViewMode] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -395,26 +480,110 @@ function AppShell() {
   const saveTimerRef = useRef<number | null>(null);
   const lastSavedHashRef = useRef<Record<string, string>>({});
 
-  // Resolve ?share=<shareId> public link if present on startup
+  const [shareGateState, setShareGateState] = useState<{
+    shareId: string;
+    status: 'locked' | 'expired';
+    passcode: string;
+    error: string | null;
+    submitting: boolean;
+  } | null>(null);
+
+  // Resolve ?share=<shareId> public link if present on startup (enforcing backend passcode/expiration policy)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const shareParam = params.get('share');
     if (!shareParam) return;
     let cancelled = false;
-    void fetchPublicShare(shareParam)
-      .then((doc) => {
+    void (async () => {
+      try {
+        const statusResp = await fetch(`/api/share/status/${encodeURIComponent(shareParam)}`);
+        if (statusResp.ok) {
+          const st = (await statusResp.json()) as {
+            hasPasscode?: boolean;
+            expired?: boolean;
+          };
+          if (st.expired) {
+            if (!cancelled) {
+              setShareGateState({
+                shareId: shareParam,
+                status: 'expired',
+                passcode: '',
+                error: 'This shared session link has expired.',
+                submitting: false,
+              });
+            }
+            return;
+          }
+          if (st.hasPasscode) {
+            if (!cancelled) {
+              setShareGateState({
+                shareId: shareParam,
+                status: 'locked',
+                passcode: '',
+                error: null,
+                submitting: false,
+              });
+            }
+            return;
+          }
+        }
+        const doc = await fetchPublicShare(shareParam);
         if (!cancelled && doc) {
           setSharedScene(doc);
           setActiveView('editor');
         }
-      })
-      .catch((err) => {
+      } catch (err) {
         console.error('Failed to resolve public share link:', err);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const handleSubmitSharePasscode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shareGateState || shareGateState.status !== 'locked') return;
+    setShareGateState((prev) => (prev ? { ...prev, submitting: true, error: null } : null));
+    try {
+      const resp = await fetch('/api/share/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          shareId: shareGateState.shareId,
+          passcode: shareGateState.passcode,
+        }),
+      });
+      const payload = (await resp.json().catch(() => ({}))) as {
+        ok?: boolean;
+        expired?: boolean;
+        error?: string;
+      };
+      if (!resp.ok || !payload.ok) {
+        setShareGateState((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: payload.expired ? 'expired' : 'locked',
+                submitting: false,
+                error: payload.error || 'Incorrect share passcode.',
+              }
+            : null
+        );
+        return;
+      }
+      const doc = await fetchPublicShare(shareGateState.shareId);
+      setShareGateState(null);
+      if (doc) {
+        setSharedScene(doc);
+        setActiveView('editor');
+      }
+    } catch {
+      setShareGateState((prev) =>
+        prev ? { ...prev, submitting: false, error: 'Unable to verify share passcode.' } : null
+      );
+    }
+  };
 
   // Resolve zero-backend offline share URL (#velum-board=...) on startup and hashchange
   useEffect(() => {
@@ -492,7 +661,7 @@ function AppShell() {
         if (snap.folders.length > 0) setFolders(snap.folders);
         if (snap.libraries.length > 0) setLibraries(snap.libraries);
         if (snap.members.length > 0) setMembers(snap.members);
-        setPolicies(snap.policies);
+        setPolicies((prev) => ({ ...prev, ...snap.policies }));
         setCloudSyncStatus('synced');
       } catch (err) {
         console.error('Workspace cloud hydration failed:', err);
@@ -561,10 +730,40 @@ function AppShell() {
           Array.isArray(serverState?.scenes) &&
           serverState!.scenes!.length > 0;
 
+        const resolveHydratedTargetScene = (targetScenes: SceneDocument[]) => {
+          const currentRoute = resolveRouteFromLocation(
+            window.location.pathname,
+            window.location.search,
+            window.location.hash,
+            OFFLINE_URL_HASH_PREFIX
+          );
+          const params = new URLSearchParams(window.location.search);
+          const sceneParam = params.get('scene');
+          if (sceneParam && targetScenes.some((s) => s.id === sceneParam)) {
+            setActiveSceneId(sceneParam);
+            return;
+          }
+          let lastId: string | null = null;
+          try {
+            lastId = localStorage.getItem(STORAGE_KEY_LAST_SCENE);
+          } catch {
+            // ignore storage errors
+          }
+          const targetId = routeTargetSceneForSubApp(
+            targetScenes,
+            currentRoute.subApp,
+            currentRoute.subApp ? null : lastId
+          );
+          if (targetId) {
+            setActiveSceneId(targetId);
+          }
+        };
+
         if (!firebaseUser && hasServerScenes) {
           const { validScenes } = validateAndQuarantineScenes(serverState!.scenes!);
           if (validScenes.length > 0) {
-            setScenes(validScenes);
+            const hydratedScenes = ensureMultiStudioStarters(validScenes);
+            setScenes(hydratedScenes);
             if (Array.isArray(serverState!.folders) && serverState!.folders!.length > 0) {
               setFolders(serverState!.folders!);
             }
@@ -574,52 +773,38 @@ function AppShell() {
             if (serverState!.folderContexts) {
               setFolderContexts(serverState!.folderContexts);
             }
-            await saveAllScenesToVault(validScenes);
-            try {
-              const lastId = localStorage.getItem(STORAGE_KEY_LAST_SCENE);
-              if (lastId && validScenes.some((s) => s.id === lastId && !s.isTrashed)) {
-                setActiveSceneId(lastId);
-              } else if (!validScenes.some((s) => s.id === activeSceneId)) {
-                setActiveSceneId(validScenes[0].id);
-              }
-            } catch {
-              // ignore storage errors
-            }
+            await saveAllScenesToVault(hydratedScenes);
+            resolveHydratedTargetScene(hydratedScenes);
           }
         } else if (loaded && loaded.scenes.length > 0 && !firebaseUser) {
-          setScenes(loaded.scenes);
+          const hydratedScenes = ensureMultiStudioStarters(loaded.scenes);
+          setScenes(hydratedScenes);
           if (loaded.folders.length > 0) setFolders(loaded.folders);
           if (loaded.libraries.length > 0) setLibraries(loaded.libraries);
           if (loaded.folderContexts) setFolderContexts(loaded.folderContexts);
           if (loaded.quarantinedCount > 0) setQuarantinedCount(loaded.quarantinedCount);
-          try {
-            const lastId = localStorage.getItem(STORAGE_KEY_LAST_SCENE);
-            if (lastId && loaded.scenes.some((s) => s.id === lastId && !s.isTrashed)) {
-              setActiveSceneId(lastId);
-            } else if (!loaded.scenes.some((s) => s.id === activeSceneId)) {
-              setActiveSceneId(loaded.scenes[0].id);
-            }
-          } catch {
-            // ignore storage errors
-          }
+          resolveHydratedTargetScene(hydratedScenes);
           // Seed server persistence with local vault so backend stays synced immediately
           void saveWorkspaceToServer({
-            scenes: loaded.scenes,
+            scenes: hydratedScenes,
             folders: loaded.folders.length > 0 ? loaded.folders : folders,
             libraries: loaded.libraries.length > 0 ? loaded.libraries : libraries,
             folderContexts: loaded.folderContexts || folderContexts,
           });
         } else if (!firebaseUser) {
-          await saveAllScenesToVault(scenesRef.current);
+          const hydratedScenes = ensureMultiStudioStarters(scenesRef.current);
+          setScenes(hydratedScenes);
+          resolveHydratedTargetScene(hydratedScenes);
+          await saveAllScenesToVault(hydratedScenes);
           await saveVaultMeta({
             folders,
             libraries,
             recentColors: loadRecentColors(),
             folderContexts,
-            sceneOrder: scenesRef.current.map((s) => s.id),
+            sceneOrder: hydratedScenes.map((s) => s.id),
           });
           void saveWorkspaceToServer({
-            scenes: scenesRef.current,
+            scenes: hydratedScenes,
             folders,
             libraries,
             folderContexts,
@@ -1375,13 +1560,108 @@ function AppShell() {
     setScenes((prev) =>
       prev.map((s) => {
         if (s.id !== sceneId) return s;
-        const updated = { ...s, isTrashed: !restore };
+        const updated = { ...s, isTrashed: !restore, isArchived: restore ? false : s.isArchived };
         if (firebaseUser && workspaceId) {
           void saveCloudScene(workspaceId, firebaseUser.uid, updated, false);
         }
         return updated;
       })
     );
+  };
+
+  const handleArchiveScene = (sceneId: string, restore = false) => {
+    setScenes((prev) =>
+      prev.map((s) => {
+        if (s.id !== sceneId) return s;
+        const updated = { ...s, isArchived: !restore, updatedAt: 'Just now' };
+        if (firebaseUser && workspaceId) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, updated, false);
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleEmptyTrash = () => {
+    const trashedIds = scenes.filter((s) => s.isTrashed).map((s) => s.id);
+    if (trashedIds.length === 0) return;
+    setScenes((prev) => prev.filter((s) => !s.isTrashed));
+    for (const id of trashedIds) {
+      void deleteSceneFromVault(id);
+      if (firebaseUser && workspaceId) {
+        void deleteCloudScene(workspaceId, id);
+      }
+    }
+  };
+
+  const handleUpdateSceneShare = (sceneId: string, patch: BoardShareUpdate) => {
+    setScenes((prev) =>
+      prev.map((s) => {
+        if (s.id !== sceneId) return s;
+        const updated: SceneDocument = {
+          ...s,
+          shareMode: patch.shareMode,
+          shareLinkToken: patch.shareLinkToken,
+          allowEmbed: patch.allowEmbed,
+          openSessionExpiresAt: patch.openSessionExpiresAt,
+          sharePasswordHint: patch.sharePasswordHint,
+          shareId: patch.shareMode === 'private' ? undefined : s.shareId,
+          updatedAt: 'Just now',
+        };
+        if (firebaseUser && workspaceId) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, updated, false);
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleUpdateSceneTags = (sceneId: string, tags: string[]) => {
+    const cleaned = Array.from(
+      new Set(tags.map((t) => t.trim()).filter(Boolean))
+    ).slice(0, 8);
+    setScenes((prev) =>
+      prev.map((s) => {
+        if (s.id !== sceneId) return s;
+        const updated = { ...s, tags: cleaned, updatedAt: 'Just now' };
+        if (firebaseUser && workspaceId) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, updated, false);
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleImportBoardScene = (importedScene: SceneDocument, openImmediately = true) => {
+    setScenes((prev) => [importedScene, ...prev]);
+    void saveSceneToVault(importedScene);
+    if (firebaseUser && workspaceId) {
+      void saveCloudScene(workspaceId, firebaseUser.uid, importedScene, true);
+    }
+    if (openImmediately) {
+      const sub = resolveSceneSubApp(importedScene);
+      setSharedScene(null);
+      setUrlViewMode(false);
+      setFocusElementId(null);
+      setActiveSceneId(importedScene.id);
+      setEditorInitialMode('default');
+      navigateToView('editor', { subApp: sub, workspaceLens: sub });
+    }
+  };
+
+  const handleInstallCommunityPack = (packId: string) => {
+    setLibraries((prev) => {
+      const next = installCommunityLibraryPack(prev, packId);
+      const installed = next.find((l) => l.id === packId);
+      if (installed && firebaseUser && workspaceId) {
+        void saveCloudLibrary(workspaceId, firebaseUser.uid, installed, true);
+      }
+      return next;
+    });
+  };
+
+  const handleRemoveCommunityPack = (packId: string) => {
+    setLibraries((prev) => removeCommunityLibraryPack(prev, packId));
   };
 
   const handleDeletePermanent = (sceneId: string) => {
@@ -1521,9 +1801,18 @@ function AppShell() {
     );
   };
 
+  const handleRemoveMember = (memberId: string) => {
+    setMembers((prev) => prev.filter((m) => m.id !== memberId));
+    if (firebaseUser && workspaceId) {
+      void deleteWorkspaceMember(workspaceId, memberId);
+    }
+  };
+
   const handleUpdatePolicies = (patch: {
     ssoEnabled?: boolean;
     domainCaptureEnabled?: boolean;
+    allowOpenSessions?: boolean;
+    verifiedDomain?: string;
   }) => {
     setPolicies((prev) => ({ ...prev, ...patch }));
     if (firebaseUser && workspaceId) {
@@ -2032,14 +2321,24 @@ function AppShell() {
             onDeleteFolder={handleDeleteFolder}
             onToggleFavorite={handleToggleFavorite}
             onTrashScene={handleTrashScene}
+            onArchiveScene={handleArchiveScene}
+            onEmptyTrash={handleEmptyTrash}
             onDeletePermanent={handleDeletePermanent}
+            onUpdateSceneShare={handleUpdateSceneShare}
+            onUpdateSceneTags={handleUpdateSceneTags}
+            onImportBoardScene={handleImportBoardScene}
             onInsertLibraryToNewScene={handleInsertLibraryToNewScene}
             onImportLibraries={handleImportLibraries}
+            onInstallCommunityPack={handleInstallCommunityPack}
+            onRemoveCommunityPack={handleRemoveCommunityPack}
             onUpdateFolderContext={handleUpdateFolderContext}
             onDownloadFullVaultBackup={handleDownloadFullVaultBackup}
             onImportFullVaultBackup={handleImportFullVaultBackup}
+            workspacePlan={workspacePlan}
+            onChangeWorkspacePlan={handleChangeWorkspacePlan}
             onInviteMember={handleInviteMember}
             onUpdateMemberRole={handleUpdateMemberRole}
+            onRemoveMember={handleRemoveMember}
             onUpdatePolicies={handleUpdatePolicies}
           />
         )}
@@ -2086,6 +2385,85 @@ function AppShell() {
         onCreateFromMermaid={handleCreateFromMermaid}
       />
       <OfflineIndicator />
+
+      {shareGateState && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Protected Share Link"
+        >
+          <div className="w-full max-w-md rounded-[16px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-2xl p-6 space-y-4">
+            <h2 className="font-display text-lg font-bold">
+              {shareGateState.status === 'expired'
+                ? 'Shared Link Expired'
+                : 'Passcode Protected Board'}
+            </h2>
+            {shareGateState.status === 'expired' ? (
+              <p className="text-xs text-[var(--velum-ink-secondary)]">
+                {shareGateState.error || 'This shared session link is no longer active.'}
+              </p>
+            ) : (
+              <form onSubmit={handleSubmitSharePasscode} className="space-y-3">
+                <p className="text-xs text-[var(--velum-ink-secondary)]">
+                  Enter the board passcode provided by the workspace owner to unlock this shared session.
+                </p>
+                <input
+                  type="password"
+                  autoFocus
+                  value={shareGateState.passcode}
+                  onChange={(e) =>
+                    setShareGateState((prev) =>
+                      prev ? { ...prev, passcode: e.target.value, error: null } : null
+                    )
+                  }
+                  placeholder="Enter board passcode"
+                  aria-label="Share passcode"
+                  className="w-full h-9 px-3 rounded-[8px] bg-[var(--velum-bg)] border border-[var(--velum-border-strong)] text-xs outline-none focus:border-[var(--velum-accent)]"
+                />
+                {shareGateState.error && (
+                  <p className="text-xs text-[var(--velum-danger)] font-medium">
+                    {shareGateState.error}
+                  </p>
+                )}
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShareGateState(null);
+                      navigateToView('workspace');
+                    }}
+                    className="h-8 px-3 rounded-[8px] border border-[var(--velum-border-strong)] text-xs font-medium cursor-pointer"
+                  >
+                    Back to Workspace
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={shareGateState.submitting || !shareGateState.passcode.trim()}
+                    className="h-8 px-3.5 rounded-[8px] bg-[var(--velum-accent)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {shareGateState.submitting ? 'Verifying…' : 'Unlock Board'}
+                  </button>
+                </div>
+              </form>
+            )}
+            {shareGateState.status === 'expired' && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShareGateState(null);
+                    navigateToView('workspace');
+                  }}
+                  className="h-8 px-3.5 rounded-[8px] bg-[var(--velum-accent)] text-white text-xs font-semibold cursor-pointer"
+                >
+                  Return to Workspace
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

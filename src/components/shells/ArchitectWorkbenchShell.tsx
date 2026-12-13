@@ -31,6 +31,7 @@ import {
   hasActiveMapFilters,
 } from '../../utils/architectMapEngine';
 import { AIStudioDrawer, AIStudioTabId, ScopedAISubMode } from '../AIStudioDrawer';
+import { compileArchitectDslToElements } from '../../utils/architectDslEngine';
 import { ArchitectDslPanel } from '../architect/ArchitectDslPanel';
 import { ArchitectDocSplitPane } from '../architect/ArchitectDocSplitPane';
 import {
@@ -86,7 +87,7 @@ export interface ArchitectWorkbenchShellProps {
   onChangeDslCode: (nextCode: string) => void;
   onCompileDslToCanvas: (
     elements: ExcalidrawElement[],
-    options: { replaceScene: boolean; summary: string; resetOverrides?: boolean }
+    options: { replaceScene: boolean; summary: string; resetOverrides?: boolean; dslCode?: string }
   ) => void;
   onResetDslOverrides: () => void;
   // Stage 1: Live Map Filters
@@ -995,6 +996,18 @@ export function ArchitectWorkbenchShell({
             onSelectPage={(pageId) => {
               onSelectPage(pageId);
               if (layoutMode === 'doc') onChangeLayoutMode('split');
+            }}
+            onCompileDslSnippet={(snippetCode) => {
+              const compiled = compileArchitectDslToElements(snippetCode, { manualOverrides: {} });
+              if (compiled.elements.length > 0) {
+                onCompileDslToCanvas(compiled.elements, {
+                  replaceScene: true,
+                  resetOverrides: true,
+                  dslCode: snippetCode,
+                  summary: `Compiled embedded RFC diagram (${compiled.elements.length} elements)`,
+                });
+                if (layoutMode === 'doc') onChangeLayoutMode('split');
+              }
             }}
           />
         </div>

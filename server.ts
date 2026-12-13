@@ -8,9 +8,16 @@ import { createServer as createViteServer } from 'vite';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 import {
+  isValidSceneRecord,
   PersistedWorkspacePayload,
   sanitizeWorkspacePayload,
 } from './src/utils/workspaceStoreLogic';
+import { ServerGovernanceStore } from './src/utils/serverGovernanceStore';
+import {
+  WorkshopAiAssistAction,
+  generateWorkshopAiAssistPreview,
+} from './src/utils/workshopProEngine';
+import { ExcalidrawElement } from './src/types/excalidraw';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -85,6 +92,9 @@ interface RoomPeer {
 interface CollabRoom {
   peers: Map<string, RoomPeer>;
   latestElements?: unknown[];
+  timerState?: { running: boolean; secondsRemaining: number; updatedBy?: string };
+  spotlightPeerId?: string | null;
+  raisedHands: Map<string, { clientId: string; name: string; raisedAt: number }>;
   updatedAt: number;
 }
 
@@ -120,6 +130,7 @@ async function startServer() {
 
   const dataDir = path.resolve(__dirname, '.velum-data');
   const workspaceStateFile = path.join(dataDir, 'workspace.json');
+  const governanceStore = new ServerGovernanceStore(dataDir);
 
   async function readPersistedWorkspace(): Promise<PersistedWorkspacePayload | null> {
     try {
@@ -200,7 +211,98 @@ async function startServer() {
     }
   });
 
-  // POST /api/ai/diagram — Text-to-Diagram via Gemini (`gemini-4-hydrogen`)
+  app.put('/api/workspace/scenes/:sceneId', async (req, res) => {
+    try {
+      const routeSceneId = String(req.params.sceneId || '').trim();
+      if (!routeSceneId) {
+        res.status(400).json({ ok: false, error: 'Scene ID is required.' });
+        return;
+      }
+      const rawScene = req.body as Record<string, unknown>;
+      const normalizedScene =
+        rawScene && typeof rawScene === 'object' && !Array.isArray(rawScene)
+          ? { ...rawScene, id: routeSceneId }
+          : rawScene;
+      if (!isValidSceneRecord(normalizedScene)) {
+        res.status(400).json({ ok: false, error: 'Invalid scene payload.' });
+        return;
+      }
+
+      const existing = await readPersistedWorkspace();
+      const base: PersistedWorkspacePayload = existing ?? {
+        version: 1,
+        updatedAt: new Date().toISOString(),
+        scenes: [],
+        folders: [],
+        libraries: [],
+        folderContexts: {},
+      };
+
+      const nextScenes = [...base.scenes];
+      const existingIdx = nextScenes.findIndex(
+        (s) => s && typeof s === 'object' && (s as { id?: string }).id === routeSceneId
+      );
+      if (existingIdx >= 0) {
+        nextScenes[existingIdx] = normalizedScene;
+      } else {
+        nextScenes.unshift(normalizedScene);
+      }
+
+      const checked = sanitizeWorkspacePayload({
+        ...base,
+        scenes: nextScenes,
+        updatedAt: new Date().toISOString(),
+      });
+      if (!checked.ok) {
+        res.status(400).json({ ok: false, error: checked.error });
+        return;
+      }
+
+      await writePersistedWorkspace(checked.payload);
+      res.json({
+        ok: true,
+        sceneId: routeSceneId,
+        updatedAt: checked.payload.updatedAt,
+        sceneCount: checked.payload.scenes.length,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to save scene.';
+      res.status(500).json({ ok: false, error: message });
+    }
+  });
+
+  app.delete('/api/workspace/scenes/:sceneId', async (req, res) => {
+    try {
+      const routeSceneId = String(req.params.sceneId || '').trim();
+      if (!routeSceneId) {
+        res.status(400).json({ ok: false, error: 'Scene ID is required.' });
+        return;
+      }
+      const existing = await readPersistedWorkspace();
+      if (!existing) {
+        res.json({ ok: true, sceneId: routeSceneId, deleted: false, updatedAt: new Date().toISOString() });
+        return;
+      }
+      const filteredScenes = existing.scenes.filter(
+        (s) => !(s && typeof s === 'object' && (s as { id?: string }).id === routeSceneId)
+      );
+      const deleted = filteredScenes.length !== existing.scenes.length;
+      const updatedAt = new Date().toISOString();
+      if (deleted) {
+        await writePersistedWorkspace({
+          ...existing,
+          scenes: filteredScenes,
+          updatedAt,
+        });
+      }
+      res.json({ ok: true, sceneId: routeSceneId, deleted, updatedAt });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to delete scene.';
+      res.status(500).json({ ok: false, error: message });
+    }
+  });
+
+  // POST /api/ai/diagram — Text-to-Diagram via Gemini (`gemini-2.5-flash`)
   app.post('/api/ai/diagram', async (req, res) => {
     try {
       const { prompt, parameters } = req.body as {
@@ -232,7 +334,7 @@ async function startServer() {
 
       const response = await withGeminiRetry(() =>
         ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+          model: 'gemini-2.5-flash',
           contents: `Create a clean software/product flowchart diagram for: "${prompt}".
 Target layout direction: ${direction}.
 Target node density: ${nodeCountHint}.
@@ -294,7 +396,7 @@ Return both valid Mermaid flowchart code (starting with "flowchart ${direction}"
     }
   });
 
-  // POST /api/ai/wireframe-code — Multi-Language Wireframe-to-Code via Gemini (`gemini-4-hydrogen`)
+  // POST /api/ai/wireframe-code — Multi-Language Wireframe-to-Code via Gemini (`gemini-2.5-flash`)
   app.post('/api/ai/wireframe-code', async (req, res) => {
     try {
       const { elementsSummary, parameters } = req.body as {
@@ -331,7 +433,7 @@ Return both valid Mermaid flowchart code (starting with "flowchart ${direction}"
 
       const response = await withGeminiRetry(() =>
         ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+          model: 'gemini-2.5-flash',
           contents: `Convert the following Velum wireframe elements into clean, production-ready code.
 Target Language / Framework: ${targetLang}
 Visual Theme: ${theme}
@@ -414,7 +516,7 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
 
       const response = await withGeminiRetry(() =>
         ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+          model: 'gemini-2.5-flash',
           contents: `You are Velum AI Co-Architect.
 Operation mode: ${mode === 'edit' ? 'ITERATIVE EDIT ON EXISTING BOARD (preserve existing node IDs and positions unless explicitly replaced; only return newly added nodes in newNodes, label tweaks in updatedNodes, and edges referencing existing IDs or new node IDs)' : 'CREATE NEW DIAGRAM'}.
 Active Workspace Style: ${modeGuidance}
@@ -539,7 +641,7 @@ User Request: "${prompt}"`,
 
       const response = await withGeminiRetry(() =>
         ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+          model: 'gemini-2.5-flash',
           contents: {
             parts: [
               { inlineData: { mimeType, data: rawData } },
@@ -702,7 +804,7 @@ SourceId --> AsyncTargetId: Event Label`,
         }
         const response = await withGeminiRetry(() =>
           ai.models.generateContent({
-            model: 'gemini-4-hydrogen',
+            model: 'gemini-2.5-flash',
             contents: `Perform a pragmatic principal-engineer Architecture Audit on "${sceneTitle}".
 Identify real risks: Single Points of Failure, missing caching or rate limiting, public DB exposure, tight synchronous coupling, or missing DLQ/observability.
 Nodes: ${JSON.stringify(nodes)}
@@ -752,7 +854,7 @@ Pin each finding to an exact "nodeId" from Nodes and provide a concrete 1-click 
         }
         const response = await withGeminiRetry(() =>
           ai.models.generateContent({
-            model: 'gemini-4-hydrogen',
+            model: 'gemini-2.5-flash',
             contents: `Synthesize these workshop sticky notes from "${sceneTitle}" into 2-4 semantic affinity clusters and concrete action items:
 Stickies: ${JSON.stringify(stickies)}`,
             config: {
@@ -799,7 +901,7 @@ Stickies: ${JSON.stringify(stickies)}`,
       // task === 'rfc'
       const response = await withGeminiRetry(() =>
         ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
+          model: 'gemini-2.5-flash',
           contents: `Write a crisp Engineering System RFC / README in Markdown for "${sceneTitle}".
 Include sections: ## Overview, ## Component Inventory, ## Data Flows, ## Risks & Mitigations.
 Nodes: ${JSON.stringify(nodes)}
@@ -825,6 +927,369 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       const message = extractCleanErrorMessage(err, 'AI analysis failed');
       res.status(503).json({ error: message });
     }
+  });
+
+  // -------------------------------------------------------------------------
+  // Enterprise Governance, Security, 2FA TOTP, Teams, Tokens, Webhooks & AI
+  // -------------------------------------------------------------------------
+  app.get('/api/workspace/governance', async (_req, res) => {
+    try {
+      const snapshot = await governanceStore.getPublicSnapshot();
+      res.json(snapshot);
+    } catch (err: unknown) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load governance state.' });
+    }
+  });
+
+  app.put('/api/workspace/policies', async (req, res) => {
+    try {
+      const actor = typeof req.headers['x-velum-actor'] === 'string' ? req.headers['x-velum-actor'] : 'admin';
+      const governance = await governanceStore.updatePolicies(req.body || {}, actor);
+      res.json({ ok: true, governance });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Invalid policy update.' });
+    }
+  });
+
+  app.post('/api/workspace/policies/verify-domain', async (req, res) => {
+    try {
+      const { domain } = (req.body || {}) as { domain?: string };
+      const governance = await governanceStore.verifyDomain(domain || '', 'admin');
+      res.json({ ok: true, governance });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Domain verification failed.' });
+    }
+  });
+
+  app.post('/api/workspace/teams', async (req, res) => {
+    try {
+      const { name, description, memberEmails } = (req.body || {}) as {
+        name?: string;
+        description?: string;
+        memberEmails?: string[];
+      };
+      const governance = await governanceStore.createTeam(
+        name || '',
+        description || '',
+        Array.isArray(memberEmails) ? memberEmails : [],
+        'admin'
+      );
+      res.json({ ok: true, governance });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to create team.' });
+    }
+  });
+
+  app.delete('/api/workspace/teams/:teamId', async (req, res) => {
+    try {
+      const governance = await governanceStore.deleteTeam(req.params.teamId, 'admin');
+      res.json({ ok: true, governance });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to remove team.' });
+    }
+  });
+
+  app.post('/api/workspace/2fa/setup', async (req, res) => {
+    try {
+      const { accountEmail } = (req.body || {}) as { accountEmail?: string };
+      const setup = await governanceStore.beginTwoFactorSetup(accountEmail || 'admin@velum.design');
+      res.json({ ok: true, ...setup });
+    } catch (err: unknown) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to start 2FA setup.' });
+    }
+  });
+
+  app.post('/api/workspace/2fa/verify', async (req, res) => {
+    try {
+      const { code, actor } = (req.body || {}) as { code?: string; actor?: string };
+      const result = await governanceStore.verifyTwoFactorSetup(String(code || ''), actor || 'admin');
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : '2FA verification failed.' });
+    }
+  });
+
+  app.post('/api/workspace/2fa/disable', async (_req, res) => {
+    try {
+      const governance = await governanceStore.disableTwoFactor('admin');
+      res.json({ ok: true, governance });
+    } catch (err: unknown) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to disable 2FA.' });
+    }
+  });
+
+  app.post('/api/workspace/tokens', async (req, res) => {
+    try {
+      const { name, scope } = (req.body || {}) as { name?: string; scope?: 'read' | 'read-write' | 'admin' };
+      const validScope = scope === 'read' || scope === 'admin' ? scope : 'read-write';
+      const created = await governanceStore.createApiToken(name || 'Workspace API Token', validScope, 'admin');
+      res.json({ ok: true, ...created });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to create API token.' });
+    }
+  });
+
+  app.delete('/api/workspace/tokens/:id', async (req, res) => {
+    try {
+      const governance = await governanceStore.revokeApiToken(req.params.id, 'admin');
+      res.json({ ok: true, governance });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to revoke token.' });
+    }
+  });
+
+  app.post('/api/workspace/webhooks', async (req, res) => {
+    try {
+      const { name, url, events } = (req.body || {}) as {
+        name?: string;
+        url?: string;
+        events?: Array<'board.updated' | 'share.created' | 'member.invited' | 'comment.added'>;
+      };
+      const governance = await governanceStore.createWebhook(
+        {
+          name: name || '',
+          url: url || '',
+          events: Array.isArray(events) ? events : ['board.updated'],
+        },
+        'admin'
+      );
+      res.json({ ok: true, governance });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Invalid webhook configuration.' });
+    }
+  });
+
+  app.post('/api/workspace/webhooks/:id/test', async (req, res) => {
+    try {
+      const governance = await governanceStore.testWebhook(req.params.id, 'admin');
+      res.json({ ok: true, governance });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Webhook test failed.' });
+    }
+  });
+
+  app.delete('/api/workspace/webhooks/:id', async (req, res) => {
+    try {
+      const governance = await governanceStore.deleteWebhook(req.params.id, 'admin');
+      res.json({ ok: true, governance });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to remove webhook.' });
+    }
+  });
+
+  app.put('/api/workspace/ai-config', async (req, res) => {
+    try {
+      const governance = await governanceStore.updateAiConfig(req.body || {}, 'admin');
+      res.json({ ok: true, governance });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to update AI policy.' });
+    }
+  });
+
+  app.get('/api/workspace/audit-logs', async (_req, res) => {
+    try {
+      const snapshot = await governanceStore.getPublicSnapshot();
+      res.json({ ok: true, auditLogs: snapshot.auditLogs });
+    } catch (err: unknown) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to read audit log.' });
+    }
+  });
+
+  // Share Passcode / Expiration Enforcement
+  app.post('/api/share/protect', async (req, res) => {
+    try {
+      const { shareId, sceneId, passcode, clearPasscode, expiresAt } = (req.body || {}) as {
+        shareId?: string;
+        sceneId?: string;
+        passcode?: string;
+        clearPasscode?: boolean;
+        expiresAt?: string | null;
+      };
+      if (!shareId || !sceneId) {
+        res.status(400).json({ ok: false, error: 'shareId and sceneId are required.' });
+        return;
+      }
+      const result = await governanceStore.setShareProtection({
+        shareId: String(shareId).slice(0, 120),
+        sceneId: String(sceneId).slice(0, 120),
+        passcode,
+        clearPasscode,
+        expiresAt,
+      });
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to update share protection.' });
+    }
+  });
+
+  app.get('/api/share/status/:shareId', async (req, res) => {
+    const status = await governanceStore.getShareStatus(String(req.params.shareId || ''));
+    res.json({ ok: true, ...status });
+  });
+
+  app.post('/api/share/verify', async (req, res) => {
+    try {
+      const { shareId, passcode } = (req.body || {}) as { shareId?: string; passcode?: string };
+      if (!shareId) {
+        res.status(400).json({ ok: false, error: 'shareId is required.' });
+        return;
+      }
+      const checked = await governanceStore.verifySharePasscode(String(shareId), String(passcode || ''));
+      if (checked.expired) {
+        res.status(410).json({ ok: false, expired: true, error: 'This shared session link has expired.' });
+        return;
+      }
+      if (!checked.ok) {
+        res.status(403).json({ ok: false, expired: false, error: 'Incorrect share passcode.' });
+        return;
+      }
+      res.json({ ok: true, expired: false });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Verification failed.' });
+    }
+  });
+
+  // Previewable Workshop AI Assist Endpoint (Gemini or BYOK or Deterministic Offline Proposal)
+  app.post('/api/ai/assist', async (req, res) => {
+    try {
+      const body = (req.body || {}) as {
+        action?: WorkshopAiAssistAction;
+        prompt?: string;
+        theme?: 'light' | 'dark';
+        viewportCenter?: { x: number; y: number };
+        elements?: ExcalidrawElement[];
+      };
+
+      const { aiConfig } = await governanceStore.getAiExecutionConfig();
+      if (!aiConfig.aiEnabled) {
+        res.status(403).json({ error: 'Workspace AI features are disabled by administrator policy.' });
+        return;
+      }
+
+      const action: WorkshopAiAssistAction = body.action || 'extract-actions';
+      const prompt = String(body.prompt || '');
+      const elements = Array.isArray(body.elements) ? body.elements.slice(0, 250) : [];
+      const viewportCenter = body.viewportCenter || { x: 420, y: 280 };
+      const theme = body.theme === 'dark' ? 'dark' : 'light';
+
+      // Always construct a deterministic structured canvas proposal as the baseline
+      const baseProposal = generateWorkshopAiAssistPreview({
+        action,
+        elements,
+        selectedIds: [],
+        viewportCenter,
+        theme,
+        promptText: prompt,
+      });
+
+      const activeKey = aiConfig.customApiKey || process.env.GEMINI_API_KEY;
+      if (
+        aiConfig.provider === 'gemini' &&
+        activeKey &&
+        activeKey !== 'MY_GEMINI_API_KEY' &&
+        aiConfig.allowExternalProviders
+      ) {
+        try {
+          const ai = new GoogleGenAI({ apiKey: activeKey });
+          const summaryResp = await ai.models.generateContent({
+            model: aiConfig.model || 'gemini-2.5-flash',
+            contents: `In 1 concise sentence, summarize a "${action}" workshop proposal for "${prompt || 'these board cards'}". Elements count: ${elements.length}.`,
+          });
+          if (summaryResp.text?.trim()) {
+            baseProposal.summary = summaryResp.text.trim().slice(0, 220);
+            baseProposal.providerLabel = aiConfig.customApiKey
+              ? `Gemini (${aiConfig.model}) · BYOK`
+              : `Gemini (${aiConfig.model})`;
+          }
+        } catch {
+          // Graceful deterministic fallback preserves Preview-before-Apply
+        }
+      }
+
+      res.json(baseProposal);
+    } catch (err: unknown) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'AI assist preview failed.' });
+    }
+  });
+
+  // Bearer-authenticated REST v1 API
+  app.get('/api/v1/boards', async (req, res) => {
+    const auth = await governanceStore.authenticateBearerToken(req.headers.authorization);
+    if (!auth.ok) {
+      res.status(401).json({ error: 'Unauthorized. Pass a valid Workspace API token via Authorization: Bearer <token>.' });
+      return;
+    }
+    const persisted = await readPersistedWorkspace();
+    const rawScenes = (persisted?.scenes || []) as Array<Record<string, unknown>>;
+    const boards = rawScenes.map((s) => ({
+      id: s.id,
+      title: s.title,
+      appType: s.appType || 'sketch',
+      updatedAt: s.updatedAt,
+      elementCount: Array.isArray(s.elements) ? s.elements.length : 0,
+    }));
+    res.json({ ok: true, count: boards.length, boards, tokenPrefix: auth.token.prefix });
+  });
+
+  app.get('/api/v1/boards/:id/export', async (req, res) => {
+    const auth = await governanceStore.authenticateBearerToken(req.headers.authorization);
+    if (!auth.ok) {
+      res.status(401).json({ error: 'Unauthorized Bearer token.' });
+      return;
+    }
+    const persisted = await readPersistedWorkspace();
+    const rawScenes = (persisted?.scenes || []) as Array<Record<string, unknown>>;
+    const board = rawScenes.find((s) => s && s.id === req.params.id);
+    if (!board) {
+      res.status(404).json({ error: 'Board not found in workspace store.' });
+      return;
+    }
+    res.json({ ok: true, board });
+  });
+
+  // MCP Discovery & Tool Endpoint
+  app.get('/api/mcp', (_req, res) => {
+    res.json({
+      protocol: 'mcp/1.0',
+      server: 'velum-workspace-mcp',
+      auth: 'Bearer workspace API token',
+      tools: [
+        { name: 'list_boards', description: 'List boards stored in the active Velum workspace' },
+        { name: 'get_board', description: 'Fetch full JSON geometry and pages for a board id' },
+      ],
+    });
+  });
+
+  app.post('/api/mcp', async (req, res) => {
+    const auth = await governanceStore.authenticateBearerToken(req.headers.authorization);
+    if (!auth.ok) {
+      res.status(401).json({ error: 'Unauthorized Bearer token.' });
+      return;
+    }
+    const { tool, args } = (req.body || {}) as { tool?: string; args?: Record<string, unknown> };
+    const persisted = await readPersistedWorkspace();
+    const scenes = (persisted?.scenes || []) as Array<Record<string, unknown>>;
+    if (tool === 'list_boards') {
+      res.json({
+        ok: true,
+        result: scenes.map((s) => ({
+          id: s.id,
+          title: s.title,
+          appType: s.appType || 'sketch',
+        })),
+      });
+      return;
+    }
+    if (tool === 'get_board') {
+      const target = scenes.find((s) => s.id === args?.boardId);
+      if (!target) {
+        res.status(404).json({ error: 'Board not found.' });
+        return;
+      }
+      res.json({ ok: true, result: target });
+      return;
+    }
+    res.status(400).json({ error: 'Unsupported MCP tool.' });
   });
 
   if (process.env.NODE_ENV !== 'production') {
@@ -862,6 +1327,16 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
           laserPoint?: { x: number; y: number } | null;
           selectedIds?: string[];
           elements?: unknown[];
+          timerState?: { running: boolean; secondsRemaining: number; updatedBy?: string };
+          active?: boolean;
+          raised?: boolean;
+          emoji?: string;
+          text?: string;
+          targetClientId?: string;
+          sdp?: unknown;
+          candidate?: unknown;
+          audioMuted?: boolean;
+          screenSharing?: boolean;
         };
 
         if (msg.type === 'room:join' && msg.roomId && msg.clientId) {
@@ -869,7 +1344,11 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
           const clientId = String(msg.clientId).slice(0, 64);
 
           if (!collabRooms.has(roomId)) {
-            collabRooms.set(roomId, { peers: new Map(), updatedAt: Date.now() });
+            collabRooms.set(roomId, {
+              peers: new Map(),
+              raisedHands: new Map(),
+              updatedAt: Date.now(),
+            });
           }
           const room = collabRooms.get(roomId)!;
 
@@ -884,16 +1363,17 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
           };
           room.peers.set(clientId, activePeer);
 
-          // Send room init state to joining peer (only hydrate elements when another active peer is present)
           ws.send(
             JSON.stringify({
               type: 'room:init',
               peers: getRoomRoster(room).filter((p) => p.clientId !== clientId),
               elements: room.peers.size > 1 ? room.latestElements || null : null,
+              timerState: room.timerState || null,
+              spotlightPeerId: room.spotlightPeerId || null,
+              raisedHands: Array.from(room.raisedHands.values()),
             })
           );
 
-          // Broadcast join to other peers
           broadcastToRoom(
             roomId,
             {
@@ -944,6 +1424,85 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
             },
             activePeer.clientId
           );
+        } else if (msg.type === 'facilitation:timer' && msg.timerState) {
+          room.timerState = {
+            running: Boolean(msg.timerState.running),
+            secondsRemaining: Math.max(0, Math.round(Number(msg.timerState.secondsRemaining) || 0)),
+            updatedBy: activePeer.name,
+          };
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: 'facilitation:timer',
+              timerState: room.timerState,
+            },
+            activePeer.clientId
+          );
+        } else if (msg.type === 'facilitation:spotlight') {
+          room.spotlightPeerId = msg.active ? activePeer.clientId : null;
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: 'facilitation:spotlight',
+              spotlightPeerId: room.spotlightPeerId,
+            },
+            activePeer.clientId
+          );
+        } else if (msg.type === 'facilitation:raise-hand') {
+          if (msg.raised) {
+            room.raisedHands.set(activePeer.clientId, {
+              clientId: activePeer.clientId,
+              name: activePeer.name,
+              raisedAt: Date.now(),
+            });
+          } else {
+            room.raisedHands.delete(activePeer.clientId);
+          }
+          broadcastToRoom(activePeer.roomId, {
+            type: 'facilitation:raise-hand',
+            raisedHands: Array.from(room.raisedHands.values()),
+          });
+        } else if (msg.type === 'facilitation:emote' && msg.emoji) {
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: 'facilitation:emote',
+              clientId: activePeer.clientId,
+              name: activePeer.name,
+              emoji: String(msg.emoji).slice(0, 12),
+            },
+            activePeer.clientId
+          );
+        } else if (msg.type === 'cursor:chat' && msg.text) {
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: 'cursor:chat',
+              clientId: activePeer.clientId,
+              name: activePeer.name,
+              text: String(msg.text).slice(0, 140),
+            },
+            activePeer.clientId
+          );
+        } else if (typeof msg.type === 'string' && msg.type.startsWith('rtc:')) {
+          const payload = {
+            type: msg.type,
+            fromClientId: activePeer.clientId,
+            fromName: activePeer.name,
+            targetClientId: msg.targetClientId,
+            sdp: msg.sdp,
+            candidate: msg.candidate,
+            audioMuted: msg.audioMuted,
+            screenSharing: msg.screenSharing,
+          };
+          if (msg.targetClientId && room.peers.has(msg.targetClientId)) {
+            const target = room.peers.get(msg.targetClientId);
+            if (target && target.ws.readyState === WebSocket.OPEN) {
+              target.ws.send(JSON.stringify(payload));
+            }
+          } else {
+            broadcastToRoom(activePeer.roomId, payload, activePeer.clientId);
+          }
         }
       } catch {
         // ignore malformed packets
@@ -955,9 +1514,18 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       const room = collabRooms.get(activePeer.roomId);
       if (!room) return;
       room.peers.delete(activePeer.clientId);
+      room.raisedHands.delete(activePeer.clientId);
+      if (room.spotlightPeerId === activePeer.clientId) {
+        room.spotlightPeerId = null;
+        broadcastToRoom(activePeer.roomId, {
+          type: 'facilitation:spotlight',
+          spotlightPeerId: null,
+        });
+      }
       broadcastToRoom(activePeer.roomId, {
         type: 'user:left',
         clientId: activePeer.clientId,
+        raisedHands: Array.from(room.raisedHands.values()),
       });
       if (room.peers.size === 0) {
         collabRooms.delete(activePeer.roomId);

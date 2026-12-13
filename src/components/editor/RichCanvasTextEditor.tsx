@@ -40,6 +40,7 @@ export interface RichCanvasTextEditorProps {
   onCancel: () => void;
   onTriggerFlowOrSlash: (rawText: string) => boolean;
   onTriggerSpawnRight: (elementId: string) => void;
+  onTriggerSiblingSticky?: (elementId: string) => void;
 }
 
 let cachedMeasureCanvas: HTMLCanvasElement | null = null;
@@ -71,6 +72,7 @@ export function RichCanvasTextEditor({
   onCancel,
   onTriggerFlowOrSlash,
   onTriggerSpawnRight,
+  onTriggerSiblingSticky,
 }: RichCanvasTextEditorProps) {
   const geometry = useMemo(() => {
     const b = getNormalizedBounds(element);
@@ -139,22 +141,23 @@ export function RichCanvasTextEditor({
     }
 
     if (element.type === 'frame') {
-      const boxW = Math.max(160, Math.min(340, b.width));
-      const boxH = 26;
+      const isSection = element.frameStyle === 'section';
+      const boxW = Math.max(160, Math.min(340, b.width - 28));
+      const boxH = 28;
       return {
-        worldX: b.minX + 8,
-        worldY: b.minY - 28,
+        worldX: isSection ? b.minX + 14 : b.minX + 8,
+        worldY: isSection ? b.minY + 11 : b.minY - 28,
         boxW,
         boxH,
         angle: 0,
-        fontSize: 13,
+        fontSize: isSection ? 13.5 : 13,
         fontStack: resolveFontStack(2),
-        fontWeight: '600',
+        fontWeight: '700' as const,
         fontStyle: 'normal',
         textAlign: 'left' as const,
-        paddingTop: 2,
-        paddingX: 4,
-        color: stroke,
+        paddingTop: 3,
+        paddingX: 6,
+        color: isSection && element.textColor ? adaptColorForTheme(element.textColor, theme, 'stroke') : stroke,
         isConnectorPill: false,
         isFrameHeader: true,
         isAutoWidthText: false,
@@ -456,11 +459,18 @@ export function RichCanvasTextEditor({
           }
         }
 
-        // Cmd/Ctrl + Enter executes flow/slash shorthand or commits cleanly
+        // Cmd/Ctrl + Enter executes flow/slash shorthand, spawns sibling sticky in Workshop rapid ideation, or commits cleanly
         if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
           e.preventDefault();
           if (!onTriggerFlowOrSlash(value)) {
+            const sourceId = element.id;
+            const isSticky = element.type === 'sticky' && slot === 'main';
             onCommit();
+            if (isSticky && onTriggerSiblingSticky) {
+              window.setTimeout(() => {
+                onTriggerSiblingSticky(sourceId);
+              }, 0);
+            }
           }
           return;
         }

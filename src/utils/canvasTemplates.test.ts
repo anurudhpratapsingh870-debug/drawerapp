@@ -17,7 +17,7 @@ import {
 import { createExcalidrawElement, getNormalizedBounds } from './excalidrawEngine';
 
 test('CANVAS_TEMPLATES provides Blank plus pre-built templates across categories', () => {
-  assert.equal(CANVAS_TEMPLATES.length, 26);
+  assert.equal(CANVAS_TEMPLATES.length, 28);
 
   const byCategory = CANVAS_TEMPLATES.reduce<Record<string, number>>((acc, t) => {
     acc[t.category] = (acc[t.category] || 0) + 1;
@@ -26,7 +26,7 @@ test('CANVAS_TEMPLATES provides Blank plus pre-built templates across categories
 
   assert.equal(byCategory.blank, 1);
   assert.equal(byCategory.sketch, 3);
-  assert.equal(byCategory.workshop, 2);
+  assert.equal(byCategory.workshop, 4);
   assert.equal(byCategory.architecture, 5);
   assert.equal(byCategory.flowchart, 5);
   assert.equal(byCategory.data, 3);
@@ -388,8 +388,8 @@ test('cloneElementsWithRemappedBindings preserves internal bindings and drops ex
 test('computeTemplatePreviewSummary and computeInitialTemplateViewport return sane metrics', () => {
   const er = CANVAS_TEMPLATES.find((t) => t.id === 'data-er-schema')!;
   const summary = computeTemplatePreviewSummary(er.previewElements);
-  assert.equal(summary.frameCount, 1);
-  assert.equal(summary.nodeCount, 4);
+  assert.equal(summary.frameCount, 0);
+  assert.equal(summary.nodeCount, 5);
   assert.equal(summary.connectorCount, 4);
 
   const vp = computeInitialTemplateViewport(er.previewElements);
