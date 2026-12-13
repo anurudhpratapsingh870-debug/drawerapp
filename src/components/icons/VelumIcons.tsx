@@ -1503,4 +1503,46 @@ export function IconSidebarRight({ size = 16, className, ...rest }: VelumIconPro
   );
 }
 
+export function IconFilter({ size = 16, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <path
+        d="M3.2 4.5H16.8L11.6 10.6V15.5L8.4 14V10.6L3.2 4.5Z"
+        stroke="currentColor"
+        strokeWidth="1.55"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function IconRefresh({ size = 16, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <path
+        d="M15.8 9.2A5.8 5.8 0 1 1 14 5.6M14.4 3.4V6.2H11.6"
+        stroke="currentColor"
+        strokeWidth="1.55"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function IconFileText({ size = 16, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <path
+        d="M5.2 2.8H11.5L15 6.3V16.2C15 16.8 14.5 17.2 14 17.2H5.2C4.6 17.2 4.2 16.8 4.2 16.2V3.8C4.2 3.2 4.6 2.8 5.2 2.8Z"
+        stroke="currentColor"
+        strokeWidth="1.55"
+        strokeLinejoin="round"
+      />
+      <path d="M7 9.8H12.4M7 12.8H10.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+
 

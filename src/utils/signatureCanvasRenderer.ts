@@ -1357,55 +1357,57 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
 
     ctx.save();
     if (fill && fill !== 'transparent') {
-      ctx.globalAlpha = elemOpacity * (isDark ? 0.25 : 0.72);
+      ctx.globalAlpha = elemOpacity * (isDark ? 0.28 : 0.85);
       ctx.fillStyle = fill;
       ctx.beginPath();
       ctx.roundRect(b.minX, b.minY, b.width, b.height, radius);
       ctx.fill();
     }
     ctx.globalAlpha = elemOpacity;
-    ctx.strokeStyle = isDark ? 'rgba(96, 165, 250, 0.42)' : stroke || '#93C5FD';
-    ctx.lineWidth = Math.max(1.25, el.strokeWidth);
-    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = isDark ? 'rgba(96, 165, 250, 0.55)' : stroke || '#3B82F6';
+    ctx.lineWidth = Math.max(1.5, el.strokeWidth);
+    ctx.setLineDash([7, 5]);
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, radius);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Clean top-left header chip (small vector icon + bold zone label + muted CIDR/metadata)
-    const headerX = b.minX + 12;
-    const headerY = b.minY + 14;
-    const iconCol = isDark ? '#60A5FA' : el.textColor || '#2563EB';
+    // Clean top-left Eraser-style header chip (vector icon + crisp zone label + monospace CIDR tag)
+    const headerX = b.minX + 14;
+    const headerY = b.minY + 18;
+    const iconCol = isDark ? '#60A5FA' : el.textColor || '#1D4ED8';
 
-    // Mini shield/cloud zone icon (12x12)
     ctx.strokeStyle = iconCol;
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.roundRect(headerX, headerY - 5, 11, 10, 2.5);
+    ctx.roundRect(headerX, headerY - 5.5, 12, 11, 3);
     ctx.stroke();
     ctx.fillStyle = iconCol;
     ctx.beginPath();
-    ctx.arc(headerX + 5.5, headerY, 1.8, 0, Math.PI * 2);
+    ctx.arc(headerX + 6, headerY, 2, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.font = `600 11.5px ${fontName}`;
-    ctx.fillStyle = isDark ? '#E2E8F0' : '#1E293B';
+    ctx.font = `700 12px "Plus Jakarta Sans", ${fontName}`;
+    ctx.fillStyle = isDark ? '#F1F5F9' : '#0F172A';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(zoneTitle, headerX + 17, headerY, Math.max(60, b.width - 40));
+    ctx.fillText(zoneTitle, headerX + 18, headerY, Math.max(60, b.width - 44));
 
     if (zoneMeta) {
       const titleW = ctx.measureText(zoneTitle).width;
-      const metaX = headerX + 17 + titleW + 8;
-      if (metaX < b.maxX - 40) {
-        ctx.font = '500 10.5px "JetBrains Mono", ui-monospace, monospace';
-        const metaW = Math.min(b.maxX - metaX - 12, ctx.measureText(zoneMeta).width + 10);
-        ctx.fillStyle = isDark ? 'rgba(59, 130, 246, 0.14)' : 'rgba(37, 99, 235, 0.08)';
+      const metaX = headerX + 18 + titleW + 8;
+      if (metaX < b.maxX - 44) {
+        ctx.font = '600 10.5px "JetBrains Mono", ui-monospace, monospace';
+        const metaW = Math.min(b.maxX - metaX - 12, ctx.measureText(zoneMeta).width + 12);
+        ctx.fillStyle = isDark ? 'rgba(59, 130, 246, 0.16)' : 'rgba(255, 255, 255, 0.9)';
+        ctx.strokeStyle = isDark ? 'rgba(96, 165, 250, 0.3)' : 'rgba(15, 23, 42, 0.10)';
+        ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.roundRect(metaX, headerY - 9, metaW, 18, 5);
         ctx.fill();
-        ctx.fillStyle = isDark ? '#93C5FD' : '#1D4ED8';
-        ctx.fillText(zoneMeta, metaX + 5, headerY + 0.5, metaW - 8);
+        ctx.stroke();
+        ctx.fillStyle = iconCol;
+        ctx.fillText(zoneMeta, metaX + 6, headerY + 0.5, metaW - 10);
       }
     }
     ctx.restore();
@@ -1792,20 +1794,14 @@ export function drawSmartStickyExtras(
     ctx.restore();
   }
 
-  // 3. Author name badge bottom-left
+  // 3. FigJam-style clean author footer bottom-left
   if (el.authorName) {
     ctx.save();
-    const authorLabel = `@${el.authorName}`;
-    ctx.font = '600 10px "Plus Jakarta Sans", sans-serif';
-    const aw = Math.min(b.width * 0.55, ctx.measureText(authorLabel).width + 14);
-    ctx.fillStyle = theme === 'dark' ? 'rgba(18,19,26,0.72)' : 'rgba(255,255,255,0.84)';
-    ctx.beginPath();
-    ctx.roundRect(b.minX + 10, b.maxY - 24, aw, 17, 8);
-    ctx.fill();
-    ctx.fillStyle = theme === 'dark' ? '#E2E8F0' : '#374151';
+    ctx.font = '600 11px "DM Sans", "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = theme === 'dark' ? 'rgba(241,245,249,0.68)' : 'rgba(30,30,30,0.58)';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(authorLabel, b.minX + 17, b.maxY - 15.5, aw - 12);
+    ctx.fillText(el.authorName, b.minX + 14, b.maxY - 16, b.width * 0.52);
     ctx.restore();
   }
 
@@ -1861,8 +1857,8 @@ export function drawC4HealthStatusTag(
 ): void {
   const isDark = theme === 'dark';
 
-  // Optional top-left monospace Role / Layer micro-badge (Architect nodes)
-  if (el.roleLayer && b.width >= 150 && b.height >= 64 && el.shapeVariant !== 'legend-card' && el.shapeVariant !== 'sla-pill') {
+  // Optional top-left monospace Role / Layer micro-badge (only on tall cards >= 106px so 76px Eraser cards stay clean)
+  if (el.roleLayer && b.width >= 160 && b.height >= 106 && el.shapeVariant !== 'legend-card' && el.shapeVariant !== 'sla-pill') {
     ctx.save();
     const roleText = el.roleLayer.toUpperCase().slice(0, 18);
     ctx.font = '700 8px "JetBrains Mono", ui-monospace, monospace';

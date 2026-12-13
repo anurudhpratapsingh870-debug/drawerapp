@@ -119,11 +119,11 @@ export function drawArchitectureIconBadge(
   ctx.save();
   ctx.fillStyle = fillCol;
   ctx.strokeStyle = isTintedDark
-    ? 'rgba(255,255,255,0.08)'
+    ? 'rgba(255,255,255,0.12)'
     : isTintedLight || !badgeBg
-    ? 'rgba(15,23,42,0.06)'
+    ? 'rgba(15,23,42,0.10)'
     : useVibrantFill
-    ? 'rgba(255,255,255,0.18)'
+    ? 'rgba(255,255,255,0.22)'
     : strokeColor;
   ctx.lineWidth = 1;
   ctx.lineCap = 'round';
@@ -138,10 +138,10 @@ export function drawArchitectureIconBadge(
   ctx.fill();
   ctx.stroke();
 
-  const r = size * 0.27;
+  const r = size * 0.28;
   ctx.strokeStyle = glyphCol;
   ctx.fillStyle = glyphCol;
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.75;
 
   switch (iconKey) {
     case 'web':

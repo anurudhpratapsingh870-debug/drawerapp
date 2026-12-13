@@ -107,6 +107,9 @@ interface WorkspaceDashboardProps {
   onOpenScene: (sceneId: string, focusElementId?: string) => void;
   onLaunchSubApp?: (app: SubAppId) => void;
   onCreateSubAppScene?: (app: SubAppId) => void;
+  initialAppFilter?: 'all' | SubAppId;
+  onChangeAppFilter?: (filter: 'all' | SubAppId) => void;
+  onOpenProductLanding?: (app: SubAppId) => void;
   onCreateScene: (title: string, folderId: string, template?: VelumTemplateId) => void;
   onOpenNewCanvasModal?: (folderId?: string, initialCategory?: CanvasTemplateFilterCategory) => void;
   customTemplates: CanvasTemplateDefinition[];
@@ -174,6 +177,9 @@ export function WorkspaceDashboard({
   onOpenScene,
   onLaunchSubApp,
   onCreateSubAppScene,
+  initialAppFilter = 'all',
+  onChangeAppFilter,
+  onOpenProductLanding,
   onCreateScene,
   onOpenNewCanvasModal,
   customTemplates,
@@ -202,7 +208,16 @@ export function WorkspaceDashboard({
   const [selectedNav, setSelectedNav] = useState<
     'all' | 'favorites' | 'templates' | 'libraries' | 'vault' | 'teams' | 'trash' | string
   >('all');
-  const [appFilter, setAppFilter] = useState<'all' | SubAppId>('all');
+  const [appFilter, setAppFilter] = useState<'all' | SubAppId>(initialAppFilter);
+
+  useEffect(() => {
+    setAppFilter(initialAppFilter);
+  }, [initialAppFilter]);
+
+  const handleSelectAppFilter = (next: 'all' | SubAppId) => {
+    setAppFilter(next);
+    onChangeAppFilter?.(next);
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [sortMode, setSortMode] = useState<WorkspaceSortMode>('recent');
   const [viewLayout, setViewLayout] = useState<'grid' | 'list'>('grid');
@@ -465,36 +480,41 @@ export function WorkspaceDashboard({
       <aside
         className={`${
           mobileNavOpen ? 'flex' : 'hidden'
-        } md:flex md:sticky md:top-16 md:h-[calc(100dvh-64px)] md:overflow-y-auto velum-thin-scroll w-full md:w-[252px] lg:w-[268px] bg-[var(--velum-surface)] border-b md:border-b-0 md:border-r border-[var(--velum-border)] p-4 sm:p-5 flex-col justify-between shrink-0`}
+        } md:flex md:sticky md:top-16 md:h-[calc(100dvh-64px)] md:overflow-y-auto velum-thin-scroll w-full md:w-[244px] lg:w-[256px] bg-[var(--velum-surface)] border-b md:border-b-0 md:border-r border-[var(--velum-border)] p-4 flex-col justify-between shrink-0`}
       >
-        <div className="space-y-6">
-          {/* Workspace Header */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[var(--velum-accent)]">
-                {user ? 'Cloud Studio' : 'Local Studio'}
+        <div className="space-y-5">
+          {/* Workspace Identity */}
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-[10px] bg-[#0F172A] dark:bg-[#2563EB] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs">
+                {user ? user.displayName.slice(0, 1).toUpperCase() : 'V'}
               </div>
-              <div className="font-display text-sm font-bold truncate mt-0.5">
-                {user ? `${user.displayName.split(' ')[0]}'s Workspace` : 'Architecture Space'}
+              <div className="min-w-0">
+                <div className="font-display text-[13.5px] font-bold text-[var(--velum-ink)] truncate leading-tight">
+                  {user ? `${user.displayName.split(' ')[0]}'s Space` : 'Velum Space'}
+                </div>
+                <div className="text-[11px] text-[var(--velum-ink-muted)] truncate">
+                  {user ? 'Cloud synced' : 'Auto-saved'}
+                </div>
               </div>
             </div>
             <button
               type="button"
               onClick={() => triggerNewCanvasModal('all')}
-              className="w-8 h-8 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white flex items-center justify-center shadow-[var(--velum-shadow-xs)] transition-colors shrink-0 cursor-pointer"
+              className="w-8 h-8 rounded-[10px] bg-[#FF5A1F] hover:bg-[#E5480F] text-white flex items-center justify-center shadow-xs transition-colors shrink-0 cursor-pointer"
               aria-label="New canvas"
-              title="New canvas from template or blank"
+              title="Create new board"
             >
-              <IconPlus size={16} />
+              <IconPlus size={15} />
             </button>
           </div>
 
           {/* Primary Navigation */}
-          <nav aria-label="Workspace Sections" className="space-y-0.5 text-xs font-medium">
+          <nav aria-label="Workspace Sections" className="space-y-0.5 text-[13px] font-medium">
             {[
               {
                 id: 'all',
-                label: 'All Scenes',
+                label: 'Home',
                 icon: <IconGridView size={15} />,
                 count: String(scenes.filter((s) => !s.isTrashed).length),
                 acceptsDrop: false,
@@ -508,7 +528,7 @@ export function WorkspaceDashboard({
               },
               {
                 id: 'templates',
-                label: 'Template Studio',
+                label: 'Templates',
                 icon: <IconFlowGraph size={15} />,
                 count: String(CANVAS_TEMPLATES.length + customTemplates.length),
                 acceptsDrop: false,
@@ -522,16 +542,16 @@ export function WorkspaceDashboard({
               },
               {
                 id: 'vault',
-                label: 'Local Vault',
+                label: 'Backups',
                 icon: <IconShield size={15} />,
-                count: 'Local',
+                count: '',
                 acceptsDrop: false,
               },
               ...(user
                 ? [
                     {
                       id: 'teams',
-                      label: 'Team & Access',
+                      label: 'Team',
                       icon: <IconUsers size={15} />,
                       count: String(members.length),
                       acceptsDrop: false,
@@ -565,19 +585,23 @@ export function WorkspaceDashboard({
                     if (dropTargetNavId === item.id) setDropTargetNavId(null);
                   }}
                   onDrop={(e) => item.acceptsDrop && handleDropOnTarget(e, item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] transition-all cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-[11px] transition-all cursor-pointer ${
                     isDropTarget
                       ? 'bg-[var(--velum-accent-soft)] ring-2 ring-[var(--velum-accent)] text-[var(--velum-accent)] font-semibold'
                       : selectedNav === item.id
-                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                      ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-semibold'
+                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]/70'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
-                    {item.icon}
+                    <span className={selectedNav === item.id ? 'text-[var(--velum-ink)]' : 'text-[var(--velum-ink-muted)]'}>
+                      {item.icon}
+                    </span>
                     {item.label}
                   </span>
-                  <span className="font-mono-tabular text-[11px] opacity-75">{item.count}</span>
+                  {item.count && (
+                    <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">{item.count}</span>
+                  )}
                 </button>
               );
             })}
@@ -1074,30 +1098,239 @@ export function WorkspaceDashboard({
             </div>
           </div>
         ) : (
-          /* SCENES GRID & LIST VIEW */
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
+          /* SCENES BENTO DASHBOARD VIEW */
+          <div className="space-y-6 max-w-[1160px] mx-auto">
+            {/* Clean Greeting & Single Primary CTA */}
+            <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h1 className="font-display text-2xl font-bold tracking-[-0.02em]">{currentFolderName}</h1>
-                <p className="text-xs text-[var(--velum-ink-muted)] mt-1">
-                  Search spans scene titles, tags, and live text inside canvas objects.
-                </p>
+                {selectedNav === 'all' ? (
+                  <>
+                    <div className="inline-flex items-center px-3.5 py-1 rounded-[14px] bg-[#DCEEFF] dark:bg-blue-500/20">
+                      <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-[-0.025em] text-[#1D4ED8] dark:text-blue-300 leading-tight">
+                        Welcome back{user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}!
+                      </h1>
+                    </div>
+                    <p className="text-[15px] text-[var(--velum-ink-secondary)] font-medium mt-2">
+                      Pick up a recent board or start fresh in Sketch, Workshop, or Architect.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-[var(--velum-ink)]">
+                      {currentFolderName}
+                    </h1>
+                    <p className="text-xs text-[var(--velum-ink-muted)] mt-1">
+                      {filteredScenes.length} {filteredScenes.length === 1 ? 'board' : 'boards'}
+                    </p>
+                  </>
+                )}
               </div>
+
+              <button
+                type="button"
+                data-testid="instant-new-scene-btn"
+                onClick={() => triggerNewCanvasModal('all')}
+                className="h-10 px-4 rounded-[12px] bg-[#0F172A] hover:bg-[#1E293B] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-semibold inline-flex items-center gap-2 shadow-[0_6px_18px_rgba(15,23,42,0.16)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <IconPlus size={15} />
+                <span>New Board</span>
+              </button>
             </div>
 
-            {/* Folder-Level Local Project Context Memory (Phase 3 P2.2) */}
+            {/* Stratify-Inspired Top Bento Row: Butter-Yellow Recently Opened + 3 Vibrant App Launch Tiles */}
+            {selectedNav === 'all' && !searchQuery.trim() && (
+              <section
+                aria-label="Quick Start"
+                data-testid="overview-subapp-launcher"
+                className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch"
+              >
+                {/* Warm Butter-Yellow Recently Opened Card */}
+                <div
+                  data-testid="dashboard-recent-card"
+                  className="lg:col-span-5 rounded-[22px] bg-[#FEF8DC] dark:bg-[#272213] border border-[#F2E09D] dark:border-[#493D1E] p-5 shadow-[0_8px_26px_rgba(245,158,11,0.08)] flex flex-col justify-between gap-3 transition-transform duration-200 lg:-rotate-[0.6deg] hover:rotate-0"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-bold text-[#78530A] dark:text-[#FDE68A] tracking-[-0.01em]">
+                      Previously viewed boards
+                    </span>
+                    <span className="text-[11px] font-mono-tabular text-[#9A6F15] dark:text-[#FCD34D]/80">
+                      {scenes.filter((s) => !s.isTrashed).length} total
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {scenes
+                      .filter((s) => !s.isTrashed)
+                      .slice(0, 3)
+                      .map((recent) => {
+                        const rApp = resolveSceneSubApp(recent);
+                        const rColor =
+                          rApp === 'sketch'
+                            ? '#4F46E5'
+                            : rApp === 'workshop'
+                            ? '#FF5A1F'
+                            : '#2563EB';
+                        const RIcon =
+                          rApp === 'sketch'
+                            ? IconPen
+                            : rApp === 'workshop'
+                            ? IconUsers
+                            : IconFlowGraph;
+                        return (
+                          <button
+                            key={recent.id}
+                            type="button"
+                            onClick={() => onOpenScene(recent.id)}
+                            className="w-full px-3 py-2 rounded-[12px] bg-white/75 dark:bg-black/25 hover:bg-white dark:hover:bg-black/40 border border-[#EFE0A8]/80 dark:border-amber-500/20 flex items-center justify-between gap-3 text-left transition-all cursor-pointer group"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                style={{ backgroundColor: rColor }}
+                                className="w-6 h-6 rounded-[7px] text-white flex items-center justify-center shrink-0 shadow-xs"
+                              >
+                                <RIcon size={12} />
+                              </span>
+                              <span className="text-[13px] font-semibold text-[#2E2208] dark:text-[#FEF3C7] truncate group-hover:text-[#0F172A] dark:group-hover:text-white">
+                                {recent.title}
+                              </span>
+                            </div>
+                            <span className="text-[11px] font-mono-tabular text-[#8A671A] dark:text-amber-200/70 shrink-0">
+                              {formatCompactTime(recent.updatedAt)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+
+                {/* Crisp White 3-App Launch Bento Card */}
+                <div className="lg:col-span-7 rounded-[22px] bg-[var(--velum-surface)] border border-[var(--velum-border)] p-5 shadow-[0_6px_24px_rgba(15,23,42,0.045)] flex flex-col justify-between gap-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-[14px] font-bold text-[var(--velum-ink)]">
+                      Start in a Velum app
+                    </h2>
+                    <span className="text-[11.5px] text-[var(--velum-ink-muted)]">
+                      3 focused studios · Auto-saved
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {SUB_APP_ORDER.map((appId) => {
+                      const def = SUB_APP_DEFINITIONS[appId];
+                      const boardCount = scenes.filter(
+                        (s) => !s.isTrashed && resolveSceneSubApp(s) === appId
+                      ).length;
+                      const AppIcon =
+                        appId === 'sketch'
+                          ? IconPen
+                          : appId === 'workshop'
+                          ? IconUsers
+                          : IconFlowGraph;
+                      const brandBg =
+                        appId === 'sketch'
+                          ? 'bg-[#EEF2FF] text-[#4F46E5] dark:bg-indigo-500/20 dark:text-indigo-300'
+                          : appId === 'workshop'
+                          ? 'bg-[#FFF1EB] text-[#FF5A1F] dark:bg-orange-500/20 dark:text-orange-300'
+                          : 'bg-[#EAF2FF] text-[#2563EB] dark:bg-blue-500/20 dark:text-blue-300';
+                      const brandBtn =
+                        appId === 'sketch'
+                          ? 'bg-[#4F46E5] hover:bg-[#4338CA]'
+                          : appId === 'workshop'
+                          ? 'bg-[#FF5A1F] hover:bg-[#E5480F]'
+                          : 'bg-[#2563EB] hover:bg-[#1D4ED8]';
+
+                      return (
+                        <div
+                          key={appId}
+                          data-testid={`overview-app-card-${appId}`}
+                          className="rounded-[16px] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] p-3.5 flex flex-col justify-between gap-3 transition-colors"
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <div
+                                className={`w-9 h-9 rounded-[11px] flex items-center justify-center shrink-0 ${brandBg}`}
+                              >
+                                <AppIcon size={17} />
+                              </div>
+                              <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
+                                {boardCount}
+                              </span>
+                            </div>
+                            <div>
+                              <div className="font-display text-[14px] font-bold text-[var(--velum-ink)] leading-tight">
+                                {def.name}
+                              </div>
+                              <div className="text-[11px] text-[var(--velum-ink-secondary)] mt-0.5 line-clamp-1">
+                                {def.shortTagline}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              data-testid={`overview-launch-${appId}`}
+                              onClick={() => {
+                                if (onLaunchSubApp) {
+                                  onLaunchSubApp(appId);
+                                } else {
+                                  const first = scenes.find(
+                                    (s) => !s.isTrashed && resolveSceneSubApp(s) === appId
+                                  );
+                                  if (first) onOpenScene(first.id);
+                                }
+                              }}
+                              className={`flex-1 h-7.5 px-2.5 rounded-[9px] text-white text-[11.5px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${brandBtn}`}
+                            >
+                              <span>Open</span>
+                              <IconArrowRight size={11} />
+                            </button>
+                            <button
+                              type="button"
+                              data-testid={`overview-new-${appId}`}
+                              aria-label={`New ${def.name} board`}
+                              title={`Create new ${def.name} board`}
+                              onClick={() => {
+                                if (onCreateSubAppScene) {
+                                  onCreateSubAppScene(appId);
+                                } else {
+                                  onCreateScene(
+                                    def.defaultTitle,
+                                    folders[0]?.id || 'folder_arch',
+                                    appId === 'architect'
+                                      ? 'architecture'
+                                      : appId === 'workshop'
+                                      ? 'sprint'
+                                      : 'blank'
+                                  );
+                                }
+                              }}
+                              className="w-7.5 h-7.5 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] hover:border-[var(--velum-ink)] text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                            >
+                              <IconPlus size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Folder-Level Shared Notes Card */}
             {activeSelectedFolder && onUpdateFolderContext && (
               <div
                 data-testid="folder-project-context-card"
-                className="p-4 rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] space-y-2.5"
+                className="p-4 rounded-[18px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[var(--velum-shadow-xs)] space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-xs font-semibold text-[var(--velum-ink)]">
-                      Project Context Memory · {activeSelectedFolder.name}
+                      Collection Notes · {activeSelectedFolder.name}
                     </div>
                     <p className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">
-                      Stored locally in IndexedDB. Shared automatically across boards in this collection for legends, RFC exports, and scoped AI prompts.
+                      Shared conventions and legend notes synced across every board in this collection.
                     </p>
                   </div>
                   <button
@@ -1112,7 +1345,7 @@ export function WorkspaceDashboard({
                     }}
                     className="text-xs font-semibold text-[var(--velum-accent)] hover:underline shrink-0 cursor-pointer"
                   >
-                    {editingContextOpen ? 'Close' : folderContexts[activeSelectedFolder.id] ? 'Edit Context' : 'Add Context'}
+                    {editingContextOpen ? 'Close' : folderContexts[activeSelectedFolder.id] ? 'Edit' : 'Add notes'}
                   </button>
                 </div>
 
@@ -1123,8 +1356,8 @@ export function WorkspaceDashboard({
                       rows={3}
                       value={contextDraft}
                       onChange={(e) => setContextDraft(e.target.value)}
-                      placeholder="e.g., AuthService uses JWT; primary DB is PostgreSQL; Blue = Sync API, Amber = Async Queue, Green = Storage."
-                      className="w-full p-2.5 text-xs rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-bg)] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                      placeholder="e.g., AuthService uses JWT; primary DB is PostgreSQL; Blue = Sync API, Orange = Async Queue."
+                      className="w-full p-2.5 text-xs rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-bg)] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                     />
                     <div className="flex items-center justify-end gap-2">
                       <button
@@ -1142,7 +1375,7 @@ export function WorkspaceDashboard({
                           setEditingContextOpen(false);
                         }}
                       >
-                        Save Context
+                        Save Notes
                       </VelumButton>
                     </div>
                   </div>
@@ -1154,46 +1387,12 @@ export function WorkspaceDashboard({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {/* App Filter Segmented Strip */}
-              <div
-                role="tablist"
-                aria-label="Filter boards by sub-app"
-                className="inline-flex items-center p-0.5 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)]"
-              >
-                {(
-                  [
-                    { id: 'all' as const, label: 'All Apps' },
-                    { id: 'sketch' as const, label: 'Sketch' },
-                    { id: 'workshop' as const, label: 'Workshop' },
-                    { id: 'architect' as const, label: 'Architect' },
-                  ] as const
-                ).map((tab) => {
-                  const active = appFilter === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      data-testid={`overview-filter-${tab.id}`}
-                      onClick={() => setAppFilter(tab.id)}
-                      className={`h-7 px-3 rounded-[7px] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                        active
-                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                          : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-                <div className="relative flex-1 sm:flex-initial min-w-[180px]">
+            {/* Unified Clean Search & App Filter Strip (Stratify Image 1 inspired) */}
+            <div className="rounded-[18px] bg-[var(--velum-surface)] border border-[var(--velum-border)] p-2 shadow-[0_4px_16px_rgba(15,23,42,0.04)] flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+                <div className="relative flex-1 min-w-[200px] max-w-[340px]">
                   <IconSearch
-                    size={14}
+                    size={15}
                     className="text-[var(--velum-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2"
                   />
                   <input
@@ -1201,87 +1400,103 @@ export function WorkspaceDashboard({
                     aria-label="Full-text scene search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search scenes or canvas text..."
-                    className="w-full sm:w-64 h-9 pl-8 pr-3 text-xs rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+                    placeholder="Search boards or canvas text..."
+                    className="w-full h-9 pl-9 pr-12 text-[13px] rounded-[12px] bg-[var(--velum-surface-muted)]/70 border border-transparent focus:bg-[var(--velum-surface)] focus:border-[var(--velum-border-strong)] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none transition-colors"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowWorkspacePalette(true)}
+                    title="Open Command Palette (⌘K)"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] font-mono text-[10px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                  >
+                    ⌘K
+                  </button>
                 </div>
 
+                {/* Clean Pill Filters */}
+                <div
+                  role="tablist"
+                  aria-label="Filter boards by sub-app"
+                  className="inline-flex items-center gap-1"
+                >
+                  {(
+                    [
+                      { id: 'all' as const, label: 'All' },
+                      { id: 'sketch' as const, label: 'Sketch' },
+                      { id: 'workshop' as const, label: 'Workshop' },
+                      { id: 'architect' as const, label: 'Architect' },
+                    ] as const
+                  ).map((tab) => {
+                    const active = appFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        data-testid={`overview-filter-${tab.id}`}
+                        onClick={() => handleSelectAppFilter(tab.id)}
+                        className={`h-8 px-3.5 rounded-full text-[12px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                          active
+                            ? 'bg-[#0F172A] text-white dark:bg-white dark:text-[#0F172A] shadow-xs'
+                            : 'bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)]'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
                 <VelumSelect
                   ariaLabel="Sort scenes"
                   value={sortMode}
                   onChange={(v) => setSortMode(v as WorkspaceSortMode)}
-                  className="w-36"
+                  className="w-34"
                   options={[
-                    { value: 'recent', label: 'Sort: Recent' },
-                    { value: 'title', label: 'Sort: Title A–Z' },
-                    { value: 'objects', label: 'Sort: Objects' },
+                    { value: 'recent', label: 'Recent' },
+                    { value: 'title', label: 'Title A–Z' },
+                    { value: 'objects', label: 'Most items' },
                   ]}
                 />
 
-                <div className="velum-instrument-rail flex items-center p-0.5 gap-0.5">
+                <div className="inline-flex items-center p-0.5 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] gap-0.5">
                   <button
                     type="button"
                     data-active={viewLayout === 'grid' ? 'true' : 'false'}
                     aria-label="Grid layout"
                     onClick={() => setViewLayout('grid')}
-                    className={`velum-instrument-btn w-8 h-8 rounded-[5px] flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`w-7.5 h-7.5 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer ${
                       viewLayout === 'grid'
-                        ? 'text-[var(--velum-accent)]'
+                        ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                     }`}
                   >
-                    <IconGridView size={15} />
+                    <IconGridView size={14} />
                   </button>
                   <button
                     type="button"
                     data-active={viewLayout === 'list' ? 'true' : 'false'}
                     aria-label="List layout"
                     onClick={() => setViewLayout('list')}
-                    className={`velum-instrument-btn w-8 h-8 rounded-[5px] flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`w-7.5 h-7.5 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer ${
                       viewLayout === 'list'
-                        ? 'text-[var(--velum-accent)]'
+                        ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                     }`}
                   >
-                    <IconListView size={15} />
+                    <IconListView size={14} />
                   </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowWorkspacePalette(true)}
-                  className="h-9 px-3 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] text-xs font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-accent)] shadow-[var(--velum-shadow-xs)] flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <IconSearch size={13} />
-                  <span>Command</span>
-                  <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">⌘K</span>
-                </button>
-
-                <VelumButton
-                  variant="secondary"
-                  size="md"
-                  data-testid="open-templates-btn"
-                  onClick={() => setSelectedNav('templates')}
-                >
-                  Templates
-                </VelumButton>
-
-                <VelumButton
-                  variant="primary"
-                  size="md"
-                  data-testid="instant-new-scene-btn"
-                  onClick={() => triggerNewCanvasModal('all')}
-                >
-                  <IconPlus size={15} />
-                  New Canvas
-                </VelumButton>
               </div>
             </div>
 
             {selectedSceneIds.size > 0 && (
               <div
                 data-testid="workspace-bulk-bar"
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-[12px] bg-[var(--velum-accent-soft)] border border-[var(--velum-accent)]/30 text-xs"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-[14px] bg-[var(--velum-accent-soft)] border border-[var(--velum-accent)]/30 text-xs"
               >
                 <div className="font-semibold text-[var(--velum-accent)] font-mono-tabular">
                   {selectedSceneIds.size} selected
@@ -1372,113 +1587,15 @@ export function WorkspaceDashboard({
               </div>
             )}
 
-            {/* 3 Standalone Sub-Apps Overview Launcher */}
-            {selectedNav === 'all' && !searchQuery.trim() && (
-              <section
-                aria-label="Velum Applications"
-                data-testid="overview-subapp-launcher"
-                className="grid grid-cols-1 md:grid-cols-3 gap-4"
-              >
-                {SUB_APP_ORDER.map((appId) => {
-                  const def = SUB_APP_DEFINITIONS[appId];
-                  const boardCount = scenes.filter(
-                    (s) => !s.isTrashed && resolveSceneSubApp(s) === appId
-                  ).length;
-                  const AppIcon =
-                    appId === 'sketch'
-                      ? IconPen
-                      : appId === 'workshop'
-                      ? IconUsers
-                      : IconFlowGraph;
-                  return (
-                    <div
-                      key={appId}
-                      data-testid={`overview-app-card-${appId}`}
-                      className="rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] p-4 flex flex-col justify-between gap-3.5 transition-colors shadow-[var(--velum-shadow-xs)]"
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] flex items-center justify-center text-[var(--velum-ink)] shrink-0">
-                              <AppIcon size={16} />
-                            </div>
-                            <div className="min-w-0">
-                              <h2 className="font-display text-[15px] font-bold text-[var(--velum-ink)] leading-tight truncate">
-                                {def.name}
-                              </h2>
-                              <div className="text-[11px] text-[var(--velum-ink-muted)] truncate">
-                                {def.shortTagline}
-                              </div>
-                            </div>
-                          </div>
-                          <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] shrink-0">
-                            {boardCount} {boardCount === 1 ? 'board' : 'boards'}
-                          </span>
-                        </div>
-                        <p className="text-[11.5px] text-[var(--velum-ink-secondary)] leading-relaxed line-clamp-2">
-                          {def.description}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-2 pt-2 border-t border-[var(--velum-border)]">
-                        <VelumButton
-                          variant="primary"
-                          size="xs"
-                          data-testid={`overview-launch-${appId}`}
-                          className="flex-1"
-                          onClick={() => {
-                            if (onLaunchSubApp) {
-                              onLaunchSubApp(appId);
-                            } else {
-                              const first = scenes.find(
-                                (s) => !s.isTrashed && resolveSceneSubApp(s) === appId
-                              );
-                              if (first) onOpenScene(first.id);
-                            }
-                          }}
-                        >
-                          <span>Open {def.name}</span>
-                          <IconArrowRight size={12} />
-                        </VelumButton>
-                        <VelumButton
-                          variant="secondary"
-                          size="xs"
-                          data-testid={`overview-new-${appId}`}
-                          onClick={() => {
-                            if (onCreateSubAppScene) {
-                              onCreateSubAppScene(appId);
-                            } else {
-                              onCreateScene(
-                                def.defaultTitle,
-                                folders[0]?.id || 'folder_arch',
-                                appId === 'architect'
-                                  ? 'architecture'
-                                  : appId === 'workshop'
-                                  ? 'sprint'
-                                  : 'blank'
-                              );
-                            }
-                          }}
-                        >
-                          <IconPlus size={12} />
-                          <span>New</span>
-                        </VelumButton>
-                      </div>
-                    </div>
-                  );
-                })}
-              </section>
-            )}
-
             {cloudLoading ? (
-              <div className="rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface)] py-20 flex flex-col items-center justify-center gap-3">
+              <div className="rounded-[20px] border border-[var(--velum-border)] bg-[var(--velum-surface)] py-20 flex flex-col items-center justify-center gap-3">
                 <VelumLoader size={88} />
                 <p className="text-xs font-medium text-[var(--velum-ink-muted)]">
-                  Syncing your Velum cloud workspace...
+                  Syncing your Velum workspace...
                 </p>
               </div>
             ) : filteredScenes.length === 0 ? (
-              <div className="rounded-[16px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-12 text-center flex flex-col items-center space-y-3">
+              <div className="rounded-[22px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-12 text-center flex flex-col items-center space-y-3">
                 {selectedNav === 'trash' ? (
                   <EmptyTrashIllustration />
                 ) : searchQuery.trim() ? (
@@ -1490,35 +1607,41 @@ export function WorkspaceDashboard({
                   {selectedNav === 'trash'
                     ? 'Trash is clear'
                     : searchQuery.trim()
-                    ? 'No scenes match your query'
-                    : 'Start your first spatial scene'}
+                    ? 'No boards match your search'
+                    : 'Create your first board'}
                 </p>
                 <p className="text-xs text-[var(--velum-ink-muted)] max-w-sm">
                   {selectedNav === 'trash'
-                    ? 'Trashed scenes stay here until you restore or remove them permanently.'
+                    ? 'Trashed boards stay here until you restore or remove them permanently.'
                     : searchQuery.trim()
                     ? 'Try a different keyword or clear the search filter.'
-                    : 'Choose from architectural templates, product wireframes, or open a blank vellum sheet.'}
+                    : 'Start from a clean blank canvas or pick a template from Sketch, Workshop, or Architect.'}
                 </p>
                 {selectedNav !== 'trash' && (
                   <div className="pt-1 flex items-center gap-2">
                     <VelumButton variant="primary" size="md" onClick={() => triggerNewCanvasModal('all')}>
                       <IconPlus size={15} />
-                      New Canvas
+                      New Board
                     </VelumButton>
                     <VelumButton variant="secondary" size="md" onClick={handleInstantBlankScene}>
-                      Blank Sheet
+                      Blank Canvas
                     </VelumButton>
                   </div>
                 )}
               </div>
             ) : viewLayout === 'grid' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {filteredScenes.map((scene) => {
                   const folderName = folders.find((f) => f.id === scene.folderId)?.name || 'Workspace';
                   const activeCount = scene.elements.filter((e) => !e.isDeleted).length;
                   const sceneApp = resolveSceneSubApp(scene);
                   const sceneAppLabel = SUB_APP_DEFINITIONS[sceneApp].name;
+                  const appDotColor =
+                    sceneApp === 'sketch'
+                      ? '#4F46E5'
+                      : sceneApp === 'workshop'
+                      ? '#FF5A1F'
+                      : '#2563EB';
                   const isActive = scene.id === activeSceneId;
                   const isSelected = selectedSceneIds.has(scene.id);
                   const searchHit = hitBySceneId.get(scene.id);
@@ -1526,18 +1649,16 @@ export function WorkspaceDashboard({
                     searchHit?.matchSource === 'element' ? searchHit.matchedElementId : undefined;
 
                   return (
-                    <VelumDraftingPlate
+                    <div
                       key={scene.id}
-                      interactive
-                      variant="satin"
                       draggable={editingSceneId !== scene.id}
                       onDragStart={(e) => handleSceneDragStart(e, scene.id)}
-                      className={`group overflow-hidden flex flex-col ${
+                      className={`group rounded-[20px] bg-[var(--velum-surface)] border transition-all duration-200 overflow-hidden flex flex-col shadow-[0_4px_18px_rgba(15,23,42,0.04)] hover:shadow-[0_14px_32px_rgba(15,23,42,0.08)] hover:-translate-y-0.5 ${
                         isSelected
                           ? 'border-[var(--velum-accent)] ring-2 ring-[var(--velum-accent-ring)]'
                           : isActive
-                          ? 'border-[var(--velum-accent)]'
-                          : ''
+                          ? 'border-[var(--velum-border-strong)]'
+                          : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)]'
                       }`}
                     >
                       <div
@@ -1557,10 +1678,10 @@ export function WorkspaceDashboard({
                           }}
                           aria-label={`Select ${scene.title}`}
                           aria-pressed={isSelected}
-                          className={`absolute top-2.5 left-2.5 w-6 h-6 rounded-[7px] border flex items-center justify-center shadow-[var(--velum-shadow-xs)] transition-all cursor-pointer ${
+                          className={`absolute top-3 left-3 w-6 h-6 rounded-[8px] border flex items-center justify-center shadow-xs transition-all cursor-pointer ${
                             isSelected
                               ? 'bg-[var(--velum-accent)] border-[var(--velum-accent)] text-white opacity-100'
-                              : 'bg-[var(--velum-surface-elevated)]/92 border-[var(--velum-border-strong)] text-transparent opacity-0 group-hover:opacity-100 focus:opacity-100'
+                              : 'bg-[var(--velum-surface)]/95 border-[var(--velum-border-strong)] text-transparent opacity-0 group-hover:opacity-100 focus:opacity-100'
                           }`}
                         >
                           <IconCheck size={12} />
@@ -1572,26 +1693,28 @@ export function WorkspaceDashboard({
                             onToggleFavorite(scene.id);
                           }}
                           aria-label={`Star ${scene.title}`}
-                          className="absolute top-2.5 right-2.5 w-7 h-7 rounded-[8px] bg-[var(--velum-surface-elevated)] border border-[var(--velum-border)] flex items-center justify-center shadow-[var(--velum-shadow-xs)] hover:scale-105 transition-transform cursor-pointer"
+                          className="absolute top-3 right-3 w-7.5 h-7.5 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border)] flex items-center justify-center shadow-xs hover:border-[var(--velum-border-strong)] transition-colors cursor-pointer"
                         >
                           <IconStar
                             size={14}
                             filled={scene.isFavorite}
-                            className={scene.isFavorite ? 'text-[var(--velum-brass)]' : 'text-[var(--velum-ink-muted)]'}
+                            className={scene.isFavorite ? 'text-[#F59E0B]' : 'text-[var(--velum-ink-muted)]'}
                           />
                         </button>
                       </div>
 
                       <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 text-[11px] text-[var(--velum-ink-muted)] font-mono-tabular tabular-nums flex-wrap">
+                          <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--velum-ink-muted)]">
+                            <span
+                              style={{ backgroundColor: appDotColor }}
+                              className="w-2 h-2 rounded-full shrink-0"
+                            />
                             <span className="font-semibold text-[var(--velum-ink-secondary)]">{sceneAppLabel}</span>
                             <span>·</span>
                             <span className="truncate max-w-[110px]">{folderName}</span>
                             <span>·</span>
-                            <span>{activeCount} items</span>
-                            <span>·</span>
-                            <span className="shrink-0">{formatCompactTime(scene.updatedAt)}</span>
+                            <span className="font-mono-tabular shrink-0">{formatCompactTime(scene.updatedAt)}</span>
                           </div>
                           {editingSceneId === scene.id ? (
                             <input
@@ -1605,7 +1728,7 @@ export function WorkspaceDashboard({
                                 if (e.key === 'Enter') commitInlineSceneRename(scene.id);
                                 if (e.key === 'Escape') setEditingSceneId(null);
                               }}
-                              className="w-full mt-1 px-2 py-1 text-sm font-semibold rounded-[7px] bg-[var(--velum-surface-muted)] border border-[var(--velum-accent)] text-[var(--velum-ink)] focus:outline-none"
+                              className="w-full mt-1.5 px-2.5 py-1 text-sm font-semibold rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-accent)] text-[var(--velum-ink)] focus:outline-none"
                             />
                           ) : (
                             <h3
@@ -1615,20 +1738,20 @@ export function WorkspaceDashboard({
                               }}
                               onClick={() => onOpenScene(scene.id, focusElId)}
                               title="Click to open · Double-click to rename"
-                              className="text-sm font-semibold mt-1 leading-snug cursor-pointer hover:text-[var(--velum-accent)] transition-colors line-clamp-2"
+                              className="font-display text-[15px] font-bold text-[var(--velum-ink)] mt-1.5 leading-snug cursor-pointer hover:text-[var(--velum-accent)] transition-colors line-clamp-1"
                             >
                               {scene.title}
                             </h3>
                           )}
                           {searchHit?.matchSource === 'element' && searchHit.matchSnippet ? (
                             <div className="text-[11px] text-[var(--velum-accent)] font-medium mt-1 truncate">
-                              Matched object: &ldquo;{searchHit.matchSnippet}&rdquo;
+                              Matched: &ldquo;{searchHit.matchSnippet}&rdquo;
                             </div>
-                          ) : scene.tags.length > 0 ? (
-                            <div className="text-[11px] text-[var(--velum-ink-muted)] mt-1">
-                              {scene.tags.join(' · ')}
+                          ) : (
+                            <div className="text-[11.5px] text-[var(--velum-ink-muted)] mt-0.5 font-mono-tabular">
+                              {activeCount} {activeCount === 1 ? 'object' : 'objects'}
                             </div>
-                          ) : null}
+                          )}
                         </div>
 
                         <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--velum-border)]">
@@ -1656,18 +1779,18 @@ export function WorkspaceDashboard({
                                 type="button"
                                 data-testid={`scene-open-btn-${scene.id}`}
                                 onClick={() => onOpenScene(scene.id, focusElId)}
-                                className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/70 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] text-[11.5px] font-semibold text-[var(--velum-ink)] hover:text-[var(--velum-accent)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                className="inline-flex items-center gap-1.5 h-7.5 px-3 rounded-[9px] bg-[var(--velum-surface-muted)] hover:bg-[#0F172A] hover:text-white dark:hover:bg-white dark:hover:text-[#0F172A] text-[12px] font-semibold text-[var(--velum-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                               >
-                                <span>Open {sceneAppLabel}</span>
+                                <span>Open</span>
                                 <IconArrowRight size={12} />
                               </button>
                               <div className="flex items-center gap-1">
                                 <button
                                   type="button"
-                                  title="Duplicate scene"
+                                  title="Duplicate board"
                                   aria-label={`Duplicate ${scene.title}`}
                                   onClick={() => onDuplicateScene(scene.id)}
-                                  className="w-7 h-7 rounded-[7px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
+                                  className="w-7.5 h-7.5 rounded-[8px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
                                 >
                                   <IconCopy size={14} />
                                 </button>
@@ -1681,7 +1804,7 @@ export function WorkspaceDashboard({
                                     onClick={() =>
                                       setMoveMenuSceneId((cur) => (cur === scene.id ? null : scene.id))
                                     }
-                                    className={`w-7 h-7 rounded-[7px] flex items-center justify-center transition-colors cursor-pointer ${
+                                    className={`w-7.5 h-7.5 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer ${
                                       moveMenuSceneId === scene.id
                                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
@@ -1728,7 +1851,7 @@ export function WorkspaceDashboard({
                                   title="Move to trash"
                                   aria-label={`Move ${scene.title} to trash`}
                                   onClick={() => onTrashScene(scene.id, false)}
-                                  className="w-7 h-7 rounded-[7px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 flex items-center justify-center transition-colors cursor-pointer"
+                                  className="w-7.5 h-7.5 rounded-[8px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 flex items-center justify-center transition-colors cursor-pointer"
                                 >
                                   <IconTrash size={14} />
                                 </button>
@@ -1737,7 +1860,7 @@ export function WorkspaceDashboard({
                           )}
                         </div>
                       </div>
-                    </VelumDraftingPlate>
+                    </div>
                   );
                 })}
               </div>

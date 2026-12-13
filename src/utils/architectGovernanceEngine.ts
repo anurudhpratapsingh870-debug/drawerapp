@@ -1,4 +1,4 @@
-import { ExcalidrawElement } from '../types/excalidraw';
+import { ArchitectCustomRule, ExcalidrawElement } from '../types/excalidraw';
 
 export type ArchitectureModelKind =
   | 'Gateway'
@@ -316,3 +316,171 @@ export function evaluateArchitectureRules(elements: ExcalidrawElement[]): Archit
 
   return [ruleMeta, ruleBoundary, ruleProtocols, ruleOrphans, ruleResilience, ruleLegend];
 }
+
+export const DEFAULT_ARCHITECT_TEAM_RULES: ArchitectCustomRule[] = [
+  {
+    id: 'team_rule_owner',
+    title: 'Every Tier-1 Service Declares an Owner Team',
+    category: 'Standards',
+    severity: 'warn',
+    kind: 'require_owner',
+    enabled: true,
+  },
+  {
+    id: 'team_rule_sla',
+    title: 'Tier-1 Workloads Specify SLA Target',
+    category: 'Reliability',
+    severity: 'warn',
+    kind: 'require_sla',
+    enabled: true,
+  },
+  {
+    id: 'team_rule_db_vpc',
+    title: 'Datastores Must Reside Inside a VPC / Security Boundary',
+    category: 'Security',
+    severity: 'fail',
+    kind: 'require_boundary_for_datastores',
+    enabled: true,
+  },
+];
+
+export function evaluateCustomTeamRules(
+  elements: ExcalidrawElement[],
+  customRules: ArchitectCustomRule[]
+): ArchitectureRuleCheck[] {
+  const active = elements.filter((e) => !e.isDeleted && !e.isHidden);
+  const models = extractArchitectureModels(active);
+  const boundaries = active.filter(
+    (e) => e.shapeVariant === 'vpc-boundary' || e.shapeVariant === 'swimlane'
+  );
+  const connectors = active.filter((e) => e.type === 'arrow' || e.type === 'line');
+  const results: ArchitectureRuleCheck[] = [];
+
+  for (const rule of customRules) {
+    if (!rule.enabled) continue;
+    if (rule.kind === 'require_owner') {
+      const missing = active.filter((el) => {
+        const m = models.find((rec) => rec.elementId === el.id);
+        return m && m.criticality === 'Tier 1' && (!el.ownerName || !el.ownerName.trim());
+      });
+      results.push({
+        id: rule.id,
+        title: rule.title,
+        category: rule.category,
+        status: missing.length === 0 ? 'pass' : rule.severity,
+        detail:
+          missing.length === 0
+            ? 'All Tier-1 workloads declare an explicit owner.'
+            : `${missing.length} Tier-1 node(s) missing an explicit owner (${missing.map((e) => (e.text || e.id).split('\n')[0]).slice(0, 3).join(', ')}).`,
+        affectedElementIds: missing.map((e) => e.id),
+      });
+    } else if (rule.kind === 'require_sla') {
+      const missing = active.filter((el) => {
+        const m = models.find((rec) => rec.elementId === el.id);
+        return m && m.criticality === 'Tier 1' && (!el.slaMetric || !el.slaMetric.trim());
+      });
+      results.push({
+        id: rule.id,
+        title: rule.title,
+        category: rule.category,
+        status: missing.length === 0 ? 'pass' : rule.severity,
+        detail:
+          missing.length === 0
+            ? 'All Tier-1 workloads define an SLA metric.'
+            : `${missing.length} Tier-1 node(s) missing SLA target.`,
+        affectedElementIds: missing.map((e) => e.id),
+      });
+    } else if (rule.kind === 'require_boundary_for_datastores') {
+      const exposed = active.filter((el) => {
+        const m = models.find((rec) => rec.elementId === el.id);
+        if (!m || (m.kind !== 'Datastore' && m.kind !== 'Cache')) return false;
+        const cx = el.x + el.width / 2;
+        const cy = el.y + el.height / 2;
+        const enclosed = boundaries.some(
+          (b) => cx >= b.x && cx <= b.x + b.width && cy >= b.y && cy <= b.y + b.height
+        );
+        return !enclosed;
+      });
+      results.push({
+        id: rule.id,
+        title: rule.title,
+        category: rule.category,
+        status: exposed.length === 0 ? 'pass' : rule.severity,
+        detail:
+          exposed.length === 0
+            ? 'Every datastore and cache sits inside a network boundary.'
+            : `${exposed.length} datastore/cache node(s) sit outside a VPC boundary.`,
+        affectedElementIds: exposed.map((e) => e.id),
+      });
+    } else if (rule.kind === 'require_protocol_labels') {
+      const unlabeled = connectors.filter((c) => !c.text || !c.text.trim());
+      results.push({
+        id: rule.id,
+        title: rule.title,
+        category: rule.category,
+        status: unlabeled.length === 0 ? 'pass' : rule.severity,
+        detail:
+          unlabeled.length === 0
+            ? 'Every connector specifies a transport protocol.'
+            : `${unlabeled.length} connector(s) missing protocol label.`,
+        affectedElementIds: unlabeled.map((c) => c.id),
+      });
+    } else if (rule.kind === 'require_keyword' && rule.targetValue?.trim()) {
+      const needle = rule.targetValue.trim().toLowerCase();
+      const matched = active.filter((el) =>
+        `${el.text || ''} ${el.subtitle || ''} ${el.roleLayer || ''}`.toLowerCase().includes(needle)
+      );
+      results.push({
+        id: rule.id,
+        title: rule.title,
+        category: rule.category,
+        status: matched.length > 0 ? 'pass' : rule.severity,
+        detail:
+          matched.length > 0
+            ? `Found "${rule.targetValue.trim()}" across ${matched.length} element(s).`
+            : `Required standard "${rule.targetValue.trim()}" was not found on any canvas element.`,
+        affectedElementIds: matched.map((e) => e.id),
+      });
+    } else if (rule.kind === 'forbid_keyword' && rule.targetValue?.trim()) {
+      const needle = rule.targetValue.trim().toLowerCase();
+      const offenders = active.filter((el) =>
+        `${el.text || ''} ${el.subtitle || ''} ${el.roleLayer || ''}`.toLowerCase().includes(needle)
+      );
+      results.push({
+        id: rule.id,
+        title: rule.title,
+        category: rule.category,
+        status: offenders.length === 0 ? 'pass' : rule.severity,
+        detail:
+          offenders.length === 0
+            ? `No forbidden "${rule.targetValue.trim()}" references detected.`
+            : `Found forbidden "${rule.targetValue.trim()}" on ${offenders.length} element(s).`,
+        affectedElementIds: offenders.map((e) => e.id),
+      });
+    }
+  }
+
+  return results;
+}
+
+export function evaluateAllVerificationRules(
+  elements: ExcalidrawElement[],
+  customRules?: ArchitectCustomRule[],
+  dismissedRuleIds: string[] = []
+): Array<ArchitectureRuleCheck & { source: 'built-in' | 'team'; dismissed: boolean }> {
+  const dismissedSet = new Set(dismissedRuleIds);
+  const builtIn = evaluateArchitectureRules(elements).map((r) => ({
+    ...r,
+    source: 'built-in' as const,
+    dismissed: dismissedSet.has(r.id),
+  }));
+  const team = evaluateCustomTeamRules(elements, customRules ?? DEFAULT_ARCHITECT_TEAM_RULES).map(
+    (r) => ({
+      ...r,
+      source: 'team' as const,
+      dismissed: dismissedSet.has(r.id),
+    })
+  );
+  return [...builtIn, ...team];
+}
+

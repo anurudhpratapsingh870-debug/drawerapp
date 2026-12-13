@@ -34,6 +34,9 @@ import {
   SketchHeadingFont,
   ArchitectWorkspaceView,
   ArchitectureReviewState,
+  ArchitectCustomRule,
+  ArchitectFlowDefinition,
+  ArchitectLayoutMode,
 } from '../types/excalidraw';
 import {
   createExcalidrawElement,
@@ -97,10 +100,26 @@ import { FloatingTextToolbar } from './editor/FloatingTextToolbar';
 import { ErdTableEditorModal } from './editor/ErdTableEditorModal';
 import { SketchDesignShell } from './shells/SketchDesignShell';
 import { WorkshopBoardShell } from './shells/WorkshopBoardShell';
-import { ArchitectWorkbenchShell } from './shells/ArchitectWorkbenchShell';
+import { ArchitectWorkbenchShell, ArchitectRightTab } from './shells/ArchitectWorkbenchShell';
 import { ArchitectModelsView } from './architect/ArchitectModelsView';
 import { ArchitectProposalsView } from './architect/ArchitectProposalsView';
 import { ArchitectReviewsView } from './architect/ArchitectReviewsView';
+import {
+  DEFAULT_ARCHITECT_DSL,
+  compileArchitectDslToElements,
+  extractManualOverridesFromElements,
+} from '../utils/architectDslEngine';
+import {
+  ArchitectMapFilterState,
+  EMPTY_MAP_FILTERS,
+  autoGenerateFlowsFromElements,
+  computeMapFilterVisibility,
+  hasActiveMapFilters,
+} from '../utils/architectMapEngine';
+import {
+  DEFAULT_ARCHITECT_TEAM_RULES,
+  evaluateAllVerificationRules,
+} from '../utils/architectGovernanceEngine';
 import { resolveSceneSubApp, subAppToComplexityMode } from '../utils/subAppEngine';
 import { drawArchitectureIconBadge } from '../utils/architectureCardCanvas';
 import {
@@ -298,6 +317,7 @@ import {
   shouldUseReducedMotion,
 } from '../utils/personalizationEngine';
 import { RoughDrawableCache, buildRoughDrawableKey } from '../utils/roughDrawableCache';
+import { computeCanvasHdDpr } from '../utils/workspaceStoreLogic';
 import { MobileStudioChrome } from './MobileStudioChrome';
 import { VelumNibSwatch } from './ui/VelumPrimitives';
 import {
@@ -380,6 +400,7 @@ interface WhiteboardEditorProps {
   onPublishShareLink?: (scene: SceneDocument, mode: 'view' | 'edit') => Promise<string | null>;
   onCreateCloudSnapshot?: (sceneId: string, snapshot: SceneVersionSnapshot) => Promise<void>;
   onSaveCloudComment?: (sceneId: string, comment: CommentThread, isCreate: boolean) => Promise<void>;
+  onDeleteCloudComment?: (sceneId: string, commentId: string) => Promise<void>;
   currentUserName?: string;
   cloudSyncStatus?: 'guest' | 'saving' | 'synced';
   initialAIMode?: 'default' | 'ai-diagram' | 'wireframe-code' | 'mermaid' | 'present';
@@ -475,6 +496,7 @@ export function WhiteboardEditor({
   onPublishShareLink,
   onCreateCloudSnapshot,
   onSaveCloudComment,
+  onDeleteCloudComment,
   currentUserName = 'Guest Creator',
   cloudSyncStatus = 'guest',
   initialAIMode = 'default',
@@ -802,9 +824,20 @@ export function WhiteboardEditor({
   const [sketchLeftOpen, setSketchLeftOpen] = useState<boolean>(true);
   const [sketchRightOpen, setSketchRightOpen] = useState<boolean>(false);
   const [archLeftOpen, setArchLeftOpen] = useState<boolean>(true);
-  const [archRightOpen, setArchRightOpen] = useState<boolean>(true);
-  const [archRightTab, setArchRightTab] = useState<'studio' | 'inspector'>('studio');
+  const [archRightOpen, setArchRightOpen] = useState<boolean>(false);
+  const [archRightTab, setArchRightTab] = useState<ArchitectRightTab>('dsl');
   const [architectView, setArchitectView] = useState<ArchitectWorkspaceView>('maps');
+  const [archLayoutMode, setArchLayoutMode] = useState<ArchitectLayoutMode>('canvas');
+  const [archMapPresentMode, setArchMapPresentMode] = useState<boolean>(false);
+  const [showArchFilters, setShowArchFilters] = useState<boolean>(false);
+  const [archMapFilters, setArchMapFilters] = useState<ArchitectMapFilterState>(EMPTY_MAP_FILTERS);
+  const [showArchFlowPlayer, setShowArchFlowPlayer] = useState<boolean>(false);
+  const [activeFlowId, setActiveFlowId] = useState<string | null>(null);
+  const [activeFlowStepIndex, setActiveFlowStepIndex] = useState<number>(0);
+  const [isFlowAutoPlaying, setIsFlowAutoPlaying] = useState<boolean>(false);
+  const [showArchVerifyDrawer, setShowArchVerifyDrawer] = useState<boolean>(false);
+  const [archInspectedRecordId, setArchInspectedRecordId] = useState<string | null>(null);
+  const [archDrillTrail, setArchDrillTrail] = useState<string[]>([]);
   const [workshopStickyFlyoutTick, setWorkshopStickyFlyoutTick] = useState<number>(0);
   const [workshopHeaderPopover, setWorkshopHeaderPopover] = useState<'timer' | 'voting' | null>(null);
   const [personalizationPrefs, setPersonalizationPrefs] = useState<WorkspacePersonalizationPrefs>(() =>
@@ -2013,6 +2046,62 @@ export function WhiteboardEditor({
     () => visibleElements.filter((e) => selectedIds.includes(e.id)),
     [visibleElements, selectedIds]
   );
+
+  // Stage 1 Architect Derived State: DSL, Live Filters, Playable Flows, Verification & Drill-Down
+  const archDslCode = scene.architectDslCode ?? DEFAULT_ARCHITECT_DSL;
+  const archDslOverrides = scene.architectDslOverrides ?? {};
+  const archFlows = scene.architectFlows ?? [];
+  const activeArchFlow: ArchitectFlowDefinition | null = useMemo(
+    () => archFlows.find((f) => f.id === activeFlowId) || archFlows[0] || null,
+    [archFlows, activeFlowId]
+  );
+  const activeArchFlowStep = useMemo(() => {
+    if (!showArchFlowPlayer || !activeArchFlow) return null;
+    return activeArchFlow.steps[activeFlowStepIndex] || null;
+  }, [showArchFlowPlayer, activeArchFlow, activeFlowStepIndex]);
+
+  const archFilterResult = useMemo(
+    () => computeMapFilterVisibility(allPageElements, archMapFilters),
+    [allPageElements, archMapFilters]
+  );
+
+  const archVerifyOpenIssueCount = useMemo(() => {
+    if (workspaceMode !== 'pro') return 0;
+    const findings = evaluateAllVerificationRules(
+      allPageElements,
+      scene.architectCustomRules ?? DEFAULT_ARCHITECT_TEAM_RULES,
+      scene.dismissedRuleIds ?? []
+    );
+    return findings.filter((f) => !f.dismissed && f.status !== 'pass').length;
+  }, [workspaceMode, allPageElements, scene.architectCustomRules, scene.dismissedRuleIds]);
+
+  const archInspectedRecordElement = useMemo(
+    () =>
+      archInspectedRecordId
+        ? allPageElements.find((e) => e.id === archInspectedRecordId) || null
+        : null,
+    [archInspectedRecordId, allPageElements]
+  );
+
+  const archDrillBreadcrumbs = useMemo(() => {
+    const trail = archDrillTrail.length > 0 ? archDrillTrail : [activePageId];
+    return trail
+      .map((pid) => {
+        const p = boardPages.find((page) => page.id === pid);
+        return p ? { id: p.id, name: p.name } : null;
+      })
+      .filter((x): x is { id: string; name: string } => Boolean(x));
+  }, [archDrillTrail, activePageId, boardPages]);
+
+  useEffect(() => {
+    if (!isFlowAutoPlaying || !showArchFlowPlayer || !activeArchFlow || activeArchFlow.steps.length === 0) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveFlowStepIndex((prev) => (prev + 1) % activeArchFlow.steps.length);
+    }, 2400);
+    return () => window.clearInterval(timer);
+  }, [isFlowAutoPlaying, showArchFlowPlayer, activeArchFlow]);
 
   // Restore per-board viewport memory OR center on Workspace deep-search match
   const didApplyInitialFocusRef = useRef<string | null>(null);
@@ -4411,30 +4500,45 @@ export function WhiteboardEditor({
     const container = containerRef.current;
     if (!canvas || !container) return;
 
-    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-    const width = container.clientWidth || viewportSize.width;
-    const height = container.clientHeight || viewportSize.height;
-    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+    const dpr = computeCanvasHdDpr(window.devicePixelRatio);
+    const width = Math.max(1, Math.round(container.clientWidth || viewportSize.width));
+    const height = Math.max(1, Math.round(container.clientHeight || viewportSize.height));
+    const targetBackingW = Math.round(width * dpr);
+    const targetBackingH = Math.round(height * dpr);
+    if (canvas.width !== targetBackingW || canvas.height !== targetBackingH) {
+      canvas.width = targetBackingW;
+      canvas.height = targetBackingH;
     }
 
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
     const theme = effectiveTheme;
     const isSketchCanvas = workspaceMode === 'sketch';
     const isWorkshopCanvas = workspaceMode === 'workshop';
-    const accentHex = theme === 'dark' ? '#3B82F6' : '#2563EB';
+    const accentHex = isSketchCanvas
+      ? theme === 'dark'
+        ? '#818CF8'
+        : '#4F46E5'
+      : isWorkshopCanvas
+      ? theme === 'dark'
+        ? '#FF703D'
+        : '#FF5A1F'
+      : theme === 'dark'
+      ? '#3B82F6'
+      : '#2563EB';
     const snapPinkHex = theme === 'dark' ? '#F472B6' : '#EC4899';
-    const brassHex = theme === 'dark' ? '#F59E0B' : '#D97706';
+    const brassHex = theme === 'dark' ? '#FBBF24' : '#F59E0B';
     ctx.save();
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
-    // Locked Canvas Surfaces: Sketch (#F5F6F8), Workshop (#FAFAFB), Architect (#F8FAFC), Dark (#0E1014)
+    // Crisp Luminous Canvas Surfaces: Sketch (#FAFBFC), Workshop (#FCFDFE), Architect (#F8FAFD), Dark (#0E1118)
     const rawBg = scene.appState.viewBackgroundColor;
     const isDarkBgHex =
       rawBg === '#0E1014' ||
+      rawBg === '#0E1118' ||
       rawBg === '#0D1117' ||
       rawBg === '#161514' ||
       rawBg === '#12131A' ||
@@ -4448,30 +4552,33 @@ export function WhiteboardEditor({
       rawBg === '#FAF7F2' ||
       rawBg === '#F7F8FA' ||
       rawBg === '#F8FAFC' ||
+      rawBg === '#F8FAFD' ||
       rawBg === '#F5F6F8' ||
+      rawBg === '#FAFBFC' ||
       rawBg === '#FAFAFB' ||
+      rawBg === '#FCFDFE' ||
       rawBg === '#F3F4F6' ||
       rawBg === '#fbfbf9';
     const canvasSurfaceBg = isSketchCanvas
       ? theme === 'dark'
         ? isDarkBgHex
           ? rawBg
-          : '#0E1014'
+          : '#0F121B'
         : isNeutralDefaultBg || isDarkBgHex
-        ? '#F5F6F8'
+        ? '#FAFBFC'
         : rawBg
       : isWorkshopCanvas
       ? theme === 'dark'
-        ? '#0E1014'
+        ? '#121319'
         : isNeutralDefaultBg || isDarkBgHex
-        ? '#FAFAFB'
+        ? '#FCFDFE'
         : rawBg
       : theme === 'dark'
       ? rawBg === '#111827'
         ? '#111827'
-        : '#0E1014'
+        : '#0E1118'
       : isNeutralDefaultBg || isDarkBgHex
-      ? '#F8FAFC'
+      ? '#F8FAFD'
       : rawBg;
     ctx.fillStyle = canvasSurfaceBg;
     ctx.fillRect(0, 0, width, height);
@@ -4552,14 +4659,14 @@ export function WhiteboardEditor({
         ctx.restore();
       } else if (activeGridStyle === 'grid') {
         ctx.save();
-        ctx.globalAlpha = Math.min(1, (isWorkshopCanvas ? 0.72 : 0.92) * lod.minorAlphaScale);
+        ctx.globalAlpha = Math.min(1, (isWorkshopCanvas ? 0.65 : 0.9) * lod.minorAlphaScale);
         ctx.strokeStyle = isWorkshopCanvas
           ? theme === 'dark'
-            ? 'rgba(148, 163, 184, 0.08)'
-            : 'rgba(226, 232, 240, 0.75)'
+            ? 'rgba(148, 163, 184, 0.06)'
+            : 'rgba(15, 23, 42, 0.04)'
           : theme === 'dark'
-          ? 'rgba(59, 130, 246, 0.08)'
-          : 'rgba(226, 232, 240, 0.92)';
+          ? 'rgba(148, 163, 184, 0.06)'
+          : 'rgba(15, 23, 42, 0.04)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         for (let x = offX; x < width; x += gs) {
@@ -4574,9 +4681,9 @@ export function WhiteboardEditor({
 
         const mOffX = ((scene.appState.scrollX % majorGs) + majorGs) % majorGs;
         const mOffY = ((scene.appState.scrollY % majorGs) + majorGs) % majorGs;
-        ctx.globalAlpha = 0.92;
+        ctx.globalAlpha = 0.9;
         ctx.strokeStyle =
-          theme === 'dark' ? 'rgba(59, 130, 246, 0.16)' : 'rgba(203, 213, 225, 0.88)';
+          theme === 'dark' ? 'rgba(148, 163, 184, 0.11)' : 'rgba(15, 23, 42, 0.075)';
         ctx.beginPath();
         for (let x = mOffX; x < width; x += majorGs) {
           ctx.moveTo(x, 0);
@@ -4607,7 +4714,9 @@ export function WhiteboardEditor({
       }
     }
 
-    ctx.translate(scene.appState.scrollX, scene.appState.scrollY);
+    const snappedScrollX = Math.round(scene.appState.scrollX * dpr) / dpr;
+    const snappedScrollY = Math.round(scene.appState.scrollY * dpr) / dpr;
+    ctx.translate(snappedScrollX, snappedScrollY);
     ctx.scale(scene.appState.zoom, scene.appState.zoom);
 
     const rc = rough.canvas(canvas);
@@ -4636,6 +4745,44 @@ export function WhiteboardEditor({
           ? { ...item, ...previewConnectorPatch }
           : item
       );
+    }
+    if (workspaceMode === 'pro' && architectView === 'maps') {
+      const hasFilters = hasActiveMapFilters(archMapFilters);
+      const hasFlowStep = Boolean(showArchFlowPlayer && activeArchFlowStep);
+      if (hasFilters || hasFlowStep) {
+        const flowNodeSet = new Set(activeArchFlowStep?.nodeIds || []);
+        const flowEdgeSet = new Set(activeArchFlowStep?.edgeIds || []);
+        baseList = baseList.map((item) => {
+          let isDimmed = false;
+          if (hasFilters && archFilterResult.dimmedElementIds.has(item.id)) {
+            isDimmed = true;
+          }
+          if (hasFlowStep) {
+            const isActiveFlowNode = flowNodeSet.has(item.id);
+            const isActiveFlowEdge = flowEdgeSet.has(item.id);
+            const isZone = item.shapeVariant === 'vpc-boundary' || item.shapeVariant === 'swimlane' || item.type === 'frame';
+            if (isActiveFlowEdge) {
+              return {
+                ...item,
+                opacity: 100,
+                animatedFlow: true,
+                strokeWidth: Math.max(item.strokeWidth || 2, 3),
+              };
+            }
+            if (isActiveFlowNode) {
+              return {
+                ...item,
+                opacity: 100,
+                shadow: 'lifted',
+              };
+            }
+            if (!isZone) {
+              isDimmed = true;
+            }
+          }
+          return isDimmed ? { ...item, opacity: Math.min(item.opacity ?? 100, 18) } : item;
+        });
+      }
     }
     const renderList = baseList;
     const cullZoom = Math.max(scene.appState.zoom, 0.1);
@@ -4720,12 +4867,12 @@ export function WhiteboardEditor({
       }
 
       if (el.shadow === 'subtle' || (workspaceMode === 'pro' && el.iconKey && el.type === 'rectangle' && !el.shadow)) {
-        ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.42)' : 'rgba(15,23,42,0.05)';
-        ctx.shadowBlur = 12;
+        ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.44)' : 'rgba(15,23,42,0.075)';
+        ctx.shadowBlur = 14;
         ctx.shadowOffsetY = 4;
       } else if (el.shadow === 'lifted') {
-        ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.58)' : 'rgba(15,23,42,0.12)';
-        ctx.shadowBlur = 20;
+        ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.58)' : 'rgba(15,23,42,0.13)';
+        ctx.shadowBlur = 22;
         ctx.shadowOffsetY = 8;
       }
 
@@ -4916,16 +5063,16 @@ export function WhiteboardEditor({
         if (el.type === 'sticky') {
           ctx.save();
           if (workspaceMode === 'workshop') {
-            const rad = el.borderRadius !== undefined && el.borderRadius <= 8 ? el.borderRadius : 4;
-            ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.45)' : 'rgba(15,23,42,0.08)';
-            ctx.shadowBlur = 12;
-            ctx.shadowOffsetY = 4;
-            ctx.fillStyle = fill || (theme === 'dark' ? '#3B2F16' : '#FEF3C7');
+            const rad = el.borderRadius !== undefined && el.borderRadius <= 8 ? el.borderRadius : 6;
+            ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.48)' : 'rgba(15,23,42,0.11)';
+            ctx.shadowBlur = 18;
+            ctx.shadowOffsetY = 7;
+            ctx.fillStyle = fill || (theme === 'dark' ? '#3B2F16' : '#FFE066');
             ctx.beginPath();
             ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
             ctx.fill();
             ctx.shadowColor = 'transparent';
-            ctx.strokeStyle = stroke;
+            ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.09)';
             ctx.lineWidth = 1;
             ctx.stroke();
           } else {
@@ -5302,9 +5449,9 @@ export function WhiteboardEditor({
         const primaryTitleCol = el.textColor
           ? adaptColorForTheme(el.textColor, theme, 'stroke')
           : theme === 'dark'
-          ? '#F3F4F6'
-          : '#111827';
-        const mutedMetaCol = theme === 'dark' ? '#9CA3AF' : '#64748B';
+          ? '#F8FAFC'
+          : '#0F172A';
+        const mutedMetaCol = theme === 'dark' ? '#94A3B8' : '#475569';
         const isCylinder = el.shapeVariant === 'cylinder';
         const contentTop = isCylinder ? b.minY + Math.min(20, b.height * 0.24) : b.minY;
         const contentHeight = b.maxY - contentTop;
@@ -5312,7 +5459,7 @@ export function WhiteboardEditor({
 
         let textStartX = b.minX + 14;
         if (el.iconKey) {
-          const badgeSize = 28;
+          const badgeSize = 32;
           const badgeCx = b.minX + 14 + badgeSize / 2;
           drawArchitectureIconBadge(
             ctx,
@@ -5321,7 +5468,7 @@ export function WhiteboardEditor({
             contentCenterY,
             badgeSize,
             stroke,
-            theme === 'dark' ? 'tinted-dark' : 'tinted-light'
+            theme === 'dark' ? 'tinted-dark' : 'vibrant'
           );
           textStartX = b.minX + 14 + badgeSize + 12;
         }
@@ -5334,16 +5481,16 @@ export function WhiteboardEditor({
         const hasDesc = Boolean(el.description);
 
         if (!(isEditingThisEl && editingTextSlot === 'main') && el.text) {
-          ctx.font = `${titleStyle}${titleWeight} ${Math.min(14, Math.max(12, fSize))}px ${fontName}`;
+          ctx.font = `${titleStyle}${titleWeight} ${Math.min(14, Math.max(12.5, fSize))}px "Plus Jakarta Sans", ${fontName}`;
           ctx.fillStyle = primaryTitleCol;
-          const titleY = hasDesc ? contentCenterY - 15 : el.subtitle ? contentCenterY - 8 : contentCenterY;
+          const titleY = hasDesc ? contentCenterY - 15 : el.subtitle ? contentCenterY - 8.5 : contentCenterY;
           ctx.fillText(el.text.split('\n')[0], textStartX, titleY, maxTextW);
         }
 
         if (!(isEditingThisEl && editingTextSlot === 'subtitle') && el.subtitle) {
-          ctx.font = `500 ${Math.max(10, Math.min(11, fSize - 3))}px "JetBrains Mono", ui-monospace, monospace`;
+          ctx.font = `500 ${Math.max(10.5, Math.min(11.5, fSize - 2.5))}px "JetBrains Mono", ui-monospace, monospace`;
           ctx.fillStyle = mutedMetaCol;
-          ctx.fillText(el.subtitle, textStartX, hasDesc ? contentCenterY + 2 : contentCenterY + 9, maxTextW);
+          ctx.fillText(el.subtitle, textStartX, hasDesc ? contentCenterY + 2 : contentCenterY + 9.5, maxTextW);
         }
         if (!(isEditingThisEl && editingTextSlot === 'description') && el.description) {
           ctx.font = `400 11px ${fontName}`;
@@ -5980,6 +6127,11 @@ export function WhiteboardEditor({
     viewportSize,
     visibleElements,
     workspaceMode,
+    architectView,
+    archMapFilters,
+    archFilterResult,
+    showArchFlowPlayer,
+    activeArchFlowStep,
   ]);
 
   renderStudioCanvasRef.current = renderStudioCanvas;
@@ -6057,7 +6209,7 @@ export function WhiteboardEditor({
       const canvas = canvasRef.current;
       if (canvas) {
         const rect = canvas.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = computeCanvasHdDpr(window.devicePixelRatio);
         const px = Math.max(0, Math.min(canvas.width - 1, Math.round((e.clientX - rect.left) * dpr)));
         const py = Math.max(0, Math.min(canvas.height - 1, Math.round((e.clientY - rect.top) * dpr)));
         const ctx = canvas.getContext('2d');
@@ -6354,6 +6506,15 @@ export function WhiteboardEditor({
         frameList.find((el) => hitTestElement(el, worldPt, 8 / scene.appState.zoom));
 
       if (hit) {
+        // Architect Interactive Present Mode: click any box to open Model Record Drawer (no edit/drag)
+        if (workspaceMode === 'pro' && architectView === 'maps' && archMapPresentMode) {
+          if (hit.type !== 'arrow' && hit.type !== 'line') {
+            setArchInspectedRecordId(hit.id);
+            setSelectedIds([hit.id]);
+          }
+          return;
+        }
+
         // Workshop Reaction Stamp Wheel click
         if (workspaceMode === 'workshop' && armedStamp && !hit.locked && hit.shapeVariant !== 'matrix-2x2') {
           const stamped = addReactionStampToElement(hit, armedStamp);
@@ -6566,6 +6727,22 @@ export function WhiteboardEditor({
           setSelectedIds(nextSel);
         }
       } else {
+        // Architect Present Mode: empty canvas click closes record drawer and pans smoothly
+        if (workspaceMode === 'pro' && architectView === 'maps' && archMapPresentMode) {
+          setArchInspectedRecordId(null);
+          setSelectedIds([]);
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
+          setInteraction({
+            type: 'panning',
+            startScreen: { x: e.clientX, y: e.clientY },
+            startScroll: { x: scene.appState.scrollX, y: scene.appState.scrollY },
+          });
+          return;
+        }
         // Start rubber-band marquee multi-select
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -7464,7 +7641,22 @@ export function WhiteboardEditor({
           setActiveHistoryIndex(next.length - 1);
           return next;
         });
-        onUpdateScene({ ...sceneRef.current, elements: finalElements, updatedAt: 'Just now' });
+        const nextDslOverrides =
+          workspaceMode === 'pro' &&
+          (interaction.type === 'dragging' || interaction.type === 'resizing') &&
+          finalElements.some((el) => Boolean(el.dslKey))
+            ? extractManualOverridesFromElements(
+                archDslCode,
+                finalElements,
+                sceneRef.current.architectDslOverrides || {}
+              )
+            : sceneRef.current.architectDslOverrides;
+        onUpdateScene({
+          ...sceneRef.current,
+          elements: finalElements,
+          architectDslOverrides: nextDslOverrides,
+          updatedAt: 'Just now',
+        });
         if (!isRemoteSyncRef.current) {
           collabRef.current?.sendElements(finalElements);
         }
@@ -8312,6 +8504,13 @@ export function WhiteboardEditor({
     if (updatedThread) {
       void onSaveCloudComment?.(scene.id, updatedThread, false);
     }
+  };
+
+  const handleDeleteComment = (threadId: string) => {
+    const nextComments = scene.comments.filter((c) => c.id !== threadId);
+    onUpdateScene({ ...scene, comments: nextComments });
+    if (activeCommentId === threadId) setActiveCommentId(null);
+    void onDeleteCloudComment?.(scene.id, threadId);
   };
 
   // Cursor computation (rotation-aware resize handles, hover feedback & tool feedback)
@@ -9260,6 +9459,15 @@ export function WhiteboardEditor({
                         className="text-[11px] font-medium px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink-secondary)] cursor-pointer"
                       >
                         {cmt.resolved ? 'Reopen' : 'Resolve'}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Delete comment thread"
+                        title="Delete comment thread"
+                        onClick={() => handleDeleteComment(cmt.id)}
+                        className="w-6 h-6 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                      >
+                        <IconTrash className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
@@ -10338,7 +10546,7 @@ export function WhiteboardEditor({
               <div
                 role="tablist"
                 aria-label="Workshop Phases"
-                className="flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]"
+                className="flex items-center gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]"
               >
                 {(['ideate', 'cluster', 'decide'] as WorkshopStage[]).map((stage) => {
                   const active = workshopStage === stage;
@@ -10353,7 +10561,7 @@ export function WhiteboardEditor({
                         updateAppState({ workshopStage: stage });
                         triggerToast(`Workshop phase → ${stage[0].toUpperCase() + stage.slice(1)}`);
                       }}
-                      className={`h-6 px-2.5 rounded-[5px] text-[11.5px] capitalize cursor-pointer transition-all ${
+                      className={`h-6.5 px-3 rounded-[6px] text-[11.5px] capitalize cursor-pointer transition-all ${
                         active
                           ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
                           : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'
@@ -10364,17 +10572,6 @@ export function WhiteboardEditor({
                   );
                 })}
               </div>
-
-              <button
-                type="button"
-                data-testid="workshop-cluster-btn"
-                onClick={handleAutoClusterStickies}
-                title="Group sticky notes by color"
-                className="hidden xl:inline-flex h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <IconTidyGrid className="w-3.5 h-3.5 text-[var(--velum-accent)]" />
-                <span>Cluster Stickies</span>
-              </button>
             </div>
           )}
 
@@ -10931,16 +11128,17 @@ export function WhiteboardEditor({
                     type="button"
                     data-testid="toggle-inspector-btn"
                     data-active={archRightOpen ? 'true' : 'false'}
-                    title="Toggle Right Split Pane (Docs & Code / Spec)"
-                    aria-label="Toggle Right Split Pane"
+                    title="Toggle Diagram-as-Code & Spec Panel"
+                    aria-label="Toggle Diagram-as-Code and Spec Panel"
                     onClick={() => setArchRightOpen((v) => !v)}
-                    className={`w-8 h-8 rounded-[6px] flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                    className={`h-7 px-2.5 rounded-[7px] border text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       archRightOpen
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                        : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                        ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                        : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                     }`}
                   >
-                    <IconSidebarRight className="w-4 h-4" />
+                    <IconSidebarRight className="w-3.5 h-3.5" />
+                    <span>Code &amp; Spec</span>
                   </button>
                 </>
               )}
@@ -10959,6 +11157,7 @@ export function WhiteboardEditor({
         ) : workspaceMode === 'sketch' ? (
           <SketchDesignShell
             theme={effectiveTheme}
+            onToggleTheme={handleToggleEditorTheme}
             leftOpen={sketchLeftOpen}
             rightOpen={sketchRightOpen}
             onToggleLeft={() => setSketchLeftOpen((v) => !v)}
@@ -11202,6 +11401,178 @@ export function WhiteboardEditor({
             onToggleRight={() => setArchRightOpen((v) => !v)}
             onChangeRightTab={setArchRightTab}
             onChangeRightWidth={setRightSplitWidth}
+            layoutMode={archLayoutMode}
+            onChangeLayoutMode={(nextMode) => {
+              setArchLayoutMode(nextMode);
+              if (nextMode === 'split') {
+                setArchRightOpen(false);
+              } else if (nextMode === 'canvas') {
+                setArchRightOpen(true);
+              }
+            }}
+            presentMode={archMapPresentMode}
+            onChangePresentMode={(nextPresent) => {
+              setArchMapPresentMode(nextPresent);
+              if (!nextPresent) setArchInspectedRecordId(null);
+              if (nextPresent) {
+                setTool('selection');
+                setSelectedIds([]);
+              }
+            }}
+            onChangeProposalMarkdown={(md) =>
+              onUpdateScene({
+                ...scene,
+                proposalMarkdown: md,
+                updatedAt: 'Just now',
+              })
+            }
+            dslCode={archDslCode}
+            dslOverrides={archDslOverrides}
+            onChangeDslCode={(nextCode) =>
+              onUpdateScene({
+                ...scene,
+                architectDslCode: nextCode,
+                updatedAt: 'Just now',
+              })
+            }
+            onCompileDslToCanvas={(compiledEls, options) => {
+              const nextElements = options.replaceScene
+                ? compiledEls
+                : [...sceneRef.current.elements, ...compiledEls];
+              const nextPages = scene.pages
+                ? scene.pages.map((p) => (p.id === activePageId ? { ...p, elements: nextElements } : p))
+                : undefined;
+              onUpdateScene({
+                ...scene,
+                elements: nextElements,
+                pages: nextPages,
+                architectDslOverrides: options.resetOverrides ? {} : scene.architectDslOverrides,
+                updatedAt: 'Just now',
+              });
+              setSelectedIds([]);
+              fitElementsViewport(compiledEls);
+              triggerToast(options.summary);
+            }}
+            onResetDslOverrides={() => {
+              const compiled = compileArchitectDslToElements(archDslCode, { manualOverrides: {} });
+              if (compiled.elements.length > 0) {
+                const nextPages = scene.pages
+                  ? scene.pages.map((p) => (p.id === activePageId ? { ...p, elements: compiled.elements } : p))
+                  : undefined;
+                onUpdateScene({
+                  ...scene,
+                  elements: compiled.elements,
+                  pages: nextPages,
+                  architectDslOverrides: {},
+                  updatedAt: 'Just now',
+                });
+                fitElementsViewport(compiled.elements);
+                triggerToast('Reset manual drag-drop positions to clean DSL auto-layout');
+              } else {
+                onUpdateScene({
+                  ...scene,
+                  architectDslOverrides: {},
+                  updatedAt: 'Just now',
+                });
+              }
+            }}
+            mapFilters={archMapFilters}
+            mapFilterMatchCount={archFilterResult.matchedCount}
+            mapFilterTotalCount={archFilterResult.totalModelCount}
+            showFiltersBar={showArchFilters}
+            onToggleFiltersBar={() => setShowArchFilters((v) => !v)}
+            onChangeMapFilters={setArchMapFilters}
+            flows={archFlows}
+            activeFlowId={activeArchFlow?.id || null}
+            activeFlowStepIndex={activeFlowStepIndex}
+            isFlowAutoPlaying={isFlowAutoPlaying}
+            showFlowBar={showArchFlowPlayer}
+            onToggleFlowBar={() => {
+              setShowArchFlowPlayer((prev) => {
+                const next = !prev;
+                if (!next) setIsFlowAutoPlaying(false);
+                return next;
+              });
+            }}
+            onSelectFlow={(flowId) => {
+              setActiveFlowId(flowId);
+              setActiveFlowStepIndex(0);
+              setIsFlowAutoPlaying(false);
+            }}
+            onFlowStepChange={(stepIdx) => {
+              setActiveFlowStepIndex(stepIdx);
+              const step = activeArchFlow?.steps[stepIdx];
+              const firstNodeId = step?.nodeIds[0];
+              if (firstNodeId) {
+                const target = allPageElements.find((e) => e.id === firstNodeId);
+                if (target) focusElementInViewport(target);
+              }
+            }}
+            onToggleFlowAutoPlay={() => setIsFlowAutoPlaying((v) => !v)}
+            onAutoGenerateFlow={() => {
+              const generated = autoGenerateFlowsFromElements(allPageElements);
+              if (generated.length === 0) {
+                triggerToast('Connect at least two services with arrows to trace a playable flow');
+                return;
+              }
+              const merged = [...generated, ...archFlows.filter((f) => !generated.some((g) => g.name === f.name))];
+              onUpdateScene({
+                ...scene,
+                architectFlows: merged,
+                updatedAt: 'Just now',
+              });
+              setActiveFlowId(generated[0].id);
+              setActiveFlowStepIndex(0);
+              setShowArchFlowPlayer(true);
+              triggerToast(`Traced ${generated.length} playable architecture flow${generated.length === 1 ? '' : 's'}`);
+            }}
+            showVerifyDrawer={showArchVerifyDrawer}
+            verifyOpenIssueCount={archVerifyOpenIssueCount}
+            onToggleVerifyDrawer={() => setShowArchVerifyDrawer((v) => !v)}
+            customRules={scene.architectCustomRules}
+            dismissedRuleIds={scene.dismissedRuleIds}
+            onUpdateCustomRules={(nextRules: ArchitectCustomRule[]) => {
+              onUpdateScene({
+                ...scene,
+                architectCustomRules: nextRules,
+                updatedAt: 'Just now',
+              });
+              triggerToast('Saved team architecture verification rules');
+            }}
+            onToggleDismissRule={(ruleId: string) => {
+              const prev = scene.dismissedRuleIds || [];
+              const exists = prev.includes(ruleId);
+              const next = exists ? prev.filter((id) => id !== ruleId) : [...prev, ruleId];
+              onUpdateScene({
+                ...scene,
+                dismissedRuleIds: next,
+                updatedAt: 'Just now',
+              });
+            }}
+            onFocusElements={(ids: string[]) => {
+              setSelectedIds(ids);
+              const first = allPageElements.find((e) => ids.includes(e.id));
+              if (first) focusElementInViewport(first);
+            }}
+            inspectedRecordElement={archInspectedRecordElement}
+            onCloseRecordDrawer={() => setArchInspectedRecordId(null)}
+            onDrillDownPage={(targetPageId: string) => {
+              setArchDrillTrail((prev) => {
+                const base = prev.length > 0 ? prev : [activePageId];
+                return base[base.length - 1] === targetPageId ? base : [...base, targetPageId];
+              });
+              setArchInspectedRecordId(null);
+              handleSelectPage(targetPageId);
+            }}
+            drillBreadcrumbs={archDrillBreadcrumbs}
+            onNavigateBreadcrumb={(targetPageId: string) => {
+              setArchDrillTrail((prev) => {
+                const idx = prev.indexOf(targetPageId);
+                return idx >= 0 ? prev.slice(0, idx + 1) : [targetPageId];
+              });
+              setArchInspectedRecordId(null);
+              handleSelectPage(targetPageId);
+            }}
             pages={boardPages}
             activePageId={activePageId}
             onSelectPage={handleSelectPage}
@@ -11356,6 +11727,15 @@ export function WhiteboardEditor({
                         className="text-[10.5px] font-medium px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] text-[var(--velum-ink-secondary)] cursor-pointer shrink-0"
                       >
                         {cmt.resolved ? 'Reopen' : 'Resolve'}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Delete comment thread"
+                        title="Delete comment thread"
+                        onClick={() => handleDeleteComment(cmt.id)}
+                        className="p-1 rounded hover:bg-rose-500/10 text-[var(--velum-ink-muted)] hover:text-rose-500 cursor-pointer shrink-0"
+                      >
+                        <IconTrash className="w-3 h-3" />
                       </button>
                     </div>
                     {cmt.messages.slice(-2).map((m) => (
@@ -12500,7 +12880,13 @@ export function WhiteboardEditor({
 
       {/* Toast Notification */}
       {toastMsg && (
-        <div className="fixed bottom-20 lg:bottom-28 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[var(--velum-ink)] text-[var(--velum-surface)] text-xs font-medium shadow-xl velum-animate-in pointer-events-none">
+        <div
+          className={`fixed left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[var(--velum-ink)] text-[var(--velum-surface)] text-xs font-medium shadow-xl velum-animate-in pointer-events-none ${
+            workspaceMode === 'pro' && (showArchFlowPlayer || showArchFilters || archMapPresentMode)
+              ? 'top-[96px]'
+              : 'bottom-20 lg:bottom-28'
+          }`}
+        >
           {toastMsg}
         </div>
       )}

@@ -145,7 +145,7 @@ export function WorkshopBoardShell({
   );
 
   const quickShapes = BASIC_FLOWCHART_SHAPES.filter((b) =>
-    ['process-box', 'rounded-pill', 'decision-diamond', 'cloud-node', 'container-frame'].includes(b.id)
+    ['process-box', 'rounded-pill', 'decision-diamond', 'container-frame'].includes(b.id)
   );
 
   const activePage = pages.find((p) => p.id === activePageId) || pages[0];
@@ -170,14 +170,14 @@ export function WorkshopBoardShell({
           />
         )}
 
-        {/* FLOATING LEFT VERTICAL CREATION DOCK (48px wide, left 14px, 12px radius) */}
+        {/* FLOATING LEFT VERTICAL CREATION DOCK (FigJam-inspired tactile pill) */}
         {!zenMode && (
           <aside
             role="toolbar"
             aria-label="Workshop Creation Dock"
             data-testid="workshop-left-dock"
             onPointerDown={(e) => e.stopPropagation()}
-            className="absolute left-[14px] top-1/2 -translate-y-1/2 z-30 w-[48px] py-1.5 px-1.5 rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_8px_28px_rgba(15,23,42,0.09)] flex flex-col items-center gap-1 select-none"
+            className="absolute left-[14px] top-1/2 -translate-y-1/2 z-30 w-[52px] py-2 px-1.5 rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_8px_30px_rgba(15,23,42,0.10)] flex flex-col items-center gap-1.5 select-none"
           >
             {/* 1. Select (V) */}
             <button
@@ -190,13 +190,13 @@ export function WorkshopBoardShell({
                 onSelectStamp(null);
                 onSelectTool('selection');
               }}
-              className={`relative w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`relative w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'selection' && !activeFlyout
                   ? 'bg-[var(--velum-accent)] text-white shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
-              <IconSelect className="w-4 h-4" />
+              <IconSelect className="w-[17px] h-[17px]" />
             </button>
 
             {/* 2. Templates */}
@@ -206,13 +206,13 @@ export function WorkshopBoardShell({
               data-active={activeFlyout === 'templates' ? 'true' : 'false'}
               title="Workshop Templates & Sample Board"
               onClick={() => toggleFlyout('templates')}
-              className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 activeFlyout === 'templates'
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
-              <IconFlowGraph className="w-4 h-4" />
+              <IconFlowGraph className="w-[17px] h-[17px]" />
             </button>
 
             {/* 3. Text (T) */}
@@ -225,30 +225,30 @@ export function WorkshopBoardShell({
                 setActiveFlyout(null);
                 onSelectTool('text');
               }}
-              className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'text'
                   ? 'bg-[var(--velum-accent)] text-white shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
-              <IconText className="w-4 h-4" />
+              <IconText className="w-[17px] h-[17px]" />
             </button>
 
-            {/* 4. Sticky Note (N) — Instant 6-color pastel flyout */}
+            {/* 4. Sticky Note (N) — Tactile Warm Yellow FigJam Pad */}
             <button
               type="button"
               data-testid="workshop-tool-sticky"
               data-active={activeFlyout === 'sticky' || tool === 'sticky' ? 'true' : 'false'}
               title="Sticky Note (N)"
               onClick={() => toggleFlyout('sticky')}
-              className={`relative w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`relative w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-all ${
                 activeFlyout === 'sticky' || tool === 'sticky'
-                  ? 'bg-[#FEF3C7] text-[#1F2937] ring-1 ring-[#F59E0B]'
-                  : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-[#FFE066] text-[#1E1E1E] ring-2 ring-[#F59E0B] shadow-xs'
+                  : 'bg-[#FEF3C7]/85 text-[#92400E] border border-[#FCD34D]/60 hover:bg-[#FFE066] hover:text-[#1E1E1E]'
               }`}
             >
-              <IconSticky className="w-4 h-4 -translate-x-[1.5px] -translate-y-[1.5px]" />
-              <span className="absolute bottom-[2px] right-[3px] text-[7.5px] font-mono opacity-60 leading-none">N</span>
+              <IconSticky className="w-[17px] h-[17px] -translate-x-[1px] -translate-y-[1px]" />
+              <span className="absolute bottom-[2.5px] right-[3.5px] text-[7.5px] font-mono opacity-65 leading-none">N</span>
             </button>
 
             {/* 5. Shapes (R) */}
@@ -258,13 +258,13 @@ export function WorkshopBoardShell({
               data-active={activeFlyout === 'shapes' || tool === 'rectangle' ? 'true' : 'false'}
               title="Shapes (R)"
               onClick={() => toggleFlyout('shapes')}
-              className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 activeFlyout === 'shapes' || tool === 'rectangle'
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
-              <IconRect className="w-4 h-4" />
+              <IconRect className="w-[17px] h-[17px]" />
             </button>
 
             {/* 6. Connector (A) */}
@@ -277,13 +277,13 @@ export function WorkshopBoardShell({
                 setActiveFlyout(null);
                 onSelectTool('arrow');
               }}
-              className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'arrow'
                   ? 'bg-[var(--velum-accent)] text-white shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
-              <IconArrow className="w-4 h-4" />
+              <IconArrow className="w-[17px] h-[17px]" />
             </button>
 
             {/* 7. Pen / Highlighter (P) */}
@@ -296,13 +296,13 @@ export function WorkshopBoardShell({
                 setActiveFlyout(null);
                 onSelectTool('freedraw');
               }}
-              className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'freedraw' || tool === 'highlighter'
                   ? 'bg-[var(--velum-accent)] text-white shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
-              <IconPen className="w-4 h-4" />
+              <IconPen className="w-[17px] h-[17px]" />
             </button>
 
             {/* 8. Frame (F) */}
@@ -315,16 +315,16 @@ export function WorkshopBoardShell({
                 setActiveFlyout(null);
                 onSelectTool('frame');
               }}
-              className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'frame'
                   ? 'bg-[var(--velum-accent)] text-white shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
-              <IconFrame className="w-4 h-4" />
+              <IconFrame className="w-[17px] h-[17px]" />
             </button>
 
-            <div className="w-5 h-px bg-[var(--velum-border)] my-0.5" />
+            <div className="w-6 h-px bg-[var(--velum-border)] my-0.5" />
 
             {/* 9. Workshop Widgets (Matrix, Kanban, Journey, Swimlanes, Action Cards) */}
             <button
@@ -333,13 +333,13 @@ export function WorkshopBoardShell({
               data-active={activeFlyout === 'widgets' ? 'true' : 'false'}
               title="Workshop Widgets (2×2 Matrix, Kanban, Journey, Swimlanes)"
               onClick={() => toggleFlyout('widgets')}
-              className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 activeFlyout === 'widgets'
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
-              <IconTidyGrid className="w-4 h-4" />
+              <IconTidyGrid className="w-[17px] h-[17px]" />
             </button>
 
             {/* 10. Emoji Stickers */}
@@ -349,7 +349,7 @@ export function WorkshopBoardShell({
               data-active={activeFlyout === 'stickers' || Boolean(armedStamp) ? 'true' : 'false'}
               title="Emoji Reaction Stickers"
               onClick={() => toggleFlyout('stickers')}
-              className={`w-8 h-8 rounded-[6px] flex items-center justify-center text-[14px] cursor-pointer transition-colors ${
+              className={`w-9 h-9 rounded-[10px] flex items-center justify-center text-[15px] cursor-pointer transition-colors ${
                 activeFlyout === 'stickers' || armedStamp
                   ? 'bg-[var(--velum-accent-soft)] ring-1 ring-[var(--velum-accent)]'
                   : 'hover:bg-[var(--velum-surface-muted)]'
@@ -368,13 +368,13 @@ export function WorkshopBoardShell({
                 setActiveFlyout(null);
                 onSelectTool('comment');
               }}
-              className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'comment'
                   ? 'bg-[var(--velum-accent)] text-white shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
-              <IconComment className="w-4 h-4" />
+              <IconComment className="w-[17px] h-[17px]" />
             </button>
           </aside>
         )}
@@ -574,9 +574,9 @@ export function WorkshopBoardShell({
                 onLoadSampleBoard();
                 setActiveFlyout(null);
               }}
-              className="w-full h-8 px-2.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              className="w-full h-8 px-2.5 rounded-[9px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
-              <IconSpark className="w-3.5 h-3.5" />
+              <IconLayers className="w-3.5 h-3.5" />
               <span>Load Sample Workshop Page</span>
             </button>
             <div className="space-y-1.5 max-h-[260px] overflow-y-auto velum-thin-scroll">
@@ -589,7 +589,7 @@ export function WorkshopBoardShell({
                     onApplyTemplate(tpl.id);
                     setActiveFlyout(null);
                   }}
-                  className="w-full p-2.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-left cursor-pointer transition-colors"
+                  className="w-full p-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-left cursor-pointer transition-colors"
                 >
                   <div className="text-[12px] font-semibold text-[var(--velum-ink)]">{tpl.title}</div>
                   <div className="text-[10.5px] text-[var(--velum-ink-muted)] mt-0.5 line-clamp-2">
@@ -605,10 +605,10 @@ export function WorkshopBoardShell({
           <div
             data-testid="workshop-shapes-flyout"
             onPointerDown={(e) => e.stopPropagation()}
-            className="absolute left-[76px] top-1/2 -translate-y-1/2 z-30 w-[216px] p-3 rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-xl space-y-2.5 select-none velum-animate-in"
+            className="absolute left-[76px] top-1/2 -translate-y-1/2 z-30 w-[204px] p-3 rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-xl space-y-2.5 select-none velum-animate-in"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11.5px] font-semibold text-[var(--velum-ink)]">Shapes</span>
+              <span className="text-[12px] font-semibold text-[var(--velum-ink)]">Shapes</span>
               <button
                 type="button"
                 aria-label="Close Shapes"
@@ -618,7 +618,7 @@ export function WorkshopBoardShell({
                 <IconClose className="w-3.5 h-3.5" />
               </button>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
               {quickShapes.map((b) => (
                 <button
                   key={b.id}
@@ -627,10 +627,10 @@ export function WorkshopBoardShell({
                     onInsertElement(createBasicLibraryElement(b, viewportCenter, theme), `Insert ${b.label}`);
                     setActiveFlyout(null);
                   }}
-                  className="h-14 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/55 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] flex flex-col items-center justify-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] cursor-pointer"
+                  className="h-16 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] flex flex-col items-center justify-center gap-1.5 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] cursor-pointer transition-all"
                 >
                   <SketchAssetGlyph id={b.id} />
-                  <span className="text-[10px] font-medium leading-none">{b.label.split(' ')[0]}</span>
+                  <span className="text-[11px] font-medium leading-none">{b.label.split(' ')[0]}</span>
                 </button>
               ))}
             </div>

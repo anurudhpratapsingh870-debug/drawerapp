@@ -1,0 +1,89 @@
+/**
+ * Pure validation & normalization helpers for Velum workspace backend persistence.
+ * Shared between the Express server API and client synchronization service.
+ */
+
+export interface PersistedWorkspacePayload {
+  version: number;
+  updatedAt: string;
+  scenes: unknown[];
+  folders: unknown[];
+  libraries: unknown[];
+  folderContexts: Record<string, string>;
+}
+
+const MAX_SCENES = 250;
+const MAX_FOLDERS = 120;
+const MAX_LIBRARIES = 250;
+
+export function isValidSceneRecord(raw: unknown): raw is Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const obj = raw as Record<string, unknown>;
+  return (
+    typeof obj.id === 'string' &&
+    obj.id.trim().length > 0 &&
+    typeof obj.title === 'string' &&
+    Array.isArray(obj.elements)
+  );
+}
+
+export function isValidFolderRecord(raw: unknown): raw is Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const obj = raw as Record<string, unknown>;
+  return typeof obj.id === 'string' && obj.id.trim().length > 0 && typeof obj.name === 'string';
+}
+
+export function sanitizeWorkspacePayload(input: unknown): {
+  ok: true;
+  payload: PersistedWorkspacePayload;
+} | {
+  ok: false;
+  error: string;
+} {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { ok: false, error: 'Workspace payload must be a JSON object.' };
+  }
+  const raw = input as Record<string, unknown>;
+  if (!Array.isArray(raw.scenes)) {
+    return { ok: false, error: 'Workspace payload requires a scenes array.' };
+  }
+  if (!Array.isArray(raw.folders)) {
+    return { ok: false, error: 'Workspace payload requires a folders array.' };
+  }
+
+  const scenes = raw.scenes.filter(isValidSceneRecord).slice(0, MAX_SCENES);
+  const folders = raw.folders.filter(isValidFolderRecord).slice(0, MAX_FOLDERS);
+  const libraries = Array.isArray(raw.libraries)
+    ? raw.libraries.filter((item) => item && typeof item === 'object' && !Array.isArray(item)).slice(0, MAX_LIBRARIES)
+    : [];
+
+  const folderContexts: Record<string, string> = {};
+  if (raw.folderContexts && typeof raw.folderContexts === 'object' && !Array.isArray(raw.folderContexts)) {
+    for (const [key, value] of Object.entries(raw.folderContexts as Record<string, unknown>)) {
+      if (typeof key === 'string' && key.length <= 128 && typeof value === 'string') {
+        folderContexts[key] = value.slice(0, 4000);
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    payload: {
+      version: 1,
+      updatedAt:
+        typeof raw.updatedAt === 'string' && raw.updatedAt.trim().length > 0
+          ? raw.updatedAt
+          : new Date().toISOString(),
+      scenes,
+      folders,
+      libraries,
+      folderContexts,
+    },
+  };
+}
+
+export function computeCanvasHdDpr(devicePixelRatio: number | undefined | null): number {
+  const raw = typeof devicePixelRatio === 'number' && Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1;
+  // Always supersample at least 2x (up to 3x on Retina/4K displays) so lines and typography stay razor-sharp.
+  return Math.min(3, Math.max(2, raw));
+}

@@ -227,6 +227,12 @@ export interface ExcalidrawElement {
   stagePainPoint?: string;
   priority?: 'P0' | 'P1' | 'P2';
   checklistItems?: { id: string; text: string; checked: boolean }[];
+  statusTag?: string;
+  authorTag?: string;
+  priorityLevel?: string;
+  checkedMap?: Record<string, boolean>;
+  richRuns?: Array<{ text: string; bold?: boolean; italic?: boolean }>;
+  frameStyle?: string;
   calloutNumber?: number;
   leaderOffset?: Point;
   description?: string;
@@ -242,6 +248,7 @@ export interface ExcalidrawElement {
     targetId: string;
     label: string;
   };
+  dslKey?: string;
 }
 
 export interface CommentMessage {
@@ -275,6 +282,47 @@ export interface SceneVersionSnapshot {
 
 export type SubAppId = 'sketch' | 'workshop' | 'architect';
 export type ArchitectWorkspaceView = 'maps' | 'models' | 'proposals' | 'reviews';
+
+export type ArchitectLayoutMode = 'doc' | 'split' | 'canvas';
+
+export interface ArchitectLayoutOverride {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface ArchitectFlowStep {
+  id: string;
+  title: string;
+  detail: string;
+  nodeIds: string[];
+  edgeIds: string[];
+}
+
+export interface ArchitectFlowDefinition {
+  id: string;
+  name: string;
+  pageId?: string;
+  description?: string;
+  steps: ArchitectFlowStep[];
+}
+
+export interface ArchitectCustomRule {
+  id: string;
+  title: string;
+  category: 'Security' | 'Reliability' | 'Documentation' | 'Standards';
+  severity: 'warn' | 'fail';
+  kind:
+    | 'require_owner'
+    | 'require_sla'
+    | 'require_boundary_for_datastores'
+    | 'require_protocol_labels'
+    | 'require_keyword'
+    | 'forbid_keyword';
+  targetValue?: string;
+  enabled: boolean;
+}
 
 export interface ArchitectureReviewState {
   status: 'draft' | 'in_review' | 'approved' | 'changes_requested';
@@ -360,6 +408,11 @@ export interface SceneDocument {
   versions?: SceneVersionSnapshot[];
   proposalMarkdown?: string;
   architectureReview?: ArchitectureReviewState;
+  architectDslCode?: string;
+  architectDslOverrides?: Record<string, ArchitectLayoutOverride>;
+  architectFlows?: ArchitectFlowDefinition[];
+  architectCustomRules?: ArchitectCustomRule[];
+  dismissedRuleIds?: string[];
   appState: ExcalidrawAppState;
 }
 

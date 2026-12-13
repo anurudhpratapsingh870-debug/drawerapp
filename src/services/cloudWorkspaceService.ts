@@ -23,6 +23,7 @@ import {
   SceneVersionSnapshot,
   CommentThread,
   ExcalidrawElement,
+  SubAppId,
 } from '../types/excalidraw';
 
 function sanitizeId(raw: string, fallbackPrefix = 'id'): string {
@@ -83,6 +84,35 @@ function sanitizeElementsForFirestore(elements: ExcalidrawElement[]): Record<str
     if (el.endArrowhead) clean.endArrowhead = el.endArrowhead;
     if (typeof el.imageDataUrl === 'string' && el.imageDataUrl.length <= 240000) {
       clean.imageDataUrl = el.imageDataUrl;
+    }
+    // Extended visual & domain attributes
+    if (el.shapeVariant) clean.shapeVariant = el.shapeVariant;
+    if (el.subtitle) clean.subtitle = clampString(el.subtitle, 200, '');
+    if (el.roleLayer) clean.roleLayer = el.roleLayer;
+    if (el.iconKey) clean.iconKey = clampString(el.iconKey, 60, '');
+    if (el.statusTag) clean.statusTag = clampString(el.statusTag, 60, '');
+    if (el.authorTag) clean.authorTag = clampString(el.authorTag, 60, '');
+    if (el.priorityLevel) clean.priorityLevel = el.priorityLevel;
+    if (Array.isArray(el.checklistItems)) {
+      clean.checklistItems = el.checklistItems.slice(0, 30).map((item) => typeof item === 'string' ? clampString(item, 200, '') : clampString(item?.text, 200, ''));
+    }
+    if (el.checkedMap && typeof el.checkedMap === 'object') {
+      clean.checkedMap = el.checkedMap;
+    }
+    if (el.reactions && typeof el.reactions === 'object') {
+      clean.reactions = el.reactions;
+    }
+    if (Array.isArray(el.voteDots)) {
+      clean.voteDots = el.voteDots.slice(0, 50).map((d) => clampString(d, 30, ''));
+    }
+    if (Number.isFinite(el.fillOpacity)) clean.fillOpacity = Math.round(el.fillOpacity! * 100) / 100;
+    if (el.shadow) clean.shadow = el.shadow;
+    if (Array.isArray(el.richRuns)) {
+      clean.richRuns = el.richRuns.slice(0, 100);
+    }
+    if (el.frameStyle) clean.frameStyle = el.frameStyle;
+    if (el.tableData && typeof el.tableData === 'object') {
+      clean.tableData = el.tableData;
     }
     return clean;
   });
@@ -260,38 +290,37 @@ export async function saveCloudScene(
     hachureGap: Number.isFinite(scene.appState?.hachureGap) ? scene.appState.hachureGap : 5,
   };
 
+  const sceneAppType = scene.appType && ['sketch', 'workshop', 'architect'].includes(scene.appType) ? scene.appType : 'sketch';
+  const basePayload: Record<string, unknown> = {
+    title: clampString(scene.title, 160, 'Untitled Scene'),
+    folderId: sanitizeId(scene.folderId || 'folder_arch'),
+    tags: safeTags,
+    isFavorite: Boolean(scene.isFavorite),
+    isTrashed: Boolean(scene.isTrashed),
+    shareMode: scene.shareMode || 'private',
+    shareId: scene.shareId ? sanitizeId(scene.shareId) : '',
+    appType: sceneAppType,
+    proposalMarkdown: typeof scene.proposalMarkdown === 'string' ? scene.proposalMarkdown.slice(0, 30000) : '',
+    elements: safeElements,
+    appState: safeAppState,
+    updatedAt: serverTimestamp(),
+  };
+  if (scene.architectureReview && typeof scene.architectureReview === 'object') {
+    basePayload.architectureReview = scene.architectureReview;
+  }
+
   try {
     if (isCreate) {
       await setDoc(ref, {
         id: sceneId,
         workspaceId,
         ownerId,
-        title: clampString(scene.title, 160, 'Untitled Scene'),
-        folderId: sanitizeId(scene.folderId || 'folder_arch'),
-        tags: safeTags,
-        isFavorite: Boolean(scene.isFavorite),
-        isTrashed: Boolean(scene.isTrashed),
         authorName: clampString(scene.author, 120, 'Velum Creator'),
-        shareMode: scene.shareMode || 'private',
-        shareId: scene.shareId ? sanitizeId(scene.shareId) : '',
-        elements: safeElements,
-        appState: safeAppState,
         createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        ...basePayload,
       });
     } else {
-      await updateDoc(ref, {
-        title: clampString(scene.title, 160, 'Untitled Scene'),
-        folderId: sanitizeId(scene.folderId || 'folder_arch'),
-        tags: safeTags,
-        isFavorite: Boolean(scene.isFavorite),
-        isTrashed: Boolean(scene.isTrashed),
-        shareMode: scene.shareMode || 'private',
-        shareId: scene.shareId ? sanitizeId(scene.shareId) : '',
-        elements: safeElements,
-        appState: safeAppState,
-        updatedAt: serverTimestamp(),
-      });
+      await updateDoc(ref, basePayload);
     }
   } catch (err) {
     handleFirestoreError(err, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
@@ -491,6 +520,20 @@ export async function publishPublicShare(
     roughBowing: scene.appState?.roughBowing ?? 1,
     hachureGap: scene.appState?.hachureGap ?? 5,
   };
+  const shareAppType = scene.appType && ['sketch', 'workshop', 'architect'].includes(scene.appType) ? scene.appType : 'sketch';
+  const sharePayload: Record<string, unknown> = {
+    title: clampString(scene.title, 160, 'Shared Scene'),
+    shareMode,
+    appType: shareAppType,
+    proposalMarkdown: typeof scene.proposalMarkdown === 'string' ? scene.proposalMarkdown.slice(0, 30000) : '',
+    elements: safeElements,
+    appState: safeAppState,
+    updatedAt: serverTimestamp(),
+  };
+  if (scene.architectureReview && typeof scene.architectureReview === 'object') {
+    sharePayload.architectureReview = scene.architectureReview;
+  }
+
   try {
     const existingSnap = await getDoc(ref);
     if (!existingSnap.exists()) {
@@ -499,21 +542,11 @@ export async function publishPublicShare(
         workspaceId,
         sceneId: sanitizeId(scene.id),
         ownerId,
-        title: clampString(scene.title, 160, 'Shared Scene'),
-        shareMode,
-        elements: safeElements,
-        appState: safeAppState,
         createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        ...sharePayload,
       });
     } else {
-      await updateDoc(ref, {
-        title: clampString(scene.title, 160, 'Shared Scene'),
-        shareMode,
-        elements: safeElements,
-        appState: safeAppState,
-        updatedAt: serverTimestamp(),
-      });
+      await updateDoc(ref, sharePayload);
     }
     return shareId;
   } catch (err) {
@@ -531,6 +564,7 @@ export async function fetchPublicShare(shareId: string): Promise<SceneDocument |
     return {
       id: data.sceneId || safeId,
       title: data.title || 'Shared Whiteboard',
+      appType: (data.appType as SubAppId) || 'sketch',
       folderId: 'shared',
       tags: ['Shared'],
       updatedAt: formatRelativeTime(data.updatedAt),
@@ -539,6 +573,8 @@ export async function fetchPublicShare(shareId: string): Promise<SceneDocument |
       collaboratorsCount: 2,
       shareMode: data.shareMode || 'view',
       shareId: safeId,
+      proposalMarkdown: typeof data.proposalMarkdown === 'string' ? data.proposalMarkdown : undefined,
+      architectureReview: data.architectureReview && typeof data.architectureReview === 'object' ? data.architectureReview : undefined,
       elements: (data.elements || []) as ExcalidrawElement[],
       comments: [],
       appState: data.appState || {
@@ -581,6 +617,7 @@ export async function loadWorkspaceSnapshot(workspaceId: string): Promise<{
     return {
       id: d.id,
       title: data.title || 'Untitled Scene',
+      appType: (data.appType as SubAppId) || 'sketch',
       folderId: data.folderId || 'folder_arch',
       tags: Array.isArray(data.tags) ? data.tags : [],
       updatedAt: formatRelativeTime(data.updatedAt),
@@ -590,6 +627,8 @@ export async function loadWorkspaceSnapshot(workspaceId: string): Promise<{
       collaboratorsCount: 1,
       shareMode: data.shareMode || 'private',
       shareId: data.shareId || '',
+      proposalMarkdown: typeof data.proposalMarkdown === 'string' ? data.proposalMarkdown : undefined,
+      architectureReview: data.architectureReview && typeof data.architectureReview === 'object' ? data.architectureReview : undefined,
       elements: (data.elements || []) as ExcalidrawElement[],
       comments: [],
       appState: data.appState || {
@@ -724,3 +763,19 @@ export function subscribeToSceneDetails(
     unsubComments();
   };
 }
+
+export async function deleteCloudComment(
+  workspaceId: string,
+  sceneId: string,
+  commentId: string
+): Promise<void> {
+  const safeSceneId = sanitizeId(sceneId);
+  const safeCommentId = sanitizeId(commentId);
+  const path = `workspaces/${workspaceId}/scenes/${safeSceneId}/comments/${safeCommentId}`;
+  try {
+    await deleteDoc(doc(db, 'workspaces', workspaceId, 'scenes', safeSceneId, 'comments', safeCommentId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+

@@ -1,0 +1,290 @@
+import {
+  ArchitectFlowDefinition,
+  ArchitectFlowStep,
+  ExcalidrawElement,
+} from '../types/excalidraw';
+import {
+  ArchitectureModelKind,
+  ArchitectureModelRecord,
+  evaluateArchitectureRules,
+  extractArchitectureModels,
+} from './architectGovernanceEngine';
+
+export interface ArchitectMapFilterState {
+  kinds: ArchitectureModelKind[];
+  tiers: Array<ArchitectureModelRecord['criticality']>;
+  statuses: Array<ArchitectureModelRecord['status']>;
+  owners: string[];
+  query: string;
+}
+
+export const EMPTY_MAP_FILTERS: ArchitectMapFilterState = {
+  kinds: [],
+  tiers: [],
+  statuses: [],
+  owners: [],
+  query: '',
+};
+
+export function hasActiveMapFilters(filters: ArchitectMapFilterState): boolean {
+  return (
+    filters.kinds.length > 0 ||
+    filters.tiers.length > 0 ||
+    filters.statuses.length > 0 ||
+    filters.owners.length > 0 ||
+    filters.query.trim().length > 0
+  );
+}
+
+export function computeMapFilterVisibility(
+  elements: ExcalidrawElement[],
+  filters: ArchitectMapFilterState
+): {
+  active: boolean;
+  matchingElementIds: Set<string>;
+  dimmedElementIds: Set<string>;
+  matchedCount: number;
+  totalModelCount: number;
+} {
+  const models = extractArchitectureModels(elements);
+  const active = hasActiveMapFilters(filters);
+  const matchingElementIds = new Set<string>();
+  const dimmedElementIds = new Set<string>();
+
+  if (!active) {
+    for (const el of elements) {
+      if (!el.isDeleted && !el.isHidden) matchingElementIds.add(el.id);
+    }
+    return {
+      active: false,
+      matchingElementIds,
+      dimmedElementIds,
+      matchedCount: models.length,
+      totalModelCount: models.length,
+    };
+  }
+
+  const q = filters.query.trim().toLowerCase();
+  let matchedCount = 0;
+
+  for (const m of models) {
+    const kindOk = filters.kinds.length === 0 || filters.kinds.includes(m.kind);
+    const tierOk = filters.tiers.length === 0 || filters.tiers.includes(m.criticality);
+    const statusOk = filters.statuses.length === 0 || filters.statuses.includes(m.status);
+    const ownerOk = filters.owners.length === 0 || filters.owners.includes(m.owner);
+    const queryOk =
+      !q ||
+      m.name.toLowerCase().includes(q) ||
+      m.technology.toLowerCase().includes(q) ||
+      m.owner.toLowerCase().includes(q) ||
+      m.kind.toLowerCase().includes(q);
+
+    if (kindOk && tierOk && statusOk && ownerOk && queryOk) {
+      matchingElementIds.add(m.elementId);
+      matchedCount++;
+    } else {
+      dimmedElementIds.add(m.elementId);
+    }
+  }
+
+  // Keep connectors visible if both endpoints match; dim otherwise
+  for (const el of elements) {
+    if (el.isDeleted || el.isHidden) continue;
+    if (el.type === 'arrow' || el.type === 'line') {
+      const s = el.startBinding?.elementId;
+      const e = el.endBinding?.elementId;
+      if (s && e && matchingElementIds.has(s) && matchingElementIds.has(e)) {
+        matchingElementIds.add(el.id);
+      } else {
+        dimmedElementIds.add(el.id);
+      }
+    }
+  }
+
+  return {
+    active: true,
+    matchingElementIds,
+    dimmedElementIds,
+    matchedCount,
+    totalModelCount: models.length,
+  };
+}
+
+/**
+ * Traverses directed edges in the active canvas to auto-generate playable
+ * step-by-step architecture walkthrough flows (e.g., request path from Edge -> DB).
+ */
+export function autoGenerateFlowsFromElements(
+  elements: ExcalidrawElement[],
+  pageId?: string
+): ArchitectFlowDefinition[] {
+  const active = elements.filter((e) => !e.isDeleted && !e.isHidden);
+  const models = extractArchitectureModels(active).filter((m) => m.kind !== 'Boundary');
+  const modelByElId = new Map(models.map((m) => [m.elementId, m]));
+  const arrows = active.filter(
+    (e) => (e.type === 'arrow' || e.type === 'line') && e.startBinding?.elementId && e.endBinding?.elementId
+  );
+
+  if (models.length === 0 || arrows.length === 0) return [];
+
+  const outgoing = new Map<string, ExcalidrawElement[]>();
+  const incomingCount = new Map<string, number>();
+  for (const m of models) {
+    outgoing.set(m.elementId, []);
+    incomingCount.set(m.elementId, 0);
+  }
+  for (const a of arrows) {
+    const src = a.startBinding!.elementId;
+    const dst = a.endBinding!.elementId;
+    if (outgoing.has(src) && modelByElId.has(dst)) {
+      outgoing.get(src)!.push(a);
+      incomingCount.set(dst, (incomingCount.get(dst) || 0) + 1);
+    }
+  }
+
+  // Pick best ingress root (Client/Gateway with 0 incoming or highest fanout)
+  const roots = [...models]
+    .filter((m) => (outgoing.get(m.elementId)?.length || 0) > 0)
+    .sort((a, b) => {
+      const aRootScore =
+        (incomingCount.get(a.elementId) === 0 ? 10 : 0) +
+        (a.kind === 'Client' ? 6 : a.kind === 'Gateway' ? 5 : 0);
+      const bRootScore =
+        (incomingCount.get(b.elementId) === 0 ? 10 : 0) +
+        (b.kind === 'Client' ? 6 : b.kind === 'Gateway' ? 5 : 0);
+      return bRootScore - aRootScore;
+    });
+
+  if (roots.length === 0) return [];
+
+  const root = roots[0];
+  const steps: ArchitectFlowStep[] = [];
+  const visitedNodes = new Set<string>([root.elementId]);
+
+  steps.push({
+    id: `step_0_${root.elementId}`,
+    title: `1. Entry at ${root.name}`,
+    detail: `Request originates at ${root.name} (${root.technology}) owned by ${root.owner}.`,
+    nodeIds: [root.elementId],
+    edgeIds: [],
+  });
+
+  // BFS level-by-level traversal creates crisp walkthrough hops
+  let frontier = [root.elementId];
+  let hop = 2;
+  while (frontier.length > 0 && steps.length < 7) {
+    const nextFrontier: string[] = [];
+    const stepNodes: string[] = [];
+    const stepEdges: string[] = [];
+    const hopDescriptions: string[] = [];
+
+    for (const srcId of frontier) {
+      const srcModel = modelByElId.get(srcId);
+      const edges = outgoing.get(srcId) || [];
+      for (const edge of edges) {
+        const dstId = edge.endBinding!.elementId;
+        const dstModel = modelByElId.get(dstId);
+        if (!dstModel) continue;
+        stepEdges.push(edge.id);
+        if (!visitedNodes.has(dstId)) {
+          visitedNodes.add(dstId);
+          nextFrontier.push(dstId);
+          stepNodes.push(dstId);
+          const proto = edge.text?.trim() ? ` via ${edge.text.trim()}` : '';
+          hopDescriptions.push(`${srcModel?.name || 'Node'} → ${dstModel.name}${proto}`);
+        }
+      }
+    }
+
+    if (stepNodes.length > 0) {
+      const targetNames = stepNodes
+        .map((id) => modelByElId.get(id)?.name || 'Service')
+        .slice(0, 3)
+        .join(', ');
+      steps.push({
+        id: `step_${hop}_${stepNodes[0]}`,
+        title: `${hop}. Route to ${targetNames}`,
+        detail: hopDescriptions.join(' · '),
+        nodeIds: [...frontier, ...stepNodes],
+        edgeIds: stepEdges,
+      });
+      hop++;
+    }
+    frontier = nextFrontier;
+  }
+
+  return [
+    {
+      id: `flow_auto_${root.elementId}`,
+      name: `${root.name} Request Walkthrough`,
+      pageId,
+      description: `End-to-end request path starting at ${root.name} across ${visitedNodes.size} components.`,
+      steps,
+    },
+  ];
+}
+
+/**
+ * Generates a structured Markdown Architecture Design Document (RFC)
+ * directly from the live canvas elements, including a synced live diagram embed token.
+ */
+export function generateArchitectDesignDoc(
+  boardTitle: string,
+  elements: ExcalidrawElement[],
+  activePageId?: string,
+  activePageName?: string
+): string {
+  const models = extractArchitectureModels(elements);
+  const rules = evaluateArchitectureRules(elements);
+  const connectors = elements.filter(
+    (e) => !e.isDeleted && !e.isHidden && (e.type === 'arrow' || e.type === 'line')
+  );
+  const byId = new Map(models.map((m) => [m.elementId, m]));
+
+  const services = models.filter((m) => m.kind === 'Service' || m.kind === 'Gateway' || m.kind === 'Client');
+  const stores = models.filter((m) => m.kind === 'Datastore' || m.kind === 'Cache' || m.kind === 'Event Bus' || m.kind === 'Storage');
+  const boundaries = models.filter((m) => m.kind === 'Boundary');
+
+  const flowLines = connectors
+    .map((c) => {
+      const src = c.startBinding?.elementId ? byId.get(c.startBinding.elementId) : null;
+      const dst = c.endBinding?.elementId ? byId.get(c.endBinding.elementId) : null;
+      if (!src || !dst) return null;
+      const proto = c.text?.trim() || (c.strokeStyle === 'dashed' ? 'Async Event' : 'Sync RPC');
+      return `- **${src.name}** → **${dst.name}** (\`${proto}\`)`;
+    })
+    .filter(Boolean) as string[];
+
+  const passCount = rules.filter((r) => r.status === 'pass').length;
+  const warnOrFail = rules.filter((r) => r.status !== 'pass');
+
+  const embedLine = activePageId
+    ? `[[diagram:${activePageId}|${activePageName || boardTitle || 'Primary Architecture View'}]]`
+    : '';
+
+  return [
+    `# ${boardTitle || 'System Architecture Specification'}`,
+    '',
+    '## 1. Executive Summary',
+    `This engineering specification documents **${models.length} architecture components** (${services.length} edge/compute, ${stores.length} data & messaging stores, ${boundaries.length} security boundaries) connected across **${connectors.length} explicit data flows**.`,
+    '',
+    ...(embedLine ? ['## 2. Live Architecture Diagram', embedLine, ''] : []),
+    '## 3. Component Inventory',
+    '| Component | Kind | Technology | Owner | SLA |',
+    '| --- | --- | --- | --- | --- |',
+    ...(models.length > 0
+      ? models.map(
+          (m) => `| **${m.name}** | ${m.kind} | \`${m.technology}\` | ${m.owner} | ${m.slaMetric} |`
+        )
+      : ['| _No components yet_ | — | — | — | — |']),
+    '',
+    '## 4. Data Flows & Protocols',
+    ...(flowLines.length > 0 ? flowLines : ['- Connect services on canvas to populate the data flow matrix.']),
+    '',
+    '## 5. Verification & Readiness',
+    `Automated checks: **${passCount}/${rules.length} passed**.`,
+    ...(warnOrFail.length > 0
+      ? warnOrFail.map((r) => `- **[${r.status.toUpperCase()}] ${r.title}**: ${r.detail}`)
+      : ['- All architecture verification rules passed cleanly.']),
+  ].join('\n');
+}

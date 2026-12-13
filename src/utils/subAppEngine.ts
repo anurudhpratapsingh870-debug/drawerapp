@@ -19,32 +19,32 @@ export const SUB_APP_DEFINITIONS: Record<SubAppId, SubAppDefinition> = {
   sketch: {
     id: 'sketch',
     name: 'Sketch',
-    shortTagline: 'Hand-drawn whiteboard & wireframes',
+    shortTagline: 'Freehand flows & wireframes',
     description:
       'Pure Excalidraw-style visual thinking studio with freehand ink, hachure textures, custom palettes, component libraries, and canvas comments.',
     defaultTitle: 'Untitled Sketch',
     primaryWorkflow: 'Visual notes, UI wireframes & storyboards',
-    accentHex: '#2563EB',
+    accentHex: '#4F46E5',
   },
   workshop: {
     id: 'workshop',
     name: 'Workshop',
-    shortTagline: 'Team ideation, timer & dot-voting',
+    shortTagline: 'Sticky notes, voting & retros',
     description:
       'Facilitator-ready collaborative board with pastel stickies, sprint retros, 2×2 priority matrices, countdown timer, blind brainstorm, and dot-voting.',
     defaultTitle: 'Team Workshop Board',
     primaryWorkflow: 'Brainstorms, retros & prioritization',
-    accentHex: '#4F46E5',
+    accentHex: '#FF5A1F',
   },
   architect: {
     id: 'architect',
     name: 'Architect',
-    shortTagline: 'System maps, models, proposals & reviews',
+    shortTagline: 'Cloud maps, ERD & spec docs',
     description:
       'IT architecture and engineering workbench combining C4/Cloud/ERD maps, live asset inventory models, architecture RFC proposals, and governance rules.',
     defaultTitle: 'Architecture Specification',
     primaryWorkflow: 'Cloud diagrams, data models & design reviews',
-    accentHex: '#0F172A',
+    accentHex: '#2563EB',
   },
 };
 

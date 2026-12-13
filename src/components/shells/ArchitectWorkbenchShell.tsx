@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArchitectCustomRule,
+  ArchitectFlowDefinition,
+  ArchitectLayoutMode,
+  ArchitectLayoutOverride,
   ArchitectureIconKey,
   ArrowRouting,
   CanvasGridStyle,
@@ -22,7 +26,19 @@ import {
   createVpcBoundaryElement,
 } from '../../utils/workspaceModeEngine';
 import { AuditFinding } from '../../utils/aiCanvasBuilders';
+import {
+  ArchitectMapFilterState,
+  hasActiveMapFilters,
+} from '../../utils/architectMapEngine';
 import { AIStudioDrawer, AIStudioTabId, ScopedAISubMode } from '../AIStudioDrawer';
+import { ArchitectDslPanel } from '../architect/ArchitectDslPanel';
+import { ArchitectDocSplitPane } from '../architect/ArchitectDocSplitPane';
+import {
+  ArchitectFilterBar,
+  ArchitectFlowPlayerBar,
+  ArchitectRecordDrawer,
+  ArchitectVerifyDrawer,
+} from '../architect/ArchitectMapOverlays';
 import {
   IconArrow,
   IconChevronLeft,
@@ -30,30 +46,82 @@ import {
   IconCode,
   IconDatabase,
   IconDownload,
+  IconFilter,
   IconFlowGraph,
   IconFrame,
   IconHistory,
   IconLayers,
   IconMinus,
+  IconPlay,
   IconPlus,
   IconSearch,
   IconSelect,
+  IconShield,
   IconSidebarRight,
-  IconSpark,
   IconUntangle,
 } from '../icons/VelumIcons';
 import { ArchitectStencilBadge } from './ShellAssetGlyphs';
+
+export type ArchitectRightTab = 'dsl' | 'studio' | 'inspector';
 
 export interface ArchitectWorkbenchShellProps {
   theme: 'light' | 'dark';
   leftOpen: boolean;
   rightOpen: boolean;
-  rightTab: 'studio' | 'inspector';
+  rightTab: ArchitectRightTab;
   rightWidth: number;
   onToggleLeft: () => void;
   onToggleRight: () => void;
-  onChangeRightTab: (tab: 'studio' | 'inspector') => void;
+  onChangeRightTab: (tab: ArchitectRightTab) => void;
   onChangeRightWidth: (width: number) => void;
+  // Stage 1: Split Doc | Canvas & Edit | Present Map Mode
+  layoutMode: ArchitectLayoutMode;
+  onChangeLayoutMode: (mode: ArchitectLayoutMode) => void;
+  presentMode: boolean;
+  onChangePresentMode: (present: boolean) => void;
+  onChangeProposalMarkdown: (nextMarkdown: string) => void;
+  // Stage 1: Hybrid Diagram-as-Code DSL & Manual Drag-Drop Overrides
+  dslCode: string;
+  dslOverrides: Record<string, ArchitectLayoutOverride>;
+  onChangeDslCode: (nextCode: string) => void;
+  onCompileDslToCanvas: (
+    elements: ExcalidrawElement[],
+    options: { replaceScene: boolean; summary: string; resetOverrides?: boolean }
+  ) => void;
+  onResetDslOverrides: () => void;
+  // Stage 1: Live Map Filters
+  mapFilters: ArchitectMapFilterState;
+  mapFilterMatchCount: number;
+  mapFilterTotalCount: number;
+  showFiltersBar: boolean;
+  onToggleFiltersBar: () => void;
+  onChangeMapFilters: (next: ArchitectMapFilterState) => void;
+  // Stage 1: Step-by-Step Playable Flows
+  flows: ArchitectFlowDefinition[];
+  activeFlowId: string | null;
+  activeFlowStepIndex: number;
+  isFlowAutoPlaying: boolean;
+  showFlowBar: boolean;
+  onToggleFlowBar: () => void;
+  onSelectFlow: (flowId: string | null) => void;
+  onFlowStepChange: (stepIndex: number) => void;
+  onToggleFlowAutoPlay: () => void;
+  onAutoGenerateFlow: () => void;
+  // Stage 1: Diagram Verification & Custom Team Rules
+  showVerifyDrawer: boolean;
+  verifyOpenIssueCount: number;
+  onToggleVerifyDrawer: () => void;
+  customRules?: ArchitectCustomRule[];
+  dismissedRuleIds?: string[];
+  onUpdateCustomRules: (next: ArchitectCustomRule[]) => void;
+  onToggleDismissRule: (ruleId: string) => void;
+  onFocusElements: (elementIds: string[]) => void;
+  // Stage 1: Present Mode Record Slide-Over & Drill-Down Views
+  inspectedRecordElement: ExcalidrawElement | null;
+  onCloseRecordDrawer: () => void;
+  onDrillDownPage: (pageId: string) => void;
+  drillBreadcrumbs: Array<{ id: string; name: string }>;
+  onNavigateBreadcrumb: (pageId: string) => void;
   // Stencils, Pages & Outline
   pages: ScenePage[];
   activePageId: string;
@@ -156,6 +224,45 @@ export function ArchitectWorkbenchShell({
   onToggleRight,
   onChangeRightTab,
   onChangeRightWidth,
+  layoutMode,
+  onChangeLayoutMode,
+  presentMode,
+  onChangePresentMode,
+  onChangeProposalMarkdown,
+  dslCode,
+  dslOverrides,
+  onChangeDslCode,
+  onCompileDslToCanvas,
+  onResetDslOverrides,
+  mapFilters,
+  mapFilterMatchCount,
+  mapFilterTotalCount,
+  showFiltersBar,
+  onToggleFiltersBar,
+  onChangeMapFilters,
+  flows,
+  activeFlowId,
+  activeFlowStepIndex,
+  isFlowAutoPlaying,
+  showFlowBar,
+  onToggleFlowBar,
+  onSelectFlow,
+  onFlowStepChange,
+  onToggleFlowAutoPlay,
+  onAutoGenerateFlow,
+  showVerifyDrawer,
+  verifyOpenIssueCount,
+  onToggleVerifyDrawer,
+  customRules,
+  dismissedRuleIds,
+  onUpdateCustomRules,
+  onToggleDismissRule,
+  onFocusElements,
+  inspectedRecordElement,
+  onCloseRecordDrawer,
+  onDrillDownPage,
+  drillBreadcrumbs,
+  onNavigateBreadcrumb,
   pages,
   activePageId,
   onSelectPage,
@@ -202,7 +309,10 @@ export function ArchitectWorkbenchShell({
 }: ArchitectWorkbenchShellProps) {
   const [leftTab, setLeftTab] = useState<'stencils' | 'outline'>('stencils');
   const [searchQuery, setSearchQuery] = useState('');
+  const [showAllStencils, setShowAllStencils] = useState(false);
   const dragStateRef = useRef<{ startX: number; startW: number } | null>(null);
+  const overrideCount = Object.keys(dslOverrides || {}).length;
+  const filtersActive = hasActiveMapFilters(mapFilters);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -335,10 +445,166 @@ export function ArchitectWorkbenchShell({
   return (
     <div
       data-testid="architect-workbench-shell"
-      className="flex-1 min-h-0 w-full flex overflow-hidden bg-[var(--velum-canvas)]"
+      className="flex-1 min-h-0 w-full flex flex-col overflow-hidden bg-[var(--velum-canvas)]"
     >
-      {/* LEFT COLLAPSIBLE STENCIL & OUTLINE SIDEBAR (228px, flush 1px border, OPEN BY DEFAULT) */}
-      {!zenMode && leftOpen && (
+      {/* STAGE 1 ARCHITECT SUB-HEADER: Doc | Split | Canvas, Edit | Present, Filters, Flows, Verify */}
+      {!zenMode && (
+        <div
+          data-testid="architect-stage1-subheader"
+          onPointerDown={(e) => e.stopPropagation()}
+          className="h-9 px-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/55 flex items-center justify-between gap-2 shrink-0 select-none z-25"
+        >
+          {/* Left: Layout Mode Switch + Drill-Down Breadcrumbs */}
+          <div className="flex items-center gap-2 min-w-0">
+            <div
+              role="group"
+              aria-label="Document and Canvas Layout"
+              className="inline-flex items-center p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0"
+            >
+              {(
+                [
+                  { id: 'doc' as ArchitectLayoutMode, label: 'Doc' },
+                  { id: 'split' as ArchitectLayoutMode, label: 'Split' },
+                  { id: 'canvas' as ArchitectLayoutMode, label: 'Canvas' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  data-testid={`architect-layout-${m.id}`}
+                  onClick={() => onChangeLayoutMode(m.id)}
+                  className={`h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors ${
+                    layoutMode === m.id
+                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
+                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {drillBreadcrumbs.length > 1 && (
+              <nav
+                aria-label="Architecture View Breadcrumbs"
+                data-testid="architect-drill-breadcrumbs"
+                className="hidden lg:flex items-center gap-1 text-[11.5px] text-[var(--velum-ink-muted)] truncate"
+              >
+                {drillBreadcrumbs.map((crumb, idx) => (
+                  <React.Fragment key={`${crumb.id}_${idx}`}>
+                    {idx > 0 && <span>/</span>}
+                    <button
+                      type="button"
+                      onClick={() => onNavigateBreadcrumb(crumb.id)}
+                      className={`hover:text-[var(--velum-ink)] truncate cursor-pointer ${
+                        idx === drillBreadcrumbs.length - 1
+                          ? 'font-semibold text-[var(--velum-ink)]'
+                          : ''
+                      }`}
+                    >
+                      {crumb.name}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </nav>
+            )}
+          </div>
+
+          {/* Center: Interactive Map Mode (Edit vs Present) */}
+          <div
+            role="group"
+            aria-label="Architecture Map Interaction Mode"
+            className="inline-flex items-center p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0"
+          >
+            <button
+              type="button"
+              data-testid="architect-mode-edit"
+              onClick={() => onChangePresentMode(false)}
+              className={`h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors ${
+                !presentMode
+                  ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
+                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              data-testid="architect-mode-present"
+              onClick={() => onChangePresentMode(true)}
+              className={`h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors ${
+                presentMode
+                  ? 'bg-[var(--velum-accent)] text-white font-semibold shadow-xs'
+                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              Present
+            </button>
+          </div>
+
+          {/* Right: Filters, Flows, Diagram Verification */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-testid="architect-toggle-filters-btn"
+              onClick={onToggleFiltersBar}
+              className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                showFiltersBar || filtersActive
+                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                  : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              <IconFilter className="w-3 h-3" />
+              <span>Filters</span>
+              {filtersActive && (
+                <span className="font-mono-tabular text-[10px]">
+                  {mapFilterMatchCount}/{mapFilterTotalCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              data-testid="architect-toggle-flows-btn"
+              onClick={onToggleFlowBar}
+              className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                showFlowBar
+                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                  : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              <IconPlay className="w-3 h-3" />
+              <span>Flows</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="architect-toggle-verify-btn"
+              onClick={onToggleVerifyDrawer}
+              className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                showVerifyDrawer
+                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                  : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              <IconShield className="w-3 h-3" />
+              <span>Verify</span>
+              {verifyOpenIssueCount > 0 && (
+                <span
+                  data-testid="architect-verify-issue-badge"
+                  className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono-tabular text-[10px] font-bold"
+                >
+                  {verifyOpenIssueCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex-1 min-h-0 w-full flex overflow-hidden">
+      {/* LEFT COLLAPSIBLE STENCIL & OUTLINE SIDEBAR (228px, flush 1px border, OPEN BY DEFAULT in Canvas mode) */}
+      {!zenMode && !presentMode && layoutMode === 'canvas' && leftOpen && (
         <aside
           data-testid="architect-left-sidebar"
           onPointerDown={(e) => e.stopPropagation()}
@@ -395,15 +661,20 @@ export function ArchitectWorkbenchShell({
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto velum-thin-scroll p-2.5 space-y-4">
-                {/* Cloud & Infra */}
+              <div className="flex-1 overflow-y-auto velum-thin-scroll p-3 space-y-4">
+                {/* Core Architecture Shapes — Clean 2-column spacious grid */}
                 {filteredCloud.length > 0 && (
-                  <section className="space-y-1.5">
-                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-0.5">
-                      Cloud &amp; Infra
+                  <section className="space-y-2">
+                    <div className="flex items-center justify-between px-0.5">
+                      <span className="text-[11px] font-semibold text-[var(--velum-ink-secondary)]">
+                        Core Infrastructure
+                      </span>
+                      <span className="text-[10.5px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                        {q || showAllStencils ? filteredCloud.length : Math.min(6, filteredCloud.length)}
+                      </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {filteredCloud.map((item) => (
+                    <div className="grid grid-cols-2 gap-2">
+                      {(q || showAllStencils ? filteredCloud : filteredCloud.slice(0, 6)).map((item) => (
                         <button
                           key={item.id}
                           type="button"
@@ -415,39 +686,77 @@ export function ArchitectWorkbenchShell({
                               `Insert ${item.label}`
                             )
                           }
-                          className="h-[68px] px-1 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/60 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                          className="h-[66px] px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
                         >
                           <ArchitectStencilBadge iconKey={item.iconKey} id={item.id} theme={theme} />
-                          <span className="text-[10px] font-medium text-[var(--velum-ink)] truncate max-w-full leading-none">
+                          <span className="text-[11px] font-medium text-[var(--velum-ink)] truncate max-w-full leading-none">
                             {SHORT_STENCIL_LABELS[item.id] || item.label.split(' ')[0]}
                           </span>
                         </button>
                       ))}
-                      {(!q || 'subnet'.includes(q)) && (
-                        <button
-                          type="button"
-                          data-testid="arch-stencil-subnet"
-                          title="Private Subnet Zone"
-                          onClick={insertSubnet}
-                          className="h-[68px] px-1 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/60 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                        >
-                          <ArchitectStencilBadge iconKey="vpc" id="subnet" theme={theme} />
-                          <span className="text-[10px] font-medium text-[var(--velum-ink)] truncate max-w-full leading-none">
-                            Subnet
-                          </span>
-                        </button>
-                      )}
                     </div>
                   </section>
                 )}
 
-                {/* C4 Model */}
-                {filteredC4.length > 0 && (
-                  <section className="space-y-1.5">
-                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-0.5">
-                      C4 Model
+                {/* Essential Schema & Boundaries */}
+                {(!q || 'erd table database sql subnet zone'.includes(q)) && (
+                  <section className="space-y-2">
+                    <div className="text-[11px] font-semibold text-[var(--velum-ink-secondary)] px-0.5">
+                      Data &amp; Zones
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        data-testid="arch-stencil-erd-table"
+                        title="Editable ERD Table (PK / FK rows)"
+                        onClick={() =>
+                          onInsertElement(
+                            createErdTableElement(viewportCenter, theme, 'users'),
+                            'Insert ERD Table'
+                          )
+                        }
+                        className="h-[66px] px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                      >
+                        <ArchitectStencilBadge id="erd-table" theme={theme} />
+                        <span className="text-[11px] font-medium text-[var(--velum-ink)] leading-none">
+                          ERD Table
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="arch-stencil-subnet"
+                        title="Private Subnet Zone"
+                        onClick={insertSubnet}
+                        className="h-[66px] px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                      >
+                        <ArchitectStencilBadge iconKey="vpc" id="subnet" theme={theme} />
+                        <span className="text-[11px] font-medium text-[var(--velum-ink)] leading-none">
+                          VPC / Subnet
+                        </span>
+                      </button>
+                    </div>
+                  </section>
+                )}
+
+                {/* Expandable Extended C4 & Annotation Stencils */}
+                {!q && (
+                  <button
+                    type="button"
+                    data-testid="architect-more-stencils-btn"
+                    onClick={() => setShowAllStencils((v) => !v)}
+                    className="w-full h-8 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
+                  >
+                    {showAllStencils ? 'Show fewer stencils' : 'More C4 & Cloud stencils'}
+                  </button>
+                )}
+
+                {(q || showAllStencils) && filteredC4.length > 0 && (
+                  <section className="space-y-2">
+                    <div className="text-[11px] font-semibold text-[var(--velum-ink-secondary)] px-0.5">
+                      C4 Model &amp; Badges
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
                       {filteredC4.map((item) => (
                         <button
                           key={item.id}
@@ -460,43 +769,14 @@ export function ArchitectWorkbenchShell({
                               `Insert ${item.label}`
                             )
                           }
-                          className="h-[68px] px-1 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/60 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                          className="h-[64px] px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all"
                         >
                           <ArchitectStencilBadge iconKey={item.iconKey} id={item.id} theme={theme} />
-                          <span className="text-[10px] font-medium text-[var(--velum-ink)] truncate max-w-full leading-none">
+                          <span className="text-[10.5px] font-medium text-[var(--velum-ink)] truncate max-w-full leading-none">
                             {SHORT_STENCIL_LABELS[item.id] || item.label.split(' ')[0]}
                           </span>
                         </button>
                       ))}
-                    </div>
-                  </section>
-                )}
-
-                {/* Database ERD & Annotations */}
-                {(!q || 'erd table database sql badge pill status'.includes(q)) && (
-                  <section className="space-y-1.5">
-                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-0.5">
-                      Database &amp; Badges
-                    </div>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      <button
-                        type="button"
-                        data-testid="arch-stencil-erd-table"
-                        title="Editable ERD Table (PK / FK rows)"
-                        onClick={() =>
-                          onInsertElement(
-                            createErdTableElement(viewportCenter, theme, 'users'),
-                            'Insert ERD Table'
-                          )
-                        }
-                        className="h-[68px] px-1 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/60 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                      >
-                        <ArchitectStencilBadge id="erd-table" theme={theme} />
-                        <span className="text-[10px] font-medium text-[var(--velum-ink)] leading-none">
-                          ERD Table
-                        </span>
-                      </button>
-
                       <button
                         type="button"
                         data-testid="arch-stencil-protocol-pill"
@@ -511,14 +791,13 @@ export function ArchitectWorkbenchShell({
                             'Insert Protocol Pill'
                           )
                         }
-                        className="h-[68px] px-1 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/60 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        className="h-[64px] px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all"
                       >
                         <ArchitectStencilBadge id="protocol-pill" theme={theme} />
-                        <span className="text-[10px] font-medium text-[var(--velum-ink)] leading-none">
-                          SLA Pill
+                        <span className="text-[10.5px] font-medium text-[var(--velum-ink)] leading-none">
+                          SLA Tag
                         </span>
                       </button>
-
                       <button
                         type="button"
                         data-testid="arch-stencil-status-badge"
@@ -533,10 +812,10 @@ export function ArchitectWorkbenchShell({
                             'Insert Status Badge'
                           )
                         }
-                        className="h-[68px] px-1 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/60 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        className="h-[64px] px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all"
                       >
                         <ArchitectStencilBadge id="status-badge" theme={theme} />
-                        <span className="text-[10px] font-medium text-[var(--velum-ink)] leading-none">
+                        <span className="text-[10.5px] font-medium text-[var(--velum-ink)] leading-none">
                           Status
                         </span>
                       </button>
@@ -696,11 +975,50 @@ export function ArchitectWorkbenchShell({
         </aside>
       )}
 
+      {/* COLLAPSIBLE SPLIT DOC + CANVAS RFC PANE */}
+      {layoutMode !== 'canvas' && (
+        <div
+          className={
+            layoutMode === 'doc'
+              ? 'flex-1 min-w-0 h-full overflow-hidden'
+              : 'w-[42%] min-w-[380px] max-w-[540px] shrink-0 h-full overflow-hidden'
+          }
+        >
+          <ArchitectDocSplitPane
+            boardTitle={scene.title}
+            markdown={scene.proposalMarkdown || ''}
+            pages={pages}
+            activePageId={activePageId}
+            allPageElements={allPageElements}
+            theme={theme}
+            onChangeMarkdown={onChangeProposalMarkdown}
+            onSelectPage={(pageId) => {
+              onSelectPage(pageId);
+              if (layoutMode === 'doc') onChangeLayoutMode('split');
+            }}
+          />
+        </div>
+      )}
+
       {/* CENTER PRECISION ARCHITECTURE CANVAS */}
+      {layoutMode !== 'doc' && (
       <div className="relative flex-1 min-w-0 h-full overflow-hidden">
         {children}
 
-        {!zenMode && !leftOpen && (
+        {presentMode && (
+          <div
+            data-testid="architect-present-mode-banner"
+            onPointerDown={(e) => e.stopPropagation()}
+            className="pointer-events-auto absolute top-3 left-1/2 -translate-x-1/2 z-30 h-8 px-3.5 rounded-full bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-accent)]/40 shadow-md flex items-center gap-2 text-[11.5px] text-[var(--velum-ink)]"
+          >
+            <span className="w-2 h-2 rounded-full bg-[var(--velum-accent)]" />
+            <span>
+              <strong>Present Map</strong> — Click any component to inspect its record or drill down
+            </span>
+          </div>
+        )}
+
+        {!zenMode && !presentMode && !leftOpen && (
           <button
             type="button"
             data-testid="architect-expand-left-btn"
@@ -713,8 +1031,58 @@ export function ArchitectWorkbenchShell({
           </button>
         )}
 
-        {/* BOTTOM HUD ROW: COMPACT ENGINEERING ACTION PILL + ZOOM STRIP (NEVER OVERLAP) */}
+        {/* FLOATING INTERACTIVE MAP OVERLAYS (Manual Override Banner, Live Filter Bar, Playable Flow Bar) */}
         {!zenMode && (
+          <div className="pointer-events-none absolute bottom-14 left-3 right-3 z-30 flex flex-col items-center gap-2">
+            {overrideCount > 0 && !presentMode && !showFiltersBar && !showFlowBar && (
+              <div
+                data-testid="architect-manual-layout-banner"
+                onPointerDown={(e) => e.stopPropagation()}
+                className="pointer-events-auto h-8 px-3 rounded-full bg-[var(--velum-surface)]/95 backdrop-blur-md border border-amber-500/45 shadow-md flex items-center gap-2.5 text-[11.5px] text-[var(--velum-ink)]"
+              >
+                <span>
+                  Manual layout active (<strong>{overrideCount}</strong> moved)
+                </span>
+                <button
+                  type="button"
+                  data-testid="architect-canvas-reset-layout-btn"
+                  onClick={onResetDslOverrides}
+                  className="h-5.5 px-2 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold cursor-pointer"
+                >
+                  Reset Layout
+                </button>
+              </div>
+            )}
+
+            {showFiltersBar && (
+              <ArchitectFilterBar
+                elements={allPageElements}
+                filters={mapFilters}
+                matchedCount={mapFilterMatchCount}
+                totalModelCount={mapFilterTotalCount}
+                onChangeFilters={onChangeMapFilters}
+                onClose={onToggleFiltersBar}
+              />
+            )}
+
+            {showFlowBar && (
+              <ArchitectFlowPlayerBar
+                flows={flows}
+                activeFlowId={activeFlowId}
+                activeStepIndex={activeFlowStepIndex}
+                isAutoPlaying={isFlowAutoPlaying}
+                onSelectFlow={onSelectFlow}
+                onStepChange={onFlowStepChange}
+                onToggleAutoPlay={onToggleFlowAutoPlay}
+                onAutoGenerateFlow={onAutoGenerateFlow}
+                onClose={onToggleFlowBar}
+              />
+            )}
+          </div>
+        )}
+
+        {/* BOTTOM HUD ROW: COMPACT ENGINEERING ACTION PILL + ZOOM STRIP (NEVER OVERLAP) */}
+        {!zenMode && !presentMode && (
           <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-30 flex items-center justify-between gap-2">
             <div
               role="toolbar"
@@ -817,23 +1185,23 @@ export function ArchitectWorkbenchShell({
               <button
                 type="button"
                 data-testid="architect-docs-split-toggle"
-                data-active={rightOpen && rightTab === 'studio' ? 'true' : 'false'}
+                data-active={rightOpen && rightTab === 'dsl' ? 'true' : 'false'}
                 onClick={() => {
-                  if (rightOpen && rightTab === 'studio') {
+                  if (rightOpen && rightTab === 'dsl') {
                     onToggleRight();
                   } else {
-                    onChangeRightTab('studio');
+                    onChangeRightTab('dsl');
                     if (!rightOpen) onToggleRight();
                   }
                 }}
                 className={`h-7 px-2.5 rounded-[6px] inline-flex items-center gap-1.5 text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  rightOpen && rightTab === 'studio'
+                  rightOpen && rightTab === 'dsl'
                     ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/35'
                     : 'bg-[var(--velum-accent)] text-white hover:bg-[var(--velum-accent-hover)]'
                 }`}
               >
                 <IconCode className="w-3.5 h-3.5" />
-                <span>Docs &amp; Code</span>
+                <span>DSL Code</span>
               </button>
             </div>
 
@@ -890,9 +1258,37 @@ export function ArchitectWorkbenchShell({
           </div>
         )}
       </div>
+      )}
+
+      {/* PRESENT MODE RECORD SLIDE-OVER & DIAGRAM VERIFICATION DRAWER */}
+      {presentMode && inspectedRecordElement && (
+        <ArchitectRecordDrawer
+          element={inspectedRecordElement}
+          allElements={allPageElements}
+          pages={pages}
+          onDrillDownPage={onDrillDownPage}
+          onFocusElement={(id) => {
+            onSelectIds([id]);
+            onFocusElement(id);
+          }}
+          onClose={onCloseRecordDrawer}
+        />
+      )}
+
+      {showVerifyDrawer && (
+        <ArchitectVerifyDrawer
+          elements={allPageElements}
+          customRules={customRules}
+          dismissedRuleIds={dismissedRuleIds}
+          onUpdateCustomRules={onUpdateCustomRules}
+          onToggleDismissRule={onToggleDismissRule}
+          onFocusElements={onFocusElements}
+          onClose={onToggleVerifyDrawer}
+        />
+      )}
 
       {/* RIGHT RESIZABLE SPLIT PANE (360px default, 260-560px draggable divider, OPEN BY DEFAULT) */}
-      {!zenMode && rightOpen && (
+      {!zenMode && !presentMode && layoutMode !== 'doc' && rightOpen && (
         <aside
           data-testid="architect-right-split-pane"
           style={{ width: `${Math.max(260, Math.min(560, rightWidth))}px` }}
@@ -913,37 +1309,33 @@ export function ArchitectWorkbenchShell({
             className="absolute left-0 top-0 bottom-0 w-1.5 -ml-0.5 cursor-col-resize hover:bg-[var(--velum-accent)]/45 transition-colors z-30"
           />
 
-          {/* Top Tabs: [ Docs & Code | Spec ] + Collapse */}
+          {/* Top Tabs: [ DSL Code | Spec ] + Collapse (clean Eraser-style engineering panel) */}
           <div className="h-9 px-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--velum-surface)]">
-            <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
-              <button
-                type="button"
-                data-testid="architect-right-tab-studio"
-                onClick={() => onChangeRightTab('studio')}
-                className={`h-6 rounded-[4px] text-[12px] font-medium cursor-pointer transition-all ${
-                  rightTab === 'studio'
-                    ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
-                    : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                Docs &amp; Code
-              </button>
-              <button
-                type="button"
-                data-testid="architect-right-tab-inspector"
-                onClick={() => onChangeRightTab('inspector')}
-                className={`h-6 rounded-[4px] text-[12px] font-medium cursor-pointer transition-all ${
-                  rightTab === 'inspector'
-                    ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
-                    : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                Spec
-              </button>
+            <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+              {(
+                [
+                  { id: 'dsl' as ArchitectRightTab, label: 'DSL Code' },
+                  { id: 'inspector' as ArchitectRightTab, label: 'Properties' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  data-testid={`architect-right-tab-${tab.id}`}
+                  onClick={() => onChangeRightTab(tab.id)}
+                  className={`h-6 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-all truncate ${
+                    rightTab === tab.id
+                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
+                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
             <button
               type="button"
-              title="Collapse Split Pane"
+              title="Collapse Panel"
               aria-label="Collapse Right Split Pane"
               onClick={onToggleRight}
               className="w-6 h-6 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
@@ -953,7 +1345,19 @@ export function ArchitectWorkbenchShell({
           </div>
 
           {/* Pane Content */}
-          {rightTab === 'studio' ? (
+          {rightTab === 'dsl' ? (
+            <div className="flex-1 min-h-0 overflow-hidden">
+              <ArchitectDslPanel
+                boardTitle={scene.title}
+                dslCode={dslCode}
+                manualOverrides={dslOverrides}
+                liveElements={allPageElements}
+                onChangeDslCode={onChangeDslCode}
+                onCompileToCanvas={onCompileDslToCanvas}
+                onResetLayoutOverrides={onResetDslOverrides}
+              />
+            </div>
+          ) : rightTab === 'studio' ? (
             <div className="flex-1 min-h-0 overflow-hidden">
               <AIStudioDrawer
                 isOpen={true}
@@ -1033,6 +1437,69 @@ export function ArchitectWorkbenchShell({
                               onChange={(e) => onPatchSelected({ roleLayer: e.target.value }, 'Update Role Layer')}
                               className="w-full h-7 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                             />
+                          </label>
+
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <label className="block space-y-1">
+                              <span className="text-[11px] text-[var(--velum-ink-secondary)]">Owner Team</span>
+                              <input
+                                type="text"
+                                data-testid="arch-spec-owner"
+                                value={primary.ownerName || ''}
+                                placeholder="Platform"
+                                onChange={(e) => onPatchSelected({ ownerName: e.target.value }, 'Update Owner Team')}
+                                className="w-full h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                              />
+                            </label>
+                            <label className="block space-y-1">
+                              <span className="text-[11px] text-[var(--velum-ink-secondary)]">SLA Target</span>
+                              <input
+                                type="text"
+                                data-testid="arch-spec-sla"
+                                value={primary.slaMetric || ''}
+                                placeholder="99.99%"
+                                onChange={(e) => onPatchSelected({ slaMetric: e.target.value }, 'Update SLA Target')}
+                                className="w-full h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                              />
+                            </label>
+                          </div>
+
+                          <label className="block space-y-1">
+                            <span className="text-[11px] text-[var(--velum-ink-secondary)]">
+                              Drill-Down Linked View
+                            </span>
+                            <select
+                              data-testid="arch-spec-drill-view"
+                              value={primary.linkTarget?.kind === 'page' ? primary.linkTarget.targetId : ''}
+                              onChange={(e) => {
+                                const targetId = e.target.value;
+                                if (!targetId) {
+                                  onPatchSelected({ linkTarget: undefined }, 'Clear Drill-Down View');
+                                  return;
+                                }
+                                const targetPage = pages.find((p) => p.id === targetId);
+                                onPatchSelected(
+                                  {
+                                    linkTarget: {
+                                      kind: 'page',
+                                      targetId,
+                                      label: targetPage?.name || 'Child View',
+                                    },
+                                  },
+                                  'Bind Drill-Down View'
+                                );
+                              }}
+                              className="w-full h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                            >
+                              <option value="">None (Inspect Record Only)</option>
+                              {pages
+                                .filter((p) => p.id !== activePageId)
+                                .map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.name}
+                                  </option>
+                                ))}
+                            </select>
                           </label>
                         </>
                       )}
@@ -1208,6 +1675,7 @@ export function ArchitectWorkbenchShell({
           )}
         </aside>
       )}
+      </div>
     </div>
   );
 }

@@ -16,12 +16,17 @@ import {
   saveCloudLibrary,
   createCloudVersionSnapshot,
   saveCloudComment,
+  deleteCloudComment,
   saveWorkspaceMember,
   updateWorkspacePolicies,
   publishPublicShare,
   fetchPublicShare,
   subscribeToSceneDetails,
 } from './services/cloudWorkspaceService';
+import {
+  fetchWorkspaceFromServer,
+  saveWorkspaceToServer,
+} from './services/workspaceApi';
 import {
   SceneDocument,
   WorkspaceFolder,
@@ -55,10 +60,19 @@ import {
   ActiveAppView,
 } from './components/MarketingChrome';
 import {
-  HomeMarketingView,
   PricingMarketingView,
   RoadmapMarketingView,
 } from './components/MarketingViews';
+import { VelumSuiteLanding } from './components/landing/VelumSuiteLanding';
+import { SketchProductLanding } from './components/landing/SketchProductLanding';
+import { WorkshopProductLanding } from './components/landing/WorkshopProductLanding';
+import { ArchitectProductLanding } from './components/landing/ArchitectProductLanding';
+import {
+  WorkspaceProductLens,
+  buildUrlForRoute,
+  resolveRouteFromLocation,
+  subAppToProductView,
+} from './utils/suiteRouting';
 import { WorkspaceDashboard } from './components/WorkspaceDashboard';
 import { WhiteboardEditor } from './components/WhiteboardEditor';
 import { StudioStyleDrawer } from './components/StudioStyleDrawer';
@@ -111,27 +125,73 @@ const STORAGE_KEY_LAST_VIEW = 'velum_last_view_v1';
 const STORAGE_KEY_RETURNING = 'velum_returning_user_v1';
 
 function AppShell() {
-  const [activeView, setActiveView] = useState<ActiveAppView>(() => {
-    const params = new URLSearchParams(window.location.search);
-    const appParam = params.get('app');
-    if (
-      window.location.hash.startsWith(OFFLINE_URL_HASH_PREFIX) ||
-      params.get('share') ||
-      params.get('autostart') === '1' ||
-      params.get('view') === 'editor' ||
-      appParam === 'sketch' ||
-      appParam === 'workshop' ||
-      appParam === 'architect'
-    ) {
-      return 'editor';
-    }
-    if (params.get('view') === 'workspace') return 'workspace';
-    if (params.get('view') === 'home') return 'home';
-    if (params.get('view') === 'pricing') return 'pricing';
-    if (params.get('view') === 'roadmap') return 'roadmap';
-    // Overview-first architecture: Overview & Top Navbar launch into the 3 isolated sub-apps
-    return 'workspace';
-  });
+  const initialResolvedRoute = resolveRouteFromLocation(
+    window.location.pathname,
+    window.location.search,
+    window.location.hash,
+    OFFLINE_URL_HASH_PREFIX
+  );
+
+  const [activeView, setActiveView] = useState<ActiveAppView>(initialResolvedRoute.view);
+  const [workspaceLens, setWorkspaceLens] = useState<WorkspaceProductLens>(
+    initialResolvedRoute.workspaceLens
+  );
+
+  const navigateToView = useCallback(
+    (
+      view: ActiveAppView,
+      options?: { workspaceLens?: WorkspaceProductLens; subApp?: SubAppId; replace?: boolean }
+    ) => {
+      const nextLens =
+        options?.workspaceLens ??
+        (view === 'product-sketch'
+          ? 'sketch'
+          : view === 'product-workshop'
+          ? 'workshop'
+          : view === 'product-architect'
+          ? 'architect'
+          : view === 'workspace'
+          ? workspaceLens
+          : 'all');
+
+      if (view === 'workspace' || options?.workspaceLens !== undefined) {
+        setWorkspaceLens(nextLens);
+      }
+      setActiveView(view);
+
+      try {
+        const nextUrl = buildUrlForRoute(view, {
+          workspaceLens: nextLens,
+          subApp: options?.subApp,
+        });
+        if (window.location.pathname + window.location.search !== nextUrl) {
+          if (options?.replace) {
+            window.history.replaceState(null, '', nextUrl);
+          } else {
+            window.history.pushState(null, '', nextUrl);
+          }
+        }
+      } catch {
+        // ignore restricted history environments
+      }
+    },
+    [workspaceLens]
+  );
+
+  useEffect(() => {
+    const onPopState = () => {
+      const resolved = resolveRouteFromLocation(
+        window.location.pathname,
+        window.location.search,
+        window.location.hash,
+        OFFLINE_URL_HASH_PREFIX
+      );
+      setActiveView(resolved.view);
+      setWorkspaceLens(resolved.workspaceLens);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const [lang, setLang] = useState<UILanguageCode>('EN');
   const [appTheme, setAppTheme] = useState<'light' | 'dark'>(() => {
@@ -298,7 +358,7 @@ function AppShell() {
 
   const [activeSceneId, setActiveSceneId] = useState<string>(() => {
     const params = new URLSearchParams(window.location.search);
-    const appParam = params.get('app');
+    const appParam = initialResolvedRoute.subApp || params.get('app');
     if (appParam === 'sketch' || appParam === 'workshop' || appParam === 'architect') {
       const matched = scenes.find(
         (s) => !s.isTrashed && resolveSceneSubApp(s) === appParam
@@ -493,53 +553,98 @@ function AppShell() {
 
   useEffect(() => {
     let cancelled = false;
-    void loadFullVaultFromIndexedDB().then(async (loaded) => {
-      if (cancelled) return;
-      if (loaded && loaded.scenes.length > 0 && !firebaseUser) {
-        setScenes(loaded.scenes);
-        if (loaded.folders.length > 0) setFolders(loaded.folders);
-        if (loaded.libraries.length > 0) setLibraries(loaded.libraries);
-        if (loaded.folderContexts) setFolderContexts(loaded.folderContexts);
-        if (loaded.quarantinedCount > 0) setQuarantinedCount(loaded.quarantinedCount);
-        try {
-          const lastId = localStorage.getItem(STORAGE_KEY_LAST_SCENE);
-          if (lastId && loaded.scenes.some((s) => s.id === lastId && !s.isTrashed)) {
-            setActiveSceneId(lastId);
-          } else if (!loaded.scenes.some((s) => s.id === activeSceneId)) {
-            setActiveSceneId(loaded.scenes[0].id);
+    void Promise.all([loadFullVaultFromIndexedDB(), fetchWorkspaceFromServer()]).then(
+      async ([loaded, serverState]) => {
+        if (cancelled) return;
+        const hasServerScenes =
+          Boolean(serverState?.persisted) &&
+          Array.isArray(serverState?.scenes) &&
+          serverState!.scenes!.length > 0;
+
+        if (!firebaseUser && hasServerScenes) {
+          const { validScenes } = validateAndQuarantineScenes(serverState!.scenes!);
+          if (validScenes.length > 0) {
+            setScenes(validScenes);
+            if (Array.isArray(serverState!.folders) && serverState!.folders!.length > 0) {
+              setFolders(serverState!.folders!);
+            }
+            if (Array.isArray(serverState!.libraries) && serverState!.libraries!.length > 0) {
+              setLibraries(serverState!.libraries!);
+            }
+            if (serverState!.folderContexts) {
+              setFolderContexts(serverState!.folderContexts);
+            }
+            await saveAllScenesToVault(validScenes);
+            try {
+              const lastId = localStorage.getItem(STORAGE_KEY_LAST_SCENE);
+              if (lastId && validScenes.some((s) => s.id === lastId && !s.isTrashed)) {
+                setActiveSceneId(lastId);
+              } else if (!validScenes.some((s) => s.id === activeSceneId)) {
+                setActiveSceneId(validScenes[0].id);
+              }
+            } catch {
+              // ignore storage errors
+            }
           }
+        } else if (loaded && loaded.scenes.length > 0 && !firebaseUser) {
+          setScenes(loaded.scenes);
+          if (loaded.folders.length > 0) setFolders(loaded.folders);
+          if (loaded.libraries.length > 0) setLibraries(loaded.libraries);
+          if (loaded.folderContexts) setFolderContexts(loaded.folderContexts);
+          if (loaded.quarantinedCount > 0) setQuarantinedCount(loaded.quarantinedCount);
+          try {
+            const lastId = localStorage.getItem(STORAGE_KEY_LAST_SCENE);
+            if (lastId && loaded.scenes.some((s) => s.id === lastId && !s.isTrashed)) {
+              setActiveSceneId(lastId);
+            } else if (!loaded.scenes.some((s) => s.id === activeSceneId)) {
+              setActiveSceneId(loaded.scenes[0].id);
+            }
+          } catch {
+            // ignore storage errors
+          }
+          // Seed server persistence with local vault so backend stays synced immediately
+          void saveWorkspaceToServer({
+            scenes: loaded.scenes,
+            folders: loaded.folders.length > 0 ? loaded.folders : folders,
+            libraries: loaded.libraries.length > 0 ? loaded.libraries : libraries,
+            folderContexts: loaded.folderContexts || folderContexts,
+          });
+        } else if (!firebaseUser) {
+          await saveAllScenesToVault(scenesRef.current);
+          await saveVaultMeta({
+            folders,
+            libraries,
+            recentColors: loadRecentColors(),
+            folderContexts,
+            sceneOrder: scenesRef.current.map((s) => s.id),
+          });
+          void saveWorkspaceToServer({
+            scenes: scenesRef.current,
+            folders,
+            libraries,
+            folderContexts,
+          });
+        }
+
+        // Remove bulky legacy localStorage keys so the 5MB browser cap never stalls or drops data
+        try {
+          localStorage.removeItem(LEGACY_STORAGE_KEY_SCENES);
+          localStorage.removeItem(LEGACY_STORAGE_KEY_FOLDERS);
+          localStorage.removeItem(LEGACY_STORAGE_KEY_LIBS);
+          localStorage.removeItem(LEGACY_STORAGE_KEY_MEMBERS);
         } catch {
           // ignore storage errors
         }
-      } else if (!firebaseUser) {
-        await saveAllScenesToVault(scenesRef.current);
-        await saveVaultMeta({
-          folders,
-          libraries,
-          recentColors: loadRecentColors(),
-          folderContexts,
-          sceneOrder: scenesRef.current.map((s) => s.id),
-        });
+        vaultHydratedRef.current = true;
       }
-
-      // Remove bulky legacy localStorage keys so the 5MB browser cap never stalls or drops data
-      try {
-        localStorage.removeItem(LEGACY_STORAGE_KEY_SCENES);
-        localStorage.removeItem(LEGACY_STORAGE_KEY_FOLDERS);
-        localStorage.removeItem(LEGACY_STORAGE_KEY_LIBS);
-        localStorage.removeItem(LEGACY_STORAGE_KEY_MEMBERS);
-      } catch {
-        // ignore storage errors
-      }
-      vaultHydratedRef.current = true;
-    });
+    );
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firebaseUser]);
 
-  // Fast per-scene debounced IndexedDB v2 persistence
+  // Fast per-scene debounced IndexedDB v2 + Express Backend persistence
   useEffect(() => {
     if (!vaultHydratedRef.current) return;
     pendingLocalWriteRef.current = true;
@@ -566,16 +671,43 @@ function AppShell() {
         folderContexts,
         sceneOrder: scenesRef.current.map((s) => s.id),
       });
+      // Sync workspace state to Express backend so every dashboard & board action persists server-side
+      const serverRes = await saveWorkspaceToServer({
+        scenes: scenesRef.current,
+        folders,
+        libraries,
+        folderContexts,
+      });
       pendingLocalWriteRef.current = false;
-      setLocalSaveStatus(ok ? 'saved' : 'error');
-    }, 420);
+      setLocalSaveStatus(ok && serverRes.ok ? 'saved' : ok ? 'saved' : 'error');
+    }, 450);
     return () => window.clearTimeout(timer);
   }, [scenes, folders, libraries, folderContexts]);
 
-  // Warn before unload strictly when a local IndexedDB write is actively pending
+  // Track activeView in a ref so beforeunload only warns while actively inside the canvas editor
+  const activeViewRef = useRef<ActiveAppView>(activeView);
+  useEffect(() => {
+    activeViewRef.current = activeView;
+    const titleByView: Record<ActiveAppView, string> = {
+      home: 'Velum — One Visual Suite for Sketch, Workshop & Architect',
+      'product-sketch': 'Velum Sketch — Hand-Drawn Visual Whiteboard',
+      'product-workshop': 'Velum Workshop — Collaborative Team Whiteboard',
+      'product-architect': 'Velum Architect — Technical Diagrams & Diagram-as-Code',
+      workspace:
+        workspaceLens === 'all'
+          ? 'Velum Workspace — Unified Studio Library'
+          : `Velum Workspace — ${workspaceLens.charAt(0).toUpperCase() + workspaceLens.slice(1)} Files`,
+      pricing: 'Velum Pricing — Plans for Individuals & Teams',
+      roadmap: 'Velum Releases & Roadmap',
+      editor: 'Velum Studio — Spatial Canvas',
+    };
+    document.title = titleByView[activeView] || 'Velum — Spatial Canvas & AI Diagramming Studio';
+  }, [activeView, workspaceLens]);
+
+  // Warn before unload strictly when inside the canvas editor with an actively pending IndexedDB write
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (pendingLocalWriteRef.current) {
+      if (activeViewRef.current === 'editor' && pendingLocalWriteRef.current) {
         e.preventDefault();
         e.returnValue = '';
       }
@@ -800,13 +932,13 @@ function AppShell() {
       setScenes((prev) => [newScene, ...prev]);
       setActiveSceneId(newScene.id);
       setEditorInitialMode(initialMode);
-      setActiveView('editor');
+      navigateToView('editor', { subApp: app, workspaceLens: app });
 
       if (firebaseUser && workspaceId) {
         void saveCloudScene(workspaceId, firebaseUser.uid, newScene, true);
       }
     },
-    [appTheme, firebaseUser, folders, workspaceId]
+    [appTheme, firebaseUser, folders, navigateToView, workspaceId]
   );
 
   const handleLaunchSubApp = useCallback(
@@ -821,9 +953,9 @@ function AppShell() {
       setFocusElementId(null);
       setActiveSceneId(existing.id);
       setEditorInitialMode('default');
-      setActiveView('editor');
+      navigateToView('editor', { subApp: app, workspaceLens: app });
     },
-    [handleCreateSubAppScene, scenes]
+    [handleCreateSubAppScene, navigateToView, scenes]
   );
 
   const handleOpenNewCanvasModal = useCallback(
@@ -1436,6 +1568,14 @@ function AppShell() {
     await saveCloudComment(workspaceId, sceneId, firebaseUser.uid, comment, isCreate);
   };
 
+  const handleDeleteCloudComment = async (
+    sceneId: string,
+    commentId: string
+  ): Promise<void> => {
+    if (!firebaseUser || !workspaceId) return;
+    await deleteCloudComment(workspaceId, sceneId, commentId);
+  };
+
   const userInfo = firebaseUser
     ? {
         uid: firebaseUser.uid,
@@ -1595,22 +1735,25 @@ function AppShell() {
           }}
           onUpdateScene={handleUpdateScene}
           onBackToWorkspace={() => {
+            const activeSub = resolveSceneSubApp(activeScene);
             setSharedScene(null);
             setUrlViewMode(false);
             setFocusElementId(null);
-            setActiveView('workspace');
+            navigateToView('workspace', { workspaceLens: activeSub });
           }}
           onBackToMarketing={() => {
+            const activeSub = resolveSceneSubApp(activeScene);
             setSharedScene(null);
             setUrlViewMode(false);
             setFocusElementId(null);
-            setActiveView('home');
+            navigateToView(subAppToProductView(activeSub));
           }}
           onSaveSelectionToLibrary={handleSaveSelectionToLibrary}
           onImportLibraries={handleImportLibraries}
           onPublishShareLink={handlePublishShareLink}
           onCreateCloudSnapshot={handleCreateCloudSnapshot}
           onSaveCloudComment={handleSaveCloudComment}
+          onDeleteCloudComment={handleDeleteCloudComment}
           currentUserName={userInfo?.displayName || 'You'}
           cloudSyncStatus={cloudSyncStatus}
           localSaveStatus={localSaveStatus}
@@ -1698,10 +1841,10 @@ function AppShell() {
         activeView={activeView}
         activeSubApp={resolveSceneSubApp(activeScene)}
         onLaunchSubApp={handleLaunchSubApp}
-        onNavigate={(view) => {
+        onNavigate={(view, opts) => {
           setEditorInitialMode('default');
           setSharedScene(null);
-          setActiveView(view);
+          navigateToView(view, opts);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onOpenAIStudio={() => {
@@ -1710,7 +1853,7 @@ function AppShell() {
             setActiveSceneId(archScene.id);
           }
           setEditorInitialMode('ai-diagram');
-          setActiveView('editor');
+          navigateToView('editor', { subApp: 'architect', workspaceLens: 'architect' });
         }}
         lang={lang}
         user={userInfo}
@@ -1722,16 +1865,33 @@ function AppShell() {
 
       <div className="flex-1">
         {activeView === 'home' && (
-          <HomeMarketingView
-            onNavigate={(view) => {
-              setActiveView(view);
+          <VelumSuiteLanding
+            scenes={scenes}
+            onNavigate={(view, opts) => {
+              navigateToView(view, opts);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onLaunchSubApp={handleLaunchSubApp}
+            onCreateSubAppScene={handleCreateSubAppScene}
+          />
+        )}
+
+        {activeView === 'product-sketch' && (
+          <SketchProductLanding
+            theme={appTheme}
+            onNavigate={(view, opts) => {
+              navigateToView(view, opts);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onHeroSketchChange={(els, dirty) => {
               heroSketchRef.current = { elements: els, isModified: dirty };
             }}
-            onOpenEditorWithMode={(mode = 'default') => {
-              if (mode === 'default' && heroSketchRef.current.isModified && heroSketchRef.current.elements.length > 0) {
+            onLaunchSketch={(mode = 'default') => {
+              if (
+                mode === 'default' &&
+                heroSketchRef.current.isModified &&
+                heroSketchRef.current.elements.length > 0
+              ) {
                 const cloned = heroSketchRef.current.elements.map((el, idx) =>
                   createExcalidrawElement({
                     ...el,
@@ -1739,36 +1899,78 @@ function AppShell() {
                   })
                 );
                 heroSketchRef.current.isModified = false;
-                createSceneFromImportedElements('Hero Playground Sketch', cloned, 'Hero Sketch');
+                createSceneFromImportedElements('Sketch Playground Board', cloned, 'Sketch');
                 return;
               }
               if (mode === 'wireframe-code') {
                 const wfScene = scenes.find((s) => s.id === 'scene_saas_wireframe');
                 if (wfScene) setActiveSceneId(wfScene.id);
+                setFocusElementId(null);
+                setEditorInitialMode(mode);
+                navigateToView('editor', { subApp: 'sketch', workspaceLens: 'sketch' });
+                return;
               }
-              setFocusElementId(null);
-              setEditorInitialMode(mode);
-              setActiveView('editor');
+              if (mode === 'ai-diagram') {
+                handleCreateSubAppScene('sketch', 'ai-diagram');
+                return;
+              }
+              handleLaunchSubApp('sketch');
             }}
-            onLaunchSectorTemplate={(template, title) => {
+            onLaunchSketchTemplate={(template, title) => {
               handleCreateScene(title, folders[0]?.id || 'folder_arch', template);
             }}
-            lang={lang}
-            onChangeLang={setLang}
-            theme={appTheme}
+          />
+        )}
+
+        {activeView === 'product-workshop' && (
+          <WorkshopProductLanding
+            onNavigate={(view, opts) => {
+              navigateToView(view, opts);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onLaunchWorkshop={() => handleLaunchSubApp('workshop')}
+            onLaunchWorkshopTemplate={(template, title) => {
+              if (template === 'blank') {
+                handleCreateSubAppScene('workshop');
+              } else {
+                handleCreateScene(title, folders[0]?.id || 'folder_arch', template);
+              }
+            }}
+          />
+        )}
+
+        {activeView === 'product-architect' && (
+          <ArchitectProductLanding
+            onNavigate={(view, opts) => {
+              navigateToView(view, opts);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onLaunchArchitect={(mode = 'default') => {
+              if (mode === 'mermaid' || mode === 'ai-diagram') {
+                const archScene = scenes.find(
+                  (s) => !s.isTrashed && resolveSceneSubApp(s) === 'architect'
+                );
+                if (archScene) setActiveSceneId(archScene.id);
+                setFocusElementId(null);
+                setEditorInitialMode(mode);
+                navigateToView('editor', { subApp: 'architect', workspaceLens: 'architect' });
+                return;
+              }
+              handleLaunchSubApp('architect');
+            }}
+            onLaunchArchitectTemplate={(template, title) => {
+              handleCreateScene(title, folders[0]?.id || 'folder_arch', template);
+            }}
           />
         )}
 
         {activeView === 'pricing' && (
           <PricingMarketingView
             onNavigate={(view) => {
-              setActiveView(view);
+              navigateToView(view);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            onOpenEditor={() => {
-              setEditorInitialMode('default');
-              setActiveView('editor');
-            }}
+            onOpenEditor={() => handleLaunchSubApp('sketch')}
           />
         )}
 
@@ -1787,15 +1989,31 @@ function AppShell() {
             theme={appTheme}
             user={userInfo}
             cloudLoading={cloudLoading}
+            initialAppFilter={workspaceLens}
+            onChangeAppFilter={(nextLens) => {
+              setWorkspaceLens(nextLens);
+              try {
+                const nextUrl = buildUrlForRoute('workspace', { workspaceLens: nextLens });
+                window.history.replaceState(null, '', nextUrl);
+              } catch {
+                // ignore
+              }
+            }}
+            onOpenProductLanding={(app) => {
+              navigateToView(subAppToProductView(app));
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
             onSignInGoogle={handleSignInGoogle}
             onSignOut={handleSignOut}
             onOpenScene={(id, focusElId) => {
+              const target = scenes.find((s) => s.id === id);
+              const sub = target ? resolveSceneSubApp(target) : 'sketch';
               setSharedScene(null);
               setUrlViewMode(false);
               setFocusElementId(focusElId || null);
               setActiveSceneId(id);
               setEditorInitialMode('default');
-              setActiveView('editor');
+              navigateToView('editor', { subApp: sub, workspaceLens: sub });
             }}
             onLaunchSubApp={handleLaunchSubApp}
             onCreateSubAppScene={handleCreateSubAppScene}
@@ -1829,8 +2047,8 @@ function AppShell() {
 
       {activeView !== 'workspace' && (
         <MarketingFooter
-          onNavigate={(view) => {
-            setActiveView(view);
+          onNavigate={(view, opts) => {
+            navigateToView(view, opts);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           lang={lang}

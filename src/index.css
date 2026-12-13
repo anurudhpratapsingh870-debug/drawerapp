@@ -6,56 +6,56 @@
  * ============================================================================ */
 @layer base {
   :root {
-    --font-display: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'DM Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     --font-cursive: 'Caveat', 'Dancing Script', cursive;
     --font-hand: 'Caveat', 'Kalam', cursive;
 
-    /* Locked Light Mode Tokens */
-    --velum-bg: #f5f6f8;
-    --velum-canvas-bg: #f5f6f8;
+    /* Luminous Airy Daylight Tokens (Stratify + Payway inspired) */
+    --velum-bg: #f2f6fc;
+    --velum-canvas-bg: #fafbfd;
     --velum-surface: #ffffff;
-    --velum-surface-muted: #f3f4f6;
-    --velum-surface-hover: #f3f4f6;
-    --velum-surface-elevated: rgba(255, 255, 255, 0.98);
-    --velum-surface-rail: rgba(255, 255, 255, 0.98);
-    --velum-surface-glass: rgba(255, 255, 255, 0.97);
-    --velum-border: #e5e7eb;
-    --velum-border-strong: #d1d5db;
-    --velum-ink-frame: #4b5563;
-    --velum-ink: #111827;
-    --velum-ink-secondary: #4b5563;
-    --velum-ink-muted: #9ca3af;
+    --velum-surface-muted: #f3f6fb;
+    --velum-surface-hover: #eef3fa;
+    --velum-surface-elevated: rgba(255, 255, 255, 0.99);
+    --velum-surface-rail: rgba(255, 255, 255, 0.99);
+    --velum-surface-glass: rgba(255, 255, 255, 0.98);
+    --velum-border: #e4ebf5;
+    --velum-border-strong: #cfd9e8;
+    --velum-ink-frame: #475569;
+    --velum-ink: #0f172a;
+    --velum-ink-secondary: #475569;
+    --velum-ink-muted: #7b8aa1;
 
-    /* Unified Primary Accent: Velum Royal Blue (#2563EB) */
+    /* Crisp Vibrant Primary & Semantic Accents */
     --velum-accent: #2563eb;
     --velum-accent-hover: #1d4ed8;
-    --velum-accent-soft: #eff6ff;
+    --velum-accent-soft: #eaf2ff;
     --velum-accent-ink: #1d4ed8;
-    --velum-accent-ring: rgba(37, 99, 235, 0.28);
+    --velum-accent-ring: rgba(37, 99, 235, 0.25);
     --velum-selection-halo: #2563eb;
     --velum-snap-guide: #ec4899;
-    --velum-nib: #e11d48;
-    --velum-brass: #d97706;
-    --velum-brass-soft: #fef3c7;
-    --velum-pine: #059669;
-    --velum-danger: #dc2626;
+    --velum-nib: #ff5a1f;
+    --velum-brass: #f59e0b;
+    --velum-brass-soft: #fef8dc;
+    --velum-pine: #10b981;
+    --velum-danger: #ef4444;
 
-    /* Subtle Refined Elevation Shadows */
+    /* Crisp High-Definition Elevation Shadows */
     --velum-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-    --velum-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
-    --velum-shadow-md: 0 6px 20px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
-    --velum-shadow-lg: 0 14px 32px -8px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
-    --velum-plate-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
-    --velum-plate-shadow-hover: 0 8px 24px -6px rgba(37, 99, 235, 0.14), 0 3px 10px -2px rgba(15, 23, 42, 0.07);
+    --velum-shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.045), 0 1px 2px rgba(15, 23, 42, 0.03);
+    --velum-shadow-md: 0 8px 24px -6px rgba(15, 23, 42, 0.075), 0 2px 6px -1px rgba(15, 23, 42, 0.035);
+    --velum-shadow-lg: 0 18px 40px -10px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+    --velum-plate-shadow: 0 4px 18px rgba(15, 23, 42, 0.045), 0 1px 2px rgba(15, 23, 42, 0.03);
+    --velum-plate-shadow-hover: 0 12px 30px -6px rgba(37, 99, 235, 0.14), 0 3px 10px -2px rgba(15, 23, 42, 0.06);
 
     /* Custom Aesthetic Scrollbar Tokens */
-    --velum-scroll-thumb: rgba(17, 24, 39, 0.14);
-    --velum-scroll-thumb-hover: rgba(17, 24, 39, 0.28);
+    --velum-scroll-thumb: rgba(15, 23, 42, 0.14);
+    --velum-scroll-thumb-hover: rgba(15, 23, 42, 0.28);
 
     /* Segmented Control Elevation Tokens */
-    --velum-segment-track: #f3f4f6;
+    --velum-segment-track: #eef2f8;
     --velum-segment-active: #ffffff;
 
     /* Motion Tokens */
@@ -63,79 +63,79 @@
   }
 
   .dark {
-    /* Locked Pro Dark Mode Tokens */
-    --velum-bg: #0e1014;
-    --velum-canvas-bg: #0e1014;
-    --velum-surface: #16181d;
-    --velum-surface-muted: #22252e;
-    --velum-surface-hover: #22252e;
-    --velum-surface-elevated: rgba(22, 24, 29, 0.98);
-    --velum-surface-rail: rgba(22, 24, 29, 0.98);
-    --velum-surface-glass: rgba(22, 24, 29, 0.97);
-    --velum-border: #262a34;
-    --velum-border-strong: #374151;
-    --velum-ink-frame: #6b7280;
-    --velum-ink: #f3f4f6;
-    --velum-ink-secondary: #9ca3af;
-    --velum-ink-muted: #6b7280;
+    /* Crisp High-Contrast Pro Dark Mode Tokens */
+    --velum-bg: #0c0f16;
+    --velum-canvas-bg: #0e1118;
+    --velum-surface: #151923;
+    --velum-surface-muted: #1e2432;
+    --velum-surface-hover: #252c3d;
+    --velum-surface-elevated: rgba(21, 25, 35, 0.99);
+    --velum-surface-rail: rgba(21, 25, 35, 0.99);
+    --velum-surface-glass: rgba(21, 25, 35, 0.98);
+    --velum-border: #252c3b;
+    --velum-border-strong: #374156;
+    --velum-ink-frame: #8290a8;
+    --velum-ink: #f8fafc;
+    --velum-ink-secondary: #a8b5ca;
+    --velum-ink-muted: #76849d;
 
-    /* Unified Electric Blue Accent (#3B82F6) */
+    /* Electric Azure Accent (#3B82F6) */
     --velum-accent: #3b82f6;
     --velum-accent-hover: #60a5fa;
-    --velum-accent-soft: rgba(59, 130, 246, 0.16);
+    --velum-accent-soft: rgba(59, 130, 246, 0.18);
     --velum-accent-ink: #60a5fa;
-    --velum-accent-ring: rgba(59, 130, 246, 0.35);
+    --velum-accent-ring: rgba(59, 130, 246, 0.36);
     --velum-selection-halo: #3b82f6;
     --velum-snap-guide: #f472b6;
-    --velum-nib: #fb7185;
-    --velum-brass: #f59e0b;
-    --velum-brass-soft: rgba(245, 158, 11, 0.16);
-    --velum-pine: #10b981;
+    --velum-nib: #ff703d;
+    --velum-brass: #fbbf24;
+    --velum-brass-soft: rgba(251, 191, 36, 0.16);
+    --velum-pine: #34d399;
     --velum-danger: #f87171;
 
-    --velum-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --velum-shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.42);
-    --velum-shadow-md: 0 10px 28px -4px rgba(0, 0, 0, 0.54);
-    --velum-shadow-lg: 0 20px 48px -10px rgba(0, 0, 0, 0.68);
+    --velum-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.42);
+    --velum-shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.44);
+    --velum-shadow-md: 0 10px 28px -4px rgba(0, 0, 0, 0.56);
+    --velum-shadow-lg: 0 20px 48px -10px rgba(0, 0, 0, 0.7);
     --velum-plate-shadow: 0 6px 20px rgba(0, 0, 0, 0.44);
     --velum-plate-shadow-hover: 0 12px 32px -6px rgba(0, 0, 0, 0.62);
 
-    --velum-scroll-thumb: rgba(243, 244, 246, 0.16);
-    --velum-scroll-thumb-hover: rgba(243, 244, 246, 0.3);
+    --velum-scroll-thumb: rgba(248, 250, 252, 0.16);
+    --velum-scroll-thumb-hover: rgba(248, 250, 252, 0.3);
 
-    --velum-segment-track: #0e1014;
-    --velum-segment-active: #22252e;
+    --velum-segment-track: #0c0f16;
+    --velum-segment-active: #1e2432;
   }
 
   /* ============================================================================
-   * COHESIVE MODE ACCENTS — Unified Velum Brand Across Sketch, Workshop & Architect
+   * DISTINCT VIBRANT APP IDENTITIES — Sketch (Indigo), Workshop (Orange), Architect (Azure)
    * ============================================================================ */
   [data-workspace-mode="sketch"] {
-    --velum-bg: #f5f6f8;
-    --velum-canvas-bg: #f5f6f8;
+    --velum-bg: #f8f9fc;
+    --velum-canvas-bg: #ffffff;
     --velum-surface: #ffffff;
-    --velum-border: #e5e7eb;
-    --velum-accent: #2563eb;
-    --velum-accent-hover: #1d4ed8;
-    --velum-accent-soft: #eff6ff;
-    --velum-selection-halo: #2563eb;
+    --velum-border: #e4e7f2;
+    --velum-accent: #4f46e5;
+    --velum-accent-hover: #4338ca;
+    --velum-accent-soft: #e0dfff;
+    --velum-selection-halo: #4f46e5;
   }
 
   .dark [data-workspace-mode="sketch"],
   [data-workspace-mode="sketch"].dark {
-    --velum-bg: #0e1014;
-    --velum-canvas-bg: #0e1014;
-    --velum-surface: #16181d;
-    --velum-border: #262a34;
-    --velum-accent: #3b82f6;
-    --velum-accent-hover: #60a5fa;
-    --velum-accent-soft: rgba(59, 130, 246, 0.16);
-    --velum-selection-halo: #3b82f6;
+    --velum-bg: #0d0f17;
+    --velum-canvas-bg: #0f121b;
+    --velum-surface: #161a26;
+    --velum-border: #272d3f;
+    --velum-accent: #818cf8;
+    --velum-accent-hover: #a5b4fc;
+    --velum-accent-soft: rgba(129, 140, 248, 0.22);
+    --velum-selection-halo: #818cf8;
   }
 
   [data-workspace-mode="sketch"][data-sketch-heading="editorial"] .sketch-heading-font {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    letter-spacing: -0.015em;
+    font-family: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: -0.018em;
   }
 
   [data-workspace-mode="sketch"][data-sketch-heading="hand"] .sketch-heading-font {
@@ -145,53 +145,53 @@
   }
 
   [data-workspace-mode="workshop"] {
-    --velum-bg: #fafafb;
-    --velum-canvas-bg: #fafafb;
+    --velum-bg: #fafafa;
+    --velum-canvas-bg: #fcfcfd;
     --velum-surface: #ffffff;
-    --velum-border: #e5e7eb;
-    --velum-accent: #2563eb;
-    --velum-accent-hover: #1d4ed8;
-    --velum-accent-soft: #eff6ff;
-    --velum-selection-halo: #2563eb;
+    --velum-border: #e6e8ef;
+    --velum-accent: #ff5a1f;
+    --velum-accent-hover: #e5480f;
+    --velum-accent-soft: #fff1eb;
+    --velum-selection-halo: #ff5a1f;
   }
 
   .dark [data-workspace-mode="workshop"],
   [data-workspace-mode="workshop"].dark {
-    --velum-bg: #0e1014;
-    --velum-canvas-bg: #0e1014;
-    --velum-surface: #16181d;
-    --velum-border: #262a34;
-    --velum-accent: #3b82f6;
-    --velum-accent-hover: #60a5fa;
-    --velum-accent-soft: rgba(59, 130, 246, 0.16);
-    --velum-selection-halo: #3b82f6;
+    --velum-bg: #101116;
+    --velum-canvas-bg: #121319;
+    --velum-surface: #191b23;
+    --velum-border: #2a2d3a;
+    --velum-accent: #ff703d;
+    --velum-accent-hover: #ff8a60;
+    --velum-accent-soft: rgba(255, 112, 61, 0.18);
+    --velum-selection-halo: #ff703d;
   }
 
   [data-workspace-mode="workshop"] .velum-instrument-rail {
-    border-radius: 12px;
+    border-radius: 14px;
     box-shadow: var(--velum-shadow-sm);
   }
 
   [data-workspace-mode="pro"] {
     --velum-bg: #f8fafc;
-    --velum-canvas-bg: #f8fafc;
+    --velum-canvas-bg: #fcfdfe;
     --velum-surface: #ffffff;
-    --velum-border: #e5e7eb;
+    --velum-border: #e2e8f0;
     --velum-accent: #2563eb;
     --velum-accent-hover: #1d4ed8;
-    --velum-accent-soft: #eff6ff;
+    --velum-accent-soft: #eaf2ff;
     --velum-selection-halo: #2563eb;
   }
 
   .dark [data-workspace-mode="pro"],
   [data-workspace-mode="pro"].dark {
-    --velum-bg: #0e1014;
-    --velum-canvas-bg: #0e1014;
-    --velum-surface: #16181d;
-    --velum-border: #262a34;
+    --velum-bg: #0c0f16;
+    --velum-canvas-bg: #0e1118;
+    --velum-surface: #151923;
+    --velum-border: #252c3b;
     --velum-accent: #3b82f6;
     --velum-accent-hover: #60a5fa;
-    --velum-accent-soft: rgba(59, 130, 246, 0.16);
+    --velum-accent-soft: rgba(59, 130, 246, 0.18);
     --velum-selection-halo: #3b82f6;
   }
 
@@ -641,48 +641,34 @@
  * ARCHITECTURAL DRAFTING ATELIER SURFACES (Cotton Vellum, Blueprint, Sculpted Folios)
  * ============================================================================ */
 
-/* Warm Cotton Vellum grain + drafting coordinate dots for Overview & Workspace */
+/* Luminous Airy Sky-Ice Field (zero muddy noise filter) */
 .velum-vellum-field {
   background-color: var(--velum-bg);
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E"),
-    radial-gradient(circle at 14% 0%, rgba(27, 67, 198, 0.065), transparent 46%),
-    radial-gradient(circle at 86% 8%, rgba(184, 106, 18, 0.045), transparent 42%),
-    radial-gradient(rgba(43, 48, 58, 0.1) 1px, transparent 1px);
-  background-size: 160px 160px, 100% 100%, 100% 100%, 24px 24px;
-  background-position: 0 0, 0 0, 0 0, 12px 12px;
+    radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.11), transparent 44%),
+    radial-gradient(circle at 88% 6%, rgba(99, 102, 241, 0.08), transparent 40%),
+    linear-gradient(165deg, #edf5fd 0%, #f5f8fd 52%, #eef4fc 100%);
 }
 
 .dark .velum-vellum-field {
   background-color: var(--velum-bg);
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E"),
-    radial-gradient(circle at 14% 0%, rgba(88, 130, 255, 0.12), transparent 46%),
-    radial-gradient(circle at 86% 8%, rgba(235, 160, 71, 0.07), transparent 42%),
-    radial-gradient(rgba(243, 244, 248, 0.07) 1px, transparent 1px);
-  background-size: 160px 160px, 100% 100%, 100% 100%, 24px 24px;
-  background-position: 0 0, 0 0, 0 0, 12px 12px;
+    radial-gradient(circle at 14% 0%, rgba(59, 130, 246, 0.14), transparent 46%),
+    radial-gradient(circle at 86% 8%, rgba(255, 112, 61, 0.07), transparent 42%),
+    linear-gradient(165deg, #0b0e15 0%, #0e121b 100%);
 }
 
-/* Signature 4-Paper Surfaces (Overview Stage, Preview Folios & Studio Canvas Chrome) */
+/* Ultra-Clean HD Thumbnail Paper (crisp subtle dot lattice, zero grain) */
 .velum-paper-vellum {
-  background-color: var(--velum-canvas-bg);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)' opacity='0.036'/%3E%3C/svg%3E"),
-    radial-gradient(circle at 82% 14%, rgba(184, 106, 18, 0.055), transparent 54%),
-    linear-gradient(to right, rgba(43, 48, 58, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(43, 48, 58, 0.035) 1px, transparent 1px);
-  background-size: 140px 140px, 100% 100%, 32px 32px, 32px 32px;
+  background-color: #fafcfe;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
 .dark .velum-paper-vellum {
-  background-color: var(--velum-canvas-bg);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)' opacity='0.025'/%3E%3C/svg%3E"),
-    radial-gradient(circle at 82% 14%, rgba(235, 160, 71, 0.075), transparent 54%),
-    linear-gradient(to right, rgba(243, 244, 248, 0.042) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(243, 244, 248, 0.042) 1px, transparent 1px);
-  background-size: 140px 140px, 100% 100%, 32px 32px, 32px 32px;
+  background-color: #121621;
+  background-image: radial-gradient(rgba(248, 250, 252, 0.08) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
 .velum-paper-blueprint,

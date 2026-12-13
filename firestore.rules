@@ -135,7 +135,7 @@ service cloud.firestore {
 
     function isValidScene(data, workspaceId, sceneId) {
       return data.keys().hasAll(['id', 'workspaceId', 'ownerId', 'title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'authorName', 'shareMode', 'elements', 'appState', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['id', 'workspaceId', 'ownerId', 'title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'authorName', 'shareMode', 'shareId', 'elements', 'appState', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'workspaceId', 'ownerId', 'title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'authorName', 'shareMode', 'shareId', 'appType', 'proposalMarkdown', 'architectureReview', 'elements', 'appState', 'createdAt', 'updatedAt'])
         && data.id == sceneId
         && isValidId(data.id)
         && data.workspaceId == workspaceId
@@ -148,6 +148,9 @@ service cloud.firestore {
         && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
         && data.shareMode in ['private', 'view', 'edit']
         && (!('shareId' in data) || (data.shareId is string && data.shareId.size() <= 128))
+        && (!('appType' in data) || (data.appType is string && data.appType in ['sketch', 'workshop', 'architect']))
+        && (!('proposalMarkdown' in data) || (data.proposalMarkdown is string && data.proposalMarkdown.size() <= 30000))
+        && (!('architectureReview' in data) || data.architectureReview is map)
         && data.elements is list && data.elements.size() <= 400
         && (data.elements.size() == 0 || data.elements[0] is map)
         && data.appState is map
@@ -207,7 +210,7 @@ service cloud.firestore {
 
     function isValidPublicShare(data, shareId) {
       return data.keys().hasAll(['shareId', 'workspaceId', 'sceneId', 'ownerId', 'title', 'shareMode', 'elements', 'appState', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['shareId', 'workspaceId', 'sceneId', 'ownerId', 'title', 'shareMode', 'elements', 'appState', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['shareId', 'workspaceId', 'sceneId', 'ownerId', 'title', 'shareMode', 'appType', 'proposalMarkdown', 'architectureReview', 'elements', 'appState', 'createdAt', 'updatedAt'])
         && data.shareId == shareId
         && isValidId(data.shareId)
         && isValidId(data.workspaceId)
@@ -215,6 +218,9 @@ service cloud.firestore {
         && isValidId(data.ownerId)
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
         && data.shareMode in ['view', 'edit']
+        && (!('appType' in data) || (data.appType is string && data.appType in ['sketch', 'workshop', 'architect']))
+        && (!('proposalMarkdown' in data) || (data.proposalMarkdown is string && data.proposalMarkdown.size() <= 30000))
+        && (!('architectureReview' in data) || data.architectureReview is map)
         && data.elements is list && data.elements.size() <= 400
         && (data.elements.size() == 0 || data.elements[0] is map)
         && data.appState is map
@@ -352,7 +358,7 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && (
-            (isWorkspaceEditor(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'shareMode', 'shareId', 'elements', 'appState', 'updatedAt']))
+            (isWorkspaceEditor(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'shareMode', 'shareId', 'appType', 'proposalMarkdown', 'architectureReview', 'elements', 'appState', 'updatedAt']))
           );
         allow delete: if isVerified() && isValidId(workspaceId) && isValidId(sceneId) && isWorkspaceEditor(workspaceId);
 
@@ -458,8 +464,8 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          (isVerified() && existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'shareMode', 'elements', 'appState', 'updatedAt']))
-          || (existing().shareMode == 'edit' && incoming().shareMode == existing().shareMode && incoming().diff(existing()).affectedKeys().hasOnly(['elements', 'appState', 'updatedAt']))
+          (isVerified() && existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'shareMode', 'appType', 'proposalMarkdown', 'architectureReview', 'elements', 'appState', 'updatedAt']))
+          || (existing().shareMode == 'edit' && incoming().shareMode == existing().shareMode && incoming().diff(existing()).affectedKeys().hasOnly(['appType', 'proposalMarkdown', 'architectureReview', 'elements', 'appState', 'updatedAt']))
         );
       allow delete: if isVerified() && isValidId(shareId) && existing().ownerId == request.auth.uid;
     }

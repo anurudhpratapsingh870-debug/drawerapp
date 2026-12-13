@@ -225,6 +225,17 @@
           "type": "string",
           "maxLength": 128
         },
+        "appType": {
+          "type": "string",
+          "enum": ["sketch", "workshop", "architect"]
+        },
+        "proposalMarkdown": {
+          "type": "string",
+          "maxLength": 30000
+        },
+        "architectureReview": {
+          "type": "object"
+        },
         "elements": {
           "type": "array"
         },
@@ -418,6 +429,17 @@
         "shareMode": {
           "type": "string",
           "enum": ["view", "edit"]
+        },
+        "appType": {
+          "type": "string",
+          "enum": ["sketch", "workshop", "architect"]
+        },
+        "proposalMarkdown": {
+          "type": "string",
+          "maxLength": 30000
+        },
+        "architectureReview": {
+          "type": "object"
         },
         "elements": {
           "type": "array"

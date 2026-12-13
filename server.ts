@@ -2,10 +2,15 @@ import 'dotenv/config';
 import express from 'express';
 import http from 'http';
 import path from 'path';
+import fs from 'fs/promises';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
+import {
+  PersistedWorkspacePayload,
+  sanitizeWorkspacePayload,
+} from './src/utils/workspaceStoreLogic';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -111,7 +116,28 @@ async function startServer() {
   const app = express();
   const PORT = 3000;
 
-  app.use(express.json({ limit: '8mb' }));
+  app.use(express.json({ limit: '12mb' }));
+
+  const dataDir = path.resolve(__dirname, '.velum-data');
+  const workspaceStateFile = path.join(dataDir, 'workspace.json');
+
+  async function readPersistedWorkspace(): Promise<PersistedWorkspacePayload | null> {
+    try {
+      const raw = await fs.readFile(workspaceStateFile, 'utf-8');
+      const parsed = JSON.parse(raw);
+      const checked = sanitizeWorkspacePayload(parsed);
+      return checked.ok ? checked.payload : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function writePersistedWorkspace(payload: PersistedWorkspacePayload): Promise<void> {
+    await fs.mkdir(dataDir, { recursive: true });
+    const tmpFile = `${workspaceStateFile}.${Date.now()}.tmp`;
+    await fs.writeFile(tmpFile, JSON.stringify(payload), 'utf-8');
+    await fs.rename(tmpFile, workspaceStateFile);
+  }
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -119,6 +145,59 @@ async function startServer() {
       activeRooms: collabRooms.size,
       timestamp: new Date().toISOString(),
     });
+  });
+
+  // Real persistent workspace backend endpoints
+  app.get('/api/workspace/health', async (_req, res) => {
+    const existing = await readPersistedWorkspace();
+    res.json({
+      ok: true,
+      storage: 'disk',
+      persisted: Boolean(existing),
+      sceneCount: existing?.scenes.length ?? 0,
+      folderCount: existing?.folders.length ?? 0,
+      updatedAt: existing?.updatedAt ?? null,
+    });
+  });
+
+  app.get('/api/workspace/state', async (_req, res) => {
+    const existing = await readPersistedWorkspace();
+    if (!existing) {
+      res.json({ persisted: false, updatedAt: null });
+      return;
+    }
+    res.json({
+      persisted: true,
+      updatedAt: existing.updatedAt,
+      scenes: existing.scenes,
+      folders: existing.folders,
+      libraries: existing.libraries,
+      folderContexts: existing.folderContexts,
+    });
+  });
+
+  app.put('/api/workspace/state', async (req, res) => {
+    try {
+      const checked = sanitizeWorkspacePayload(req.body);
+      if (!checked.ok) {
+        res.status(400).json({ ok: false, error: checked.error });
+        return;
+      }
+      const nextPayload: PersistedWorkspacePayload = {
+        ...checked.payload,
+        updatedAt: new Date().toISOString(),
+      };
+      await writePersistedWorkspace(nextPayload);
+      res.json({
+        ok: true,
+        updatedAt: nextPayload.updatedAt,
+        sceneCount: nextPayload.scenes.length,
+        folderCount: nextPayload.folders.length,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to persist workspace state.';
+      res.status(500).json({ ok: false, error: message });
+    }
   });
 
   // POST /api/ai/diagram — Text-to-Diagram via Gemini (`gemini-4-hydrogen`)
@@ -335,7 +414,7 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
 
       const response = await withGeminiRetry(() =>
         ai.models.generateContent({
-          model: 'gemini-2.5-flash',
+          model: 'gemini-4-hydrogen',
           contents: `You are Velum AI Co-Architect.
 Operation mode: ${mode === 'edit' ? 'ITERATIVE EDIT ON EXISTING BOARD (preserve existing node IDs and positions unless explicitly replaced; only return newly added nodes in newNodes, label tweaks in updatedNodes, and edges referencing existing IDs or new node IDs)' : 'CREATE NEW DIAGRAM'}.
 Active Workspace Style: ${modeGuidance}
@@ -346,6 +425,7 @@ ${existingEdges.length > 0 ? `Existing Edges: ${JSON.stringify(existingEdges)}` 
 
 User Request: "${prompt}"`,
           config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -459,7 +539,7 @@ User Request: "${prompt}"`,
 
       const response = await withGeminiRetry(() =>
         ai.models.generateContent({
-          model: 'gemini-2.5-flash',
+          model: 'gemini-4-hydrogen',
           contents: {
             parts: [
               { inlineData: { mimeType, data: rawData } },
@@ -472,6 +552,7 @@ Preserve spatial layout cleanly so nodes don't overlap, and wire every visible c
             ],
           },
           config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -528,6 +609,65 @@ Preserve spatial layout cleanly so nodes don't overlap, and wire every visible c
     }
   });
 
+  // POST /api/ai/image-to-diagram — Convert architecture screenshot/whiteboard image to Velum Architecture DSL
+  app.post('/api/ai/image-to-diagram', async (req, res) => {
+    try {
+      const body = req.body as {
+        imageBase64?: string;
+        mimeType?: string;
+        fileName?: string;
+      };
+      const allowedMimes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+      const mimeType = typeof body.mimeType === 'string' && allowedMimes.has(body.mimeType) ? body.mimeType : '';
+      const rawData = typeof body.imageBase64 === 'string' ? body.imageBase64.replace(/^data:[^;]+;base64,/, '').trim() : '';
+
+      if (!mimeType || !rawData || rawData.length > 6_000_000) {
+        res.status(400).json({ error: 'Provide a valid PNG, JPEG, or WebP image (under 4.5MB).' });
+        return;
+      }
+
+      const ai = getGeminiClient();
+      if (!ai) {
+        res.status(503).json({
+          error: 'GEMINI_API_KEY is not configured. Configure it to convert architecture images into DSL.',
+        });
+        return;
+      }
+
+      const response = await withGeminiRetry(() =>
+        ai.models.generateContent({
+          model: 'gemini-2.5-flash',
+          contents: {
+            parts: [
+              { inlineData: { mimeType, data: rawData } },
+              {
+                text: `Convert this architecture diagram image into Velum Architecture DSL (Eraser-compatible syntax).
+Return ONLY valid DSL text (no markdown fences) following this syntax:
+title <Diagram Title>
+direction right
+GroupName [color: blue] {
+  NodeId [icon: gateway|service|postgres|redis|kafka|lambda|storage|cdn|balancer|webapp, color: blue|indigo|emerald|orange|slate, label: "Display Name", subtitle: "Tech Stack"]
+}
+SourceId > TargetId: Protocol Label
+SourceId --> AsyncTargetId: Event Label`,
+              },
+            ],
+          },
+        })
+      );
+
+      const dslCode = (response.text || '')
+        .replace(/^```[a-z]*\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+
+      res.json({ dslCode });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Image-to-diagram conversion failed.';
+      res.status(500).json({ error: message });
+    }
+  });
+
   // POST /api/ai/analyze — Architecture Auditor, Workshop Synthesizer & RFC Writer via gemini-2.5-flash
   app.post('/api/ai/analyze', async (req, res) => {
     try {
@@ -562,7 +702,7 @@ Preserve spatial layout cleanly so nodes don't overlap, and wire every visible c
         }
         const response = await withGeminiRetry(() =>
           ai.models.generateContent({
-            model: 'gemini-2.5-flash',
+            model: 'gemini-4-hydrogen',
             contents: `Perform a pragmatic principal-engineer Architecture Audit on "${sceneTitle}".
 Identify real risks: Single Points of Failure, missing caching or rate limiting, public DB exposure, tight synchronous coupling, or missing DLQ/observability.
 Nodes: ${JSON.stringify(nodes)}
@@ -570,6 +710,7 @@ Connections: ${JSON.stringify(edges)}
 ${folderContext ? `Context: ${folderContext}` : ''}
 Pin each finding to an exact "nodeId" from Nodes and provide a concrete 1-click fix node ("addNodeLabel", "addNodeSubtitle", "addIconKey", "linkLabel").`,
             config: {
+              thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
               responseMimeType: 'application/json',
               responseSchema: {
                 type: Type.OBJECT,
@@ -611,10 +752,11 @@ Pin each finding to an exact "nodeId" from Nodes and provide a concrete 1-click 
         }
         const response = await withGeminiRetry(() =>
           ai.models.generateContent({
-            model: 'gemini-2.5-flash',
+            model: 'gemini-4-hydrogen',
             contents: `Synthesize these workshop sticky notes from "${sceneTitle}" into 2-4 semantic affinity clusters and concrete action items:
 Stickies: ${JSON.stringify(stickies)}`,
             config: {
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
               responseMimeType: 'application/json',
               responseSchema: {
                 type: Type.OBJECT,
@@ -657,7 +799,7 @@ Stickies: ${JSON.stringify(stickies)}`,
       // task === 'rfc'
       const response = await withGeminiRetry(() =>
         ai.models.generateContent({
-          model: 'gemini-2.5-flash',
+          model: 'gemini-4-hydrogen',
           contents: `Write a crisp Engineering System RFC / README in Markdown for "${sceneTitle}".
 Include sections: ## Overview, ## Component Inventory, ## Data Flows, ## Risks & Mitigations.
 Nodes: ${JSON.stringify(nodes)}
@@ -665,6 +807,7 @@ Connections: ${JSON.stringify(edges)}
 Stickies: ${JSON.stringify(stickies)}
 ${folderContext ? `Context: ${folderContext}` : ''}`,
           config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,

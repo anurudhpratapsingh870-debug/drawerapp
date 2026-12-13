@@ -979,14 +979,16 @@ export function AIStudioDrawer({
 
       {/* Mode Tabs */}
       <div className="flex items-center justify-between gap-0.5 px-2 pt-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 text-[10.5px] font-semibold overflow-x-auto no-scrollbar shrink-0">
-        {[
-          { id: 'rfc' as const, label: 'RFC Brief', icon: <IconCopy size={12} /> },
-          { id: 'mermaid' as const, label: 'Mermaid', icon: <IconFlowGraph size={12} /> },
-          { id: 'schema' as const, label: 'SQL/ERD', icon: <IconCode size={12} /> },
-          { id: 'diagram' as const, label: 'Scoped AI', icon: <IconSpark size={12} /> },
-          { id: 'wireframe' as const, label: 'UI Code', icon: <IconCode size={12} /> },
-          { id: 'import' as const, label: 'Import', icon: <IconUpload size={12} /> },
-        ].map((tab) => (
+        {([
+          { id: 'rfc' as const, label: 'RFC Brief', icon: <IconCopy size={12} />, modes: ['pro'] },
+          { id: 'mermaid' as const, label: 'Mermaid', icon: <IconFlowGraph size={12} />, modes: ['pro'] },
+          { id: 'schema' as const, label: 'SQL/ERD', icon: <IconCode size={12} />, modes: ['pro'] },
+          { id: 'diagram' as const, label: workspaceMode === 'workshop' ? 'Synthesis AI' : 'AI Assistant', icon: <IconSpark size={12} />, modes: ['sketch', 'workshop', 'pro'] },
+          { id: 'wireframe' as const, label: 'UI Code', icon: <IconCode size={12} />, modes: ['sketch', 'pro'] },
+          { id: 'import' as const, label: 'Import', icon: <IconUpload size={12} />, modes: ['sketch', 'workshop', 'pro'] },
+        ] as const)
+          .filter((tab) => (tab.modes as readonly string[]).includes(workspaceMode || 'pro'))
+          .map((tab) => (
           <button
             key={tab.id}
             type="button"

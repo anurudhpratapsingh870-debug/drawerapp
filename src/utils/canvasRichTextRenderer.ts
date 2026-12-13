@@ -179,6 +179,14 @@ export function drawRichTextElementOnCanvas(params: {
   const baseItalic = el.fontStyle === 'italic';
   const resolvedTextCol = el.textColor
     ? adaptColorForTheme(el.textColor, theme, 'stroke')
+    : el.type === 'sticky'
+    ? theme === 'dark'
+      ? '#F8FAFC'
+      : '#1E1E1E'
+    : isConnector
+    ? theme === 'dark'
+      ? '#E2E8F0'
+      : '#334155'
     : stroke;
 
   const computed = computeElementRichTextRenderLayout(ctx, el, b);
@@ -188,13 +196,13 @@ export function drawRichTextElementOnCanvas(params: {
 
   if (isConnector) {
     connectorAnchor = computePointOnConnector(el, el.labelPosition ?? 0.5, obstacles);
-    const pillW = Math.max(40, Math.ceil(layout.maxLineWidth + 18));
+    const pillW = Math.max(40, Math.ceil(layout.maxLineWidth + 16));
     const pillH = Math.max(20, Math.ceil(layout.totalHeight + 6));
     topY = connectorAnchor.y - layout.totalHeight / 2;
 
     ctx.save();
-    ctx.fillStyle = theme === 'dark' ? '#1E222B' : '#FFFFFF';
-    ctx.strokeStyle = theme === 'dark' ? '#262A34' : '#E2E8F0';
+    ctx.fillStyle = theme === 'dark' ? '#171C28' : '#FFFFFF';
+    ctx.strokeStyle = theme === 'dark' ? '#334155' : '#CBD5E1';
     ctx.lineWidth = 1;
     ctx.globalAlpha = elemOpacity;
     ctx.beginPath();
