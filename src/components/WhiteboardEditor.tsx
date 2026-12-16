@@ -34,6 +34,7 @@ import {
   SketchHeadingFont,
   ArchitectWorkspaceView,
   ArchitectureReviewState,
+  ArchitectAdrItem,
   ArchitectCustomRule,
   ArchitectFlowDefinition,
   ArchitectLayoutMode,
@@ -148,6 +149,7 @@ import {
   ArchitectMapFilterState,
   EMPTY_MAP_FILTERS,
   autoGenerateFlowsFromElements,
+  computeBlastRadius,
   computeMapFilterVisibility,
   hasActiveMapFilters,
 } from '../utils/architectMapEngine';
@@ -160,12 +162,17 @@ import { drawArchitectureIconBadge } from '../utils/architectureCardCanvas';
 import {
   EditableTextSlot,
   drawC4HealthStatusTag,
+  drawElementReactionPills,
   drawErdTableCard,
   drawSignatureShapeVariant,
   drawSmartStickyExtras,
   drawWorkshopVoteOverlay,
 } from '../utils/signatureCanvasRenderer';
-import { drawWorkshopWidgetVariant } from '../utils/workshopCanvasRenderer';
+import {
+  drawAlignmentScaleVariant,
+  drawWorkshopWidgetVariant,
+  hitTestAlignmentScaleScore,
+} from '../utils/workshopCanvasRenderer';
 import { useCanvasViewportCuller } from '../hooks/useCanvasViewportCuller';
 import {
   WorkshopAiAssistAction,
@@ -276,6 +283,7 @@ import {
   applyDotVoteToElement,
   buildVotingLeaderboard,
   createArchitectureLegendElement,
+  createCalloutPinElement,
   createChecklistCardElement,
   createPrioritizationMatrix2x2,
   createSiblingStickyElement,
@@ -401,7 +409,14 @@ import {
 import { computeNextTableCellLocation, TableNavDirection } from '../utils/tableKeyboardEngine';
 import { offsetElementsToPreventStacking } from '../utils/widgetPlacementEngine';
 import { canvasAudio } from '../utils/canvasAudioEngine';
-import { canUserUnlockElement, classifyStickyIn2x2Quadrant } from '../utils/huddleEngine';
+import {
+  CursorChatBubble,
+  canUserUnlockElement,
+  classifyStickyIn2x2Quadrant,
+  createCursorChatBubble,
+  isStickyHiddenByPrivateBrainstorm,
+  pruneExpiredCursorChats,
+} from '../utils/huddleEngine';
 import {
   shouldTriggerHighFive,
   generateHighFiveBurst,
@@ -639,6 +654,7 @@ type InteractionMode =
   | { type: 'laser' }
   | { type: 'bending'; elementId: string }
   | { type: 'dragging-label'; elementId: string }
+  | { type: 'dragging-callout-pin'; elementId: string }
   | { type: 'erasing-stroke' }
   | { type: 'drawing-multipoint'; elementId: string; confirmedCount: number }
   | {
@@ -806,6 +822,11 @@ export function WhiteboardEditor({
   const [snapGuides, setSnapGuides] = useState<SnapGuide[]>([]);
   const [interaction, setInteraction] = useState<InteractionMode>({ type: 'idle' });
   const [draftElement, setDraftElement] = useState<ExcalidrawElement | null>(null);
+  const draftElementRef = useRef<ExcalidrawElement | null>(null);
+  draftElementRef.current = draftElement;
+  const freedrawDwellTimerRef = useRef<number | null>(null);
+  const freedrawDwellSnappedRef = useRef<boolean>(false);
+  const restoredViewportSceneIdRef = useRef<string | null>(null);
   const [rotationReadout, setRotationReadout] = useState<number | null>(null);
 
   // Active style parameters (Velum Studio palette defaults)
@@ -878,6 +899,7 @@ export function WhiteboardEditor({
   const justFinishedMultipointAtRef = useRef<number>(0);
   const [sketchFillSoftWash, setSketchFillSoftWash] = useState<boolean>(false);
   const flowAnimPhaseRef = useRef(0);
+  const recentStampPopRef = useRef<Map<string, number>>(new Map());
   const renderStudioCanvasRef = useRef<() => void>(() => {});
   const [hoveredPort, setHoveredPort] = useState<MagneticPort | null>(null);
   const [altPressed, setAltPressed] = useState(false);
@@ -993,8 +1015,8 @@ export function WhiteboardEditor({
   const [wsConnected, setWsConnected] = useState(false);
 
   // Focus & Workshop Countdown Timer + Stopwatch + Spatial Radar Minimap + Table/List Generator
-  const [workshopTimerPresetMin, setWorkshopTimerPresetMin] = useState(3);
-  const [timerSeconds, setTimerSeconds] = useState(3 * 60);
+  const [workshopTimerPresetMin, setWorkshopTimerPresetMin] = useState(5);
+  const [timerSeconds, setTimerSeconds] = useState(5 * 60);
   const [timerRunning, setTimerRunning] = useState(false);
   const [workshopClockMode, setWorkshopClockMode] = useState<'countdown' | 'stopwatch'>('countdown');
   const [stopwatchSeconds, setStopwatchSeconds] = useState(0);
@@ -1027,9 +1049,13 @@ export function WhiteboardEditor({
   const [activeFlowStepIndex, setActiveFlowStepIndex] = useState<number>(0);
   const [isFlowAutoPlaying, setIsFlowAutoPlaying] = useState<boolean>(false);
   const [showArchVerifyDrawer, setShowArchVerifyDrawer] = useState<boolean>(false);
+  const [showArchAdrDrawer, setShowArchAdrDrawer] = useState<boolean>(false);
+  const [archBlastRadiusFocusId, setArchBlastRadiusFocusId] = useState<string | null>(null);
+  const [driftHighlightIds, setDriftHighlightIds] = useState<string[]>([]);
   const [archInspectedRecordId, setArchInspectedRecordId] = useState<string | null>(null);
   const [archDrillTrail, setArchDrillTrail] = useState<string[]>([]);
   const [workshopStickyFlyoutTick, setWorkshopStickyFlyoutTick] = useState<number>(0);
+  const [workshopBulkStickyTick, setWorkshopBulkStickyTick] = useState<number>(0);
   const [workshopStickersFlyoutTick, setWorkshopStickersFlyoutTick] = useState<number>(0);
   const [workshopHeaderPopover, setWorkshopHeaderPopover] = useState<'timer' | 'voting' | 'playbook' | 'randomizer' | null>(null);
   const [activePlaybookPhaseId, setActivePlaybookPhaseId] = useState<string | null>(null);
@@ -1041,11 +1067,30 @@ export function WhiteboardEditor({
   const [cursorChatOpen, setCursorChatOpen] = useState<boolean>(false);
   const [cursorChatText, setCursorChatText] = useState<string>('');
   const [cursorChatPos, setCursorChatPos] = useState<{ x: number; y: number }>({ x: 360, y: 240 });
+  const [localCursorChatBubbles, setLocalCursorChatBubbles] = useState<CursorChatBubble[]>([]);
+  const [cursorChatNow, setCursorChatNow] = useState<number>(() => Date.now());
+  const cursorChatSlashOpenAtRef = useRef<number>(0);
+  const [confettiBursts, setConfettiBursts] = useState<
+    Array<{ id: string; leftPct: number; delayMs: number; color: string; dx: number; rot: number }>
+  >([]);
   const [lofiActive, setLofiActive] = useState<boolean>(false);
   const [focusSoundMode, setFocusSoundMode] = useState<'off' | 'lofi' | 'rain' | 'chimes'>('off');
   const [focusSoundVolume, setFocusSoundVolume] = useState<number>(0.7);
   const [remoteCursorChats, setRemoteCursorChats] = useState<Record<string, { text: string; expiresAt: number }>>({});
   const highFiveHistoryRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    if (localCursorChatBubbles.length === 0) return;
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setCursorChatNow(now);
+      setLocalCursorChatBubbles((prev) => {
+        const next = pruneExpiredCursorChats(prev, now);
+        return next.length === prev.length ? prev : next;
+      });
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [localCursorChatBubbles.length]);
 
   useEffect(() => {
     if (!stopwatchRunning) return;
@@ -1361,6 +1406,7 @@ export function WhiteboardEditor({
   const [previewPaletteId, setPreviewPaletteId] = useState<HarmonizePaletteId | null>(null);
   const [previewConnectorPatch, setPreviewConnectorPatch] = useState<{
     arrowRouting?: ArrowRouting;
+    startArrowhead?: ArrowheadType;
     endArrowhead?: ArrowheadType;
   } | null>(null);
   const [smartPaste, setSmartPaste] = useState<ClassifiedClipboard | null>(null);
@@ -1472,7 +1518,7 @@ export function WhiteboardEditor({
     document.documentElement.classList.toggle('dark', effectiveTheme === 'dark');
   }, [effectiveTheme]);
 
-  // Keep canvas synchronized with center-viewport / shell / split-pane resizes
+  // Keep canvas synchronized with center-viewport / shell / split-pane resizes & Doc/Split/Canvas switches
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -1482,6 +1528,7 @@ export function WhiteboardEditor({
       setViewportSize((prev) =>
         prev.width === nextW && prev.height === nextH ? prev : { width: nextW, height: nextH }
       );
+      window.requestAnimationFrame(() => renderStudioCanvasRef.current());
     };
     syncSize();
     const ro = new ResizeObserver(syncSize);
@@ -1491,7 +1538,15 @@ export function WhiteboardEditor({
       ro.disconnect();
       window.removeEventListener('resize', syncSize);
     };
-  }, [workspaceMode, isPresenting, customerReviewMode, scene.appState.zenModeEnabled]);
+  }, [
+    workspaceMode,
+    isPresenting,
+    customerReviewMode,
+    scene.appState.zenModeEnabled,
+    archLayoutMode,
+    architectView,
+    archRightOpen,
+  ]);
 
   const triggerEmoteBurstLocalRef = useRef<(emoji: string) => void>(() => {});
   const handleIncomingRtcSignalRef = useRef<(signal: RemoteRtcSignal) => void>(() => {});
@@ -2172,7 +2227,11 @@ export function WhiteboardEditor({
         zenFocusActive: nextZen,
       },
     });
-    triggerToast(nextZen ? 'Zen Focus ON — sidebars hidden (press Z to restore)' : 'Zen Focus OFF');
+    triggerToast(
+      nextZen
+        ? 'Zen Focus ON — sidebars hidden (press Z, Alt+Z, or Esc to restore)'
+        : 'Zen Focus OFF'
+    );
   }, [onUpdateScene, triggerToast]);
 
   const handleSelectSketchBrushStyle = useCallback(
@@ -2208,22 +2267,53 @@ export function WhiteboardEditor({
     (paletteId: SketchPaletteId) => {
       const palette = SKETCH_CURATED_PALETTES.find((p) => p.id === paletteId);
       if (!palette) return;
+      const defaultFill = palette.fillSwatches[1]?.hex || palette.fillSwatches[0]?.hex || 'transparent';
       setStrokeColor(palette.defaultInk);
-      setBackgroundColor(palette.fillSwatches[1]?.hex || palette.fillSwatches[0]?.hex || 'transparent');
+      setBackgroundColor(defaultFill);
       onSetAppTheme?.(palette.targetTheme);
-      onUpdateScene({
-        ...sceneRef.current,
-        appState: {
-          ...sceneRef.current.appState,
+      const fillChoices = palette.fillSwatches.filter((f) => f.hex !== 'transparent');
+      const strokeChoices = palette.strokeSwatches;
+      let shapeIdx = 0;
+      const harmonizedElements = sceneRef.current.elements.map((el) => {
+        if (el.isDeleted || el.locked || el.type === 'image') return el;
+        if (el.type === 'text') {
+          return { ...el, strokeColor: palette.defaultInk, textColor: palette.defaultInk, version: el.version + 1 };
+        }
+        if (el.type === 'freedraw') {
+          return el.isHighlighter
+            ? el
+            : { ...el, strokeColor: palette.defaultInk, version: el.version + 1 };
+        }
+        if (el.type === 'arrow' || el.type === 'line') {
+          return { ...el, strokeColor: palette.defaultInk, version: el.version + 1 };
+        }
+        const nextStroke = strokeChoices[shapeIdx % strokeChoices.length]?.hex || palette.defaultInk;
+        const nextFill =
+          el.backgroundColor === 'transparent'
+            ? 'transparent'
+            : fillChoices[shapeIdx % Math.max(1, fillChoices.length)]?.hex || defaultFill;
+        shapeIdx += 1;
+        return {
+          ...el,
+          strokeColor: nextStroke,
+          backgroundColor: nextFill,
+          textColor: palette.defaultInk,
+          version: el.version + 1,
+        };
+      });
+      commitElementsAndAppState(
+        harmonizedElements,
+        {
           sketchPaletteId: palette.id,
           viewBackgroundColor: palette.canvasBg,
           theme: palette.targetTheme,
           gridStyle: sceneRef.current.appState.gridStyle || 'dots',
         },
-      });
+        `Apply ${palette.label} Palette`
+      );
       triggerToast(`Applied "${palette.label}" palette`);
     },
-    [onSetAppTheme, onUpdateScene, triggerToast]
+    [commitElementsAndAppState, onSetAppTheme, triggerToast]
   );
 
   const handleApplySketchTemplate = useCallback(
@@ -2435,6 +2525,25 @@ export function WhiteboardEditor({
     [triggerToast, updateAppState, votingSession]
   );
 
+  const triggerVotingConfetti = useCallback(() => {
+    const colors = ['#F59E0B', '#4F46E5', '#10B981', '#EC4899', '#38BDF8', '#F43F5E'];
+    const now = Date.now();
+    const pieces = Array.from({ length: 28 }, (_, idx) => ({
+      id: `conf_${now}_${idx}`,
+      leftPct: 12 + Math.round((idx / 27) * 76 + (Math.random() - 0.5) * 6),
+      delayMs: (idx % 6) * 45,
+      color: colors[idx % colors.length],
+      dx: Math.round((Math.random() - 0.5) * 140),
+      rot: Math.round((Math.random() - 0.5) * 320),
+    }));
+    setConfettiBursts(pieces);
+    canvasAudio.play('clap');
+    window.setTimeout(() => {
+      const idSet = new Set(pieces.map((p) => p.id));
+      setConfettiBursts((prev) => prev.filter((p) => !idSet.has(p.id)));
+    }, 2300);
+  }, []);
+
   const handleEndVotingAndShowResults = useCallback(() => {
     const ranked = rankWorkshopElementsByVotes(sceneRef.current.elements);
     updateAppState({
@@ -2448,12 +2557,15 @@ export function WhiteboardEditor({
     });
     setWorkshopHeaderPopover(null);
     setShowVotingResultsModal(true);
+    if (ranked.winnerIds.length > 0) {
+      triggerVotingConfetti();
+    }
     triggerToast(
       ranked.winnerIds.length > 0
         ? `Voting ended — ${ranked.winnerIds.length} top choice${ranked.winnerIds.length > 1 ? 's' : ''} ranked`
         : 'Voting session ended'
     );
-  }, [triggerToast, updateAppState, votingSession]);
+  }, [triggerToast, triggerVotingConfetti, updateAppState, votingSession]);
 
   const handleHighlightTopVoted = useCallback(() => {
     const ranked = rankWorkshopElementsByVotes(sceneRef.current.elements);
@@ -2473,8 +2585,9 @@ export function WhiteboardEditor({
       },
       'Group & Highlight Top Voted'
     );
+    triggerVotingConfetti();
     triggerToast(`Grouped & highlighted ${ranked.winnerIds.length} top voted card${ranked.winnerIds.length > 1 ? 's' : ''}`);
-  }, [commitElementsAndAppState, triggerToast, votingSession]);
+  }, [commitElementsAndAppState, triggerToast, triggerVotingConfetti, votingSession]);
 
   const handleResetWorkshopVotes = useCallback(() => {
     const cleared = sceneRef.current.elements.map((el) =>
@@ -2499,10 +2612,18 @@ export function WhiteboardEditor({
   }, [commitElementsAndAppState, triggerToast, votingSession]);
 
   const handleTogglePrivateBrainstorm = useCallback(() => {
+    if (workspaceMode === 'workshop' && privateBrainstormActive && !facilitatorMode) {
+      triggerToast('Only the Facilitator can reveal Blind Brainstorm cards');
+      return;
+    }
     const next = !privateBrainstormActive;
     updateAppState({ privateBrainstormActive: next });
-    triggerToast(next ? 'Private Brainstorm ON — sticky notes blurred' : 'All sticky notes revealed');
-  }, [privateBrainstormActive, triggerToast, updateAppState]);
+    triggerToast(
+      next
+        ? 'Blind Brainstorm ON — teammates’ sticky notes are masked until reveal'
+        : 'All sticky notes revealed'
+    );
+  }, [facilitatorMode, privateBrainstormActive, triggerToast, updateAppState, workspaceMode]);
 
   const handleRevealAllBrainstorm = useCallback(() => {
     updateAppState({ privateBrainstormActive: false });
@@ -2779,23 +2900,53 @@ export function WhiteboardEditor({
 
   const handleToggleElementLockedById = useCallback(
     (elementId: string) => {
+      const target = sceneRef.current.elements.find((item) => item.id === elementId);
+      if (!target) return;
+      if (
+        workspaceMode === 'workshop' &&
+        !canUserUnlockElement(target, {
+          id: 'local',
+          name: currentUserName || 'Participant',
+          isFacilitator: facilitatorMode,
+          isOwner: facilitatorMode,
+        })
+      ) {
+        triggerToast('Protected by Facilitator Lock — switch to Facilitator Mode to unlock.');
+        return;
+      }
       const next = sceneRef.current.elements.map((item) =>
-        item.id === elementId ? { ...item, locked: !item.locked, version: item.version + 1 } : item
+        item.id === elementId
+          ? {
+              ...item,
+              locked: !item.locked,
+              facilitatorLocked: item.locked ? false : item.facilitatorLocked,
+              version: item.version + 1,
+            }
+          : item
       );
       commitElements(next, true, 'Toggle Layer Lock');
     },
-    [commitElements]
+    [commitElements, currentUserName, facilitatorMode, triggerToast, workspaceMode]
   );
 
   const handleDeleteElementById = useCallback(
     (elementId: string) => {
+      const target = sceneRef.current.elements.find((item) => item.id === elementId);
+      if (target && (target.locked || target.facilitatorLocked)) {
+        triggerToast(
+          target.facilitatorLocked
+            ? 'Protected by Facilitator Lock — cannot delete'
+            : 'Unlock element before deleting'
+        );
+        return;
+      }
       const next = sceneRef.current.elements.map((item) =>
         item.id === elementId ? { ...item, isDeleted: true, version: item.version + 1 } : item
       );
       commitElements(next, true, 'Delete Layer');
       setSelectedIds((prev) => prev.filter((id) => id !== elementId));
     },
-    [commitElements]
+    [commitElements, triggerToast]
   );
 
   const frames = useMemo(
@@ -2827,6 +2978,14 @@ export function WhiteboardEditor({
   const archFilterResult = useMemo(
     () => computeMapFilterVisibility(allPageElements, archMapFilters),
     [allPageElements, archMapFilters]
+  );
+
+  const archBlastRadius = useMemo(
+    () =>
+      archBlastRadiusFocusId
+        ? computeBlastRadius(allPageElements, archBlastRadiusFocusId)
+        : null,
+    [allPageElements, archBlastRadiusFocusId]
   );
 
   const archVerifyOpenIssueCount = useMemo(() => {
@@ -3951,7 +4110,8 @@ export function WhiteboardEditor({
       }
     }
 
-    if (didAutoFitCompactRef.current) return;
+    if (restoredViewportSceneIdRef.current === scene.id && didAutoFitCompactRef.current) return;
+    restoredViewportSceneIdRef.current = scene.id;
     didAutoFitCompactRef.current = true;
 
     try {
@@ -3985,24 +4145,43 @@ export function WhiteboardEditor({
     }
   }, [initialFocusElementId, scene.id, scene.appState.zoom, triggerToast, updateAppState, viewportSize.height, viewportSize.width, visibleElements]);
 
-  // Persist per-board viewport camera position cleanly
+  // Persist per-board viewport camera position cleanly (short debounce + instant unload flush)
+  const flushViewportMem = useCallback(() => {
+    try {
+      const raw = localStorage.getItem('velum_viewport_mem_v1');
+      const mem = raw ? (JSON.parse(raw) as Record<string, { scrollX: number; scrollY: number; zoom: number }>) : {};
+      mem[sceneRef.current.id] = {
+        scrollX: Math.round(sceneRef.current.appState.scrollX),
+        scrollY: Math.round(sceneRef.current.appState.scrollY),
+        zoom: sceneRef.current.appState.zoom,
+      };
+      localStorage.setItem('velum_viewport_mem_v1', JSON.stringify(mem));
+    } catch {
+      // ignore quota errors
+    }
+  }, []);
+
   useEffect(() => {
     const tid = window.setTimeout(() => {
-      try {
-        const raw = localStorage.getItem('velum_viewport_mem_v1');
-        const mem = raw ? (JSON.parse(raw) as Record<string, { scrollX: number; scrollY: number; zoom: number }>) : {};
-        mem[sceneRef.current.id] = {
-          scrollX: Math.round(sceneRef.current.appState.scrollX),
-          scrollY: Math.round(sceneRef.current.appState.scrollY),
-          zoom: sceneRef.current.appState.zoom,
-        };
-        localStorage.setItem('velum_viewport_mem_v1', JSON.stringify(mem));
-      } catch {
-        // ignore quota errors
-      }
-    }, 350);
+      flushViewportMem();
+    }, 90);
     return () => window.clearTimeout(tid);
-  }, [scene.id, scene.appState.scrollX, scene.appState.scrollY, scene.appState.zoom]);
+  }, [flushViewportMem, scene.id, scene.appState.scrollX, scene.appState.scrollY, scene.appState.zoom]);
+
+  useEffect(() => {
+    const onHide = () => flushViewportMem();
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') flushViewportMem();
+    };
+    window.addEventListener('pagehide', onHide);
+    window.addEventListener('beforeunload', onHide);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+      window.removeEventListener('beforeunload', onHide);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [flushViewportMem]);
 
   // Smoothly follow clicked remote collaborator cursor
   useEffect(() => {
@@ -4512,12 +4691,21 @@ export function WhiteboardEditor({
 
   const handleDeleteSelected = useCallback(() => {
     if (selectedIds.length === 0) return;
-    const surviving = scene.elements.filter((el) => !selectedIds.includes(el.id) || el.locked);
+    const lockedCount = scene.elements.filter(
+      (el) => selectedIds.includes(el.id) && (el.locked || el.facilitatorLocked)
+    ).length;
+    const surviving = scene.elements.filter(
+      (el) => !selectedIds.includes(el.id) || el.locked || el.facilitatorLocked
+    );
     const next = cleanDanglingBindings(surviving);
     setSelectedIds([]);
     commitElements(next);
-    canvasAudio.play('crumple');
-  }, [commitElements, scene.elements, selectedIds]);
+    if (lockedCount > 0) {
+      triggerToast('Locked / Facilitator-locked items are protected from deletion');
+    } else {
+      canvasAudio.play('crumple');
+    }
+  }, [commitElements, scene.elements, selectedIds, triggerToast]);
 
   const handleDuplicateSelected = useCallback(() => {
     if (selectedIds.length === 0) return;
@@ -5506,9 +5694,21 @@ export function WhiteboardEditor({
           return;
         }
 
+        if (armedStamp) {
+          e.preventDefault();
+          setArmedStamp(null);
+          return;
+        }
+
         if (selectedIds.length > 0) {
           e.preventDefault();
           setSelectedIds([]);
+          return;
+        }
+        if (zenFocusActive || scene.appState.zenModeEnabled) {
+          e.preventDefault();
+          updateAppState({ zenFocusActive: false, zenModeEnabled: false });
+          triggerToast('Zen Focus OFF');
           return;
         }
         setShowCommandPalette(false);
@@ -5650,7 +5850,7 @@ export function WhiteboardEditor({
         return;
       }
 
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'e') {
         e.preventDefault();
         setShowExportModal(true);
         return;
@@ -5687,17 +5887,25 @@ export function WhiteboardEditor({
 
       const lower = e.key.toLowerCase();
 
-      if (lower === 'z' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        if (!e.shiftKey && subAppToComplexityMode(resolveSceneSubApp(sceneRef.current)) === 'sketch') {
+      if (lower === 'z' && !e.metaKey && !e.ctrlKey) {
+        const isSketchNow = subAppToComplexityMode(resolveSceneSubApp(sceneRef.current)) === 'sketch';
+        if (e.altKey && !e.shiftKey) {
+          e.preventDefault();
           handleToggleSketchZenFocus();
           return;
         }
-        if (selectedIds.length > 0) {
-          handleZoomToFit('selection');
-          triggerToast('Zoomed to selection');
+        if (!e.altKey) {
+          e.preventDefault();
+          if (!e.shiftKey && isSketchNow) {
+            handleToggleSketchZenFocus();
+            return;
+          }
+          if (selectedIds.length > 0) {
+            handleZoomToFit('selection');
+            triggerToast('Zoomed to selection');
+          }
+          return;
         }
-        return;
       }
 
       if (lower === 'q' && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -5761,6 +5969,8 @@ export function WhiteboardEditor({
       if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
         if (subAppToComplexityMode(resolveSceneSubApp(sceneRef.current)) === 'workshop') {
+          cursorChatSlashOpenAtRef.current = performance.now();
+          setCursorChatText('');
           setCursorChatOpen((open) => !open);
           return;
         }
@@ -5785,12 +5995,38 @@ export function WhiteboardEditor({
         subAppToComplexityMode(resolveSceneSubApp(sceneRef.current)) === 'workshop'
       ) {
         e.preventDefault();
+        setWorkshopBulkStickyTick((t) => t + 1);
+        return;
+      }
+
+      if (
+        e.shiftKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === 'f' &&
+        subAppToComplexityMode(resolveSceneSubApp(sceneRef.current)) === 'workshop'
+      ) {
+        e.preventDefault();
         if (selectedIds.length > 0) {
           handleWrapSelectionInSection();
         } else {
           setTool('frame');
           triggerToast('Drag on canvas to create a Section');
         }
+        return;
+      }
+
+      if (
+        e.shiftKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        lower === 'c' &&
+        subAppToComplexityMode(resolveSceneSubApp(sceneRef.current)) === 'sketch'
+      ) {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('velum-toggle-sketch-comments'));
         return;
       }
 
@@ -5856,8 +6092,8 @@ export function WhiteboardEditor({
         e.preventDefault();
         setWorkshopStickersFlyoutTick((n) => n + 1);
       } else if (keyMap[lower]) {
-        const nextTool = keyMap[lower];
         const isSketchNow = subAppToComplexityMode(resolveSceneSubApp(sceneRef.current)) === 'sketch';
+        const nextTool: ElementType = isSketchNow && lower === 'c' ? 'callout' : keyMap[lower];
         if (isSketchNow && lower === 'a' && !e.repeat && toolRef.current === 'arrow') {
           const order: ArrowRouting[] = ['straight', 'curved', 'elbow'];
           const nextRouting = order[(order.indexOf(arrowRouting) + 1) % order.length];
@@ -5962,8 +6198,9 @@ export function WhiteboardEditor({
         const centerWorld = screenToWorld(viewportSize.width / 2, viewportSize.height / 2);
         if (looksLikeSQLDDL(plainText)) {
           e.preventDefault();
-          const sqlEls = parseSQLDDLToElements(plainText, centerWorld, effectiveTheme);
-          if (sqlEls.length > 0) {
+          const rawSqlEls = parseSQLDDLToElements(plainText, centerWorld, effectiveTheme);
+          if (rawSqlEls.length > 0) {
+            const sqlEls = offsetElementsToPreventStacking(rawSqlEls, sceneRef.current.elements);
             commitElements([...sceneRef.current.elements, ...sqlEls], true, 'Paste SQL ERD');
             setSelectedIds(sqlEls.map((el) => el.id));
             setGhostStartersDismissed(true);
@@ -6661,6 +6898,88 @@ export function WhiteboardEditor({
       ctx.moveTo(baseX, baseY);
       ctx.lineTo(toX, toY);
       ctx.stroke();
+    } else if (headType === 'one-mandatory') {
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const px = Math.cos(angle - Math.PI / 2) * 7.5;
+      const py = Math.sin(angle - Math.PI / 2) * 7.5;
+      const b1x = toX - 5 * cos;
+      const b1y = toY - 5 * sin;
+      const b2x = toX - 10.5 * cos;
+      const b2y = toY - 10.5 * sin;
+      ctx.beginPath();
+      ctx.moveTo(b1x - px, b1y - py);
+      ctx.lineTo(b1x + px, b1y + py);
+      ctx.moveTo(b2x - px, b2y - py);
+      ctx.lineTo(b2x + px, b2y + py);
+      ctx.stroke();
+    } else if (headType === 'one-optional') {
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const px = Math.cos(angle - Math.PI / 2) * 7.5;
+      const py = Math.sin(angle - Math.PI / 2) * 7.5;
+      const bx = toX - 5 * cos;
+      const by = toY - 5 * sin;
+      const cx = toX - 13 * cos;
+      const cy = toY - 13 * sin;
+      ctx.beginPath();
+      ctx.moveTo(bx - px, by - py);
+      ctx.lineTo(bx + px, by + py);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = effectiveTheme === 'dark' ? '#0f172a' : '#ffffff';
+      ctx.fill();
+      ctx.stroke();
+    } else if (headType === 'many-mandatory') {
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const baseX = toX - len * 0.85 * cos;
+      const baseY = toY - len * 0.85 * sin;
+      const px = Math.cos(angle - Math.PI / 2);
+      const py = Math.sin(angle - Math.PI / 2);
+      const w1x = toX + px * len * 0.44;
+      const w1y = toY + py * len * 0.44;
+      const w2x = toX - px * len * 0.44;
+      const w2y = toY - py * len * 0.44;
+      const barX = toX - (len * 0.85 + 5) * cos;
+      const barY = toY - (len * 0.85 + 5) * sin;
+      ctx.beginPath();
+      ctx.moveTo(baseX, baseY);
+      ctx.lineTo(w1x, w1y);
+      ctx.moveTo(baseX, baseY);
+      ctx.lineTo(w2x, w2y);
+      ctx.moveTo(baseX, baseY);
+      ctx.lineTo(toX, toY);
+      ctx.moveTo(barX - px * 7.5, barY - py * 7.5);
+      ctx.lineTo(barX + px * 7.5, barY + py * 7.5);
+      ctx.stroke();
+    } else if (headType === 'many-optional') {
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const baseX = toX - len * 0.85 * cos;
+      const baseY = toY - len * 0.85 * sin;
+      const px = Math.cos(angle - Math.PI / 2);
+      const py = Math.sin(angle - Math.PI / 2);
+      const w1x = toX + px * len * 0.44;
+      const w1y = toY + py * len * 0.44;
+      const w2x = toX - px * len * 0.44;
+      const w2y = toY - py * len * 0.44;
+      const cx = toX - (len * 0.85 + 6.5) * cos;
+      const cy = toY - (len * 0.85 + 6.5) * sin;
+      ctx.beginPath();
+      ctx.moveTo(baseX, baseY);
+      ctx.lineTo(w1x, w1y);
+      ctx.moveTo(baseX, baseY);
+      ctx.lineTo(w2x, w2y);
+      ctx.moveTo(baseX, baseY);
+      ctx.lineTo(toX, toY);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = effectiveTheme === 'dark' ? '#0f172a' : '#ffffff';
+      ctx.fill();
+      ctx.stroke();
     } else if (headType === 'triangle') {
       ctx.beginPath();
       ctx.moveTo(toX, toY);
@@ -6939,13 +7258,52 @@ export function WhiteboardEditor({
     if (workspaceMode === 'pro' && architectView === 'maps') {
       const hasFilters = hasActiveMapFilters(archMapFilters);
       const hasFlowStep = Boolean(showArchFlowPlayer && activeArchFlowStep);
-      if (hasFilters || hasFlowStep) {
+      const c4Level = scene.c4Level || 'L2';
+      if (hasFilters || hasFlowStep || archBlastRadius || c4Level === 'L1') {
         const flowNodeSet = new Set(activeArchFlowStep?.nodeIds || []);
         const flowEdgeSet = new Set(activeArchFlowStep?.edgeIds || []);
         baseList = baseList.map((item) => {
           let isDimmed = false;
           if (hasFilters && archFilterResult.dimmedElementIds.has(item.id)) {
             isDimmed = true;
+          }
+          if (c4Level === 'L1') {
+            const isL1Detail =
+              item.shapeVariant === 'erd-table' ||
+              item.shapeVariant === 'sla-pill' ||
+              item.shapeVariant === 'status-badge' ||
+              item.shapeVariant === 'legend-card';
+            if (isL1Detail) isDimmed = true;
+          }
+          if (archBlastRadius) {
+            const isFocus = item.id === archBlastRadius.focusElementId;
+            const isUpstream = archBlastRadius.upstreamNodeIds.has(item.id);
+            const isDownstream = archBlastRadius.downstreamNodeIds.has(item.id);
+            const isImpactEdge =
+              archBlastRadius.upstreamEdgeIds.has(item.id) ||
+              archBlastRadius.downstreamEdgeIds.has(item.id);
+            const isZone =
+              item.shapeVariant === 'vpc-boundary' ||
+              item.shapeVariant === 'swimlane' ||
+              item.type === 'frame';
+            if (isImpactEdge) {
+              return {
+                ...item,
+                opacity: 100,
+                animatedFlow: true,
+                strokeWidth: Math.max(item.strokeWidth || 2, 3),
+              };
+            }
+            if (isFocus || isUpstream || isDownstream) {
+              return {
+                ...item,
+                opacity: 100,
+                shadow: 'lifted',
+              };
+            }
+            if (!isZone) {
+              isDimmed = true;
+            }
           }
           if (hasFlowStep) {
             const isActiveFlowNode = flowNodeSet.has(item.id);
@@ -6976,6 +7334,64 @@ export function WhiteboardEditor({
     }
     const renderList = baseList;
     const collapsedSections = renderList.filter((e) => e.type === 'frame' && e.sectionCollapsed);
+    const matrixQuadrantCountsById = new Map<string, number>();
+    const voteRankById = new Map<string, number>();
+    if (workspaceMode === 'workshop') {
+      const matrixCells = renderList.filter((item) => !item.isDeleted && item.shapeVariant === 'matrix-2x2');
+      if (matrixCells.length > 0) {
+        const cardItems = renderList.filter(
+          (item) =>
+            !item.isDeleted &&
+            (item.type === 'sticky' ||
+              item.shapeVariant === 'sticky' ||
+              (item.type === 'rectangle' &&
+                !item.shapeVariant &&
+                item.shapeVariant !== 'matrix-2x2'))
+        );
+        for (const cell of matrixCells) {
+          const cb = getNormalizedBounds(cell);
+          let count = 0;
+          for (const card of cardItems) {
+            const kb = getNormalizedBounds(card);
+            if (
+              kb.centerX >= cb.minX &&
+              kb.centerX <= cb.maxX &&
+              kb.centerY >= cb.minY &&
+              kb.centerY <= cb.maxY
+            ) {
+              count++;
+            }
+          }
+          matrixQuadrantCountsById.set(cell.id, count);
+        }
+      }
+      if (scene.appState.votingSession?.showWinners) {
+        const votedItems = renderList
+          .filter(
+            (item) =>
+              !item.isDeleted &&
+              !item.locked &&
+              (item.type === 'sticky' || item.type === 'rectangle') &&
+              (item.voteDots?.length ?? item.votes ?? 0) > 0
+          )
+          .sort(
+            (a, b) =>
+              (b.voteDots?.length ?? b.votes ?? 0) - (a.voteDots?.length ?? a.votes ?? 0)
+          );
+        let curRank = 0;
+        let prevVotes = -1;
+        votedItems.forEach((item, idx) => {
+          const v = item.voteDots?.length ?? item.votes ?? 0;
+          if (v !== prevVotes) {
+            curRank = idx + 1;
+            prevVotes = v;
+          }
+          if (curRank <= 3) {
+            voteRankById.set(item.id, curRank);
+          }
+        });
+      }
+    }
     const cullZoom = Math.max(scene.appState.zoom, 0.1);
     const cullPad = 220 / cullZoom;
     const viewMinX = -scene.appState.scrollX / cullZoom - cullPad;
@@ -7163,7 +7579,7 @@ export function WhiteboardEditor({
             secTitle,
             kanbanTag,
             el.sectionCollapsed ? 'Hidden' : null,
-            el.facilitatorLocked ? 'Host Locked' : null,
+            el.facilitatorLocked ? 'Facilitator Locked' : null,
           ]
             .filter(Boolean)
             .join(' · ');
@@ -7413,7 +7829,11 @@ export function WhiteboardEditor({
           }
           ctx.restore();
         }
-      } else if (el.shapeVariant && (el.type === 'rectangle' || el.type === 'ellipse' || el.type === 'diamond')) {
+      } else if (
+        el.shapeVariant &&
+        el.shapeVariant !== 'sticky' &&
+        (el.type === 'rectangle' || el.type === 'ellipse' || el.type === 'diamond')
+      ) {
         signatureVariantHandled =
           drawWorkshopWidgetVariant({
             ctx,
@@ -7438,6 +7858,8 @@ export function WhiteboardEditor({
             fontName: resolveCanvasFontFamily(el.fontFamily ?? 2),
             editingElementId,
             editingTextSlot,
+            matrixQuadrantCount:
+              el.shapeVariant === 'matrix-2x2' ? matrixQuadrantCountsById.get(el.id) ?? 0 : undefined,
           });
         if (!signatureVariantHandled) {
           const spec = getSpecializedShapeSVGPath(el.shapeVariant, b.minX, b.minY, b.width, b.height);
@@ -7462,7 +7884,7 @@ export function WhiteboardEditor({
           ctx.restore();
         }
       } else if (el.type === 'rectangle' || el.type === 'sticky') {
-        if (el.type === 'sticky') {
+        if (el.type === 'sticky' || el.shapeVariant === 'sticky') {
           ctx.save();
           if (workspaceMode === 'workshop') {
             const rad = el.borderRadius !== undefined && el.borderRadius <= 8 ? el.borderRadius : 6;
@@ -7652,6 +8074,17 @@ export function WhiteboardEditor({
           )
         );
         rc.draw(diaDrawable);
+      } else if (el.shapeVariant === 'alignment-scale' && el.type === 'line') {
+        drawAlignmentScaleVariant({
+          ctx,
+          el,
+          b,
+          theme,
+          stroke,
+          accentHex,
+          fontName: resolveCanvasFontFamily(el.fontFamily ?? 2),
+          currentUserKey: collabRef.current?.getClientId() || currentUserName || 'local_user',
+        });
       } else if (el.type === 'arrow' || el.type === 'line') {
         const geom = computeConnectorGeometry(el, visibleElements);
         const routing = el.arrowRouting || 'straight';
@@ -7884,9 +8317,30 @@ export function WhiteboardEditor({
           ? 'marker'
           : el.brushStyle === 'fineliner'
           ? 'fineliner'
+          : el.brushStyle === 'washi'
+          ? 'washi'
           : 'calligraphy';
 
-        if (activeBrush === 'highlighter') {
+        if (activeBrush === 'washi') {
+          ctx.globalAlpha = elemOpacity * 0.56;
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = Math.max(18, el.strokeWidth * 6);
+          ctx.lineCap = 'butt';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(el.x + el.points[0].x, el.y + el.points[0].y);
+          for (let i = 1; i < el.points.length; i++) {
+            ctx.lineTo(el.x + el.points[i].x, el.y + el.points[i].y);
+          }
+          ctx.stroke();
+
+          ctx.globalAlpha = elemOpacity * 0.42;
+          ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.65)';
+          ctx.lineWidth = Math.max(8, el.strokeWidth * 2.5);
+          ctx.setLineDash([4, 8]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (activeBrush === 'highlighter') {
           ctx.globalAlpha = elemOpacity * 0.36;
           if (theme === 'light') ctx.globalCompositeOperation = 'multiply';
           ctx.strokeStyle = stroke;
@@ -8063,31 +8517,53 @@ export function WhiteboardEditor({
         }
         drawC4HealthStatusTag(ctx, el, b, theme);
       } else if (!signatureVariantHandled && el.text && !isEditingThisEl && el.type !== 'table') {
-        const shouldBlurPrivateSticky =
-          workspaceMode === 'workshop' && privateBrainstormActive && el.type === 'sticky';
-        if (shouldBlurPrivateSticky) {
+        const shouldMaskPrivateSticky =
+          workspaceMode === 'workshop' &&
+          isStickyHiddenByPrivateBrainstorm(el, privateBrainstormActive, currentUserName);
+        if (shouldMaskPrivateSticky) {
+          // Strong Blind Mode privacy mask: draw obscured placeholder shimmer lines instead of readable text
           ctx.save();
-          ctx.filter = 'blur(6px)';
-          ctx.globalAlpha = elemOpacity * 0.55;
-        }
-        drawRichTextElementOnCanvas({
-          ctx,
-          el: renderEl,
-          b,
-          theme,
-          stroke,
-          accentHex,
-          elemOpacity,
-          canvasSurfaceBg,
-          obstacles: visibleElements,
-        });
-        if (shouldBlurPrivateSticky) {
+          ctx.fillStyle = theme === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.11)';
+          const barW = Math.max(40, b.width - 40);
+          const cy = b.centerY;
+          ctx.beginPath();
+          ctx.roundRect(b.minX + 20, cy - 22, barW, 9, 4.5);
+          ctx.roundRect(b.minX + 20, cy - 6, barW * 0.78, 9, 4.5);
+          ctx.roundRect(b.minX + 20, cy + 10, barW * 0.56, 9, 4.5);
+          ctx.fill();
           ctx.restore();
+        } else {
+          drawRichTextElementOnCanvas({
+            ctx,
+            el: renderEl,
+            b,
+            theme,
+            stroke,
+            accentHex,
+            elemOpacity,
+            canvasSurfaceBg,
+            obstacles: visibleElements,
+          });
+        }
+      }
+
+      const popStartedAt = recentStampPopRef.current.get(el.id);
+      let stampPopScale = 1;
+      if (popStartedAt !== undefined) {
+        const elapsed = performance.now() - popStartedAt;
+        if (elapsed >= 340) {
+          recentStampPopRef.current.delete(el.id);
+        } else {
+          const t = elapsed / 340;
+          stampPopScale = 1 + Math.sin(t * Math.PI) * 0.24;
         }
       }
 
       // Render Smart Sticky Note extras & strictly Workshop-gated Dot-Voting "+1 Vote" overlay
-      if (el.type === 'sticky') {
+      if (el.type === 'sticky' || el.shapeVariant === 'sticky') {
+        const isHiddenSticky =
+          workspaceMode === 'workshop' &&
+          isStickyHiddenByPrivateBrainstorm(el, privateBrainstormActive, currentUserName);
         drawSmartStickyExtras(
           ctx,
           el,
@@ -8096,7 +8572,9 @@ export function WhiteboardEditor({
           accentHex,
           scene.appState.votingSession,
           workspaceMode === 'workshop',
-          privateBrainstormActive
+          isHiddenSticky,
+          voteRankById.get(el.id),
+          stampPopScale
         );
       } else if (workspaceMode === 'workshop') {
         drawWorkshopVoteOverlay(
@@ -8106,8 +8584,10 @@ export function WhiteboardEditor({
           theme,
           accentHex,
           scene.appState.votingSession,
-          true
+          true,
+          voteRankById.get(el.id)
         );
+        drawElementReactionPills(ctx, el, b, theme, stampPopScale);
       }
 
       // Draw Mind Map Collapse/Expand Pill on parent nodes in Workshop mode
@@ -8140,6 +8620,91 @@ export function WhiteboardEditor({
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(badgeLabel, pillX, pillY + 0.5);
+          ctx.restore();
+        }
+      }
+
+      // Architect Studio Badges (Linked ADRs, #tags, Blast Radius Rings, Drift Highlights)
+      if (workspaceMode === 'pro' && architectView === 'maps' && el.type !== 'arrow' && el.type !== 'line') {
+        const zoomSafe = Math.max(scene.appState.zoom, 0.25);
+        if (el.adrIds && el.adrIds.length > 0) {
+          const adrLabel = el.adrIds.length > 1 ? `${el.adrIds[0]}+${el.adrIds.length - 1}` : el.adrIds[0];
+          const pillW = Math.max(48, adrLabel.length * 6.5 + 12);
+          const pillX = b.maxX - pillW - 6;
+          const pillY = b.minY - 8;
+          ctx.save();
+          ctx.fillStyle = theme === 'dark' ? '#1E3A8A' : '#1D4ED8';
+          ctx.strokeStyle = theme === 'dark' ? '#60A5FA' : '#FFFFFF';
+          ctx.lineWidth = 1.2 / zoomSafe;
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(pillX, pillY, pillW, 16, 6);
+          } else {
+            ctx.rect(pillX, pillY, pillW, 16);
+          }
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '700 9.5px "JetBrains Mono", ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(adrLabel, pillX + pillW / 2, pillY + 8.5);
+          ctx.restore();
+        }
+        if (el.tags && el.tags.length > 0 && b.height >= 64) {
+          const tagLabel = `#${el.tags[0]}${el.tags.length > 1 ? ` +${el.tags.length - 1}` : ''}`;
+          const tagW = Math.min(b.width - 16, Math.max(40, tagLabel.length * 6 + 10));
+          const tagX = b.maxX - tagW - 8;
+          const tagY = b.maxY - 20;
+          ctx.save();
+          ctx.fillStyle = theme === 'dark' ? 'rgba(14,165,233,0.22)' : 'rgba(2,132,199,0.12)';
+          ctx.strokeStyle = theme === 'dark' ? 'rgba(56,189,248,0.55)' : 'rgba(2,132,199,0.35)';
+          ctx.lineWidth = 1 / zoomSafe;
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(tagX, tagY, tagW, 15, 5);
+          } else {
+            ctx.rect(tagX, tagY, tagW, 15);
+          }
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = theme === 'dark' ? '#7DD3FC' : '#0369A1';
+          ctx.font = '600 9px "JetBrains Mono", ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(tagLabel, tagX + tagW / 2, tagY + 8);
+          ctx.restore();
+        }
+        if (archBlastRadius) {
+          const isFocus = el.id === archBlastRadius.focusElementId;
+          const isUp = archBlastRadius.upstreamNodeIds.has(el.id);
+          const isDown = archBlastRadius.downstreamNodeIds.has(el.id);
+          if (isFocus || isUp || isDown) {
+            ctx.save();
+            ctx.strokeStyle = isFocus ? accentHex : isUp ? '#0EA5E9' : '#F59E0B';
+            ctx.lineWidth = (isFocus ? 3 : 2.2) / zoomSafe;
+            ctx.beginPath();
+            if (typeof ctx.roundRect === 'function') {
+              ctx.roundRect(b.minX - 5, b.minY - 5, b.width + 10, b.height + 10, 12);
+            } else {
+              ctx.rect(b.minX - 5, b.minY - 5, b.width + 10, b.height + 10);
+            }
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+        if (driftHighlightIds.includes(el.id)) {
+          ctx.save();
+          ctx.strokeStyle = '#F43F5E';
+          ctx.lineWidth = 2.4 / zoomSafe;
+          ctx.setLineDash([5 / zoomSafe, 3 / zoomSafe]);
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(b.minX - 6, b.minY - 6, b.width + 12, b.height + 12, 12);
+          } else {
+            ctx.rect(b.minX - 6, b.minY - 6, b.width + 12, b.height + 12);
+          }
+          ctx.stroke();
           ctx.restore();
         }
       }
@@ -8385,6 +8950,19 @@ export function WhiteboardEditor({
             ctx.restore();
           }
         }
+      } else if (sel.shapeVariant === 'callout' && !sel.locked) {
+        const b = getNormalizedBounds(sel);
+        const offset = sel.leaderOffset || { x: -48, y: 24 };
+        const pinCx = b.minX + offset.x;
+        const pinCy = b.minY + offset.y;
+        ctx.save();
+        ctx.strokeStyle = accentHex;
+        ctx.lineWidth = 2 / scene.appState.zoom;
+        ctx.setLineDash([3 / scene.appState.zoom, 3 / scene.appState.zoom]);
+        ctx.beginPath();
+        ctx.arc(pinCx, pinCy, 19, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
@@ -8797,6 +9375,9 @@ export function WhiteboardEditor({
     architectView,
     archMapFilters,
     archFilterResult,
+    archBlastRadius,
+    driftHighlightIds,
+    scene.c4Level,
     showArchFlowPlayer,
     activeArchFlowStep,
     pendingEraseIds,
@@ -8915,7 +9496,7 @@ export function WhiteboardEditor({
     if (formatPainterStyle && !scene.appState.viewModeEnabled) {
       const hitTarget = [...visibleElements]
         .reverse()
-        .find((el) => !el.locked && hitTestElement(el, worldPt, 10 / scene.appState.zoom));
+        .find((el) => !el.locked && hitTestElement(el, worldPt, 10 / scene.appState.zoom, visibleElements));
       if (hitTarget) {
         const next = sceneRef.current.elements.map((el) =>
           el.id === hitTarget.id
@@ -9130,7 +9711,7 @@ export function WhiteboardEditor({
       const radius = 14 / Math.max(scene.appState.zoom, 0.3);
       const nextPending = new Set<string>();
       for (const el of scene.elements) {
-        if (!el.isDeleted && !el.locked && hitTestElement(el, worldPt, radius)) {
+        if (!el.isDeleted && !el.locked && hitTestElement(el, worldPt, radius, visibleElements)) {
           nextPending.add(el.id);
         }
       }
@@ -9249,6 +9830,31 @@ export function WhiteboardEditor({
         }
       }
 
+      // 0b. Check draggable Callout Pin badge (allows immediate elastic leader drag)
+      {
+        const z = Math.max(scene.appState.zoom, 0.35);
+        for (let i = visibleElements.length - 1; i >= 0; i--) {
+          const cand = visibleElements[i];
+          if (cand.shapeVariant !== 'callout' || cand.locked) continue;
+          const b = getNormalizedBounds(cand);
+          const offset = cand.leaderOffset || { x: -48, y: 24 };
+          const pinCx = b.minX + offset.x;
+          const pinCy = b.minY + offset.y;
+          if (Math.hypot(worldPt.x - pinCx, worldPt.y - pinCy) <= 18 / z) {
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+            setSelectedIds([cand.id]);
+            preTransformElementsRef.current = scene.elements;
+            didTransformMoveRef.current = false;
+            setInteraction({ type: 'dragging-callout-pin', elementId: cand.id });
+            return;
+          }
+        }
+      }
+
       // 1. Check resize & rotate handles first
       if (selectedIds.length > 0) {
         const selBounds = getSelectionBounds(visibleElements, selectedIds);
@@ -9300,8 +9906,8 @@ export function WhiteboardEditor({
       const hitTol = 8 / scene.appState.zoom;
       const hitCandidates = spatialIndex.queryPointTopDown(worldPt, hitTol);
       const hit =
-        hitCandidates.find((el) => el.type !== 'frame' && hitTestElement(el, worldPt, hitTol)) ||
-        hitCandidates.find((el) => el.type === 'frame' && hitTestElement(el, worldPt, hitTol));
+        hitCandidates.find((el) => el.type !== 'frame' && hitTestElement(el, worldPt, hitTol, visibleElements)) ||
+        hitCandidates.find((el) => el.type === 'frame' && hitTestElement(el, worldPt, hitTol, visibleElements));
 
       if (hit) {
         // Architect Interactive Present Mode: click any box to open Model Record Drawer (no edit/drag)
@@ -9316,6 +9922,14 @@ export function WhiteboardEditor({
         // Workshop Reaction Stamp Wheel click
         if (workspaceMode === 'workshop' && armedStamp && !hit.locked && hit.shapeVariant !== 'matrix-2x2') {
           const stamped = addReactionStampToElement(hit, armedStamp);
+          recentStampPopRef.current.set(hit.id, performance.now());
+          const pumpPopFrames = () => {
+            renderStudioCanvasRef.current();
+            if (recentStampPopRef.current.has(hit.id)) {
+              window.requestAnimationFrame(pumpPopFrames);
+            }
+          };
+          window.requestAnimationFrame(pumpPopFrames);
           commitElements(
             scene.elements.map((el) => (el.id === hit.id ? stamped : el)),
             true,
@@ -9403,6 +10017,90 @@ export function WhiteboardEditor({
             if (item) {
               const updated = cycleTrackerItemStatus(scene.elements, hit.id, item.id);
               commitElements(updated, true, 'Update Tracker Status');
+              setSelectedIds([hit.id]);
+              return;
+            }
+          }
+        }
+
+        // Interactive 1-to-5 Alignment Scale Chip / Bar Click
+        if (hit.shapeVariant === 'alignment-scale' && !hit.locked) {
+          const score = hitTestAlignmentScaleScore(hit, worldPt);
+          if (score) {
+            const voterKey = collabRef.current?.getClientId() || currentUserName || 'local_user';
+            const prevMap = { ...(hit.alignmentUserVotes || {}) };
+            const prevScore = prevMap[voterKey];
+            if (String(prevScore) === score) {
+              delete prevMap[voterKey];
+            } else {
+              prevMap[voterKey] = Number(score);
+            }
+            const nextCounts: Record<string, number> = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
+            Object.values(prevMap).forEach((val) => {
+              const k = String(val);
+              if (nextCounts[k] !== undefined) nextCounts[k] += 1;
+            });
+            const updatedScale: ExcalidrawElement = {
+              ...hit,
+              alignmentUserVotes: prevMap,
+              alignmentVotes: nextCounts,
+              version: hit.version + 1,
+            };
+            commitElements(
+              scene.elements.map((el) => (el.id === hit.id ? updatedScale : el)),
+              true,
+              `Alignment Scale: ${score}/5`
+            );
+            setSelectedIds([hit.id]);
+            triggerToast(
+              String(prevScore) === score ? 'Cleared alignment vote' : `Aligned on ${score}/5`
+            );
+            return;
+          }
+        }
+
+        // Interactive Doc Card Markdown Checklist Toggle
+        if (hit.shapeVariant === 'workshop-doc' && !hit.locked && hit.text) {
+          const b = getNormalizedBounds(hit);
+          if (worldPt.x >= b.minX + 14 && worldPt.x <= b.minX + 42 && worldPt.y >= b.minY + 48) {
+            const rawLines = hit.text.split('\n');
+            let curY = b.minY + 38 + 16;
+            let matchedIdx: number | null = null;
+            for (let i = 0; i < rawLines.length; i++) {
+              const trimmed = rawLines[i].trim();
+              if (!trimmed) {
+                curY += 8;
+                continue;
+              }
+              if (/^-\s+\[( |x|X)\]\s+/.test(trimmed)) {
+                if (worldPt.y >= curY - 4 && worldPt.y <= curY + 20) {
+                  matchedIdx = i;
+                  break;
+                }
+                curY += 18;
+              } else if (trimmed.startsWith('# ')) {
+                curY += 30;
+              } else if (trimmed.startsWith('## ')) {
+                curY += 20;
+              } else {
+                curY += 18;
+              }
+            }
+            if (matchedIdx !== null) {
+              rawLines[matchedIdx] = rawLines[matchedIdx].replace(
+                /^(\s*-\s*)\[( |x|X)\]/,
+                (_m, prefix, mark) => `${prefix}[${mark === ' ' ? 'x' : ' '}]`
+              );
+              const nextDoc: ExcalidrawElement = {
+                ...hit,
+                text: rawLines.join('\n'),
+                version: hit.version + 1,
+              };
+              commitElements(
+                scene.elements.map((el) => (el.id === hit.id ? nextDoc : el)),
+                true,
+                'Toggle Doc Checklist'
+              );
               setSelectedIds([hit.id]);
               return;
             }
@@ -9645,13 +10343,30 @@ export function WhiteboardEditor({
       return;
     }
 
-    // Drawing new shape (including Highlighter & Magnetic Port Snapping for connectors)
+    // Drawing new shape (Callout Pin places directly on click; others drag to draw)
+    if (tool === 'callout') {
+      const pinEl = createCalloutPinElement(
+        worldPt,
+        scene.elements,
+        effectiveTheme,
+        'Callout note',
+        roughness
+      );
+      commitElements([...scene.elements, pinEl], true, `Add Callout Pin #${pinEl.calloutNumber ?? 1}`);
+      canvasAudio.play('pop');
+      setSelectedIds([pinEl.id]);
+      triggerToast(`Placed Callout Pin #${pinEl.calloutNumber ?? 1}`);
+      if (!toolLocked) setTool('selection');
+      return;
+    }
+
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
       // ignore
     }
 
+    freedrawDwellSnappedRef.current = false;
     const isHighlighterTool = tool === 'highlighter';
     const allowConnectorSnap = (tool === 'arrow' || tool === 'line') && !e.altKey && snapToPort;
     const snapRadius = 28 / Math.max(scene.appState.zoom, 0.35);
@@ -9844,11 +10559,11 @@ export function WhiteboardEditor({
           const hoverTol = 8 / Math.max(scene.appState.zoom, 0.4);
           const hoverCandidates = spatialIndex.queryPointTopDown(worldPt, hoverTol);
           const nonFrameHover = hoverCandidates.find(
-            (el) => el.type !== 'frame' && hitTestElement(el, worldPt, hoverTol)
+            (el) => el.type !== 'frame' && hitTestElement(el, worldPt, hoverTol, visibleElements)
           );
           const frameHover =
             nonFrameHover ||
-            hoverCandidates.find((el) => el.type === 'frame' && hitTestElement(el, worldPt, hoverTol));
+            hoverCandidates.find((el) => el.type === 'frame' && hitTestElement(el, worldPt, hoverTol, visibleElements));
           setHoveredElementId(frameHover?.id || null);
         } else {
           setHoveredElementId(null);
@@ -9868,7 +10583,7 @@ export function WhiteboardEditor({
             (el) =>
               el.id !== selectedElements[0].id &&
               el.type !== 'frame' &&
-              hitTestElement(el, worldPt, altTol)
+              hitTestElement(el, worldPt, altTol, visibleElements)
           );
         setAltHoveredElementId(hovered?.id || null);
       } else if (altHoveredElementId) {
@@ -9879,7 +10594,7 @@ export function WhiteboardEditor({
         const paintTol = 10 / scene.appState.zoom;
         const paintHit = spatialIndex
           .queryPointTopDown(worldPt, paintTol)
-          .find((el) => !el.locked && hitTestElement(el, worldPt, paintTol));
+          .find((el) => !el.locked && hitTestElement(el, worldPt, paintTol, visibleElements));
         setFormatPainterHoverId(paintHit?.id || null);
       } else if (formatPainterHoverId) {
         setFormatPainterHoverId(null);
@@ -9938,7 +10653,7 @@ export function WhiteboardEditor({
       const eraseCandidates = spatialIndex.queryPointTopDown(worldPt, radius);
       for (const el of eraseCandidates) {
         if (el.isDeleted || el.locked || pendingEraseIdsRef.current.has(el.id)) continue;
-        if (hitTestElement(el, worldPt, radius)) {
+        if (hitTestElement(el, worldPt, radius, visibleElements)) {
           pendingEraseIdsRef.current.add(el.id);
           addedAny = true;
         }
@@ -10006,6 +10721,24 @@ export function WhiteboardEditor({
         if (el.id !== interaction.elementId) return el;
         const t = projectPointToConnectorT(el, worldPt);
         return { ...el, labelPosition: t, version: el.version + 1 };
+      });
+      applyLiveScenePatch({ elements: next });
+      return;
+    }
+
+    if (interaction.type === 'dragging-callout-pin') {
+      didTransformMoveRef.current = true;
+      const next = scene.elements.map((el) => {
+        if (el.id !== interaction.elementId) return el;
+        const b = getNormalizedBounds(el);
+        return {
+          ...el,
+          leaderOffset: {
+            x: Math.round(worldPt.x - b.minX),
+            y: Math.round(worldPt.y - b.minY),
+          },
+          version: el.version + 1,
+        };
       });
       applyLiveScenePatch({ elements: next });
       return;
@@ -10255,6 +10988,9 @@ export function WhiteboardEditor({
       const resizedIds = new Set(interaction.initialElements.keys());
       let next: ExcalidrawElement[];
       if (interaction.initialElements.size > 1) {
+        const anyLocked = Array.from(interaction.initialElements.values()).some(
+          (el) => el.aspectRatioLocked === true
+        );
         next = applyResizeToSelectionGroup(
           scene.elements,
           interaction.initialElements,
@@ -10262,7 +10998,7 @@ export function WhiteboardEditor({
           interaction.handle,
           dx,
           dy,
-          e.shiftKey
+          e.shiftKey || anyLocked
         );
       } else {
         next = scene.elements.map((el) => {
@@ -10272,7 +11008,7 @@ export function WhiteboardEditor({
             init.type === 'image'
               ? init.aspectRatioLocked !== false
               : Boolean(init.aspectRatioLocked);
-          const lockAspect = e.shiftKey ? !baseLock : baseLock;
+          const lockAspect = e.shiftKey ? true : baseLock;
           return applyResizeToElement(init, interaction.handle, dx, dy, {
             lockAspectRatio: lockAspect,
             scaleFontSize: init.type === 'text' && interaction.handle.length === 2,
@@ -10346,13 +11082,33 @@ export function WhiteboardEditor({
         const pressures = [...(draftElement.pointPressures || prevPts.map(() => 0.55)), dynamicPressure];
         const xs = pts.map((p) => p.x);
         const ys = pts.map((p) => p.y);
-        setDraftElement({
+        const updatedDraft: ExcalidrawElement = {
           ...draftElement,
           points: pts,
           pointPressures: pressures,
           width: Math.max(10, Math.max(...xs) - Math.min(...xs)),
           height: Math.max(10, Math.max(...ys) - Math.min(...ys)),
-        });
+        };
+        setDraftElement(updatedDraft);
+        draftElementRef.current = updatedDraft;
+        if (freedrawDwellTimerRef.current) {
+          window.clearTimeout(freedrawDwellTimerRef.current);
+          freedrawDwellTimerRef.current = null;
+        }
+        if (!updatedDraft.isHighlighter && updatedDraft.brushStyle !== 'washi' && pts.length >= 6) {
+          freedrawDwellTimerRef.current = window.setTimeout(() => {
+            const latest = draftElementRef.current;
+            if (!latest || latest.type !== 'freedraw') return;
+            const match = recognizeHandDrawnShapeEnhanced(latest);
+            if (match && match.confidence >= 0.72) {
+              freedrawDwellSnappedRef.current = true;
+              const snappedEl = { ...match.element, id: latest.id };
+              draftElementRef.current = snappedEl;
+              setDraftElement(snappedEl);
+              triggerToast(`Snapped stroke → ${match.label}`);
+            }
+          }, 600);
+        }
       } else if (draftElement.type === 'arrow' || draftElement.type === 'line') {
         const rawDx = worldPt.x - interaction.startWorld.x;
         const rawDy = worldPt.y - interaction.startWorld.y;
@@ -10426,6 +11182,20 @@ export function WhiteboardEditor({
       } else {
         let w = worldPt.x - interaction.startWorld.x;
         let h = worldPt.y - interaction.startWorld.y;
+        if (draftElement.type === 'sticky') {
+          if (Math.hypot(w, h) < 20) {
+            setDraftElement({ ...draftElement, width: 180, height: 168 });
+          } else {
+            const clampedW = Math.max(180, Math.abs(w));
+            const clampedH = Math.min(Math.max(168, Math.abs(h)), clampedW * 1.45);
+            setDraftElement({
+              ...draftElement,
+              width: Math.sign(w || 1) * clampedW,
+              height: Math.sign(h || 1) * clampedH,
+            });
+          }
+          return;
+        }
         if (e.shiftKey) {
           const side = Math.max(Math.abs(w), Math.abs(h));
           w = Math.sign(w || 1) * side;
@@ -10437,6 +11207,10 @@ export function WhiteboardEditor({
   };
 
   const handlePointerUp = (e?: React.PointerEvent<HTMLCanvasElement>) => {
+    if (freedrawDwellTimerRef.current) {
+      window.clearTimeout(freedrawDwellTimerRef.current);
+      freedrawDwellTimerRef.current = null;
+    }
     if (e) {
       try {
         if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -10540,17 +11314,32 @@ export function WhiteboardEditor({
       if (
         finalized.type !== 'freedraw' &&
         finalized.type !== 'arrow' &&
-        finalized.type !== 'line'
+        finalized.type !== 'line' &&
+        !freedrawDwellSnappedRef.current
       ) {
         const b = getNormalizedBounds(finalized);
-        finalized = {
-          ...finalized,
-          x: b.minX,
-          y: b.minY,
-          width: Math.max(finalized.type === 'sticky' ? 180 : 80, b.width),
-          height: Math.max(finalized.type === 'sticky' ? 160 : 54, b.height),
-        };
+        if (finalized.type === 'sticky') {
+          const safeW = Math.max(180, b.width);
+          const safeH = Math.min(Math.max(168, b.height), safeW * 1.45);
+          finalized = {
+            ...finalized,
+            x: b.minX,
+            y: b.minY,
+            width: safeW,
+            height: safeH,
+          };
+        } else {
+          finalized = {
+            ...finalized,
+            x: b.minX,
+            y: b.minY,
+            width: Math.max(80, b.width),
+            height: Math.max(54, b.height),
+          };
+        }
       }
+      const wasDwellSnapped = freedrawDwellSnappedRef.current;
+      freedrawDwellSnappedRef.current = false;
 
       // Freehand Pen single-step undo batching + Smart Shape Recognition
       if (finalized.type === 'freedraw') {
@@ -10621,7 +11410,7 @@ export function WhiteboardEditor({
         }
         commitElements([...scene.elements, finalized], true, `Add ${finalized.type}`);
         canvasAudio.play('pop');
-        setSelectedIds([finalized.id]);
+        setSelectedIds(wasDwellSnapped && workspaceMode === 'sketch' ? [] : [finalized.id]);
         setRecognizedShape(null);
         if (finalized.type === 'sticky') {
           window.requestAnimationFrame(() => {
@@ -10633,7 +11422,7 @@ export function WhiteboardEditor({
       setDraftElement(null);
       setHoveredBindTargetId(null);
       setHoveredPort(null);
-      if (!toolLocked && finalized.type !== 'freedraw') {
+      if (!toolLocked && finalized.type !== 'freedraw' && !wasDwellSnapped) {
         setTool('selection');
       }
     } else if (interaction.type === 'erasing-stroke') {
@@ -10674,7 +11463,8 @@ export function WhiteboardEditor({
       interaction.type === 'dragging-endpoint' ||
       interaction.type === 'rotating' ||
       interaction.type === 'bending' ||
-      interaction.type === 'dragging-label'
+      interaction.type === 'dragging-label' ||
+      interaction.type === 'dragging-callout-pin'
     ) {
       if (didTransformMoveRef.current && preTransformElementsRef.current) {
         const preSnapshot = preTransformElementsRef.current;
@@ -10686,6 +11476,8 @@ export function WhiteboardEditor({
             ? 'Adjust Connector'
             : interaction.type === 'dragging-label'
             ? 'Move Label'
+            : interaction.type === 'dragging-callout-pin'
+            ? 'Move Callout Pin'
             : interaction.type === 'resizing-table-col'
             ? 'Resize Table Column'
             : interaction.type === 'resizing'
@@ -10791,22 +11583,78 @@ export function WhiteboardEditor({
             } else if (movedIds.size === 1) {
               const movedId = Array.from(movedIds)[0];
               const movedSticky = finalElements.find(
-                (el) => el.id === movedId && (el.shapeVariant === 'sticky' || el.type === 'rectangle')
+                (el) =>
+                  el.id === movedId &&
+                  (el.type === 'sticky' ||
+                    el.shapeVariant === 'sticky' ||
+                    (el.type === 'rectangle' && el.shapeVariant !== 'matrix-2x2'))
               );
               if (movedSticky) {
                 const sMidX = movedSticky.x + movedSticky.width / 2;
                 const sMidY = movedSticky.y + movedSticky.height / 2;
-                const matrixQuad = finalElements.find(
+                const matrixQuads = finalElements.filter(
+                  (el) => !el.isDeleted && el.shapeVariant === 'matrix-2x2'
+                );
+                const hitQuad = matrixQuads.find(
                   (el) =>
-                    !el.isDeleted &&
-                    el.shapeVariant === 'matrix-2x2' &&
                     sMidX >= el.x &&
                     sMidX <= el.x + el.width &&
                     sMidY >= el.y &&
                     sMidY <= el.y + el.height
                 );
-                if (matrixQuad) {
-                  triggerToast(`Classified sticky into ${matrixQuad.text || 'matrix quadrant'}`);
+                if (hitQuad) {
+                  let minMx = Infinity,
+                    minMy = Infinity,
+                    maxMx = -Infinity,
+                    maxMy = -Infinity;
+                  matrixQuads.forEach((q) => {
+                    minMx = Math.min(minMx, q.x);
+                    minMy = Math.min(minMy, q.y);
+                    maxMx = Math.max(maxMx, q.x + q.width);
+                    maxMy = Math.max(maxMy, q.y + q.height);
+                  });
+                  const matrixBox = {
+                    x: minMx,
+                    y: minMy,
+                    width: Math.max(hitQuad.width, maxMx - minMx),
+                    height: Math.max(hitQuad.height, maxMy - minMy),
+                    type: 'impact-effort' as const,
+                  };
+                  const classified = classifyStickyIn2x2Quadrant(movedSticky, matrixBox);
+                  const existingInQuad = finalElements.filter(
+                    (el) =>
+                      el.id !== movedSticky.id &&
+                      !el.isDeleted &&
+                      (el.type === 'sticky' ||
+                        el.shapeVariant === 'sticky' ||
+                        (el.type === 'rectangle' && el.shapeVariant !== 'matrix-2x2')) &&
+                      el.x + el.width / 2 >= hitQuad.x &&
+                      el.x + el.width / 2 <= hitQuad.x + hitQuad.width &&
+                      el.y + el.height / 2 >= hitQuad.y &&
+                      el.y + el.height / 2 <= hitQuad.y + hitQuad.height
+                  ).length;
+                  const staggerOffsetX = ((existingInQuad % 2) - 0.5) * 26;
+                  const staggerOffsetY = (Math.floor(existingInQuad / 2) % 2) * 22;
+                  const snappedX = Math.max(
+                    hitQuad.x + 14,
+                    Math.min(
+                      hitQuad.x + hitQuad.width - movedSticky.width - 14,
+                      Math.round(classified.snapX + staggerOffsetX)
+                    )
+                  );
+                  const snappedY = Math.max(
+                    hitQuad.y + 52,
+                    Math.min(
+                      hitQuad.y + hitQuad.height - movedSticky.height - 12,
+                      Math.round(classified.snapY + staggerOffsetY)
+                    )
+                  );
+                  finalElements = finalElements.map((el) =>
+                    el.id === movedSticky.id
+                      ? { ...el, x: snappedX, y: snappedY, version: el.version + 1 }
+                      : el
+                  );
+                  triggerToast(`Snapped to ${classified.quadrantLabel}`);
                   canvasAudio.play('snap');
                 }
               }
@@ -10863,7 +11711,8 @@ export function WhiteboardEditor({
   const handleDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (
       scene.appState.viewModeEnabled ||
-      performance.now() - justFinishedMultipointAtRef.current < 320
+      performance.now() - justFinishedMultipointAtRef.current < 320 ||
+      (workspaceMode === 'workshop' && (votingSession.active || Boolean(armedStamp)))
     ) {
       return;
     }
@@ -10872,8 +11721,8 @@ export function WhiteboardEditor({
     const dblTol = 10 / scene.appState.zoom;
     const dblCandidates = spatialIndex.queryPointTopDown(worldPt, dblTol);
     const hit =
-      dblCandidates.find((el) => el.type !== 'frame' && hitTestElement(el, worldPt, dblTol)) ||
-      dblCandidates.find((el) => el.type === 'frame' && hitTestElement(el, worldPt, dblTol));
+      dblCandidates.find((el) => el.type !== 'frame' && hitTestElement(el, worldPt, dblTol, visibleElements)) ||
+      dblCandidates.find((el) => el.type === 'frame' && hitTestElement(el, worldPt, dblTol, visibleElements));
 
     if (hit && hit.shapeVariant === 'erd-table' && !hit.locked) {
       setSelectedIds([hit.id]);
@@ -11114,7 +11963,7 @@ export function WhiteboardEditor({
     const worldPt = screenToWorld(e.clientX, e.clientY);
     const hit = spatialIndex
       .queryPointTopDown(worldPt, 8)
-      .find((el) => hitTestElement(el, worldPt, 8));
+      .find((el) => hitTestElement(el, worldPt, 8, visibleElements));
     if (hit && !selectedIds.includes(hit.id)) {
       setSelectedIds([hit.id]);
     }
@@ -12674,7 +13523,7 @@ export function WhiteboardEditor({
               const wp = screenToWorld(sx, sy);
               const hit = [...visibleElements]
                 .reverse()
-                .find((el) => hitTestElement(el, wp, 14 / sceneRef.current.appState.zoom));
+                .find((el) => hitTestElement(el, wp, 14 / sceneRef.current.appState.zoom, visibleElements));
               if (hit) {
                 setSelectedIds([hit.id]);
                 setRadialMenu({ screenX: sx, screenY: sy, elementId: hit.id });
@@ -13328,6 +14177,7 @@ export function WhiteboardEditor({
                 setArrowRouting(routing);
                 applyPropertyToSelected({ arrowRouting: routing });
               }}
+              onCycleStartArrowhead={(head) => applyPropertyToSelected({ startArrowhead: head })}
               onCycleEndArrowhead={(head) => applyPropertyToSelected({ endArrowhead: head })}
               onToggleAnimatedFlow={() =>
                 applyPropertyToSelected({ animatedFlow: !selectedElements[0]?.animatedFlow })
@@ -13346,6 +14196,16 @@ export function WhiteboardEditor({
               }
               onDelete={handleDeleteSelected}
               onTableAction={handleTableAction}
+              onEditErdTable={(elId) => setEditingErdTableId(elId)}
+              onBlastRadius={(elId) => {
+                setArchBlastRadiusFocusId(elId);
+                const res = computeBlastRadius(allPageElements, elId);
+                triggerToast(
+                  res
+                    ? `Blast radius: ${res.upstreamList.length} upstream · ${res.downstreamList.length} downstream`
+                    : 'Computed Blast Radius'
+                );
+              }}
               formatPainterArmed={Boolean(formatPainterStyle)}
               onToggleFormatPainter={handleToggleFormatPainter}
               onUntangleSelection={() => handleUntangleBoard('LR', true)}
@@ -13535,8 +14395,8 @@ export function WhiteboardEditor({
         viewportHeight={viewportSize.height}
         isInteracting={interaction.type !== 'idle'}
         isEditingText={editingElementId !== null || editingTableCell !== null}
-        isPresenting={isPresenting}
-        viewModeEnabled={Boolean(scene.appState.viewModeEnabled)}
+        isPresenting={isPresenting || (workspaceMode === 'pro' && archMapPresentMode)}
+        viewModeEnabled={Boolean(scene.appState.viewModeEnabled) || (workspaceMode === 'pro' && archMapPresentMode)}
         formatPainterArmed={Boolean(formatPainterStyle)}
         formatPainterContinuous={polishPrefs.formatPainterContinuous}
         onToggleFormatPainterContinuous={() =>
@@ -13546,7 +14406,12 @@ export function WhiteboardEditor({
           setFormatPainterStyle(null);
           setFormatPainterHoverId(null);
         }}
-        onDirectionalSpawn={handleDirectionalSpawn}
+        onDirectionalSpawn={(sourceId, dir) => {
+          if (workspaceMode === 'workshop' && (votingSession.active || Boolean(armedStamp))) {
+            return;
+          }
+          handleDirectionalSpawn(sourceId, dir);
+        }}
         onCornerRadiusLive={handleCornerRadiusLive}
         onCornerRadiusCommit={handleCornerRadiusCommit}
         onUniformSpacingLive={handleUniformSpacingLive}
@@ -13698,8 +14563,20 @@ export function WhiteboardEditor({
                 <button
                   type="button"
                   data-testid="workshop-phase-private-btn"
+                  disabled={privateBrainstormActive && !facilitatorMode}
+                  title={
+                    privateBrainstormActive && !facilitatorMode
+                      ? 'Only the Facilitator can reveal Blind Brainstorm cards'
+                      : privateBrainstormActive
+                      ? 'Reveal all masked sticky notes'
+                      : 'Blur teammates’ sticky notes (Blind Brainstorm)'
+                  }
                   onClick={handleTogglePrivateBrainstorm}
-                  className="h-7 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
+                  className={`h-7 px-2.5 rounded-[7px] text-[11.5px] font-medium transition-colors ${
+                    privateBrainstormActive && !facilitatorMode
+                      ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] opacity-60 cursor-not-allowed'
+                      : 'bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink)] cursor-pointer'
+                  }`}
                 >
                   {privateBrainstormActive ? 'Reveal Cards' : 'Blur Cards'}
                 </button>
@@ -13731,6 +14608,73 @@ export function WhiteboardEditor({
         </div>
       )}
 
+      {/* Celebratory Confetti Burst Overlay (Dot-Voting Results Reveal) */}
+      {confettiBursts.length > 0 && (
+        <div
+          aria-hidden="true"
+          data-testid="workshop-confetti-layer"
+          className="pointer-events-none absolute inset-0 overflow-hidden z-45"
+        >
+          {confettiBursts.map((c) => (
+            <span
+              key={c.id}
+              style={{
+                left: `${c.leftPct}%`,
+                top: '18%',
+                backgroundColor: c.color,
+                animationDelay: `${c.delayMs}ms`,
+                ['--emote-drift' as string]: `${c.dx}px`,
+                transform: `rotate(${c.rot}deg)`,
+              }}
+              className="absolute w-2.5 h-3.5 rounded-[2px] velum-emote-rise shadow-xs"
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Ephemeral Local Cursor Chat Speech Bubbles (6s fade-out) */}
+      {localCursorChatBubbles.map((bubble) => {
+        const remaining = Math.max(0, bubble.expiresAt - cursorChatNow);
+        const fadeOpacity = remaining < 1000 ? Math.max(0, remaining / 1000) : 1;
+        return (
+          <div
+            key={bubble.id}
+            data-testid="workshop-cursor-chat-bubble"
+            style={{
+              left: `${Math.max(72, Math.min(viewportSize.width - 260, cursorChatPos.x + 20))}px`,
+              top: `${Math.max(20, Math.min(viewportSize.height - 96, cursorChatPos.y - 12))}px`,
+              opacity: fadeOpacity,
+            }}
+            className="pointer-events-none absolute z-40 max-w-[240px] px-3 py-1.5 rounded-2xl rounded-bl-xs bg-indigo-600 text-white shadow-lg border border-indigo-400/50 transition-opacity duration-200"
+          >
+            <span className="text-[10.5px] font-bold opacity-85 mr-1.5">{bubble.userName}:</span>
+            <span className="text-[12px] font-medium break-words">{bubble.message}</span>
+          </div>
+        );
+      })}
+
+      {/* Persistent Armed Stamp Indicator Pill */}
+      {workspaceMode === 'workshop' && armedStamp && !isPresenting && (
+        <div
+          data-testid="workshop-armed-stamp-pill"
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute bottom-20 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-slate-900 border border-slate-700/80 text-white shadow-[var(--velum-shadow-lg)]"
+        >
+          <span className="text-[16px] leading-none">{armedStamp}</span>
+          <span className="text-[12px] font-semibold">
+            Stamp Armed — click any card
+          </span>
+          <button
+            type="button"
+            data-testid="workshop-armed-stamp-done-btn"
+            onClick={() => setArmedStamp(null)}
+            className="px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[11px] font-semibold cursor-pointer transition-colors"
+          >
+            Done (Esc)
+          </button>
+        </div>
+      )}
+
       {/* Cursor Chat Floating Pill (`/` shortcut or Stickers tray) */}
       {cursorChatOpen && (
         <div
@@ -13750,8 +14694,13 @@ export function WhiteboardEditor({
             autoFocus
             value={cursorChatText}
             onChange={(e) => {
-              setCursorChatText(e.target.value);
-              collabRef.current?.sendCursorChat(e.target.value);
+              const rawVal = e.target.value;
+              const val =
+                rawVal === '/' && performance.now() - cursorChatSlashOpenAtRef.current < 180
+                  ? ''
+                  : rawVal;
+              setCursorChatText(val);
+              collabRef.current?.sendCursorChat(val);
             }}
             onKeyDown={(e) => {
               e.stopPropagation();
@@ -13760,8 +14709,16 @@ export function WhiteboardEditor({
                 setCursorChatText('');
               } else if (e.key === 'Enter' && cursorChatText.trim()) {
                 const msgText = cursorChatText.trim();
+                const bubble = createCursorChatBubble(
+                  { id: 'local', name: currentUserName || 'You', color: '#4F46E5' },
+                  msgText,
+                  cursorChatPos.x,
+                  cursorChatPos.y,
+                  6000
+                );
+                setCursorChatNow(Date.now());
+                setLocalCursorChatBubbles((prev) => [...prev.slice(-2), bubble]);
                 collabRef.current?.sendCursorChat(msgText);
-                triggerToast(`${currentUserName || 'You'}: "${msgText}"`);
                 setCursorChatOpen(false);
                 setCursorChatText('');
               }
@@ -14096,7 +15053,15 @@ export function WhiteboardEditor({
             </div>
             <p className="text-[12.5px] leading-relaxed text-[var(--velum-ink-muted)]">
               Double-click anywhere to type · Drag a shape or pen to draw · Press{' '}
-              <span className="font-mono-tabular font-semibold text-[var(--velum-ink-secondary)]">⌘K</span> for Quick Finder
+              <span className="inline-flex items-center gap-0.5 align-baseline">
+                <kbd className="inline-flex h-4 min-w-[16px] items-center justify-center rounded border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] px-1 text-[10.5px] font-mono-tabular font-semibold text-[var(--velum-ink-secondary)]">
+                  ⌘
+                </kbd>
+                <kbd className="inline-flex h-4 min-w-[16px] items-center justify-center rounded border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] px-1 text-[10.5px] font-mono-tabular font-semibold text-[var(--velum-ink-secondary)]">
+                  K
+                </kbd>
+              </span>{' '}
+              for Quick Finder
             </p>
           </div>
         </div>
@@ -14226,6 +15191,8 @@ export function WhiteboardEditor({
         selectedIds={selectedIds}
         comments={scene.comments}
         sceneTitle={scene.title}
+        privateBrainstormActive={workspaceMode === 'workshop' && privateBrainstormActive}
+        currentUserName={currentUserName}
         onSelectElement={(elementId) => {
           const target = visibleElements.find((e) => e.id === elementId);
           if (target) {
@@ -14680,18 +15647,18 @@ export function WhiteboardEditor({
         <header
           data-testid="workshop-top-bar"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`hidden sm:flex shrink-0 relative h-[44px] z-[45] bg-[var(--velum-surface)] border-b border-[var(--velum-border)] px-3 items-center justify-between gap-2 transition-opacity duration-200 ${
+          className={`hidden sm:flex shrink-0 relative h-[44px] z-[45] bg-[var(--velum-surface)] border-b border-[var(--velum-border)] px-2 items-center justify-between gap-1.5 transition-opacity duration-200 ${
             zenFadeActive ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
         >
-          <div className="relative flex items-center gap-1 min-w-0 shrink-0">
+          <div className="relative flex items-center gap-0.5 min-w-0 shrink-0">
             <button
               type="button"
               data-testid="top-velum-home-btn"
               onClick={() => onBackToWorkspace()}
               title="Back to Overview (switch apps)"
               aria-label="Back to Overview"
-              className="h-7 px-2 rounded-[6px] flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 transition-colors"
+              className="w-7 2xl:w-auto 2xl:px-1.5 h-7 rounded-[6px] flex items-center justify-center gap-1.5 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 transition-colors"
             >
               <VelumBrandMark className="w-4 h-4 shrink-0" />
               <span className="hidden 2xl:inline">Overview</span>
@@ -14722,7 +15689,7 @@ export function WhiteboardEditor({
                   title={scene.title}
                   value={scene.title}
                   onChange={(e) => onUpdateScene({ ...scene, title: e.target.value })}
-                  className="bg-transparent font-semibold text-[12.5px] text-[var(--velum-ink)] w-24 md:w-28 xl:w-32 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 h-7 transition-colors"
+                  className="bg-transparent font-semibold text-[12px] text-[var(--velum-ink)] w-32 md:w-36 lg:w-40 xl:w-44 focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 h-7 transition-colors"
                 />
                 <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
                 <div className="flex items-center gap-0.5 shrink-0">
@@ -14732,7 +15699,7 @@ export function WhiteboardEditor({
                     title="Undo (⌘Z)"
                     disabled={undoStack.length === 0}
                     onClick={handleUndo}
-                    className="w-7 h-7 rounded-[6px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
+                    className="w-6.5 h-7 rounded-[6px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
                   >
                     <IconUndo className="w-4 h-4" />
                   </button>
@@ -14742,7 +15709,7 @@ export function WhiteboardEditor({
                     title="Redo (⇧⌘Z)"
                     disabled={redoStack.length === 0}
                     onClick={handleRedo}
-                    className="w-7 h-7 rounded-[6px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
+                    className="w-6.5 h-7 rounded-[6px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
                   >
                     <IconRedo className="w-4 h-4" />
                   </button>
@@ -14771,7 +15738,7 @@ export function WhiteboardEditor({
                         updateAppState({ workshopStage: stage });
                         triggerToast(`Workshop phase → ${stage[0].toUpperCase() + stage.slice(1)}`);
                       }}
-                      className={`h-6.5 px-2.5 rounded-[6px] text-[11px] capitalize cursor-pointer transition-all ${
+                      className={`h-6.5 px-2 rounded-[6px] text-[10.5px] capitalize cursor-pointer transition-all ${
                         active
                           ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
                           : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'
@@ -14786,7 +15753,7 @@ export function WhiteboardEditor({
           )}
 
           {!scene.appState.zenModeEnabled && (
-            <div className="relative flex items-center gap-1 shrink-0">
+            <div className="relative flex items-center gap-0.5 shrink-0">
               <div
                 data-testid="workshop-header-collab-cluster"
                 className="relative flex items-center gap-0.5 mr-0.5 pr-1 border-r border-[var(--velum-border)] shrink-0"
@@ -14794,12 +15761,12 @@ export function WhiteboardEditor({
                 {timerRunning && (
                   <div
                     data-testid="workshop-running-timer-pill"
-                    className="flex items-center h-7 px-1.5 gap-1 rounded-[6px] bg-[var(--velum-accent-soft)] border border-[var(--velum-accent)]/35 mr-0.5"
+                    className="flex items-center h-7 px-1.5 gap-1 rounded-[6px] bg-[var(--velum-accent-soft)] border border-[var(--velum-accent)]/35 mr-0.5 shrink-0"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-accent)]" />
                     <span
                       data-testid="workshop-running-timer-readout"
-                      className="font-mono-tabular text-[12px] font-semibold text-[var(--velum-accent)]"
+                      className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-accent)]"
                     >
                       {String(Math.floor(timerSeconds / 60)).padStart(2, '0')}:
                       {String(timerSeconds % 60).padStart(2, '0')}
@@ -14809,17 +15776,22 @@ export function WhiteboardEditor({
                       data-testid="workshop-running-timer-add1m"
                       onClick={handleAddOneMinuteTimer}
                       title="Add 1 minute"
-                      className="text-[10.5px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
+                      className="text-[10px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
                     >
                       +1m
                     </button>
                     <button
                       type="button"
                       data-testid="workshop-running-timer-pause"
+                      aria-label="Pause Timer"
+                      title="Pause Timer"
                       onClick={handleToggleWorkshopTimer}
-                      className="text-[10.5px] font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                      className="w-5 h-5 rounded flex items-center justify-center text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
                     >
-                      Pause
+                      <svg className="w-2.5 h-2.5" viewBox="0 0 12 12" fill="currentColor">
+                        <rect x="2" y="2" width="2.8" height="8" rx="0.6" />
+                        <rect x="7.2" y="2" width="2.8" height="8" rx="0.6" />
+                      </svg>
                     </button>
                   </div>
                 )}
@@ -14977,29 +15949,36 @@ export function WhiteboardEditor({
                                 </span>
                               )}
                             </div>
-                            <div className="grid grid-cols-4 gap-1">
-                              {(['off', 'lofi', 'rain', 'chimes'] as const).map((mode) => (
+                            <div className="grid grid-cols-2 gap-1">
+                              {(
+                                [
+                                  { id: 'off', label: 'Mute Audio' },
+                                  { id: 'lofi', label: 'Lo-Fi Ambient Beats' },
+                                  { id: 'rain', label: 'Soft Rain' },
+                                  { id: 'chimes', label: 'Zen Chimes' },
+                                ] as const
+                              ).map((item) => (
                                 <button
-                                  key={mode}
+                                  key={item.id}
                                   type="button"
-                                  data-testid={`workshop-soundscape-${mode}`}
+                                  data-testid={`workshop-soundscape-${item.id}`}
                                   onClick={() => {
-                                    setFocusSoundMode(mode);
-                                    if (mode === 'off') {
+                                    setFocusSoundMode(item.id);
+                                    if (item.id === 'off') {
                                       canvasAudio.stopFocusSound();
                                       setLofiActive(false);
                                     } else {
-                                      canvasAudio.startFocusSound(mode);
-                                      setLofiActive(mode === 'lofi');
+                                      canvasAudio.startFocusSound(item.id);
+                                      setLofiActive(item.id === 'lofi');
                                     }
                                   }}
-                                  className={`h-6 rounded-[5px] text-[10.5px] font-semibold border capitalize cursor-pointer transition-colors ${
-                                    focusSoundMode === mode
+                                  className={`h-7 px-2 rounded-[5px] text-[10.5px] font-semibold border cursor-pointer transition-colors ${
+                                    focusSoundMode === item.id
                                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border-[var(--velum-accent)]'
                                       : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] border-[var(--velum-border)] hover:text-[var(--velum-ink)]'
                                   }`}
                                 >
-                                  {mode === 'off' ? 'Mute' : mode === 'lofi' ? 'Lo-Fi' : mode}
+                                  {item.label}
                                 </button>
                               ))}
                             </div>
@@ -15114,7 +16093,7 @@ export function WhiteboardEditor({
                       closeAllTransientPopovers();
                       setWorkshopHeaderPopover(next);
                     }}
-                    className={`h-7 px-2 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                       workshopHeaderPopover === 'voting' || votingSession.active
                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                         : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -15408,16 +16387,16 @@ export function WhiteboardEditor({
                   data-active={facilitatorMode ? 'true' : 'false'}
                   title={
                     facilitatorMode
-                      ? 'Facilitator Mode Active (can apply/unlock Host Locks) — Click to preview Participant View'
-                      : 'Participant View (Host-locked templates are protected) — Click to enable Facilitator Mode'
+                      ? 'Facilitator Mode Active (can apply/unlock Facilitator Locks) — Click to preview Participant View'
+                      : 'Participant View (Facilitator-locked templates are protected) — Click to enable Facilitator Mode'
                   }
                   onClick={() => {
                     const next = !facilitatorMode;
                     setFacilitatorMode(next);
                     triggerToast(
                       next
-                        ? 'Facilitator Mode enabled — Host Lock controls unlocked'
-                        : 'Participant View active — Host-locked frames are protected'
+                        ? 'Facilitator Mode enabled — Facilitator Lock controls unlocked'
+                        : 'Participant View active — Facilitator-locked frames are protected'
                     );
                   }}
                   className={`h-7 px-1.5 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
@@ -15434,12 +16413,21 @@ export function WhiteboardEditor({
                   type="button"
                   data-testid="workshop-header-blind-btn"
                   data-active={privateBrainstormActive ? 'true' : 'false'}
-                  title={privateBrainstormActive ? 'Reveal Private Brainstorm' : 'Blind / Private Brainstorm (blur stickies)'}
+                  disabled={privateBrainstormActive && !facilitatorMode}
+                  title={
+                    privateBrainstormActive && !facilitatorMode
+                      ? 'Only the Facilitator can reveal Blind Brainstorm cards'
+                      : privateBrainstormActive
+                      ? 'Reveal Private Brainstorm'
+                      : 'Blind / Private Brainstorm (mask teammates’ stickies)'
+                  }
                   onClick={handleTogglePrivateBrainstorm}
-                  className={`h-7 px-1.5 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
-                    privateBrainstormActive
-                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                      : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  className={`h-7 px-1.5 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                    privateBrainstormActive && !facilitatorMode
+                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] opacity-60 cursor-not-allowed'
+                      : privateBrainstormActive
+                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] cursor-pointer'
+                      : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer'
                   }`}
                 >
                   <IconEye className="w-3.5 h-3.5 shrink-0" />
@@ -15452,7 +16440,7 @@ export function WhiteboardEditor({
                   data-active={spotlightPeerId ? 'true' : 'false'}
                   title="Spotlight / Follow Me"
                   onClick={handleToggleSpotlight}
-                  className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`h-7 px-1 rounded-[6px] text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                     spotlightPeerId
                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                       : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -15470,7 +16458,7 @@ export function WhiteboardEditor({
                   data-testid="workshop-header-summon-btn"
                   title="Summon Everyone to Your Viewport"
                   onClick={handleSummonAll}
-                  className="h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]"
+                  className="h-7 px-1 rounded-[6px] text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]"
                 >
                   <span>Summon</span>
                 </button>
@@ -15483,7 +16471,7 @@ export function WhiteboardEditor({
                     closeAllTransientPopovers();
                     setShowTalktrackModal(true);
                   }}
-                  className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`h-7 px-1 rounded-[6px] text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                     showTalktrackModal || (scene.talktracks && scene.talktracks.length > 0)
                       ? 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
                       : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -15502,7 +16490,7 @@ export function WhiteboardEditor({
                   data-testid="workshop-header-raisehand-btn"
                   title="Raise Hand in Facilitator Queue"
                   onClick={handleToggleRaiseHand}
-                  className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`h-7 px-1 rounded-[6px] text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                     raisedHands.some((h) => h.clientId === collabRef.current?.getClientId())
                       ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                       : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -15522,7 +16510,7 @@ export function WhiteboardEditor({
                       closeAllTransientPopovers();
                       setShowAudioHuddlePopover(next);
                     }}
-                    className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`h-7 px-1 rounded-[6px] text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                       localMediaActive || screenSharing || captionsEnabled
                         ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                         : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -15707,7 +16695,7 @@ export function WhiteboardEditor({
                   closeAllTransientPopovers();
                   setShowCommandPalette(true);
                 }}
-                className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="h-7 px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <IconSearch className="w-3.5 h-3.5 shrink-0" />
                 <kbd className="font-mono-tabular text-[10px] opacity-75">⌘K</kbd>
@@ -15720,7 +16708,7 @@ export function WhiteboardEditor({
                 title={`Comments & Notification Inbox (${workshopNotifications.unreadCount} unread) (C)`}
                 aria-label="Comments and Inbox"
                 onClick={() => toggleCommentsDrawer()}
-                className={`h-7 px-2 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`h-7 px-1.5 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   tool === 'comment' || showCommentsDrawer
                     ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                     : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -15763,7 +16751,7 @@ export function WhiteboardEditor({
                   closeAllTransientPopovers();
                   setShowShareModal(true);
                 }}
-                className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium text-[var(--velum-ink)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <IconShare className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" />
                 <span>Share</span>
@@ -15780,7 +16768,7 @@ export function WhiteboardEditor({
                   setShowSlideOverview(false);
                   setIsPresenting(true);
                 }}
-                className="h-7 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <IconPlay className="w-3.5 h-3.5" />
                 <span>Present</span>
@@ -15837,7 +16825,7 @@ export function WhiteboardEditor({
                   title={scene.title}
                   value={scene.title}
                   onChange={(e) => onUpdateScene({ ...scene, title: e.target.value })}
-                  className="bg-transparent font-semibold text-[13px] text-[var(--velum-ink)] w-32 md:w-40 lg:w-44 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 h-7 transition-colors"
+                  className="bg-transparent font-semibold text-[13px] text-[var(--velum-ink)] w-40 md:w-56 lg:w-64 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 h-7 transition-colors"
                 />
                 {architectView === 'maps' && (
                   <>
@@ -16304,6 +17292,7 @@ export function WhiteboardEditor({
               if (emoji) triggerToast(`Stamp ${emoji} armed — click any card to react`);
             }}
             externalStickyFlyoutTick={workshopStickyFlyoutTick}
+            externalBulkStickyTick={workshopBulkStickyTick}
             viewportCenter={canvasCenterWorld}
             currentUserName={currentUserName}
             onInsertElement={(el, label) => {
@@ -16358,6 +17347,7 @@ export function WhiteboardEditor({
             onInsertStickyPaletteItem={handleInsertStickyPaletteItem}
             onSummarizeBoard={handleSummarizeWorkshop}
             allPageElements={allPageElements}
+            selectedElements={selectedElements}
             onApplyMagicSort={(updatedStickies, headers) => {
               const updatedMap = new Map(updatedStickies.map((s) => [s.id, s]));
               const nextElements = [
@@ -16674,6 +17664,145 @@ export function WhiteboardEditor({
             }
             onOpenHistory={() => toggleHistoryDrawer()}
             onOpenExport={() => setShowExportModal(true)}
+            c4Level={scene.c4Level || 'L2'}
+            onChangeC4Level={(lvl) => {
+              onUpdateScene({
+                ...sceneRef.current,
+                c4Level: lvl,
+                updatedAt: 'Just now',
+              });
+              triggerToast(
+                lvl === 'L1'
+                  ? 'C4 L1 Context View (high-level boundaries)'
+                  : lvl === 'L2'
+                  ? 'C4 L2 Container View'
+                  : 'C4 L3 Detail & Schema View'
+              );
+            }}
+            adrs={scene.adrs || []}
+            showAdrDrawer={showArchAdrDrawer}
+            onToggleAdrDrawer={() => setShowArchAdrDrawer((v) => !v)}
+            onAddAdr={(draft) => {
+              const existing = sceneRef.current.adrs || [];
+              const nextNum = existing.length + 1;
+              const code = `ADR-${String(nextNum).padStart(3, '0')}`;
+              const newAdr: ArchitectAdrItem = {
+                ...draft,
+                id: `adr_${Date.now()}`,
+                code,
+                updatedAt: new Date().toISOString().slice(0, 10),
+              };
+              const nextElements = sceneRef.current.elements.map((el) =>
+                draft.linkedElementIds.includes(el.id)
+                  ? {
+                      ...el,
+                      adrIds: Array.from(new Set([...(el.adrIds || []), code])),
+                      version: el.version + 1,
+                    }
+                  : el
+              );
+              const nextPages = sceneRef.current.pages
+                ? sceneRef.current.pages.map((p) =>
+                    p.id === activePageId ? { ...p, elements: nextElements } : p
+                  )
+                : undefined;
+              onUpdateScene({
+                ...sceneRef.current,
+                adrs: [newAdr, ...existing],
+                elements: nextElements,
+                pages: nextPages,
+                updatedAt: 'Just now',
+              });
+              triggerToast(`Created ${code}: ${newAdr.title}`);
+            }}
+            onUpdateAdr={(adrId, patch) => {
+              const existing = sceneRef.current.adrs || [];
+              onUpdateScene({
+                ...sceneRef.current,
+                adrs: existing.map((a) =>
+                  a.id === adrId ? { ...a, ...patch, updatedAt: new Date().toISOString().slice(0, 10) } : a
+                ),
+                updatedAt: 'Just now',
+              });
+            }}
+            onDeleteAdr={(adrId) => {
+              const existing = sceneRef.current.adrs || [];
+              const target = existing.find((a) => a.id === adrId);
+              const targetCode = target ? target.code || target.id : '';
+              const nextAdrs = existing.filter((a) => a.id !== adrId);
+              const nextElements = targetCode
+                ? sceneRef.current.elements.map((el) =>
+                    el.adrIds?.includes(targetCode)
+                      ? {
+                          ...el,
+                          adrIds: el.adrIds.filter((c) => c !== targetCode),
+                          version: el.version + 1,
+                        }
+                      : el
+                  )
+                : sceneRef.current.elements;
+              const nextPages = sceneRef.current.pages
+                ? sceneRef.current.pages.map((p) =>
+                    p.id === activePageId ? { ...p, elements: nextElements } : p
+                  )
+                : undefined;
+              onUpdateScene({
+                ...sceneRef.current,
+                adrs: nextAdrs,
+                elements: nextElements,
+                pages: nextPages,
+                updatedAt: 'Just now',
+              });
+            }}
+            onToggleAdrLink={(adrId, elementId) => {
+              const existing = sceneRef.current.adrs || [];
+              const adr = existing.find((a) => a.id === adrId);
+              if (!adr) return;
+              const adrCode = adr.code || adr.id;
+              const isLinked = adr.linkedElementIds.includes(elementId);
+              const nextLinked = isLinked
+                ? adr.linkedElementIds.filter((id) => id !== elementId)
+                : [...adr.linkedElementIds, elementId];
+              const nextElements = sceneRef.current.elements.map((el) => {
+                if (el.id !== elementId) return el;
+                const currentCodes = el.adrIds || [];
+                const nextCodes = isLinked
+                  ? currentCodes.filter((c) => c !== adrCode)
+                  : Array.from(new Set([...currentCodes, adrCode]));
+                return { ...el, adrIds: nextCodes, version: el.version + 1 };
+              });
+              const nextPages = sceneRef.current.pages
+                ? sceneRef.current.pages.map((p) =>
+                    p.id === activePageId ? { ...p, elements: nextElements } : p
+                  )
+                : undefined;
+              onUpdateScene({
+                ...sceneRef.current,
+                adrs: existing.map((a) => (a.id === adrId ? { ...a, linkedElementIds: nextLinked } : a)),
+                elements: nextElements,
+                pages: nextPages,
+                updatedAt: 'Just now',
+              });
+            }}
+            blastRadius={archBlastRadius}
+            onRunBlastRadius={(elementId) => {
+              setArchBlastRadiusFocusId(elementId);
+              const res = computeBlastRadius(allPageElements, elementId);
+              triggerToast(
+                res
+                  ? `Blast radius: ${res.upstreamList.length} upstream · ${res.downstreamList.length} downstream`
+                  : 'Computed Blast Radius'
+              );
+            }}
+            onClearBlastRadius={() => setArchBlastRadiusFocusId(null)}
+            onHighlightDriftNodes={(ids) => {
+              setDriftHighlightIds(ids);
+              if (ids.length > 0) {
+                setSelectedIds(ids);
+                const first = allPageElements.find((e) => e.id === ids[0]);
+                if (first) focusElementInViewport(first);
+              }
+            }}
             zenMode={Boolean(scene.appState.zenModeEnabled) || customerReviewMode}
           >
             {canvasViewportNode}
@@ -16824,6 +17953,7 @@ export function WhiteboardEditor({
         <CanvasLayersPanel
           visibleElements={visibleElements}
           selectedIds={selectedIds}
+          facilitatorMode={workspaceMode === 'workshop' ? facilitatorMode : true}
           renderLayerIcon={renderLayerIcon}
           onClose={() => setShowLayersPanel(false)}
           onSelectElement={(elId, shiftKey) => {
@@ -16836,13 +17966,7 @@ export function WhiteboardEditor({
             }
           }}
           onFocusElement={focusElementInViewport}
-          onToggleElementLock={(elId) => {
-            commitElements(
-              scene.elements.map((item) =>
-                item.id === elId ? { ...item, locked: !item.locked } : item
-              )
-            );
-          }}
+          onToggleElementLock={handleToggleElementLockedById}
           onTidyGrid={handleTidyGrid}
           onGroupToggle={handleGroupToggle}
         />
@@ -17657,8 +18781,8 @@ export function WhiteboardEditor({
           className={`fixed left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[var(--velum-ink)] text-[var(--velum-surface)] text-xs font-medium shadow-xl velum-animate-in pointer-events-none ${
             isPresenting
               ? 'top-6'
-              : workspaceMode === 'pro' && (showArchFlowPlayer || showArchFilters || archMapPresentMode)
-              ? 'top-[96px]'
+              : workspaceMode === 'pro'
+              ? 'top-[94px]'
               : 'bottom-20 lg:bottom-28'
           }`}
         >

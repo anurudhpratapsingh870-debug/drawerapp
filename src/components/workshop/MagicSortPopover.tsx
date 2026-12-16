@@ -22,15 +22,28 @@ export function MagicSortPopover({
   if (!isOpen) return null;
 
   const validStickies = stickies.filter(
-    (e) => !e.isDeleted && (e.shapeVariant === 'sticky' || e.type === 'rectangle')
+    (e) =>
+      !e.isDeleted &&
+      (e.type === 'sticky' ||
+        e.shapeVariant === 'sticky' ||
+        (e.type === 'rectangle' && !e.shapeVariant && Boolean(e.text?.trim())))
   );
 
   const handleSort = (criterion: 'color' | 'author' | 'tag' | 'votes') => {
     if (validStickies.length === 0) return;
 
+    const minStickyX = validStickies.reduce((acc, s) => Math.min(acc, s.x), Infinity);
+    const minStickyY = validStickies.reduce((acc, s) => Math.min(acc, s.y), Infinity);
+    const originX = Number.isFinite(minStickyX)
+      ? Math.round(minStickyX)
+      : Math.round(viewportCenter.x - 300);
+    const originY = Number.isFinite(minStickyY)
+      ? Math.round(minStickyY - 44)
+      : Math.round(viewportCenter.y - 200);
+
     const { updatedStickies, headers } = magicSortStickies(validStickies, criterion, {
-      originX: Math.round(viewportCenter.x - 300),
-      originY: Math.round(viewportCenter.y - 200),
+      originX,
+      originY,
       colWidth: 200,
       gapX: 36,
       gapY: 20,
@@ -67,6 +80,8 @@ export function MagicSortPopover({
           <button
             type="button"
             data-testid="magic-sort-close-btn"
+            aria-label="Close Magic Sort"
+            title="Close"
             onClick={onClose}
             className="w-6 h-6 rounded flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
           >
@@ -108,7 +123,7 @@ export function MagicSortPopover({
             className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/40 flex items-center justify-between text-left cursor-pointer transition-colors"
           >
             <div>
-              <div className="text-[12px] font-semibold text-[var(--velum-ink)]">By #Tag</div>
+              <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Sort by Tag</div>
               <div className="text-[10.5px] text-[var(--velum-ink-muted)]">Extract tags like #frontend, #p0, #ux</div>
             </div>
             <span className="text-emerald-500 font-bold">🏷️</span>

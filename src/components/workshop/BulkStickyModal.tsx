@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { ExcalidrawElement } from '../../types/excalidraw';
-import { parseBulkStickies, HUDDLE_STICKY_COLORS } from '../../utils/huddleEngine';
+import {
+  parseBulkStickies,
+  HUDDLE_STICKY_COLORS,
+  HUDDLE_STICKY_COLOR_LABELS,
+} from '../../utils/huddleEngine';
 import { canvasAudio } from '../../utils/canvasAudioEngine';
 import { IconClose, IconSpark, IconSticky } from '../icons/VelumIcons';
 
@@ -53,7 +57,7 @@ export function BulkStickyModal({
       originX: Math.round(viewportCenter.x - ((columns * (180 + 24)) / 2)),
       originY: Math.round(viewportCenter.y - 120),
       columns,
-      defaultColor: selectedColor === 'rainbow' ? '#fef08a' : selectedColor,
+      defaultColor: selectedColor,
       author: currentUserName,
       addJitter,
     });
@@ -90,6 +94,8 @@ export function BulkStickyModal({
           <button
             type="button"
             data-testid="bulk-sticky-close-btn"
+            aria-label="Close Bulk Add Sticky Notes"
+            title="Close"
             onClick={onClose}
             className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
           >
@@ -146,13 +152,19 @@ export function BulkStickyModal({
 
           <div className="space-y-1">
             <label className="text-[11px] font-medium text-[var(--velum-ink-secondary)]">
-              Color Palette
+              Color Palette:{' '}
+              <span className="font-semibold text-[var(--velum-ink)]">
+                {selectedColor === 'rainbow'
+                  ? 'Rainbow Cycle'
+                  : HUDDLE_STICKY_COLOR_LABELS[selectedColor] || selectedColor}
+              </span>
             </label>
             <div className="flex items-center gap-1.5 pt-0.5">
               <button
                 type="button"
                 onClick={() => setSelectedColor('rainbow')}
-                title="Rainbow cycle"
+                title="Rainbow Cycle"
+                aria-label="Rainbow Cycle color palette"
                 className={`w-6 h-6 rounded-full border cursor-pointer ${
                   selectedColor === 'rainbow'
                     ? 'ring-2 ring-[var(--velum-accent)] border-white'
@@ -162,19 +174,24 @@ export function BulkStickyModal({
                   background: 'linear-gradient(135deg, #fef08a, #bbf7d0, #bfdbfe, #fbcfe8)',
                 }}
               />
-              {HUDDLE_STICKY_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setSelectedColor(c)}
-                  className={`w-6 h-6 rounded-full border cursor-pointer ${
-                    selectedColor === c
-                      ? 'ring-2 ring-[var(--velum-accent)] border-white'
-                      : 'border-black/20'
-                  }`}
-                  style={{ backgroundColor: c }}
-                />
-              ))}
+              {HUDDLE_STICKY_COLORS.map((c) => {
+                const colorLabel = HUDDLE_STICKY_COLOR_LABELS[c] || c;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setSelectedColor(c)}
+                    title={colorLabel}
+                    aria-label={`${colorLabel} sticky color`}
+                    className={`w-6 h-6 rounded-full border cursor-pointer ${
+                      selectedColor === c
+                        ? 'ring-2 ring-[var(--velum-accent)] border-white'
+                        : 'border-black/20'
+                    }`}
+                    style={{ backgroundColor: c }}
+                  />
+                );
+              })}
             </div>
           </div>
         </div>

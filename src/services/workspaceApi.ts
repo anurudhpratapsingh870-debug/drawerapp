@@ -15,6 +15,9 @@ export interface SaveServerWorkspaceResult {
   updatedAt?: string;
   sceneCount?: number;
   folderCount?: number;
+  status?: number;
+  code?: string;
+  error?: string;
 }
 
 export interface UploadedBlobMeta {
@@ -62,10 +65,21 @@ export async function saveWorkspaceToServer(payload: {
         ...payload,
       }),
     });
-    if (!res.ok) return { ok: false };
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+      return {
+        ok: false,
+        status: res.status,
+        code: errBody.code,
+        error: errBody.error || `Server save failed (HTTP ${res.status}).`,
+      };
+    }
     return (await res.json()) as SaveServerWorkspaceResult;
-  } catch {
-    return { ok: false };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Network error saving workspace to server.',
+    };
   }
 }
 
@@ -74,6 +88,8 @@ export async function saveSceneToServer(scene: SceneDocument): Promise<{
   sceneId?: string;
   updatedAt?: string;
   sceneCount?: number;
+  status?: number;
+  error?: string;
 }> {
   try {
     const res = await authorizedFetch(`/api/workspace/scenes/${encodeURIComponent(scene.id)}`, {
@@ -84,10 +100,20 @@ export async function saveSceneToServer(scene: SceneDocument): Promise<{
       },
       body: JSON.stringify(scene),
     });
-    if (!res.ok) return { ok: false };
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+      return {
+        ok: false,
+        status: res.status,
+        error: errBody.error || `Scene save failed (HTTP ${res.status}).`,
+      };
+    }
     return (await res.json()) as { ok: boolean; sceneId?: string; updatedAt?: string; sceneCount?: number };
-  } catch {
-    return { ok: false };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Network error saving scene to server.',
+    };
   }
 }
 

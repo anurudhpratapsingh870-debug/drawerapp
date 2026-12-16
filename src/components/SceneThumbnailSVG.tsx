@@ -2,6 +2,7 @@ import React from 'react';
 import { ExcalidrawElement } from '../types/excalidraw';
 import { getNormalizedBounds } from '../utils/excalidrawEngine';
 import { adaptColorForTheme } from '../utils/excalidrawGeometry';
+import { computeConnectorGeometry } from '../utils/connectorRouting';
 
 interface SceneThumbnailSVGProps {
   elements: ExcalidrawElement[];
@@ -234,51 +235,69 @@ export function SceneThumbnailSVG({
                   { x: 0, y: 0 },
                   { x: el.width, y: el.height },
                 ];
-          const x1 = el.x + pts[0].x;
-          const y1 = el.y + pts[0].y;
-          const x2 = el.x + pts[pts.length - 1].x;
-          const y2 = el.y + pts[pts.length - 1].y;
-          const angle = Math.atan2(y2 - y1, x2 - x1);
+          const geom = computeConnectorGeometry(el, visible);
+          const absPts = pts.map((p) => ({ x: el.x + p.x, y: el.y + p.y }));
+          let pathD = '';
+          let tangentFrom = geom.start;
+          let tangentTo = geom.end;
+
+          if (el.arrowRouting === 'elbow' && geom.elbowPoints.length >= 2) {
+            pathD = geom.elbowPoints
+              .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
+              .join(' ');
+            tangentFrom = geom.elbowPoints[geom.elbowPoints.length - 2];
+            tangentTo = geom.elbowPoints[geom.elbowPoints.length - 1];
+          } else if (el.arrowRouting === 'curved') {
+            pathD = `M ${geom.start.x} ${geom.start.y} Q ${geom.control.x} ${geom.control.y} ${geom.end.x} ${geom.end.y}`;
+            tangentFrom = geom.control;
+            tangentTo = geom.end;
+          } else if (absPts.length > 2) {
+            pathD = absPts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+            tangentFrom = absPts[absPts.length - 2];
+            tangentTo = absPts[absPts.length - 1];
+          } else {
+            pathD = `M ${geom.start.x} ${geom.start.y} L ${geom.end.x} ${geom.end.y}`;
+          }
+
+          const angle = Math.atan2(tangentTo.y - tangentFrom.y, tangentTo.x - tangentFrom.x);
           const headLen = Math.max(11, vw * 0.015);
-          const ax1 = x2 - headLen * Math.cos(angle - Math.PI / 6);
-          const ay1 = y2 - headLen * Math.sin(angle - Math.PI / 6);
-          const ax2 = x2 - headLen * Math.cos(angle + Math.PI / 6);
-          const ay2 = y2 - headLen * Math.sin(angle + Math.PI / 6);
+          const ax1 = tangentTo.x - headLen * Math.cos(angle - Math.PI / 6);
+          const ay1 = tangentTo.y - headLen * Math.sin(angle - Math.PI / 6);
+          const ax2 = tangentTo.x - headLen * Math.cos(angle + Math.PI / 6);
+          const ay2 = tangentTo.y - headLen * Math.sin(angle + Math.PI / 6);
           const sw = Math.max(2.3, el.strokeWidth * 1.15);
-          const midX = (x1 + x2) / 2;
-          const midY = (y1 + y2) / 2;
+          const midX = geom.midOnCurve.x;
+          const midY = geom.midOnCurve.y;
 
           return (
             <g key={el.id} opacity={opacity}>
-              <line
-                x1={x1}
-                y1={y1}
-                x2={x2}
-                y2={y2}
+              <path
+                d={pathD}
+                fill="none"
                 stroke={stroke}
                 strokeWidth={sw}
                 strokeLinecap="round"
+                strokeLinejoin="round"
                 strokeOpacity="0.65"
                 strokeDasharray={
                   el.strokeStyle === 'dashed' ? '8 6' : el.strokeStyle === 'dotted' ? '2 6' : undefined
                 }
               />
               {el.type === 'arrow' && !staticPreview && (
-                <line
-                  x1={x1}
-                  y1={y1}
-                  x2={x2}
-                  y2={y2}
+                <path
+                  d={pathD}
+                  fill="none"
                   stroke={stroke}
                   strokeWidth={sw * 1.15}
                   strokeLinecap="round"
+                  strokeLinejoin="round"
                   className="velum-connector-pulse-line"
                 />
               )}
-              <circle cx={x1} cy={y1} r={sw * 1.15} fill={stroke} />
+              <circle cx={geom.start.x} cy={geom.start.y} r={sw * 1.15} fill={stroke} />
               {el.type === 'arrow' && el.endArrowhead !== null && (
                 <path
-                  d={`M ${ax1} ${ay1} L ${x2} ${y2} L ${ax2} ${ay2}`}
+                  d={`M ${ax1} ${ay1} L ${tangentTo.x} ${tangentTo.y} L ${ax2} ${ay2}`}
                   fill="none"
                   stroke={stroke}
                   strokeWidth={sw}
@@ -366,6 +385,96 @@ export function SceneThumbnailSVG({
               opacity={opacity}
               transform={rotTransform}
             />
+          );
+        }
+
+        if (el.shapeVariant === 'erd-table' || el.type === 'table') {
+          const rows = el.tableData?.rows || [];
+          const headerTitle = (el.text || el.name || rows[0]?.[0] || 'table').split('\n')[0];
+          const dataRows = rows.slice(1, 7);
+          const headerH = Math.min(28, Math.max(20, b.height * 0.22));
+          const rowH =
+            dataRows.length > 0 ? Math.max(14, Math.min(20, (b.height - headerH - 4) / dataRows.length)) : 16;
+          return (
+            <g key={el.id} opacity={opacity} transform={rotTransform}>
+              <rect
+                x={b.minX}
+                y={b.minY}
+                width={b.width}
+                height={b.height}
+                rx={8}
+                fill={isDark ? '#141923' : '#ffffff'}
+                stroke={stroke}
+                strokeWidth={Math.max(1.8, el.strokeWidth)}
+                filter={staticPreview ? undefined : `url(#vshadow-${uid})`}
+              />
+              <path
+                d={`M ${b.minX} ${b.minY + 8} Q ${b.minX} ${b.minY} ${b.minX + 8} ${b.minY} L ${b.maxX - 8} ${b.minY} Q ${b.maxX} ${b.minY} ${b.maxX} ${b.minY + 8} L ${b.maxX} ${b.minY + headerH} L ${b.minX} ${b.minY + headerH} Z`}
+                fill={stroke}
+                fillOpacity={isDark ? '0.28' : '0.14'}
+              />
+              <line
+                x1={b.minX}
+                y1={b.minY + headerH}
+                x2={b.maxX}
+                y2={b.minY + headerH}
+                stroke={stroke}
+                strokeWidth="1.2"
+              />
+              <text
+                x={b.minX + 10}
+                y={b.minY + headerH / 2 + 3.5}
+                fill={isDark ? '#f8fafc' : '#0f172a'}
+                fontSize="11"
+                fontFamily="'Plus Jakarta Sans', sans-serif"
+                fontWeight="700"
+              >
+                {headerTitle.slice(0, 26)}
+              </text>
+              {dataRows.map((r, rIdx) => {
+                const ry = b.minY + headerH + rIdx * rowH;
+                const colName = (r[0] || '').slice(0, 18);
+                const colType = (r[1] || '').slice(0, 12);
+                const colKey = (r[2] || '').toUpperCase().slice(0, 6);
+                return (
+                  <g key={`${el.id}_row_${rIdx}`}>
+                    {rIdx > 0 && (
+                      <line
+                        x1={b.minX + 4}
+                        y1={ry}
+                        x2={b.maxX - 4}
+                        y2={ry}
+                        stroke={isDark ? 'rgba(148,163,184,0.16)' : 'rgba(15,23,42,0.08)'}
+                        strokeWidth="0.9"
+                      />
+                    )}
+                    <text
+                      x={b.minX + 8}
+                      y={ry + rowH / 2 + 3}
+                      fill={isDark ? '#e2e8f0' : '#1e293b'}
+                      fontSize="9.5"
+                      fontFamily="'IBM Plex Mono', monospace"
+                      fontWeight={colKey.includes('PK') ? '700' : '500'}
+                    >
+                      {colKey ? `${colKey} ` : ''}
+                      {colName}
+                    </text>
+                    {colType && (
+                      <text
+                        x={b.maxX - 8}
+                        y={ry + rowH / 2 + 3}
+                        textAnchor="end"
+                        fill={isDark ? '#94a3b8' : '#64748b'}
+                        fontSize="9"
+                        fontFamily="'IBM Plex Mono', monospace"
+                      >
+                        {colType}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
           );
         }
 

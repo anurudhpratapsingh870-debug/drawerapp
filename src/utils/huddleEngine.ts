@@ -36,6 +36,15 @@ export const HUDDLE_STICKY_COLORS = [
   '#e9d5ff', // lavender
 ];
 
+export const HUDDLE_STICKY_COLOR_LABELS: Record<string, string> = {
+  '#fef08a': 'Sunny Yellow',
+  '#bbf7d0': 'Mint Green',
+  '#bfdbfe': 'Sky Blue',
+  '#fbcfe8': 'Warm Coral',
+  '#fed7aa': 'Peach Amber',
+  '#e9d5ff': 'Soft Lavender',
+};
+
 /**
  * Parses multi-line text or spreadsheet TSV/CSV rows into an organized wall of sticky note elements
  */
@@ -50,7 +59,10 @@ export function parseBulkStickies(
   const cardHeight = options?.cardHeight ?? 180;
   const gapX = options?.gapX ?? 24;
   const gapY = options?.gapY ?? 24;
-  const defaultColor = options?.defaultColor ?? '#fef08a';
+  const explicitColor =
+    options?.defaultColor && options.defaultColor !== 'rainbow'
+      ? options.defaultColor
+      : null;
   const author = options?.author || 'Facilitator';
   const addJitter = options?.addJitter ?? true;
 
@@ -78,7 +90,10 @@ export function parseBulkStickies(
 
     // Subtle organic angle between -1.5 and +1.5 degrees
     const angle = addJitter ? ((index % 5) - 2) * 0.015 : 0;
-    const color = HUDDLE_STICKY_COLORS[index % HUDDLE_STICKY_COLORS.length] || defaultColor;
+    const color =
+      explicitColor ||
+      HUDDLE_STICKY_COLORS[index % HUDDLE_STICKY_COLORS.length] ||
+      '#fef08a';
     const id = `sticky_bulk_${Date.now()}_${index}`;
 
     elements.push({
@@ -461,7 +476,7 @@ export function createWorkshopDocElement(
     seed: 3000,
     version: 1,
     isDeleted: false,
-    shapeVariant: 'callout' as ShapeVariant, // rendered as doc card
+    shapeVariant: 'workshop-doc' as ShapeVariant,
     name: title,
     text: defaultMd,
     fontSize: 13,
@@ -475,9 +490,9 @@ export function createWorkshopDocElement(
 
 export function createAlignmentScaleElement(
   center: { x: number; y: number },
-  prompt = 'How confident are you in this release scope?',
+  prompt = 'How aligned are we on this direction?',
   minLabel = 'Strongly Disagree (1)',
-  maxLabel = 'Strongly Agree (10)'
+  maxLabel = 'Strongly Agree (5)'
 ): ExcalidrawElement[] {
   const width = 560;
   const startX = Math.round(center.x - width / 2);
@@ -534,18 +549,21 @@ export function createAlignmentScaleElement(
     seed: 4002,
     version: 1,
     isDeleted: false,
+    shapeVariant: 'alignment-scale' as ShapeVariant,
+    alignmentVotes: { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 },
+    alignmentUserVotes: {},
     points: [
       { x: 0, y: 0 },
       { x: width, y: 0 },
     ],
   });
 
-  // Labels: Min and Max
+  // Labels: Min and Max positioned cleanly below interactive 1–5 chips
   elements.push({
     id: `align_min_${Date.now()}`,
     type: 'text',
     x: startX,
-    y: startY + 14,
+    y: startY + 46,
     width: 180,
     height: 20,
     angle: 0,
@@ -572,7 +590,7 @@ export function createAlignmentScaleElement(
     id: `align_max_${Date.now()}`,
     type: 'text',
     x: startX + width - 180,
-    y: startY + 14,
+    y: startY + 46,
     width: 180,
     height: 20,
     angle: 0,
@@ -598,7 +616,7 @@ export function createAlignmentScaleElement(
   return elements;
 }
 
-const ICEBREAKER_PROMPTS = [
+export const ICEBREAKER_PROMPTS = [
   'If you had an unlimited cloud budget for 24 hours, what would you build?',
   'What is one technical decision from last quarter you are proudest of?',
   'What was your very first programming language or computer?',
@@ -650,4 +668,111 @@ export function createIcebreakerCardElement(
     verticalAlign: 'middle',
     textColor: theme === 'dark' ? '#f8fafc' : '#0f172a',
   };
+}
+
+export function createIcebreakerWithReplySpaces(
+  center: { x: number; y: number },
+  theme: 'light' | 'dark' = 'light',
+  promptText?: string,
+  replySlots = 3
+): ExcalidrawElement[] {
+  const prompt = promptText?.trim() || drawIcebreakerCard();
+  const groupId = `ice_grp_${Date.now()}`;
+  const cardWidth = 360;
+  const cardHeight = 160;
+  const cardX = Math.round(center.x - cardWidth / 2);
+  const cardY = Math.round(center.y - 140);
+
+  const promptCard: ExcalidrawElement = {
+    id: `icebreaker_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    type: 'rectangle',
+    x: cardX,
+    y: cardY,
+    width: cardWidth,
+    height: cardHeight,
+    angle: 0,
+    strokeColor: theme === 'dark' ? '#38bdf8' : '#0284c7',
+    backgroundColor: theme === 'dark' ? '#0f172a' : '#f0f9ff',
+    fillStyle: 'solid',
+    strokeWidth: 2,
+    strokeStyle: 'solid',
+    roughness: 0,
+    opacity: 100,
+    roundness: true,
+    borderRadius: 12,
+    seed: 5001,
+    version: 1,
+    isDeleted: false,
+    shapeVariant: 'index-card',
+    groupIds: [groupId],
+    text: `🧊 Check-In Prompt\n\n${prompt}`,
+    fontSize: 14,
+    fontFamily: 2,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    verticalAlign: 'middle',
+    textColor: theme === 'dark' ? '#f8fafc' : '#0f172a',
+    shadow: 'subtle',
+  };
+
+  const count = Math.max(2, Math.min(4, replySlots));
+  const stickyW = 160;
+  const stickyH = 140;
+  const gap = 20;
+  const rowW = count * stickyW + (count - 1) * gap;
+  const startX = Math.round(center.x - rowW / 2);
+  const replyY = cardY + cardHeight + 36;
+  const replyColors = ['#fef08a', '#bbf7d0', '#bfdbfe', '#fbcfe8'];
+
+  const replies: ExcalidrawElement[] = Array.from({ length: count }).map((_, idx) => {
+    const color = replyColors[idx % replyColors.length];
+    return {
+      id: `ice_reply_${Date.now()}_${idx}`,
+      type: 'rectangle',
+      x: startX + idx * (stickyW + gap),
+      y: replyY,
+      width: stickyW,
+      height: stickyH,
+      angle: ((idx % 3) - 1) * 0.015,
+      strokeColor: color,
+      backgroundColor: color,
+      fillStyle: 'solid',
+      strokeWidth: 1,
+      strokeStyle: 'solid',
+      roughness: 0,
+      opacity: 100,
+      roundness: false,
+      borderRadius: 6,
+      seed: 5100 + idx,
+      version: 1,
+      isDeleted: false,
+      shapeVariant: 'sticky',
+      groupIds: [groupId],
+      text: `Reply ${idx + 1}...\n(Double-click to type)`,
+      fontSize: 13,
+      fontFamily: 2,
+      textAlign: 'center',
+      verticalAlign: 'middle',
+      textColor: '#0f172a',
+      authorName: `Participant ${idx + 1}`,
+      shadow: 'subtle',
+      votes: 0,
+    };
+  });
+
+  return [promptCard, ...replies];
+}
+
+export function isStickyHiddenByPrivateBrainstorm(
+  element: Pick<ExcalidrawElement, 'type' | 'shapeVariant' | 'authorName' | 'author'>,
+  privateBrainstormActive: boolean,
+  currentUserName?: string
+): boolean {
+  if (!privateBrainstormActive) return false;
+  const isStickyNote = element.type === 'sticky' || element.shapeVariant === 'sticky';
+  if (!isStickyNote) return false;
+  const owner = (element.authorName || element.author || '').trim().toLowerCase();
+  const viewer = (currentUserName || '').trim().toLowerCase();
+  if (!owner || !viewer) return false;
+  return owner !== viewer;
 }

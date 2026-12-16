@@ -9,3 +9,6 @@ coverage/
 .velum-data/
 dev-dist/
 .playwright-cli/
+.aistudio/
+artifacts/
+

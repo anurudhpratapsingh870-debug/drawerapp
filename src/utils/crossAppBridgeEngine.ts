@@ -10,7 +10,11 @@ import {
   PlanItem,
   PlanPriority,
   PlanState,
+  analyzePlanDependencies,
+  computePlanMetrics,
   createDefaultPlanState,
+  evaluateMilestoneCountdown,
+  hydratePlanState,
   syncPlanToPreviewElements,
 } from './planEngine';
 import {
@@ -19,6 +23,7 @@ import {
   FrameNodeType,
   FrameState,
   createDefaultFrameState,
+  hydrateFrameState,
   syncFrameToPreviewElements,
 } from './frameEngine';
 import { FlowState, hydrateFlowState } from './flowEngine';
@@ -32,6 +37,8 @@ import {
   syncAtlasToPreviewElements,
 } from './atlasEngine';
 import {
+  DEFAULT_BRAND_KIT,
+  DeckSlide,
   DeckState,
   generateDeckFromWorkspaceScenes,
   syncDeckToPreviewElements,
@@ -39,6 +46,7 @@ import {
 
 export type CrossAppBridgeId =
   | 'trace-to-frame'
+  | 'frame-to-trace'
   | 'huddle-to-plan'
   | 'flow-to-schema'
   | 'atlas-to-plan'
@@ -74,6 +82,16 @@ export const CROSS_APP_BRIDGE_OPTIONS: CrossAppBridgeOption[] = [
     description:
       'Convert rough Trace blocks and labels into a structured responsive Frame artboard with clickable prototype wiring.',
     outcomeSummary: 'Creates a responsive Frame board with auto-mapped UI components & prototype screen',
+  },
+  {
+    id: 'frame-to-trace',
+    sourceApps: ['frame'],
+    targetApp: 'sketch',
+    label: 'Promote to Sketch & Annotate',
+    shortLabel: 'Frame → Trace',
+    description:
+      'Convert UI artboards, components, and prototype transitions into freeform Calque Trace sketch frames for redlines and design critique.',
+    outcomeSummary: 'Creates a Trace sketch canvas with artboard frames, UI blocks & critique callouts',
   },
   {
     id: 'huddle-to-plan',
@@ -910,25 +928,203 @@ export function promoteBoardToDeck(
 ): BridgeConversionResult {
   const sourceApp = resolveSceneSubApp(source);
   const appDef = SUB_APP_DEFINITIONS[sourceApp];
-  const siblingBoards = allScenes
-    .filter((s) => !s.isTrashed && s.id !== source.id && s.folderId === source.folderId)
-    .slice(0, 2);
-  const orderedBoards = [source, ...siblingBoards];
 
-  const generated = generateDeckFromWorkspaceScenes(source.title, orderedBoards, '');
-  const deckState: DeckState = {
-    ...generated,
-    mode: 'edit',
-    walkthroughChapters: [
+  let deckState: DeckState;
+
+  if (sourceApp === 'plan' && source.studioData?.plan) {
+    const plan = hydratePlanState(source.studioData.plan);
+    const metrics = computePlanMetrics(plan.items, plan.wipLimits);
+    const depAnalysis = analyzePlanDependencies(plan.items);
+    const activeItems = plan.items.filter((i) => i.status !== 'triage');
+    const milestones = activeItems.filter((i) => i.kind === 'milestone');
+    const conflictItems = activeItems.filter((i) => depAnalysis.conflictItemIds.has(i.id));
+    const arrTotalK = Math.round(metrics.totalCustomerArr / 1000);
+    const stamp = Date.now().toString(36);
+
+    const milestoneBullets =
+      milestones.length > 0
+        ? milestones.slice(0, 4).map((m) => {
+            const cd = evaluateMilestoneCountdown(m, plan.items, plan.quarterStartIso);
+            return `◆ ${m.key} ${m.title} — ${cd.countdownLabel} (${cd.readinessPct}% ready · ${m.owner})`;
+          })
+        : activeItems.slice(0, 4).map((i) => `${i.key} ${i.title} — ${i.status} (${i.points} pts · ${i.owner})`);
+
+    if (conflictItems.length > 0 && milestoneBullets.length < 5) {
+      milestoneBullets.push(
+        `Conflict focus: ${conflictItems
+          .slice(0, 2)
+          .map((b) => `${b.key} (${b.owner})`)
+          .join(', ')}`
+      );
+    }
+
+    const slides: DeckSlide[] = [
       {
-        id: 'wc_br_1',
-        slideId: generated.slides[0]?.id || 'ds_1',
-        slideTitle: generated.slides[0]?.title || source.title,
-        timestampSec: 0,
-        note: `Introduce "${source.title}" (${appDef.name}) live from workspace.`,
+        id: `ds_plan_cover_${stamp}`,
+        layout: 'title',
+        surface: 'paper',
+        transition: 'fade',
+        status: 'review',
+        owner: source.author || 'Product Lead',
+        kicker: `Calque Plan · ${plan.quarterLabel}`,
+        title: source.title,
+        subtitle: `Executive sprint & quarter review compiled directly from ${activeItems.length} live work items across ${plan.squads.length} squads.`,
+        bullets: [
+          `${metrics.totalPoints} total pts`,
+          `${metrics.shippedPoints} pts shipped`,
+          `${milestones.length} milestones`,
+        ],
+        metrics: [],
+        speakerNotes: `Introduce "${source.title}" (${plan.quarterLabel}) with live Plan metrics.`,
+        stepBuildEnabled: false,
       },
-    ],
-  };
+      {
+        id: `ds_plan_kpi_${stamp}`,
+        layout: 'metrics',
+        surface: 'cream',
+        transition: 'slide',
+        status: 'review',
+        owner: source.author || 'Product Lead',
+        kicker: '01 · Delivery Scorecard',
+        title: `${plan.quarterLabel} Delivery Health`,
+        subtitle: `${metrics.activeItems} active items · $${arrTotalK}K ARR tracked`,
+        bullets: [
+          `${metrics.completionPct}% of scoped story points are shipped (${metrics.shippedPoints} / ${metrics.totalPoints} pts).`,
+          metrics.conflictCount > 0
+            ? `${metrics.conflictCount} dependency timing conflict(s) flagged for review.`
+            : 'Zero dependency timing conflicts across the active timeline.',
+        ],
+        metrics: [
+          {
+            id: `m_scope_${stamp}`,
+            label: 'Quarter Scope',
+            value: `${metrics.totalPoints} pts`,
+            delta: `${metrics.activeItems} active items`,
+          },
+          {
+            id: `m_ship_${stamp}`,
+            label: 'Shipped Velocity',
+            value: `${metrics.completionPct}%`,
+            delta: `${metrics.shippedPoints} pts delivered`,
+          },
+          {
+            id: `m_risk_${stamp}`,
+            label: 'Schedule Conflicts',
+            value: String(metrics.conflictCount),
+            delta: `${conflictItems.length} conflicted · ${milestones.length} milestones`,
+          },
+        ],
+        speakerNotes: 'Review overall quarter burn-up, shipped velocity, and dependency health.',
+        stepBuildEnabled: true,
+      },
+      {
+        id: `ds_plan_portal_${stamp}`,
+        layout: 'portal',
+        surface: 'paper',
+        transition: 'scale',
+        status: 'review',
+        owner: source.author || 'Product Lead',
+        kicker: '02 · Live Plan Portal',
+        title: `${source.title} — Live Board`,
+        subtitle: `Connected directly to Calque Plan · ${activeItems.length} items · ${metrics.totalPoints} pts`,
+        bullets: [],
+        metrics: [],
+        portal: {
+          sceneId: source.id,
+          caption: `Calque Plan — ${source.title}`,
+          zoomPct: 100,
+        },
+        speakerNotes: 'Walk stakeholders through live work items directly synced from Calque Plan.',
+        stepBuildEnabled: false,
+      },
+      {
+        id: `ds_plan_mile_${stamp}`,
+        layout: 'split',
+        surface: 'cream',
+        transition: 'slide',
+        status: 'draft',
+        owner: source.author || 'Product Lead',
+        kicker: '03 · Milestones & Risks',
+        title: 'Upcoming Milestones & Blockers',
+        subtitle: 'Readiness percentages and countdowns synced from Roadmap milestones.',
+        bullets: milestoneBullets,
+        metrics: [],
+        speakerNotes: 'Align on upcoming milestone dates and unblock owners.',
+        stepBuildEnabled: true,
+      },
+      {
+        id: `ds_plan_close_${stamp}`,
+        layout: 'closing',
+        surface: 'ink',
+        transition: 'fade',
+        status: 'draft',
+        owner: source.author || 'Product Lead',
+        kicker: '04 · Decisions & Next Steps',
+        title: 'Alignment & Owner Sign-Off',
+        subtitle: 'Updates made in Calque Plan automatically refresh this Deck.',
+        bullets: [
+          'Resolve remaining dependency timing conflicts on the Roadmap',
+          'Re-balance sprint point loads within team capacity',
+          'Confirm milestone readiness gates with squad leads',
+        ],
+        metrics: [],
+        speakerNotes: 'Capture sign-off decisions and next sprint actions.',
+        stepBuildEnabled: true,
+      },
+    ];
+
+    deckState = {
+      version: 1,
+      mode: 'edit',
+      viewFormat: 'slides',
+      brandKit: { ...DEFAULT_BRAND_KIT },
+      reviewRoom: {
+        roomId: `room_${stamp}`,
+        title: `${source.title} Review Room`,
+        subtitle: `${plan.quarterLabel} · Live Calque Plan briefing`,
+        ctaLabel: 'Open Plan Board',
+        linkedBoardIds: [source.id],
+      },
+      slides,
+      walkthroughChapters: [
+        {
+          id: 'wc_br_1',
+          slideId: slides[0].id,
+          slideTitle: slides[0].title,
+          timestampSec: 0,
+          note: `Introduce "${source.title}" (${appDef.name}) live from workspace.`,
+        },
+        {
+          id: 'wc_br_2',
+          slideId: slides[2].id,
+          slideTitle: slides[2].title,
+          timestampSec: 35,
+          note: `Walk live Plan portal & milestone readiness.`,
+        },
+      ],
+      aspectRatio: '16:9',
+    };
+  } else {
+    const siblingBoards = allScenes
+      .filter((s) => !s.isTrashed && s.id !== source.id && s.folderId === source.folderId)
+      .slice(0, 2);
+    const orderedBoards = [source, ...siblingBoards];
+
+    const generated = generateDeckFromWorkspaceScenes(source.title, orderedBoards, '');
+    deckState = {
+      ...generated,
+      mode: 'edit',
+      walkthroughChapters: [
+        {
+          id: 'wc_br_1',
+          slideId: generated.slides[0]?.id || 'ds_1',
+          slideTitle: generated.slides[0]?.title || source.title,
+          timestampSec: 0,
+          note: `Introduce "${source.title}" (${appDef.name}) live from workspace.`,
+        },
+      ],
+    };
+  }
 
   const title = `${source.title} — Executive Deck`;
   const previewElements = syncDeckToPreviewElements(title, deckState);
@@ -1119,6 +1315,164 @@ export function promoteBoardToAtlas(
   };
 }
 
+export function promoteFrameToTrace(
+  source: SceneDocument,
+  theme: 'light' | 'dark' = 'light'
+): BridgeConversionResult {
+  const frameState = hydrateFrameState(source);
+  const elements: ExcalidrawElement[] = [];
+  const artboardRectMap = new Map<string, string>();
+  const isDark = theme === 'dark';
+  const strokeMain = isDark ? '#f4f4f5' : '#18181b';
+  const frameFill = isDark ? '#141416' : '#ffffff';
+
+  elements.push(
+    createExcalidrawElement({
+      id: `ft_title_${Date.now().toString(36)}`,
+      type: 'text',
+      x: 40,
+      y: 16,
+      width: 640,
+      height: 36,
+      text: `${source.title} — Sketch Critique & Redlines`,
+      fontSize: 22,
+      fontWeight: 'bold',
+      fontFamily: 1,
+      strokeColor: strokeMain,
+      backgroundColor: 'transparent',
+      roughness: 0,
+    })
+  );
+
+  let cursorX = 40;
+  let componentCount = 0;
+
+  for (const ab of frameState.artboards) {
+    const abElId = `ft_ab_${ab.id}`;
+    artboardRectMap.set(ab.id, abElId);
+    const frameW = Math.max(320, ab.width);
+    const frameH = Math.max(480, ab.height);
+
+    elements.push(
+      createExcalidrawElement({
+        id: abElId,
+        type: 'frame',
+        x: cursorX,
+        y: 80,
+        width: frameW,
+        height: frameH,
+        name: `${ab.name} (${ab.width}×${ab.height})`,
+        strokeColor: strokeMain,
+        backgroundColor: frameFill,
+        fillStyle: 'solid',
+        roughness: 1,
+        borderRadius: 16,
+      })
+    );
+
+    for (const node of ab.nodes.filter((n) => !n.hidden)) {
+      componentCount += 1;
+      const bg =
+        node.variant === 'primary'
+          ? '#000000'
+          : node.fill || (isDark ? '#1f1f23' : '#f7f7f5');
+      const txtCol = node.variant === 'primary' ? '#ffffff' : strokeMain;
+      elements.push(
+        createExcalidrawElement({
+          id: `ft_nd_${ab.id}_${node.id}`,
+          type: 'rectangle',
+          x: cursorX + node.x,
+          y: 80 + node.y,
+          width: node.width,
+          height: node.height,
+          groupIds: [abElId],
+          strokeColor: txtCol,
+          backgroundColor: bg,
+          fillStyle: 'solid',
+          roughness: 1,
+          borderRadius: node.radius ?? 10,
+          text: node.sublabel ? `${node.label}\n${node.sublabel}` : node.label,
+          fontSize: Math.min(16, Math.max(11, node.fontSize ?? 13)),
+          fontFamily: 1,
+        })
+      );
+    }
+
+    // Include open comments on this screen as sketch callout stickies below/beside
+    const abComments = frameState.comments.filter((c) => c.artboardId === ab.id && !c.resolved);
+    abComments.forEach((c, idx) => {
+      elements.push(
+        createExcalidrawElement({
+          id: `ft_cm_${c.id}`,
+          type: 'sticky',
+          x: cursorX + idx * 190,
+          y: 80 + frameH + 28,
+          width: 176,
+          height: 120,
+          backgroundColor: '#fef08a',
+          strokeColor: '#ca8a04',
+          text: `${c.author}: ${c.text}`,
+          fontSize: 12,
+        })
+      );
+    });
+
+    cursorX += frameW + 96;
+  }
+
+  // Convert prototype edges into annotated sketch arrows between artboard frames
+  frameState.edges.forEach((edge, idx) => {
+    const src = frameState.artboards.find((a) => a.id === edge.sourceArtboardId);
+    const dst = frameState.artboards.find((a) => a.id === edge.targetArtboardId);
+    const srcElId = artboardRectMap.get(edge.sourceArtboardId);
+    const dstElId = artboardRectMap.get(edge.targetArtboardId);
+    if (!src || !dst || !srcElId || !dstElId) return;
+    const srcEl = elements.find((e) => e.id === srcElId);
+    const dstEl = elements.find((e) => e.id === dstElId);
+    if (!srcEl || !dstEl) return;
+
+    const startX = srcEl.x + srcEl.width;
+    const startY = srcEl.y + 120 + (idx % 4) * 56;
+    const endX = dstEl.x;
+    const endY = dstEl.y + 120 + (idx % 4) * 56;
+    elements.push(
+      createExcalidrawElement({
+        id: `ft_edge_${edge.id}`,
+        type: 'arrow',
+        x: startX,
+        y: startY,
+        width: endX - startX,
+        height: endY - startY,
+        strokeColor: '#2563eb',
+        strokeWidth: 2,
+        roughness: 1,
+        text: `${edge.trigger} · ${edge.transition}`,
+        startBinding: { elementId: srcEl.id, focus: 0, gap: 6 },
+        endBinding: { elementId: dstEl.id, focus: 0, gap: 6 },
+      })
+    );
+  });
+
+  const title = `${source.title} — Sketch & Annotate`;
+  const newScene = buildBaseSceneShell(
+    source,
+    'sketch',
+    title,
+    elements,
+    theme,
+    ['From Frame', 'Critique'],
+    undefined
+  );
+
+  return {
+    bridgeId: 'frame-to-trace',
+    targetApp: 'sketch',
+    newScene,
+    summary: `Promoted ${frameState.artboards.length} screens and ${componentCount} UI blocks into Calque Trace for sketch redlines.`,
+    convertedCount: componentCount || frameState.artboards.length,
+  };
+}
+
 export function runCrossAppBridge(
   bridgeId: CrossAppBridgeId,
   source: SceneDocument,
@@ -1128,6 +1482,8 @@ export function runCrossAppBridge(
   switch (bridgeId) {
     case 'trace-to-frame':
       return promoteTraceToFrame(source, theme);
+    case 'frame-to-trace':
+      return promoteFrameToTrace(source, theme);
     case 'huddle-to-plan':
       return promoteHuddleToPlan(source, theme);
     case 'flow-to-schema':

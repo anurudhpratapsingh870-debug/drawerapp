@@ -12,6 +12,8 @@ import {
   createWorkshopDocElement,
   createAlignmentScaleElement,
   drawIcebreakerCard,
+  createIcebreakerWithReplySpaces,
+  isStickyHiddenByPrivateBrainstorm,
 } from './huddleEngine';
 
 describe('huddleEngine - Bulk Sticky Parser', () => {
@@ -37,12 +39,17 @@ describe('huddleEngine - Bulk Sticky Parser', () => {
     assert.ok(stickies[3].y > 200);
   });
 
-  it('handles CSV and TSV formatted rows', () => {
+  it('handles CSV and TSV formatted rows and honors explicit defaultColor', () => {
     const tsv = `First Column\tExtra Data\nSecond Row\tMore Data`;
-    const stickies = parseBulkStickies(tsv);
+    const stickies = parseBulkStickies(tsv, { defaultColor: '#fbcfe8' });
     assert.equal(stickies.length, 2);
     assert.equal(stickies[0].text, 'First Column');
     assert.equal(stickies[1].text, 'Second Row');
+    assert.equal(stickies[0].backgroundColor, '#fbcfe8');
+    assert.equal(stickies[1].backgroundColor, '#fbcfe8');
+
+    const rainbow = parseBulkStickies(tsv, { defaultColor: 'rainbow' });
+    assert.notEqual(rainbow[0].backgroundColor, rainbow[1].backgroundColor);
   });
 });
 
@@ -196,11 +203,26 @@ describe('huddleEngine - Workshop Widgets', () => {
     assert.equal(elements[1].type, 'line');
   });
 
-  it('draws icebreaker cards consistently', () => {
+  it('draws icebreaker cards consistently and spawns grouped reply spaces', () => {
     const card0 = drawIcebreakerCard(0);
     const card1 = drawIcebreakerCard(1);
     assert.ok(card0.length > 10);
     assert.ok(card1.length > 10);
     assert.notEqual(card0, card1);
+
+    const bundle = createIcebreakerWithReplySpaces({ x: 400, y: 400 }, 'light', 'Favorite shortcut?', 3);
+    assert.equal(bundle.length, 4); // 1 prompt card + 3 reply stickies
+    assert.ok(bundle[0].text?.includes('Favorite shortcut?'));
+    assert.equal(bundle[1].shapeVariant, 'sticky');
+    assert.deepEqual(bundle[0].groupIds, bundle[1].groupIds);
+  });
+
+  it('hides only teammates stickies during Private Blind Mode', () => {
+    const mySticky = { type: 'sticky' as const, authorName: 'Alex' };
+    const peerSticky = { type: 'rectangle' as const, shapeVariant: 'sticky' as const, authorName: 'Maya' };
+
+    assert.equal(isStickyHiddenByPrivateBrainstorm(mySticky, true, 'Alex'), false);
+    assert.equal(isStickyHiddenByPrivateBrainstorm(peerSticky, true, 'Alex'), true);
+    assert.equal(isStickyHiddenByPrivateBrainstorm(peerSticky, false, 'Alex'), false);
   });
 });

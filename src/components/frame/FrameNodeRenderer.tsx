@@ -59,8 +59,14 @@ export function FrameNodeRenderer({
       ? 'brightness(0.86)'
       : undefined;
 
+  const isDisabled = stateVariant === 'disabled';
+
   const wrapClass = `w-full h-full overflow-hidden flex flex-col justify-center text-left transition-all ${
-    interactive && hasEdge ? 'cursor-pointer hover:brightness-95 active:scale-[0.99]' : ''
+    interactive && hasEdge && !isDisabled
+      ? 'cursor-pointer hover:brightness-95 active:scale-[0.99]'
+      : interactive && isDisabled
+      ? 'cursor-not-allowed'
+      : ''
   }`;
 
   const content = (() => {
@@ -325,6 +331,42 @@ export function FrameNodeRenderer({
           </div>
         );
 
+      case 'icon': {
+        const iconKey = (node.sublabel || 'star').toLowerCase();
+        const glyph =
+          iconKey === 'check' ? (
+            <polyline points="20 6 9 17 4 12" />
+          ) : iconKey === 'bolt' ? (
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          ) : iconKey === 'heart' ? (
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+          ) : iconKey === 'arrow' ? (
+            <>
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="12 5 19 12 12 19" />
+            </>
+          ) : (
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+          );
+        const iconSize = Math.max(16, Math.min(28, Math.round(Math.min(node.width, node.height) * 0.48 * sizeScale)));
+        return (
+          <div className="w-full h-full flex items-center justify-center" aria-label={node.label}>
+            <svg
+              width={iconSize}
+              height={iconSize}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={fg}
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              {glyph}
+            </svg>
+          </div>
+        );
+      }
+
       case 'modal':
       case 'card':
       default:
@@ -363,13 +405,13 @@ export function FrameNodeRenderer({
     border: isPrimary ? 'none' : `1px solid ${borderCol}`,
     opacity: effectiveOpacity,
     boxShadow:
-      showHotspot && hasEdge
+      showHotspot && hasEdge && !isDisabled
         ? '0 0 0 2px #2563eb, 0 0 0 4px rgba(37, 99, 235, 0.22)'
         : SHADOW_STYLES[node.shadow || 'none'],
     filter: stateFilter,
   };
 
-  if (interactive && hasEdge && (onInteractiveClick || onInteractiveHover)) {
+  if (interactive && hasEdge && !isDisabled && (onInteractiveClick || onInteractiveHover)) {
     return (
       <button
         type="button"
@@ -385,7 +427,12 @@ export function FrameNodeRenderer({
   }
 
   return (
-    <div className={wrapClass} style={sharedStyle}>
+    <div
+      className={wrapClass}
+      style={sharedStyle}
+      aria-disabled={isDisabled || undefined}
+      data-disabled-node={isDisabled ? 'true' : undefined}
+    >
       {content}
     </div>
   );

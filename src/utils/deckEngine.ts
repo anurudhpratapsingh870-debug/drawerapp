@@ -1528,15 +1528,23 @@ export function resolveLivePortalSummary(scene: SceneDocument | undefined): Live
   const sd = scene.studioData as Record<string, any> | undefined;
 
   if (appId === 'plan' && sd?.plan?.items) {
-    const items = sd.plan.items as any[];
+    const items = (sd.plan.items as any[]).filter((i) => i.status !== 'triage');
     const done = items.filter((i) => i.status === 'shipped').length;
-    const pts = items.reduce((s, i) => s + (Number(i.effortPoints) || 0), 0);
+    const pts = items.reduce((s, i) => s + (Number(i.points ?? i.effortPoints) || 0), 0);
     headlineStats.push(`${items.length} work items`, `${done} shipped`, `${pts} pts`);
-    for (const item of items.slice(0, 5)) {
+    const milestones = items.filter((i) => i.kind === 'milestone').slice(0, 2);
+    const nonMilestones = items.filter((i) => i.kind !== 'milestone').slice(0, 6 - milestones.length);
+    const featured = [...nonMilestones, ...milestones].slice(0, 6);
+    for (const item of featured) {
+      const startW = Number(item.startWeek ?? 0);
+      const durW = Math.max(1, Number(item.durationWeeks ?? 2));
+      const endW = item.endWeek !== undefined ? Number(item.endWeek) : startW + durW;
+      const itemPts = Number(item.points ?? item.effortPoints ?? 0);
+      const prefix = item.kind === 'milestone' ? '◆ ' : item.key ? `${item.key} · ` : '';
       previewItems.push({
-        label: item.title,
-        meta: `${item.owner} · W${item.startWeek}–W${item.endWeek}`,
-        color: '#d8e6f8',
+        label: `${prefix}${item.title}`,
+        meta: `${item.owner || 'Unassigned'} · W${startW + 1}–W${endW} · ${itemPts}p`,
+        color: item.kind === 'milestone' ? '#fef3c7' : item.status === 'shipped' ? '#dcfce7' : '#d8e6f8',
       });
     }
   } else if (appId === 'frame' && sd?.frame?.artboards) {

@@ -171,6 +171,38 @@ export function WorkshopWidgetGlyph({ id }: { id: string }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
+      {id === 'doc-card' && (
+        <>
+          <rect x="5" y="4.5" width="22" height="23" rx="3" fill="var(--velum-surface)" />
+          <path d="M5 10.5h22" />
+          <path d="M9 15h14M9 19h10M9 23h7" stroke="var(--velum-accent)" />
+        </>
+      )}
+      {id === 'alignment-scale' && (
+        <>
+          <path d="M4.5 21h23" />
+          <circle cx="8" cy="21" r="2" fill="var(--velum-accent)" stroke="none" />
+          <circle cx="16" cy="21" r="2" fill="var(--velum-accent)" stroke="none" />
+          <circle cx="24" cy="21" r="2" fill="var(--velum-accent)" stroke="none" />
+          <rect x="6.5" y="13" width="3" height="5" rx="1" fill="#3B82F6" stroke="none" />
+          <rect x="14.5" y="8" width="3" height="10" rx="1" fill="#10B981" stroke="none" />
+          <rect x="22.5" y="11" width="3" height="7" rx="1" fill="#F59E0B" stroke="none" />
+        </>
+      )}
+      {id === 'bulk-stickies' && (
+        <>
+          <rect x="4.5" y="5" width="10" height="10" rx="2" fill="#FEF08A" stroke="#CA8A04" />
+          <rect x="17.5" y="5" width="10" height="10" rx="2" fill="#BBF7D0" stroke="#16A34A" />
+          <rect x="4.5" y="17" width="10" height="10" rx="2" fill="#BFDBFE" stroke="#2563EB" />
+          <rect x="17.5" y="17" width="10" height="10" rx="2" fill="#FBCFE8" stroke="#DB2777" />
+        </>
+      )}
+      {id === 'icebreaker-prompt-card' && (
+        <>
+          <rect x="4.5" y="6.5" width="23" height="19" rx="3.5" fill="#E0F2FE" stroke="#0284C7" />
+          <path d="M16 11v10M11.5 13.5l9 5M20.5 13.5l-9 5" stroke="#0284C7" />
+        </>
+      )}
       {id === 'matrix-2x2' && (
         <>
           <rect x="4.5" y="4.5" width="23" height="23" rx="3" />

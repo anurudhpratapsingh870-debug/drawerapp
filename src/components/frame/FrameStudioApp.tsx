@@ -29,10 +29,14 @@ import {
   findMatchingNodeRefs,
   generateAiUiFlow,
   hydrateFrameState,
+  moveNodeBetweenArtboards,
   promoteNodeToMaster,
   propagateMasterToInstances,
   reflowArtboardToPreset,
   reorderArtboardNode,
+  reorderNodeByDropPosition,
+  resizeArtboardWidthWithReflow,
+  rotateArtboardOrientation,
   syncFrameToPreviewElements,
 } from '../../utils/frameEngine';
 import { resolveSceneSubApp } from '../../utils/subAppEngine';
@@ -51,7 +55,7 @@ import {
   VelumStudioEmblem,
 } from '../icons/VelumIcons';
 import { FrameStageCanvas } from './FrameStageCanvas';
-import { FrameInspectorPanel } from './FrameInspectorPanel';
+import { FrameInspectorPanel, exportNodeAssetSlice } from './FrameInspectorPanel';
 import { FramePrototypePlayer } from './FramePrototypePlayer';
 import { FrameTokensDrawer } from './FrameTokensDrawer';
 import { FrameAccessibilityPanel } from './FrameAccessibilityPanel';
@@ -112,6 +116,11 @@ export function FrameStudioApp({
     () => hydrateFrameState(scene).artboards[0]?.id || null
   );
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const [stageScrollTarget, setStageScrollTarget] = useState<{
+    artboardId: string;
+    nonce: number;
+  } | null>(null);
   const [highlightedNodeKeys, setHighlightedNodeKeys] = useState<Set<string>>(new Set());
   const [wiringSource, setWiringSource] = useState<{ artboardId: string; nodeId: string } | null>(
     null
@@ -199,7 +208,27 @@ export function FrameStudioApp({
     [onUpdateScene, scene]
   );
 
-  // Keyboard shortcuts: 1-3 switch modes, T tokens, A accessibility, G layout grid, Escape closes
+  const triggerScrollToArtboard = useCallback((artboardId: string) => {
+    setStageScrollTarget({ artboardId, nonce: Date.now() });
+  }, []);
+
+  const selectedArtboard = useMemo(
+    () =>
+      frameState.artboards.find((a) => a.id === selectedArtboardId) ||
+      frameState.artboards[0] ||
+      null,
+    [frameState.artboards, selectedArtboardId]
+  );
+
+  const selectedNode = useMemo(
+    () =>
+      selectedArtboard && selectedNodeId
+        ? selectedArtboard.nodes.find((n) => n.id === selectedNodeId) || null
+        : null,
+    [selectedArtboard, selectedNodeId]
+  );
+
+  // Keyboard shortcuts: Cmd/Ctrl+Enter Play, Delete/Backspace node, 1-3 modes, T tokens, A a11y, G grid, Escape closes
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -221,7 +250,38 @@ export function FrameStudioApp({
         return;
       }
 
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !editing) {
+        e.preventDefault();
+        setPlayerOpen(true);
+        return;
+      }
+
       if (editing || e.metaKey || e.ctrlKey || e.altKey || playerOpen) return;
+
+      if (
+        (e.key === 'Delete' || e.key === 'Backspace') &&
+        !aiModalOpen &&
+        !exportModalOpen &&
+        selectedArtboard &&
+        selectedNodeId
+      ) {
+        e.preventDefault();
+        const nextArtboards = frameState.artboards.map((ab) => {
+          if (ab.id !== selectedArtboard.id) return ab;
+          const trimmed = { ...ab, nodes: ab.nodes.filter((n) => n.id !== selectedNodeId) };
+          return trimmed.layoutMode !== 'free' ? applyLayoutToArtboard(trimmed) : trimmed;
+        });
+        const nextEdges = frameState.edges.filter(
+          (ed) =>
+            !(ed.sourceArtboardId === selectedArtboard.id && ed.sourceNodeId === selectedNodeId)
+        );
+        setSelectedNodeId(null);
+        setSelectedEdgeId(null);
+        commitFrameState({ ...frameState, artboards: nextArtboards, edges: nextEdges });
+        showToast('Element deleted');
+        return;
+      }
+
       const byKey: Record<string, FrameStudioMode> = {
         '1': 'design',
         '2': 'prototype',
@@ -255,7 +315,9 @@ export function FrameStudioApp({
     exportModalOpen,
     frameState,
     playerOpen,
+    selectedArtboard,
     selectedNodeId,
+    showToast,
     tokensDrawerOpen,
     wiringSource,
   ]);
@@ -263,22 +325,6 @@ export function FrameStudioApp({
   const frameBoards = useMemo(
     () => allScenes.filter((s) => !s.isTrashed && resolveSceneSubApp(s) === 'frame'),
     [allScenes]
-  );
-
-  const selectedArtboard = useMemo(
-    () =>
-      frameState.artboards.find((a) => a.id === selectedArtboardId) ||
-      frameState.artboards[0] ||
-      null,
-    [frameState.artboards, selectedArtboardId]
-  );
-
-  const selectedNode = useMemo(
-    () =>
-      selectedArtboard && selectedNodeId
-        ? selectedArtboard.nodes.find((n) => n.id === selectedNodeId) || null
-        : null,
-    [selectedArtboard, selectedNodeId]
   );
 
   const activeA11ySummary = useMemo(
@@ -369,7 +415,7 @@ export function FrameStudioApp({
   const handleApplyLayoutMode = (
     artboardId: string,
     mode: FrameLayoutMode,
-    gridColumns?: 2 | 3 | 4
+    gridColumns?: 1 | 2 | 3 | 4
   ) => {
     const nextArtboards = frameState.artboards.map((ab) => {
       if (ab.id !== artboardId) return ab;
@@ -432,24 +478,29 @@ export function FrameStudioApp({
   const handleUpdateNode = (artboardId: string, nodeId: string, patch: Partial<FrameNode>) => {
     const nextArtboards = frameState.artboards.map((ab) => {
       if (ab.id !== artboardId) return ab;
-      return {
+      const updated = {
         ...ab,
         nodes: ab.nodes.map((n) => (n.id === nodeId ? { ...n, ...patch } : n)),
       };
+      return updated.layoutMode !== 'free' &&
+        (patch.height !== undefined || patch.hidden !== undefined)
+        ? applyLayoutToArtboard(updated)
+        : updated;
     });
     commitFrameState({ ...frameState, artboards: nextArtboards });
   };
 
   const handleDeleteNode = (artboardId: string, nodeId: string) => {
-    const nextArtboards = frameState.artboards.map((ab) =>
-      ab.id === artboardId
-        ? { ...ab, nodes: ab.nodes.filter((n) => n.id !== nodeId) }
-        : ab
-    );
+    const nextArtboards = frameState.artboards.map((ab) => {
+      if (ab.id !== artboardId) return ab;
+      const trimmed = { ...ab, nodes: ab.nodes.filter((n) => n.id !== nodeId) };
+      return trimmed.layoutMode !== 'free' ? applyLayoutToArtboard(trimmed) : trimmed;
+    });
     const nextEdges = frameState.edges.filter(
       (e) => !(e.sourceArtboardId === artboardId && e.sourceNodeId === nodeId)
     );
     setSelectedNodeId(null);
+    setSelectedEdgeId(null);
     commitFrameState({ ...frameState, artboards: nextArtboards, edges: nextEdges });
     showToast('Element deleted');
   };
@@ -459,6 +510,54 @@ export function FrameStudioApp({
       ab.id === artboardId ? reorderArtboardNode(ab, nodeId, direction) : ab
     );
     commitFrameState({ ...frameState, artboards: nextArtboards });
+  };
+
+  const handleReorderDragNode = (
+    artboardId: string,
+    nodeId: string,
+    centerX: number,
+    centerY: number
+  ) => {
+    const nextArtboards = frameState.artboards.map((ab) =>
+      ab.id === artboardId ? reorderNodeByDropPosition(ab, nodeId, centerX, centerY) : ab
+    );
+    commitFrameState({ ...frameState, artboards: nextArtboards });
+  };
+
+  const handleMoveNodeBetweenArtboards = (
+    sourceArtboardId: string,
+    targetArtboardId: string,
+    nodeId: string,
+    dropX: number,
+    dropY: number
+  ) => {
+    const nextState = moveNodeBetweenArtboards(
+      frameState,
+      sourceArtboardId,
+      targetArtboardId,
+      nodeId,
+      dropX,
+      dropY
+    );
+    commitFrameState(nextState);
+    setSelectedArtboardId(targetArtboardId);
+    setSelectedNodeId(nodeId);
+    showToast('Moved element to target artboard');
+  };
+
+  const handleResizeArtboardWidth = (artboardId: string, nextWidth: number) => {
+    const nextArtboards = frameState.artboards.map((ab) =>
+      ab.id === artboardId ? resizeArtboardWidthWithReflow(ab, nextWidth) : ab
+    );
+    commitFrameState({ ...frameState, artboards: nextArtboards });
+  };
+
+  const handleRotateArtboard = (artboardId: string) => {
+    const nextArtboards = frameState.artboards.map((ab) =>
+      ab.id === artboardId ? rotateArtboardOrientation(ab) : ab
+    );
+    commitFrameState({ ...frameState, artboards: nextArtboards });
+    showToast('Toggled artboard orientation');
   };
 
   const handleDuplicateNode = (artboardId: string, nodeId: string) => {
@@ -507,22 +606,22 @@ export function FrameStudioApp({
     showToast(`Highlighted ${refs.length} matching element${refs.length === 1 ? '' : 's'}`);
   };
 
-  const handleUpsertEdge = (edgeInput: Omit<PrototypeEdge, 'id'>) => {
-    const existing = frameState.edges.find(
-      (e) =>
-        e.sourceArtboardId === edgeInput.sourceArtboardId &&
-        e.sourceNodeId === edgeInput.sourceNodeId
-    );
+  const handleUpsertEdge = (edgeInput: Omit<PrototypeEdge, 'id'>, existingEdgeId?: string) => {
+    const existing = existingEdgeId
+      ? frameState.edges.find((e) => e.id === existingEdgeId)
+      : undefined;
+    const newId = existing ? existing.id : `pe_${Date.now().toString(36)}`;
     const nextEdges = existing
       ? frameState.edges.map((e) => (e.id === existing.id ? { ...existing, ...edgeInput } : e))
       : [
           ...frameState.edges,
           {
             ...edgeInput,
-            id: `pe_${Date.now().toString(36)}`,
+            id: newId,
           },
         ];
     commitFrameState({ ...frameState, edges: nextEdges });
+    setSelectedEdgeId(newId);
     showToast('Prototype transition saved');
   };
 
@@ -531,6 +630,7 @@ export function FrameStudioApp({
       ...frameState,
       edges: frameState.edges.filter((e) => e.id !== edgeId),
     });
+    if (selectedEdgeId === edgeId) setSelectedEdgeId(null);
     showToast('Transition removed');
   };
 
@@ -553,19 +653,30 @@ export function FrameStudioApp({
     });
   };
 
-  const handleCompleteWiring = (targetArtboardId: string) => {
-    if (!wiringSource || wiringSource.artboardId === targetArtboardId) {
-      setWiringSource(null);
-      return;
-    }
-    handleUpsertEdge({
-      sourceArtboardId: wiringSource.artboardId,
-      sourceNodeId: wiringSource.nodeId,
-      targetArtboardId,
-      trigger: 'click',
-      transition: 'slide-left',
-      actionType: 'navigate',
-    });
+  const handleCompleteWiring = (
+    targetArtboardId: string,
+    overrideSource?: { artboardId: string; nodeId: string }
+  ) => {
+    const src = overrideSource || wiringSource;
+    if (!src) return;
+    const matchingExisting = frameState.edges.find(
+      (e) =>
+        e.sourceArtboardId === src.artboardId &&
+        e.sourceNodeId === src.nodeId &&
+        e.targetArtboardId === targetArtboardId &&
+        e.trigger === 'click'
+    );
+    handleUpsertEdge(
+      {
+        sourceArtboardId: src.artboardId,
+        sourceNodeId: src.nodeId,
+        targetArtboardId,
+        trigger: 'click',
+        transition: src.artboardId === targetArtboardId ? 'smart-morph' : 'slide-left',
+        actionType: 'navigate',
+      },
+      matchingExisting?.id
+    );
     setWiringSource(null);
   };
 
@@ -834,6 +945,18 @@ export function FrameStudioApp({
                     </div>
                     <button
                       type="button"
+                      data-testid="studio-promote-frame-to-trace"
+                      onClick={() => {
+                        setBoardMenuOpen(false);
+                        onPromoteBoard('frame-to-trace');
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                    >
+                      <span>Promote to Sketch &amp; Annotate</span>
+                      <span className="opacity-55">→</span>
+                    </button>
+                    <button
+                      type="button"
                       data-testid="studio-promote-board-to-deck"
                       onClick={() => {
                         setBoardMenuOpen(false);
@@ -1038,11 +1161,14 @@ export function FrameStudioApp({
           onSelectArtboard={(abId) => {
             setSelectedArtboardId(abId);
             setSelectedNodeId(null);
+            setSelectedEdgeId(null);
             setHighlightedNodeKeys(new Set());
+            triggerScrollToArtboard(abId);
           }}
           onSelectNode={(abId, nodeId) => {
             setSelectedArtboardId(abId);
             setSelectedNodeId(nodeId);
+            setSelectedEdgeId(null);
             setHighlightedNodeKeys(new Set());
           }}
           onInsertComponent={handleInsertComponent}
@@ -1058,19 +1184,32 @@ export function FrameStudioApp({
           state={frameState}
           selectedArtboardId={selectedArtboard?.id || null}
           selectedNodeId={selectedNodeId}
+          selectedEdgeId={selectedEdgeId}
           highlightedNodeKeys={highlightedNodeKeys}
           wiringSource={wiringSource}
+          stageScrollTarget={stageScrollTarget}
           onSelectArtboard={(abId) => {
             setSelectedArtboardId(abId);
             setSelectedNodeId(null);
+            setSelectedEdgeId(null);
             setHighlightedNodeKeys(new Set());
           }}
           onSelectNode={(abId, nodeId) => {
             setSelectedArtboardId(abId);
             setSelectedNodeId(nodeId);
+            setSelectedEdgeId(null);
             setHighlightedNodeKeys(new Set());
           }}
+          onSelectEdge={(edgeId, srcAbId, srcNodeId) => {
+            setSelectedArtboardId(srcAbId);
+            setSelectedNodeId(srcNodeId);
+            setSelectedEdgeId(edgeId);
+            triggerScrollToArtboard(srcAbId);
+          }}
           onUpdateNode={handleUpdateNode}
+          onReorderDragNode={handleReorderDragNode}
+          onMoveNodeBetweenArtboards={handleMoveNodeBetweenArtboards}
+          onResizeArtboardWidth={handleResizeArtboardWidth}
           onStartWiring={(abId, nodeId) => setWiringSource({ artboardId: abId, nodeId })}
           onCompleteWiring={handleCompleteWiring}
           onCancelWiring={() => setWiringSource(null)}
@@ -1082,7 +1221,10 @@ export function FrameStudioApp({
             state={frameState}
             artboard={selectedArtboard}
             node={selectedNode}
+            selectedEdgeId={selectedEdgeId}
             onUpdateArtboard={handleUpdateArtboard}
+            onRotateArtboard={handleRotateArtboard}
+            onResizeArtboardWidth={handleResizeArtboardWidth}
             onApplyLayoutMode={handleApplyLayoutMode}
             onCaptureBaseline={handleCaptureBaseline}
             onReflowArtboard={handleReflowArtboard}
@@ -1096,11 +1238,20 @@ export function FrameStudioApp({
             onSelectMatchingNodes={handleSelectMatchingNodes}
             onUpsertEdge={handleUpsertEdge}
             onDeleteEdge={handleDeleteEdge}
+            onSelectEdge={(edgeId, srcAbId, srcNodeId) => {
+              setSelectedEdgeId(edgeId);
+              if (srcAbId) {
+                setSelectedArtboardId(srcAbId);
+                triggerScrollToArtboard(srcAbId);
+              }
+              if (srcNodeId) setSelectedNodeId(srcNodeId);
+            }}
             onAddPrototypeVariable={handleAddPrototypeVariable}
             onDeletePrototypeVariable={handleDeletePrototypeVariable}
             onSelectArtboard={(abId) => {
               setSelectedArtboardId(abId);
               setSelectedNodeId(null);
+              triggerScrollToArtboard(abId);
             }}
             onRunAiCopyPolish={handleRunAiCopyPolish}
             aiCopyLoading={aiCopyLoading}
@@ -1409,6 +1560,29 @@ export function FrameStudioApp({
                     Dev Spec .md
                   </button>
                 </div>
+
+                {selectedNode && (
+                  <div className="pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e] flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10.5px] opacity-70 truncate">
+                      Selected Slice: {selectedNode.label}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {(['1x-svg', '2x-png', '3x-webp'] as const).map((slice) => (
+                        <button
+                          key={slice}
+                          type="button"
+                          onClick={() => {
+                            exportNodeAssetSlice(selectedNode, frameState.tokens, slice);
+                            showToast(`Exported ${slice.toUpperCase()} slice`);
+                          }}
+                          className="h-7 px-2.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10.5px] hover:border-[#000000] dark:hover:border-[#ffffff] cursor-pointer"
+                        >
+                          {slice === '1x-svg' ? '@1x SVG' : slice === '2x-png' ? '@2x PNG' : '@3x WebP'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* W3C Tokens & Open JSON */}

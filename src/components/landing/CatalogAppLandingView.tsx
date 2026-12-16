@@ -211,7 +211,7 @@ function InteractiveCatalogModeCanvas({
     return (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
         {[
-          { title: '01 · Cart Summary', badge: '390×844', bg: '#e4dcf7', cta: 'Proceed →' },
+          { title: '01 · Cart Summary', badge: '393×852', bg: '#e4dcf7', cta: 'Proceed →' },
           { title: '02 · Payment Details', badge: activeModeId === 'prototype' ? 'onClick → Slide' : 'Auto-Layout', bg: '#d8e6f8', cta: 'Pay $24 →' },
           { title: '03 · Receipt Confirmed', badge: 'Target Screen', bg: '#c8e6cd', cta: 'Done' },
         ].map((screen) => (

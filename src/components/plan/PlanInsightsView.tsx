@@ -5,6 +5,7 @@ import {
   ArrowRightCircle,
   BarChart3,
   Clock,
+  Presentation,
   Target,
   Users,
 } from 'lucide-react';
@@ -15,23 +16,39 @@ import {
 
 interface PlanInsightsViewProps {
   planState: PlanState;
+  activeFilterSummary?: string | null;
   onSelectSprint: (sprintId: string) => void;
   onRolloverSprint: () => void;
+  onPromoteToDeck?: () => void;
 }
 
 export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
   planState,
+  activeFilterSummary,
   onSelectSprint,
   onRolloverSprint,
+  onPromoteToDeck,
 }) => {
   const insights = useMemo(() => computeSprintInsights(planState), [planState]);
+
+  const teamCapacity = useMemo(
+    () =>
+      Math.max(
+        1,
+        planState.squads.reduce((sum, sq) => sum + sq.capacityPerSprint, 0)
+      ),
+    [planState.squads]
+  );
+  const sprintCapPct = Math.round((insights.committedPoints / teamCapacity) * 100);
 
   const maxBurndown = Math.max(10, insights.committedPoints);
   const maxBurnup = Math.max(10, ...insights.burnup.map((b) => b.totalScope));
   const maxVelocity = Math.max(
     10,
+    teamCapacity,
     ...insights.velocity.map((v) => Math.max(v.committed, v.completed, v.capacity))
   );
+  const capacityLineBottomPct = Math.min(96, Math.max(4, Math.round((teamCapacity / maxVelocity) * 100)));
 
   // SVG coordinate helpers
   const bdWidth = 420;
@@ -78,6 +95,18 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
   return (
     <div className="h-full overflow-auto bg-[#f7f7f5] dark:bg-[#0e0e11] p-4 sm:p-5">
       <div className="max-w-[1440px] mx-auto space-y-4">
+        {activeFilterSummary && (
+          <div
+            data-testid="insights-filter-banner"
+            className="rounded-lg border border-[#d97706]/40 bg-[#fef3c7] dark:bg-[#451a03]/50 text-[#92400e] dark:text-[#fcd34d] px-3.5 py-2 text-xs font-medium flex items-center justify-between gap-2"
+          >
+            <span>Showing filtered metrics ({activeFilterSummary})</span>
+            <span className="font-mono text-[11px] tabular-nums">
+              {insights.committedPoints} pts in {insights.activeSprint.name}
+            </span>
+          </div>
+        )}
+
         {/* Top Cycle Control & KPI Strip */}
         <div className="bg-white dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -104,7 +133,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 tabular-nums">
+          <div className="flex flex-wrap items-center gap-5 tabular-nums">
             <div>
               <p className="text-[10px] uppercase tracking-wider text-[#5c5c5c] dark:text-[#a1a1aa]">
                 Burn Progress
@@ -112,6 +141,34 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
               <p className="text-base font-bold text-black dark:text-white">
                 {insights.completedPoints} / {insights.committedPoints} pts
               </p>
+            </div>
+            <div data-testid="insights-capacity-gauge" className="min-w-[130px]">
+              <p className="text-[10px] uppercase tracking-wider text-[#5c5c5c] dark:text-[#a1a1aa]">
+                Capacity Load
+              </p>
+              <p
+                className={`text-base font-bold ${
+                  sprintCapPct > 100
+                    ? 'text-[#dc2626]'
+                    : sprintCapPct >= 85
+                    ? 'text-[#d97706]'
+                    : 'text-black dark:text-white'
+                }`}
+              >
+                {sprintCapPct}% ({insights.committedPoints}/{teamCapacity}p)
+              </p>
+              <div className="h-1.5 rounded-full bg-[#ecece8] dark:bg-[#232328] mt-1 overflow-hidden">
+                <div
+                  className={`h-full rounded-full ${
+                    sprintCapPct > 100
+                      ? 'bg-[#dc2626]'
+                      : sprintCapPct >= 85
+                      ? 'bg-[#d97706]'
+                      : 'bg-[#16a34a]'
+                  }`}
+                  style={{ width: `${Math.min(100, sprintCapPct)}%` }}
+                />
+              </div>
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-wider text-[#5c5c5c] dark:text-[#a1a1aa]">
@@ -130,15 +187,28 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
               </p>
             </div>
 
-            <button
-              type="button"
-              disabled={isLastSprint}
-              onClick={onRolloverSprint}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-black text-white dark:bg-white dark:text-black hover:opacity-90 disabled:opacity-40 transition-opacity"
-            >
-              <ArrowRightCircle className="w-3.5 h-3.5" />
-              Complete Sprint & Rollover
-            </button>
+            <div className="flex items-center gap-2">
+              {onPromoteToDeck && (
+                <button
+                  type="button"
+                  data-testid="insights-promote-deck-btn"
+                  onClick={onPromoteToDeck}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-[#e6e6e6] dark:border-[#2a2a2e] text-black dark:text-white hover:border-black dark:hover:border-white cursor-pointer whitespace-nowrap"
+                >
+                  <Presentation className="w-3.5 h-3.5" />
+                  Promote to Calque Deck
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={isLastSprint}
+                onClick={onRolloverSprint}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-black text-white dark:bg-white dark:text-black hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer whitespace-nowrap"
+              >
+                <ArrowRightCircle className="w-3.5 h-3.5" />
+                Complete Sprint &amp; Rollover
+              </button>
+            </div>
           </div>
         </div>
 
@@ -324,17 +394,17 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
 
         {/* Charts Row 2: Squad Velocity + Owner Workload & Cycle Time */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Velocity Bar Chart */}
+          {/* Velocity & Capacity Bar Chart */}
           <div className="lg:col-span-6 bg-white dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] rounded-xl p-4">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-black dark:text-white" />
                 <div>
                   <h3 className="text-sm font-semibold text-black dark:text-white">
-                    Sprint Velocity & Capacity
+                    Sprint Velocity &amp; Capacity
                   </h3>
                   <p className="text-[11px] text-[#5c5c5c] dark:text-[#a1a1aa]">
-                    Committed vs. completed points per 2-week sprint
+                    Committed vs. completed vs. {teamCapacity}p team capacity threshold
                   </p>
                 </div>
               </div>
@@ -345,46 +415,73 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
                 <span className="inline-flex items-center gap-1 text-black dark:text-white font-medium">
                   <span className="w-2.5 h-2.5 rounded-sm bg-black dark:bg-white" /> Completed
                 </span>
+                <span className="inline-flex items-center gap-1 text-[#d97706] font-medium">
+                  <span className="w-3 border-t-2 border-dashed border-[#d97706] inline-block" /> Cap ({teamCapacity}p)
+                </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-6 gap-3 items-end h-44 pt-4 px-2">
-              {insights.velocity.map((v) => {
-                const commH = Math.max(4, Math.round((v.committed / maxVelocity) * 100));
-                const compH = Math.max(4, Math.round((v.completed / maxVelocity) * 100));
-                const isActive = v.sprintId === insights.activeSprint.id;
+            <div className="relative h-44 pt-5 px-2">
+              {/* Bar columns + capacity threshold overlay */}
+              <div className="relative h-full grid grid-cols-6 gap-3 items-end">
+                {/* Horizontal Team Capacity Threshold Line across bar plot area */}
+                <div
+                  data-testid="insights-capacity-threshold-line"
+                  style={{ bottom: `calc(${capacityLineBottomPct}% * 0.72 + 34px)` }}
+                  className="absolute inset-x-0 border-t-2 border-dashed border-[#d97706] pointer-events-none z-10 flex justify-end"
+                >
+                  <span className="-mt-4 px-1 rounded bg-[#fef3c7] dark:bg-[#451a03] text-[#b45309] dark:text-[#fbbf24] font-mono text-[9.5px] font-semibold tabular-nums">
+                    Cap {teamCapacity}p
+                  </span>
+                </div>
 
-                return (
-                  <div key={v.sprintId} className="flex flex-col items-center h-full justify-end gap-1.5">
-                    <div className="w-full flex items-end justify-center gap-1.5 flex-1">
-                      <div
-                        title={`Committed: ${v.committed} pts`}
-                        style={{ height: `${commH}%` }}
-                        className="w-4 rounded-t bg-[#d4d4d8] dark:bg-[#3f3f46] transition-all"
-                      />
-                      <div
-                        title={`Completed: ${v.completed} pts`}
-                        style={{ height: `${compH}%` }}
-                        className="w-4 rounded-t bg-black dark:bg-white transition-all"
-                      />
-                    </div>
-                    <div className="text-center tabular-nums">
-                      <div
-                        className={`text-[11px] font-semibold ${
-                          isActive
-                            ? 'text-black dark:text-white underline underline-offset-4'
-                            : 'text-[#5c5c5c] dark:text-[#a1a1aa]'
-                        }`}
-                      >
-                        {v.sprintLabel}
+                {insights.velocity.map((v) => {
+                  const commH = Math.max(4, Math.round((v.committed / maxVelocity) * 100));
+                  const compH = Math.max(4, Math.round((v.completed / maxVelocity) * 100));
+                  const isActive = v.sprintId === insights.activeSprint.id;
+                  const isOverCap = v.committed > v.capacity;
+
+                  return (
+                    <div key={v.sprintId} className="flex flex-col items-center h-full justify-end gap-1.5 relative">
+                      <div className="w-full flex items-end justify-center gap-1.5 flex-1">
+                        <div
+                          title={`Committed: ${v.committed} pts (Capacity ${v.capacity} pts)`}
+                          style={{ height: `${commH}%` }}
+                          className={`w-4 rounded-t transition-all ${
+                            isOverCap
+                              ? 'bg-[#f59e0b]'
+                              : 'bg-[#d4d4d8] dark:bg-[#3f3f46]'
+                          }`}
+                        />
+                        <div
+                          title={`Completed: ${v.completed} pts`}
+                          style={{ height: `${compH}%` }}
+                          className="w-4 rounded-t bg-black dark:bg-white transition-all"
+                        />
                       </div>
-                      <div className="text-[10px] text-[#737373]">
-                        {v.completed}/{v.committed}
+                      <div className="text-center tabular-nums">
+                        <div
+                          className={`text-[11px] font-semibold flex items-center justify-center gap-1 ${
+                            isActive
+                              ? 'text-black dark:text-white underline underline-offset-4'
+                              : 'text-[#5c5c5c] dark:text-[#a1a1aa]'
+                          }`}
+                        >
+                          <span>{v.sprintLabel}</span>
+                          {isOverCap && (
+                            <span className="font-mono text-[8.5px] px-1 rounded bg-[#fef3c7] text-[#b45309] font-bold">
+                              OVER
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-[#737373]">
+                          {v.completed}/{v.committed}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
 

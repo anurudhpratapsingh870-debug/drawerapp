@@ -337,3 +337,9 @@ test('getRotatedResizeCursor rotates handle cursors accurately at 45 and 90 degr
   assert.equal(getRotatedResizeCursor('rotate', Math.PI / 4), 'grab');
 });
 
+test('adaptColorForTheme preserves light surface fills like #f9fafb while darkening stroke inks in Light Mode', () => {
+  assert.equal(adaptColorForTheme('#f9fafb', 'light', 'fill'), '#f9fafb');
+  assert.equal(adaptColorForTheme('#f4f6fb', 'light', 'stroke'), '#0b0f19');
+});
+
+

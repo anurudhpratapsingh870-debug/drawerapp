@@ -20,9 +20,11 @@ import {
   DEFAULT_AUTOMATION_RULES,
   DEFAULT_SLA_POLICY,
   evaluateItemSla,
+  evaluateMilestoneCountdown,
   exportPlanToCsv,
   exportPlanToMarkdownDigest,
   findPotentialDuplicates,
+  formatWeekCalendarDate,
   generateInitiativePlanItems,
   hydratePlanState,
   parsePlanCsvToItems,
@@ -208,4 +210,82 @@ test('CSV export/import round-trip, Markdown digest, initiative generator, and p
 
   const previewEls = syncPlanToPreviewElements('Q3 Plan', state);
   assert.ok(previewEls.length >= state.squads.length + 5);
+});
+
+test('RFC-4180 CSV parser handles quoted commas/newlines, dependency keys, Linear & Jira headers without corrupting startWeek', () => {
+  const state = createDefaultPlanState();
+  const baseWithCommas = [
+    {
+      ...state.items[0],
+      title: 'Auth, SSO & SCIM Rollout',
+      description: 'Line 1\nLine 2, with comma',
+    },
+    {
+      ...state.items[1],
+      dependencies: [state.items[0].id],
+    },
+  ];
+  const csv = exportPlanToCsv(baseWithCommas, state.squads);
+  const roundTripped = parsePlanCsvToItems(csv, state.squads, [], state.quarterStartIso);
+  assert.equal(roundTripped.length, 2);
+  assert.equal(roundTripped[0].title, 'Auth, SSO & SCIM Rollout');
+  assert.ok(roundTripped[0].description.includes('Line 1\nLine 2, with comma'));
+  assert.deepEqual(roundTripped[1].dependencies, [roundTripped[0].id]);
+
+  // Linear CSV export format: Created must NOT become startWeek 2026
+  const linearCsv = [
+    'ID,Title,Status,Priority,Estimate,Assignee,Team,Created,Target Date',
+    'LIN-402,"Audit, Log Stream",In Progress,Urgent,8,Alex Rivera,Security,2026-07-15,2026-08-20',
+  ].join('\n');
+  const linearParsed = parsePlanCsvToItems(linearCsv, state.squads, state.items, '2026-07-06');
+  assert.equal(linearParsed.length, 1);
+  assert.equal(linearParsed[0].key, 'LIN-402');
+  assert.equal(linearParsed[0].title, 'Audit, Log Stream');
+  assert.equal(linearParsed[0].status, 'in_progress');
+  assert.equal(linearParsed[0].priority, 'p0');
+  assert.equal(linearParsed[0].points, 8);
+  assert.equal(linearParsed[0].owner, 'Alex Rivera');
+  assert.ok(linearParsed[0].startWeek >= 0 && linearParsed[0].startWeek < 24);
+  assert.equal(linearParsed[0].targetDateIso, '2026-08-20');
+
+  // Jira CSV export format
+  const jiraCsv = [
+    'Issue key,Summary,Issue Type,Status,Priority,Assignee,Story Points,Due Date',
+    'ENG-88,Migrate Billing Worker,Epic,In Review,High,Marcus T.,13,2026-09-01',
+  ].join('\n');
+  const jiraParsed = parsePlanCsvToItems(jiraCsv, state.squads, state.items, '2026-07-06');
+  assert.equal(jiraParsed.length, 1);
+  assert.equal(jiraParsed[0].key, 'ENG-88');
+  assert.equal(jiraParsed[0].kind, 'epic');
+  assert.equal(jiraParsed[0].status, 'review');
+  assert.equal(jiraParsed[0].priority, 'p1');
+  assert.equal(jiraParsed[0].points, 13);
+});
+
+test('Milestone countdown/readiness, epic swimlane grouping, and week calendar formatting work cleanly', () => {
+  const state = createDefaultPlanState();
+  const milestone = state.items.find((i) => i.kind === 'milestone')!;
+  const nowMs = Date.parse('2026-07-10T12:00:00Z');
+  const targeted = {
+    ...milestone,
+    targetDateIso: '2026-07-15',
+    subtasks: [
+      { id: 's1', title: 'Gate 1', done: true },
+      { id: 's2', title: 'Gate 2', done: false },
+    ],
+  };
+  const cd = evaluateMilestoneCountdown(targeted, state.items, '2026-07-06', nowMs);
+  assert.equal(cd.daysRemaining, 5);
+  assert.equal(cd.status, 'soon');
+  assert.equal(cd.countdownLabel, '5d left');
+  assert.equal(cd.readinessPct, 50);
+
+  const hydratedEpic = hydratePlanState({
+    studioData: { plan: { ...state, kanbanSwimlane: 'epic' } },
+  });
+  assert.equal(hydratedEpic.kanbanSwimlane, 'epic');
+  assert.ok(hydratedEpic.items.some((i) => Boolean(i.parentEpicId)));
+
+  assert.equal(formatWeekCalendarDate(0, '2026-07-06'), 'Jul 6');
+  assert.equal(formatWeekCalendarDate(2, '2026-07-06'), 'Jul 20');
 });

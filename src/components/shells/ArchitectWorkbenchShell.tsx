@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArchitectAdrItem,
   ArchitectCustomRule,
   ArchitectFlowDefinition,
   ArchitectLayoutMode,
@@ -28,12 +29,14 @@ import {
 import { AuditFinding } from '../../utils/aiCanvasBuilders';
 import {
   ArchitectMapFilterState,
+  BlastRadiusResult,
   hasActiveMapFilters,
 } from '../../utils/architectMapEngine';
 import { AIStudioDrawer, AIStudioTabId, ScopedAISubMode } from '../AIStudioDrawer';
 import { compileArchitectDslToElements } from '../../utils/architectDslEngine';
 import { ArchitectDslPanel } from '../architect/ArchitectDslPanel';
 import { ArchitectDocSplitPane } from '../architect/ArchitectDocSplitPane';
+import { ArchitectAdrDrawer } from '../architect/ArchitectAdrDrawer';
 import {
   ArchitectFilterBar,
   ArchitectFlowPlayerBar,
@@ -173,6 +176,20 @@ export interface ArchitectWorkbenchShellProps {
   onSetGridStyle: (style: CanvasGridStyle) => void;
   onOpenHistory: () => void;
   onOpenExport: () => void;
+  // C4 Level, ADRs, Blast Radius & Drift Highlights
+  c4Level: 'L1' | 'L2' | 'L3';
+  onChangeC4Level: (level: 'L1' | 'L2' | 'L3') => void;
+  adrs: ArchitectAdrItem[];
+  showAdrDrawer: boolean;
+  onToggleAdrDrawer: () => void;
+  onAddAdr: (adr: Omit<ArchitectAdrItem, 'id' | 'code' | 'updatedAt'>) => void;
+  onUpdateAdr: (adrId: string, patch: Partial<ArchitectAdrItem>) => void;
+  onDeleteAdr: (adrId: string) => void;
+  onToggleAdrLink: (adrId: string, elementId: string) => void;
+  blastRadius: BlastRadiusResult | null;
+  onRunBlastRadius: (elementId: string) => void;
+  onClearBlastRadius: () => void;
+  onHighlightDriftNodes?: (ids: string[]) => void;
   zenMode?: boolean;
   children: React.ReactNode;
 }
@@ -305,6 +322,19 @@ export function ArchitectWorkbenchShell({
   onSetGridStyle,
   onOpenHistory,
   onOpenExport,
+  c4Level,
+  onChangeC4Level,
+  adrs,
+  showAdrDrawer,
+  onToggleAdrDrawer,
+  onAddAdr,
+  onUpdateAdr,
+  onDeleteAdr,
+  onToggleAdrLink,
+  blastRadius,
+  onRunBlastRadius,
+  onClearBlastRadius,
+  onHighlightDriftNodes,
   zenMode = false,
   children,
 }: ArchitectWorkbenchShellProps) {
@@ -314,6 +344,10 @@ export function ArchitectWorkbenchShell({
   const dragStateRef = useRef<{ startX: number; startW: number } | null>(null);
   const overrideCount = Object.keys(dslOverrides || {}).length;
   const filtersActive = hasActiveMapFilters(mapFilters);
+  const activeRightPaneOffset =
+    !zenMode && !presentMode && layoutMode !== 'doc' && rightOpen
+      ? Math.max(260, Math.min(560, rightWidth))
+      : 0;
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -489,7 +523,7 @@ export function ArchitectWorkbenchShell({
               <nav
                 aria-label="Architecture View Breadcrumbs"
                 data-testid="architect-drill-breadcrumbs"
-                className="hidden lg:flex items-center gap-1 text-[11.5px] text-[var(--velum-ink-muted)] truncate"
+                className="hidden md:flex items-center gap-1 text-[11.5px] text-[var(--velum-ink-muted)] truncate"
               >
                 {drillBreadcrumbs.map((crumb, idx) => (
                   <React.Fragment key={`${crumb.id}_${idx}`}>
@@ -511,39 +545,69 @@ export function ArchitectWorkbenchShell({
             )}
           </div>
 
-          {/* Center: Interactive Map Mode (Edit vs Present) */}
-          <div
-            role="group"
-            aria-label="Architecture Map Interaction Mode"
-            className="inline-flex items-center p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0"
-          >
-            <button
-              type="button"
-              data-testid="architect-mode-edit"
-              onClick={() => onChangePresentMode(false)}
-              className={`h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors ${
-                !presentMode
-                  ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
-                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-              }`}
+          {/* Center: C4 Abstraction Level + Interactive Map Mode (Edit vs Present) */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div
+              role="group"
+              aria-label="C4 Architecture Level"
+              className="hidden lg:inline-flex items-center p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0"
             >
-              Edit
-            </button>
-            <button
-              type="button"
-              data-testid="architect-mode-present"
-              onClick={() => onChangePresentMode(true)}
-              className={`h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors ${
-                presentMode
-                  ? 'bg-[var(--velum-accent)] text-white font-semibold shadow-xs'
-                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-              }`}
+              {(
+                [
+                  { id: 'L1' as const, label: 'L1 Context' },
+                  { id: 'L2' as const, label: 'L2 Container' },
+                  { id: 'L3' as const, label: 'L3 Detail' },
+                ] as const
+              ).map((lvl) => (
+                <button
+                  key={lvl.id}
+                  type="button"
+                  data-testid={`architect-c4-level-${lvl.id}`}
+                  onClick={() => onChangeC4Level(lvl.id)}
+                  className={`h-6 px-2 rounded-[5px] text-[10.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                    c4Level === lvl.id
+                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
+                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                  }`}
+                >
+                  {lvl.label}
+                </button>
+              ))}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Architecture Map Interaction Mode"
+              className="inline-flex items-center p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0"
             >
-              Present
-            </button>
+              <button
+                type="button"
+                data-testid="architect-mode-edit"
+                onClick={() => onChangePresentMode(false)}
+                className={`h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors ${
+                  !presentMode
+                    ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
+                    : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                }`}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                data-testid="architect-mode-present"
+                onClick={() => onChangePresentMode(true)}
+                className={`h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors ${
+                  presentMode
+                    ? 'bg-[var(--velum-accent)] text-white font-semibold shadow-xs'
+                    : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                }`}
+              >
+                Present
+              </button>
+            </div>
           </div>
 
-          {/* Right: Filters, Flows, Diagram Verification */}
+          {/* Right: Filters, Flows, ADRs, Diagram Verification */}
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
@@ -576,6 +640,25 @@ export function ArchitectWorkbenchShell({
             >
               <IconPlay className="w-3 h-3" />
               <span>Flows</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="architect-toggle-adrs-btn"
+              onClick={onToggleAdrDrawer}
+              className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                showAdrDrawer
+                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                  : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              <IconLayers className="w-3 h-3" />
+              <span>ADRs</span>
+              {adrs.length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-[var(--velum-surface-muted)] font-mono-tabular text-[10px] font-semibold">
+                  {adrs.length}
+                </span>
+              )}
             </button>
 
             <button
@@ -662,7 +745,7 @@ export function ArchitectWorkbenchShell({
                 </div>
               </div>
 
-              <div className="flex-1 overflow-y-auto velum-thin-scroll p-3 space-y-4">
+              <div className="flex-1 overflow-y-auto velum-thin-scroll p-3 pb-8 space-y-4">
                 {/* Core Architecture Shapes — Clean 2-column spacious grid */}
                 {filteredCloud.length > 0 && (
                   <section className="space-y-2">
@@ -1067,6 +1150,61 @@ export function ArchitectWorkbenchShell({
               </div>
             )}
 
+            {blastRadius && (
+              <div
+                data-testid="architect-blast-radius-card"
+                onPointerDown={(e) => e.stopPropagation()}
+                className="pointer-events-auto max-w-[min(780px,calc(100%-24px))] rounded-[12px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border-strong)] shadow-xl px-3.5 py-2.5 flex flex-wrap items-center gap-2.5 text-[11.5px]"
+              >
+                <div className="flex items-center gap-1.5 font-semibold text-[var(--velum-ink)]">
+                  <span className="w-2 h-2 rounded-full bg-[var(--velum-accent)]" />
+                  <span>Blast Radius: {blastRadius.focusName}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 font-mono text-[10px] font-semibold">
+                    {blastRadius.upstreamList.length} Upstream
+                  </span>
+                  {blastRadius.upstreamList.slice(0, 3).map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectIds([u.id]);
+                        onFocusElement(u.id);
+                      }}
+                      className="px-1.5 py-0.5 rounded border border-sky-500/30 text-[10.5px] text-sky-700 dark:text-sky-300 hover:bg-sky-500/10 cursor-pointer"
+                    >
+                      {u.name}
+                    </button>
+                  ))}
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-semibold ml-1">
+                    {blastRadius.downstreamList.length} Downstream
+                  </span>
+                  {blastRadius.downstreamList.slice(0, 3).map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectIds([d.id]);
+                        onFocusElement(d.id);
+                      }}
+                      className="px-1.5 py-0.5 rounded border border-amber-500/30 text-[10.5px] text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                    >
+                      {d.name}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  data-testid="architect-blast-radius-clear"
+                  onClick={onClearBlastRadius}
+                  className="ml-auto h-6 px-2 rounded-[5px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[10.5px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+
             {showFiltersBar && (
               <ArchitectFilterBar
                 elements={allPageElements}
@@ -1273,12 +1411,13 @@ export function ArchitectWorkbenchShell({
       </div>
       )}
 
-      {/* PRESENT MODE RECORD SLIDE-OVER & DIAGRAM VERIFICATION DRAWER */}
+      {/* PRESENT MODE RECORD SLIDE-OVER, ADRs & DIAGRAM VERIFICATION DRAWERS */}
       {presentMode && inspectedRecordElement && (
         <ArchitectRecordDrawer
           element={inspectedRecordElement}
           allElements={allPageElements}
           pages={pages}
+          rightOffsetPx={activeRightPaneOffset}
           onDrillDownPage={onDrillDownPage}
           onFocusElement={(id) => {
             onSelectIds([id]);
@@ -1288,11 +1427,30 @@ export function ArchitectWorkbenchShell({
         />
       )}
 
+      {showAdrDrawer && (
+        <ArchitectAdrDrawer
+          adrs={adrs}
+          elements={allPageElements}
+          selectedIds={selectedIds}
+          rightOffsetPx={activeRightPaneOffset}
+          onAddAdr={onAddAdr}
+          onUpdateAdr={onUpdateAdr}
+          onDeleteAdr={onDeleteAdr}
+          onToggleLinkElement={onToggleAdrLink}
+          onFocusElement={(id) => {
+            onSelectIds([id]);
+            onFocusElement(id);
+          }}
+          onClose={onToggleAdrDrawer}
+        />
+      )}
+
       {showVerifyDrawer && (
         <ArchitectVerifyDrawer
           elements={allPageElements}
           customRules={customRules}
           dismissedRuleIds={dismissedRuleIds}
+          rightOffsetPx={activeRightPaneOffset}
           onUpdateCustomRules={onUpdateCustomRules}
           onToggleDismissRule={onToggleDismissRule}
           onFocusElements={onFocusElements}
@@ -1368,6 +1526,11 @@ export function ArchitectWorkbenchShell({
                 onChangeDslCode={onChangeDslCode}
                 onCompileToCanvas={onCompileDslToCanvas}
                 onResetLayoutOverrides={onResetDslOverrides}
+                onHighlightDriftNodes={onHighlightDriftNodes}
+                onFocusElement={(id) => {
+                  onSelectIds([id]);
+                  onFocusElement(id);
+                }}
               />
             </div>
           ) : rightTab === 'studio' ? (
@@ -1514,6 +1677,36 @@ export function ArchitectWorkbenchShell({
                                 ))}
                             </select>
                           </label>
+
+                          <label className="block space-y-1">
+                            <span className="text-[11px] text-[var(--velum-ink-secondary)]">
+                              Tags (comma-separated, filterable)
+                            </span>
+                            <input
+                              type="text"
+                              data-testid="arch-spec-tags"
+                              value={(primary.tags || []).join(', ')}
+                              placeholder="pci, edge, public-api"
+                              onChange={(e) => {
+                                const tags = e.target.value
+                                  .split(',')
+                                  .map((t) => t.trim().replace(/^#/, ''))
+                                  .filter(Boolean);
+                                onPatchSelected({ tags }, 'Update Node Tags');
+                              }}
+                              className="w-full h-7 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                            />
+                          </label>
+
+                          <button
+                            type="button"
+                            data-testid="arch-spec-blast-radius-btn"
+                            onClick={() => onRunBlastRadius(primary.id)}
+                            className="w-full h-7 px-3 rounded-[6px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] hover:opacity-90 text-[var(--velum-accent)] text-[11.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <IconFlowGraph className="w-3.5 h-3.5" />
+                            <span>Inspect Blast Radius Impact</span>
+                          </button>
                         </>
                       )}
                     </div>

@@ -15,6 +15,7 @@ import {
 import {
   ArchitectMapFilterState,
   EMPTY_MAP_FILTERS,
+  extractAvailableMapTags,
   hasActiveMapFilters,
 } from '../../utils/architectMapEngine';
 import {
@@ -59,6 +60,10 @@ export function ArchitectFilterBar({
     () => Array.from(new Set(models.map((m) => m.owner))).slice(0, 6),
     [models]
   );
+  const availableTags = useMemo(
+    () => extractAvailableMapTags(elements).slice(0, 8),
+    [elements]
+  );
   const tiers: Array<ArchitectureModelRecord['criticality']> = ['Tier 1', 'Tier 2', 'Infra'];
 
   const toggleKind = (kind: ArchitectureModelKind) => {
@@ -82,6 +87,15 @@ export function ArchitectFilterBar({
     onChangeFilters({
       ...filters,
       owners: exists ? filters.owners.filter((o) => o !== owner) : [...filters.owners, owner],
+    });
+  };
+
+  const toggleTag = (tag: string) => {
+    const activeTags = filters.tags || [];
+    const exists = activeTags.includes(tag);
+    onChangeFilters({
+      ...filters,
+      tags: exists ? activeTags.filter((t) => t !== tag) : [...activeTags, tag],
     });
   };
 
@@ -167,6 +181,32 @@ export function ArchitectFilterBar({
                   }`}
                 >
                   {owner}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {availableTags.length > 0 && (
+        <>
+          <div className="w-px h-4 bg-[var(--velum-border)] shrink-0" />
+          <div className="flex flex-wrap items-center gap-1">
+            {availableTags.map((entry) => {
+              const active = (filters.tags || []).includes(entry.tag);
+              return (
+                <button
+                  key={entry.tag}
+                  type="button"
+                  data-testid={`map-filter-tag-${entry.tag}`}
+                  onClick={() => toggleTag(entry.tag)}
+                  className={`h-6 px-2 rounded-[6px] border font-mono text-[10.5px] font-medium cursor-pointer transition-colors ${
+                    active
+                      ? 'border-sky-600 bg-sky-600 text-white'
+                      : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                  }`}
+                >
+                  #{entry.tag}
                 </button>
               );
             })}
@@ -348,6 +388,7 @@ export interface ArchitectRecordDrawerProps {
   element: ExcalidrawElement;
   allElements: ExcalidrawElement[];
   pages: ScenePage[];
+  rightOffsetPx?: number;
   onDrillDownPage: (pageId: string) => void;
   onFocusElement: (elementId: string) => void;
   onClose: () => void;
@@ -357,6 +398,7 @@ export function ArchitectRecordDrawer({
   element,
   allElements,
   pages,
+  rightOffsetPx = 0,
   onDrillDownPage,
   onFocusElement,
   onClose,
@@ -402,7 +444,8 @@ export function ArchitectRecordDrawer({
     <aside
       data-testid="architect-record-drawer"
       onPointerDown={(e) => e.stopPropagation()}
-      className="fixed top-[92px] right-4 z-40 w-[330px] max-h-[calc(100vh-112px)] rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-2xl flex flex-col overflow-hidden"
+      style={{ right: `${16 + rightOffsetPx}px` }}
+      className="fixed top-[92px] z-40 w-[330px] max-h-[calc(100vh-112px)] rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-2xl flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -439,13 +482,13 @@ export function ArchitectRecordDrawer({
         <div className="grid grid-cols-2 gap-2.5">
           <div className="p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
             <div className="text-[10px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Technology</div>
-            <div className="font-mono text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5 truncate">
+            <div className="font-mono text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5 break-words whitespace-normal">
               {record?.technology || '—'}
             </div>
           </div>
           <div className="p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
             <div className="text-[10px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Owner Team</div>
-            <div className="text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5 truncate">
+            <div className="text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5 break-words whitespace-normal">
               {record?.owner || 'Platform Team'}
             </div>
           </div>
@@ -457,11 +500,32 @@ export function ArchitectRecordDrawer({
           </div>
           <div className="p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
             <div className="text-[10px] uppercase tracking-wider text-[var(--velum-ink-muted)]">SLA / Status</div>
-            <div className="font-mono text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5">
+            <div className="font-mono text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5 break-words whitespace-normal">
               {record?.slaMetric || '—'} · {record?.status || 'production'}
             </div>
           </div>
         </div>
+
+        {((element.tags && element.tags.length > 0) || (element.adrIds && element.adrIds.length > 0)) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {element.adrIds?.map((adrId) => (
+              <span
+                key={adrId}
+                className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-mono text-[10px] font-semibold"
+              >
+                {adrId}
+              </span>
+            ))}
+            {element.tags?.map((tag) => (
+              <span
+                key={tag}
+                className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] font-mono text-[10px]"
+              >
+                #{tag}
+              </span>
+            ))}
+          </div>
+        )}
 
         <div className="space-y-2">
           <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
@@ -528,6 +592,7 @@ export interface ArchitectVerifyDrawerProps {
   elements: ExcalidrawElement[];
   customRules?: ArchitectCustomRule[];
   dismissedRuleIds?: string[];
+  rightOffsetPx?: number;
   onUpdateCustomRules: (next: ArchitectCustomRule[]) => void;
   onToggleDismissRule: (ruleId: string) => void;
   onFocusElements: (elementIds: string[]) => void;
@@ -538,6 +603,7 @@ export function ArchitectVerifyDrawer({
   elements,
   customRules,
   dismissedRuleIds = [],
+  rightOffsetPx = 0,
   onUpdateCustomRules,
   onToggleDismissRule,
   onFocusElements,
@@ -587,7 +653,8 @@ export function ArchitectVerifyDrawer({
     <aside
       data-testid="architect-verify-drawer"
       onPointerDown={(e) => e.stopPropagation()}
-      className="fixed top-[92px] right-4 z-40 w-[370px] max-h-[calc(100vh-112px)] rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-2xl flex flex-col overflow-hidden"
+      style={{ right: `${16 + rightOffsetPx}px` }}
+      className="fixed top-[92px] z-40 w-[370px] max-h-[calc(100vh-112px)] rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-2xl flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">

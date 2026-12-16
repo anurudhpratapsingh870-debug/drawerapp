@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -498,6 +498,18 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
   const autoDraft = useMemo(() => buildAutoUpdateDraft(planState), [planState]);
   const [updateHealth, setUpdateHealth] = useState<PlanHealthStatus>(autoDraft.health);
   const [updateSummary, setUpdateSummary] = useState<string>(autoDraft.summary);
+  const [hasEditedDraft, setHasEditedDraft] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setHasEditedDraft(false);
+      return;
+    }
+    if (!hasEditedDraft) {
+      setUpdateHealth(autoDraft.health);
+      setUpdateSummary(autoDraft.summary);
+    }
+  }, [open, autoDraft.health, autoDraft.summary, hasEditedDraft]);
 
   // Release state
   const releases = planState.releases || [];
@@ -528,6 +540,7 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
       author: 'Workspace Lead',
     };
     onPublishUpdate(entry);
+    setHasEditedDraft(false);
     onNotify(`Published ${HEALTH_META[updateHealth].label} weekly update.`);
   };
 
@@ -659,7 +672,10 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
                 <textarea
                   rows={3}
                   value={updateSummary}
-                  onChange={(e) => setUpdateSummary(e.target.value)}
+                  onChange={(e) => {
+                    setHasEditedDraft(true);
+                    setUpdateSummary(e.target.value);
+                  }}
                   className="w-full px-3 py-2 rounded-lg border border-[#e6e6e6] dark:border-[#2a2a2e] bg-white dark:bg-[#141416] text-xs text-black dark:text-white leading-relaxed"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -667,6 +683,7 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
                     type="button"
                     onClick={() => {
                       const draft = buildAutoUpdateDraft(planState);
+                      setHasEditedDraft(false);
                       setUpdateHealth(draft.health);
                       setUpdateSummary(draft.summary);
                     }}

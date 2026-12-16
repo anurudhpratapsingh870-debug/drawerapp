@@ -26,10 +26,14 @@ import {
   convertSqlToEraserDsl,
   detectArchitectureDrift,
   estimateCloudCost,
+  extractBillableCloudNodes,
+  extractDataDictionaryRows,
   generateDbml,
   generateDrizzleSchema,
   generatePrismaSchema,
   generateSqlDdl,
+  generateTerraformHcl,
+  parseInfraDefinitionForDrift,
   serializeElementsToSchemaDocument,
 } from '../../utils/schemaEngine';
 import {
@@ -40,12 +44,40 @@ import {
   IconDownload,
   IconPlay,
   IconRefresh,
+  IconSearch,
   IconShield,
   IconSpark,
   IconUpload,
 } from '../icons/VelumIcons';
 
-export type DslPanelTab = 'dsl' | 'sql' | 'prisma' | 'drizzle' | 'drift' | 'cost';
+export type DslPanelTab = 'dsl' | 'sql' | 'prisma' | 'drizzle' | 'terraform' | 'drift' | 'cost' | 'dict';
+
+const SAMPLE_TERRAFORM_DRIFT_HCL = `# Sample Terraform state for drift check
+resource "aws_apigatewayv2_api" "api_gateway" {
+  name          = "API Gateway"
+  protocol_type = "HTTP"
+  sla           = "99.99%"
+}
+
+resource "aws_ecs_service" "auth_service" {
+  name          = "Auth Service"
+  desired_count = 3
+  runtime       = "Go · JWT"
+}
+
+resource "aws_db_instance" "primary_store" {
+  identifier        = "primary-store"
+  engine            = "postgres"
+  engine_version    = "15.4"
+  instance_class    = "db.r6g.large"
+  tags = {
+    Name = "Primary Store"
+  }
+}
+
+resource "aws_sqs_queue" "dead_letter_queue" {
+  name = "Audit DLQ"
+}`;
 
 const DIAGRAM_TYPE_LABELS: Record<ArchitectDiagramType, string> = {
   cloud: 'Cloud Architecture',
@@ -152,6 +184,8 @@ export interface ArchitectDslPanelProps {
     options: { replaceScene: boolean; summary: string; resetOverrides?: boolean; dslCode?: string }
   ) => void;
   onResetLayoutOverrides: () => void;
+  onHighlightDriftNodes?: (ids: string[]) => void;
+  onFocusElement?: (elementId: string) => void;
 }
 
 export function ArchitectDslPanel({
@@ -162,10 +196,13 @@ export function ArchitectDslPanel({
   onChangeDslCode,
   onCompileToCanvas,
   onResetLayoutOverrides,
+  onHighlightDriftNodes,
+  onFocusElement,
 }: ArchitectDslPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
+  const lastAutoCompiledDslRef = useRef<string>(dslCode);
 
   const [activeTab, setActiveTab] = useState<DslPanelTab>('dsl');
   const [sqlCode, setSqlCode] = useState('');
@@ -173,11 +210,12 @@ export function ArchitectDslPanel({
   const [prismaCode, setPrismaCode] = useState('');
   const [drizzleDialect, setDrizzleDialect] = useState<'postgresql' | 'mysql' | 'sqlite'>('postgresql');
   const [drizzleOutputFormat, setDrizzleOutputFormat] = useState<'drizzle' | 'dbml'>('drizzle');
+  const [dictSearch, setDictSearch] = useState('');
 
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isAnalyzingImage, setIsAnalyzingImage] = useState(false);
-  const [autoSync, setAutoSync] = useState(false);
+  const [autoSync, setAutoSync] = useState(true);
 
   // Parse Eraser DSL
   const parsed = useMemo(() => parseArchitectDsl(dslCode), [dslCode]);
@@ -317,8 +355,17 @@ model Team {
   // Optional live debounced auto-compile while typing in DSL mode
   useEffect(() => {
     if (!autoSync || activeTab !== 'dsl') return;
+    if (dslCode === lastAutoCompiledDslRef.current) return;
     if (parsed.errors.length > 0) return;
+    if (
+      parsed.nodes.length === 0 &&
+      parsed.erdEntities.length === 0 &&
+      parsed.sequenceParticipants.length === 0
+    ) {
+      return;
+    }
     const timer = window.setTimeout(() => {
+      lastAutoCompiledDslRef.current = dslCode;
       compileSource(dslCode, false);
     }, 520);
     return () => window.clearTimeout(timer);
@@ -436,61 +483,95 @@ model Team {
   // Drift Detector State
   const [infraDefinitionText, setInfraDefinitionText] = useState(`[
   { "id": "1", "name": "API Gateway", "type": "aws-api-gateway" },
-  { "id": "2", "name": "Payment Worker", "type": "aws-ec2", "config": { "instanceType": "t4g.small" } },
-  { "id": "3", "name": "Primary RDS", "type": "aws-rds", "config": { "engine": "postgres", "version": "16" } },
+  { "id": "2", "name": "Auth Service", "type": "aws-ecs" },
+  { "id": "3", "name": "Primary Store", "type": "aws-rds", "config": { "sla": "99.95%" } },
   { "id": "4", "name": "Redis Cache", "type": "aws-elasticache" }
 ]`);
 
-  const driftResult = useMemo(() => {
-    try {
-      const parsedInfra = JSON.parse(infraDefinitionText);
-      const diagramResources = liveElements
-        .filter((e) => !e.isDeleted && e.type !== 'arrow' && e.type !== 'line')
-        .map((e) => ({
-          id: e.id,
-          name: (e.text || e.name || 'Unnamed').split('\n')[0].trim(),
-          type: e.iconKey || e.shapeVariant || e.type,
-          config: {
-            roleLayer: e.roleLayer,
-            sla: (e as any).sla,
-            status: e.healthStatus,
-          },
-        }));
-      return detectArchitectureDrift(diagramResources, parsedInfra);
-    } catch {
-      return null;
-    }
-  }, [infraDefinitionText, liveElements]);
+  const parsedInfra = useMemo(
+    () => parseInfraDefinitionForDrift(infraDefinitionText),
+    [infraDefinitionText]
+  );
 
-  // Cloud Cost BOM Estimate
-  const costEstimate = useMemo(() => {
-    const nodes = liveElements
-      .filter((e) => !e.isDeleted && e.type !== 'arrow' && e.type !== 'line')
+  const driftResult = useMemo(() => {
+    if (parsedInfra.error || parsedInfra.resources.length === 0) return null;
+    const diagramResources = liveElements
+      .filter(
+        (e) =>
+          !e.isDeleted &&
+          !e.isHidden &&
+          e.type !== 'arrow' &&
+          e.type !== 'line' &&
+          e.type !== 'text' &&
+          e.type !== 'freedraw' &&
+          e.shapeVariant !== 'legend-card' &&
+          e.shapeVariant !== 'vpc-boundary' &&
+          e.shapeVariant !== 'status-badge' &&
+          e.shapeVariant !== 'sla-pill'
+      )
       .map((e) => ({
         id: e.id,
-        name: (e.text || e.name || 'Node').split('\n')[0].trim(),
-        type: e.iconKey || e.shapeVariant || 'server',
+        name: (e.text || e.name || 'Unnamed').split('\n')[0].trim(),
+        type: e.iconKey || e.shapeVariant || e.type,
+        config: {
+          roleLayer: e.roleLayer,
+          sla: e.slaMetric || (e as any).sla,
+          status: e.healthStatus,
+        },
       }));
-    return estimateCloudCost(nodes);
+    return detectArchitectureDrift(diagramResources, parsedInfra.resources);
+  }, [parsedInfra, liveElements]);
+
+  // Cloud Cost BOM Estimate (billable cloud nodes only — excludes VPC zones, legends, status pills, ERD tables, users)
+  const costEstimate = useMemo(() => {
+    const billableNodes = extractBillableCloudNodes(liveElements);
+    return estimateCloudCost(billableNodes);
   }, [liveElements]);
+
+  // Terraform HCL Scaffold
+  const terraformCode = useMemo(
+    () => generateTerraformHcl(liveElements, boardTitle),
+    [liveElements, boardTitle]
+  );
+
+  // Column-Level Data Dictionary
+  const dictionaryRows = useMemo(
+    () => extractDataDictionaryRows(liveElements),
+    [liveElements]
+  );
+
+  const filteredDictionaryRows = useMemo(() => {
+    const q = dictSearch.trim().toLowerCase();
+    if (!q) return dictionaryRows;
+    return dictionaryRows.filter(
+      (r) =>
+        r.tableName.toLowerCase().includes(q) ||
+        r.columnName.toLowerCase().includes(q) ||
+        r.dataType.toLowerCase().includes(q) ||
+        r.constraint.toLowerCase().includes(q) ||
+        (r.referencesTarget && r.referencesTarget.toLowerCase().includes(q))
+    );
+  }, [dictionaryRows, dictSearch]);
 
   return (
     <div
       data-testid="architect-dsl-panel"
       className="h-full flex flex-col bg-[var(--velum-surface)] text-[var(--velum-ink)]"
     >
-      {/* Tab Switcher: DSL | SQL DDL | Prisma | Drizzle/DBML | Drift | Cost BOM */}
-      <div className="px-3 pt-2.5 pb-2 border-b border-[var(--velum-border)] shrink-0 space-y-2">
-        <div className="flex items-center justify-between gap-1.5">
-          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] overflow-x-auto no-scrollbar">
+      {/* Tab Switcher: Wrapped cleanly so no tabs overflow off-screen */}
+      <div className="px-3 pt-2.5 pb-2 border-b border-[var(--velum-border)] shrink-0 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-0.5 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
             {(
               [
                 { id: 'dsl' as DslPanelTab, label: 'DSL', icon: IconCode },
                 { id: 'sql' as DslPanelTab, label: 'SQL DDL', icon: IconDatabase },
                 { id: 'prisma' as DslPanelTab, label: 'Prisma', icon: IconDatabase },
                 { id: 'drizzle' as DslPanelTab, label: 'Drizzle', icon: IconCode },
+                { id: 'terraform' as DslPanelTab, label: 'Terraform', icon: IconCode },
                 { id: 'drift' as DslPanelTab, label: 'Drift', icon: IconShield },
                 { id: 'cost' as DslPanelTab, label: 'BOM', icon: IconSpark },
+                { id: 'dict' as DslPanelTab, label: 'Dict', icon: IconDatabase },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -500,7 +581,7 @@ model Team {
                   type="button"
                   data-testid={`schema-tab-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`h-5.5 px-2 rounded-[4px] text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                  className={`h-5.5 px-1.5 rounded-[4px] text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
                     activeTab === tab.id
                       ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
                       : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -518,11 +599,15 @@ model Team {
               ? statsSummary
               : activeTab === 'sql' || activeTab === 'prisma' || activeTab === 'drizzle'
               ? `${currentSchemaDoc.tables.length} tables · ${currentSchemaDoc.relationships.length} fks`
+              : activeTab === 'terraform'
+              ? `${extractBillableCloudNodes(liveElements).length} resources`
               : activeTab === 'cost'
-              ? `$${costEstimate.totalMonthly}/mo`
+              ? `$${costEstimate.totalMonthly.toFixed(0)}/mo`
+              : activeTab === 'dict'
+              ? `${dictionaryRows.length} cols`
               : driftResult
               ? `${driftResult.driftScore}% match`
-              : ''}
+              : '—'}
           </span>
         </div>
       </div>
@@ -955,8 +1040,8 @@ model Team {
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 p-3 bg-[var(--velum-bg)]/55 overflow-auto velum-thin-scroll">
-            <pre className="font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] whitespace-pre">
+          <div className="flex-1 min-h-0 p-3 bg-[var(--velum-bg)]/55 overflow-y-auto overflow-x-hidden velum-thin-scroll">
+            <pre className="w-full max-w-full font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] whitespace-pre-wrap break-words">
               {drizzleOutputFormat === 'drizzle'
                 ? generateDrizzleSchema(currentSchemaDoc, drizzleDialect)
                 : generateDbml(currentSchemaDoc)}
@@ -965,18 +1050,55 @@ model Team {
         </div>
       )}
 
-      {/* TAB 5: ARCHITECTURE DRIFT DETECTOR */}
+      {/* TAB 5: TERRAFORM HCL */}
+      {activeTab === 'terraform' && (
+        <div className="flex-1 min-h-0 flex flex-col">
+          <div className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/30 flex items-center justify-between gap-2 shrink-0">
+            <span className="text-[11px] text-[var(--velum-ink-secondary)] font-medium">main.tf (AWS HCL Scaffold)</span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => handleCopy(terraformCode, 'terraform')}
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+              >
+                {copiedKey === 'terraform' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
+                <span>{copiedKey === 'terraform' ? 'Copied' : 'Copy'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="terraform-export-btn"
+                onClick={() => handleDownload(terraformCode, 'main.tf')}
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+              >
+                <IconDownload className="w-3 h-3" />
+                <span>Export .tf</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 p-3 bg-[var(--velum-bg)]/55 overflow-y-auto overflow-x-hidden velum-thin-scroll">
+            <pre
+              data-testid="terraform-hcl-preview"
+              className="w-full max-w-full font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] whitespace-pre-wrap break-words"
+            >
+              {terraformCode}
+            </pre>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: ARCHITECTURE DRIFT DETECTOR */}
       {activeTab === 'drift' && (
         <div className="flex-1 min-h-0 flex flex-col p-3 space-y-3 overflow-y-auto velum-thin-scroll">
-          <div className="flex items-center justify-between">
+          <div className="flex items-start justify-between gap-2">
             <div>
               <h4 className="text-[12px] font-semibold text-[var(--velum-ink)]">Architecture Drift Detector</h4>
               <p className="text-[10.5px] text-[var(--velum-ink-muted)]">
-                Compare diagram topology against deployed infrastructure definitions.
+                Compare diagram topology against JSON snapshots or Terraform <code className="font-mono">.tf</code> HCL.
               </p>
             </div>
             {driftResult && (
-              <div className="px-2.5 py-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-right">
+              <div className="px-2.5 py-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-right shrink-0">
                 <div className="text-[9.5px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Sync Score</div>
                 <div
                   className={`text-[15px] font-bold font-mono-tabular ${
@@ -992,6 +1114,48 @@ model Team {
               </div>
             )}
           </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="drift-load-tf-btn"
+              onClick={() => setInfraDefinitionText(SAMPLE_TERRAFORM_DRIFT_HCL)}
+              className="h-6 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface)] text-[10.5px] font-medium text-[var(--velum-ink)] cursor-pointer"
+            >
+              Load Sample .tf
+            </button>
+            {onHighlightDriftNodes && (
+              <button
+                type="button"
+                data-testid="drift-detect-btn"
+                onClick={() => {
+                  if (!driftResult) return;
+                  const ids = [
+                    ...driftResult.driftedConfig.map((d) => d.id),
+                    ...driftResult.removedFromInfra.map((r) => r.id),
+                  ];
+                  onHighlightDriftNodes(ids);
+                  setImportStatus(
+                    ids.length > 0
+                      ? `Highlighted ${ids.length} drifted / stale node${ids.length === 1 ? '' : 's'} on the canvas.`
+                      : 'All diagram nodes match deployed infra cleanly.'
+                  );
+                }}
+                className="h-6 px-2.5 rounded-[5px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[10.5px] font-semibold cursor-pointer"
+              >
+                Highlight Drift on Map
+              </button>
+            )}
+          </div>
+
+          {parsedInfra.error && (
+            <div
+              data-testid="drift-parse-error"
+              className="p-2 rounded-[6px] border border-rose-500/35 bg-rose-500/10 text-[11px] text-rose-700 dark:text-rose-300 font-mono"
+            >
+              {parsedInfra.error}
+            </div>
+          )}
 
           {driftResult && (
             <div className="grid grid-cols-4 gap-1.5">
@@ -1043,11 +1207,15 @@ model Team {
           )}
 
           <div className="space-y-1">
-            <span className="text-[11px] text-[var(--velum-ink-muted)]">Infra Definition JSON / State:</span>
+            <span className="text-[11px] text-[var(--velum-ink-muted)]">
+              Infra Definition (JSON or Terraform .tf HCL · {parsedInfra.format.toUpperCase()}):
+            </span>
             <textarea
+              data-testid="drift-input-textarea"
               value={infraDefinitionText}
               onChange={(e) => setInfraDefinitionText(e.target.value)}
-              className="w-full h-28 p-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[10px] resize-none"
+              spellCheck={false}
+              className="w-full h-32 p-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[10.5px] resize-none text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
             />
           </div>
         </div>
@@ -1134,6 +1302,72 @@ model Team {
                       ${item.monthlyTotal.toFixed(2)}
                     </div>
                   </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 8: COLUMN DATA DICTIONARY */}
+      {activeTab === 'dict' && (
+        <div className="flex-1 min-h-0 flex flex-col p-3 space-y-2.5 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <div>
+              <h4 className="text-[12px] font-semibold text-[var(--velum-ink)]">ERD Data Dictionary</h4>
+              <p className="text-[10.5px] text-[var(--velum-ink-muted)]">
+                Searchable column registry across all ERD tables on canvas.
+              </p>
+            </div>
+          </div>
+
+          <div className="relative shrink-0">
+            <IconSearch className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              data-testid="dsl-dict-search"
+              value={dictSearch}
+              onChange={(e) => setDictSearch(e.target.value)}
+              placeholder="Search column, table, type, or FK..."
+              className="w-full h-7.5 pl-8 pr-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+            />
+          </div>
+
+          <div className="flex-1 min-h-0 border border-[var(--velum-border)] rounded-[6px] overflow-hidden flex flex-col bg-[var(--velum-bg)]/40">
+            <div className="px-2.5 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 grid grid-cols-12 text-[10px] font-semibold text-[var(--velum-ink-muted)] uppercase shrink-0">
+              <span className="col-span-4">Column</span>
+              <span className="col-span-3">Table</span>
+              <span className="col-span-3">Type</span>
+              <span className="col-span-2 text-right">Keys</span>
+            </div>
+            <div className="flex-1 overflow-y-auto velum-thin-scroll divide-y divide-[var(--velum-border)]/50 text-[11px]">
+              {filteredDictionaryRows.length === 0 ? (
+                <div className="p-4 text-center text-[var(--velum-ink-muted)] text-[11px]">
+                  {dictionaryRows.length === 0
+                    ? 'Compile SQL / Prisma or add ERD tables to populate the Data Dictionary.'
+                    : 'No matching columns.'}
+                </div>
+              ) : (
+                filteredDictionaryRows.map((row, idx) => (
+                  <button
+                    key={`${row.tableId}-${row.columnName}-${idx}`}
+                    type="button"
+                    onClick={() => onFocusElement?.(row.tableId)}
+                    className="w-full text-left px-2.5 py-1.5 grid grid-cols-12 items-center hover:bg-[var(--velum-surface-muted)]/40 cursor-pointer transition-colors"
+                  >
+                    <div className="col-span-4 truncate font-mono font-medium text-[var(--velum-ink)]">
+                      {row.columnName}
+                    </div>
+                    <div className="col-span-3 truncate text-[var(--velum-ink-secondary)]">
+                      {row.tableName}
+                    </div>
+                    <div className="col-span-3 truncate font-mono text-[10px] text-[var(--velum-ink-muted)]">
+                      {row.dataType}
+                    </div>
+                    <div className="col-span-2 text-right font-mono text-[9.5px] font-semibold text-[var(--velum-accent)]">
+                      {row.constraint}
+                    </div>
+                  </button>
                 ))
               )}
             </div>

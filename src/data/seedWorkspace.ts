@@ -1410,6 +1410,7 @@ export const INITIAL_SCENES: SceneDocument[] = [
         fontFamily: 2,
         fontSize: 13.5,
         fontWeight: 'bold',
+        tags: ['pci', 'storage'],
       }),
       createExcalidrawElement({
         id: 'node_redis_cache',
@@ -1662,9 +1663,9 @@ export const INITIAL_SCENES: SceneDocument[] = [
       ],
       appState: {
         viewBackgroundColor: '#FCFDFE',
-        zoom: 0.78,
-        scrollX: 34,
-        scrollY: 72,
+        zoom: 0.70,
+        scrollX: 16,
+        scrollY: 84,
         gridSize: 20,
         gridStyle: 'grid',
         complexityMode: 'pro',

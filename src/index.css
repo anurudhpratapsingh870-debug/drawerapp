@@ -204,6 +204,7 @@
     --velum-accent-hover: #1f1f1f;
     --velum-accent-soft: #f7f7f5;
     --velum-accent-ink: #000000;
+    --velum-on-accent: #ffffff;
     --velum-accent-ring: rgba(0, 0, 0, 0.14);
     --velum-selection-halo: #000000;
     --velum-snap-guide: #ff3d8b;
@@ -265,6 +266,7 @@
     --velum-accent-hover: #e4e4e7;
     --velum-accent-soft: rgba(255, 255, 255, 0.1);
     --velum-accent-ink: #ffffff;
+    --velum-on-accent: #000000;
     --velum-accent-ring: rgba(255, 255, 255, 0.24);
     --velum-selection-halo: #c5b0f4;
     --velum-snap-guide: #ff3d8b;
@@ -311,6 +313,7 @@
     --velum-accent: #c5b0f4;
     --velum-accent-hover: #d8c8fa;
     --velum-accent-soft: rgba(197, 176, 244, 0.16);
+    --velum-on-accent: #0a0a0b;
     --velum-selection-halo: #c5b0f4;
   }
 
@@ -345,6 +348,7 @@
     --velum-accent: #dceeb1;
     --velum-accent-hover: #eaf5cc;
     --velum-accent-soft: rgba(220, 238, 177, 0.15);
+    --velum-on-accent: #0a0a0b;
     --velum-selection-halo: #dceeb1;
   }
 
@@ -373,6 +377,7 @@
     --velum-accent: #f3c9b6;
     --velum-accent-hover: #f8ddd0;
     --velum-accent-soft: rgba(243, 201, 182, 0.16);
+    --velum-on-accent: #0a0a0b;
     --velum-selection-halo: #f3c9b6;
   }
 
@@ -2249,6 +2254,87 @@ textarea:focus-visible,
     animation: none;
   }
 }
+
+/* ============================================================================
+ * CALQUE FRAME PROTOTYPE TRANSITIONS
+ * ============================================================================ */
+@keyframes frame-proto-slide-left {
+  from {
+    opacity: 0.72;
+    transform: translate3d(64px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes frame-proto-slide-up {
+  from {
+    opacity: 0.72;
+    transform: translate3d(0, 56px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes frame-proto-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes frame-proto-modal-sheet {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 32px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes frame-proto-smart-morph {
+  from {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.frame-transition-instant {
+  animation: none;
+}
+
+.frame-transition-slide-left {
+  animation: frame-proto-slide-left 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.frame-transition-slide-up {
+  animation: frame-proto-slide-up 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.frame-transition-fade {
+  animation: frame-proto-fade 220ms ease-out both;
+}
+
+.frame-transition-modal-sheet {
+  animation: frame-proto-modal-sheet 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.frame-transition-smart-morph {
+  animation: frame-proto-smart-morph 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 
 
 

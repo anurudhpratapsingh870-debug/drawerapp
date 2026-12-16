@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEVICE_PRESETS,
   applyAutoLayoutToArtboard,
   applyLayoutToArtboard,
   auditArtboardAccessibility,
@@ -11,11 +12,14 @@ import {
   computeContrastRatio,
   computeDesignSystemAudit,
   computeElementSpacingGuides,
+  computeSiblingDistanceGuides,
   createDefaultFrameState,
   createInstanceFromMaster,
   createNodeFromKit,
   detachComponentInstance,
   duplicateArtboardNode,
+  emitArtboardCssTokens,
+  emitArtboardHtmlCss,
   emitArtboardReactTailwind,
   emitArtboardSpecMarkdown,
   emitArtboardSvg,
@@ -23,6 +27,7 @@ import {
   emitNodeFlutter,
   emitNodeHtmlCss,
   emitNodeReactTailwind,
+  emitNodeSvg,
   emitNodeSwiftUi,
   emitStandaloneHtmlPrototype,
   evaluatePrototypeInteraction,
@@ -31,13 +36,19 @@ import {
   findMatchingNodeRefs,
   generateAiUiFlow,
   getInitialPrototypeVars,
+  getNodeTailwindClasses,
   hydrateFrameState,
   importW3cTokensJson,
+  moveNodeBetweenArtboards,
   promoteNodeToMaster,
   propagateMasterToInstances,
   reflowArtboardToPreset,
   reorderArtboardNode,
+  reorderNodeByDropPosition,
+  resizeArtboardWidthWithReflow,
+  resolveNodeEffectiveContrast,
   resolvePrototypeNavigation,
+  rotateArtboardOrientation,
   snapToGrid,
   syncFrameToPreviewElements,
 } from './frameEngine';
@@ -73,6 +84,7 @@ test('snapToGrid, applyAutoLayoutToArtboard, and 2D CSS Grid layout compute clea
 
   const gridAb = applyLayoutToArtboard({
     ...state.artboards[1],
+    width: 820,
     layoutMode: 'css-grid',
     gridColumns: 2,
     padding: 20,
@@ -83,6 +95,20 @@ test('snapToGrid, applyAutoLayoutToArtboard, and 2D CSS Grid layout compute clea
   assert.ok(m1 && m2);
   assert.equal(m1.y, m2.y);
   assert.ok(m2.x > m1.x);
+
+  // Responsive adaptive 1-col stacking on narrow mobile screens (< 520px)
+  const mobileGridAb = applyLayoutToArtboard({
+    ...state.artboards[1],
+    width: 393,
+    layoutMode: 'css-grid',
+    gridColumns: 2,
+    padding: 20,
+    gap: 12,
+  });
+  const mobM1 = mobileGridAb.nodes.find((n) => n.id === 'fn_2_m1');
+  const mobM2 = mobileGridAb.nodes.find((n) => n.id === 'fn_2_m2');
+  assert.ok(mobM1 && mobM2);
+  assert.ok(mobM2.y > mobM1.y);
 
   const horizAb = applyLayoutToArtboard({
     ...state.artboards[1],
@@ -105,7 +131,7 @@ test('reflowArtboardToPreset converts Desktop artboard cleanly to Mobile and res
 
   const mobile = reflowArtboardToPreset(source, 'mobile', desktopState.artboards);
   assert.equal(mobile.preset, 'mobile');
-  assert.equal(mobile.width, 390);
+  assert.equal(mobile.width, 393);
   assert.equal(mobile.nodes.length, source.nodes.length);
   for (const n of mobile.nodes) {
     assert.ok(n.x + n.width <= mobile.width, `Node ${n.label} overflows mobile width`);
@@ -303,4 +329,138 @@ test('Dev Inspect spacing guides, baseline diff, multi-target code emitters, SVG
   const previewEls = syncFrameToPreviewElements('Mobile App UI', state);
   assert.ok(previewEls.length >= 10);
 });
+
+test('Studio 5 QA Parity: responsive presets, auto-layout shrink, reorder drag, cross-frame move, orientation, distance guides, disabled contrast, and vector SVG slicing', () => {
+  // 1. Updated Device Presets
+  assert.equal(DEVICE_PRESETS.mobile.width, 393);
+  assert.equal(DEVICE_PRESETS.mobile.height, 852);
+  assert.equal(DEVICE_PRESETS.tablet.width, 820);
+  assert.equal(DEVICE_PRESETS.tablet.height, 1180);
+  assert.equal(DEVICE_PRESETS.desktop.width, 1440);
+  assert.equal(DEVICE_PRESETS.desktop.height, 900);
+
+  // 2. Auto-layout height shrinks on item removal
+  const state = createDefaultFrameState();
+  const tallAb = applyLayoutToArtboard({
+    ...state.artboards[0],
+    layoutMode: 'auto-vertical',
+    minHeight: 852,
+    nodes: [
+      ...state.artboards[0].nodes,
+      {
+        id: 'fn_extra_1',
+        type: 'card',
+        label: 'Extra 1',
+        x: 24,
+        y: 600,
+        width: 345,
+        height: 300,
+      },
+      {
+        id: 'fn_extra_2',
+        type: 'card',
+        label: 'Extra 2',
+        x: 24,
+        y: 860,
+        width: 345,
+        height: 300,
+      },
+    ],
+  });
+  assert.ok(tallAb.height > 1000);
+  const shrunkAb = applyLayoutToArtboard({
+    ...tallAb,
+    nodes: tallAb.nodes.filter((n) => n.id !== 'fn_extra_1' && n.id !== 'fn_extra_2'),
+  });
+  assert.equal(shrunkAb.height, 852);
+
+  // 3. Reorder by drop position
+  const reordered = reorderNodeByDropPosition(shrunkAb, shrunkAb.nodes[0].id, 100, 999);
+  assert.equal(reordered.nodes[reordered.nodes.length - 1].id, shrunkAb.nodes[0].id);
+
+  // 4. Move node between artboards
+  const movedState = moveNodeBetweenArtboards(
+    state,
+    state.artboards[0].id,
+    state.artboards[1].id,
+    state.artboards[0].nodes[0].id,
+    24,
+    24
+  );
+  assert.equal(
+    movedState.artboards[0].nodes.some((n) => n.id === state.artboards[0].nodes[0].id),
+    false
+  );
+  assert.equal(
+    movedState.artboards[1].nodes.some((n) => n.id === state.artboards[0].nodes[0].id),
+    true
+  );
+
+  // 5. Orientation rotation
+  const rotated = rotateArtboardOrientation(state.artboards[0]);
+  assert.equal(rotated.width, state.artboards[0].height);
+  assert.equal(rotated.height, state.artboards[0].width);
+
+  // 6. Breakpoint width resize with reflow
+  const resized = resizeArtboardWidthWithReflow(state.artboards[0], 500);
+  assert.equal(resized.width, 500);
+  for (const n of resized.nodes) {
+    assert.ok(n.x + n.width <= 500, `Node ${n.label} exceeds 500px artboard width`);
+  }
+
+  // 7. Sibling distance guides
+  const segments = computeSiblingDistanceGuides(
+    state.artboards[0].nodes[0],
+    state.artboards[0].nodes[1]
+  );
+  assert.ok(segments.length >= 1);
+  assert.equal(segments[0].axis, 'vertical');
+  assert.ok(segments[0].distancePx > 0);
+
+  // 8. Disabled opacity contrast calculation & WCAG 1.4.3 exemption
+  const disabledNode = {
+    ...state.artboards[0].nodes[3],
+    stateVariant: 'disabled' as const,
+  };
+  const evaluatedContrast = resolveNodeEffectiveContrast(disabledNode, state.tokens);
+  assert.equal(evaluatedContrast.isDisabled, true);
+  assert.ok(evaluatedContrast.effectiveFgHex !== evaluatedContrast.bgHex);
+
+  const a11yWithDisabled = auditArtboardAccessibility(
+    {
+      ...state.artboards[0],
+      nodes: [disabledNode],
+    },
+    state.tokens
+  );
+  assert.equal(a11yWithDisabled.failCount, 0);
+  assert.match(a11yWithDisabled.issues[0].recommendation, /WCAG 1\.4\.3 exempt/);
+
+  // 9. Exact Tailwind classes & Full Screen CSS / Token emitters
+  const btnWithShadow = {
+    ...state.artboards[0].nodes[3],
+    padding: 16,
+    radius: 12,
+    shadow: 'md' as const,
+  };
+  const twClasses = getNodeTailwindClasses(btnWithShadow, state.tokens);
+  assert.match(twClasses, /p-4/);
+  assert.match(twClasses, /rounded-\[12px\]/);
+  assert.match(twClasses, /shadow-md/);
+
+  const artboardCss = emitArtboardHtmlCss(state.artboards[0], state.tokens);
+  assert.match(artboardCss, /\.screen-ab_welcome/);
+  assert.match(artboardCss, /max-width: 393px/);
+
+  const artboardTokens = emitArtboardCssTokens(state.artboards[0], state.tokens);
+  assert.match(artboardTokens, /--calque-color-surface/);
+
+  // 10. Vector icon node & SVG asset slicing
+  const iconNode = createNodeFromKit('icon', state.artboards[0]);
+  assert.equal(iconNode.type, 'icon');
+  const iconSvg = emitNodeSvg(iconNode, state.tokens);
+  assert.match(iconSvg, /<svg xmlns=/);
+  assert.match(iconSvg, /<polygon points=/);
+});
+
 

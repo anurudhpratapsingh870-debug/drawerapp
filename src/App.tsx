@@ -139,34 +139,65 @@ import {
   routeTargetSceneForSubApp,
 } from './utils/workspaceHubEngine';
 
-const WorkspaceDashboard = lazy(() =>
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  factory: () => Promise<{ default: T }>,
+  retries = 3,
+  delayMs = 800
+): React.LazyExoticComponent<T> {
+  return lazy(() => {
+    return new Promise<{ default: T }>((resolve, reject) => {
+      const attempt = (count: number) => {
+        factory()
+          .then(resolve)
+          .catch((err: unknown) => {
+            if (count > 0) {
+              setTimeout(() => attempt(count - 1), delayMs);
+            } else {
+              const retryKey = 'velum_lazy_reload_ts';
+              const lastReload = Number(sessionStorage.getItem(retryKey) || 0);
+              const now = Date.now();
+              if (typeof window !== 'undefined' && now - lastReload > 15000) {
+                sessionStorage.setItem(retryKey, String(now));
+                window.location.reload();
+                return;
+              }
+              reject(err);
+            }
+          });
+      };
+      attempt(retries);
+    });
+  });
+}
+
+const WorkspaceDashboard = lazyWithRetry(() =>
   import('./components/WorkspaceDashboard').then((m) => ({ default: m.WorkspaceDashboard }))
 );
-const WhiteboardEditor = lazy(() =>
+const WhiteboardEditor = lazyWithRetry(() =>
   import('./components/WhiteboardEditor').then((m) => ({ default: m.WhiteboardEditor }))
 );
-const PlanStudioApp = lazy(() =>
+const PlanStudioApp = lazyWithRetry(() =>
   import('./components/plan/PlanStudioApp').then((m) => ({ default: m.PlanStudioApp }))
 );
-const FrameStudioApp = lazy(() =>
+const FrameStudioApp = lazyWithRetry(() =>
   import('./components/frame/FrameStudioApp').then((m) => ({ default: m.FrameStudioApp }))
 );
-const FlowStudioApp = lazy(() =>
+const FlowStudioApp = lazyWithRetry(() =>
   import('./components/flow/FlowStudioApp').then((m) => ({ default: m.FlowStudioApp }))
 );
-const AtlasStudioApp = lazy(() =>
+const AtlasStudioApp = lazyWithRetry(() =>
   import('./components/atlas/AtlasStudioApp').then((m) => ({ default: m.AtlasStudioApp }))
 );
-const DeckStudioApp = lazy(() =>
+const DeckStudioApp = lazyWithRetry(() =>
   import('./components/deck/DeckStudioApp').then((m) => ({ default: m.DeckStudioApp }))
 );
-const DeckLiveAudiencePage = lazy(() =>
+const DeckLiveAudiencePage = lazyWithRetry(() =>
   import('./components/deck/DeckPublicRoutes').then((m) => ({ default: m.DeckLiveAudiencePage }))
 );
-const DeckReviewRoomPage = lazy(() =>
+const DeckReviewRoomPage = lazyWithRetry(() =>
   import('./components/deck/DeckPublicRoutes').then((m) => ({ default: m.DeckReviewRoomPage }))
 );
-const InteractiveEmbedViewer = lazy(() =>
+const InteractiveEmbedViewer = lazyWithRetry(() =>
   import('./components/embed/InteractiveEmbedViewer').then((m) => ({ default: m.InteractiveEmbedViewer }))
 );
 
@@ -853,6 +884,24 @@ function AppShell() {
   scenesRef.current = scenes;
   activeSceneIdRef.current = activeSceneId;
   const createSubAppSceneRef = useRef<((app: SubAppId) => void) | null>(null);
+  const STORAGE_KEY_DIRTY_FLUSH = 'velum_dirty_flush_v1';
+
+  const flushDirtyScenesSync = useCallback(() => {
+    const dirtyIds = Array.from(dirtySceneIdsRef.current);
+    if (dirtyIds.length === 0) return;
+    try {
+      const payload: Record<string, SceneDocument> = {};
+      for (const id of dirtyIds) {
+        const target = scenesRef.current.find((s) => s.id === id);
+        if (target) payload[id] = target;
+      }
+      if (Object.keys(payload).length > 0) {
+        localStorage.setItem(STORAGE_KEY_DIRTY_FLUSH, JSON.stringify(payload));
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -895,10 +944,31 @@ function AppShell() {
           }
         };
 
+        let dirtyOverrides: Record<string, SceneDocument> = {};
+        try {
+          const rawDirty = localStorage.getItem(STORAGE_KEY_DIRTY_FLUSH);
+          if (rawDirty) {
+            dirtyOverrides = JSON.parse(rawDirty) as Record<string, SceneDocument>;
+          }
+        } catch {
+          dirtyOverrides = {};
+        }
+
+        const mergeDirtyOverrides = (base: SceneDocument[]): SceneDocument[] => {
+          const keys = Object.keys(dirtyOverrides);
+          if (keys.length === 0) return base;
+          const map = new Map(base.map((s) => [s.id, s]));
+          for (const id of keys) {
+            const ov = dirtyOverrides[id];
+            if (ov && ov.id) map.set(id, ov);
+          }
+          return Array.from(map.values());
+        };
+
         if (!firebaseUser && hasServerScenes) {
           const { validScenes } = validateAndQuarantineScenes(serverState!.scenes!);
           if (validScenes.length > 0) {
-            const hydratedScenes = ensureMultiStudioStarters(validScenes);
+            const hydratedScenes = ensureMultiStudioStarters(mergeDirtyOverrides(validScenes));
             setScenes(hydratedScenes);
             if (Array.isArray(serverState!.folders) && serverState!.folders!.length > 0) {
               setFolders(serverState!.folders!);
@@ -910,15 +980,26 @@ function AppShell() {
               setFolderContexts(serverState!.folderContexts);
             }
             await saveAllScenesToVault(hydratedScenes);
+            if (Object.keys(dirtyOverrides).length > 0) {
+              void saveWorkspaceToServer({
+                scenes: hydratedScenes,
+                folders: serverState!.folders || folders,
+                libraries: serverState!.libraries || libraries,
+                folderContexts: serverState!.folderContexts || folderContexts,
+              });
+            }
             resolveHydratedTargetScene(hydratedScenes);
           }
         } else if (loaded && loaded.scenes.length > 0 && !firebaseUser) {
-          const hydratedScenes = ensureMultiStudioStarters(loaded.scenes);
+          const hydratedScenes = ensureMultiStudioStarters(mergeDirtyOverrides(loaded.scenes));
           setScenes(hydratedScenes);
           if (loaded.folders.length > 0) setFolders(loaded.folders);
           if (loaded.libraries.length > 0) setLibraries(loaded.libraries);
           if (loaded.folderContexts) setFolderContexts(loaded.folderContexts);
           if (loaded.quarantinedCount > 0) setQuarantinedCount(loaded.quarantinedCount);
+          if (Object.keys(dirtyOverrides).length > 0) {
+            await saveAllScenesToVault(hydratedScenes);
+          }
           resolveHydratedTargetScene(hydratedScenes);
           // Seed server persistence with local vault so backend stays synced immediately
           void saveWorkspaceToServer({
@@ -928,7 +1009,7 @@ function AppShell() {
             folderContexts: loaded.folderContexts || folderContexts,
           });
         } else if (!firebaseUser) {
-          const hydratedScenes = ensureMultiStudioStarters(scenesRef.current);
+          const hydratedScenes = ensureMultiStudioStarters(mergeDirtyOverrides(scenesRef.current));
           setScenes(hydratedScenes);
           resolveHydratedTargetScene(hydratedScenes);
           await saveAllScenesToVault(hydratedScenes);
@@ -947,8 +1028,9 @@ function AppShell() {
           });
         }
 
-        // Remove bulky legacy localStorage keys so the 5MB browser cap never stalls or drops data
+        // Remove bulky legacy localStorage keys + consumed dirty flush cache
         try {
+          localStorage.removeItem(STORAGE_KEY_DIRTY_FLUSH);
           localStorage.removeItem(LEGACY_STORAGE_KEY_SCENES);
           localStorage.removeItem(LEGACY_STORAGE_KEY_FOLDERS);
           localStorage.removeItem(LEGACY_STORAGE_KEY_LIBS);
@@ -999,9 +1081,18 @@ function AppShell() {
         libraries,
         folderContexts,
       });
+      if (ok && serverRes.ok) {
+        try {
+          localStorage.removeItem(STORAGE_KEY_DIRTY_FLUSH);
+        } catch {
+          // ignore storage errors
+        }
+      } else if (!serverRes.ok && serverRes.error) {
+        console.warn('Workspace server sync warning:', serverRes.error);
+      }
       pendingLocalWriteRef.current = false;
-      setLocalSaveStatus(ok && serverRes.ok ? 'saved' : ok ? 'saved' : 'error');
-    }, 450);
+      setLocalSaveStatus(ok && serverRes.status !== 507 ? 'saved' : 'error');
+    }, 320);
     return () => window.clearTimeout(timer);
   }, [scenes, folders, libraries, folderContexts]);
 
@@ -1033,17 +1124,28 @@ function AppShell() {
     document.title = titleByView[activeView] || 'Calque — Spatial Canvas & AI Diagramming Studio';
   }, [activeView, workspaceLens]);
 
-  // Warn before unload strictly when inside the canvas editor with an actively pending IndexedDB write
+  // Flush pending dirty scenes synchronously before page unload/hide so fast reloads keep all edits
   useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (activeViewRef.current === 'editor' && pendingLocalWriteRef.current) {
-        e.preventDefault();
-        e.returnValue = '';
+    const flushNow = () => {
+      flushDirtyScenesSync();
+      const dirtyIds = Array.from(dirtySceneIdsRef.current);
+      for (const id of dirtyIds) {
+        const target = scenesRef.current.find((s) => s.id === id);
+        if (target) void saveSceneToVault(target);
       }
     };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, []);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('pagehide', flushNow);
+    window.addEventListener('beforeunload', flushNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushNow);
+      window.removeEventListener('beforeunload', flushNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [flushDirtyScenesSync]);
 
   // Cleanup debounce timer on unmount
   useEffect(() => {

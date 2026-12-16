@@ -15,6 +15,12 @@ import {
   parseArchitectMarkdownDoc,
   toggleMarkdownChecklistLine,
 } from './architectDocMarkdown';
+import {
+  EMPTY_MAP_FILTERS,
+  computeBlastRadius,
+  computeMapFilterVisibility,
+  extractElementTags,
+} from './architectMapEngine';
 
 test('detectArchitectDiagramType accurately identifies cloud, erd, sequence, and flowchart DSL', () => {
   assert.equal(detectArchitectDiagramType(ERD_BILLING_DSL), 'erd');
@@ -211,3 +217,42 @@ test('Architect RFC Markdown parser extracts TOC headings, callouts, fenced DSL 
   const toggled = toggleMarkdownChecklistLine(md, unchecked.lineIndex);
   assert.ok(toggled.includes('- [x] Enable canary traffic'));
 });
+
+test('computeBlastRadius traces transitive upstream callers and downstream dependencies', () => {
+  const els: any[] = [
+    { id: 'gw', type: 'rectangle', iconKey: 'gateway', text: 'API Gateway' },
+    { id: 'auth', type: 'rectangle', iconKey: 'service', text: 'Auth Service' },
+    { id: 'redis', type: 'rectangle', iconKey: 'redis', text: 'Redis Cache' },
+    { id: 'db', type: 'rectangle', iconKey: 'postgres', text: 'Primary DB' },
+    { id: 'e1', type: 'arrow', text: 'HTTPS', startBinding: { elementId: 'gw' }, endBinding: { elementId: 'auth' } },
+    { id: 'e2', type: 'arrow', text: 'RESP', startBinding: { elementId: 'auth' }, endBinding: { elementId: 'redis' } },
+    { id: 'e3', type: 'arrow', text: 'SQL', startBinding: { elementId: 'auth' }, endBinding: { elementId: 'db' } },
+  ];
+
+  const impact = computeBlastRadius(els, 'auth');
+  assert.ok(impact);
+  assert.equal(impact.focusName, 'Auth Service');
+  assert.ok(impact.upstreamNodeIds.has('gw'));
+  assert.ok(impact.downstreamNodeIds.has('redis'));
+  assert.ok(impact.downstreamNodeIds.has('db'));
+  assert.ok(impact.upstreamEdgeIds.has('e1'));
+  assert.ok(impact.downstreamEdgeIds.has('e2'));
+  assert.ok(impact.downstreamEdgeIds.has('e3'));
+});
+
+test('extractElementTags and computeMapFilterVisibility filter canvas nodes by #tag and explicit tags', () => {
+  const els: any[] = [
+    { id: 'n1', type: 'rectangle', iconKey: 'service', text: 'Billing #pci', tags: ['tier1'] },
+    { id: 'n2', type: 'rectangle', iconKey: 'postgres', text: 'Analytics DB', subtitle: 'BigQuery #warehouse' },
+  ];
+
+  assert.deepEqual(extractElementTags(els[0]), ['tier1', 'pci']);
+  assert.deepEqual(extractElementTags(els[1]), ['warehouse']);
+
+  const filtered = computeMapFilterVisibility(els, { ...EMPTY_MAP_FILTERS, tags: ['pci'] });
+  assert.equal(filtered.active, true);
+  assert.equal(filtered.matchedCount, 1);
+  assert.ok(filtered.matchingElementIds.has('n1'));
+  assert.ok(filtered.dimmedElementIds.has('n2'));
+});
+

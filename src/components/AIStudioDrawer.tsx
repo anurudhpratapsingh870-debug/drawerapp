@@ -1864,7 +1864,13 @@ export function AIStudioDrawer({
                 ) : (
                   <IconCode size={13} />
                 )}
-                <span>{isGeneratingCode ? 'Compiling...' : 'Compile Active Canvas'}</span>
+                <span>
+                  {isGeneratingCode
+                    ? 'Compiling...'
+                    : selectedElements.length > 0
+                    ? `Compile Selected (${selectedElements.length})`
+                    : 'Compile Active Canvas'}
+                </span>
               </VelumButton>
             </div>
 
@@ -1883,19 +1889,22 @@ export function AIStudioDrawer({
                     <span>{copiedCode ? 'Copied' : 'Copy Code'}</span>
                   </button>
                 </div>
-                <pre className="p-3.5 text-[11px] font-mono-tabular text-[var(--velum-ink)] dark:text-[#b8d4ff] overflow-auto max-h-60 leading-relaxed">
+                <pre className="p-3.5 text-[11px] font-mono-tabular text-[var(--velum-ink)] dark:text-[#b8d4ff] overflow-auto h-64 min-h-[240px] leading-relaxed">
                   <code>{generatedCode}</code>
                 </pre>
               </div>
 
               <div className="rounded-[12px] border border-[var(--velum-border-strong)] overflow-hidden bg-[var(--velum-surface)] flex flex-col">
-                <div className="px-3.5 py-2 bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-xs font-semibold text-[var(--velum-ink)]">
-                  Live Interactive Preview
+                <div className="flex items-center justify-between px-3.5 py-2 bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-xs font-semibold text-[var(--velum-ink)]">
+                  <span>Live Interactive Preview</span>
+                  <span className="text-[10.5px] font-normal text-[var(--velum-ink-muted)]">
+                    {selectedElements.length > 0 ? `${selectedElements.length} selected` : 'Full canvas'}
+                  </span>
                 </div>
                 <iframe
                   title="Wireframe to Code Live Preview"
                   srcDoc={liveHtmlPreview}
-                  className="w-full h-60 border-0 bg-white"
+                  className="w-full h-64 min-h-[240px] border-0 bg-white block"
                   sandbox="allow-scripts"
                 />
               </div>

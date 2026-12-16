@@ -237,14 +237,65 @@ export function CanvasDirectOverlays({
     singleScreen.w >= 84 &&
     singleScreen.h >= 56;
 
-  // Pillar 2: Inline Table +Row / +Col ghost strips
-  const showTableStrips =
+  // Pillar 2: Inline Table +Row / +Col ghost strips (only when clear of sibling tables, quickbar, & bottom bar)
+  const baseTableStripOk =
     canShowDirectHandles &&
     single &&
     !single.locked &&
     single.type === 'table' &&
     singleScreen &&
     singleScreen.w >= 110;
+
+  const overlapsSibling = (minX: number, minY: number, maxX: number, maxY: number) => {
+    for (const el of allVisibleElements) {
+      if (
+        el.isDeleted ||
+        el.isHidden ||
+        el.id === single?.id ||
+        el.type === 'arrow' ||
+        el.type === 'line' ||
+        el.type === 'frame' ||
+        el.shapeVariant === 'vpc-boundary' ||
+        el.shapeVariant === 'swimlane'
+      ) {
+        continue;
+      }
+      const b = getNormalizedBounds(el);
+      const sl = b.minX * zoom + scrollX;
+      const st = b.minY * zoom + scrollY;
+      const sr = b.maxX * zoom + scrollX;
+      const sb = b.maxY * zoom + scrollY;
+      if (minX < sr + 6 && maxX > sl - 6 && minY < sb + 6 && maxY > st - 6) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // SelectionQuickBar sits below when top < 110; bottom dock sits near viewportHeight - 64
+  const showTableAddRow =
+    Boolean(baseTableStripOk) &&
+    Boolean(singleScreen) &&
+    singleScreen!.top >= 110 &&
+    singleScreen!.bottom + 36 <= viewportHeight - 64 &&
+    !overlapsSibling(
+      singleScreen!.left,
+      singleScreen!.bottom + 8,
+      singleScreen!.right,
+      singleScreen!.bottom + 32
+    );
+
+  const showTableAddCol =
+    Boolean(baseTableStripOk) &&
+    Boolean(singleScreen) &&
+    single!.shapeVariant !== 'erd-table' &&
+    singleScreen!.right + 38 <= viewportWidth - 20 &&
+    !overlapsSibling(
+      singleScreen!.right + 8,
+      singleScreen!.top,
+      singleScreen!.right + 36,
+      singleScreen!.bottom
+    );
 
   // Pillar 2: Uniform Spacing Bars for 3+ selected unlocked non-grouped shapes
   const firstGroupId = selectedElements[0]?.groupIds?.[0];
@@ -572,104 +623,118 @@ export function CanvasDirectOverlays({
       )}
 
       {/* PILLAR 2: Live Equal-Spacing Bars (3+ selected shapes) */}
-      {spacingLayout && (
-        <>
-          {spacingLayout.bars.map((bar) => {
-            const pt = worldToScreen({ x: bar.x, y: bar.y });
-            const isHoriz = spacingLayout.axis === 'horizontal';
-            const barLen = Math.max(22, Math.min(54, bar.length * zoom));
-            const displayGap = activeSpacingDrag ? activeSpacingDrag.currentGap : bar.gapPx;
-            return (
-              <div
-                key={bar.index}
-                style={{ left: `${pt.x}px`, top: `${pt.y}px` }}
-                className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 group"
-              >
-                <button
-                  type="button"
-                  data-testid={`spacing-bar-${bar.index}`}
-                  aria-label={`Adjust uniform spacing (${displayGap}px)`}
-                  title={`Drag to adjust spacing (${displayGap}px)`}
-                  onPointerDown={(e) =>
-                    handleSpacingPointerDown(e, spacingLayout.orderedIds, spacingLayout.axis, spacingLayout.averageGap)
-                  }
-                  onPointerMove={handleSpacingPointerMove}
-                  onPointerUp={handleSpacingPointerUp}
-                  style={
-                    isHoriz
-                      ? { width: '10px', height: `${barLen}px` }
-                      : { width: `${barLen}px`, height: '10px' }
-                  }
-                  className={`rounded-full flex items-center justify-center transition-all ${
-                    isHoriz ? 'cursor-ew-resize' : 'cursor-ns-resize'
-                  }`}
+      {spacingLayout && (() => {
+        const renderedBars: typeof spacingLayout.bars = [];
+        const minScreenDist = 28;
+        for (const bar of spacingLayout.bars) {
+          // Skip overlapping stacked negative gaps unless dragging actively
+          if (bar.gapPx < -8 && !activeSpacingDrag) continue;
+          const pt = worldToScreen({ x: bar.x, y: bar.y });
+          const collides = renderedBars.some((prev) => {
+            const ppt = worldToScreen({ x: prev.x, y: prev.y });
+            return Math.hypot(pt.x - ppt.x, pt.y - ppt.y) < minScreenDist;
+          });
+          if (!collides) renderedBars.push(bar);
+        }
+        return (
+          <>
+            {renderedBars.map((bar) => {
+              const pt = worldToScreen({ x: bar.x, y: bar.y });
+              const isHoriz = spacingLayout.axis === 'horizontal';
+              const barLen = Math.max(22, Math.min(54, bar.length * zoom));
+              const displayGap = activeSpacingDrag ? activeSpacingDrag.currentGap : bar.gapPx;
+              return (
+                <div
+                  key={bar.index}
+                  style={{ left: `${pt.x}px`, top: `${pt.y}px` }}
+                  className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 group"
                 >
-                  <span
-                    className={`rounded-full transition-colors ${
-                      activeSpacingDrag
-                        ? 'bg-[var(--velum-accent)]'
-                        : 'bg-[var(--velum-accent)]/60 group-hover:bg-[var(--velum-accent)]'
-                    }`}
+                  <button
+                    type="button"
+                    data-testid={`spacing-bar-${bar.index}`}
+                    aria-label={`Adjust uniform spacing (${displayGap}px)`}
+                    title={`Drag to adjust spacing (${displayGap}px)`}
+                    onPointerDown={(e) =>
+                      handleSpacingPointerDown(e, spacingLayout.orderedIds, spacingLayout.axis, spacingLayout.averageGap)
+                    }
+                    onPointerMove={handleSpacingPointerMove}
+                    onPointerUp={handleSpacingPointerUp}
                     style={
                       isHoriz
-                        ? { width: '4px', height: '100%' }
-                        : { width: '100%', height: '4px' }
+                        ? { width: '10px', height: `${barLen}px` }
+                        : { width: `${barLen}px`, height: '10px' }
                     }
-                  />
-                </button>
-                <div
-                  className={`pointer-events-none absolute left-1/2 -translate-x-1/2 -top-6 px-1.5 py-0.5 rounded-[6px] velum-menu-surface text-[10px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap transition-opacity ${
-                    activeSpacingDrag ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                  }`}
-                >
-                  {displayGap}px
+                    className={`rounded-full flex items-center justify-center transition-all ${
+                      isHoriz ? 'cursor-ew-resize' : 'cursor-ns-resize'
+                    }`}
+                  >
+                    <span
+                      className={`rounded-full transition-colors ${
+                        activeSpacingDrag
+                          ? 'bg-[var(--velum-accent)]'
+                          : 'bg-[var(--velum-accent)]/60 group-hover:bg-[var(--velum-accent)]'
+                      }`}
+                      style={
+                        isHoriz
+                          ? { width: '4px', height: '100%' }
+                          : { width: '100%', height: '4px' }
+                      }
+                    />
+                  </button>
+                  <div
+                    className={`pointer-events-none absolute left-1/2 -translate-x-1/2 -top-6 px-1.5 py-0.5 rounded-[6px] velum-menu-surface text-[10px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap transition-opacity ${
+                      activeSpacingDrag ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                    }`}
+                  >
+                    {displayGap}px
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </>
-      )}
+              );
+            })}
+          </>
+        );
+      })()}
 
       {/* PILLAR 2: Inline Table Edge "+ Row" & "+ Col" Ghost Strips */}
-      {showTableStrips && singleScreen && (
-        <>
-          <button
-            type="button"
-            data-testid="table-inline-add-row"
-            aria-label="Add table row"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              onTableEdgeAction('addRow');
-            }}
-            style={{
-              left: `${singleScreen.left}px`,
-              top: `${singleScreen.bottom + 8}px`,
-              width: `${singleScreen.w}px`,
-            }}
-            className="pointer-events-auto absolute h-6 rounded-[8px] border border-dashed border-[var(--velum-accent)]/40 bg-[var(--velum-surface)]/80 hover:bg-[var(--velum-accent-soft)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] backdrop-blur-sm flex items-center justify-center gap-1 transition-all cursor-pointer"
-          >
-            <span>+ Row</span>
-          </button>
-          <button
-            type="button"
-            data-testid="table-inline-add-col"
-            aria-label="Add table column"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              onTableEdgeAction('addCol');
-            }}
-            style={{
-              left: `${singleScreen.right + 8}px`,
-              top: `${singleScreen.top}px`,
-              height: `${singleScreen.h}px`,
-            }}
-            className="pointer-events-auto absolute w-7 rounded-[8px] border border-dashed border-[var(--velum-accent)]/40 bg-[var(--velum-surface)]/80 hover:bg-[var(--velum-accent-soft)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] backdrop-blur-sm flex items-center justify-center transition-all cursor-pointer"
-          >
-            <span className="leading-none">+</span>
-          </button>
-        </>
+      {showTableAddRow && singleScreen && (
+        <button
+          type="button"
+          data-testid="table-inline-add-row"
+          aria-label="Add table row"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onTableEdgeAction('addRow');
+          }}
+          style={{
+            left: `${singleScreen.left}px`,
+            top: `${singleScreen.bottom + 8}px`,
+            width: `${singleScreen.w}px`,
+          }}
+          className="pointer-events-auto absolute h-6 rounded-[8px] border border-dashed border-[var(--velum-accent)]/40 bg-[var(--velum-surface)]/80 hover:bg-[var(--velum-accent-soft)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] backdrop-blur-sm flex items-center justify-center gap-1 transition-all cursor-pointer"
+        >
+          <span>+ Row</span>
+        </button>
+      )}
+      {showTableAddCol && singleScreen && (
+        <button
+          type="button"
+          data-testid="table-inline-add-col"
+          aria-label="Add table column"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onTableEdgeAction('addCol');
+          }}
+          style={{
+            left: `${singleScreen.right + 8}px`,
+            top: `${singleScreen.top}px`,
+            height: `${singleScreen.h}px`,
+          }}
+          className="pointer-events-auto absolute w-7 rounded-[8px] border border-dashed border-[var(--velum-accent)]/40 bg-[var(--velum-surface)]/80 hover:bg-[var(--velum-accent-soft)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] backdrop-blur-sm flex items-center justify-center transition-all cursor-pointer"
+        >
+          <span className="leading-none">+</span>
+        </button>
       )}
 
       {/* PILLAR 3: Off-Canvas Compass Pill ("Never Get Lost") */}

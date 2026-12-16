@@ -571,7 +571,7 @@ export function StudioStyleDrawer({
                       onClick={() => updateWorkPref('toolbarPosition', pos.id)}
                       className={`h-8 rounded-[8px] text-xs font-semibold transition-all cursor-pointer ${
                         workPrefs.toolbarPosition === pos.id
-                          ? 'bg-[var(--velum-accent)] text-white'
+                          ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                           : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                       }`}
                     >
@@ -602,7 +602,7 @@ export function StudioStyleDrawer({
                       onClick={() => updateWorkPref('uiDensity', d.id)}
                       className={`h-8 rounded-[8px] text-xs font-semibold transition-all cursor-pointer ${
                         workPrefs.uiDensity === d.id
-                          ? 'bg-[var(--velum-accent)] text-white'
+                          ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                           : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                       }`}
                     >
@@ -695,8 +695,10 @@ export function StudioStyleDrawer({
                     }`}
                   >
                     <span
-                      className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-xs transition-transform duration-150 ${
-                        workPrefs.highContrast ? 'translate-x-[21px]' : 'translate-x-[3px]'
+                      className={`inline-block h-[16px] w-[16px] rounded-full shadow-xs transition-transform duration-150 ${
+                        workPrefs.highContrast
+                          ? 'translate-x-[21px] bg-[var(--velum-on-accent)]'
+                          : 'translate-x-[3px] bg-white'
                       }`}
                     />
                   </button>
@@ -720,7 +722,7 @@ export function StudioStyleDrawer({
                         onClick={() => updateWorkPref('uiTextScale', scale)}
                         className={`h-8 rounded-[8px] font-mono-tabular text-xs font-semibold transition-all cursor-pointer ${
                           workPrefs.uiTextScale === scale
-                            ? 'bg-[var(--velum-accent)] text-white'
+                            ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                             : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                         }`}
                       >
@@ -928,7 +930,7 @@ export function StudioStyleDrawer({
                     onClick={() => updatePref('motionLevel', m.id)}
                     className={`px-2.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all cursor-pointer ${
                       prefs.motionLevel === m.id
-                        ? 'bg-[var(--velum-accent)] text-white'
+                        ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                         : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                     }`}
                   >
@@ -953,8 +955,10 @@ export function StudioStyleDrawer({
                     }`}
                   >
                     <span
-                      className={`inline-block h-[14px] w-[14px] rounded-full bg-white shadow-xs transition-transform duration-150 ${
-                        prefs.connectorPulses ? 'translate-x-[19px]' : 'translate-x-[3px]'
+                      className={`inline-block h-[14px] w-[14px] rounded-full shadow-xs transition-transform duration-150 ${
+                        prefs.connectorPulses
+                          ? 'translate-x-[19px] bg-[var(--velum-on-accent)]'
+                          : 'translate-x-[3px] bg-white'
                       }`}
                     />
                   </button>
@@ -974,8 +978,10 @@ export function StudioStyleDrawer({
                     }`}
                   >
                     <span
-                      className={`inline-block h-[14px] w-[14px] rounded-full bg-white shadow-xs transition-transform duration-150 ${
-                        prefs.cursorTrail ? 'translate-x-[19px]' : 'translate-x-[3px]'
+                      className={`inline-block h-[14px] w-[14px] rounded-full shadow-xs transition-transform duration-150 ${
+                        prefs.cursorTrail
+                          ? 'translate-x-[19px] bg-[var(--velum-on-accent)]'
+                          : 'translate-x-[3px] bg-white'
                       }`}
                     />
                   </button>

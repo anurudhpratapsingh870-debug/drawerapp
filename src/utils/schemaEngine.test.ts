@@ -14,6 +14,11 @@ import {
   computeTableFieldPort,
   detectArchitectureDrift,
   estimateCloudCost,
+  extractBillableCloudNodes,
+  extractDataDictionaryRows,
+  generateTerraformHcl,
+  isBillableInfraElement,
+  parseInfraDefinitionForDrift,
   convertSqlToEraserDsl,
   convertPrismaToEraserDsl,
   serializeElementsToSchemaDocument,
@@ -408,6 +413,158 @@ describe('schemaEngine - Cloud Cost BOM Estimator', () => {
     assert.equal(ec2.count, 2);
     assert.equal(ec2.category, 'compute');
   });
+
+  it('excludes frames, VPC zones, legends, status pills, ERD tables, and actors from BOM', () => {
+    const canvasEls = [
+      { id: 'f1', type: 'frame', text: 'Slide 1' },
+      { id: 'z1', type: 'rectangle', shapeVariant: 'vpc-boundary', text: 'VPC · 10.0.0.0/16' },
+      { id: 'leg1', type: 'table', shapeVariant: 'legend-card', text: 'Legend' },
+      { id: 'erd1', type: 'table', shapeVariant: 'erd-table', text: 'users' },
+      { id: 'usr1', type: 'rectangle', iconKey: 'user', text: 'Browser Client' },
+      { id: 'sla1', type: 'rectangle', shapeVariant: 'sla-pill', text: '99.99%' },
+      { id: 'svc1', type: 'rectangle', iconKey: 'gateway', text: 'API Gateway', subtitle: 'Envoy' },
+      { id: 'db1', type: 'rectangle', iconKey: 'postgres', text: 'Primary Store', subtitle: 'PostgreSQL 16 · HA' },
+    ];
+    assert.equal(isBillableInfraElement(canvasEls[0]), false);
+    assert.equal(isBillableInfraElement(canvasEls[1]), false);
+    assert.equal(isBillableInfraElement(canvasEls[2]), false);
+    assert.equal(isBillableInfraElement(canvasEls[3]), false);
+    assert.equal(isBillableInfraElement(canvasEls[4]), false);
+    assert.equal(isBillableInfraElement(canvasEls[5]), false);
+    assert.equal(isBillableInfraElement(canvasEls[6]), true);
+    assert.equal(isBillableInfraElement(canvasEls[7]), true);
+
+    const billable = extractBillableCloudNodes(canvasEls);
+    assert.equal(billable.length, 2);
+    assert.deepEqual(
+      billable.map((b) => b.name),
+      ['API Gateway', 'Primary Store']
+    );
+  });
 });
 
+describe('schemaEngine - Prisma/Drizzle Relation Semantics, Drift HCL, Terraform & Dictionary', () => {
+  it('places @relation on child FK table only and avoids double pluralization like userss', () => {
+    const doc: SchemaDocument = {
+      dialect: 'postgresql',
+      tables: [
+        { name: 'users', columns: [{ name: 'id', type: 'uuid', isPrimaryKey: true }] },
+        {
+          name: 'orders',
+          columns: [
+            { name: 'id', type: 'uuid', isPrimaryKey: true },
+            { name: 'userId', type: 'uuid', isForeignKey: true, isNullable: false },
+          ],
+        },
+      ],
+      relationships: [
+        {
+          id: 'rel_1',
+          fromTable: 'users',
+          fromColumn: 'id',
+          toTable: 'orders',
+          toColumn: 'userId',
+          cardinality: 'one-to-many',
+        },
+      ],
+    };
+
+    const prisma = generatePrismaSchema(doc);
+    assert.ok(!prisma.includes('userss'), 'Must not produce double-pluralized back-relation "userss"');
+    const ordersBlock = prisma.split('model orders {')[1]?.split('}')[0] || '';
+    const usersBlock = prisma.split('model users {')[1]?.split('}')[0] || '';
+    assert.ok(ordersBlock.includes('@relation(fields: [userId], references: [id])'));
+    assert.ok(!usersBlock.includes('@relation(fields:'));
+
+    const drizzlePg = generateDrizzleSchema(doc, 'postgresql');
+    assert.ok(drizzlePg.includes('orders'));
+    assert.ok(drizzlePg.includes('.references(() => users.id)'));
+    assert.ok(drizzlePg.indexOf('export const users') < drizzlePg.indexOf('export const orders'));
+
+    const drizzleMysql = generateDrizzleSchema(doc, 'mysql');
+    assert.ok(drizzleMysql.includes("from 'drizzle-orm/mysql-core'"));
+    assert.ok(drizzleMysql.includes('.references(() => users.id)'));
+
+    const drizzleSqlite = generateDrizzleSchema(doc, 'sqlite');
+    assert.ok(drizzleSqlite.includes("from 'drizzle-orm/sqlite-core'"));
+    assert.ok(drizzleSqlite.includes('.references(() => users.id)'));
+  });
+
+  it('parses Terraform HCL .tf resources and reports syntax errors clearly', () => {
+    const tf = `
+      resource "aws_db_instance" "primary_store" {
+        engine = "postgres"
+        instance_class = "db.t4g.medium"
+        tags = {
+          Name = "Primary Store"
+        }
+      }
+      resource "aws_ecs_service" "auth_svc" {
+        name = "Auth Service"
+      }
+    `;
+    const parsed = parseInfraDefinitionForDrift(tf);
+    assert.equal(parsed.format, 'terraform');
+    assert.equal(parsed.error, undefined);
+    assert.equal(parsed.resources.length, 2);
+    assert.equal(parsed.resources[0].name, 'Primary Store');
+    assert.equal(parsed.resources[0].config?.engine, 'postgres');
+
+    const bad = parseInfraDefinitionForDrift('{ invalid json');
+    assert.ok(bad.error);
+  });
+
+  it('generates Terraform HCL resources and extracts column-level Data Dictionary rows', () => {
+    const els = [
+      { id: 'vpc1', type: 'rectangle', shapeVariant: 'vpc-boundary', text: 'Prod VPC' },
+      { id: 'db1', type: 'rectangle', iconKey: 'postgres', text: 'Ledger DB', subtitle: 'PostgreSQL 16' },
+      {
+        id: 'tbl_orders',
+        type: 'table',
+        shapeVariant: 'erd-table',
+        text: 'orders',
+        tableData: {
+          headerRow: true,
+          rows: [
+            ['orders', 'Type', 'Key'],
+            ['id', 'uuid', 'PK'],
+            ['user_id', 'uuid', 'FK'],
+          ],
+        },
+      },
+      {
+        id: 'tbl_users',
+        type: 'table',
+        shapeVariant: 'erd-table',
+        text: 'users',
+        tableData: {
+          headerRow: true,
+          rows: [
+            ['users', 'Type', 'Key'],
+            ['id', 'uuid', 'PK'],
+          ],
+        },
+      },
+      {
+        id: 'rel1',
+        type: 'arrow',
+        startBinding: { elementId: 'tbl_users' },
+        endBinding: { elementId: 'tbl_orders' },
+        startArrowhead: 'one-mandatory',
+        endArrowhead: 'many-mandatory',
+      },
+    ];
+
+    const hcl = generateTerraformHcl(els, 'Ledger');
+    assert.ok(hcl.includes('resource "aws_vpc" "prod_vpc"'));
+    assert.ok(hcl.includes('resource "aws_db_instance" "ledger_db"'));
+
+    const dict = extractDataDictionaryRows(els);
+    assert.equal(dict.length, 3);
+    const fkRow = dict.find((r) => r.tableName === 'orders' && r.columnName === 'user_id');
+    assert.ok(fkRow);
+    assert.equal(fkRow.isForeignKey, true);
+    assert.equal(fkRow.referencesTarget, 'users.id');
+  });
+});
 

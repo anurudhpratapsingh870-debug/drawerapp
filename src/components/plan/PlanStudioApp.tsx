@@ -115,6 +115,8 @@ export function PlanStudioApp({
   const [searchQuery, setSearchQuery] = useState('');
   const [squadFilter, setSquadFilter] = useState<string>('all');
   const [priorityFilter, setPriorityFilter] = useState<PlanPriority | 'all'>('all');
+  const [ownerFilter, setOwnerFilter] = useState<string>('all');
+  const [filterDisplayMode, setFilterDisplayMode] = useState<'dim' | 'hide'>('dim');
   const [activeSavedViewId, setActiveSavedViewId] = useState<string>('sv_all');
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
@@ -227,11 +229,20 @@ export function PlanStudioApp({
     [activeSavedViewId, planState.savedViews]
   );
 
+  const ownerOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(planState.items.map((i) => i.owner).filter((o) => Boolean(o && o.trim())))
+      ).sort((a, b) => a.localeCompare(b)),
+    [planState.items]
+  );
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return planState.items.filter((item) => {
       if (squadFilter !== 'all' && item.squadId !== squadFilter) return false;
       if (priorityFilter !== 'all' && item.priority !== priorityFilter) return false;
+      if (ownerFilter !== 'all' && item.owner !== ownerFilter) return false;
       if (activeSavedView?.onlyConflicts && !analysis.conflictItemIds.has(item.id)) return false;
       if (activeSavedView?.minArrUsd && computeTotalCustomerArr(item) < activeSavedView.minArrUsd) {
         return false;
@@ -244,7 +255,36 @@ export function PlanStudioApp({
         item.description.toLowerCase().includes(q)
       );
     });
-  }, [activeSavedView, analysis.conflictItemIds, planState.items, priorityFilter, searchQuery, squadFilter]);
+  }, [activeSavedView, analysis.conflictItemIds, ownerFilter, planState.items, priorityFilter, searchQuery, squadFilter]);
+
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() ||
+      squadFilter !== 'all' ||
+      priorityFilter !== 'all' ||
+      ownerFilter !== 'all' ||
+      (activeSavedViewId && activeSavedViewId !== 'sv_all')
+  );
+
+  const matchedItemIds = useMemo(
+    () => new Set(filteredItems.map((i) => i.id)),
+    [filteredItems]
+  );
+
+  const activeFilterSummary = useMemo(() => {
+    if (!hasActiveFilters) return null;
+    const parts: string[] = [];
+    if (squadFilter !== 'all') {
+      const sq = planState.squads.find((s) => s.id === squadFilter);
+      if (sq) parts.push(sq.name);
+    }
+    if (priorityFilter !== 'all') parts.push(priorityFilter.toUpperCase());
+    if (ownerFilter !== 'all') parts.push(ownerFilter);
+    if (searchQuery.trim()) parts.push(`"${searchQuery.trim()}"`);
+    if (activeSavedView && activeSavedView.id !== 'sv_all') parts.push(activeSavedView.name);
+    return parts.join(' · ') || 'Filtered';
+  }, [activeSavedView, hasActiveFilters, ownerFilter, planState.squads, priorityFilter, searchQuery, squadFilter]);
+
+  const activeBoardItems = planState.items;
 
   const selectedItem = useMemo(
     () => planState.items.find((item) => item.id === selectedItemId) || null,
@@ -770,7 +810,9 @@ export function PlanStudioApp({
   };
 
   const saveLabel =
-    cloudSyncStatus === 'saving' || localSaveStatus === 'saving'
+    localSaveStatus === 'error'
+      ? 'Save warning'
+      : cloudSyncStatus === 'saving' || localSaveStatus === 'saving'
       ? 'Saving…'
       : cloudSyncStatus === 'synced'
       ? 'Synced'
@@ -1070,13 +1112,14 @@ export function PlanStudioApp({
               placeholder="Filter items…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-7 w-32 sm:w-36 pl-7 pr-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[12px] focus:outline-none focus:border-[#000000] dark:focus:border-[#ffffff]"
+              className="h-7 w-28 sm:w-36 pl-7 pr-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[12px] focus:outline-none focus:border-[#000000] dark:focus:border-[#ffffff]"
             />
           </label>
 
           {/* Squad filter */}
           <select
             aria-label="Filter by squad"
+            data-testid="plan-squad-filter"
             value={squadFilter}
             onChange={(e) => {
               setSquadFilter(e.target.value);
@@ -1095,6 +1138,7 @@ export function PlanStudioApp({
           {/* Priority filter */}
           <select
             aria-label="Filter by priority"
+            data-testid="plan-priority-filter"
             value={priorityFilter}
             onChange={(e) => {
               setPriorityFilter(e.target.value as PlanPriority | 'all');
@@ -1109,6 +1153,56 @@ export function PlanStudioApp({
               </option>
             ))}
           </select>
+
+          {/* Assignee / Owner filter */}
+          <select
+            aria-label="Filter by assignee"
+            data-testid="plan-owner-filter"
+            value={ownerFilter}
+            onChange={(e) => {
+              setOwnerFilter(e.target.value);
+              setActiveSavedViewId('');
+            }}
+            className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[11.5px] cursor-pointer max-w-[130px]"
+          >
+            <option value="all">All owners</option>
+            {ownerOptions.map((owner) => (
+              <option key={owner} value={owner}>
+                {owner}
+              </option>
+            ))}
+          </select>
+
+          {/* Filter Dim / Hide Switch & Reset when filters active */}
+          {hasActiveFilters && (
+            <div className="flex items-center gap-1">
+              {(planState.viewMode === 'roadmap' || planState.viewMode === 'kanban') && (
+                <button
+                  type="button"
+                  data-testid="plan-filter-mode-toggle"
+                  title="Toggle dimming vs. hiding non-matching items"
+                  onClick={() => setFilterDisplayMode((m) => (m === 'dim' ? 'hide' : 'dim'))}
+                  className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[10.5px] uppercase cursor-pointer whitespace-nowrap"
+                >
+                  {filterDisplayMode === 'dim' ? 'Dim Unmatched' : 'Hide Unmatched'}
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="plan-filter-clear"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSquadFilter('all');
+                  setPriorityFilter('all');
+                  setOwnerFilter('all');
+                  setActiveSavedViewId('sv_all');
+                }}
+                className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap"
+              >
+                Clear ({filteredItems.length})
+              </button>
+            </div>
+          )}
 
           {/* Saved Filter View Tabs */}
           <div className="hidden xl:flex items-center gap-0.5 pl-1.5 border-l border-[#e6e6e6] dark:border-[#2a2a2e]">
@@ -1129,11 +1223,11 @@ export function PlanStudioApp({
                 </button>
               );
             })}
-            {(squadFilter !== 'all' || priorityFilter !== 'all' || searchQuery.trim()) && (
+            {(squadFilter !== 'all' || priorityFilter !== 'all' || ownerFilter !== 'all' || searchQuery.trim()) && (
               <button
                 type="button"
                 onClick={handleSaveCurrentFilterView}
-                className="h-7 px-2 rounded-[6px] border border-dashed border-[#a1a1aa] text-[11px] font-medium hover:border-[#000000] dark:hover:border-[#ffffff] cursor-pointer"
+                className="h-7 px-2 rounded-[6px] border border-dashed border-[#a1a1aa] text-[11px] font-medium hover:border-[#000000] dark:hover:border-[#ffffff] cursor-pointer whitespace-nowrap"
               >
                 + Save
               </button>
@@ -1159,12 +1253,12 @@ export function PlanStudioApp({
         </div>
 
         {/* Right: Triage Inbox, Ops Hub (Updates/Releases/Rules), Metrics & Conflict Resolve */}
-        <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+        <div className="flex flex-wrap items-center gap-2 text-[11.5px] shrink-0">
           <button
             type="button"
             data-testid="plan-triage-open-btn"
             onClick={() => setTriageOpen(true)}
-            className={`h-7 px-2.5 rounded-[7px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+            className={`h-7 px-2.5 rounded-[7px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
               hasBreachedTriageSla
                 ? 'border-[#dc2626] bg-red-50 text-[#dc2626] dark:bg-red-950/30 dark:text-red-300'
                 : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff]'
@@ -1185,7 +1279,7 @@ export function PlanStudioApp({
               setOpsHubTab('updates');
               setOpsHubOpen(true);
             }}
-            className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer"
+            className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             <Layers className="w-3.5 h-3.5" />
             <span>Updates</span>
@@ -1203,16 +1297,16 @@ export function PlanStudioApp({
           {analysis.conflictEdges.length > 0 ? (
             <div
               data-testid="plan-conflict-banner"
-              className="flex items-center gap-1.5 px-2 py-0.5 h-7 rounded-[7px] border border-[#dc2626]/40 bg-[#f3c9b6]/45 dark:bg-[#7f1d1d]/30 text-[#991b1b] dark:text-[#fca5a5] font-mono"
+              className="flex items-center gap-2 px-2.5 py-0.5 h-7 rounded-[7px] border border-[#dc2626]/40 bg-[#f3c9b6]/45 dark:bg-[#7f1d1d]/30 text-[#991b1b] dark:text-[#fca5a5] font-mono shrink-0"
             >
-              <span className="font-semibold text-[11px] whitespace-nowrap">
+              <span className="font-semibold text-[11px] whitespace-nowrap tabular-nums">
                 {analysis.conflictEdges.length} conflicts
               </span>
               <button
                 type="button"
                 onClick={handleAutoResolveConflicts}
                 data-testid="plan-auto-resolve-btn"
-                className="px-2 py-0.5 rounded-[5px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[10.5px] font-semibold whitespace-nowrap cursor-pointer hover:opacity-90"
+                className="px-2 py-0.5 rounded-[5px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[10.5px] font-semibold whitespace-nowrap cursor-pointer hover:opacity-90 shrink-0"
               >
                 Auto-Resolve
               </button>
@@ -1220,7 +1314,7 @@ export function PlanStudioApp({
           ) : (
             <span
               data-testid="plan-conflicts-clear"
-              className="text-[11px] font-mono text-[#166534] dark:text-[#86efac] whitespace-nowrap"
+              className="text-[11px] font-mono text-[#166534] dark:text-[#86efac] whitespace-nowrap shrink-0"
             >
               0 conflicts
             </span>
@@ -1234,9 +1328,11 @@ export function PlanStudioApp({
           {planState.viewMode === 'roadmap' && (
             <PlanRoadmapView
               state={planState}
-              items={filteredItems}
+              items={hasActiveFilters && filterDisplayMode === 'dim' ? activeBoardItems : filteredItems}
               analysis={analysis}
               selectedItemId={selectedItemId}
+              matchedItemIds={hasActiveFilters ? matchedItemIds : null}
+              dimNonMatching={hasActiveFilters && filterDisplayMode === 'dim'}
               onSelectItem={setSelectedItemId}
               onUpdateItem={handleUpdateItem}
               onQuickAdd={(squadId, startWeek) => handleCreateItem({ squadId, startWeek })}
@@ -1246,9 +1342,12 @@ export function PlanStudioApp({
           {planState.viewMode === 'kanban' && (
             <PlanKanbanView
               state={planState}
-              items={filteredItems}
+              items={hasActiveFilters && filterDisplayMode === 'dim' ? activeBoardItems : filteredItems}
+              allBoardItems={activeBoardItems}
               analysis={analysis}
               selectedItemId={selectedItemId}
+              matchedItemIds={hasActiveFilters ? matchedItemIds : null}
+              dimNonMatching={hasActiveFilters && filterDisplayMode === 'dim'}
               onSelectItem={setSelectedItemId}
               onUpdateItem={handleUpdateItem}
               onUpdateWipLimit={handleUpdateWipLimit}
@@ -1280,6 +1379,7 @@ export function PlanStudioApp({
               onUpdateItem={handleUpdateItem}
               onBulkUpdateItems={handleBulkUpdateItems}
               onBulkDeleteItems={handleBulkDeleteItems}
+              onPromoteToDeck={onPromoteBoard ? () => onPromoteBoard('board-to-deck') : undefined}
             />
           )}
 
@@ -1295,11 +1395,13 @@ export function PlanStudioApp({
 
           {planState.viewMode === 'insights' && (
             <PlanInsightsView
-              planState={planState}
+              planState={hasActiveFilters ? { ...planState, items: filteredItems } : planState}
+              activeFilterSummary={activeFilterSummary}
               onSelectSprint={(sprintId) =>
                 commitPlanState({ ...planState, activeSprintId: sprintId })
               }
               onRolloverSprint={handleRolloverSprint}
+              onPromoteToDeck={onPromoteBoard ? () => onPromoteBoard('board-to-deck') : undefined}
             />
           )}
         </div>
@@ -1314,6 +1416,7 @@ export function PlanStudioApp({
               allScenes={allScenes}
               onClose={() => setSelectedItemId(null)}
               onUpdate={(patch) => handleUpdateItem(selectedItem.id, patch)}
+              onUpdateAnyItem={handleUpdateItem}
               onDelete={() => handleDeleteItem(selectedItem.id)}
               onOpenLinkedScene={(linkedId) => onSwitchScene(linkedId)}
             />

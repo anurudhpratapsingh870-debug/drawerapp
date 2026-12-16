@@ -128,7 +128,13 @@ test('Live Calque Portal resolver reads live Plan board metrics, poll voting inc
   assert.ok(summary);
   assert.equal(summary!.appName, 'Plan');
   assert.ok(summary!.headlineStats[0].includes('work items'));
+  assert.ok(!summary!.headlineStats[2].startsWith('0 pts'), `Expected non-zero total pts, got ${summary!.headlineStats[2]}`);
   assert.ok(summary!.previewItems.length >= 3);
+  assert.ok(
+    !summary!.previewItems.some((p) => p.meta.includes('Wundefined') || p.meta.includes('undefined pts')),
+    'Portal preview items must compute real week bounds and points'
+  );
+  assert.ok(summary!.previewItems.some((p) => p.label.includes('◆')));
 
   const base = createDefaultDeckState();
   const linked = attachPortalToSlide(base, 'ds_3', planScene.id, 'Live Q3 Roadmap');

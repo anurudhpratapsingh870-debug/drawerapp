@@ -37,8 +37,8 @@ export function FramePrototypePlayer({
   onClose,
 }: FramePrototypePlayerProps) {
   const startBoard =
-    state.artboards.find((a) => a.id === initialArtboardId) ||
     state.artboards.find((a) => a.isStartScreen) ||
+    state.artboards.find((a) => a.id === initialArtboardId) ||
     state.artboards[0];
 
   const [history, setHistory] = useState<string[]>([startBoard.id]);
@@ -65,14 +65,28 @@ export function FramePrototypePlayer({
 
   const palette = useMemo(() => resolveActiveTokenPalette(state.tokens), [state.tokens]);
 
+  const disabledNodeIds = useMemo(
+    () =>
+      new Set(
+        currentArtboard.nodes
+          .filter((n) => n.stateVariant === 'disabled')
+          .map((n) => n.id)
+      ),
+    [currentArtboard.nodes]
+  );
+
   const wiredNodeIds = useMemo(
     () =>
       new Set(
         state.edges
-          .filter((e) => e.sourceArtboardId === currentArtboard.id)
+          .filter(
+            (e) =>
+              e.sourceArtboardId === currentArtboard.id &&
+              !disabledNodeIds.has(e.sourceNodeId)
+          )
           .map((e) => e.sourceNodeId)
       ),
-    [currentArtboard.id, state.edges]
+    [currentArtboard.id, disabledNodeIds, state.edges]
   );
 
   const screenComments = useMemo(
@@ -159,6 +173,9 @@ export function FramePrototypePlayer({
     nodeId: string,
     trigger: 'click' | 'hover'
   ) => {
+    const ab = state.artboards.find((a) => a.id === artboardId);
+    const srcNode = ab?.nodes.find((n) => n.id === nodeId);
+    if (srcNode?.stateVariant === 'disabled') return;
     const evaluated = evaluatePrototypeInteraction(
       state,
       artboardId,
@@ -362,11 +379,12 @@ export function FramePrototypePlayer({
           key={`${currentArtboard.id}-${transitionKey}`}
           data-testid="player-active-screen"
           data-screen-id={currentArtboard.id}
+          data-transition={lastTransition}
           style={{
             width: currentArtboard.width * scaleFactor,
             height: currentArtboard.height * scaleFactor,
           }}
-          className="relative shrink-0 transition-all duration-200"
+          className={`relative shrink-0 frame-transition-${lastTransition}`}
         >
           <div
             onClick={handleSurfaceClick}
@@ -463,7 +481,7 @@ export function FramePrototypePlayer({
                 <div
                   onClick={(e) => e.stopPropagation()}
                   style={{ backgroundColor: palette.surface, color: palette.textPrimary }}
-                  className="w-full max-h-[82%] rounded-[18px] border border-[#2a2a2e] shadow-2xl p-4 overflow-y-auto space-y-3"
+                  className="w-full max-h-[82%] rounded-[18px] border border-[#2a2a2e] shadow-2xl p-4 overflow-y-auto space-y-3 frame-transition-modal-sheet"
                 >
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
                     <span className="text-[13px] font-semibold">{overlayArtboard.name}</span>
@@ -509,7 +527,7 @@ export function FramePrototypePlayer({
               <div
                 key={comment.id}
                 style={{ left: `${comment.xPct}%`, top: `${comment.yPct}%` }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 group z-30"
+                className="absolute -translate-x-1/2 -translate-y-1/2 group z-20"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="w-6 h-6 rounded-full bg-[#2563eb] text-[#ffffff] border-2 border-[#ffffff] font-mono text-[10px] font-bold flex items-center justify-center shadow">

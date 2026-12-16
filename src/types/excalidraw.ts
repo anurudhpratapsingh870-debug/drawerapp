@@ -20,6 +20,7 @@ export type ElementType =
   | 'frame'
   | 'image'
   | 'comment'
+  | 'callout'
   | 'laser'
   | 'eraser'
   | 'eyedropper';
@@ -91,7 +92,7 @@ export type ShapeVariant =
   | 'timeline-roadmap';
 
 export type SketchBrushStyle = 'fineliner' | 'calligraphy' | 'highlighter' | 'marker' | 'washi';
-export type SketchPaletteId = 'ink-paper' | 'earth-terracotta' | 'chalk-dark';
+export type SketchPaletteId = 'ink-paper' | 'earth-terracotta' | 'chalk-dark' | 'cobalt-architectural';
 export type SketchHeadingFont = 'editorial' | 'hand' | 'sans';
 
 export type FillStyle = 'hachure' | 'cross-hatch' | 'solid' | 'zigzag' | 'gradient';
@@ -99,7 +100,18 @@ export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
 export type RoughnessLevel = 0 | 1 | 2;
 export type FontFamilyId = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export type ArrowRouting = 'straight' | 'curved' | 'elbow';
-export type ArrowheadType = 'arrow' | 'triangle' | 'diamond' | 'dot' | 'crowsfoot' | 'bar' | null;
+export type ArrowheadType =
+  | 'arrow'
+  | 'triangle'
+  | 'diamond'
+  | 'dot'
+  | 'crowsfoot'
+  | 'bar'
+  | 'one-mandatory'
+  | 'one-optional'
+  | 'many-mandatory'
+  | 'many-optional'
+  | null;
 export type CanvasGridStyle = 'none' | 'dots' | 'grid' | 'blueprint' | 'isometric';
 export type ElementShadow = 'none' | 'subtle' | 'lifted';
 export type ImageMaskMode = 'rect' | 'rounded' | 'circle' | 'frame';
@@ -329,6 +341,8 @@ export interface ExcalidrawElement {
   attachedToId?: string;
   attachOffset?: Point;
   slaMetric?: string;
+  tags?: string[];
+  adrIds?: string[];
   linkTarget?: {
     kind: 'page' | 'bookmark';
     targetId: string;
@@ -370,6 +384,8 @@ export interface ExcalidrawElement {
   riceScore?: number;
   timelineData?: TimelineRoadmapData;
   headingLevel?: 1 | 2 | 3;
+  alignmentVotes?: Record<string, number>;
+  alignmentUserVotes?: Record<string, number>;
 }
 
 export interface CommentMessage {
@@ -463,6 +479,19 @@ export interface ArchitectureReviewState {
     updatedAt: string;
   }>;
   notes?: string;
+}
+
+export interface ArchitectAdrItem {
+  id: string; // e.g. 'ADR-001'
+  code?: string;
+  title: string;
+  status: 'Proposed' | 'Accepted' | 'Superseded';
+  date?: string;
+  updatedAt?: string;
+  context: string;
+  decision: string;
+  consequences?: string;
+  linkedElementIds: string[];
 }
 
 export type WorkspaceTierMode = 'sketch' | 'workshop' | 'pro';
@@ -614,6 +643,8 @@ export interface SceneDocument {
   architectFlows?: ArchitectFlowDefinition[];
   architectCustomRules?: ArchitectCustomRule[];
   dismissedRuleIds?: string[];
+  adrs?: ArchitectAdrItem[];
+  c4Level?: 'L1' | 'L2' | 'L3';
   breakoutSession?: BreakoutSessionState;
   talktracks?: TalktrackRecording[];
   studioData?: Record<string, unknown>;

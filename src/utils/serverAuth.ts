@@ -6,9 +6,29 @@ import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { ServerGovernanceStore } from './serverGovernanceStore.ts';
 
-const firebaseConfig = JSON.parse(
-  readFileSync(new URL('../../firebase-applet-config.json', import.meta.url), 'utf-8')
-) as { projectId: string };
+function getFirebaseProjectId(): string {
+  try {
+    const candidates = [
+      new URL('../../firebase-applet-config.json', import.meta.url),
+      new URL('./firebase-applet-config.json', import.meta.url),
+      path.resolve(process.cwd(), 'firebase-applet-config.json'),
+    ];
+    for (const cand of candidates) {
+      try {
+        const raw = readFileSync(cand, 'utf-8');
+        const parsed = JSON.parse(raw);
+        if (parsed?.projectId) return String(parsed.projectId);
+      } catch {
+        // try next candidate
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return process.env.VITE_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || 'steam-diagram-p3bk6';
+}
+
+const firebaseConfig = { projectId: getFirebaseProjectId() };
 
 export type AuthScope = 'read' | 'read-write' | 'admin';
 

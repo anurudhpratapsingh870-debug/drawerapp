@@ -1,5 +1,6 @@
 import { CommentThread, ExcalidrawElement } from '../types/excalidraw';
 import { getNormalizedBounds } from './excalidrawEngine';
+import { isStickyHiddenByPrivateBrainstorm } from './huddleEngine';
 
 export interface CanvasAriaNode {
   id: string;
@@ -28,6 +29,7 @@ const TYPE_LABEL_MAP: Record<ExcalidrawElement['type'], string> = {
   image: 'Image',
   frame: 'Section Frame',
   table: 'Data Table',
+  callout: 'Callout Pin',
 };
 
 export function getElementReadableLabel(el: ExcalidrawElement): string {
@@ -49,7 +51,8 @@ export function getElementReadableLabel(el: ExcalidrawElement): string {
 export function buildCanvasAriaNodes(
   elements: ExcalidrawElement[],
   selectedIds: string[],
-  commentThreads: CommentThread[] = []
+  commentThreads: CommentThread[] = [],
+  options?: { privateBrainstormActive?: boolean; currentUserName?: string }
 ): CanvasAriaNode[] {
   const visible = elements.filter((e) => !e.isDeleted);
   if (visible.length === 0) return [];
@@ -81,8 +84,12 @@ export function buildCanvasAriaNodes(
           })
         : undefined;
 
+    const hiddenByBlind = Boolean(
+      options?.privateBrainstormActive &&
+        isStickyHiddenByPrivateBrainstorm(el, true, options.currentUserName)
+    );
     const roleLabel = TYPE_LABEL_MAP[el.type] || el.type;
-    const baseLabel = getElementReadableLabel(el);
+    const baseLabel = hiddenByBlind ? 'Private Idea (hidden until reveal)' : getElementReadableLabel(el);
 
     let connectionDesc = '';
     if ((el.type === 'arrow' || el.type === 'line') && (el.startBinding?.elementId || el.endBinding?.elementId)) {
@@ -133,7 +140,7 @@ export function buildCanvasAriaNodes(
       height: Math.round(b.height),
       selected: selectedSet.has(el.id),
       locked: Boolean(el.locked || el.facilitatorLocked),
-      hiddenByCurtain: Boolean(el.type === 'frame' && el.sectionCollapsed),
+      hiddenByCurtain: Boolean((el.type === 'frame' && el.sectionCollapsed) || hiddenByBlind),
     };
   });
 }

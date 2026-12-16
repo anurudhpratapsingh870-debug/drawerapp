@@ -15,6 +15,7 @@ export interface ArchitectMapFilterState {
   tiers: Array<ArchitectureModelRecord['criticality']>;
   statuses: Array<ArchitectureModelRecord['status']>;
   owners: string[];
+  tags: string[];
   query: string;
 }
 
@@ -23,6 +24,7 @@ export const EMPTY_MAP_FILTERS: ArchitectMapFilterState = {
   tiers: [],
   statuses: [],
   owners: [],
+  tags: [],
   query: '',
 };
 
@@ -32,8 +34,42 @@ export function hasActiveMapFilters(filters: ArchitectMapFilterState): boolean {
     filters.tiers.length > 0 ||
     filters.statuses.length > 0 ||
     filters.owners.length > 0 ||
+    (filters.tags?.length || 0) > 0 ||
     filters.query.trim().length > 0
   );
+}
+
+/**
+ * Extracts explicit `#tag` tokens and `el.tags` entries on any canvas element.
+ */
+export function extractElementTags(el: ExcalidrawElement): string[] {
+  const result = new Set<string>();
+  if (Array.isArray(el.tags)) {
+    for (const t of el.tags) {
+      const clean = t.trim().replace(/^#/, '').toLowerCase();
+      if (clean) result.add(clean);
+    }
+  }
+  const blob = `${el.text || ''} ${el.subtitle || ''} ${el.description || ''} ${el.roleLayer || ''} ${el.c4Description || ''}`;
+  const tagRegex = /(?:^|\s)#([a-zA-Z0-9_-]{2,24})/g;
+  let m: RegExpExecArray | null;
+  while ((m = tagRegex.exec(blob)) !== null) {
+    result.add(m[1].toLowerCase());
+  }
+  return Array.from(result);
+}
+
+export function extractAvailableMapTags(elements: ExcalidrawElement[]): Array<{ tag: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const el of elements) {
+    if (el.isDeleted || el.isHidden) continue;
+    for (const tag of extractElementTags(el)) {
+      counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+  }
+  return Array.from(counts.entries())
+    .map(([tag, count]) => ({ tag, count }))
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
 export function computeMapFilterVisibility(
@@ -47,6 +83,7 @@ export function computeMapFilterVisibility(
   totalModelCount: number;
 } {
   const models = extractArchitectureModels(elements);
+  const elById = new Map(elements.map((e) => [e.id, e]));
   const active = hasActiveMapFilters(filters);
   const matchingElementIds = new Set<string>();
   const dimmedElementIds = new Set<string>();
@@ -65,25 +102,52 @@ export function computeMapFilterVisibility(
   }
 
   const q = filters.query.trim().toLowerCase();
+  const activeTags = (filters.tags || []).map((t) => t.toLowerCase());
   let matchedCount = 0;
 
   for (const m of models) {
+    const srcEl = elById.get(m.elementId);
+    const elTags = srcEl ? extractElementTags(srcEl) : [];
     const kindOk = filters.kinds.length === 0 || filters.kinds.includes(m.kind);
     const tierOk = filters.tiers.length === 0 || filters.tiers.includes(m.criticality);
     const statusOk = filters.statuses.length === 0 || filters.statuses.includes(m.status);
     const ownerOk = filters.owners.length === 0 || filters.owners.includes(m.owner);
+    const tagsOk = activeTags.length === 0 || activeTags.some((t) => elTags.includes(t));
     const queryOk =
       !q ||
       m.name.toLowerCase().includes(q) ||
       m.technology.toLowerCase().includes(q) ||
       m.owner.toLowerCase().includes(q) ||
-      m.kind.toLowerCase().includes(q);
+      m.kind.toLowerCase().includes(q) ||
+      elTags.some((t) => t.includes(q));
 
-    if (kindOk && tierOk && statusOk && ownerOk && queryOk) {
+    if (kindOk && tierOk && statusOk && ownerOk && tagsOk && queryOk) {
       matchingElementIds.add(m.elementId);
       matchedCount++;
     } else {
       dimmedElementIds.add(m.elementId);
+    }
+  }
+
+  // Also match non-model Elements (like sticky/text/badges) if only tag filter is active and they hold the tag
+  if (
+    activeTags.length > 0 &&
+    filters.kinds.length === 0 &&
+    filters.tiers.length === 0 &&
+    filters.statuses.length === 0 &&
+    filters.owners.length === 0
+  ) {
+    for (const el of elements) {
+      if (el.isDeleted || el.isHidden) continue;
+      if (el.type === 'arrow' || el.type === 'line') continue;
+      if (matchingElementIds.has(el.id)) continue;
+      const elTags = extractElementTags(el);
+      if (activeTags.some((t) => elTags.includes(t))) {
+        matchingElementIds.add(el.id);
+        dimmedElementIds.delete(el.id);
+      } else {
+        dimmedElementIds.add(el.id);
+      }
     }
   }
 
@@ -107,6 +171,110 @@ export function computeMapFilterVisibility(
     dimmedElementIds,
     matchedCount,
     totalModelCount: models.length,
+  };
+}
+
+export interface BlastRadiusResult {
+  focusElementId: string;
+  focusName: string;
+  upstreamNodeIds: Set<string>;
+  downstreamNodeIds: Set<string>;
+  upstreamEdgeIds: Set<string>;
+  downstreamEdgeIds: Set<string>;
+  upstreamList: Array<{ id: string; name: string; depth: number; protocol?: string }>;
+  downstreamList: Array<{ id: string; name: string; depth: number; protocol?: string }>;
+}
+
+/**
+ * Traverses bound connectors upstream (callers) and downstream (dependencies)
+ * from a selected node to compute full architectural Blast Radius impact.
+ */
+export function computeBlastRadius(
+  elements: ExcalidrawElement[],
+  focusElementId: string
+): BlastRadiusResult | null {
+  const active = elements.filter((e) => !e.isDeleted && !e.isHidden);
+  const elById = new Map(active.map((e) => [e.id, e]));
+  const focusEl = elById.get(focusElementId);
+  if (!focusEl) return null;
+
+  const connectors = active.filter(
+    (e) => (e.type === 'arrow' || e.type === 'line') && e.startBinding?.elementId && e.endBinding?.elementId
+  );
+
+  const outEdges = new Map<string, ExcalidrawElement[]>();
+  const inEdges = new Map<string, ExcalidrawElement[]>();
+
+  for (const c of connectors) {
+    const src = c.startBinding!.elementId;
+    const dst = c.endBinding!.elementId;
+    if (!outEdges.has(src)) outEdges.set(src, []);
+    outEdges.get(src)!.push(c);
+    if (!inEdges.has(dst)) inEdges.set(dst, []);
+    inEdges.get(dst)!.push(c);
+  }
+
+  const downstreamNodeIds = new Set<string>();
+  const downstreamEdgeIds = new Set<string>();
+  const downstreamList: BlastRadiusResult['downstreamList'] = [];
+  const dVisited = new Set<string>([focusElementId]);
+  const dQueue: Array<{ id: string; depth: number }> = [{ id: focusElementId, depth: 0 }];
+
+  while (dQueue.length > 0) {
+    const cur = dQueue.shift()!;
+    for (const edge of outEdges.get(cur.id) || []) {
+      const dst = edge.endBinding!.elementId;
+      downstreamEdgeIds.add(edge.id);
+      if (!dVisited.has(dst)) {
+        dVisited.add(dst);
+        downstreamNodeIds.add(dst);
+        const dstEl = elById.get(dst);
+        downstreamList.push({
+          id: dst,
+          name: (dstEl?.text || dstEl?.name || 'Node').split('\n')[0].trim(),
+          depth: cur.depth + 1,
+          protocol: edge.text?.trim() || undefined,
+        });
+        dQueue.push({ id: dst, depth: cur.depth + 1 });
+      }
+    }
+  }
+
+  const upstreamNodeIds = new Set<string>();
+  const upstreamEdgeIds = new Set<string>();
+  const upstreamList: BlastRadiusResult['upstreamList'] = [];
+  const uVisited = new Set<string>([focusElementId]);
+  const uQueue: Array<{ id: string; depth: number }> = [{ id: focusElementId, depth: 0 }];
+
+  while (uQueue.length > 0) {
+    const cur = uQueue.shift()!;
+    for (const edge of inEdges.get(cur.id) || []) {
+      const src = edge.startBinding!.elementId;
+      upstreamEdgeIds.add(edge.id);
+      if (!uVisited.has(src)) {
+        uVisited.add(src);
+        upstreamNodeIds.add(src);
+        const srcEl = elById.get(src);
+        upstreamList.push({
+          id: src,
+          name: (srcEl?.text || srcEl?.name || 'Caller').split('\n')[0].trim(),
+          depth: cur.depth + 1,
+          protocol: edge.text?.trim() || undefined,
+        });
+        uQueue.push({ id: src, depth: cur.depth + 1 });
+      }
+    }
+  }
+
+  return {
+    focusElementId,
+    focusName: (focusEl.text || focusEl.name || 'Selected Node').split('\n')[0].trim(),
+    upstreamNodeIds,
+    downstreamNodeIds,
+    upstreamEdgeIds,
+    downstreamEdgeIds,
+    upstreamList,
+    downstreamList,
   };
 }
 
@@ -266,7 +434,7 @@ export function generateArchitectDesignDoc(
     `# ${boardTitle || 'System Architecture Specification'}`,
     '',
     '> [!NOTE] Living Engineering RFC',
-    `> Synchronized with live Velum Architect topology (**${models.length} components**, **${connectors.length} explicit data flows**, **${passCount}/${rules.length} checks passing**).`,
+    `> Synchronized with live Calque Architect topology (**${models.length} components**, **${connectors.length} explicit data flows**, **${passCount}/${rules.length} checks passing**).`,
     '',
     '## 1. Executive Summary',
     `This engineering specification documents **${models.length} architecture components** (${services.length} edge/compute, ${stores.length} data & messaging stores, ${boundaries.length} security boundaries) connected across **${connectors.length} explicit data flows**.`,

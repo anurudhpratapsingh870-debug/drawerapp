@@ -17,7 +17,8 @@ export type FrameNodeType =
   | 'sidebar'
   | 'table'
   | 'toast'
-  | 'tabbar';
+  | 'tabbar'
+  | 'icon';
 
 export type PrototypeTrigger = 'click' | 'hover' | 'submit' | 'delay';
 export type PrototypeTransition =
@@ -112,24 +113,24 @@ export interface DevicePresetSpec {
 export const DEVICE_PRESETS: Record<DevicePresetId, DevicePresetSpec> = {
   mobile: {
     id: 'mobile',
-    label: 'Mobile · 390 × 740',
-    shortLabel: 'Mobile 390',
-    width: 390,
-    height: 740,
+    label: 'Mobile · 393 × 852',
+    shortLabel: 'Mobile 393',
+    width: 393,
+    height: 852,
   },
   tablet: {
     id: 'tablet',
-    label: 'Tablet · 768 × 820',
-    shortLabel: 'Tablet 768',
-    width: 768,
-    height: 820,
+    label: 'Tablet · 820 × 1180',
+    shortLabel: 'Tablet 820',
+    width: 820,
+    height: 1180,
   },
   desktop: {
     id: 'desktop',
-    label: 'Desktop · 1080 × 720',
-    shortLabel: 'Desktop 1080',
-    width: 1080,
-    height: 720,
+    label: 'Desktop · 1440 × 900',
+    shortLabel: 'Desktop 1440',
+    width: 1440,
+    height: 900,
   },
 };
 
@@ -212,6 +213,7 @@ export interface FrameNode {
   isMaster?: boolean;
   codeConnect?: string;
   devAnnotation?: FrameNodeDevAnnotation;
+  exportSlices?: ('1x-svg' | '2x-png' | '3x-webp')[];
 }
 
 export interface FrameArtboard {
@@ -222,8 +224,9 @@ export interface FrameArtboard {
   y: number;
   width: number;
   height: number;
+  minHeight?: number;
   layoutMode: FrameLayoutMode;
-  gridColumns?: 2 | 3 | 4;
+  gridColumns?: 1 | 2 | 3 | 4;
   alignItems?: 'start' | 'center' | 'stretch';
   gap: number;
   padding: number;
@@ -442,6 +445,16 @@ export const UI_COMPONENT_KIT: FrameKitDefinition[] = [
     defaultVariant: 'surface',
     defaultItems: ['Home', 'Explore', 'Activity', 'Profile'],
   },
+  {
+    type: 'icon',
+    name: 'Vector Icon',
+    category: 'Controls',
+    defaultWidth: 48,
+    defaultHeight: 48,
+    defaultLabel: 'Spark',
+    defaultSublabel: 'star',
+    defaultVariant: 'surface',
+  },
 ];
 
 export const DEFAULT_FRAME_TOKENS: FrameDesignTokens = {
@@ -469,12 +482,18 @@ export function applyLayoutToArtboard(artboard: FrameArtboard): FrameArtboard {
   const pad = artboard.padding;
   const gap = artboard.gap;
   const innerWidth = Math.max(120, artboard.width - pad * 2);
+  const spec = DEVICE_PRESETS[artboard.preset];
+  const isLandscape = artboard.width > artboard.height;
+  const baseMinHeight =
+    artboard.minHeight ?? (isLandscape ? Math.min(spec.width, spec.height) : spec.height);
 
   if (artboard.layoutMode === 'auto-vertical') {
     let cursorY = pad;
     const nextNodes = artboard.nodes.map((node) => {
       const targetW =
-        node.type === 'metric' ? Math.min(node.width, innerWidth) : innerWidth;
+        node.type === 'metric' || node.type === 'icon'
+          ? Math.min(node.width, innerWidth)
+          : innerWidth;
       const alignedX =
         artboard.alignItems === 'center'
           ? Math.round(pad + (innerWidth - targetW) / 2)
@@ -488,9 +507,11 @@ export function applyLayoutToArtboard(artboard: FrameArtboard): FrameArtboard {
       cursorY += node.height + gap;
       return nextNode;
     });
+    const contentBottom =
+      artboard.nodes.length > 0 ? cursorY - gap + pad : pad * 2;
     return {
       ...artboard,
-      height: Math.max(artboard.height, cursorY + pad),
+      height: Math.max(baseMinHeight, contentBottom),
       nodes: nextNodes,
     };
   }
@@ -516,15 +537,23 @@ export function applyLayoutToArtboard(artboard: FrameArtboard): FrameArtboard {
       rowMaxH = Math.max(rowMaxH, node.height);
       return nextNode;
     });
+    const contentBottom =
+      artboard.nodes.length > 0 ? cursorY + rowMaxH + pad : pad * 2;
     return {
       ...artboard,
-      height: Math.max(artboard.height, cursorY + rowMaxH + pad),
+      height: Math.max(baseMinHeight, contentBottom),
       nodes: nextNodes,
     };
   }
 
-  // css-grid
-  const cols = artboard.gridColumns === 3 || artboard.gridColumns === 4 ? artboard.gridColumns : 2;
+  // css-grid (adaptive 1/2/3/4 columns)
+  const rawCols = artboard.gridColumns ?? 2;
+  const cols =
+    artboard.width < 520
+      ? 1
+      : rawCols === 1 || rawCols === 2 || rawCols === 3 || rawCols === 4
+      ? rawCols
+      : 2;
   const cellW = Math.max(80, Math.floor((innerWidth - gap * (cols - 1)) / cols));
   let cursorY = pad;
   let colIdx = 0;
@@ -532,17 +561,19 @@ export function applyLayoutToArtboard(artboard: FrameArtboard): FrameArtboard {
 
   const nextNodes = artboard.nodes.map((node) => {
     const spanFull = node.type === 'navbar' || node.type === 'tabbar' || node.type === 'hero';
-    if (spanFull) {
+    if (spanFull || cols === 1) {
       if (colIdx > 0) {
         cursorY += rowMaxH + gap;
         colIdx = 0;
         rowMaxH = 0;
       }
+      const targetW =
+        node.type === 'icon' ? Math.min(node.width, innerWidth) : innerWidth;
       const nextNode: FrameNode = {
         ...node,
         x: pad,
         y: cursorY,
-        width: innerWidth,
+        width: targetW,
       };
       cursorY += node.height + gap;
       return nextNode;
@@ -565,17 +596,228 @@ export function applyLayoutToArtboard(artboard: FrameArtboard): FrameArtboard {
     };
   });
 
-  const finalHeight = cursorY + (colIdx > 0 ? rowMaxH + pad : pad);
+  const finalHeight =
+    artboard.nodes.length === 0
+      ? pad * 2
+      : colIdx > 0
+      ? cursorY + rowMaxH + pad
+      : cursorY - gap + pad;
   return {
     ...artboard,
     gridColumns: cols,
-    height: Math.max(artboard.height, finalHeight),
+    height: Math.max(baseMinHeight, finalHeight),
     nodes: nextNodes,
   };
 }
 
 export function applyAutoLayoutToArtboard(artboard: FrameArtboard): FrameArtboard {
   return applyLayoutToArtboard(artboard);
+}
+
+export function reorderNodeByDropPosition(
+  artboard: FrameArtboard,
+  nodeId: string,
+  centerX: number,
+  centerY: number
+): FrameArtboard {
+  const idx = artboard.nodes.findIndex((n) => n.id === nodeId);
+  if (idx < 0 || artboard.nodes.length <= 1) return artboard;
+  const moving = artboard.nodes[idx];
+  const others = artboard.nodes.filter((n) => n.id !== nodeId);
+
+  let insertIdx = others.length;
+  if (artboard.layoutMode === 'auto-vertical') {
+    const found = others.findIndex((other) => centerY < other.y + other.height / 2);
+    insertIdx = found >= 0 ? found : others.length;
+  } else {
+    const found = others.findIndex((other) => {
+      const midY = other.y + other.height / 2;
+      const midX = other.x + other.width / 2;
+      if (centerY < other.y - 8) return true;
+      if (Math.abs(centerY - midY) <= Math.max(24, other.height / 2) && centerX < midX) {
+        return true;
+      }
+      return false;
+    });
+    insertIdx = found >= 0 ? found : others.length;
+  }
+
+  const nextNodes = [...others];
+  nextNodes.splice(insertIdx, 0, moving);
+  const updated: FrameArtboard = { ...artboard, nodes: nextNodes };
+  return updated.layoutMode !== 'free' ? applyLayoutToArtboard(updated) : updated;
+}
+
+export function moveNodeBetweenArtboards(
+  state: FrameState,
+  sourceArtboardId: string,
+  targetArtboardId: string,
+  nodeId: string,
+  dropX: number,
+  dropY: number
+): FrameState {
+  if (sourceArtboardId === targetArtboardId) return state;
+  const srcAb = state.artboards.find((a) => a.id === sourceArtboardId);
+  const dstAb = state.artboards.find((a) => a.id === targetArtboardId);
+  const moving = srcAb?.nodes.find((n) => n.id === nodeId);
+  if (!srcAb || !dstAb || !moving) return state;
+
+  const clampedW = Math.min(moving.width, Math.max(48, dstAb.width - dstAb.padding * 2));
+  const clampedNode: FrameNode = {
+    ...moving,
+    x: snapToGrid(
+      Math.max(0, Math.min(dstAb.width - clampedW, dropX)),
+      state.gridSize,
+      state.gridSnap
+    ),
+    y: snapToGrid(
+      Math.max(0, Math.min(dstAb.height - moving.height, dropY)),
+      state.gridSize,
+      state.gridSnap
+    ),
+    width: clampedW,
+  };
+
+  const nextArtboards = state.artboards.map((ab) => {
+    if (ab.id === sourceArtboardId) {
+      const trimmed = { ...ab, nodes: ab.nodes.filter((n) => n.id !== nodeId) };
+      return trimmed.layoutMode !== 'free' ? applyLayoutToArtboard(trimmed) : trimmed;
+    }
+    if (ab.id === targetArtboardId) {
+      const appended = { ...ab, nodes: [...ab.nodes, clampedNode] };
+      if (appended.layoutMode !== 'free') {
+        return reorderNodeByDropPosition(
+          appended,
+          clampedNode.id,
+          clampedNode.x + clampedNode.width / 2,
+          clampedNode.y + clampedNode.height / 2
+        );
+      }
+      return appended;
+    }
+    return ab;
+  });
+
+  const nextEdges = state.edges.map((e) =>
+    e.sourceArtboardId === sourceArtboardId && e.sourceNodeId === nodeId
+      ? { ...e, sourceArtboardId: targetArtboardId }
+      : e
+  );
+
+  return {
+    ...state,
+    artboards: nextArtboards,
+    edges: nextEdges,
+  };
+}
+
+export function rotateArtboardOrientation(artboard: FrameArtboard): FrameArtboard {
+  const nextWidth = artboard.height;
+  const nextHeight = artboard.width;
+  const innerWidth = Math.max(120, nextWidth - artboard.padding * 2);
+  const adjustedNodes = artboard.nodes.map((node) => {
+    const targetW =
+      node.type === 'icon'
+        ? Math.min(node.width, innerWidth)
+        : node.constraints?.horizontal === 'scale' || node.width >= artboard.width - artboard.padding * 2 - 4
+        ? innerWidth
+        : Math.min(node.width, innerWidth);
+    const targetX = Math.max(
+      artboard.padding,
+      Math.min(nextWidth - artboard.padding - targetW, node.x)
+    );
+    return {
+      ...node,
+      x: targetX,
+      width: targetW,
+    };
+  });
+  const rotated: FrameArtboard = {
+    ...artboard,
+    width: nextWidth,
+    height: nextHeight,
+    minHeight: nextHeight,
+    nodes: adjustedNodes,
+  };
+  return rotated.layoutMode !== 'free' ? applyLayoutToArtboard(rotated) : rotated;
+}
+
+export function resizeArtboardWidthWithReflow(
+  artboard: FrameArtboard,
+  rawWidth: number
+): FrameArtboard {
+  const nextWidth = Math.max(260, Math.min(1920, Math.round(rawWidth)));
+  const innerWidth = Math.max(120, nextWidth - artboard.padding * 2);
+  const prevInner = Math.max(120, artboard.width - artboard.padding * 2);
+
+  if (artboard.layoutMode !== 'free') {
+    const adaptiveCols: 1 | 2 | 3 | 4 =
+      nextWidth < 520
+        ? 1
+        : nextWidth < 820
+        ? (Math.min(2, artboard.gridColumns && artboard.gridColumns > 1 ? artboard.gridColumns : 2) as 1 | 2)
+        : artboard.gridColumns === 1
+        ? 2
+        : artboard.gridColumns || 2;
+    return applyLayoutToArtboard({
+      ...artboard,
+      width: nextWidth,
+      gridColumns: artboard.layoutMode === 'css-grid' ? adaptiveCols : artboard.gridColumns,
+    });
+  }
+
+  // Freeform constraint-aware responsive width reflow + multi-column stacking below 520px
+  const stackToSingleCol = nextWidth < 520 && artboard.width >= 600;
+  let cursorY = artboard.padding;
+  const sorted = [...artboard.nodes].sort((a, b) => a.y - b.y || a.x - b.x);
+  const nextNodes = sorted.map((node) => {
+    const hPin = node.constraints?.horizontal || 'scale';
+    let nextW =
+      node.type === 'icon'
+        ? Math.min(node.width, innerWidth)
+        : hPin === 'scale' || node.width >= prevInner - 8
+        ? innerWidth
+        : Math.min(node.width, innerWidth);
+    nextW = Math.max(40, Math.min(innerWidth, nextW));
+
+    let nextX = node.x;
+    if (stackToSingleCol) {
+      nextX = artboard.padding;
+      if (node.type !== 'icon') nextW = innerWidth;
+      const stacked: FrameNode = {
+        ...node,
+        x: nextX,
+        y: cursorY,
+        width: nextW,
+      };
+      cursorY += node.height + artboard.gap;
+      return stacked;
+    }
+
+    if (hPin === 'right') {
+      const rightOffset = Math.max(artboard.padding, artboard.width - (node.x + node.width));
+      nextX = Math.max(artboard.padding, nextWidth - rightOffset - nextW);
+    } else if (hPin === 'center') {
+      nextX = Math.max(artboard.padding, Math.round((nextWidth - nextW) / 2));
+    } else if (hPin === 'scale') {
+      nextX = artboard.padding;
+    } else {
+      nextX = Math.max(0, Math.min(nextWidth - nextW, node.x));
+    }
+
+    return {
+      ...node,
+      x: nextX,
+      width: nextW,
+    };
+  });
+
+  return {
+    ...artboard,
+    width: nextWidth,
+    height: stackToSingleCol ? Math.max(artboard.height, cursorY + artboard.padding) : artboard.height,
+    nodes: nextNodes,
+  };
 }
 
 export function createNodeFromKit(
@@ -586,7 +828,9 @@ export function createNodeFromKit(
   const def = UI_COMPONENT_KIT.find((k) => k.type === kitType) || UI_COMPONENT_KIT[0];
   const innerWidth = Math.max(160, artboard.width - artboard.padding * 2);
   const width =
-    def.type === 'metric'
+    def.type === 'icon'
+      ? Math.min(def.defaultWidth, innerWidth)
+      : def.type === 'metric'
       ? Math.min(def.defaultWidth, Math.floor((innerWidth - 12) / 2))
       : def.type === 'button'
       ? Math.min(def.defaultWidth, innerWidth)
@@ -596,7 +840,10 @@ export function createNodeFromKit(
     artboard.padding - artboard.gap
   );
   const nextY = snapToGrid(
-    Math.min(Math.max(artboard.padding, maxBottom + artboard.gap), Math.max(artboard.padding, artboard.height - def.defaultHeight - artboard.padding)),
+    Math.min(
+      Math.max(artboard.padding, maxBottom + artboard.gap),
+      Math.max(artboard.padding, artboard.height - def.defaultHeight - artboard.padding)
+    ),
     gridSize,
     true
   );
@@ -611,8 +858,8 @@ export function createNodeFromKit(
     width,
     height: def.defaultHeight,
     variant: def.defaultVariant,
-    radius: 10,
-    padding: 14,
+    radius: def.type === 'icon' ? 12 : 10,
+    padding: def.type === 'icon' ? 8 : 14,
     fontSize: def.type === 'hero' ? 20 : def.type === 'metric' ? 24 : 13,
     fontWeight: def.type === 'hero' || def.type === 'button' || def.type === 'metric' ? 'semibold' : 'medium',
     fill: def.defaultVariant === 'pastel' ? '#d8e6f8' : undefined,
@@ -644,7 +891,7 @@ export function createDefaultFrameState(templateId?: string): FrameState {
           sublabel: 'Overview · Revenue · Customers · Billing',
           x: 24,
           y: 24,
-          width: 1032,
+          width: 1392,
           height: 56,
           variant: 'surface',
           radius: 10,
@@ -659,7 +906,7 @@ export function createDefaultFrameState(templateId?: string): FrameState {
           sublabel: 'Monthly Recurring Revenue · +18%',
           x: 24,
           y: 104,
-          width: 328,
+          width: 448,
           height: 104,
           variant: 'pastel',
           fill: '#c8e6cd',
@@ -673,9 +920,9 @@ export function createDefaultFrameState(templateId?: string): FrameState {
           type: 'metric',
           label: '1,420',
           sublabel: 'Active Team Workspaces',
-          x: 376,
+          x: 496,
           y: 104,
-          width: 328,
+          width: 448,
           height: 104,
           variant: 'pastel',
           fill: '#d8e6f8',
@@ -689,9 +936,9 @@ export function createDefaultFrameState(templateId?: string): FrameState {
           type: 'metric',
           label: '99.97%',
           sublabel: 'Sync Engine SLA · 30d',
-          x: 728,
+          x: 968,
           y: 104,
-          width: 328,
+          width: 448,
           height: 104,
           variant: 'pastel',
           fill: '#f4ecd6',
@@ -706,7 +953,7 @@ export function createDefaultFrameState(templateId?: string): FrameState {
           label: 'Active Enterprise Deployments',
           x: 24,
           y: 232,
-          width: 680,
+          width: 920,
           height: 224,
           variant: 'surface',
           radius: 12,
@@ -723,9 +970,9 @@ export function createDefaultFrameState(templateId?: string): FrameState {
           id: 'fn_d_cta',
           type: 'button',
           label: 'Open Seat Upgrade Modal →',
-          x: 728,
+          x: 968,
           y: 232,
-          width: 328,
+          width: 448,
           height: 52,
           variant: 'primary',
           radius: 10,
@@ -740,7 +987,7 @@ export function createDefaultFrameState(templateId?: string): FrameState {
       id: 'ab_dash_modal',
       name: '02 · Seat Upgrade Sheet',
       preset: 'mobile',
-      x: 1180,
+      x: 1544,
       y: 40,
       width: DEVICE_PRESETS.mobile.width,
       height: DEVICE_PRESETS.mobile.height,
@@ -1407,6 +1654,8 @@ export interface ElementSpacingGuides {
   left: number;
   nearestAboveGap: number | null;
   nearestBelowGap: number | null;
+  nearestLeftGap: number | null;
+  nearestRightGap: number | null;
 }
 
 export function computeElementSpacingGuides(
@@ -1420,63 +1669,258 @@ export function computeElementSpacingGuides(
 
   let nearestAboveGap: number | null = null;
   let nearestBelowGap: number | null = null;
+  let nearestLeftGap: number | null = null;
+  let nearestRightGap: number | null = null;
 
   for (const other of artboard.nodes) {
-    if (other.id === node.id) continue;
+    if (other.id === node.id || other.hidden) continue;
     const horizOverlap = other.x < node.x + node.width && other.x + other.width > node.x;
-    if (!horizOverlap) continue;
-    const otherBottom = other.y + other.height;
-    if (otherBottom <= node.y) {
-      const gap = Math.round(node.y - otherBottom);
-      if (nearestAboveGap === null || gap < nearestAboveGap) nearestAboveGap = gap;
+    if (horizOverlap) {
+      const otherBottom = other.y + other.height;
+      if (otherBottom <= node.y) {
+        const gap = Math.round(node.y - otherBottom);
+        if (nearestAboveGap === null || gap < nearestAboveGap) nearestAboveGap = gap;
+      }
+      if (other.y >= node.y + node.height) {
+        const gap = Math.round(other.y - (node.y + node.height));
+        if (nearestBelowGap === null || gap < nearestBelowGap) nearestBelowGap = gap;
+      }
     }
-    if (other.y >= node.y + node.height) {
-      const gap = Math.round(other.y - (node.y + node.height));
-      if (nearestBelowGap === null || gap < nearestBelowGap) nearestBelowGap = gap;
+    const vertOverlap = other.y < node.y + node.height && other.y + other.height > node.y;
+    if (vertOverlap) {
+      const otherRight = other.x + other.width;
+      if (otherRight <= node.x) {
+        const gap = Math.round(node.x - otherRight);
+        if (nearestLeftGap === null || gap < nearestLeftGap) nearestLeftGap = gap;
+      }
+      if (other.x >= node.x + node.width) {
+        const gap = Math.round(other.x - (node.x + node.width));
+        if (nearestRightGap === null || gap < nearestRightGap) nearestRightGap = gap;
+      }
     }
   }
 
-  return { top, right, bottom, left, nearestAboveGap, nearestBelowGap };
+  return {
+    top,
+    right,
+    bottom,
+    left,
+    nearestAboveGap,
+    nearestBelowGap,
+    nearestLeftGap,
+    nearestRightGap,
+  };
+}
+
+export interface SiblingDistanceSegment {
+  axis: 'horizontal' | 'vertical';
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  distancePx: number;
+}
+
+export function computeSiblingDistanceGuides(
+  source: FrameNode,
+  target: FrameNode
+): SiblingDistanceSegment[] {
+  if (source.id === target.id) return [];
+  const segments: SiblingDistanceSegment[] = [];
+  const sRight = source.x + source.width;
+  const sBottom = source.y + source.height;
+  const tRight = target.x + target.width;
+  const tBottom = target.y + target.height;
+
+  // Vertical separation
+  if (sBottom <= target.y) {
+    const midX = Math.round(
+      Math.max(source.x, target.x) +
+        Math.min(sRight, tRight)
+    ) / 2;
+    const x =
+      Math.max(source.x, target.x) < Math.min(sRight, tRight)
+        ? Math.round(midX)
+        : Math.round(source.x + source.width / 2);
+    segments.push({
+      axis: 'vertical',
+      x1: x,
+      y1: sBottom,
+      x2: x,
+      y2: target.y,
+      distancePx: Math.round(target.y - sBottom),
+    });
+  } else if (tBottom <= source.y) {
+    const x =
+      Math.max(source.x, target.x) < Math.min(sRight, tRight)
+        ? Math.round((Math.max(source.x, target.x) + Math.min(sRight, tRight)) / 2)
+        : Math.round(source.x + source.width / 2);
+    segments.push({
+      axis: 'vertical',
+      x1: x,
+      y1: tBottom,
+      x2: x,
+      y2: source.y,
+      distancePx: Math.round(source.y - tBottom),
+    });
+  }
+
+  // Horizontal separation
+  if (sRight <= target.x) {
+    const y =
+      Math.max(source.y, target.y) < Math.min(sBottom, tBottom)
+        ? Math.round((Math.max(source.y, target.y) + Math.min(sBottom, tBottom)) / 2)
+        : Math.round(source.y + source.height / 2);
+    segments.push({
+      axis: 'horizontal',
+      x1: sRight,
+      y1: y,
+      x2: target.x,
+      y2: y,
+      distancePx: Math.round(target.x - sRight),
+    });
+  } else if (tRight <= source.x) {
+    const y =
+      Math.max(source.y, target.y) < Math.min(sBottom, tBottom)
+        ? Math.round((Math.max(source.y, target.y) + Math.min(sBottom, tBottom)) / 2)
+        : Math.round(source.y + source.height / 2);
+    segments.push({
+      axis: 'horizontal',
+      x1: tRight,
+      y1: y,
+      x2: source.x,
+      y2: y,
+      distancePx: Math.round(source.x - tRight),
+    });
+  }
+
+  return segments;
+}
+
+const TAILWIND_SPACING_MAP: Record<number, string> = {
+  0: '0',
+  2: '0.5',
+  4: '1',
+  6: '1.5',
+  8: '2',
+  10: '2.5',
+  12: '3',
+  14: '3.5',
+  16: '4',
+  20: '5',
+  24: '6',
+  28: '7',
+  32: '8',
+  40: '10',
+  48: '12',
+};
+
+function twSpacing(prefix: string, px: number): string {
+  const rounded = Math.max(0, Math.round(px));
+  const step = TAILWIND_SPACING_MAP[rounded];
+  return step ? `${prefix}-${step}` : `${prefix}-[${rounded}px]`;
+}
+
+function twRadius(r: number): string {
+  if (r <= 0) return 'rounded-none';
+  if (r === 4) return 'rounded';
+  if (r >= 9999) return 'rounded-full';
+  return `rounded-[${Math.round(r)}px]`;
+}
+
+function twShadow(shadow?: FrameNodeShadow): string {
+  if (!shadow || shadow === 'none') return '';
+  if (shadow === 'sm') return 'shadow-sm';
+  if (shadow === 'md') return 'shadow-md';
+  return 'shadow-lg';
+}
+
+function cssShadow(shadow?: FrameNodeShadow): string {
+  if (!shadow || shadow === 'none') return 'none';
+  if (shadow === 'sm') return '0 1px 3px rgba(0, 0, 0, 0.08)';
+  if (shadow === 'md') return '0 6px 18px rgba(0, 0, 0, 0.12)';
+  return '0 14px 32px rgba(0, 0, 0, 0.18)';
+}
+
+export function getNodeTailwindClasses(node: FrameNode, tokens: FrameDesignTokens): string {
+  const r = node.radius ?? tokens.radiusScale;
+  const pad = node.padding ?? (node.type === 'hero' ? 20 : 16);
+  const radiusClass = twRadius(r);
+  const padClass = twSpacing('p', pad);
+  const shadowClass = twShadow(node.shadow);
+  const dark = tokens.previewMode === 'dark';
+  const disabledClass = node.stateVariant === 'disabled' ? 'opacity-45 cursor-not-allowed' : '';
+
+  const base = (() => {
+    switch (node.type) {
+      case 'button':
+        return node.variant === 'primary'
+          ? `w-full h-[${node.height}px] ${radiusClass} ${padClass} ${
+              dark ? 'bg-white text-black' : 'bg-black text-white'
+            } text-[${node.fontSize || 14}px] font-semibold flex items-center justify-center hover:opacity-90 transition`
+          : `w-full h-[${node.height}px] ${radiusClass} ${padClass} border ${
+              dark ? 'border-[#2a2a2e] text-white' : 'border-[#e6e6e6] text-black'
+            } text-[${node.fontSize || 13}px] font-medium flex items-center justify-center`;
+      case 'input':
+        return `w-full h-[${node.height}px] ${radiusClass} ${padClass} border ${
+          dark ? 'border-[#2a2a2e] bg-[#1b1b1f] text-white' : 'border-[#e6e6e6] bg-[#f7f7f5] text-black'
+        } text-sm`;
+      case 'metric':
+        return `${radiusClass} ${padClass} border ${
+          dark ? 'border-[#2a2a2e] bg-[#1b1b1f]' : 'border-[#e6e6e6] bg-[#f7f7f5]'
+        }`;
+      case 'hero':
+        return `${radiusClass} ${padClass} border ${
+          dark ? 'border-[#2a2a2e] bg-[#1b1b1f]' : 'border-[#e6e6e6] bg-[#d8e6f8]'
+        }`;
+      case 'icon':
+        return `w-[${node.width}px] h-[${node.height}px] ${radiusClass} ${padClass} border ${
+          dark ? 'border-[#2a2a2e] bg-[#141416] text-white' : 'border-[#e6e6e6] bg-white text-black'
+        } inline-flex items-center justify-center`;
+      case 'list':
+        return `${radiusClass} ${padClass} border ${
+          dark ? 'border-[#2a2a2e] bg-[#141416]' : 'border-[#e6e6e6] bg-white'
+        } space-y-2`;
+      default:
+        return `${radiusClass} ${padClass} border ${
+          dark ? 'border-[#2a2a2e] bg-[#141416] text-white' : 'border-[#e6e6e6] bg-white text-black'
+        }`;
+    }
+  })();
+
+  return [base, shadowClass, disabledClass].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 }
 
 export function emitNodeReactTailwind(node: FrameNode, tokens: FrameDesignTokens): string {
   const r = node.radius ?? tokens.radiusScale;
-  const radiusClass = r <= 4 ? 'rounded' : r <= 12 ? 'rounded-[10px]' : 'rounded-2xl';
+  const pad = node.padding ?? (node.type === 'hero' ? 20 : 16);
+  const radiusClass = twRadius(r);
+  const padClass = twSpacing('p', pad);
+  const shadowClass = twShadow(node.shadow);
+  const classes = getNodeTailwindClasses(node, tokens);
   const dark = tokens.previewMode === 'dark';
 
   switch (node.type) {
     case 'button':
-      return node.variant === 'primary'
-        ? `<button type="button" className="w-full h-[${node.height}px] ${radiusClass} ${
-            dark ? 'bg-white text-black' : 'bg-black text-white'
-          } text-[${node.fontSize || 14}px] font-semibold px-4 flex items-center justify-center hover:opacity-90 transition">\n  ${node.label}\n</button>`
-        : `<button type="button" className="w-full h-[${node.height}px] ${radiusClass} border ${
-            dark ? 'border-[#2a2a2e] text-white' : 'border-[#e6e6e6] text-black'
-          } text-[${node.fontSize || 13}px] font-medium px-4 flex items-center justify-center">\n  ${node.label}\n</button>`;
+      return `<button type="button"${node.stateVariant === 'disabled' ? ' disabled' : ''} className="${classes}">\n  ${node.label}\n</button>`;
     case 'input':
-      return `<label className="block space-y-1.5">\n  <span className="text-xs font-medium opacity-70">${node.label}</span>\n  <input type="text" placeholder="${node.sublabel || ''}" className="w-full h-10 ${radiusClass} border ${
+      return `<label className="block space-y-1.5">\n  <span className="text-xs font-medium opacity-70">${node.label}</span>\n  <input type="text" placeholder="${node.sublabel || ''}" className="w-full h-[${node.height}px] ${radiusClass} ${padClass} border ${
         dark ? 'border-[#2a2a2e] bg-[#1b1b1f] text-white' : 'border-[#e6e6e6] bg-[#f7f7f5] text-black'
-      } px-3 text-sm" />\n</label>`;
+      }${shadowClass ? ` ${shadowClass}` : ''} text-sm" />\n</label>`;
     case 'metric':
-      return `<div className="${radiusClass} p-4 border ${
-        dark ? 'border-[#2a2a2e] bg-[#1b1b1f]' : 'border-[#e6e6e6] bg-[#f7f7f5]'
-      }">\n  <div className="text-2xl font-bold tabular-nums">${node.label}</div>\n  <div className="text-xs opacity-65 mt-1">${node.sublabel || ''}</div>\n</div>`;
+      return `<div className="${classes}">\n  <div className="text-2xl font-bold tabular-nums">${node.label}</div>\n  <div className="text-xs opacity-65 mt-1">${node.sublabel || ''}</div>\n</div>`;
     case 'hero':
-      return `<section className="${radiusClass} p-5 border ${
-        dark ? 'border-[#2a2a2e] bg-[#1b1b1f]' : 'border-[#e6e6e6] bg-[#d8e6f8]'
-      }">\n  <h2 className="text-lg font-bold tracking-tight">${node.label}</h2>\n  <p className="text-xs opacity-75 mt-1.5">${node.sublabel || ''}</p>\n</section>`;
+      return `<section className="${classes}">\n  <h2 className="text-lg font-bold tracking-tight">${node.label}</h2>\n  <p className="text-xs opacity-75 mt-1.5">${node.sublabel || ''}</p>\n</section>`;
+    case 'icon':
+      return `<span className="${classes}" aria-label="${node.label}">\n  {/* Vector Icon: ${node.sublabel || 'star'} */}\n  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>\n</span>`;
     case 'list':
-      return `<div className="${radiusClass} border ${
-        dark ? 'border-[#2a2a2e] bg-[#141416]' : 'border-[#e6e6e6] bg-white'
-      } p-4 space-y-2">\n  <div className="text-xs font-mono uppercase opacity-60">${node.label}</div>\n  <ul className="space-y-1.5 text-sm">\n${(
+      return `<div className="${classes}">\n  <div className="text-xs font-mono uppercase opacity-60">${node.label}</div>\n  <ul className="space-y-1.5 text-sm">\n${(
         node.items || []
       )
         .map((it) => `    <li>• ${it}</li>`)
         .join('\n')}\n  </ul>\n</div>`;
     default:
-      return `<div className="${radiusClass} border ${
-        dark ? 'border-[#2a2a2e] bg-[#141416] text-white' : 'border-[#e6e6e6] bg-white text-black'
-      } p-4">\n  <div className="font-semibold text-sm">${node.label}</div>\n  ${
+      return `<div className="${classes}">\n  <div className="font-semibold text-sm">${node.label}</div>\n  ${
         node.sublabel ? `<p className="text-xs opacity-70 mt-1">${node.sublabel}</p>` : ''
       }\n</div>`;
   }
@@ -1499,6 +1943,13 @@ export function emitNodeHtmlCss(node: FrameNode, tokens: FrameDesignTokens): str
       : dark && !node.fill
       ? '#ffffff'
       : '#000000';
+  const boxShadowLine = node.shadow && node.shadow !== 'none' ? `\n  box-shadow: ${cssShadow(node.shadow)};` : '';
+  const opacityLine =
+    node.stateVariant === 'disabled'
+      ? `\n  opacity: ${Math.min(0.45, node.opacity ?? 1)};`
+      : node.opacity !== undefined && node.opacity !== 1
+      ? `\n  opacity: ${node.opacity};`
+      : '';
 
   return `/* ${node.label} (${node.type}) */
 .frame-node-${node.id.replace(/[^a-z0-9_-]/gi, '')} {
@@ -1510,7 +1961,7 @@ export function emitNodeHtmlCss(node: FrameNode, tokens: FrameDesignTokens): str
   color: ${fg};
   font-size: ${node.fontSize ?? 13}px;
   font-weight: ${node.fontWeight === 'bold' ? 700 : node.fontWeight === 'semibold' ? 600 : 500};
-  border: 1px solid ${dark ? '#2a2a2e' : '#e6e6e6'};
+  border: 1px solid ${dark ? '#2a2a2e' : '#e6e6e6'};${boxShadowLine}${opacityLine}
 }`;
 }
 
@@ -1538,11 +1989,20 @@ export function emitArtboardReactTailwind(
     .join('\n\n');
 
   const dark = tokens.previewMode === 'dark';
+  const padClass = twSpacing('p', artboard.padding);
+  const gapClass = twSpacing('gap', artboard.gap);
+  const layoutClass =
+    artboard.layoutMode === 'auto-horizontal'
+      ? `flex flex-wrap ${gapClass}`
+      : artboard.layoutMode === 'css-grid'
+      ? `grid grid-cols-${artboard.gridColumns || 2} ${gapClass}`
+      : `flex flex-col ${gapClass}`;
+
   return `import React from 'react';
 
 export function ${componentName}() {
   return (
-    <div className="mx-auto w-full max-w-[${artboard.width}px] min-h-[${artboard.height}px] p-6 space-y-4 ${
+    <div className="mx-auto w-full max-w-[${artboard.width}px] min-h-[${artboard.height}px] ${padClass} ${layoutClass} ${
       dark ? 'bg-[#0a0a0b] text-white' : 'bg-white text-black'
     }">
 ${body}
@@ -1550,6 +2010,48 @@ ${body}
   );
 }
 `;
+}
+
+export function emitArtboardHtmlCss(
+  artboard: FrameArtboard,
+  tokens: FrameDesignTokens
+): string {
+  const palette = resolveActiveTokenPalette(tokens);
+  const layoutRules =
+    artboard.layoutMode === 'auto-horizontal'
+      ? `display: flex;\n  flex-wrap: wrap;\n  gap: ${artboard.gap}px;`
+      : artboard.layoutMode === 'css-grid'
+      ? `display: grid;\n  grid-template-columns: repeat(${artboard.gridColumns || 2}, minmax(0, 1fr));\n  gap: ${artboard.gap}px;`
+      : `display: flex;\n  flex-direction: column;\n  gap: ${artboard.gap}px;`;
+
+  const containerCss = `/* Screen: ${artboard.name} (${artboard.width}×${artboard.height}px) */
+.screen-${artboard.id.replace(/[^a-z0-9_-]/gi, '')} {
+  max-width: ${artboard.width}px;
+  min-height: ${artboard.height}px;
+  padding: ${artboard.padding}px;
+  ${layoutRules}
+  background: ${palette.surface};
+  color: ${palette.textPrimary};
+}`;
+
+  const childRules = artboard.nodes
+    .filter((n) => !n.hidden)
+    .map((n) => emitNodeHtmlCss(n, tokens))
+    .join('\n\n');
+
+  return `${containerCss}\n\n${childRules}`;
+}
+
+export function emitArtboardCssTokens(
+  artboard: FrameArtboard,
+  tokens: FrameDesignTokens
+): string {
+  const header = `${exportTokensToCssVariables(tokens)}\n\n/* Artboard Layout Tokens · ${artboard.name} */\n.screen-${artboard.id.replace(/[^a-z0-9_-]/gi, '')} {\n  padding: ${artboard.padding}px;\n  gap: ${artboard.gap}px;\n  background: var(--calque-color-surface);\n  color: var(--calque-color-text-primary);\n}`;
+  const nodes = artboard.nodes
+    .filter((n) => !n.hidden)
+    .map((n) => emitNodeCssTokens(n, tokens))
+    .join('\n\n');
+  return `${header}\n\n${nodes}`;
 }
 
 export function generateAiUiFlow(
@@ -2244,6 +2746,39 @@ export function resolveNodeEffectiveColors(
   return { fgHex, bgHex };
 }
 
+export function blendHexOverBackground(
+  fgHex: string,
+  bgHex: string,
+  alpha: number
+): string {
+  const fg = hexToRgb(fgHex);
+  const bg = hexToRgb(bgHex);
+  if (!fg || !bg) return fgHex;
+  const a = Math.max(0, Math.min(1, alpha));
+  const r = Math.round(fg.r * a + bg.r * (1 - a));
+  const g = Math.round(fg.g * a + bg.g * (1 - a));
+  const b = Math.round(fg.b * a + bg.b * (1 - a));
+  const toHex = (n: number) => n.toString(16).padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+export function resolveNodeEffectiveContrast(
+  node: FrameNode,
+  tokens: FrameDesignTokens
+): WcagContrastResult & { isDisabled: boolean; effectiveFgHex: string; bgHex: string } {
+  const { fgHex, bgHex } = resolveNodeEffectiveColors(node, tokens);
+  const isDisabled = node.stateVariant === 'disabled';
+  const alpha = isDisabled ? Math.min(0.45, node.opacity ?? 1) : node.opacity ?? 1;
+  const effectiveFgHex = alpha < 0.99 ? blendHexOverBackground(fgHex, bgHex, alpha) : fgHex;
+  const contrast = computeContrastRatio(effectiveFgHex, bgHex);
+  return {
+    ...contrast,
+    isDisabled,
+    effectiveFgHex,
+    bgHex,
+  };
+}
+
 export interface A11yAuditIssue {
   nodeId: string;
   label: string;
@@ -2276,14 +2811,23 @@ export function auditArtboardAccessibility(
   let failCount = 0;
 
   const issues: A11yAuditIssue[] = visibleNodes.map((node) => {
-    const { fgHex, bgHex } = resolveNodeEffectiveColors(node, tokens);
-    const contrast = computeContrastRatio(fgHex, bgHex);
+    const evaluated = resolveNodeEffectiveContrast(node, tokens);
+    const contrast: WcagContrastResult = {
+      ratio: evaluated.ratio,
+      aaNormal: evaluated.aaNormal,
+      aaLarge: evaluated.aaLarge,
+      aaaNormal: evaluated.aaaNormal,
+      aaaLarge: evaluated.aaaLarge,
+      grade: evaluated.grade,
+    };
     const isLargeText = (node.fontSize ?? 13) >= 18;
-    const contrastPasses = isLargeText ? contrast.aaLarge : contrast.aaNormal;
+    const contrastPasses = evaluated.isDisabled || (isLargeText ? contrast.aaLarge : contrast.aaNormal);
     const touchTargetOk = !interactiveTypes.has(node.type) || node.height >= 44;
 
     let status: 'pass' | 'warn' | 'fail' = 'pass';
-    let recommendation = `Contrast ${contrast.ratio}:1 (${contrast.grade}) meets WCAG 2.2 AA.`;
+    let recommendation = evaluated.isDisabled
+      ? `Disabled state (${contrast.ratio}:1 blended) — WCAG 1.4.3 exempt.`
+      : `Contrast ${contrast.ratio}:1 (${contrast.grade}) meets WCAG 2.2 AA.`;
 
     if (!contrastPasses) {
       status = 'fail';
@@ -2301,8 +2845,8 @@ export function auditArtboardAccessibility(
       nodeId: node.id,
       label: node.label,
       type: node.type,
-      fgHex,
-      bgHex,
+      fgHex: evaluated.effectiveFgHex,
+      bgHex: evaluated.bgHex,
       contrast,
       touchTargetOk,
       status,
@@ -2490,10 +3034,10 @@ export function computeArtboardBaselineDiff(artboard: FrameArtboard): ArtboardBa
 // --- Multi-Target Dev Handoff Code Emitters ---
 
 export function emitNodeCssTokens(node: FrameNode, tokens: FrameDesignTokens): string {
-  const { fgHex, bgHex } = resolveNodeEffectiveColors(node, tokens);
-  const contrast = computeContrastRatio(fgHex, bgHex);
+  const contrast = resolveNodeEffectiveContrast(node, tokens);
   const r = node.radius ?? tokens.radiusScale;
-  return `/* Tokenized CSS · WCAG ${contrast.ratio}:1 (${contrast.grade}) */
+  const shadowLine = node.shadow && node.shadow !== 'none' ? `\n  box-shadow: var(--calque-shadow-${node.shadow}, ${cssShadow(node.shadow)});` : '';
+  return `/* Tokenized CSS · WCAG ${contrast.ratio}:1 (${contrast.isDisabled ? 'Disabled Exempt' : contrast.grade}) */
 .calque-${node.type}-${node.id.slice(-4)} {
   width: ${node.width}px;
   min-height: ${node.height}px;
@@ -2501,21 +3045,30 @@ export function emitNodeCssTokens(node: FrameNode, tokens: FrameDesignTokens): s
   border-radius: var(--calque-radius-md, ${r}px);
   background: ${node.variant === 'primary' ? 'var(--calque-color-accent)' : 'var(--calque-color-surface)'};
   color: ${node.variant === 'primary' ? 'var(--calque-color-accent-text)' : 'var(--calque-color-text-primary)'};
-  border: 1px solid var(--calque-color-border);
-  opacity: ${node.opacity ?? 1};
+  border: 1px solid var(--calque-color-border);${shadowLine}
+  opacity: ${node.stateVariant === 'disabled' ? Math.min(0.45, node.opacity ?? 1) : node.opacity ?? 1};
 }`;
 }
 
 export function emitNodeSwiftUi(node: FrameNode, tokens: FrameDesignTokens): string {
   const r = node.radius ?? tokens.radiusScale;
+  const swiftShadow =
+    node.shadow === 'sm'
+      ? `\n.shadow(color: .black.opacity(0.08), radius: 3, x: 0, y: 1)`
+      : node.shadow === 'md'
+      ? `\n.shadow(color: .black.opacity(0.12), radius: 9, x: 0, y: 4)`
+      : node.shadow === 'lg'
+      ? `\n.shadow(color: .black.opacity(0.18), radius: 16, x: 0, y: 8)`
+      : '';
   if (node.type === 'button') {
     return `Button(action: { /* wired action */ }) {
     Text("${node.label.replace(/"/g, '\\"')}")
         .font(.system(size: ${node.fontSize ?? 14}, weight: .semibold))
+        .padding(${node.padding ?? 14})
         .frame(maxWidth: .infinity, minHeight: ${node.height})
 }
 .buttonStyle(.borderedProminent)
-.cornerRadius(${r})`;
+.cornerRadius(${r})${swiftShadow}`;
   }
   return `VStack(alignment: .leading, spacing: 6) {
     Text("${node.label.replace(/"/g, '\\"')}")
@@ -2524,20 +3077,24 @@ ${node.sublabel ? `    Text("${node.sublabel.replace(/"/g, '\\"')}")\n        .f
 }
 .padding(${node.padding ?? 14})
 .frame(width: ${node.width}, minHeight: ${node.height}, alignment: .leading)
-.cornerRadius(${r})`;
+.cornerRadius(${r})${swiftShadow}`;
 }
 
 export function emitNodeFlutter(node: FrameNode, tokens: FrameDesignTokens): string {
   const r = node.radius ?? tokens.radiusScale;
   const { fgHex, bgHex } = resolveNodeEffectiveColors(node, tokens);
   const toDartColor = (hex: string) => `Color(0xFF${hex.replace('#', '').slice(0, 6).toUpperCase()})`;
+  const flutterShadow =
+    node.shadow && node.shadow !== 'none'
+      ? `\n    boxShadow: const [\n      BoxShadow(\n        color: Color(${node.shadow === 'sm' ? '0x14000000' : node.shadow === 'md' ? '0x1F000000' : '0x2E000000'}),\n        blurRadius: ${node.shadow === 'sm' ? '3.0' : node.shadow === 'md' ? '18.0' : '32.0'},\n        offset: Offset(0, ${node.shadow === 'sm' ? '1' : node.shadow === 'md' ? '6' : '14'}),\n      ),\n    ],`
+      : '';
   return `Container(
   width: ${node.width}.0,
   constraints: const BoxConstraints(minHeight: ${node.height}.0),
   padding: const EdgeInsets.all(${node.padding ?? 14}.0),
   decoration: BoxDecoration(
     color: ${toDartColor(bgHex)},
-    borderRadius: BorderRadius.circular(${r}.0),
+    borderRadius: BorderRadius.circular(${r}.0),${flutterShadow}
   ),
   child: Text(
     '${node.label.replace(/'/g, "\\'")}',
@@ -2548,6 +3105,38 @@ export function emitNodeFlutter(node: FrameNode, tokens: FrameDesignTokens): str
     ),
   ),
 )`;
+}
+
+export function emitNodeSvg(node: FrameNode, tokens: FrameDesignTokens): string {
+  const palette = resolveActiveTokenPalette(tokens);
+  const { fgHex, bgHex } = resolveNodeEffectiveColors(node, tokens);
+  const r = node.radius ?? tokens.radiusScale;
+  const esc = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  if (node.type === 'icon') {
+    const iconName = (node.sublabel || 'star').toLowerCase();
+    const iconGlyph =
+      iconName === 'check'
+        ? `<polyline points="20 6 9 17 4 12" fill="none" stroke="${fgHex}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />`
+        : iconName === 'bolt'
+        ? `<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="none" stroke="${fgHex}" stroke-width="2" stroke-linejoin="round" />`
+        : iconName === 'heart'
+        ? `<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" fill="none" stroke="${fgHex}" stroke-width="2" />`
+        : `<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="none" stroke="${fgHex}" stroke-width="2" stroke-linejoin="round" />`;
+    const cx = Math.max(8, (node.width - 24) / 2);
+    const cy = Math.max(8, (node.height - 24) / 2);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${node.width}" height="${node.height}" viewBox="0 0 ${node.width} ${node.height}">
+  <rect x="0.5" y="0.5" width="${Math.max(1, node.width - 1)}" height="${Math.max(1, node.height - 1)}" rx="${r}" fill="${bgHex}" stroke="${palette.border}" />
+  <g transform="translate(${cx}, ${cy})">${iconGlyph}</g>
+</svg>`;
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${node.width}" height="${node.height}" viewBox="0 0 ${node.width} ${node.height}">
+  <rect x="0.5" y="0.5" width="${Math.max(1, node.width - 1)}" height="${Math.max(1, node.height - 1)}" rx="${r}" fill="${bgHex}" stroke="${node.variant === 'primary' ? bgHex : palette.border}" />
+  <text x="${node.padding ?? 14}" y="${Math.min(node.height - 10, 26)}" fill="${fgHex}" font-family="Inter, system-ui, sans-serif" font-size="${node.fontSize ?? 13}" font-weight="600">${esc(node.label)}</text>
+  ${node.sublabel ? `<text x="${node.padding ?? 14}" y="${Math.min(node.height - 8, 44)}" fill="${fgHex}" opacity="0.72" font-family="Inter, system-ui, sans-serif" font-size="11">${esc(node.sublabel.slice(0, 60))}</text>` : ''}
+</svg>`;
 }
 
 export function emitArtboardSpecMarkdown(artboard: FrameArtboard, tokens: FrameDesignTokens): string {

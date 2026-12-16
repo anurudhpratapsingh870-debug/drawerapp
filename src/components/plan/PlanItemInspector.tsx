@@ -18,8 +18,10 @@ import {
   computeSubtaskProgress,
   computeTotalCustomerArr,
   evaluateItemSla,
+  evaluateMilestoneCountdown,
   formatUsdCompact,
   formatWeekLabel,
+  getItemTargetDateIso,
   wouldCreateDependencyCycle,
 } from '../../utils/planEngine';
 import { SUB_APP_DEFINITIONS, resolveSceneSubApp } from '../../utils/subAppEngine';
@@ -32,9 +34,12 @@ interface PlanItemInspectorProps {
   allScenes: SceneDocument[];
   onClose: () => void;
   onUpdate: (patch: Partial<PlanItem>) => void;
+  onUpdateAnyItem?: (targetId: string, patch: Partial<PlanItem>) => void;
   onDelete: () => void;
   onOpenLinkedScene: (sceneId: string) => void;
 }
+
+const DEFAULT_TEAM_OWNERS = ['Maya R.', 'Leo K.', 'Priya N.', 'Sam T.', 'Jordan L.'];
 
 export function PlanItemInspector({
   item,
@@ -43,15 +48,30 @@ export function PlanItemInspector({
   allScenes,
   onClose,
   onUpdate,
+  onUpdateAnyItem,
   onDelete,
   onOpenLinkedScene,
 }: PlanItemInspectorProps) {
   const [blockerToAdd, setBlockerToAdd] = useState('');
+  const [downstreamToAdd, setDownstreamToAdd] = useState('');
+  const [customOwnerMode, setCustomOwnerMode] = useState(false);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
   const [newAccountName, setNewAccountName] = useState('');
   const [newAccountArr, setNewAccountArr] = useState('50000');
   const [newAccountQuote, setNewAccountQuote] = useState('');
   const [branchCopied, setBranchCopied] = useState(false);
+
+  const ownerOptions = Array.from(
+    new Set([
+      ...DEFAULT_TEAM_OWNERS,
+      ...state.items.map((i) => i.owner).filter((o) => Boolean(o && o !== 'Unassigned')),
+      ...(item.owner && item.owner !== 'Unassigned' ? [item.owner] : []),
+    ])
+  ).sort((a, b) => a.localeCompare(b));
+
+  const epicOptions = state.items.filter(
+    (other) => other.kind === 'epic' && other.id !== item.id
+  );
 
   const eligibleBlockers = state.items.filter(
     (other) =>
@@ -59,6 +79,18 @@ export function PlanItemInspector({
       other.status !== 'triage' &&
       !item.dependencies.includes(other.id) &&
       !wouldCreateDependencyCycle(state.items, item.id, other.id)
+  );
+
+  const downstreamBlockedItems = state.items.filter(
+    (other) => other.id !== item.id && (other.dependencies || []).includes(item.id)
+  );
+
+  const eligibleDownstreamTargets = state.items.filter(
+    (other) =>
+      other.id !== item.id &&
+      other.status !== 'triage' &&
+      !(other.dependencies || []).includes(item.id) &&
+      !wouldCreateDependencyCycle(state.items, other.id, item.id)
   );
 
   const itemConflicts = analysis.conflictEdges.filter((e) => e.toId === item.id);
@@ -250,15 +282,54 @@ export function PlanItemInspector({
             </select>
           </label>
 
-          <label className="space-y-1">
-            <span className="font-mono text-[10.5px] uppercase opacity-65">Owner</span>
-            <input
-              type="text"
-              value={item.owner}
-              onChange={(e) => onUpdate({ owner: e.target.value })}
-              className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-2 text-[12.5px]"
-            />
-          </label>
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10.5px] uppercase opacity-65">Owner</span>
+              <button
+                type="button"
+                onClick={() => setCustomOwnerMode((v) => !v)}
+                className="font-mono text-[10px] underline opacity-65 hover:opacity-100 cursor-pointer"
+              >
+                {customOwnerMode ? 'Pick list' : 'Custom'}
+              </button>
+            </div>
+            {customOwnerMode ? (
+              <input
+                type="text"
+                data-testid="inspector-owner-input"
+                value={item.owner}
+                onChange={(e) => onUpdate({ owner: e.target.value })}
+                placeholder="Assignee name…"
+                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-2 text-[12.5px]"
+              />
+            ) : (
+              <select
+                aria-label="Owner"
+                data-testid="inspector-owner-select"
+                value={ownerOptions.includes(item.owner) ? item.owner : 'Unassigned'}
+                onChange={(e) => {
+                  if (e.target.value === '__custom__') {
+                    setCustomOwnerMode(true);
+                  } else {
+                    onUpdate({ owner: e.target.value });
+                  }
+                }}
+                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-2 text-[12.5px]"
+              >
+                {ownerOptions.map((owner) => (
+                  <option key={owner} value={owner} className="text-[#000000]">
+                    {owner}
+                  </option>
+                ))}
+                <option value="Unassigned" className="text-[#000000]">
+                  Unassigned
+                </option>
+                <option value="__custom__" className="text-[#000000]">
+                  + Custom assignee…
+                </option>
+              </select>
+            )}
+          </div>
 
           <div className="grid grid-cols-2 gap-1.5">
             <label className="space-y-1">
@@ -294,6 +365,28 @@ export function PlanItemInspector({
               />
             </label>
           </div>
+
+          {item.kind !== 'epic' && (
+            <label className="col-span-2 space-y-1">
+              <span className="font-mono text-[10.5px] uppercase opacity-65">Parent Epic</span>
+              <select
+                aria-label="Parent Epic"
+                data-testid="inspector-parent-epic"
+                value={item.parentEpicId || ''}
+                onChange={(e) => onUpdate({ parentEpicId: e.target.value || undefined })}
+                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-2 text-[12.5px]"
+              >
+                <option value="" className="text-[#000000]">
+                  Standalone / No Parent Epic
+                </option>
+                {epicOptions.map((ep) => (
+                  <option key={ep.id} value={ep.id} className="text-[#000000]">
+                    {ep.key} · {ep.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
 
         {/* Sub-Tasks Checklist */}
@@ -475,6 +568,52 @@ export function PlanItemInspector({
               />
             </label>
           </div>
+          <label className="block space-y-1">
+            <span className="text-[11px] opacity-70">Target Date</span>
+            <input
+              type="date"
+              data-testid="inspector-target-date"
+              value={getItemTargetDateIso(item, state.quarterStartIso)}
+              onChange={(e) => onUpdate({ targetDateIso: e.target.value || undefined })}
+              className="w-full rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2.5 py-1.5 font-mono text-[12px]"
+            />
+          </label>
+          {item.kind === 'milestone' && (() => {
+            const cd = evaluateMilestoneCountdown(item, state.items, state.quarterStartIso);
+            return (
+              <div
+                data-testid="inspector-milestone-readiness"
+                className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-2.5 space-y-1.5"
+              >
+                <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                  <span
+                    className={`font-semibold ${
+                      cd.status === 'overdue'
+                        ? 'text-[#dc2626]'
+                        : cd.status === 'soon'
+                        ? 'text-[#d97706]'
+                        : 'text-[#16a34a]'
+                    }`}
+                  >
+                    ◆ {cd.countdownLabel}
+                  </span>
+                  <span>{cd.readinessPct}% ready</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-[#ecece8] dark:bg-[#2a2a2e] overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${
+                      cd.readinessPct >= 80
+                        ? 'bg-[#16a34a]'
+                        : cd.status === 'overdue'
+                        ? 'bg-[#dc2626]'
+                        : 'bg-[#000000] dark:bg-[#ffffff]'
+                    }`}
+                    style={{ width: `${cd.readinessPct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Developer Links, Git Branch & Recurrence */}
@@ -666,6 +805,78 @@ export function PlanItemInspector({
               </button>
             </div>
           )}
+
+          {/* Downstream "Blocks" Management */}
+          <div className="pt-2.5 mt-2.5 border-t border-[#e6e6e6]/70 dark:border-[#2a2a2e] space-y-2">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-70 block">
+              Blocks (Downstream · {downstreamBlockedItems.length})
+            </span>
+            {downstreamBlockedItems.length > 0 ? (
+              <div className="space-y-1.5">
+                {downstreamBlockedItems.map((down) => (
+                  <div
+                    key={down.id}
+                    className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-2 flex items-center justify-between gap-2 text-[12px]"
+                  >
+                    <span className="font-medium truncate">
+                      {down.key} · {down.title}
+                    </span>
+                    {onUpdateAnyItem && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateAnyItem(down.id, {
+                            dependencies: (down.dependencies || []).filter((id) => id !== item.id),
+                          })
+                        }
+                        className="text-[11px] opacity-65 hover:opacity-100 cursor-pointer shrink-0"
+                      >
+                        Unlink
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[12px] font-light opacity-65">No downstream items blocked by this work item.</p>
+            )}
+            {onUpdateAnyItem && eligibleDownstreamTargets.length > 0 && (
+              <div className="flex items-center gap-2">
+                <select
+                  aria-label="Add downstream item blocked by this item"
+                  data-testid="inspector-blocks-select"
+                  value={downstreamToAdd}
+                  onChange={(e) => setDownstreamToAdd(e.target.value)}
+                  className="flex-1 min-w-0 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
+                >
+                  <option value="" className="text-[#000000]">
+                    Blocks item (cycle-safe)...
+                  </option>
+                  {eligibleDownstreamTargets.map((cand) => (
+                    <option key={cand.id} value={cand.id} className="text-[#000000]">
+                      {cand.key} · {cand.title}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  data-testid="inspector-blocks-link-btn"
+                  disabled={!downstreamToAdd}
+                  onClick={() => {
+                    const target = state.items.find((i) => i.id === downstreamToAdd);
+                    if (!target) return;
+                    onUpdateAnyItem(target.id, {
+                      dependencies: Array.from(new Set([...(target.dependencies || []), item.id])),
+                    });
+                    setDownstreamToAdd('');
+                  }}
+                  className="h-8 px-3 rounded-[8px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] text-[12px] font-medium disabled:opacity-40 cursor-pointer"
+                >
+                  Link
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Cross-App Linked Calque Board */}

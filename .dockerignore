@@ -1,0 +1,45 @@
+# Docker Build Context Ignore Rules
+# Excludes heavy dependencies, local caches, and previous session artifacts
+# Keeping the container build context at ~30 MB (well under the 250 MB Cloud Run publishing limit).
+
+node_modules
+node_modules/
+node_modules/**
+**/node_modules/**
+
+.aistudio
+.aistudio/
+.aistudio/**
+**/artifacts/**
+artifacts
+artifacts/
+artifacts/**
+
+dist
+dist/
+dist/**
+build
+build/
+build/**
+dev-dist
+dev-dist/
+dev-dist/**
+
+.playwright-cli
+.playwright-cli/
+.playwright-cli/**
+
+.velum-data
+.velum-data/
+.velum-data/**
+
+.git
+.git/
+.git/**
+.gitignore
+
+*.log
+.DS_Store
+.env
+.env.local
+.env.*.local

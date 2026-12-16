@@ -276,7 +276,7 @@ const ICON_ALIAS_MAP: Record<string, ArchitectureIconKey> = {
   external: 'external',
 };
 
-export const DEFAULT_ARCHITECT_DSL = `// Velum Architect — Diagram-as-Code
+export const DEFAULT_ARCHITECT_DSL = `// Calque Architect — Diagram-as-Code
 title Payments & Edge Architecture
 direction right
 colorMode pastel
@@ -2607,7 +2607,7 @@ export function extractManualOverridesFromElements(
 }
 
 /**
- * Reverse-serializes native canvas elements into clean Velum Architecture DSL
+ * Reverse-serializes native canvas elements into clean Calque Architecture DSL
  * (auto-detecting ERD tables vs Cloud Architecture topology).
  */
 export function serializeElementsToArchitectDsl(
@@ -2620,7 +2620,7 @@ export function serializeElementsToArchitectDsl(
   // If canvas is primarily an ERD diagram, serialize into Eraser ERD syntax
   if (erdTables.length >= 2) {
     const lines: string[] = [
-      '// Synced from Velum Architect ERD Canvas',
+      '// Synced from Calque Architect ERD Canvas',
       'type erd',
       `title ${boardTitle || 'Database Schema'}`,
       'colorMode pastel',
@@ -2640,17 +2640,21 @@ export function serializeElementsToArchitectDsl(
       }
       lines.push('}', '');
     }
+    const isManyHead = (h?: string | null) =>
+      h === 'crowsfoot' || h === 'many-mandatory' || h === 'many-optional';
     const connectors = active.filter((e) => e.type === 'arrow');
     for (const c of connectors) {
       const from = c.startBinding?.elementId ? idToTable.get(c.startBinding.elementId) : null;
       const to = c.endBinding?.elementId ? idToTable.get(c.endBinding.elementId) : null;
       if (!from || !to) continue;
+      const startMany = isManyHead(c.startArrowhead);
+      const endMany = isManyHead(c.endArrowhead);
       const op =
-        c.startArrowhead === 'crowsfoot' && c.endArrowhead === 'crowsfoot'
+        startMany && endMany
           ? '<>'
-          : c.startArrowhead === 'crowsfoot'
+          : startMany
           ? '>'
-          : c.endArrowhead === 'crowsfoot'
+          : endMany
           ? '<'
           : '-';
       lines.push(`${from}.id ${op} ${to}.id`);
@@ -2711,7 +2715,7 @@ export function serializeElementsToArchitectDsl(
   };
 
   const lines: string[] = [
-    '// Synced from Velum Architect Canvas',
+    '// Synced from Calque Architect Canvas',
     `title ${boardTitle || 'System Architecture'}`,
     'direction right',
     'colorMode pastel',

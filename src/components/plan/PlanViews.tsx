@@ -11,22 +11,28 @@ import {
   PlanStatus,
   PlanSwimlaneGroup,
   computeRiceScore,
+  computeSprintInsights,
   computeSquadSprintLoad,
   computeSubtaskProgress,
   computeTotalCustomerArr,
+  evaluateMilestoneCountdown,
   formatUsdCompact,
+  formatWeekCalendarDate,
   formatWeekLabel,
+  wouldCreateDependencyCycle,
 } from '../../utils/planEngine';
-import { IconArrowRight, IconCheck, IconPlus } from '../icons/VelumIcons';
+import { IconArrowRight, IconCheck, IconPlus, IconSpark } from '../icons/VelumIcons';
 
 // =============================================================================
-// 1. ROADMAP (INTERACTIVE GANTT TIMELINE + LIVE DEPENDENCY ARROWS)
+// 1. ROADMAP (INTERACTIVE GANTT TIMELINE + LIVE DEPENDENCY ARROWS & WIRE PORT)
 // =============================================================================
 interface PlanRoadmapViewProps {
   state: PlanState;
   items: PlanItem[];
   analysis: PlanDependencyAnalysis;
   selectedItemId: string | null;
+  matchedItemIds?: Set<string> | null;
+  dimNonMatching?: boolean;
   onSelectItem: (id: string) => void;
   onUpdateItem: (id: string, patch: Partial<PlanItem>) => void;
   onQuickAdd: (squadId: string, startWeek: number) => void;
@@ -34,7 +40,7 @@ interface PlanRoadmapViewProps {
 
 const WEEK_COL_PX = 88;
 const SQUAD_RAIL_PX = 200;
-const ROW_H_PX = 44;
+const ROW_H_PX = 48;
 const LANE_HEADER_PX = 34;
 
 export function PlanRoadmapView({
@@ -42,6 +48,8 @@ export function PlanRoadmapView({
   items,
   analysis,
   selectedItemId,
+  matchedItemIds,
+  dimNonMatching = false,
   onSelectItem,
   onUpdateItem,
   onQuickAdd,
@@ -51,6 +59,7 @@ export function PlanRoadmapView({
     items.reduce((m, i) => Math.max(m, i.startWeek + i.durationWeeks + 1), 12)
   );
   const timelineWidth = totalWeeks * WEEK_COL_PX;
+  const canvasRef = useRef<HTMLDivElement | null>(null);
 
   const dragStateRef = useRef<{
     itemId: string;
@@ -58,14 +67,45 @@ export function PlanRoadmapView({
     startX: number;
     origStart: number;
     origDuration: number;
+    didMove: boolean;
   } | null>(null);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const suppressNextClickRef = useRef(false);
+  const [dragPreview, setDragPreview] = useState<{
+    itemId: string;
+    startWeek: number;
+    durationWeeks: number;
+  } | null>(null);
+
+  const [wireDrag, setWireDrag] = useState<{
+    fromId: string;
+    fromX: number;
+    fromY: number;
+    currX: number;
+    currY: number;
+    hoverTargetId: string | null;
+    isCycleValid: boolean;
+  } | null>(null);
+  const wireDragRef = useRef(wireDrag);
+  wireDragRef.current = wireDrag;
 
   const squadMap = useMemo(() => {
     const map = new Map<string, PlanSquad>();
     for (const s of state.squads) map.set(s.id, s);
     return map;
   }, [state.squads]);
+
+  // Compute vertical Today indicator relative to quarterStartIso
+  const todayOffsetWeeks = useMemo(() => {
+    const firstDate = formatWeekCalendarDate(0, state.quarterStartIso);
+    void firstDate;
+    const baseMs = state.quarterStartIso
+      ? Date.parse(`${state.quarterStartIso}T00:00:00`)
+      : NaN;
+    if (Number.isNaN(baseMs)) return 2.25;
+    const diffWeeks = (Date.now() - baseMs) / (7 * 24 * 60 * 60 * 1000);
+    if (diffWeeks < 0 || diffWeeks >= totalWeeks) return null;
+    return diffWeeks;
+  }, [state.quarterStartIso, totalWeeks]);
 
   // Compute deterministic Y coordinates for every item so SVG dependency arcs align accurately
   const layout = useMemo(() => {
@@ -83,12 +123,16 @@ export function PlanRoadmapView({
         .filter((i) => i.squadId === squad.id && i.status !== 'triage')
         .sort((a, b) => a.startWeek - b.startWeek || a.key.localeCompare(b.key));
       const rows = squadItems.map((item, idx) => {
+        const effectiveStart =
+          dragPreview && dragPreview.itemId === item.id ? dragPreview.startWeek : item.startWeek;
+        const effectiveDur =
+          dragPreview && dragPreview.itemId === item.id ? dragPreview.durationWeeks : item.durationWeeks;
         const y = cursorY + LANE_HEADER_PX + idx * ROW_H_PX + 6;
-        const x = item.startWeek * WEEK_COL_PX + 4;
+        const x = effectiveStart * WEEK_COL_PX + 4;
         const w =
           item.kind === 'milestone'
-            ? Math.max(WEEK_COL_PX + 12, 100)
-            : Math.max(WEEK_COL_PX - 8, item.durationWeeks * WEEK_COL_PX - 8);
+            ? Math.max(220, effectiveDur * WEEK_COL_PX - 8)
+            : Math.max(WEEK_COL_PX - 8, effectiveDur * WEEK_COL_PX - 8);
         itemRects.set(item.id, { x, y, w, h: ROW_H_PX - 12 });
         return { item, y };
       });
@@ -98,7 +142,7 @@ export function PlanRoadmapView({
     }
 
     return { lanes, itemRects, totalHeight: Math.max(320, cursorY) };
-  }, [state.squads, items]);
+  }, [state.squads, items, dragPreview]);
 
   const handleBarPointerDown = (
     e: React.PointerEvent,
@@ -113,28 +157,112 @@ export function PlanRoadmapView({
       startX: e.clientX,
       origStart: item.startWeek,
       origDuration: item.durationWeeks,
+      didMove: false,
     };
-    setDraggingId(item.id);
-    onSelectItem(item.id);
+    suppressNextClickRef.current = false;
   };
 
   const handleBarPointerMove = (e: React.PointerEvent) => {
     const drag = dragStateRef.current;
     if (!drag) return;
+    if (Math.abs(e.clientX - drag.startX) > 4) {
+      drag.didMove = true;
+      suppressNextClickRef.current = true;
+    }
+    if (!drag.didMove) return;
     const deltaWeeks = Math.round((e.clientX - drag.startX) / WEEK_COL_PX);
     if (drag.mode === 'move') {
       const nextStart = Math.max(0, Math.min(totalWeeks - 1, drag.origStart + deltaWeeks));
-      onUpdateItem(drag.itemId, { startWeek: nextStart });
+      setDragPreview({
+        itemId: drag.itemId,
+        startWeek: nextStart,
+        durationWeeks: drag.origDuration,
+      });
     } else {
       const nextDuration = Math.max(1, Math.min(12, drag.origDuration + deltaWeeks));
-      onUpdateItem(drag.itemId, { durationWeeks: nextDuration });
+      setDragPreview({
+        itemId: drag.itemId,
+        startWeek: drag.origStart,
+        durationWeeks: nextDuration,
+      });
     }
   };
 
   const handleBarPointerUp = () => {
+    const drag = dragStateRef.current;
+    if (drag && drag.didMove && dragPreview && dragPreview.itemId === drag.itemId) {
+      if (drag.mode === 'move' && dragPreview.startWeek !== drag.origStart) {
+        onUpdateItem(drag.itemId, { startWeek: dragPreview.startWeek });
+      } else if (drag.mode === 'resize' && dragPreview.durationWeeks !== drag.origDuration) {
+        onUpdateItem(drag.itemId, { durationWeeks: dragPreview.durationWeeks });
+      }
+    }
     dragStateRef.current = null;
-    setDraggingId(null);
+    setDragPreview(null);
   };
+
+  const getCanvasPoint = (clientX: number, clientY: number) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return { x: 0, y: 0 };
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  };
+
+  const handleWirePortPointerDown = (e: React.PointerEvent, item: PlanItem) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const rect = layout.itemRects.get(item.id);
+    if (!rect) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const fromX = rect.x + rect.w;
+    const fromY = rect.y + rect.h / 2;
+    setWireDrag({
+      fromId: item.id,
+      fromX,
+      fromY,
+      currX: fromX,
+      currY: fromY,
+      hoverTargetId: null,
+      isCycleValid: true,
+    });
+  };
+
+  const handleWirePortPointerMove = (e: React.PointerEvent) => {
+    const current = wireDragRef.current;
+    if (!current) return;
+    const pt = getCanvasPoint(e.clientX, e.clientY);
+    let hoverTargetId: string | null = null;
+    for (const [candidateId, r] of layout.itemRects.entries()) {
+      if (candidateId === current.fromId) continue;
+      if (pt.x >= r.x - 6 && pt.x <= r.x + r.w + 6 && pt.y >= r.y - 4 && pt.y <= r.y + r.h + 4) {
+        hoverTargetId = candidateId;
+        break;
+      }
+    }
+    const isCycleValid = hoverTargetId
+      ? !wouldCreateDependencyCycle(items, hoverTargetId, current.fromId)
+      : true;
+    setWireDrag({
+      ...current,
+      currX: pt.x,
+      currY: pt.y,
+      hoverTargetId,
+      isCycleValid,
+    });
+  };
+
+  const handleWirePortPointerUp = () => {
+    const current = wireDragRef.current;
+    if (current && current.hoverTargetId && current.isCycleValid) {
+      const target = items.find((i) => i.id === current.hoverTargetId);
+      if (target) {
+        const nextDeps = Array.from(new Set([...(target.dependencies || []), current.fromId]));
+        onUpdateItem(target.id, { dependencies: nextDeps });
+      }
+    }
+    setWireDrag(null);
+  };
+
+  const overflowWeeks = Math.max(0, totalWeeks - 12);
 
   return (
     <div
@@ -146,66 +274,81 @@ export function PlanRoadmapView({
         style={{ width: SQUAD_RAIL_PX + timelineWidth }}
       >
         {/* Sticky Sprint & Week Timeline Header */}
-        <div className="sticky top-0 z-20 flex border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416]">
+        <div className="sticky top-0 z-30 flex border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416]">
           <div
             style={{ width: SQUAD_RAIL_PX }}
-            className="shrink-0 sticky left-0 z-30 bg-[#f7f7f5] dark:bg-[#141416] border-r border-[#e6e6e6] dark:border-[#2a2a2e] px-4 py-2.5 flex items-center justify-between"
+            className="shrink-0 sticky left-0 z-40 bg-[#f7f7f5] dark:bg-[#141416] border-r border-[#e6e6e6] dark:border-[#2a2a2e] px-4 py-2.5 flex items-center justify-between"
           >
-            <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-70">
+            <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-70 truncate">
               Squads · {state.quarterLabel}
             </span>
           </div>
 
-          <div className="flex flex-col" style={{ width: timelineWidth }}>
+          <div className="flex flex-col relative" style={{ width: timelineWidth }}>
             {/* Sprint Band */}
             <div className="flex border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
               {state.sprints.map((sp) => (
                 <div
                   key={sp.id}
                   style={{ width: (sp.endWeek - sp.startWeek) * WEEK_COL_PX }}
-                  className="px-3 py-1.5 border-r border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between text-[11.5px] font-medium"
+                  className="px-3 py-1.5 border-r border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between text-[11.5px] font-medium whitespace-nowrap overflow-hidden"
                 >
-                  <span>{sp.name}</span>
-                  <span className="font-mono text-[10px] uppercase opacity-60">{sp.monthLabel}</span>
+                  <span className="truncate">{sp.name}</span>
+                  <span className="font-mono text-[10px] uppercase opacity-60 shrink-0">{sp.monthLabel}</span>
                 </div>
               ))}
-              {totalWeeks > 12 && (
+              {overflowWeeks > 0 && (
                 <div
-                  style={{ width: (totalWeeks - 12) * WEEK_COL_PX }}
-                  className="px-3 py-1.5 text-[11.5px] font-medium opacity-70"
+                  style={{ width: overflowWeeks * WEEK_COL_PX }}
+                  title="Overflow / Next Quarter"
+                  className="px-2 py-1.5 text-[11px] font-medium opacity-70 truncate whitespace-nowrap"
                 >
-                  Overflow / Next Quarter
+                  {overflowWeeks < 3 ? 'Next Qtr' : 'Overflow / Next Quarter'}
                 </div>
               )}
             </div>
 
-            {/* Week Columns */}
-            <div className="flex">
+            {/* Week Columns with Real Calendar Dates */}
+            <div className="flex relative">
               {Array.from({ length: totalWeeks }).map((_, wIdx) => (
                 <div
                   key={wIdx}
                   style={{ width: WEEK_COL_PX }}
-                  className="px-2 py-1 border-r border-[#e6e6e6]/70 dark:border-[#2a2a2e]/70 font-mono text-[10.5px] uppercase tracking-[0.04em] opacity-65 text-center"
+                  className="px-1.5 py-1 border-r border-[#e6e6e6]/70 dark:border-[#2a2a2e]/70 text-center"
                 >
-                  {formatWeekLabel(wIdx)}
+                  <div className="font-mono text-[10.5px] uppercase tracking-[0.04em] opacity-75 leading-tight tabular-nums">
+                    {formatWeekLabel(wIdx)}
+                  </div>
+                  <div className="font-mono text-[9.5px] opacity-55 leading-tight tabular-nums">
+                    {formatWeekCalendarDate(wIdx, state.quarterStartIso)}
+                  </div>
                 </div>
               ))}
+              {todayOffsetWeeks !== null && (
+                <div
+                  data-testid="roadmap-today-badge"
+                  style={{ left: todayOffsetWeeks * WEEK_COL_PX }}
+                  className="absolute top-0 -translate-x-1/2 px-1.5 py-0.5 rounded-b-[4px] bg-[#dc2626] text-[#ffffff] font-mono text-[9px] uppercase tracking-[0.04em] font-semibold pointer-events-none z-10 whitespace-nowrap"
+                >
+                  Today
+                </div>
+              )}
             </div>
           </div>
         </div>
 
         {/* Squad Swimlanes + Gantt Bars + Dependency SVG Overlay */}
         <div className="relative flex" style={{ height: layout.totalHeight }}>
-          {/* Left Sticky Squad Rail */}
+          {/* Left Sticky Squad Rail (z-30 strictly masks horizontal scrolling bars) */}
           <div
             style={{ width: SQUAD_RAIL_PX }}
-            className="shrink-0 sticky left-0 z-10 bg-[#ffffff] dark:bg-[#0a0a0b] border-r border-[#e6e6e6] dark:border-[#2a2a2e]"
+            className="shrink-0 sticky left-0 z-30 bg-[#ffffff] dark:bg-[#0a0a0b] border-r border-[#e6e6e6] dark:border-[#2a2a2e]"
           >
             {layout.lanes.map((lane) => (
               <div
                 key={lane.squad.id}
                 style={{ height: lane.height }}
-                className="border-b border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex flex-col justify-between"
+                className="border-b border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex flex-col justify-between bg-[#ffffff] dark:bg-[#0a0a0b]"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -215,7 +358,7 @@ export function PlanRoadmapView({
                     />
                     <span className="text-[13.5px] font-semibold truncate">{lane.squad.name}</span>
                   </div>
-                  <div className="font-mono text-[10.5px] opacity-60">
+                  <div className="font-mono text-[10.5px] opacity-60 tabular-nums">
                     {lane.rows.length} items · Cap {lane.squad.capacityPerSprint} pts/sprint
                   </div>
                 </div>
@@ -232,8 +375,12 @@ export function PlanRoadmapView({
             ))}
           </div>
 
-          {/* Right Timeline Canvas */}
-          <div className="relative" style={{ width: timelineWidth, height: layout.totalHeight }}>
+          {/* Right Timeline Canvas (overflow-hidden clips bars cleanly at the left rail edge) */}
+          <div
+            ref={canvasRef}
+            className="relative overflow-hidden z-0"
+            style={{ width: timelineWidth, height: layout.totalHeight }}
+          >
             {/* Background Vertical Week Gridlines */}
             <div className="absolute inset-0 flex pointer-events-none">
               {Array.from({ length: totalWeeks }).map((_, wIdx) => (
@@ -246,6 +393,15 @@ export function PlanRoadmapView({
                 />
               ))}
             </div>
+
+            {/* Vertical Today Line */}
+            {todayOffsetWeeks !== null && (
+              <div
+                data-testid="roadmap-today-line"
+                style={{ left: todayOffsetWeeks * WEEK_COL_PX }}
+                className="absolute top-0 bottom-0 w-[1.5px] bg-[#dc2626]/75 pointer-events-none z-10"
+              />
+            )}
 
             {/* Horizontal Lane Dividers */}
             {layout.lanes.map((lane) => (
@@ -296,6 +452,11 @@ export function PlanRoadmapView({
                   state.showCriticalPath &&
                   analysis.criticalItemIds.has(edge.fromId) &&
                   analysis.criticalItemIds.has(edge.toId);
+                const isEdgeDimmed =
+                  dimNonMatching &&
+                  matchedItemIds &&
+                  !matchedItemIds.has(edge.fromId) &&
+                  !matchedItemIds.has(edge.toId);
                 const stroke = edge.isConflict ? '#dc2626' : isCrit ? '#000000' : '#a3a3a3';
                 const marker = edge.isConflict
                   ? 'url(#planArrowConflict)'
@@ -309,12 +470,23 @@ export function PlanRoadmapView({
                     d={d}
                     fill="none"
                     stroke={stroke}
+                    strokeOpacity={isEdgeDimmed ? 0.2 : 1}
                     strokeWidth={edge.isConflict ? 2.2 : isCrit ? 1.9 : 1.3}
                     strokeDasharray={edge.isConflict ? '5 3' : undefined}
                     markerEnd={marker}
                   />
                 );
               })}
+              {wireDrag && (
+                <path
+                  d={`M ${wireDrag.fromX} ${wireDrag.fromY} C ${(wireDrag.fromX + wireDrag.currX) / 2} ${wireDrag.fromY}, ${(wireDrag.fromX + wireDrag.currX) / 2} ${wireDrag.currY}, ${wireDrag.currX} ${wireDrag.currY}`}
+                  fill="none"
+                  stroke={wireDrag.isCycleValid ? '#16a34a' : '#dc2626'}
+                  strokeWidth={2.2}
+                  strokeDasharray="6 4"
+                  markerEnd={wireDrag.isCycleValid ? 'url(#planArrowCrit)' : 'url(#planArrowConflict)'}
+                />
+              )}
             </svg>
 
             {/* Interactive Gantt Bars & Milestones */}
@@ -326,6 +498,13 @@ export function PlanRoadmapView({
                 const isSelected = selectedItemId === item.id;
                 const isConflict = analysis.conflictItemIds.has(item.id);
                 const isCritical = state.showCriticalPath && analysis.criticalItemIds.has(item.id);
+                const isDragging = dragPreview?.itemId === item.id;
+                const isDimmed = Boolean(dimNonMatching && matchedItemIds && !matchedItemIds.has(item.id));
+                const isWireTarget = wireDrag?.hoverTargetId === item.id;
+                const milestoneEval =
+                  item.kind === 'milestone'
+                    ? evaluateMilestoneCountdown(item, state.items, state.quarterStartIso)
+                    : null;
 
                 return (
                   <div
@@ -348,17 +527,25 @@ export function PlanRoadmapView({
                     onPointerUp={handleBarPointerUp}
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (suppressNextClickRef.current) {
+                        suppressNextClickRef.current = false;
+                        return;
+                      }
                       onSelectItem(item.id);
                     }}
-                    className={`absolute z-20 rounded-[8px] px-2.5 overflow-hidden flex items-center justify-between gap-1.5 text-[#000000] select-none cursor-grab active:cursor-grabbing transition-shadow ${
-                      isSelected
+                    className={`group absolute z-20 rounded-[8px] px-2.5 overflow-hidden flex items-center justify-between gap-1.5 text-[#000000] select-none cursor-grab active:cursor-grabbing transition-shadow ${
+                      isWireTarget
+                        ? wireDrag?.isCycleValid
+                          ? 'ring-2 ring-[#16a34a] shadow-md'
+                          : 'ring-2 ring-[#dc2626] shadow-md'
+                        : isSelected
                         ? 'ring-2 ring-[#000000] dark:ring-[#ffffff] shadow-md'
                         : isConflict
                         ? 'border-2 border-[#dc2626]'
                         : isCritical
                         ? 'border-2 border-[#000000]'
                         : 'border border-[#000000]/18'
-                    } ${draggingId === item.id ? 'opacity-90 z-30' : ''}`}
+                    } ${isDragging ? 'opacity-90 shadow-lg' : isDimmed ? 'opacity-25' : ''}`}
                   >
                     <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
                       {item.kind === 'milestone' && (
@@ -367,15 +554,36 @@ export function PlanRoadmapView({
                         </span>
                       )}
                       <span className="font-mono text-[10px] opacity-75 shrink-0">{item.key}</span>
-                      {item.kind !== 'milestone' && (
-                        <span className="text-[12px] font-semibold truncate">{item.title}</span>
-                      )}
+                      <span className="font-mono text-[9.5px] font-bold uppercase px-1 rounded-[3px] bg-[#000000]/8 shrink-0">
+                        {item.priority.toUpperCase()}
+                      </span>
+                      <span className="text-[12px] font-semibold truncate">{item.title}</span>
                     </div>
 
-                    {item.kind !== 'milestone' && (
+                    {item.kind === 'milestone' && milestoneEval ? (
+                      <div className="flex items-center gap-1.5 shrink-0 pr-2">
+                        <span
+                          data-testid={`roadmap-milestone-countdown-${item.id}`}
+                          className={`font-mono text-[9.5px] font-semibold px-1.5 py-0.5 rounded-[4px] whitespace-nowrap tabular-nums ${
+                            milestoneEval.status === 'overdue'
+                              ? 'bg-[#dc2626] text-[#ffffff]'
+                              : milestoneEval.status === 'soon'
+                              ? 'bg-[#d97706] text-[#ffffff]'
+                              : 'bg-[#000000]/10 text-[#000000]'
+                          }`}
+                        >
+                          {milestoneEval.countdownLabel}
+                        </span>
+                      </div>
+                    ) : (
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {rect.w >= 120 && (
-                          <span className="font-mono text-[10px] opacity-75">{item.points}p</span>
+                        {rect.w >= 165 && item.owner && (
+                          <span className="text-[10.5px] opacity-75 truncate max-w-[68px]">
+                            {item.owner.split(' ')[0]}
+                          </span>
+                        )}
+                        {rect.w >= 115 && (
+                          <span className="font-mono text-[10px] opacity-75 tabular-nums">{item.points}p</span>
                         )}
                         <div
                           title="Drag to resize duration"
@@ -384,6 +592,38 @@ export function PlanRoadmapView({
                         />
                       </div>
                     )}
+
+                    {/* Milestone Readiness Progress Bar */}
+                    {milestoneEval && (
+                      <div
+                        title={`Milestone readiness: ${milestoneEval.readinessPct}%`}
+                        className="absolute left-0 right-0 bottom-0 h-[3px] bg-[#000000]/12 pointer-events-none"
+                      >
+                        <div
+                          className={`h-full ${
+                            milestoneEval.readinessPct >= 80
+                              ? 'bg-[#16a34a]'
+                              : milestoneEval.status === 'overdue'
+                              ? 'bg-[#dc2626]'
+                              : 'bg-[#000000]'
+                          }`}
+                          style={{ width: `${milestoneEval.readinessPct}%` }}
+                        />
+                      </div>
+                    )}
+
+                    {/* Direct Canvas "Blocks" Dependency Wire Port */}
+                    <button
+                      type="button"
+                      data-testid={`roadmap-wire-port-${item.id}`}
+                      title="Drag wire to link a downstream item blocked by this work item"
+                      onPointerDown={(e) => handleWirePortPointerDown(e, item)}
+                      onPointerMove={handleWirePortPointerMove}
+                      onPointerUp={handleWirePortPointerUp}
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-3 h-3 rounded-full border border-[#000000] bg-[#ffffff] hover:scale-125 transition-all opacity-0 group-hover:opacity-100 focus:opacity-100 shrink-0 cursor-crosshair"
+                      aria-label={`Connect dependency from ${item.key}`}
+                    />
                   </div>
                 );
               })
@@ -398,11 +638,22 @@ export function PlanRoadmapView({
 // =============================================================================
 // 2. KANBAN (WIP-LIMITED SPRINT BOARD WITH DRAG-AND-DROP)
 // =============================================================================
+const WIP_LIMIT_CYCLE: (number | null)[] = [null, 1, 2, 3, 4, 5, 6, 8];
+
+function getNextWipLimit(current: number | null): number | null {
+  const idx = WIP_LIMIT_CYCLE.indexOf(current);
+  if (idx === -1) return 1;
+  return WIP_LIMIT_CYCLE[(idx + 1) % WIP_LIMIT_CYCLE.length];
+}
+
 interface PlanKanbanViewProps {
   state: PlanState;
   items: PlanItem[];
+  allBoardItems?: PlanItem[];
   analysis: PlanDependencyAnalysis;
   selectedItemId: string | null;
+  matchedItemIds?: Set<string> | null;
+  dimNonMatching?: boolean;
   onSelectItem: (id: string) => void;
   onUpdateItem: (id: string, patch: Partial<PlanItem>) => void;
   onUpdateWipLimit: (status: PlanStatus, limit: number | null) => void;
@@ -413,8 +664,11 @@ interface PlanKanbanViewProps {
 export function PlanKanbanView({
   state,
   items,
+  allBoardItems,
   analysis,
   selectedItemId,
+  matchedItemIds,
+  dimNonMatching = false,
   onSelectItem,
   onUpdateItem,
   onUpdateWipLimit,
@@ -422,7 +676,7 @@ export function PlanKanbanView({
   onChangeSwimlane,
 }: PlanKanbanViewProps) {
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
-  const [dropHoverStatus, setDropHoverStatus] = useState<PlanStatus | null>(null);
+  const [dropHoverKey, setDropHoverKey] = useState<string | null>(null);
   const [localSwimlane, setLocalSwimlane] = useState<PlanSwimlaneGroup>(state.kanbanSwimlane || 'none');
 
   const swimlane: PlanSwimlaneGroup = state.kanbanSwimlane ?? localSwimlane;
@@ -436,7 +690,22 @@ export function PlanKanbanView({
     [state.squads]
   );
 
+  // Active items displayed in Kanban (excludes triage)
   const activeItems = useMemo(() => items.filter((i) => i.status !== 'triage'), [items]);
+  // Full unmasked active items used for true global WIP cap validation
+  const globalActiveItems = useMemo(
+    () => (allBoardItems || items).filter((i) => i.status !== 'triage'),
+    [allBoardItems, items]
+  );
+  // Items counted toward column summary metrics (if dimNonMatching is on, count matched items!)
+  const countedItems = useMemo(() => {
+    if (dimNonMatching && matchedItemIds) {
+      return activeItems.filter((i) => matchedItemIds.has(i.id));
+    }
+    return activeItems;
+  }, [activeItems, dimNonMatching, matchedItemIds]);
+
+  const insights = useMemo(() => computeSprintInsights(state), [state]);
 
   const swimlaneGroups = useMemo(() => {
     if (swimlane === 'none') {
@@ -457,26 +726,57 @@ export function PlanKanbanView({
         items: activeItems.filter((i) => i.priority === p),
       }));
     }
+    if (swimlane === 'epic') {
+      const epics = globalActiveItems.filter((i) => i.kind === 'epic');
+      const epicIdSet = new Set(epics.map((e) => e.id));
+      const groups = epics.map((epic) => ({
+        id: epic.id,
+        label: `${epic.key} · ${epic.title}`,
+        color: squadMap.get(epic.squadId)?.color,
+        items: activeItems.filter(
+          (i) => i.id === epic.id || i.parentEpicId === epic.id
+        ),
+      }));
+      const orphanItems = activeItems.filter(
+        (i) => !epicIdSet.has(i.id) && (!i.parentEpicId || !epicIdSet.has(i.parentEpicId))
+      );
+      if (orphanItems.length > 0 || groups.length === 0) {
+        groups.push({
+          id: 'no_epic',
+          label: 'Standalone / Unassigned Epic',
+          color: undefined,
+          items: orphanItems,
+        });
+      }
+      return groups;
+    }
     return (['epic', 'task', 'milestone'] as const).map((k) => ({
       id: k,
       label: k === 'epic' ? 'Epics' : k === 'milestone' ? 'Milestones' : 'Tasks',
       items: activeItems.filter((i) => i.kind === k),
     }));
-  }, [activeItems, state.squads, swimlane]);
+  }, [activeItems, globalActiveItems, squadMap, state.squads, swimlane]);
+
+  const activeSprintVel =
+    insights.velocity.find((v) => v.sprintId === insights.activeSprint.id) || insights.velocity[0];
+  const currentSprintCapacity =
+    activeSprintVel?.capacity || state.squads.reduce((s, sq) => s + sq.capacityPerSprint, 0) || 1;
+  const capacityPct = Math.round((insights.committedPoints / Math.max(1, currentSprintCapacity)) * 100);
 
   return (
     <div
       data-testid="plan-kanban-view"
       className="flex-1 overflow-auto bg-[#f7f7f5] dark:bg-[#0a0a0b] p-4 sm:p-5 space-y-4"
     >
-      {/* Kanban Swimlane Grouping Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1 p-0.5 rounded-[9px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e]">
-          <span className="px-2 font-mono text-[10px] uppercase opacity-60">Swimlanes</span>
+      {/* Kanban Swimlane Grouping Bar + Sprint Capacity Meter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-[9px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+          <span className="px-2 font-mono text-[10px] uppercase opacity-60 whitespace-nowrap">Swimlanes</span>
           {(
             [
               ['none', 'Flat Board'],
               ['squad', 'By Squad'],
+              ['epic', 'By Epic'],
               ['priority', 'By Priority'],
               ['kind', 'By Type'],
             ] as [PlanSwimlaneGroup, string][]
@@ -486,7 +786,7 @@ export function PlanKanbanView({
               type="button"
               data-testid={`kanban-swimlane-${mode}`}
               onClick={() => handleSwimlaneChange(mode)}
-              className={`px-2.5 py-1 rounded-[7px] text-[11.5px] font-medium transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-[7px] text-[11.5px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 swimlane === mode
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'text-[#5c5c5c] dark:text-[#a1a1aa] hover:text-[#000000] dark:hover:text-[#ffffff]'
@@ -496,223 +796,370 @@ export function PlanKanbanView({
             </button>
           ))}
         </div>
-        <span className="font-mono text-[11px] opacity-65 tabular-nums">
-          {activeItems.length} active cards across 5 workflow columns
-        </span>
+
+        <div className="flex items-center gap-3 flex-wrap">
+          <div
+            data-testid="kanban-capacity-meter"
+            className="inline-flex items-center gap-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2.5 py-1 text-[11px] font-mono tabular-nums whitespace-nowrap"
+          >
+            <span className="opacity-65 uppercase">{insights.activeSprint.name} Load:</span>
+            <span
+              className={
+                capacityPct > 100
+                  ? 'text-[#dc2626] font-bold'
+                  : capacityPct >= 85
+                  ? 'text-[#d97706] font-bold'
+                  : 'font-semibold'
+              }
+            >
+              {insights.committedPoints} / {currentSprintCapacity} pts ({capacityPct}%)
+            </span>
+          </div>
+          <span className="font-mono text-[11px] opacity-65 tabular-nums whitespace-nowrap">
+            {countedItems.length} matched across 5 columns
+          </span>
+        </div>
       </div>
+
+      {/* Unified Column Header Strip when Swimlanes are active so WIP alerts never falsely fire per row */}
+      {swimlane !== 'none' && (
+        <div
+          data-testid="kanban-swimlane-col-headers"
+          className="grid grid-cols-5 gap-3.5 min-w-[1320px]"
+        >
+          {PLAN_STATUS_ORDER.map((status) => {
+            const globalColCount = globalActiveItems.filter((i) => i.status === status).length;
+            const matchedColItems = countedItems.filter((i) => i.status === status);
+            const matchedPts = matchedColItems.reduce((s, i) => s + i.points, 0);
+            const wipLimit = state.wipLimits[status] ?? null;
+            const wipExceeded = wipLimit !== null && globalColCount > wipLimit;
+
+            return (
+              <div
+                key={status}
+                className={`rounded-[12px] border bg-[#ffffff] dark:bg-[#141416] px-3 py-2.5 space-y-1.5 ${
+                  wipExceeded ? 'border-[#d97706]' : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <h3 className="text-[13px] font-semibold whitespace-nowrap">
+                      {PLAN_STATUS_LABELS[status]}
+                    </h3>
+                    <span
+                      className={`font-mono text-[11px] tabular-nums whitespace-nowrap shrink-0 ${
+                        wipExceeded ? 'text-[#b45309] dark:text-[#fbbf24] font-bold' : 'opacity-65'
+                      }`}
+                    >
+                      {globalColCount}
+                      {wipLimit !== null ? `/${wipLimit}` : ''} · {matchedPts}p
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      data-testid={`kanban-wip-${status}`}
+                      title="Cycle WIP limit"
+                      onClick={() => onUpdateWipLimit(status, getNextWipLimit(wipLimit))}
+                      className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap"
+                    >
+                      {wipLimit === null ? 'No WIP' : `WIP ${wipLimit}`}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`kanban-add-${status}`}
+                      aria-label={`Add item to ${PLAN_STATUS_LABELS[status]}`}
+                      onClick={() => onQuickAddInStatus(status)}
+                      className="w-6 h-6 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer shrink-0"
+                    >
+                      <IconPlus size={13} />
+                    </button>
+                  </div>
+                </div>
+                {wipExceeded && (
+                  <div className="rounded-[7px] bg-[#fef3c7] dark:bg-[#451a03]/60 border border-[#f59e0b]/40 text-[#92400e] dark:text-[#fcd34d] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.04em] whitespace-nowrap">
+                    WIP cap exceeded ({globalColCount} / {wipLimit})
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {swimlaneGroups.map((lane) => (
         <div key={lane.id} className="space-y-2.5">
           {swimlane !== 'none' && (
-            <div className="flex items-center gap-2 px-1">
+            <div className="flex items-center gap-2 px-1 pt-1">
               {'color' in lane && lane.color && (
                 <span
-                  className="w-2.5 h-2.5 rounded-[3px] border border-[#000000]/15"
+                  className="w-2.5 h-2.5 rounded-[3px] border border-[#000000]/15 shrink-0"
                   style={{ backgroundColor: lane.color }}
                 />
               )}
               <h2 className="text-[12.5px] font-semibold uppercase tracking-[0.04em]">
                 {lane.label}
               </h2>
-              <span className="font-mono text-[11px] opacity-60">({lane.items.length})</span>
+              <span className="font-mono text-[11px] opacity-60 tabular-nums">({lane.items.length})</span>
             </div>
           )}
 
-          <div className="grid grid-cols-5 gap-4 min-w-[1160px] items-start">
+          <div className="grid grid-cols-5 gap-3.5 min-w-[1320px] items-start">
             {PLAN_STATUS_ORDER.map((status) => {
               const colItems = lane.items.filter((i) => i.status === status);
-              const totalColCount = activeItems.filter((i) => i.status === status).length;
-              const colPoints = colItems.reduce((s, i) => s + i.points, 0);
+              const matchedColItems =
+                dimNonMatching && matchedItemIds
+                  ? colItems.filter((i) => matchedItemIds.has(i.id))
+                  : colItems;
+              const colPoints = matchedColItems.reduce((s, i) => s + i.points, 0);
+              const globalColCount = globalActiveItems.filter((i) => i.status === status).length;
               const wipLimit = state.wipLimits[status] ?? null;
-              const wipExceeded = wipLimit !== null && totalColCount > wipLimit;
+              const wipExceeded = wipLimit !== null && globalColCount > wipLimit;
+              const hoverKey = `${lane.id}:${status}`;
 
-          return (
-            <section
-              key={status}
-              data-testid={`kanban-col-${status}`}
-              onDragOver={(e) => {
-                e.preventDefault();
-                if (dropHoverStatus !== status) setDropHoverStatus(status);
-              }}
-              onDragLeave={() => {
-                if (dropHoverStatus === status) setDropHoverStatus(null);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                const id = e.dataTransfer.getData('text/plain') || draggedItemId;
-                if (id) onUpdateItem(id, { status });
-                setDraggedItemId(null);
-                setDropHoverStatus(null);
-              }}
-              className={`rounded-[16px] border bg-[#ffffff] dark:bg-[#141416] p-3.5 flex flex-col gap-3 min-h-[460px] transition-colors ${
-                dropHoverStatus === status
-                  ? 'border-[#000000] dark:border-[#ffffff]'
-                  : wipExceeded
-                  ? 'border-[#dc2626]'
-                  : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
-              }`}
-            >
-              {/* Column Header + Live WIP Cap Control */}
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#f1f1f1] dark:border-[#2a2a2e]">
-                <div className="flex items-center gap-2 min-w-0">
-                  <h3 className="text-[13.5px] font-semibold truncate">
-                    {PLAN_STATUS_LABELS[status]}
-                  </h3>
-                  <span
-                    className={`font-mono text-[11px] tabular-nums ${
-                      wipExceeded ? 'text-[#dc2626] font-bold' : 'opacity-65'
-                    }`}
-                  >
-                    {colItems.length}
-                    {wipLimit !== null ? `/${wipLimit}` : ''} · {colPoints}p
-                  </span>
-                </div>
+              return (
+                <section
+                  key={status}
+                  data-testid={swimlane === 'none' ? `kanban-col-${status}` : `kanban-col-${lane.id}-${status}`}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dropHoverKey !== hoverKey) setDropHoverKey(hoverKey);
+                  }}
+                  onDragLeave={() => {
+                    if (dropHoverKey === hoverKey) setDropHoverKey(null);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const id = e.dataTransfer.getData('text/plain') || draggedItemId;
+                    if (id) onUpdateItem(id, { status });
+                    setDraggedItemId(null);
+                    setDropHoverKey(null);
+                  }}
+                  className={`rounded-[16px] border bg-[#ffffff] dark:bg-[#141416] p-3 flex flex-col gap-2.5 transition-colors ${
+                    swimlane === 'none' ? 'min-h-[460px]' : 'min-h-[140px]'
+                  } ${
+                    dropHoverKey === hoverKey
+                      ? 'border-[#000000] dark:border-[#ffffff]'
+                      : swimlane === 'none' && wipExceeded
+                      ? 'border-[#d97706]'
+                      : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                  }`}
+                >
+                  {swimlane === 'none' ? (
+                    <>
+                      {/* Flat Board Column Header + Live WIP Cap Control */}
+                      <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-[#f1f1f1] dark:border-[#2a2a2e]">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <h3 className="text-[13px] font-semibold whitespace-nowrap">
+                            {PLAN_STATUS_LABELS[status]}
+                          </h3>
+                          <span
+                            className={`font-mono text-[11px] tabular-nums whitespace-nowrap shrink-0 ${
+                              wipExceeded ? 'text-[#b45309] dark:text-[#fbbf24] font-bold' : 'opacity-65'
+                            }`}
+                          >
+                            {matchedColItems.length}
+                            {wipLimit !== null ? `/${wipLimit}` : ''} · {colPoints}p
+                          </span>
+                        </div>
 
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    title="Cycle WIP limit"
-                    onClick={() => {
-                      const next = wipLimit === null ? 3 : wipLimit >= 6 ? null : wipLimit + 1;
-                      onUpdateWipLimit(status, next);
-                    }}
-                    className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] opacity-70 hover:opacity-100 cursor-pointer"
-                  >
-                    {wipLimit === null ? 'No WIP' : `WIP ${wipLimit}`}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid={`kanban-add-${status}`}
-                    aria-label={`Add item to ${PLAN_STATUS_LABELS[status]}`}
-                    onClick={() => onQuickAddInStatus(status)}
-                    className="w-6 h-6 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
-                  >
-                    <IconPlus size={13} />
-                  </button>
-                </div>
-              </div>
-
-              {wipExceeded && (
-                <div className="rounded-[8px] bg-[#f3c9b6] text-[#000000] px-2.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.04em]">
-                  WIP cap exceeded ({colItems.length} / {wipLimit})
-                </div>
-              )}
-
-              {/* Cards */}
-              <div className="space-y-2.5 flex-1">
-                {colItems.map((item) => {
-                  const squad = squadMap.get(item.squadId);
-                  const isSelected = selectedItemId === item.id;
-                  const isConflict = analysis.conflictItemIds.has(item.id);
-                  const statusIdx = PLAN_STATUS_ORDER.indexOf(status);
-
-                  return (
-                    <article
-                      key={item.id}
-                      draggable
-                      data-testid={`kanban-card-${item.id}`}
-                      onDragStart={(e) => {
-                        setDraggedItemId(item.id);
-                        e.dataTransfer.setData('text/plain', item.id);
-                      }}
-                      onDragEnd={() => {
-                        setDraggedItemId(null);
-                        setDropHoverStatus(null);
-                      }}
-                      onClick={() => onSelectItem(item.id)}
-                      className={`rounded-[12px] border p-3.5 space-y-2.5 bg-[#ffffff] dark:bg-[#1b1b1f] cursor-pointer transition-colors ${
-                        isSelected
-                          ? 'border-[#000000] dark:border-[#ffffff] ring-1 ring-[#000000] dark:ring-[#ffffff]'
-                          : isConflict
-                          ? 'border-[#dc2626]'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000]/45 dark:hover:border-[#ffffff]/45'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[10.5px] uppercase opacity-65">
-                          {item.key} · {item.priority.toUpperCase()}
-                        </span>
-                        <span
-                          className="w-2.5 h-2.5 rounded-full border border-[#000000]/15 shrink-0"
-                          style={{ backgroundColor: squad?.color || '#c8e6cd' }}
-                          title={squad?.name}
-                        />
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            data-testid={`kanban-wip-${status}`}
+                            title="Cycle WIP limit"
+                            onClick={() => onUpdateWipLimit(status, getNextWipLimit(wipLimit))}
+                            className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap"
+                          >
+                            {wipLimit === null ? 'No WIP' : `WIP ${wipLimit}`}
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`kanban-add-${status}`}
+                            aria-label={`Add item to ${PLAN_STATUS_LABELS[status]}`}
+                            onClick={() => onQuickAddInStatus(status)}
+                            className="w-6 h-6 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer shrink-0"
+                          >
+                            <IconPlus size={13} />
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="text-[13.5px] font-semibold leading-snug">
-                        {item.kind === 'milestone' ? `◆ ${item.title}` : item.title}
-                      </div>
-
-                      <div className="flex items-center justify-between text-[11.5px] opacity-75">
-                        <span className="truncate">{item.owner}</span>
-                        <span className="font-mono text-[11px] tabular-nums shrink-0">
-                          {item.points} pts · {formatWeekLabel(item.startWeek)}
-                        </span>
-                      </div>
-
-                      {isConflict && (
-                        <div className="font-mono text-[10px] uppercase text-[#dc2626]">
-                          Schedule conflict on blocker
+                      {wipExceeded && (
+                        <div
+                          data-testid={`kanban-wip-warning-${status}`}
+                          className="rounded-[8px] bg-[#fef3c7] dark:bg-[#451a03]/60 border border-[#f59e0b]/40 text-[#92400e] dark:text-[#fcd34d] px-2.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.04em]"
+                        >
+                          WIP cap exceeded ({globalColCount} / {wipLimit})
                         </div>
                       )}
+                    </>
+                  ) : (
+                    <div className="flex items-center justify-between text-[10.5px] font-mono opacity-60 tabular-nums px-0.5">
+                      <span>{PLAN_STATUS_LABELS[status]}</span>
+                      <span>
+                        {matchedColItems.length} · {colPoints}p
+                      </span>
+                    </div>
+                  )}
 
-                      {(computeSubtaskProgress(item).total > 0 || computeTotalCustomerArr(item) > 0) && (
-                        <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono tabular-nums">
-                          {computeSubtaskProgress(item).total > 0 ? (
-                            <span className="opacity-70">
-                              ✓ {computeSubtaskProgress(item).done}/{computeSubtaskProgress(item).total} tasks
-                            </span>
-                          ) : (
-                            <span />
-                          )}
-                          {computeTotalCustomerArr(item) > 0 && (
-                            <span className="text-[#16a34a] dark:text-emerald-400 font-semibold">
-                              {formatUsdCompact(computeTotalCustomerArr(item))} ARR
-                            </span>
-                          )}
-                        </div>
-                      )}
+                  {/* Cards */}
+                  <div className="space-y-2.5 flex-1">
+                    {colItems.map((item) => {
+                      const squad = squadMap.get(item.squadId);
+                      const isSelected = selectedItemId === item.id;
+                      const isConflict = analysis.conflictItemIds.has(item.id);
+                      const statusIdx = PLAN_STATUS_ORDER.indexOf(status);
+                      const isDimmed = Boolean(dimNonMatching && matchedItemIds && !matchedItemIds.has(item.id));
+                      const milestoneEval =
+                        item.kind === 'milestone'
+                          ? evaluateMilestoneCountdown(item, state.items, state.quarterStartIso)
+                          : null;
 
-                      <div className="pt-2 border-t border-[#f1f1f1] dark:border-[#2a2a2e] flex items-center justify-between gap-1 text-[11px]">
-                        <span className="opacity-60 truncate">{squad?.name}</span>
-                        <div className="inline-flex items-center gap-1 shrink-0">
-                          {statusIdx > 0 && (
-                            <button
-                              type="button"
-                              title={`Move to ${PLAN_STATUS_LABELS[PLAN_STATUS_ORDER[statusIdx - 1]]}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onUpdateItem(item.id, { status: PLAN_STATUS_ORDER[statusIdx - 1] });
-                              }}
-                              className="px-1.5 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#2a2a2e] cursor-pointer"
-                            >
-                              ←
-                            </button>
+                      return (
+                        <article
+                          key={item.id}
+                          draggable
+                          data-testid={`kanban-card-${item.id}`}
+                          onDragStart={(e) => {
+                            setDraggedItemId(item.id);
+                            e.dataTransfer.setData('text/plain', item.id);
+                          }}
+                          onDragEnd={() => {
+                            setDraggedItemId(null);
+                            setDropHoverKey(null);
+                          }}
+                          onClick={() => onSelectItem(item.id)}
+                          className={`rounded-[12px] border p-3.5 space-y-2.5 bg-[#ffffff] dark:bg-[#1b1b1f] cursor-pointer transition-all ${
+                            isSelected
+                              ? 'border-[#000000] dark:border-[#ffffff] ring-1 ring-[#000000] dark:ring-[#ffffff]'
+                              : isConflict
+                              ? 'border-[#dc2626]'
+                              : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000]/45 dark:hover:border-[#ffffff]/45'
+                          } ${isDimmed ? 'opacity-25' : ''}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[10.5px] uppercase opacity-65">
+                              {item.key} · {item.priority.toUpperCase()}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {milestoneEval && (
+                                <span
+                                  data-testid={`kanban-milestone-countdown-${item.id}`}
+                                  className={`font-mono text-[9.5px] font-semibold px-1.5 py-0.5 rounded-[4px] whitespace-nowrap tabular-nums ${
+                                    milestoneEval.status === 'overdue'
+                                      ? 'bg-[#dc2626] text-[#ffffff]'
+                                      : milestoneEval.status === 'soon'
+                                      ? 'bg-[#d97706] text-[#ffffff]'
+                                      : 'bg-[#f7f7f5] dark:bg-[#2a2a2e]'
+                                  }`}
+                                >
+                                  {milestoneEval.countdownLabel}
+                                </span>
+                              )}
+                              <span
+                                className="w-2.5 h-2.5 rounded-full border border-[#000000]/15 shrink-0"
+                                style={{ backgroundColor: squad?.color || '#c8e6cd' }}
+                                title={squad?.name}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="text-[13.5px] font-semibold leading-snug">
+                            {item.kind === 'milestone' ? `◆ ${item.title}` : item.title}
+                          </div>
+
+                          {milestoneEval && (
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between font-mono text-[10px] opacity-70 tabular-nums">
+                                <span>Target {milestoneEval.targetDateIso}</span>
+                                <span>{milestoneEval.readinessPct}% ready</span>
+                              </div>
+                              <div className="h-1.5 rounded-full bg-[#f1f1f1] dark:bg-[#2a2a2e] overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    milestoneEval.readinessPct >= 80
+                                      ? 'bg-[#16a34a]'
+                                      : milestoneEval.status === 'overdue'
+                                      ? 'bg-[#dc2626]'
+                                      : 'bg-[#000000] dark:bg-[#ffffff]'
+                                  }`}
+                                  style={{ width: `${milestoneEval.readinessPct}%` }}
+                                />
+                              </div>
+                            </div>
                           )}
-                          {statusIdx < PLAN_STATUS_ORDER.length - 1 && (
-                            <button
-                              type="button"
-                              data-testid={`kanban-advance-${item.id}`}
-                              title={`Advance to ${PLAN_STATUS_LABELS[PLAN_STATUS_ORDER[statusIdx + 1]]}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onUpdateItem(item.id, { status: PLAN_STATUS_ORDER[statusIdx + 1] });
-                              }}
-                              className="px-1.5 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#2a2a2e] cursor-pointer"
-                            >
-                              →
-                            </button>
+
+                          <div className="flex items-center justify-between text-[11.5px] opacity-75">
+                            <span className="truncate">{item.owner}</span>
+                            <span className="font-mono text-[11px] tabular-nums shrink-0">
+                              {item.points} pts · {formatWeekLabel(item.startWeek)}
+                            </span>
+                          </div>
+
+                          {isConflict && (
+                            <div className="font-mono text-[10px] uppercase text-[#dc2626]">
+                              Schedule conflict on blocker
+                            </div>
                           )}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+
+                          {(computeSubtaskProgress(item).total > 0 || computeTotalCustomerArr(item) > 0) && (
+                            <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono tabular-nums">
+                              {computeSubtaskProgress(item).total > 0 ? (
+                                <span className="opacity-70">
+                                  ✓ {computeSubtaskProgress(item).done}/{computeSubtaskProgress(item).total} tasks
+                                </span>
+                              ) : (
+                                <span />
+                              )}
+                              {computeTotalCustomerArr(item) > 0 && (
+                                <span className="text-[#16a34a] dark:text-emerald-400 font-semibold">
+                                  {formatUsdCompact(computeTotalCustomerArr(item))} ARR
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="pt-2 border-t border-[#f1f1f1] dark:border-[#2a2a2e] flex items-center justify-between gap-1 text-[11px]">
+                            <span className="opacity-60 truncate">{squad?.name}</span>
+                            <div className="inline-flex items-center gap-1 shrink-0">
+                              {statusIdx > 0 && (
+                                <button
+                                  type="button"
+                                  title={`Move to ${PLAN_STATUS_LABELS[PLAN_STATUS_ORDER[statusIdx - 1]]}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onUpdateItem(item.id, { status: PLAN_STATUS_ORDER[statusIdx - 1] });
+                                  }}
+                                  className="px-1.5 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#2a2a2e] cursor-pointer"
+                                >
+                                  ←
+                                </button>
+                              )}
+                              {statusIdx < PLAN_STATUS_ORDER.length - 1 && (
+                                <button
+                                  type="button"
+                                  data-testid={`kanban-advance-${item.id}`}
+                                  title={`Advance to ${PLAN_STATUS_LABELS[PLAN_STATUS_ORDER[statusIdx + 1]]}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onUpdateItem(item.id, { status: PLAN_STATUS_ORDER[statusIdx + 1] });
+                                  }}
+                                  className="px-1.5 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#2a2a2e] cursor-pointer"
+                                >
+                                  →
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
         </div>
       ))}
     </div>
@@ -954,6 +1401,7 @@ interface PlanTableViewProps {
   onUpdateItem: (id: string, patch: Partial<PlanItem>) => void;
   onBulkUpdateItems?: (ids: string[], patch: Partial<PlanItem>) => void;
   onBulkDeleteItems?: (ids: string[]) => void;
+  onPromoteToDeck?: () => void;
 }
 
 type TableSortField = 'key' | 'title' | 'squadId' | 'status' | 'priority' | 'startWeek' | 'points' | 'rice';
@@ -967,6 +1415,7 @@ export function PlanTableView({
   onUpdateItem,
   onBulkUpdateItems,
   onBulkDeleteItems,
+  onPromoteToDeck,
 }: PlanTableViewProps) {
   const [sortField, setSortField] = useState<TableSortField>('startWeek');
   const [sortAsc, setSortAsc] = useState(true);
@@ -1101,6 +1550,17 @@ export function PlanTableView({
                 </option>
               ))}
             </select>
+            {onPromoteToDeck && (
+              <button
+                type="button"
+                data-testid="table-promote-deck-btn"
+                onClick={onPromoteToDeck}
+                className="px-2.5 py-1 rounded-[6px] bg-[#ffffff] text-[#000000] dark:bg-[#000000] dark:text-[#ffffff] text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                <IconSpark size={12} />
+                <span>Promote to Deck</span>
+              </button>
+            )}
             {onBulkDeleteItems && (
               <button
                 type="button"
@@ -1202,13 +1662,21 @@ export function PlanTableView({
                   </td>
                   <td
                     data-testid={`table-title-${item.id}`}
-                    className="px-2.5 py-2 font-medium max-w-[210px]"
+                    className="px-2.5 py-2 font-medium max-w-[230px]"
                   >
                     <div className="truncate hover:underline">
                       {item.kind === 'milestone' ? `◆ ${item.title}` : item.title}
                     </div>
+                    {item.kind === 'milestone' && (() => {
+                      const cd = evaluateMilestoneCountdown(item, state.items, state.quarterStartIso);
+                      return (
+                        <div className="font-mono text-[10px] opacity-75 tabular-nums">
+                          {cd.countdownLabel} · {cd.readinessPct}% ready
+                        </div>
+                      );
+                    })()}
                     {subProg.total > 0 && (
-                      <div className="font-mono text-[10px] opacity-60">
+                      <div className="font-mono text-[10px] opacity-60 tabular-nums">
                         ✓ {subProg.done}/{subProg.total} subtasks
                       </div>
                     )}

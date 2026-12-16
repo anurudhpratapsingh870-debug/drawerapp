@@ -15,6 +15,7 @@ import {
   exportArchitectureModelsToJson,
   parseTelemetryDataInput,
 } from '../../utils/architectDataLinkEngine';
+import { extractDataDictionaryRows } from '../../utils/schemaEngine';
 import {
   IconDatabase,
   IconDownload,
@@ -56,6 +57,8 @@ export function ArchitectModelsView({
   onJumpToMap,
   onLoadSample,
 }: ArchitectModelsViewProps) {
+  const [viewMode, setViewMode] = useState<'registry' | 'dictionary'>('registry');
+  const [dictSearchQuery, setDictSearchQuery] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<'all' | ArchitectureModelKind>('all');
   const [showDataLinkPanel, setShowDataLinkPanel] = useState(false);
@@ -68,6 +71,19 @@ export function ArchitectModelsView({
   const dataLinkFileRef = useRef<HTMLInputElement | null>(null);
 
   const models = useMemo(() => extractArchitectureModels(elements), [elements]);
+  const dictionaryRows = useMemo(() => extractDataDictionaryRows(elements), [elements]);
+  const filteredDictionaryRows = useMemo(() => {
+    const q = dictSearchQuery.trim().toLowerCase();
+    if (!q) return dictionaryRows;
+    return dictionaryRows.filter(
+      (r) =>
+        r.tableName.toLowerCase().includes(q) ||
+        r.columnName.toLowerCase().includes(q) ||
+        r.dataType.toLowerCase().includes(q) ||
+        r.constraint.toLowerCase().includes(q) ||
+        (r.referencesTarget && r.referencesTarget.toLowerCase().includes(q))
+    );
+  }, [dictionaryRows, dictSearchQuery]);
   const countsByKind = useMemo(() => summarizeModelCounts(models), [models]);
 
   const elementById = useMemo(() => {
@@ -219,6 +235,32 @@ export function ArchitectModelsView({
             <p className="text-[12.5px] text-[var(--velum-ink-secondary)]">
               Live inventory extracted from your active Map. Edit runtime stack specs, team ownership, or deployment status directly and jump back to any component.
             </p>
+            <div className="pt-1.5 inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+              <button
+                type="button"
+                data-testid="models-tab-registry"
+                onClick={() => setViewMode('registry')}
+                className={`h-7 px-3 rounded-[5px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                  viewMode === 'registry'
+                    ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
+                    : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                }`}
+              >
+                Service Registry ({models.length})
+              </button>
+              <button
+                type="button"
+                data-testid="models-tab-dictionary"
+                onClick={() => setViewMode('dictionary')}
+                className={`h-7 px-3 rounded-[5px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                  viewMode === 'dictionary'
+                    ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
+                    : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                }`}
+              >
+                Data Dictionary ({dictionaryRows.length} cols)
+              </button>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <button
@@ -432,6 +474,90 @@ export function ArchitectModelsView({
           ))}
         </div>
 
+        {viewMode === 'dictionary' ? (
+          <div className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="text-[12px] text-[var(--velum-ink-secondary)]">
+                Showing <span className="font-mono-tabular font-semibold text-[var(--velum-ink)]">{filteredDictionaryRows.length}</span> of {dictionaryRows.length} columns across ERD tables on canvas.
+              </div>
+              <div className="relative w-full sm:w-72 shrink-0">
+                <IconSearch className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  data-testid="architect-dictionary-search"
+                  value={dictSearchQuery}
+                  onChange={(e) => setDictSearchQuery(e.target.value)}
+                  placeholder="Filter column, table, type, or FK..."
+                  className="w-full h-8 pl-8 pr-2.5 rounded-[7px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+                />
+              </div>
+            </div>
+
+            <div
+              data-testid="architect-dictionary-table"
+              className="rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto"
+            >
+              {filteredDictionaryRows.length === 0 ? (
+                <div className="py-12 px-6 text-center space-y-2">
+                  <p className="text-[13px] font-semibold text-[var(--velum-ink)]">
+                    No ERD columns indexed yet
+                  </p>
+                  <p className="text-[12px] text-[var(--velum-ink-muted)] max-w-md mx-auto">
+                    Place an ERD Table stencil or compile SQL DDL / Prisma from Code &amp; Schema to inspect columns, constraints, and foreign-key targets here.
+                  </p>
+                </div>
+              ) : (
+                <table className="w-full text-left border-collapse text-[12px]">
+                  <thead>
+                    <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                      <th className="py-2.5 px-3.5">Table</th>
+                      <th className="py-2.5 px-3">Column</th>
+                      <th className="py-2.5 px-3">Data Type</th>
+                      <th className="py-2.5 px-3">Constraints</th>
+                      <th className="py-2.5 px-3">References</th>
+                      <th className="py-2.5 px-3.5 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--velum-border)]">
+                    {filteredDictionaryRows.map((row, idx) => (
+                      <tr
+                        key={`${row.tableId}-${row.columnName}-${idx}`}
+                        className="hover:bg-[var(--velum-surface-muted)]/40 transition-colors"
+                      >
+                        <td className="py-2.5 px-3.5 font-semibold text-[var(--velum-ink)]">
+                          {row.tableName}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11.5px] text-[var(--velum-ink)]">
+                          {row.columnName}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11.5px] text-[var(--velum-ink-secondary)]">
+                          {row.dataType}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] font-semibold text-[var(--velum-accent)]">
+                          {row.constraint}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--velum-ink-muted)]">
+                          {row.referencesTarget || '—'}
+                        </td>
+                        <td className="py-2 px-3.5 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => onJumpToMap(row.tableId)}
+                            className="h-7 px-2.5 rounded-[5px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <IconFlowGraph className="w-3 h-3" />
+                            <span>Open on Map</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Filter & Search Bar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -622,6 +748,8 @@ export function ArchitectModelsView({
             </table>
           )}
         </div>
+        </>
+        )}
       </div>
     </div>
   );

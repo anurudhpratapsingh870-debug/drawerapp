@@ -1258,8 +1258,8 @@ export function adaptColorForTheme(
     return color;
   }
 
-  // Light mode: ensure elements styled/harmonized while in Dark mode remain crisp & readable on light paper
-  const darkToLightMap: Record<string, string> = {
+  // Light mode: ensure dark-mode inks remain crisp on light paper (strokes/text only — never invert light surface fills like #f9fafb)
+  const darkInkToLightMap: Record<string, string> = {
     '#f4f6fb': '#0b0f19',
     '#fafaf9': '#1c1917',
     '#f1f5f3': '#0d1612',
@@ -1268,6 +1268,13 @@ export function adaptColorForTheme(
     '#f1f3f5': '#1e1e1e',
     '#f8f9fa': '#0b0f19',
     '#f0f6fc': '#0f172a',
+  };
+  if (role !== 'fill' && darkInkToLightMap[lower]) {
+    return darkInkToLightMap[lower];
+  }
+
+  // Light mode: preserve light/pastel fills and map dark-mode fills/accents back to light equivalents
+  const darkToLightMap: Record<string, string> = {
     '#172240': '#ebf0ff',
     '#102b23': '#e6f7f0',
     '#221a3d': '#f1edff',

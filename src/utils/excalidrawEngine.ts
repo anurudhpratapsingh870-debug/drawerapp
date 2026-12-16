@@ -8,6 +8,7 @@ import type {
   DiagramLayoutDirection,
 } from '../types/excalidraw.ts';
 import { computeConnectorGeometry, computePointOnConnector, getSpecializedShapeSVGPath } from './canvasProEngine.ts';
+export { computeConnectorGeometry, computePointOnConnector };
 import {
   getEffectiveFontSize,
   getShapeSafeTextBox,
@@ -123,6 +124,8 @@ export function createExcalidrawElement(
     attachedToId: partial.attachedToId,
     attachOffset: partial.attachOffset,
     slaMetric: partial.slaMetric,
+    tags: partial.tags,
+    adrIds: partial.adrIds,
     linkTarget: partial.linkTarget,
   };
 }
@@ -150,7 +153,12 @@ export function getNormalizedBounds(el: Pick<ExcalidrawElement, 'x' | 'y' | 'wid
 /**
  * Hit-testing logic for picking elements on the infinite canvas.
  */
-export function hitTestElement(el: ExcalidrawElement, worldPoint: Point, tolerance = 8): boolean {
+export function hitTestElement(
+  el: ExcalidrawElement,
+  worldPoint: Point,
+  tolerance = 8,
+  allElements?: ExcalidrawElement[]
+): boolean {
   if (el.isDeleted) return false;
 
   if (el.type === 'freedraw' && el.points && el.points.length > 0) {
@@ -162,8 +170,18 @@ export function hitTestElement(el: ExcalidrawElement, worldPoint: Point, toleran
     return false;
   }
 
+  if (el.shapeVariant === 'alignment-scale') {
+    const b = getNormalizedBounds(el);
+    return (
+      worldPoint.x >= b.minX - 24 - tolerance &&
+      worldPoint.x <= b.maxX + 24 + tolerance &&
+      worldPoint.y >= b.minY - 72 - tolerance &&
+      worldPoint.y <= b.maxY + 48 + tolerance
+    );
+  }
+
   if ((el.type === 'arrow' || el.type === 'line') && el.points && el.points.length >= 2) {
-    const geom = computeConnectorGeometry(el);
+    const geom = computeConnectorGeometry(el, allElements);
     const hitTol = tolerance + 6;
     if (el.arrowRouting === 'curved' || el.controlPoint) {
       const steps = 20;
@@ -196,7 +214,7 @@ export function hitTestElement(el: ExcalidrawElement, worldPoint: Point, toleran
     }
 
     if (el.text && el.text.trim().length > 0) {
-      const labelPt = computePointOnConnector(el, el.labelPosition ?? 0.5);
+      const labelPt = computePointOnConnector(el, el.labelPosition ?? 0.5, allElements);
       const labelHalfW = Math.max(24, el.text.trim().length * 5);
       if (
         Math.abs(worldPoint.x - labelPt.x) <= labelHalfW + tolerance &&
@@ -669,6 +687,60 @@ export function exportElementsToSVGString(
       const w2y = tip.y + len * 0.45 * Math.sin(angle + Math.PI / 2);
       return `<path d="M ${baseX} ${baseY} L ${w1x} ${w1y} M ${baseX} ${baseY} L ${w2x} ${w2y} M ${baseX} ${baseY} L ${tip.x} ${tip.y}" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" />`;
     }
+    if (headType === 'one-mandatory') {
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const px = Math.cos(angle - Math.PI / 2) * 7.5;
+      const py = Math.sin(angle - Math.PI / 2) * 7.5;
+      const b1x = tip.x - 5 * cos;
+      const b1y = tip.y - 5 * sin;
+      const b2x = tip.x - 10.5 * cos;
+      const b2y = tip.y - 10.5 * sin;
+      return `<path d="M ${b1x - px} ${b1y - py} L ${b1x + px} ${b1y + py} M ${b2x - px} ${b2y - py} L ${b2x + px} ${b2y + py}" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" />`;
+    }
+    if (headType === 'one-optional') {
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const px = Math.cos(angle - Math.PI / 2) * 7.5;
+      const py = Math.sin(angle - Math.PI / 2) * 7.5;
+      const bx = tip.x - 5 * cos;
+      const by = tip.y - 5 * sin;
+      const cx = tip.x - 13 * cos;
+      const cy = tip.y - 13 * sin;
+      const fillBg = transparent ? '#ffffff' : viewBackgroundColor;
+      return `<path d="M ${bx - px} ${by - py} L ${bx + px} ${by + py}" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" /><circle cx="${cx}" cy="${cy}" r="4.2" fill="${fillBg}" stroke="${color}" stroke-width="${strokeWidth}" />`;
+    }
+    if (headType === 'many-mandatory') {
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const baseX = tip.x - len * 0.85 * cos;
+      const baseY = tip.y - len * 0.85 * sin;
+      const px = Math.cos(angle - Math.PI / 2);
+      const py = Math.sin(angle - Math.PI / 2);
+      const w1x = tip.x + px * len * 0.44;
+      const w1y = tip.y + py * len * 0.44;
+      const w2x = tip.x - px * len * 0.44;
+      const w2y = tip.y - py * len * 0.44;
+      const barX = tip.x - (len * 0.85 + 5) * cos;
+      const barY = tip.y - (len * 0.85 + 5) * sin;
+      return `<path d="M ${baseX} ${baseY} L ${w1x} ${w1y} M ${baseX} ${baseY} L ${w2x} ${w2y} M ${baseX} ${baseY} L ${tip.x} ${tip.y} M ${barX - px * 7.5} ${barY - py * 7.5} L ${barX + px * 7.5} ${barY + py * 7.5}" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" />`;
+    }
+    if (headType === 'many-optional') {
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const baseX = tip.x - len * 0.85 * cos;
+      const baseY = tip.y - len * 0.85 * sin;
+      const px = Math.cos(angle - Math.PI / 2);
+      const py = Math.sin(angle - Math.PI / 2);
+      const w1x = tip.x + px * len * 0.44;
+      const w1y = tip.y + py * len * 0.44;
+      const w2x = tip.x - px * len * 0.44;
+      const w2y = tip.y - py * len * 0.44;
+      const cx = tip.x - (len * 0.85 + 6.5) * cos;
+      const cy = tip.y - (len * 0.85 + 6.5) * sin;
+      const fillBg = transparent ? '#ffffff' : viewBackgroundColor;
+      return `<path d="M ${baseX} ${baseY} L ${w1x} ${w1y} M ${baseX} ${baseY} L ${w2x} ${w2y} M ${baseX} ${baseY} L ${tip.x} ${tip.y}" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round" /><circle cx="${cx}" cy="${cy}" r="4.2" fill="${fillBg}" stroke="${color}" stroke-width="${strokeWidth}" />`;
+    }
     const p1x = tip.x - len * Math.cos(angle - Math.PI / 6);
     const p1y = tip.y - len * Math.sin(angle - Math.PI / 6);
     const p2x = tip.x - len * Math.cos(angle + Math.PI / 6);
@@ -963,35 +1035,90 @@ export default function WireframeGeneratedView() {
 }`;
   }
 
-  // Default: HTML5 + Tailwind CSS (renders directly inside live preview iframe)
+  const renderHtmlElementBlock = (el: ExcalidrawElement, idx: number) => {
+    const label = (el.text || '').trim() || `Component ${idx + 1}`;
+    const variant = el.shapeVariant;
+    if (variant === 'wire-navbar') {
+      return `<nav class="wf-nav"><strong>${label}</strong><div class="wf-nav-links"><span>Overview</span><span>Pricing</span><button type="button" onclick="document.getElementById('status').innerText='Signed in'">Sign in</button></div></nav>`;
+    }
+    if (variant === 'wire-input') {
+      return `<label class="wf-field"><span>${label}</span><input type="text" placeholder="${label}" oninput="document.getElementById('status').innerText='Input: ' + this.value" /></label>`;
+    }
+    if (variant === 'wire-button') {
+      return `<button type="button" class="wf-btn-primary" onclick="document.getElementById('status').innerText='Clicked: ${label.replace(/'/g, '')}'">${label}</button>`;
+    }
+    if (variant === 'wire-card') {
+      return `<div class="wf-card"><div class="wf-card-kicker">CARD</div><h3>${label}</h3><p>Interactive card container mapped from wireframe.</p></div>`;
+    }
+    if (variant === 'status-badge') {
+      return `<span class="wf-badge">${label}</span>`;
+    }
+    return `<div class="wf-card">
+        <div class="wf-card-kicker">NODE 0${idx + 1}</div>
+        <h3>${label}</h3>
+        <p>Mapped from canvas geometry (${Math.round(Math.abs(el.width) || 160)}×${Math.round(Math.abs(el.height) || 84)}px).</p>
+      </div>`;
+  };
+
+  const renderedBlocks =
+    visible.length > 0
+      ? visible
+          .slice(0, 12)
+          .sort((a, b) => a.y - b.y || a.x - b.x)
+          .map((el, idx) => renderHtmlElementBlock(el, idx))
+          .join('\n      ')
+      : featureItems
+          .map(
+            (item, idx) => `<div class="wf-card">
+        <div class="wf-card-kicker">NODE 0${idx + 1}</div>
+        <h3>${item}</h3>
+        <p>Interactive block ready from wireframe canvas.</p>
+      </div>`
+          )
+          .join('\n      ');
+
+  // Default: HTML5 + Tailwind CSS (renders directly inside live preview iframe even offline)
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: ${isDark ? '#0b0d12' : '#f8fafc'}; color: ${isDark ? '#f1f5f9' : '#0f172a'}; }
+    .wf-shell { max-width: 780px; margin: 0 auto; }
+    .wf-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid ${isDark ? '#1e293b' : '#e2e8f0'}; }
+    .wf-kicker { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6965db; font-family: ui-monospace, monospace; }
+    .wf-header h1 { margin: 2px 0 0; font-size: 18px; line-height: 1.25; }
+    .wf-status { font-size: 11px; font-family: ui-monospace, monospace; color: #10b981; min-height: 16px; margin-bottom: 10px; }
+    .wf-stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: start; }
+    .wf-nav { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 10px; border: 1px solid ${isDark ? '#273043' : '#cbd5e1'}; background: ${isDark ? '#131722' : '#ffffff'}; }
+    .wf-nav-links { display: flex; align-items: center; gap: 12px; font-size: 12px; }
+    .wf-nav-links button, .wf-btn-primary { padding: 8px 14px; border-radius: 8px; border: 0; background: #6965db; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .wf-btn-primary:hover { background: #5854cc; }
+    .wf-field { display: flex; flex-direction: column; gap: 6px; font-size: 11px; font-weight: 600; }
+    .wf-field input { padding: 8px 10px; border-radius: 8px; border: 1px solid ${isDark ? '#334155' : '#cbd5e1'}; background: ${isDark ? '#0f172a' : '#ffffff'}; color: inherit; font-size: 12px; }
+    .wf-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid ${isDark ? '#273043' : '#e2e8f0'}; background: ${isDark ? '#131722' : '#ffffff'}; font-size: 12px; cursor: pointer; }
+    .wf-badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 6px; background: ${isDark ? '#1e293b' : '#e0e7ff'}; color: ${isDark ? '#a5b4fc' : '#3730a3'}; font-size: 11px; font-weight: 600; width: fit-content; }
+    .wf-card { padding: 14px; border-radius: 12px; border: 1px solid ${isDark ? '#273043' : '#e2e8f0'}; background: ${isDark ? '#131722' : '#ffffff'}; }
+    .wf-card-kicker { font-size: 10px; font-family: ui-monospace, monospace; color: #6965db; margin-bottom: 4px; }
+    .wf-card h3 { margin: 0 0 6px; font-size: 14px; }
+    .wf-card p { margin: 0; font-size: 11.5px; opacity: 0.72; }
+  </style>
 </head>
-<body class="${isDark ? 'bg-neutral-950 text-neutral-100' : 'bg-neutral-50 text-neutral-900'} p-6 font-sans">
-  <div class="max-w-4xl mx-auto">
-    <header class="flex items-center justify-between pb-5 mb-6 border-b ${isDark ? 'border-neutral-800' : 'border-neutral-200'}">
+<body>
+  <div class="wf-shell">
+    <header class="wf-header">
       <div>
-        <div class="text-xs font-mono text-[#6965db] font-semibold">LIVE WIREFRAME PREVIEW</div>
-        <h1 class="text-2xl font-bold tracking-tight mt-0.5">${primaryTitle}</h1>
+        <div class="wf-kicker">LIVE WIREFRAME PREVIEW</div>
+        <h1>${primaryTitle}</h1>
       </div>
-      <button onclick="document.getElementById('status').innerText = 'Action executed!'" class="px-4 py-2 rounded-lg bg-[#6965db] hover:bg-[#5b57d1] text-white text-xs font-semibold">
+      <button type="button" class="wf-btn-primary" onclick="document.getElementById('status').innerText = 'Action executed!'">
         Run Action
       </button>
     </header>
-    <p id="status" class="text-xs font-mono text-emerald-600 mb-4"></p>
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      ${featureItems
-        .map(
-          (item, idx) => `<div class="p-5 rounded-xl border ${isDark ? 'bg-neutral-900 border-neutral-800' : 'bg-white border-neutral-200'} shadow-sm">
-        <div class="text-xs font-mono text-[#6965db] mb-1">NODE 0${idx + 1}</div>
-        <h3 class="text-base font-bold mb-1.5">${item}</h3>
-        <p class="text-xs opacity-70">Mapped from canvas shape geometry (${visible[idx]?.width || 160}x${visible[idx]?.height || 84}px).</p>
-      </div>`
-        )
-        .join('\n      ')}
+    <div id="status" class="wf-status"></div>
+    <div class="wf-stack">
+      ${renderedBlocks}
     </div>
   </div>
 </body>

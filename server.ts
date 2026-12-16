@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import http from 'http';
 import path from 'path';
 import fs from 'fs/promises';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
@@ -288,11 +289,34 @@ async function startServer() {
     }
   }
 
+  let workspaceWriteQueue: Promise<void> = Promise.resolve();
+
   async function writePersistedWorkspace(payload: PersistedWorkspacePayload): Promise<void> {
-    await fs.mkdir(dataDir, { recursive: true });
-    const tmpFile = `${workspaceStateFile}.${Date.now()}.tmp`;
-    await fs.writeFile(tmpFile, JSON.stringify(payload), 'utf-8');
-    await fs.rename(tmpFile, workspaceStateFile);
+    const serialized = JSON.stringify(payload);
+    const run = async () => {
+      await fs.mkdir(dataDir, { recursive: true });
+      const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+      const tmpFile = `${workspaceStateFile}.${uniqueSuffix}.tmp`;
+      try {
+        await fs.writeFile(tmpFile, serialized, 'utf-8');
+        try {
+          await fs.rename(tmpFile, workspaceStateFile);
+        } catch (renameErr: unknown) {
+          const code = (renameErr as NodeJS.ErrnoException)?.code;
+          if (code === 'EPERM' || code === 'EBUSY' || code === 'EXDEV') {
+            await fs.writeFile(workspaceStateFile, serialized, 'utf-8');
+          } else {
+            throw renameErr;
+          }
+        }
+      } finally {
+        await fs.unlink(tmpFile).catch(() => {});
+      }
+    };
+
+    const next = workspaceWriteQueue.then(run, run);
+    workspaceWriteQueue = next.catch(() => {});
+    return next;
   }
 
   app.post('/api/auth/guest', async (req, res) => {
@@ -424,8 +448,14 @@ async function startServer() {
         folderCount: nextPayload.folders.length,
       });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to persist workspace state.';
-      res.status(500).json({ ok: false, error: message });
+      const code = (err as NodeJS.ErrnoException)?.code;
+      const isDiskFull = code === 'ENOSPC';
+      const message = isDiskFull
+        ? 'Server disk is full (ENOSPC); changes are still preserved in your local browser vault.'
+        : err instanceof Error
+        ? err.message
+        : 'Failed to persist workspace state.';
+      res.status(isDiskFull ? 507 : 500).json({ ok: false, code: code || 'WRITE_FAILED', error: message });
     }
   });
 
@@ -719,9 +749,10 @@ Return both valid Mermaid flowchart code (starting with "flowchart ${direction}"
 
       const ai = getGeminiClient();
       if (!ai) {
-        res.status(503).json({
-          error:
-            'GEMINI_API_KEY is not configured in Settings > Secrets. Using local deterministic compiler instead.',
+        res.status(200).json({
+          fallback: true,
+          reason: 'unconfigured',
+          message: 'Using local deterministic Wireframe-to-Code compiler.',
         });
         return;
       }
@@ -4494,7 +4525,7 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);

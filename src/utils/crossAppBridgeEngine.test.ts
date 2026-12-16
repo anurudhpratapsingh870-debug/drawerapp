@@ -14,6 +14,7 @@ import {
   promoteBoardToAtlas,
   promoteBoardToDeck,
   promoteFlowToSchema,
+  promoteFrameToTrace,
   promoteHuddleToPlan,
   promoteSchemaToPlan,
   promoteTraceToFrame,
@@ -178,7 +179,10 @@ test('Any board -> Deck, Multi-board -> Deck, and Board -> Atlas work cleanly ac
   const deckRes = promoteBoardToDeck(planScene, [planScene, flowScene], 'light');
   assert.equal(deckRes.targetApp, 'deck');
   const deckData = deckRes.newScene.studioData?.deck as DeckState | undefined;
-  assert.ok(deckData?.slides.some((s) => s.portal?.sceneId === 'scene_plan_1'));
+  assert.ok(deckData && deckData.slides.length >= 5);
+  assert.ok(deckData.slides.some((s) => s.title.includes('Delivery Health') && s.metrics.some((m) => !m.value.startsWith('0 pts'))));
+  assert.ok(deckData.slides.some((s) => s.portal?.sceneId === 'scene_plan_1'));
+  assert.ok(deckData.slides.some((s) => s.title.includes('Upcoming Milestones') && s.bullets.some((b) => b.includes('◆'))));
 
   const multiDeck = compileBoardsToDeck([planScene, flowScene], 'Q3 Executive Bundle', 'dark');
   assert.equal(multiDeck.targetApp, 'deck');
@@ -193,3 +197,23 @@ test('Any board -> Deck, Multi-board -> Deck, and Board -> Atlas work cleanly ac
   assert.ok(getAvailableBridgesForScene(flowScene).some((b) => b.id === 'flow-to-schema'));
   assert.equal(runCrossAppBridge('flow-to-schema', flowScene, [flowScene]).targetApp, 'architect');
 });
+
+test('Frame -> Trace promotes artboards and nodes into annotated wireframe rectangles and arrows', () => {
+  const frameScene = makeBaseScene({
+    id: 'scene_frame_1',
+    appType: 'frame',
+    title: 'Mobile Onboarding Prototype',
+  });
+  assert.ok(getAvailableBridgesForScene(frameScene).some((b) => b.id === 'frame-to-trace'));
+
+  const res = promoteFrameToTrace(frameScene, 'light');
+  assert.equal(res.targetApp, 'sketch');
+  assert.equal(res.newScene.appType, 'sketch');
+  assert.match(res.newScene.title, /Sketch & Annotate/);
+  assert.ok(res.newScene.elements.length >= 6);
+  assert.ok(res.newScene.elements.some((e) => e.type === 'arrow'));
+
+  const viaBridge = runCrossAppBridge('frame-to-trace', frameScene, [frameScene]);
+  assert.equal(viaBridge.targetApp, 'sketch');
+});
+

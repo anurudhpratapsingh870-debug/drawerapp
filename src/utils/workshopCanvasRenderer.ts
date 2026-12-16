@@ -600,5 +600,335 @@ export function drawWorkshopWidgetVariant({
     return true;
   }
 
+  // 8. Long-Form Markdown Workshop Doc Card
+  if (variant === 'workshop-doc') {
+    const rad = 12;
+    const headerH = 38;
+    const isDark = theme === 'dark';
+    ctx.save();
+    ctx.shadowColor = isDark ? 'rgba(0,0,0,0.42)' : 'rgba(15,23,42,0.08)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = fill && fill !== 'transparent' ? fill : isDark ? '#141923' : '#FFFFFF';
+    ctx.beginPath();
+    ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = Math.max(1.25, el.strokeWidth || 1.5);
+    ctx.stroke();
+
+    // Header strip
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
+    ctx.clip();
+    ctx.fillStyle = isDark ? '#1E293B' : '#F8FAFC';
+    ctx.fillRect(b.minX, b.minY, b.width, headerH);
+    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.08)' : '#E2E8F0';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(b.minX, b.minY + headerH);
+    ctx.lineTo(b.maxX, b.minY + headerH);
+    ctx.stroke();
+
+    ctx.fillStyle = accentHex;
+    ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('DOC BRIEF · MARKDOWN', b.minX + 16, b.minY + headerH / 2);
+
+    ctx.fillStyle = isDark ? '#94A3B8' : '#64748B';
+    ctx.font = '500 10px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('Double-click to edit', b.maxX - 16, b.minY + headerH / 2);
+
+    if (!textHidden) {
+      const rawLines = (el.text || '# Workshop Brief').split('\n');
+      const padX = 18;
+      const maxW = Math.max(80, b.width - padX * 2);
+      let curY = b.minY + headerH + 16;
+      const bottomLimit = b.maxY - 14;
+
+      const wrapSegment = (textStr: string, fontStr: string, availW: number): string[] => {
+        ctx.font = fontStr;
+        const words = textStr.split(/\s+/).filter(Boolean);
+        if (words.length === 0) return [''];
+        const out: string[] = [];
+        let line = '';
+        for (const w of words) {
+          const cand = line ? `${line} ${w}` : w;
+          if (ctx.measureText(cand).width <= availW) {
+            line = cand;
+          } else {
+            if (line) out.push(line);
+            line = w;
+          }
+        }
+        if (line) out.push(line);
+        return out;
+      };
+
+      for (const raw of rawLines) {
+        if (curY > bottomLimit) break;
+        const trimmed = raw.trim();
+        if (!trimmed) {
+          curY += 8;
+          continue;
+        }
+
+        if (trimmed.startsWith('# ')) {
+          const heading = trimmed.slice(2).trim();
+          const fnt = `700 16px ${fontName}`;
+          const wrapped = wrapSegment(heading, fnt, maxW);
+          ctx.fillStyle = isDark ? '#F8FAFC' : '#0F172A';
+          ctx.font = fnt;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          for (const wl of wrapped) {
+            if (curY + 20 > bottomLimit) break;
+            ctx.fillText(wl, b.minX + padX, curY);
+            curY += 22;
+          }
+          ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.1)' : '#E2E8F0';
+          ctx.beginPath();
+          ctx.moveTo(b.minX + padX, curY + 1);
+          ctx.lineTo(b.maxX - padX, curY + 1);
+          ctx.stroke();
+          curY += 8;
+        } else if (trimmed.startsWith('## ')) {
+          const sub = trimmed.slice(3).trim();
+          const fnt = `700 12.5px ${fontName}`;
+          const wrapped = wrapSegment(sub, fnt, maxW);
+          ctx.fillStyle = isDark ? '#A5B4FC' : '#4338CA';
+          ctx.font = fnt;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          for (const wl of wrapped) {
+            if (curY + 16 > bottomLimit) break;
+            ctx.fillText(wl, b.minX + padX, curY);
+            curY += 18;
+          }
+          curY += 2;
+        } else if (/^-\s+\[( |x|X)\]\s+/.test(trimmed)) {
+          const checked = /^-\s+\[(x|X)\]/.test(trimmed);
+          const itemText = trimmed.replace(/^-\s+\[( |x|X)\]\s+/, '').trim();
+          const fnt = `500 12.5px ${fontName}`;
+          const wrapped = wrapSegment(itemText, fnt, maxW - 22);
+          ctx.strokeStyle = checked ? '#10B981' : isDark ? '#64748B' : '#94A3B8';
+          ctx.fillStyle = checked ? '#10B981' : 'transparent';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.roundRect(b.minX + padX, curY + 2, 13, 13, 3.5);
+          if (checked) ctx.fill();
+          ctx.stroke();
+          if (checked) {
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 1.7;
+            ctx.beginPath();
+            ctx.moveTo(b.minX + padX + 3, curY + 8.5);
+            ctx.lineTo(b.minX + padX + 5.8, curY + 11.2);
+            ctx.lineTo(b.minX + padX + 10.2, curY + 5.6);
+            ctx.stroke();
+          }
+          ctx.fillStyle = checked
+            ? isDark ? '#64748B' : '#94A3B8'
+            : isDark ? '#E2E8F0' : '#1E293B';
+          ctx.font = fnt;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          for (const wl of wrapped) {
+            if (curY + 16 > bottomLimit) break;
+            ctx.fillText(wl, b.minX + padX + 20, curY);
+            curY += 18;
+          }
+        } else if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+          const bullet = trimmed.slice(2).trim();
+          const fnt = `500 12.5px ${fontName}`;
+          const wrapped = wrapSegment(bullet, fnt, maxW - 16);
+          ctx.fillStyle = accentHex;
+          ctx.beginPath();
+          ctx.arc(b.minX + padX + 4, curY + 7, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = isDark ? '#E2E8F0' : '#334155';
+          ctx.font = fnt;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          for (const wl of wrapped) {
+            if (curY + 16 > bottomLimit) break;
+            ctx.fillText(wl, b.minX + padX + 14, curY);
+            curY += 18;
+          }
+        } else {
+          const fnt = `400 12.5px ${fontName}`;
+          const wrapped = wrapSegment(trimmed, fnt, maxW);
+          ctx.fillStyle = isDark ? '#CBD5E1' : '#334155';
+          ctx.font = fnt;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          for (const wl of wrapped) {
+            if (curY + 16 > bottomLimit) break;
+            ctx.fillText(wl, b.minX + padX, curY);
+            curY += 18;
+          }
+        }
+      }
+    }
+    ctx.restore();
+    ctx.restore();
+    return true;
+  }
+
   return false;
 }
+
+const ALIGNMENT_SCORES = ['1', '2', '3', '4', '5'] as const;
+
+export function hitTestAlignmentScaleScore(
+  el: ExcalidrawElement,
+  worldPt: { x: number; y: number }
+): string | null {
+  if (el.shapeVariant !== 'alignment-scale') return null;
+  const startX = el.x;
+  const endX =
+    el.points && el.points.length >= 2
+      ? el.x + el.points[el.points.length - 1].x
+      : el.x + Math.max(120, el.width || 560);
+  const trackW = Math.max(120, endX - startX);
+  const baseY = el.y;
+  if (worldPt.y < baseY - 70 || worldPt.y > baseY + 46) return null;
+
+  let closestScore: string | null = null;
+  let closestDist = 26;
+  ALIGNMENT_SCORES.forEach((score, idx) => {
+    const tickX = startX + (idx / 4) * trackW;
+    const dist = Math.abs(worldPt.x - tickX);
+    if (dist <= closestDist) {
+      closestDist = dist;
+      closestScore = score;
+    }
+  });
+  return closestScore;
+}
+
+export function drawAlignmentScaleVariant({
+  ctx,
+  el,
+  b,
+  theme,
+  stroke,
+  accentHex,
+  fontName,
+  currentUserKey,
+}: {
+  ctx: CanvasRenderingContext2D;
+  el: ExcalidrawElement;
+  b: BoundsRect;
+  theme: 'light' | 'dark';
+  stroke: string;
+  accentHex: string;
+  fontName: string;
+  currentUserKey?: string;
+}): void {
+  const isDark = theme === 'dark';
+  const startX = el.x;
+  const endX =
+    el.points && el.points.length >= 2
+      ? el.x + el.points[el.points.length - 1].x
+      : b.maxX;
+  const trackW = Math.max(120, endX - startX);
+  const baseY = el.y;
+  const votes = el.alignmentVotes || { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
+  const userVote = currentUserKey && el.alignmentUserVotes ? String(el.alignmentUserVotes[currentUserKey] || '') : '';
+  const totalVotes = ALIGNMENT_SCORES.reduce((acc, k) => acc + (votes[k] || 0), 0);
+  const maxBucket = Math.max(1, ...ALIGNMENT_SCORES.map((k) => votes[k] || 0));
+  const weightedSum = ALIGNMENT_SCORES.reduce((acc, k) => acc + Number(k) * (votes[k] || 0), 0);
+  const avgScore = totalVotes > 0 ? (weightedSum / totalVotes).toFixed(1) : null;
+
+  ctx.save();
+
+  // Track gradient rail
+  const grad = ctx.createLinearGradient(startX, baseY, startX + trackW, baseY);
+  grad.addColorStop(0, '#EF4444');
+  grad.addColorStop(0.5, '#F59E0B');
+  grad.addColorStop(1, '#10B981');
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = Math.max(3, el.strokeWidth || 3);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(startX, baseY);
+  ctx.lineTo(startX + trackW, baseY);
+  ctx.stroke();
+
+  // Summary badge top-right above scale
+  const summaryText =
+    totalVotes > 0 ? `${totalVotes} vote${totalVotes === 1 ? '' : 's'} · Avg ${avgScore}/5` : 'Click 1–5 to vote';
+  ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
+  const badgeW = Math.max(96, ctx.measureText(summaryText).width + 16);
+  ctx.fillStyle = isDark ? 'rgba(30,41,59,0.9)' : 'rgba(248,250,252,0.95)';
+  ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.28)' : '#E2E8F0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(startX + trackW - badgeW, baseY - 68, badgeW, 20, 10);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = totalVotes > 0 ? accentHex : isDark ? '#94A3B8' : '#64748B';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(summaryText, startX + trackW - badgeW / 2, baseY - 58);
+
+  // 1..5 ticks, live vertical histogram bars, and clickable number chips
+  ALIGNMENT_SCORES.forEach((score, idx) => {
+    const tx = startX + (idx / 4) * trackW;
+    const count = votes[score] || 0;
+    const isMine = userVote === score;
+
+    // Live vertical histogram bar above track
+    if (count > 0) {
+      const barH = Math.max(10, Math.round((count / maxBucket) * 40));
+      ctx.fillStyle = isMine
+        ? accentHex
+        : idx <= 1
+        ? isDark ? 'rgba(239,68,68,0.65)' : 'rgba(239,68,68,0.55)'
+        : idx === 2
+        ? isDark ? 'rgba(245,158,11,0.65)' : 'rgba(245,158,11,0.55)'
+        : isDark ? 'rgba(16,185,129,0.7)' : 'rgba(16,185,129,0.6)';
+      ctx.beginPath();
+      ctx.roundRect(tx - 11, baseY - 8 - barH, 22, barH, [5, 5, 2, 2]);
+      ctx.fill();
+
+      ctx.fillStyle = isDark ? '#F8FAFC' : '#0F172A';
+      ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(String(count), tx, baseY - 10 - barH);
+    }
+
+    // Tick notch on track
+    ctx.strokeStyle = isDark ? '#94A3B8' : stroke || '#475569';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(tx, baseY - 5);
+    ctx.lineTo(tx, baseY + 5);
+    ctx.stroke();
+
+    // Interactive circular 1..5 score chip below track
+    const chipY = baseY + 23;
+    ctx.fillStyle = isMine ? accentHex : isDark ? '#1E293B' : '#FFFFFF';
+    ctx.strokeStyle = isMine ? accentHex : isDark ? '#475569' : '#CBD5E1';
+    ctx.lineWidth = isMine ? 2 : 1.5;
+    ctx.beginPath();
+    ctx.arc(tx, chipY, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isMine ? '#FFFFFF' : isDark ? '#F1F5F9' : '#0F172A';
+    ctx.font = `700 11.5px ${fontName}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(score, tx, chipY + 0.5);
+  });
+
+  ctx.restore();
+}
+

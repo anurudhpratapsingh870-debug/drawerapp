@@ -252,6 +252,51 @@ export function getShapeSafeTextBox(
     };
   }
 
+  if (el.shapeVariant === 'wire-card') {
+    const mediaH = Math.round(height * 0.44);
+    const padX = 12;
+    const padTop = mediaH + 8;
+    const padBottom = 10;
+    return {
+      x: minX + padX,
+      y: minY + padTop,
+      width: Math.max(36, width - padX * 2),
+      height: Math.max(24, height - padTop - padBottom),
+      paddingX: padX,
+      paddingY: 8,
+      bottomReserved: padBottom,
+    };
+  }
+
+  if (el.shapeVariant === 'wire-input') {
+    const padX = 12;
+    const padRight = 22;
+    const padY = 6;
+    return {
+      x: minX + padX,
+      y: minY + padY,
+      width: Math.max(32, width - padX - padRight),
+      height: Math.max(20, height - padY * 2),
+      paddingX: padX,
+      paddingY: padY,
+      bottomReserved: 0,
+    };
+  }
+
+  if (el.shapeVariant === 'callout') {
+    const padX = 12;
+    const padY = 8;
+    return {
+      x: minX + padX,
+      y: minY + padY,
+      width: Math.max(32, width - padX * 2),
+      height: Math.max(20, height - padY * 2),
+      paddingX: padX,
+      paddingY: padY,
+      bottomReserved: 0,
+    };
+  }
+
   const padX = 14;
   const padY = 10;
   return {

@@ -1,5 +1,9 @@
 import { ExcalidrawElement, Point } from '../types/excalidraw';
-import { getNormalizedBounds } from './excalidrawEngine';
+import {
+  computeConnectorGeometry,
+  computePointOnConnector,
+  getNormalizedBounds,
+} from './excalidrawEngine';
 
 export interface SpatialBBox {
   minX: number;
@@ -340,12 +344,34 @@ export class RTreeIndex<T = unknown> {
   }
 }
 
-export function computeElementSpatialBounds(el: ExcalidrawElement): SpatialBBox {
+export function computeElementSpatialBounds(
+  el: ExcalidrawElement,
+  allElements?: ExcalidrawElement[]
+): SpatialBBox {
   const b = getNormalizedBounds(el);
   let minX = b.minX;
   let minY = b.minY;
   let maxX = b.maxX;
   let maxY = b.maxY;
+
+  if ((el.type === 'arrow' || el.type === 'line') && el.points && el.points.length >= 2) {
+    const geom = computeConnectorGeometry(el, allElements);
+    const pts = [geom.start, geom.end, geom.control, ...geom.elbowPoints];
+    for (const pt of pts) {
+      if (pt.x < minX) minX = pt.x;
+      if (pt.y < minY) minY = pt.y;
+      if (pt.x > maxX) maxX = pt.x;
+      if (pt.y > maxY) maxY = pt.y;
+    }
+    if (el.text && el.text.trim().length > 0) {
+      const labelPt = computePointOnConnector(el, el.labelPosition ?? 0.5, allElements);
+      const labelHalfW = Math.max(28, el.text.trim().length * 5.2);
+      minX = Math.min(minX, labelPt.x - labelHalfW);
+      maxX = Math.max(maxX, labelPt.x + labelHalfW);
+      minY = Math.min(minY, labelPt.y - 18);
+      maxY = Math.max(maxY, labelPt.y + 18);
+    }
+  }
 
   // Include curved connector control point + elbow padding so connectors stay indexed accurately
   if (el.controlPoint) {
@@ -355,6 +381,11 @@ export function computeElementSpatialBounds(el: ExcalidrawElement): SpatialBBox 
     if (cy < minY) minY = cy;
     if (cx > maxX) maxX = cx;
     if (cy > maxY) maxY = cy;
+  }
+
+  if (el.shapeVariant === 'alignment-scale') {
+    minY -= 72;
+    maxY += 48;
   }
 
   const strokePad = Math.max(4, (el.strokeWidth || 2) + (el.type === 'frame' ? 28 : 6));
@@ -377,6 +408,11 @@ export class CanvasSpatialIndex {
     return this.tree.size;
   }
 
+  public clear(): void {
+    this.tree.clear();
+    this.byId.clear();
+  }
+
   public rebuild(elements: ExcalidrawElement[]): void {
     const items: SpatialItem<ExcalidrawElement>[] = [];
     this.byId.clear();
@@ -384,7 +420,7 @@ export class CanvasSpatialIndex {
     for (let i = 0; i < elements.length; i++) {
       const el = elements[i];
       if (el.isDeleted || el.isHidden) continue;
-      const box = computeElementSpatialBounds(el);
+      const box = computeElementSpatialBounds(el, elements);
       const item: SpatialItem<ExcalidrawElement> = {
         id: el.id,
         zIndex: i,

@@ -11,6 +11,7 @@ import {
 interface CanvasLayersPanelProps {
   visibleElements: ExcalidrawElement[];
   selectedIds: string[];
+  facilitatorMode?: boolean;
   renderLayerIcon: (type: ElementType) => React.ReactNode;
   onClose: () => void;
   onSelectElement: (id: string, shiftKey: boolean) => void;
@@ -23,6 +24,7 @@ interface CanvasLayersPanelProps {
 export function CanvasLayersPanel({
   visibleElements,
   selectedIds,
+  facilitatorMode = true,
   renderLayerIcon,
   onClose,
   onSelectElement,
@@ -62,6 +64,7 @@ export function CanvasLayersPanel({
         ) : (
           [...visibleElements].reverse().map((el) => {
             const isSelected = selectedIds.includes(el.id);
+            const isProtectedFacilitatorLock = Boolean(el.facilitatorLocked && !facilitatorMode);
             const layerLabel =
               el.frameName ||
               (el.text
@@ -87,15 +90,39 @@ export function CanvasLayersPanel({
                 </button>
                 <button
                   type="button"
-                  aria-label={el.locked ? `Unlock ${layerLabel}` : `Lock ${layerLabel}`}
+                  disabled={isProtectedFacilitatorLock}
+                  title={
+                    el.facilitatorLocked
+                      ? facilitatorMode
+                        ? 'Facilitator Locked — click to unlock'
+                        : 'Locked by Facilitator — Participant View cannot unlock'
+                      : el.locked
+                      ? 'Unlock layer'
+                      : 'Lock layer'
+                  }
+                  aria-label={
+                    el.facilitatorLocked
+                      ? `Facilitator Locked: ${layerLabel}`
+                      : el.locked
+                      ? `Unlock ${layerLabel}`
+                      : `Lock ${layerLabel}`
+                  }
                   onClick={() => onToggleElementLock(el.id)}
-                  className={`p-1 rounded transition-opacity cursor-pointer ${
-                    el.locked
-                      ? 'text-[var(--velum-brass)] opacity-100'
-                      : 'opacity-0 group-hover:opacity-70 hover:opacity-100'
+                  className={`p-1 rounded transition-opacity ${
+                    el.facilitatorLocked
+                      ? isProtectedFacilitatorLock
+                        ? 'text-amber-500 opacity-90 cursor-not-allowed'
+                        : 'text-amber-500 opacity-100 cursor-pointer'
+                      : el.locked
+                      ? 'text-[var(--velum-brass)] opacity-100 cursor-pointer'
+                      : 'opacity-0 group-hover:opacity-70 hover:opacity-100 cursor-pointer'
                   }`}
                 >
-                  {el.locked ? <IconLock className="w-3 h-3" /> : <IconUnlock className="w-3 h-3" />}
+                  {el.locked || el.facilitatorLocked ? (
+                    <IconLock className="w-3 h-3" />
+                  ) : (
+                    <IconUnlock className="w-3 h-3" />
+                  )}
                 </button>
               </div>
             );

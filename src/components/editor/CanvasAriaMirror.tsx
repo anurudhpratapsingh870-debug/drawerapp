@@ -7,6 +7,8 @@ interface CanvasAriaMirrorProps {
   selectedIds: string[];
   comments?: CommentThread[];
   sceneTitle: string;
+  privateBrainstormActive?: boolean;
+  currentUserName?: string;
   onSelectElement: (elementId: string) => void;
   onEditElementText?: (elementId: string) => void;
 }
@@ -21,12 +23,18 @@ export function CanvasAriaMirror({
   selectedIds,
   comments = [],
   sceneTitle,
+  privateBrainstormActive = false,
+  currentUserName,
   onSelectElement,
   onEditElementText,
 }: CanvasAriaMirrorProps) {
   const nodes = useMemo(
-    () => buildCanvasAriaNodes(elements, selectedIds, comments).slice(0, 300),
-    [elements, selectedIds, comments]
+    () =>
+      buildCanvasAriaNodes(elements, selectedIds, comments, {
+        privateBrainstormActive,
+        currentUserName,
+      }).slice(0, 300),
+    [elements, selectedIds, comments, privateBrainstormActive, currentUserName]
   );
 
   return (

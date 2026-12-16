@@ -7,7 +7,7 @@
  * - Git PR and commit diff generation for CI workflows
  */
 
-import { SceneDocument, ExcalidrawElement } from '../types/excalidraw';
+import type { SceneDocument, ExcalidrawElement } from '../types/excalidraw.ts';
 
 export interface EmbeddedDiagramBlock {
   diagramId: string;

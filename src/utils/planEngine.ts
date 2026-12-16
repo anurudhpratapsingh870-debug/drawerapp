@@ -5,7 +5,7 @@ export type PlanViewMode = 'roadmap' | 'kanban' | 'dependencies' | 'table' | 'pr
 export type PlanItemKind = 'epic' | 'task' | 'milestone';
 export type PlanStatus = 'triage' | 'backlog' | 'planned' | 'in_progress' | 'review' | 'shipped';
 export type PlanPriority = 'p0' | 'p1' | 'p2' | 'p3';
-export type PlanSwimlaneGroup = 'none' | 'squad' | 'priority' | 'kind';
+export type PlanSwimlaneGroup = 'none' | 'squad' | 'priority' | 'kind' | 'epic';
 export type PlanRecurrence = 'none' | 'weekly' | 'biweekly' | 'monthly';
 export type PlanHealthStatus = 'on_track' | 'at_risk' | 'off_track';
 export type PlanPrioritizationFramework = 'rice' | 'wsjf';
@@ -160,6 +160,7 @@ export interface PlanItem {
   recurrence?: PlanRecurrence;
   customFields?: Record<string, string | number>;
   sourceChannel?: string;
+  targetDateIso?: string;
 }
 
 export interface PlanState {
@@ -182,6 +183,7 @@ export interface PlanState {
   activeSprintId?: string;
   completedSprintHistory?: PlanSprintSnapshot[];
   kanbanSwimlane?: PlanSwimlaneGroup;
+  quarterStartIso?: string;
 }
 
 export interface PlanDependencyEdge {
@@ -385,6 +387,8 @@ export function createDefaultPlanState(templateId?: string): PlanState {
 
   const now = Date.now();
   const hoursAgoIso = (hours: number) => new Date(now - hours * 3600_000).toISOString();
+  const daysFromNowIso = (days: number) => new Date(now + days * 86400_000).toISOString().slice(0, 10);
+  const quarterStartIso = getDefaultQuarterStartIso(now);
 
   const items: PlanItem[] = [
     {
@@ -508,6 +512,7 @@ export function createDefaultPlanState(templateId?: string): PlanState {
       startWeek: 4,
       durationWeeks: 4,
       points: 8,
+      parentEpicId: 'pln_2',
       dependencies: ['pln_2'],
       createdAtIso: hoursAgoIso(64),
       rice: { reach: 900, impact: 3, confidence: 80, effort: 2.5 },
@@ -552,6 +557,7 @@ export function createDefaultPlanState(templateId?: string): PlanState {
       startWeek: 7,
       durationWeeks: 3,
       points: 8,
+      parentEpicId: 'pln_4',
       dependencies: ['pln_2', 'pln_4'],
       createdAtIso: hoursAgoIso(36),
       rice: { reach: 1400, impact: 2, confidence: 80, effort: 3.5 },
@@ -571,6 +577,8 @@ export function createDefaultPlanState(templateId?: string): PlanState {
       startWeek: 7, // Intentionally overlaps pln_5 (ends week 8) & pln_6 (ends week 8) to showcase live conflict detection + auto-resolve!
       durationWeeks: 1,
       points: 3,
+      parentEpicId: 'pln_4',
+      targetDateIso: daysFromNowIso(21),
       dependencies: ['pln_4', 'pln_5', 'pln_6'],
       createdAtIso: hoursAgoIso(24),
       rice: { reach: 3500, impact: 3, confidence: 80, effort: 1 },
@@ -590,6 +598,7 @@ export function createDefaultPlanState(templateId?: string): PlanState {
       startWeek: 9,
       durationWeeks: 3,
       points: 8,
+      parentEpicId: 'pln_1',
       dependencies: ['pln_6'],
       createdAtIso: hoursAgoIso(20),
       rice: { reach: 420, impact: 2, confidence: 80, effort: 4 },
@@ -649,6 +658,7 @@ export function createDefaultPlanState(templateId?: string): PlanState {
     version: 1,
     viewMode: initialView,
     quarterLabel: 'Q3 2026',
+    quarterStartIso,
     totalWeeks: 12,
     sprints: DEFAULT_PLAN_SPRINTS.map((s) => ({ ...s })),
     squads: DEFAULT_PLAN_SQUADS.map((s) => ({ ...s })),
@@ -703,20 +713,31 @@ export function hydratePlanState(scene: Pick<SceneDocument, 'studioData'>): Plan
     version: 1,
     viewMode,
     quarterLabel: typeof raw.quarterLabel === 'string' && raw.quarterLabel.trim() ? raw.quarterLabel : defaults.quarterLabel,
-    totalWeeks: typeof raw.totalWeeks === 'number' && raw.totalWeeks >= 6 ? Math.min(24, raw.totalWeeks) : 12,
+    quarterStartIso:
+      typeof raw.quarterStartIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.quarterStartIso)
+        ? raw.quarterStartIso
+        : defaults.quarterStartIso,
+    totalWeeks:
+      typeof raw.totalWeeks === 'number' && Number.isFinite(raw.totalWeeks)
+        ? Math.max(12, Math.min(26, Math.round(raw.totalWeeks)))
+        : 12,
     sprints: Array.isArray(raw.sprints) && raw.sprints.length > 0 ? raw.sprints : defaults.sprints,
     squads: Array.isArray(raw.squads) && raw.squads.length > 0 ? raw.squads : defaults.squads,
     wipLimits: raw.wipLimits ? { ...defaults.wipLimits, ...raw.wipLimits } : defaults.wipLimits,
     items: raw.items.map((item) => ({
       ...item,
       status: PLAN_ALL_STATUSES.includes(item.status) ? item.status : 'planned',
-      startWeek: Math.max(0, Math.round(Number(item.startWeek) || 0)),
-      durationWeeks: Math.max(1, Math.round(Number(item.durationWeeks) || 1)),
-      points: Math.max(0, Math.round(Number(item.points) || 0)),
+      startWeek: Math.max(0, Math.min(25, Math.round(Number(item.startWeek) || 0))),
+      durationWeeks: Math.max(1, Math.min(16, Math.round(Number(item.durationWeeks) || 1))),
+      points: Math.max(0, Math.min(200, Math.round(Number(item.points) || 0))),
       dependencies: Array.isArray(item.dependencies) ? item.dependencies : [],
       subtasks: Array.isArray(item.subtasks) ? item.subtasks : undefined,
       customerRequests: Array.isArray(item.customerRequests) ? item.customerRequests : undefined,
       customFields: item.customFields && typeof item.customFields === 'object' ? item.customFields : undefined,
+      targetDateIso:
+        typeof item.targetDateIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.targetDateIso)
+          ? item.targetDateIso
+          : undefined,
     })),
     showCriticalPath: typeof raw.showCriticalPath === 'boolean' ? raw.showCriticalPath : true,
     updates: Array.isArray(raw.updates) ? raw.updates : defaults.updates,
@@ -730,7 +751,8 @@ export function hydratePlanState(scene: Pick<SceneDocument, 'studioData'>): Plan
     kanbanSwimlane:
       raw.kanbanSwimlane === 'squad' ||
       raw.kanbanSwimlane === 'priority' ||
-      raw.kanbanSwimlane === 'kind'
+      raw.kanbanSwimlane === 'kind' ||
+      raw.kanbanSwimlane === 'epic'
         ? raw.kanbanSwimlane
         : 'none',
   };
@@ -1619,6 +1641,141 @@ export function createItemFromTemplate(
 // Keys, Formatting, CSV & Markdown Exporters
 // ============================================================================
 
+export function getDefaultQuarterStartIso(nowMs: number = Date.now()): string {
+  const d = new Date(nowMs);
+  const utcDay = d.getUTCDay(); // 0=Sun..6=Sat
+  const diffToMonday = utcDay === 0 ? -6 : 1 - utcDay;
+  // Anchor Week 4 (Sprint 15 active sprint) on the current week's Monday
+  const week0Monday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + diffToMonday - 28));
+  return week0Monday.toISOString().slice(0, 10);
+}
+
+export function getWeekStartDate(weekIndex: number, quarterStartIso?: string): Date {
+  const baseIso =
+    quarterStartIso && /^\d{4}-\d{2}-\d{2}$/.test(quarterStartIso)
+      ? quarterStartIso
+      : getDefaultQuarterStartIso();
+  const [y, m, day] = baseIso.split('-').map((n) => parseInt(n, 10));
+  return new Date(Date.UTC(y, (m || 1) - 1, (day || 1) + Math.max(0, weekIndex) * 7));
+}
+
+export function formatWeekCalendarDate(weekIndex: number, quarterStartIso?: string): string {
+  const dt = getWeekStartDate(weekIndex, quarterStartIso);
+  return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+export function getItemTargetDateIso(item: PlanItem, quarterStartIso?: string): string {
+  if (item.targetDateIso && /^\d{4}-\d{2}-\d{2}$/.test(item.targetDateIso)) {
+    return item.targetDateIso;
+  }
+  const base = getWeekStartDate(item.startWeek, quarterStartIso);
+  const offsetDays = Math.max(1, item.durationWeeks * 7 - 3);
+  const end = new Date(base.getTime() + offsetDays * 86400_000);
+  return end.toISOString().slice(0, 10);
+}
+
+export function computeItemReadinessPct(item: PlanItem, allItems: PlanItem[]): number {
+  if (item.status === 'shipped') return 100;
+  const sub = computeSubtaskProgress(item);
+  if (sub.total > 0) return sub.pct;
+
+  const byId = new Map(allItems.map((i) => [i.id, i]));
+  const blockers = item.dependencies.map((id) => byId.get(id)).filter((b): b is PlanItem => Boolean(b));
+  const statusWeight: Record<PlanStatus, number> = {
+    triage: 0,
+    backlog: 10,
+    planned: 25,
+    in_progress: 60,
+    review: 85,
+    shipped: 100,
+  };
+  if (blockers.length > 0) {
+    const sum = blockers.reduce((acc, b) => acc + statusWeight[b.status], 0) + statusWeight[item.status];
+    return Math.round(sum / (blockers.length + 1));
+  }
+  return statusWeight[item.status];
+}
+
+export interface MilestoneCountdownEvaluation {
+  targetDateIso: string;
+  dateLabel: string;
+  daysRemaining: number;
+  status: 'shipped' | 'overdue' | 'soon' | 'on_track';
+  countdownLabel: string;
+  readinessPct: number;
+}
+
+export function evaluateMilestoneCountdown(
+  item: PlanItem,
+  allItems: PlanItem[],
+  quarterStartIso?: string,
+  nowMs: number = Date.now()
+): MilestoneCountdownEvaluation {
+  const targetDateIso = getItemTargetDateIso(item, quarterStartIso);
+  const [y, m, d] = targetDateIso.split('-').map((n) => parseInt(n, 10));
+  const targetDateUtc = Date.UTC(y, (m || 1) - 1, d || 1);
+  const todayUtc = (() => {
+    const dt = new Date(nowMs);
+    return Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
+  })();
+  const daysRemaining = Math.round((targetDateUtc - todayUtc) / 86400_000);
+  const dateLabel = new Date(targetDateUtc).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  const readinessPct = computeItemReadinessPct(item, allItems);
+
+  if (item.status === 'shipped') {
+    return {
+      targetDateIso,
+      dateLabel,
+      daysRemaining,
+      status: 'shipped',
+      countdownLabel: `Shipped · ${dateLabel}`,
+      readinessPct: 100,
+    };
+  }
+  if (daysRemaining < 0) {
+    return {
+      targetDateIso,
+      dateLabel,
+      daysRemaining,
+      status: 'overdue',
+      countdownLabel: `${Math.abs(daysRemaining)}d overdue`,
+      readinessPct,
+    };
+  }
+  if (daysRemaining === 0) {
+    return {
+      targetDateIso,
+      dateLabel,
+      daysRemaining: 0,
+      status: 'soon',
+      countdownLabel: 'Due today',
+      readinessPct,
+    };
+  }
+  if (daysRemaining <= 7) {
+    return {
+      targetDateIso,
+      dateLabel,
+      daysRemaining,
+      status: 'soon',
+      countdownLabel: `${daysRemaining}d left`,
+      readinessPct,
+    };
+  }
+  return {
+    targetDateIso,
+    dateLabel,
+    daysRemaining,
+    status: 'on_track',
+    countdownLabel: `${daysRemaining}d left`,
+    readinessPct,
+  };
+}
+
 export function getNextPlanKey(items: PlanItem[]): string {
   let maxNum = 100;
   for (const item of items) {
@@ -1648,6 +1805,7 @@ function escapeCsvCell(value: string | number): string {
 
 export function exportPlanToCsv(items: PlanItem[], squads: PlanSquad[]): string {
   const squadName = new Map(squads.map((s) => [s.id, s.name]));
+  const keyById = new Map(items.map((i) => [i.id, i.key]));
   const header = [
     'Key',
     'Title',
@@ -1662,6 +1820,8 @@ export function exportPlanToCsv(items: PlanItem[], squads: PlanSquad[]): string 
     'Dependencies',
     'RiceScore',
     'CustomerArrUsd',
+    'TargetDate',
+    'Description',
   ];
   const rows = items.map((item) =>
     [
@@ -1675,9 +1835,11 @@ export function exportPlanToCsv(items: PlanItem[], squads: PlanSquad[]): string 
       item.startWeek + 1,
       item.durationWeeks,
       item.points,
-      item.dependencies.join(';'),
+      item.dependencies.map((id) => keyById.get(id) || id).join(';'),
       computeRiceScore(item),
       computeTotalCustomerArr(item),
+      item.targetDateIso || '',
+      item.description || '',
     ]
       .map(escapeCsvCell)
       .join(',')
@@ -1685,87 +1847,279 @@ export function exportPlanToCsv(items: PlanItem[], squads: PlanSquad[]): string 
   return [header.join(','), ...rows].join('\n');
 }
 
+function parseRfc4180Csv(csvText: string): string[][] {
+  const cleaned = csvText.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (inQuotes) {
+      if (ch === '"' && cleaned[i + 1] === '"') {
+        cell += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(cell.trim());
+      cell = '';
+    } else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && cleaned[i + 1] === '\n') i += 1;
+      row.push(cell.trim());
+      if (row.some((c) => c.length > 0)) rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  row.push(cell.trim());
+  if (row.some((c) => c.length > 0)) rows.push(row);
+  return rows;
+}
+
+function normalizeCsvStatus(raw: string): PlanStatus {
+  const s = raw.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (PLAN_ALL_STATUSES.includes(s as PlanStatus)) return s as PlanStatus;
+  if (['todo', 'to_do', 'ready', 'open', 'unstarted', 'upcoming'].includes(s)) return 'planned';
+  if (['doing', 'started', 'active', 'inprogress', 'wip'].includes(s)) return 'in_progress';
+  if (['in_review', 'qa', 'testing', 'code_review'].includes(s)) return 'review';
+  if (['done', 'completed', 'complete', 'closed', 'ship', 'released', 'resolved'].includes(s)) return 'shipped';
+  if (['inbox', 'intake'].includes(s)) return 'triage';
+  if (['icebox', 'later'].includes(s)) return 'backlog';
+  return 'planned';
+}
+
+function normalizeCsvPriority(raw: string): PlanPriority {
+  const p = raw.trim().toLowerCase();
+  if (!p) return 'p2';
+  if (['p0', '0', 'urgent', 'critical', 'highest', 'blocker'].includes(p) || p.startsWith('p0')) return 'p0';
+  if (['p1', '1', 'high'].includes(p) || p.startsWith('p1')) return 'p1';
+  if (['p2', '2', 'medium', 'normal'].includes(p) || p.startsWith('p2')) return 'p2';
+  if (['p3', '3', 'low', 'lowest', 'minor'].includes(p) || p.startsWith('p3')) return 'p3';
+  return 'p2';
+}
+
+function parseBoundedStartWeek(raw: string, quarterStartIso?: string): number {
+  const trimmed = raw.trim();
+  if (!trimmed) return 1;
+  // ISO date string like 2026-08-01 -> convert relative to quarter start and clamp
+  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+    const parsedMs = Date.parse(trimmed.slice(0, 10));
+    if (!Number.isNaN(parsedMs)) {
+      const qStartMs = getWeekStartDate(0, quarterStartIso).getTime();
+      const diffWeeks = Math.round((parsedMs - qStartMs) / (7 * 86400_000));
+      return Math.max(0, Math.min(23, diffWeeks));
+    }
+    return 1;
+  }
+  // Week label like "W4" or "4"
+  const numMatch = /^\s*w?(-?\d+)\s*$/i.exec(trimmed);
+  if (numMatch) {
+    const num = parseInt(numMatch[1], 10);
+    // Reject obvious years (e.g. 2026) or out-of-range numbers
+    if (num >= 1 && num <= 26) return num - 1;
+    return 1;
+  }
+  return 1;
+}
+
 export function parsePlanCsvToItems(
   csvText: string,
   squads: PlanSquad[],
-  existingItems: PlanItem[]
+  existingItems: PlanItem[],
+  quarterStartIso?: string
 ): PlanItem[] {
-  const lines = csvText
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (lines.length <= 1) return [];
+  const rows = parseRfc4180Csv(csvText);
+  if (rows.length === 0) return [];
 
-  const splitRow = (row: string): string[] => {
-    const out: string[] = [];
-    let curr = '';
-    let inQuotes = false;
-    for (let i = 0; i < row.length; i++) {
-      const ch = row[i];
-      if (inQuotes) {
-        if (ch === '"' && row[i + 1] === '"') {
-          curr += '"';
-          i += 1;
-        } else if (ch === '"') {
-          inQuotes = false;
-        } else {
-          curr += ch;
+  const normHeader = (h: string) => h.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const KNOWN_HEADERS = new Set([
+    'key', 'id', 'identifier', 'issuekey',
+    'title', 'summary', 'name', 'issue',
+    'kind', 'type', 'issuetype',
+    'status', 'state',
+    'priority',
+    'squad', 'team', 'department',
+    'owner', 'assignee', 'lead',
+    'startweek', 'start', 'week',
+    'durationweeks', 'duration', 'weeks',
+    'points', 'estimate', 'storypoints', 'pts',
+    'dependencies', 'blockedby',
+    'ricescore', 'rice',
+    'customerarrusd', 'arr', 'customerarr',
+    'targetdate', 'duedate', 'deadline',
+    'created', 'createdat', 'createdatiso',
+    'description', 'notes', 'body',
+  ]);
+
+  const firstRowNormalized = rows[0].map(normHeader);
+  const hasHeaderRow = firstRowNormalized.some((h) => KNOWN_HEADERS.has(h));
+  const dataRows = hasHeaderRow ? rows.slice(1) : rows;
+  if (dataRows.length === 0) return [];
+
+  const headerIndex = new Map<string, number>();
+  if (hasHeaderRow) {
+    firstRowNormalized.forEach((h, idx) => {
+      if (h && !headerIndex.has(h)) headerIndex.set(h, idx);
+    });
+  }
+
+  const pickByHeader = (cols: string[], aliases: string[], positionalIdx?: number): string => {
+    if (hasHeaderRow) {
+      for (const alias of aliases) {
+        const idx = headerIndex.get(alias);
+        if (idx !== undefined && cols[idx] !== undefined) {
+          return cols[idx];
         }
-      } else if (ch === '"') {
-        inQuotes = true;
-      } else if (ch === ',') {
-        out.push(curr.trim());
-        curr = '';
-      } else {
-        curr += ch;
       }
+      return '';
     }
-    out.push(curr.trim());
-    return out;
+    return positionalIdx !== undefined && cols[positionalIdx] !== undefined ? cols[positionalIdx] : '';
   };
 
   const defaultSquadId = squads[0]?.id || 'sq_platform';
   const imported: PlanItem[] = [];
+  const rawDepsByIndex: string[] = [];
   let runningItems = [...existingItems];
+  const baseTs = Date.now();
 
-  for (let i = 1; i < lines.length; i++) {
-    const cols = splitRow(lines[i]);
-    const title = cols[1] || cols[0];
+  for (let i = 0; i < dataRows.length; i++) {
+    const cols = dataRows[i];
+    const rawTitle = pickByHeader(cols, ['title', 'summary', 'name', 'issue'], 1) || (!hasHeaderRow ? cols[0] : '');
+    const title = rawTitle.trim();
     if (!title) continue;
-    const rawKind = (cols[2] || '').toLowerCase();
+
+    const rawKey = pickByHeader(cols, ['key', 'identifier', 'id', 'issuekey'], 0).trim();
+    const key = /^[A-Z]{1,12}-\d+$/i.test(rawKey)
+      ? rawKey.toUpperCase()
+      : getNextPlanKey(runningItems);
+
+    const rawKind = pickByHeader(cols, ['kind', 'type', 'issuetype'], 2).toLowerCase();
     const kind: PlanItemKind =
-      rawKind === 'epic' || rawKind === 'milestone' ? rawKind : 'task';
-    const rawStatus = (cols[3] || '').toLowerCase().replace(/\s+/g, '_');
-    const status: PlanStatus = PLAN_ALL_STATUSES.includes(rawStatus as PlanStatus)
-      ? (rawStatus as PlanStatus)
-      : 'planned';
-    const rawPriority = (cols[4] || '').toLowerCase();
-    const priority: PlanPriority =
-      rawPriority === 'p0' || rawPriority === 'p1' || rawPriority === 'p2' || rawPriority === 'p3'
-        ? rawPriority
-        : 'p2';
-    const squadMatch = squads.find(
-      (s) => s.name.toLowerCase() === (cols[5] || '').toLowerCase() || s.id === cols[5]
+      rawKind.includes('epic')
+        ? 'epic'
+        : rawKind.includes('milestone')
+        ? 'milestone'
+        : 'task';
+
+    const status = normalizeCsvStatus(pickByHeader(cols, ['status', 'state'], 3));
+    const priority = normalizeCsvPriority(pickByHeader(cols, ['priority'], 4));
+
+    const rawSquad = pickByHeader(cols, ['squad', 'team', 'department'], 5).trim();
+    const squadLower = rawSquad.toLowerCase();
+    const squadMatch = rawSquad
+      ? squads.find(
+          (s) =>
+            s.id.toLowerCase() === squadLower ||
+            s.name.toLowerCase() === squadLower ||
+            s.name.toLowerCase().includes(squadLower) ||
+            squadLower.includes(s.name.toLowerCase())
+        )
+      : undefined;
+
+    const owner = pickByHeader(cols, ['owner', 'assignee', 'lead'], 6).trim() || 'Unassigned';
+    const rawStartWeek = pickByHeader(cols, ['startweek', 'start', 'week'], 7);
+    const startWeek = parseBoundedStartWeek(rawStartWeek, quarterStartIso);
+
+    const rawDuration = pickByHeader(cols, ['durationweeks', 'duration', 'weeks'], 8);
+    const parsedDur = parseInt(rawDuration, 10);
+    const durationWeeks = Number.isFinite(parsedDur) && parsedDur >= 1 ? Math.min(12, parsedDur) : 2;
+
+    const rawPoints = pickByHeader(cols, ['points', 'estimate', 'storypoints', 'pts'], 9);
+    const parsedPts = parseFloat(rawPoints);
+    const points = Number.isFinite(parsedPts) && parsedPts >= 0 ? Math.min(100, Math.round(parsedPts)) : 3;
+
+    const rawDeps = pickByHeader(cols, ['dependencies', 'blockedby'], 10);
+    const rawRice = parseFloat(pickByHeader(cols, ['ricescore', 'rice'], 11));
+    const rawArr = parseFloat(
+      pickByHeader(cols, ['customerarrusd', 'arr', 'customerarr'], 12).replace(/[$,\s]/g, '')
     );
-    const key = cols[0] && /^PLN-\d+$/i.test(cols[0]) ? cols[0].toUpperCase() : getNextPlanKey(runningItems);
+    const rawTargetDate = pickByHeader(cols, ['targetdate', 'duedate', 'deadline'], 13).trim();
+    const rawCreated = pickByHeader(cols, ['created', 'createdat', 'createdatiso']).trim();
+    const rawDesc = pickByHeader(cols, ['description', 'notes', 'body'], 14).trim();
+
+    const targetDateIso = /^\d{4}-\d{2}-\d{2}/.test(rawTargetDate)
+      ? rawTargetDate.slice(0, 10)
+      : undefined;
+    const createdAtIso =
+      rawCreated && !Number.isNaN(Date.parse(rawCreated))
+        ? new Date(Date.parse(rawCreated)).toISOString()
+        : new Date(baseTs).toISOString();
+
+    const id = `pln_csv_${baseTs}_${i}`;
     const item: PlanItem = {
-      id: `pln_csv_${Date.now()}_${i}`,
+      id,
       key,
       title,
-      description: 'Imported from CSV',
+      description: rawDesc || 'Imported from CSV',
       kind,
       status,
       priority,
       squadId: squadMatch?.id || defaultSquadId,
-      owner: cols[6] || 'Unassigned',
-      startWeek: Math.max(0, (parseInt(cols[7] || '1', 10) || 1) - 1),
-      durationWeeks: Math.max(1, parseInt(cols[8] || '2', 10) || 2),
-      points: Math.max(1, parseInt(cols[9] || '5', 10) || 5),
+      owner,
+      startWeek,
+      durationWeeks,
+      points,
       dependencies: [],
+      createdAtIso,
+      ...(targetDateIso ? { targetDateIso } : {}),
+      ...(Number.isFinite(rawArr) && rawArr > 0
+        ? {
+            customerRequests: [
+              {
+                id: `cr_csv_${baseTs}_${i}`,
+                accountName: 'Imported CSV Demand',
+                arrUsd: Math.round(rawArr),
+                quote: 'Imported via spreadsheet sync.',
+                submittedAt: new Date(baseTs).toISOString().slice(0, 10),
+              },
+            ],
+          }
+        : {}),
+      ...(Number.isFinite(rawRice) && rawRice > 0
+        ? {
+            rice: {
+              reach: Math.max(50, Math.round(rawRice / 2)),
+              impact: 2,
+              confidence: 100,
+              effort: 1,
+            },
+          }
+        : {}),
     };
+
     imported.push(item);
+    rawDepsByIndex.push(rawDeps);
     runningItems.push(item);
   }
+
+  // Second pass: resolve dependency keys/IDs against both existing items and newly imported items
+  const idLookup = new Map<string, string>();
+  for (const it of [...existingItems, ...imported]) {
+    idLookup.set(it.id.toLowerCase(), it.id);
+    idLookup.set(it.key.toLowerCase(), it.id);
+  }
+  imported.forEach((item, idx) => {
+    const rawDeps = rawDepsByIndex[idx];
+    if (!rawDeps) return;
+    const tokens = rawDeps
+      .split(/[;,\s]+/)
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean);
+    const resolvedIds = tokens
+      .map((t) => idLookup.get(t))
+      .filter((id): id is string => Boolean(id) && id !== item.id);
+    item.dependencies = Array.from(new Set(resolvedIds));
+  });
+
   return imported;
 }
 

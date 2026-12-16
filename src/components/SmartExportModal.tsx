@@ -20,8 +20,10 @@ import {
 } from './icons/VelumIcons';
 import {
   generateDbml,
+  generateDrizzleSchema,
   generatePrismaSchema,
   generateSqlDdl,
+  generateTerraformHcl,
   serializeElementsToSchemaDocument,
 } from '../utils/schemaEngine';
 
@@ -323,7 +325,7 @@ export function SmartExportModal({
                           : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'
                       }`}
                     >
-                      {s}×
+                      {s === 2 ? '2× HD' : `${s}×`}
                     </button>
                   );
                 })}
@@ -627,6 +629,41 @@ export function SmartExportModal({
                 className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-violet-700 dark:text-violet-300 bg-violet-500/12 hover:bg-violet-500/20 transition-colors cursor-pointer"
               >
                 DBML .dbml
+              </button>
+              <button
+                type="button"
+                data-testid="export-drizzle-btn"
+                onClick={() => {
+                  const doc = serializeElementsToSchemaDocument(elements);
+                  const drizzle = generateDrizzleSchema(doc, 'postgresql');
+                  const blob = new Blob([drizzle], { type: 'text/typescript' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `${sceneTitle || 'schema'}.drizzle.ts`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-teal-700 dark:text-teal-300 bg-teal-500/12 hover:bg-teal-500/20 transition-colors cursor-pointer"
+              >
+                Drizzle .ts
+              </button>
+              <button
+                type="button"
+                data-testid="export-terraform-btn"
+                onClick={() => {
+                  const tf = generateTerraformHcl(elements, sceneTitle || 'System Architecture');
+                  const blob = new Blob([tf], { type: 'text/plain' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `${(sceneTitle || 'infra').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.tf`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-500/12 hover:bg-purple-500/20 transition-colors cursor-pointer"
+              >
+                Terraform .tf
               </button>
               <button
                 type="button"

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { IconClose, IconShare } from '../icons/VelumIcons';
 import { SmartExportConfig } from '../SmartExportModal';
 
@@ -41,6 +41,17 @@ export function CanvasShareReviewModal({
   onGenerateOfflineShareLink,
   onClose,
 }: CanvasShareReviewModalProps) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   return (
     <div
       data-testid="share-review-modal-backdrop"

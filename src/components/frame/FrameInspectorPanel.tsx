@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   DevicePresetId,
   FrameArtboard,
   FrameArtboardDevStatus,
+  FrameDesignTokens,
   FrameLayoutMode,
   FrameNode,
   FrameNodeConstraints,
@@ -17,8 +18,9 @@ import {
   PrototypeTrigger,
   autoFixNodeContrast,
   computeArtboardBaselineDiff,
-  computeContrastRatio,
   computeElementSpacingGuides,
+  emitArtboardCssTokens,
+  emitArtboardHtmlCss,
   emitArtboardReactTailwind,
   emitArtboardSpecMarkdown,
   emitArtboardSvg,
@@ -26,12 +28,28 @@ import {
   emitNodeFlutter,
   emitNodeHtmlCss,
   emitNodeReactTailwind,
+  emitNodeSvg,
   emitNodeSwiftUi,
-  resolveNodeEffectiveColors,
+  getNodeTailwindClasses,
+  resolveNodeEffectiveContrast,
 } from '../../utils/frameEngine';
 import { IconCheck, IconCopy, IconDownload, IconTrash } from '../icons/VelumIcons';
 
 const PASTEL_SWATCHES = ['#d8e6f8', '#c8e6cd', '#dceeb1', '#f4ecd6', '#f3c9b6', '#e4dcf7'];
+
+const STATE_MATRIX_ITEMS: { id: FrameNodeStateVariant; label: string; hint: string }[] = [
+  { id: 'default', label: 'Default', hint: 'Resting' },
+  { id: 'hover', label: 'Hover', hint: 'Pointer' },
+  { id: 'pressed', label: 'Pressed', hint: 'Active' },
+  { id: 'disabled', label: 'Disabled', hint: '45% α' },
+  { id: 'loading', label: 'Loading', hint: 'Spinner' },
+];
+
+const SLICE_OPTIONS: { id: '1x-svg' | '2x-png' | '3x-webp'; label: string }[] = [
+  { id: '1x-svg', label: '@1x SVG' },
+  { id: '2x-png', label: '@2x PNG' },
+  { id: '3x-webp', label: '@3x WebP' },
+];
 
 type CodeLangTarget = 'tailwind' | 'css' | 'tokens' | 'swiftui' | 'flutter';
 
@@ -39,8 +57,11 @@ interface FrameInspectorPanelProps {
   state: FrameState;
   artboard: FrameArtboard | null;
   node: FrameNode | null;
+  selectedEdgeId?: string | null;
   onUpdateArtboard: (artboardId: string, patch: Partial<FrameArtboard>) => void;
-  onApplyLayoutMode: (artboardId: string, mode: FrameLayoutMode, gridColumns?: 2 | 3 | 4) => void;
+  onRotateArtboard?: (artboardId: string) => void;
+  onResizeArtboardWidth?: (artboardId: string, nextWidth: number) => void;
+  onApplyLayoutMode: (artboardId: string, mode: FrameLayoutMode, gridColumns?: 1 | 2 | 3 | 4) => void;
   onCaptureBaseline: (artboardId: string) => void;
   onReflowArtboard: (artboardId: string, targetPreset: DevicePresetId) => void;
   onSetStartScreen: (artboardId: string) => void;
@@ -51,8 +72,9 @@ interface FrameInspectorPanelProps {
   onPropagateMaster: (masterId: string, sourceNode?: FrameNode) => void;
   onDetachInstance: (artboardId: string, nodeId: string) => void;
   onSelectMatchingNodes: (node: FrameNode) => void;
-  onUpsertEdge: (edge: Omit<PrototypeEdge, 'id'>) => void;
+  onUpsertEdge: (edge: Omit<PrototypeEdge, 'id'>, existingEdgeId?: string) => void;
   onDeleteEdge: (edgeId: string) => void;
+  onSelectEdge?: (edgeId: string | null, artboardId?: string, nodeId?: string) => void;
   onAddPrototypeVariable: (v: Omit<FramePrototypeVariable, 'id'>) => void;
   onDeletePrototypeVariable: (varId: string) => void;
   onSelectArtboard: (artboardId: string) => void;
@@ -60,8 +82,7 @@ interface FrameInspectorPanelProps {
   aiCopyLoading?: boolean;
 }
 
-function downloadFile(filename: string, content: string, mime: string) {
-  const blob = new Blob([content], { type: mime });
+function downloadBlob(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -72,11 +93,66 @@ function downloadFile(filename: string, content: string, mime: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function downloadFile(filename: string, content: string, mime: string) {
+  downloadBlob(filename, new Blob([content], { type: mime }));
+}
+
+export function exportNodeAssetSlice(
+  node: FrameNode,
+  tokens: FrameDesignTokens,
+  slice: '1x-svg' | '2x-png' | '3x-webp'
+) {
+  const svgMarkup = emitNodeSvg(node, tokens);
+  const slug =
+    node.label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || node.id;
+
+  if (slice === '1x-svg') {
+    downloadFile(`${slug}@1x.svg`, svgMarkup, 'image/svg+xml;charset=utf-8');
+    return;
+  }
+
+  const scale = slice === '2x-png' ? 2 : 3;
+  const mime = slice === '2x-png' ? 'image/png' : 'image/webp';
+  const ext = slice === '2x-png' ? 'png' : 'webp';
+  const svgBlob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+  const svgUrl = URL.createObjectURL(svgBlob);
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, node.width * scale);
+    canvas.height = Math.max(1, node.height * scale);
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0, node.width, node.height);
+      canvas.toBlob((blob) => {
+        if (blob) {
+          downloadBlob(`${slug}@${scale}x.${ext}`, blob);
+        }
+        URL.revokeObjectURL(svgUrl);
+      }, mime);
+    } else {
+      URL.revokeObjectURL(svgUrl);
+    }
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(svgUrl);
+    downloadFile(`${slug}@1x.svg`, svgMarkup, 'image/svg+xml;charset=utf-8');
+  };
+  img.src = svgUrl;
+}
+
 export function FrameInspectorPanel({
   state,
   artboard,
   node,
+  selectedEdgeId,
   onUpdateArtboard,
+  onRotateArtboard,
+  onResizeArtboardWidth,
   onApplyLayoutMode,
   onCaptureBaseline,
   onReflowArtboard,
@@ -90,6 +166,7 @@ export function FrameInspectorPanel({
   onSelectMatchingNodes,
   onUpsertEdge,
   onDeleteEdge,
+  onSelectEdge,
   onAddPrototypeVariable,
   onDeletePrototypeVariable,
   onSelectArtboard,
@@ -99,15 +176,29 @@ export function FrameInspectorPanel({
   const [codeLang, setCodeLang] = useState<CodeLangTarget>('tailwind');
   const [codeScope, setCodeScope] = useState<'node' | 'artboard'>('node');
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedClasses, setCopiedClasses] = useState(false);
   const [showDiffPanel, setShowDiffPanel] = useState(false);
+  const [creatingNewWire, setCreatingNewWire] = useState(false);
 
-  // Prototype edge draft state
-  const existingEdge =
-    artboard && node
-      ? state.edges.find(
-          (e) => e.sourceArtboardId === artboard.id && e.sourceNodeId === node.id
-        ) || null
-      : null;
+  const nodeEdges = useMemo(
+    () =>
+      artboard && node
+        ? state.edges.filter(
+            (e) => e.sourceArtboardId === artboard.id && e.sourceNodeId === node.id
+          )
+        : [],
+    [artboard, node, state.edges]
+  );
+
+  useEffect(() => {
+    setCreatingNewWire(false);
+  }, [artboard?.id, node?.id]);
+
+  const existingEdge = creatingNewWire
+    ? null
+    : (selectedEdgeId ? nodeEdges.find((e) => e.id === selectedEdgeId) : null) ||
+      nodeEdges[0] ||
+      null;
 
   const [edgeTargetId, setEdgeTargetId] = useState('');
   const [edgeTrigger, setEdgeTrigger] = useState<PrototypeTrigger>('click');
@@ -136,15 +227,26 @@ export function FrameInspectorPanel({
     const inspectTarget = node || artboard.nodes[0] || null;
     const guides = inspectTarget ? computeElementSpacingGuides(artboard, inspectTarget) : null;
     const targetContrast = inspectTarget
-      ? (() => {
-          const { fgHex, bgHex } = resolveNodeEffectiveColors(inspectTarget, state.tokens);
-          return computeContrastRatio(fgHex, bgHex);
-        })()
+      ? resolveNodeEffectiveContrast(inspectTarget, state.tokens)
       : null;
 
     const codeSnippet =
       codeScope === 'artboard' || !inspectTarget
-        ? emitArtboardReactTailwind(artboard, state.tokens)
+        ? codeLang === 'tailwind'
+          ? emitArtboardReactTailwind(artboard, state.tokens)
+          : codeLang === 'css'
+          ? emitArtboardHtmlCss(artboard, state.tokens)
+          : codeLang === 'tokens'
+          ? emitArtboardCssTokens(artboard, state.tokens)
+          : codeLang === 'swiftui'
+          ? `// SwiftUI Screen: ${artboard.name}\nVStack(alignment: .leading, spacing: ${artboard.gap}) {\n${artboard.nodes
+              .filter((n) => !n.hidden)
+              .map((n) => emitNodeSwiftUi(n, state.tokens))
+              .join('\n\n')}\n}\n.padding(${artboard.padding})`
+          : `// Flutter Screen: ${artboard.name}\nColumn(\n  crossAxisAlignment: CrossAxisAlignment.stretch,\n  children: [\n${artboard.nodes
+              .filter((n) => !n.hidden)
+              .map((n) => `${emitNodeFlutter(n, state.tokens)},`)
+              .join('\n')}\n  ],\n)`
         : codeLang === 'tailwind'
         ? emitNodeReactTailwind(inspectTarget, state.tokens)
         : codeLang === 'css'
@@ -162,6 +264,17 @@ export function FrameInspectorPanel({
         window.setTimeout(() => setCopiedCode(false), 1800);
       } catch {
         setCopiedCode(false);
+      }
+    };
+
+    const handleCopyTailwindClasses = async () => {
+      if (!inspectTarget) return;
+      try {
+        await navigator.clipboard.writeText(getNodeTailwindClasses(inspectTarget, state.tokens));
+        setCopiedClasses(true);
+        window.setTimeout(() => setCopiedClasses(false), 1800);
+      } catch {
+        setCopiedClasses(false);
       }
     };
 
@@ -266,11 +379,17 @@ export function FrameInspectorPanel({
                 <span className="font-semibold truncate">{inspectTarget.label}</span>
                 {targetContrast && (
                   <span
-                    className={`font-mono text-[10px] font-semibold tabular-nums ${
-                      targetContrast.grade === 'Fail' ? 'text-[#dc2626]' : 'text-[#16a34a]'
+                    className={`font-mono text-[10px] font-semibold tabular-nums whitespace-nowrap ${
+                      targetContrast.isDisabled
+                        ? 'opacity-70'
+                        : targetContrast.grade === 'Fail'
+                        ? 'text-[#dc2626]'
+                        : 'text-[#16a34a]'
                     }`}
                   >
-                    WCAG {targetContrast.ratio}:1 ({targetContrast.grade})
+                    {targetContrast.isDisabled
+                      ? `WCAG ${targetContrast.ratio}:1 (Disabled Exempt)`
+                      : `WCAG ${targetContrast.ratio}:1 (${targetContrast.grade})`}
                   </span>
                 )}
               </div>
@@ -294,7 +413,9 @@ export function FrameInspectorPanel({
               {/* Code Connect Snippet */}
               {inspectTarget.codeConnect && (
                 <div className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2 space-y-1">
-                  <div className="font-mono text-[9.5px] uppercase opacity-60">Code Connect (Repo)</div>
+                  <div className="font-mono text-[9.5px] uppercase opacity-60">
+                    Code Connect (Repo)
+                  </div>
                   <code className="block font-mono text-[10.5px] break-all">
                     {inspectTarget.codeConnect}
                   </code>
@@ -310,7 +431,7 @@ export function FrameInspectorPanel({
                 <button
                   type="button"
                   onClick={() => setCodeScope('node')}
-                  className={`px-2 py-1 rounded-[6px] text-[11px] font-medium cursor-pointer ${
+                  className={`px-2 py-1 rounded-[6px] text-[11px] font-medium whitespace-nowrap cursor-pointer ${
                     codeScope === 'node'
                       ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                       : 'opacity-70'
@@ -321,7 +442,7 @@ export function FrameInspectorPanel({
                 <button
                   type="button"
                   onClick={() => setCodeScope('artboard')}
-                  className={`px-2 py-1 rounded-[6px] text-[11px] font-medium cursor-pointer ${
+                  className={`px-2 py-1 rounded-[6px] text-[11px] font-medium whitespace-nowrap cursor-pointer ${
                     codeScope === 'artboard'
                       ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                       : 'opacity-70'
@@ -340,7 +461,7 @@ export function FrameInspectorPanel({
                       'text/markdown;charset=utf-8'
                     )
                   }
-                  className="h-7 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] flex items-center gap-1 cursor-pointer"
+                  className="h-7 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 >
                   <IconDownload size={11} />
                   <span>Spec.md</span>
@@ -354,48 +475,54 @@ export function FrameInspectorPanel({
                       'image/svg+xml;charset=utf-8'
                     )
                   }
-                  className="h-7 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] cursor-pointer"
+                  className="h-7 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] cursor-pointer whitespace-nowrap"
                 >
                   SVG
                 </button>
               </div>
             </div>
 
-            {codeScope === 'node' && (
-              <div className="grid grid-cols-5 gap-1 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-0.5 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
-                {(
-                  [
-                    { id: 'tailwind', label: 'React' },
-                    { id: 'css', label: 'CSS' },
-                    { id: 'tokens', label: 'Tokens' },
-                    { id: 'swiftui', label: 'Swift' },
-                    { id: 'flutter', label: 'Flutter' },
-                  ] as const
-                ).map((lang) => (
-                  <button
-                    key={lang.id}
-                    type="button"
-                    data-testid={`frame-code-lang-${lang.id}`}
-                    onClick={() => setCodeLang(lang.id)}
-                    className={`py-1 rounded-[6px] text-[10.5px] font-medium cursor-pointer ${
-                      codeLang === lang.id
-                        ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                        : 'opacity-70 hover:opacity-100'
-                    }`}
-                  >
-                    {lang.label}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="grid grid-cols-5 gap-1 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-0.5 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+              {(
+                [
+                  { id: 'tailwind', label: 'React' },
+                  { id: 'css', label: 'CSS' },
+                  { id: 'tokens', label: 'Tokens' },
+                  { id: 'swiftui', label: 'Swift' },
+                  { id: 'flutter', label: 'Flutter' },
+                ] as const
+              ).map((lang) => (
+                <button
+                  key={lang.id}
+                  type="button"
+                  data-testid={`frame-code-lang-${lang.id}`}
+                  onClick={() => setCodeLang(lang.id)}
+                  className={`py-1 rounded-[6px] text-[10.5px] font-medium cursor-pointer whitespace-nowrap ${
+                    codeLang === lang.id
+                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                      : 'opacity-70 hover:opacity-100'
+                  }`}
+                >
+                  {lang.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Emitted Code Output */}
           <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden">
-            <div className="px-3 py-2 bg-[#f7f7f5] dark:bg-[#1b1b1f] border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+            <div className="px-3 py-2 bg-[#f7f7f5] dark:bg-[#1b1b1f] border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
               <span className="font-mono text-[10.5px] opacity-70 truncate">
                 {codeScope === 'artboard'
-                  ? `${artboard.name}.tsx`
+                  ? codeLang === 'tailwind'
+                    ? `${artboard.name}.tsx`
+                    : codeLang === 'css'
+                    ? `${artboard.id}.css`
+                    : codeLang === 'tokens'
+                    ? 'tokens.css'
+                    : codeLang === 'swiftui'
+                    ? 'ScreenView.swift'
+                    : 'screen.dart'
                   : codeLang === 'tailwind'
                   ? 'Component.tsx'
                   : codeLang === 'css'
@@ -406,15 +533,28 @@ export function FrameInspectorPanel({
                   ? 'ComponentView.swift'
                   : 'component.dart'}
               </span>
-              <button
-                type="button"
-                data-testid="frame-copy-code-btn"
-                onClick={handleCopySnippet}
-                className="flex items-center gap-1 text-[11px] font-medium hover:opacity-75 cursor-pointer shrink-0"
-              >
-                {copiedCode ? <IconCheck size={12} /> : <IconCopy size={12} />}
-                <span>{copiedCode ? 'Copied' : 'Copy'}</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {codeScope === 'node' && codeLang === 'tailwind' && inspectTarget && (
+                  <button
+                    type="button"
+                    data-testid="frame-copy-classes-btn"
+                    onClick={handleCopyTailwindClasses}
+                    className="flex items-center gap-1 text-[10.5px] font-mono px-1.5 py-0.5 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:opacity-80 cursor-pointer whitespace-nowrap"
+                  >
+                    {copiedClasses ? <IconCheck size={11} /> : <IconCopy size={11} />}
+                    <span>{copiedClasses ? 'Copied' : 'Copy Classes'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="frame-copy-code-btn"
+                  onClick={handleCopySnippet}
+                  className="flex items-center gap-1 text-[11px] font-medium hover:opacity-75 cursor-pointer whitespace-nowrap"
+                >
+                  {copiedCode ? <IconCheck size={12} /> : <IconCopy size={12} />}
+                  <span>{copiedCode ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
             </div>
             <pre
               data-testid="frame-dev-code-output"
@@ -471,8 +611,10 @@ export function FrameInspectorPanel({
   // PROTOTYPE MODE PANEL
   // =========================================================================
   if (state.mode === 'prototype') {
+    const allArtboards = state.artboards;
     const otherArtboards = state.artboards.filter((a) => a.id !== artboard.id);
-    const activeTarget = existingEdge?.targetArtboardId || edgeTargetId || otherArtboards[0]?.id || '';
+    const activeTarget =
+      existingEdge?.targetArtboardId || edgeTargetId || otherArtboards[0]?.id || artboard.id;
     const activeTrigger = existingEdge?.trigger || edgeTrigger;
     const activeTransition = existingEdge?.transition || edgeTransition;
     const activeAction: PrototypeActionType = existingEdge?.actionType || edgeActionType;
@@ -480,19 +622,23 @@ export function FrameInspectorPanel({
 
     const saveEdgePatch = (patch: Partial<Omit<PrototypeEdge, 'id'>>) => {
       if (!node || !activeTarget) return;
-      onUpsertEdge({
-        sourceArtboardId: artboard.id,
-        sourceNodeId: node.id,
-        targetArtboardId: activeTarget,
-        trigger: activeTrigger,
-        transition: activeTransition,
-        actionType: activeAction,
-        setVariable: existingEdge?.setVariable,
-        condition: existingEdge?.condition,
-        fallbackTargetArtboardId: existingEdge?.fallbackTargetArtboardId,
-        delayMs: existingEdge?.delayMs,
-        ...patch,
-      });
+      onUpsertEdge(
+        {
+          sourceArtboardId: artboard.id,
+          sourceNodeId: node.id,
+          targetArtboardId: activeTarget,
+          trigger: activeTrigger,
+          transition: activeTransition,
+          actionType: activeAction,
+          setVariable: existingEdge?.setVariable,
+          condition: existingEdge?.condition,
+          fallbackTargetArtboardId: existingEdge?.fallbackTargetArtboardId,
+          delayMs: existingEdge?.delayMs,
+          ...patch,
+        },
+        creatingNewWire ? undefined : existingEdge?.id
+      );
+      if (creatingNewWire) setCreatingNewWire(false);
     };
 
     return (
@@ -505,7 +651,7 @@ export function FrameInspectorPanel({
           <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold">
             Prototype · Stateful Flows
           </span>
-          <span className="font-mono text-[10.5px] opacity-60 tabular-nums">
+          <span className="font-mono text-[10.5px] opacity-60 tabular-nums whitespace-nowrap">
             {state.edges.length} links
           </span>
         </div>
@@ -513,10 +659,52 @@ export function FrameInspectorPanel({
         <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
           {node ? (
             <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 space-y-3 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
-              <div>
-                <div className="font-mono text-[10px] uppercase opacity-60">Selected Trigger</div>
-                <div className="font-semibold mt-0.5 truncate">{node.label}</div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-mono text-[10px] uppercase opacity-60">Selected Trigger</div>
+                  <div className="font-semibold mt-0.5 truncate">{node.label}</div>
+                </div>
+                {nodeEdges.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="frame-add-wire-btn"
+                    onClick={() => {
+                      setCreatingNewWire(true);
+                      setEdgeTrigger('hover');
+                      setEdgeTransition('fade');
+                    }}
+                    className="h-6 px-2 rounded-[6px] border border-[#2563eb]/40 text-[#2563eb] font-mono text-[10px] font-semibold cursor-pointer whitespace-nowrap"
+                  >
+                    + Add Wire
+                  </button>
+                )}
               </div>
+
+              {/* Multi-wire selector for the same source node */}
+              {nodeEdges.length > 1 && (
+                <div className="flex flex-wrap gap-1">
+                  {nodeEdges.map((ne, idx) => {
+                    const active = !creatingNewWire && existingEdge?.id === ne.id;
+                    return (
+                      <button
+                        key={ne.id}
+                        type="button"
+                        onClick={() => {
+                          setCreatingNewWire(false);
+                          onSelectEdge?.(ne.id, ne.sourceArtboardId, ne.sourceNodeId);
+                        }}
+                        className={`px-2 py-0.5 rounded-[5px] font-mono text-[10px] cursor-pointer ${
+                          active
+                            ? 'bg-[#2563eb] text-[#ffffff]'
+                            : 'bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e]'
+                        }`}
+                      >
+                        Wire {idx + 1} · {ne.trigger}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="block space-y-1">
@@ -526,7 +714,7 @@ export function FrameInspectorPanel({
                     onChange={(e) => {
                       const nextAct = e.target.value as PrototypeActionType;
                       setEdgeActionType(nextAct);
-                      saveEdgePatch({ actionType: nextAct });
+                      if (existingEdge) saveEdgePatch({ actionType: nextAct });
                     }}
                     className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
                   >
@@ -543,7 +731,7 @@ export function FrameInspectorPanel({
                     onChange={(e) => {
                       const nextTr = e.target.value as PrototypeTrigger;
                       setEdgeTrigger(nextTr);
-                      saveEdgePatch({ trigger: nextTr });
+                      if (existingEdge) saveEdgePatch({ trigger: nextTr });
                     }}
                     className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
                   >
@@ -563,13 +751,15 @@ export function FrameInspectorPanel({
                       value={activeTarget}
                       onChange={(e) => {
                         setEdgeTargetId(e.target.value);
-                        saveEdgePatch({ targetArtboardId: e.target.value });
+                        if (existingEdge) saveEdgePatch({ targetArtboardId: e.target.value });
                       }}
                       className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
                     >
-                      {otherArtboards.map((target) => (
+                      {allArtboards.map((target) => (
                         <option key={target.id} value={target.id}>
-                          {target.name}
+                          {target.id === artboard.id
+                            ? `${target.name} (This Screen)`
+                            : target.name}
                         </option>
                       ))}
                     </select>
@@ -582,7 +772,7 @@ export function FrameInspectorPanel({
                       onChange={(e) => {
                         const nextTrans = e.target.value as PrototypeTransition;
                         setEdgeTransition(nextTrans);
-                        saveEdgePatch({ transition: nextTrans });
+                        if (existingEdge) saveEdgePatch({ transition: nextTrans });
                       }}
                       className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
                     >
@@ -701,7 +891,16 @@ export function FrameInspectorPanel({
                     onClick={() => saveEdgePatch({})}
                     className="flex-1 h-8 rounded-[8px] bg-[#2563eb] text-[#ffffff] text-[12px] font-semibold cursor-pointer"
                   >
-                    Wire Interaction
+                    {creatingNewWire ? 'Save Additional Wire' : 'Wire Interaction'}
+                  </button>
+                )}
+                {creatingNewWire && (
+                  <button
+                    type="button"
+                    onClick={() => setCreatingNewWire(false)}
+                    className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px] cursor-pointer"
+                  >
+                    Cancel
                   </button>
                 )}
                 {existingEdge && (
@@ -717,7 +916,8 @@ export function FrameInspectorPanel({
             </div>
           ) : (
             <p className="text-[12px] opacity-70">
-              Select any button or component on an artboard—or click its blue <strong>+</strong> port—to wire a stateful screen transition.
+              Select any button or component on an artboard—or drag/click its blue{' '}
+              <strong>+</strong> port—to wire a stateful screen transition.
             </p>
           )}
 
@@ -796,15 +996,27 @@ export function FrameInspectorPanel({
                 const srcAb = state.artboards.find((a) => a.id === edge.sourceArtboardId);
                 const dstAb = state.artboards.find((a) => a.id === edge.targetArtboardId);
                 const srcNode = srcAb?.nodes.find((n) => n.id === edge.sourceNodeId);
+                const isSelected = selectedEdgeId === edge.id;
                 return (
                   <div
                     key={edge.id}
-                    className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2 flex items-center justify-between gap-2 text-[11.5px]"
+                    className={`rounded-[8px] border p-2 flex items-center justify-between gap-2 text-[11.5px] transition-colors ${
+                      isSelected
+                        ? 'border-[#2563eb] bg-[#2563eb]/5'
+                        : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                    }`}
                   >
                     <button
                       type="button"
-                      onClick={() => onSelectArtboard(edge.sourceArtboardId)}
-                      className="text-left min-w-0 cursor-pointer"
+                      onClick={() => {
+                        setCreatingNewWire(false);
+                        if (onSelectEdge) {
+                          onSelectEdge(edge.id, edge.sourceArtboardId, edge.sourceNodeId);
+                        } else {
+                          onSelectArtboard(edge.sourceArtboardId);
+                        }
+                      }}
+                      className="text-left min-w-0 flex-1 cursor-pointer"
                     >
                       <div className="font-semibold truncate">
                         {srcNode?.label || 'Element'} → {dstAb?.name || 'Screen'}
@@ -835,12 +1047,9 @@ export function FrameInspectorPanel({
   // =========================================================================
   // DESIGN MODE PANEL
   // =========================================================================
-  const nodeContrast = node
-    ? (() => {
-        const { fgHex, bgHex } = resolveNodeEffectiveColors(node, state.tokens);
-        return computeContrastRatio(fgHex, bgHex);
-      })()
-    : null;
+  const nodeContrast = node ? resolveNodeEffectiveContrast(node, state.tokens) : null;
+  const activeSlices = node?.exportSlices || ['1x-svg'];
+  const isLandscape = artboard.width > artboard.height;
 
   return (
     <aside
@@ -880,11 +1089,17 @@ export function FrameInspectorPanel({
                 {nodeContrast && (
                   <span
                     data-testid="frame-node-contrast-badge"
-                    className={`font-mono text-[10px] font-semibold tabular-nums ${
-                      nodeContrast.grade === 'Fail' ? 'text-[#dc2626]' : 'text-[#16a34a]'
+                    className={`font-mono text-[10px] font-semibold tabular-nums whitespace-nowrap ${
+                      nodeContrast.isDisabled
+                        ? 'opacity-70'
+                        : nodeContrast.grade === 'Fail'
+                        ? 'text-[#dc2626]'
+                        : 'text-[#16a34a]'
                     }`}
                   >
-                    {nodeContrast.ratio}:1 {nodeContrast.grade}
+                    {nodeContrast.isDisabled
+                      ? `${nodeContrast.ratio}:1 Disabled`
+                      : `${nodeContrast.ratio}:1 ${nodeContrast.grade}`}
                   </span>
                 )}
               </div>
@@ -895,7 +1110,7 @@ export function FrameInspectorPanel({
                     type="button"
                     data-testid="frame-create-master-btn"
                     onClick={() => onPromoteMaster(artboard.id, node.id)}
-                    className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer"
+                    className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                   >
                     Create Master ◆
                   </button>
@@ -905,14 +1120,14 @@ export function FrameInspectorPanel({
                       type="button"
                       data-testid="frame-sync-master-btn"
                       onClick={() => onPropagateMaster(node.masterId!, node)}
-                      className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer"
+                      className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                     >
                       Push to Instances
                     </button>
                     <button
                       type="button"
                       onClick={() => onDetachInstance(artboard.id, node.id)}
-                      className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer"
+                      className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer whitespace-nowrap"
                     >
                       Detach
                     </button>
@@ -922,11 +1137,11 @@ export function FrameInspectorPanel({
                   type="button"
                   data-testid="frame-select-matching-btn"
                   onClick={() => onSelectMatchingNodes(node)}
-                  className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer"
+                  className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer whitespace-nowrap"
                 >
                   Select Matching
                 </button>
-                {nodeContrast?.grade === 'Fail' && (
+                {nodeContrast && !nodeContrast.isDisabled && nodeContrast.grade === 'Fail' && (
                   <button
                     type="button"
                     onClick={() => {
@@ -936,7 +1151,7 @@ export function FrameInspectorPanel({
                         height: fixed.height,
                       });
                     }}
-                    className="h-7 px-2 rounded-[7px] bg-[#dc2626] text-[#ffffff] text-[11px] font-semibold cursor-pointer"
+                    className="h-7 px-2 rounded-[7px] bg-[#dc2626] text-[#ffffff] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                   >
                     Fix Contrast
                   </button>
@@ -957,7 +1172,9 @@ export function FrameInspectorPanel({
               </label>
 
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">Sublabel / Copy</span>
+                <span className="font-mono text-[10px] uppercase opacity-65">
+                  {node.type === 'icon' ? 'Icon Glyph (star / check / bolt / heart)' : 'Sublabel / Copy'}
+                </span>
                 <textarea
                   rows={2}
                   value={node.sublabel || ''}
@@ -967,6 +1184,55 @@ export function FrameInspectorPanel({
                   className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
                 />
               </label>
+            </div>
+
+            {/* Interactive 5-State Variant Matrix */}
+            <div data-testid="frame-state-matrix" className="space-y-1.5">
+              <span className="font-mono text-[10px] uppercase opacity-65">
+                Interactive State Matrix
+              </span>
+              <div className="grid grid-cols-5 gap-1">
+                {STATE_MATRIX_ITEMS.map((st) => {
+                  const active = (node.stateVariant || 'default') === st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      data-testid={`frame-state-cell-${st.id}`}
+                      onClick={() =>
+                        onUpdateNode(artboard.id, node.id, { stateVariant: st.id })
+                      }
+                      className={`rounded-[7px] border p-1.5 text-center transition cursor-pointer ${
+                        active
+                          ? 'border-[#2563eb] bg-[#2563eb]/10'
+                          : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000]/40'
+                      }`}
+                    >
+                      <div
+                        className={`h-4 rounded-[4px] mb-1 border border-[#000000]/15 dark:border-[#ffffff]/20 flex items-center justify-center text-[8px] font-mono ${
+                          st.id === 'disabled'
+                            ? 'opacity-40 bg-[#e5e5e5] dark:bg-[#27272a]'
+                            : st.id === 'hover'
+                            ? 'bg-[#2563eb]/20'
+                            : st.id === 'pressed'
+                            ? 'bg-[#000000] text-[#ffffff] scale-95'
+                            : st.id === 'loading'
+                            ? 'bg-[#f4ecd6] text-[#000000]'
+                            : 'bg-[#ffffff] dark:bg-[#1b1b1f]'
+                        }`}
+                      >
+                        {st.id === 'loading' ? '•••' : 'Aa'}
+                      </div>
+                      <div className="text-[9.5px] font-medium leading-tight truncate">
+                        {st.label}
+                      </div>
+                      <div className="text-[8.5px] font-mono opacity-55 leading-tight">
+                        {st.hint}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Variants & Interactive States */}
@@ -1140,11 +1406,11 @@ export function FrameInspectorPanel({
                 <span className="text-[10px] uppercase opacity-65">Width</span>
                 <input
                   type="number"
-                  min={48}
+                  min={32}
                   value={node.width}
                   onChange={(e) =>
                     onUpdateNode(artboard.id, node.id, {
-                      width: Math.max(48, Number(e.target.value) || 48),
+                      width: Math.max(32, Number(e.target.value) || 32),
                     })
                   }
                   className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
@@ -1154,16 +1420,68 @@ export function FrameInspectorPanel({
                 <span className="text-[10px] uppercase opacity-65">Height</span>
                 <input
                   type="number"
-                  min={32}
+                  min={28}
                   value={node.height}
                   onChange={(e) =>
                     onUpdateNode(artboard.id, node.id, {
-                      height: Math.max(32, Number(e.target.value) || 32),
+                      height: Math.max(28, Number(e.target.value) || 28),
                     })
                   }
                   className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
                 />
               </label>
+            </div>
+
+            {/* Multi-Scale Asset Slicing */}
+            <div
+              data-testid="frame-asset-slicing"
+              className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase opacity-65">
+                  Asset Slicing Export
+                </span>
+                <span className="font-mono text-[10px] opacity-55 tabular-nums">
+                  {activeSlices.length} selected
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {SLICE_OPTIONS.map((sliceOpt) => {
+                  const checked = activeSlices.includes(sliceOpt.id);
+                  return (
+                    <button
+                      key={sliceOpt.id}
+                      type="button"
+                      data-testid={`frame-slice-toggle-${sliceOpt.id}`}
+                      onClick={() => {
+                        const next = checked
+                          ? activeSlices.filter((s) => s !== sliceOpt.id)
+                          : [...activeSlices, sliceOpt.id];
+                        onUpdateNode(artboard.id, node.id, { exportSlices: next });
+                      }}
+                      className={`h-7 rounded-[6px] border font-mono text-[10px] cursor-pointer whitespace-nowrap ${
+                        checked
+                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent font-semibold'
+                          : 'border-[#e6e6e6] dark:border-[#2a2a2e] opacity-75'
+                      }`}
+                    >
+                      {sliceOpt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                data-testid="frame-export-slices-btn"
+                disabled={activeSlices.length === 0}
+                onClick={() => {
+                  activeSlices.forEach((s) => exportNodeAssetSlice(node, state.tokens, s));
+                }}
+                className="w-full h-7 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
+              >
+                <IconDownload size={12} />
+                <span>Export {activeSlices.length} Asset Slice{activeSlices.length === 1 ? '' : 's'}</span>
+              </button>
             </div>
 
             {/* Code Connect Production JSX Mapping */}
@@ -1195,8 +1513,61 @@ export function FrameInspectorPanel({
               />
             </label>
 
+            {/* Dimensions & Orientation */}
+            <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase opacity-65">
+                  Viewport &amp; Orientation
+                </span>
+                <button
+                  type="button"
+                  data-testid="frame-orientation-toggle"
+                  onClick={() => onRotateArtboard?.(artboard.id)}
+                  className="h-6 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] font-mono text-[10px] cursor-pointer whitespace-nowrap"
+                >
+                  {isLandscape ? 'Landscape ⇄ Portrait' : 'Portrait ⇄ Landscape'}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2 font-mono tabular-nums">
+                <label className="block space-y-1">
+                  <span className="text-[10px] uppercase opacity-65">Width (px)</span>
+                  <input
+                    type="number"
+                    data-testid="frame-artboard-width-input"
+                    min={260}
+                    max={1920}
+                    value={artboard.width}
+                    onChange={(e) => {
+                      const nextW = Math.max(260, Math.min(1920, Number(e.target.value) || 260));
+                      if (onResizeArtboardWidth) {
+                        onResizeArtboardWidth(artboard.id, nextW);
+                      } else {
+                        onUpdateArtboard(artboard.id, { width: nextW });
+                      }
+                    }}
+                    className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[10px] uppercase opacity-65">Height (px)</span>
+                  <input
+                    type="number"
+                    data-testid="frame-artboard-height-input"
+                    min={260}
+                    max={3600}
+                    value={artboard.height}
+                    onChange={(e) => {
+                      const nextH = Math.max(260, Math.min(3600, Number(e.target.value) || 260));
+                      onUpdateArtboard(artboard.id, { height: nextH, minHeight: nextH });
+                    }}
+                    className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
+                  />
+                </label>
+              </div>
+            </div>
+
             {/* 2D Flexbox & CSS Grid Auto-Layout Engine */}
-            <div className="space-y-2">
+            <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
               <span className="font-mono text-[10px] uppercase opacity-65">
                 2D Layout Engine (Flexbox &amp; CSS Grid)
               </span>

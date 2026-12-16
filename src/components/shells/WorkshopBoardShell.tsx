@@ -43,9 +43,11 @@ import { CANVAS_TEMPLATES, CanvasTemplateId } from '../../utils/canvasTemplates'
 import { BulkStickyModal } from '../workshop/BulkStickyModal';
 import { MagicSortPopover } from '../workshop/MagicSortPopover';
 import {
+  ICEBREAKER_PROMPTS,
   createWorkshopDocElement,
   createAlignmentScaleElement,
   createIcebreakerCardElement,
+  createIcebreakerWithReplySpaces,
 } from '../../utils/huddleEngine';
 import {
   IconArrow,
@@ -149,7 +151,9 @@ export interface WorkshopBoardShellProps {
   onInsertStickyPaletteItem?: (colorId: typeof WORKSHOP_STICKY_PALETTE[number]['id']) => void;
   onSummarizeBoard?: () => void;
   allPageElements?: ExcalidrawElement[];
+  selectedElements?: ExcalidrawElement[];
   onApplyMagicSort?: (updatedStickies: ExcalidrawElement[], headers: ExcalidrawElement[]) => void;
+  externalBulkStickyTick?: number;
   externalStickersFlyoutTick?: number;
   zenMode?: boolean;
   children: React.ReactNode;
@@ -277,7 +281,9 @@ export function WorkshopBoardShell({
   onInsertStickyPaletteItem,
   onSummarizeBoard,
   allPageElements = [],
+  selectedElements = [],
   onApplyMagicSort,
+  externalBulkStickyTick = 0,
   externalStickersFlyoutTick = 0,
   zenMode = false,
   children,
@@ -288,6 +294,10 @@ export function WorkshopBoardShell({
   const [shapeCategory, setShapeCategory] = useState<WorkshopShapeCategory>('Basic');
   const [shapeSearch, setShapeSearch] = useState('');
   const [outlineModalOpen, setOutlineModalOpen] = useState(false);
+  const [icebreakerModalOpen, setIcebreakerModalOpen] = useState(false);
+  const [selectedIcebreakerIdx, setSelectedIcebreakerIdx] = useState(0);
+  const [icebreakerReplyCount, setIcebreakerReplyCount] = useState(3);
+  const [customIcebreakerPrompt, setCustomIcebreakerPrompt] = useState('');
   const [outlineText, setOutlineText] = useState(
     'Product Launch Plan\n  Research & Discovery\n    User Interviews\n    Competitor Audit\n  Build & QA\n    Core Prototype\n    Beta Telemetry'
   );
@@ -297,8 +307,16 @@ export function WorkshopBoardShell({
   useEffect(() => {
     if (externalStickyFlyoutTick > 0) {
       setActiveFlyout('sticky');
+      onSelectTool('sticky');
     }
   }, [externalStickyFlyoutTick]);
+
+  useEffect(() => {
+    if (externalBulkStickyTick > 0) {
+      setActiveFlyout(null);
+      setBulkStickyModalOpen(true);
+    }
+  }, [externalBulkStickyTick]);
 
   useEffect(() => {
     if (externalStickersFlyoutTick > 0) {
@@ -436,9 +454,14 @@ export function WorkshopBoardShell({
               type="button"
               data-testid="workshop-tool-sticky"
               data-active={activeFlyout === 'sticky' || tool === 'sticky' ? 'true' : 'false'}
-              title="Sticky Note (S / N)"
+              title="Sticky Note (S / N) — Shift+S for Bulk Add"
               aria-label="Sticky Note (S or N)"
-              onClick={() => toggleFlyout('sticky')}
+              onClick={() => {
+                if (activeFlyout !== 'sticky') {
+                  onSelectTool('sticky');
+                }
+                toggleFlyout('sticky');
+              }}
               className={`relative w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-all ${
                 activeFlyout === 'sticky' || tool === 'sticky'
                   ? 'bg-[#FFE066] text-[#1E1E1E] ring-2 ring-[#F59E0B] shadow-xs'
@@ -511,12 +534,12 @@ export function WorkshopBoardShell({
               )}
             </button>
 
-            {/* 8. Section (F / Shift+S) */}
+            {/* 8. Section (F) */}
             <button
               type="button"
               data-testid="workshop-tool-frame"
               data-active={tool === 'frame' ? 'true' : 'false'}
-              title="Section Container (F / ⇧S to wrap selection)"
+              title="Section Container (F / ⇧F to wrap selection)"
               aria-label="Section Container"
               onClick={() => {
                 setActiveFlyout(null);
@@ -932,7 +955,7 @@ export function WorkshopBoardShell({
                   label: 'Doc Card',
                   run: () =>
                     onInsertElement(
-                      createWorkshopDocElement(viewportCenter, theme),
+                      createWorkshopDocElement(viewportCenter, 'Workshop Brief'),
                       'Insert Workshop Doc Card'
                     ),
                 },
@@ -941,7 +964,7 @@ export function WorkshopBoardShell({
                   label: 'Alignment Scale',
                   run: () =>
                     onInsertElements(
-                      createAlignmentScaleElement(viewportCenter, theme),
+                      createAlignmentScaleElement(viewportCenter, 'How aligned are we on this direction?'),
                       'Insert Alignment Scale'
                     ),
                 },
@@ -953,11 +976,7 @@ export function WorkshopBoardShell({
                 {
                   id: 'icebreaker-prompt-card',
                   label: 'Icebreaker Card',
-                  run: () =>
-                    onInsertElement(
-                      createIcebreakerCardElement(viewportCenter, theme),
-                      'Insert Icebreaker Prompt'
-                    ),
+                  run: () => setIcebreakerModalOpen(true),
                 },
                 {
                   id: 'mind-map',
@@ -1102,11 +1121,7 @@ export function WorkshopBoardShell({
                 {
                   id: 'icebreaker',
                   label: 'Icebreaker',
-                  run: () =>
-                    onInsertElement(
-                      createIcebreakerPromptElement(viewportCenter, theme),
-                      'Insert Icebreaker Check-In'
-                    ),
+                  run: () => setIcebreakerModalOpen(true),
                 },
                 ...(onConvertStickiesToTable
                   ? [
@@ -1763,7 +1778,12 @@ export function WorkshopBoardShell({
         <MagicSortPopover
           isOpen={magicSortPopoverOpen}
           onClose={() => setMagicSortPopoverOpen(false)}
-          stickies={allPageElements || []}
+          stickies={(() => {
+            const selectedStickies = (selectedElements || []).filter(
+              (el) => !el.isDeleted && (el.type === 'sticky' || el.shapeVariant === 'sticky')
+            );
+            return selectedStickies.length > 0 ? selectedStickies : allPageElements || [];
+          })()}
           onApplySort={(updatedStickies, headers) => {
             if (onApplyMagicSort) {
               onApplyMagicSort(updatedStickies, headers);
@@ -1774,6 +1794,143 @@ export function WorkshopBoardShell({
           }}
           viewportCenter={viewportCenter}
         />
+
+        {/* ICEBREAKER PROMPT DRAWER / DECK MODAL */}
+        {icebreakerModalOpen && (
+          <div
+            data-testid="workshop-icebreaker-modal"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setIcebreakerModalOpen(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg rounded-[20px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] p-5 shadow-2xl text-[var(--velum-ink)] space-y-4"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-[16px] font-semibold text-[var(--velum-ink)]">
+                    Icebreaker Prompt Deck
+                  </h3>
+                  <p className="text-[12px] text-[var(--velum-ink-muted)] mt-0.5">
+                    Draw a random warm-up question or pick from the deck and spawn reply stickies.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close Icebreaker modal"
+                  onClick={() => setIcebreakerModalOpen(false)}
+                  className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                >
+                  <IconClose className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-4 rounded-[12px] border border-[var(--velum-accent)]/35 bg-[var(--velum-accent-soft)] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--velum-accent)]">
+                    Active Check-In Prompt ({selectedIcebreakerIdx + 1}/{ICEBREAKER_PROMPTS.length})
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="icebreaker-random-btn"
+                    onClick={() => {
+                      setCustomIcebreakerPrompt('');
+                      setSelectedIcebreakerIdx((prev) => {
+                        const next = Math.floor(Math.random() * ICEBREAKER_PROMPTS.length);
+                        return next === prev ? (prev + 1) % ICEBREAKER_PROMPTS.length : next;
+                      });
+                    }}
+                    className="h-7 px-2.5 rounded-[7px] bg-[var(--velum-surface)] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer"
+                  >
+                    Draw Random Prompt
+                  </button>
+                </div>
+                <p className="text-[14px] font-semibold leading-[1.45] text-[var(--velum-ink)]">
+                  {customIcebreakerPrompt.trim() || ICEBREAKER_PROMPTS[selectedIcebreakerIdx]}
+                </p>
+              </div>
+
+              <div className="space-y-1.5 max-h-[150px] overflow-y-auto velum-thin-scroll pr-1">
+                {ICEBREAKER_PROMPTS.map((promptItem, idx) => (
+                  <button
+                    key={promptItem}
+                    type="button"
+                    onClick={() => {
+                      setCustomIcebreakerPrompt('');
+                      setSelectedIcebreakerIdx(idx);
+                    }}
+                    className={`w-full text-left px-3 py-2 rounded-[8px] text-[12px] border transition-colors cursor-pointer ${
+                      !customIcebreakerPrompt.trim() && selectedIcebreakerIdx === idx
+                        ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-ink)] font-medium'
+                        : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 text-[var(--velum-ink-secondary)] hover:border-[var(--velum-accent)]/60'
+                    }`}
+                  >
+                    {promptItem}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <label className="flex items-center gap-2 text-[12px] font-medium text-[var(--velum-ink-secondary)]">
+                  <span>Reply Stickies:</span>
+                  {[2, 3, 4].map((cnt) => (
+                    <button
+                      key={cnt}
+                      type="button"
+                      onClick={() => setIcebreakerReplyCount(cnt)}
+                      className={`w-7 h-7 rounded-[7px] text-[12px] font-semibold border cursor-pointer ${
+                        icebreakerReplyCount === cnt
+                          ? 'bg-[var(--velum-accent)] text-white border-[var(--velum-accent)]'
+                          : 'bg-[var(--velum-surface)] border-[var(--velum-border)] text-[var(--velum-ink)]'
+                      }`}
+                    >
+                      {cnt}
+                    </button>
+                  ))}
+                </label>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="icebreaker-card-only-btn"
+                    onClick={() => {
+                      const card = createIcebreakerCardElement(viewportCenter, theme, selectedIcebreakerIdx);
+                      if (customIcebreakerPrompt.trim()) {
+                        card.text = `🧊 Check-In Prompt\n\n${customIcebreakerPrompt.trim()}`;
+                      }
+                      onInsertElement(card, 'Insert Icebreaker Card');
+                      setIcebreakerModalOpen(false);
+                    }}
+                    className="h-9 px-3.5 rounded-[9px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[12.5px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                  >
+                    Card Only
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="icebreaker-spawn-with-replies-btn"
+                    onClick={() => {
+                      const promptStr =
+                        customIcebreakerPrompt.trim() || ICEBREAKER_PROMPTS[selectedIcebreakerIdx];
+                      const els = createIcebreakerWithReplySpaces(
+                        viewportCenter,
+                        theme,
+                        promptStr,
+                        icebreakerReplyCount
+                      );
+                      onInsertElements(els, 'Insert Icebreaker & Reply Stickies');
+                      setIcebreakerModalOpen(false);
+                    }}
+                    className="h-9 px-4 rounded-[9px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <IconCheck className="w-3.5 h-3.5" />
+                    Spawn Prompt + {icebreakerReplyCount} Replies
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

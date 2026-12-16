@@ -528,7 +528,7 @@ function SuiteHeroPreviewStage({
             </div>
             <div className="grid grid-cols-3 gap-3 my-2 flex-1 items-center">
               {[
-                { label: '01 · Cart', bg: '#e4dcf7', meta: '390×844' },
+                { label: '01 · Cart', bg: '#e4dcf7', meta: '393×852' },
                 { label: '02 · Pay', bg: '#d8e6f8', meta: 'onClick →' },
                 { label: '03 · Done', bg: '#c8e6cd', meta: 'Tailwind JSX' },
               ].map((s) => (

@@ -1,10 +1,11 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEVICE_PRESETS,
   FrameArtboard,
   FrameNode,
   FrameState,
   computeElementSpacingGuides,
+  computeSiblingDistanceGuides,
   resolveActiveTokenPalette,
   snapToGrid,
 } from '../../utils/frameEngine';
@@ -14,13 +15,28 @@ interface FrameStageCanvasProps {
   state: FrameState;
   selectedArtboardId: string | null;
   selectedNodeId: string | null;
+  selectedEdgeId?: string | null;
   highlightedNodeKeys?: Set<string>;
   wiringSource: { artboardId: string; nodeId: string } | null;
+  stageScrollTarget?: { artboardId: string; nonce: number } | null;
   onSelectArtboard: (artboardId: string) => void;
   onSelectNode: (artboardId: string, nodeId: string) => void;
+  onSelectEdge?: (edgeId: string, sourceArtboardId: string, sourceNodeId: string) => void;
   onUpdateNode: (artboardId: string, nodeId: string, patch: Partial<FrameNode>) => void;
+  onReorderDragNode?: (artboardId: string, nodeId: string, centerX: number, centerY: number) => void;
+  onMoveNodeBetweenArtboards?: (
+    sourceArtboardId: string,
+    targetArtboardId: string,
+    nodeId: string,
+    dropX: number,
+    dropY: number
+  ) => void;
+  onResizeArtboardWidth?: (artboardId: string, nextWidth: number) => void;
   onStartWiring: (artboardId: string, nodeId: string) => void;
-  onCompleteWiring: (targetArtboardId: string) => void;
+  onCompleteWiring: (
+    targetArtboardId: string,
+    overrideSource?: { artboardId: string; nodeId: string }
+  ) => void;
   onCancelWiring: () => void;
 }
 
@@ -28,15 +44,24 @@ export function FrameStageCanvas({
   state,
   selectedArtboardId,
   selectedNodeId,
+  selectedEdgeId,
   highlightedNodeKeys,
   wiringSource,
+  stageScrollTarget,
   onSelectArtboard,
   onSelectNode,
+  onSelectEdge,
   onUpdateNode,
+  onReorderDragNode,
+  onMoveNodeBetweenArtboards,
+  onResizeArtboardWidth,
   onStartWiring,
   onCompleteWiring,
   onCancelWiring,
 }: FrameStageCanvasProps) {
+  const stageContainerRef = useRef<HTMLDivElement | null>(null);
+  const stageContentRef = useRef<HTMLDivElement | null>(null);
+
   const dragRef = useRef<{
     artboardId: string;
     nodeId: string;
@@ -49,12 +74,43 @@ export function FrameStageCanvas({
     origH: number;
     artboardW: number;
     artboardH: number;
+    moved: boolean;
   } | null>(null);
+
+  const artboardResizeRef = useRef<{
+    artboardId: string;
+    startClientX: number;
+    origWidth: number;
+  } | null>(null);
+
+  const wireDragRef = useRef<{
+    sourceArtboardId: string;
+    sourceNodeId: string;
+    startClientX: number;
+    startClientY: number;
+    startStageX: number;
+    startStageY: number;
+    moved: boolean;
+  } | null>(null);
+
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
+  const [dropTargetArtboardId, setDropTargetArtboardId] = useState<string | null>(null);
+  const [resizingArtboardId, setResizingArtboardId] = useState<string | null>(null);
+  const [wireDragLine, setWireDragLine] = useState<{
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    hoverArtboardId: string | null;
+  } | null>(null);
+  const [altPressed, setAltPressed] = useState(false);
+  const [hoveredNode, setHoveredNode] = useState<{ artboardId: string; nodeId: string } | null>(
+    null
+  );
 
   const stageBounds = useMemo(() => {
-    const maxX = state.artboards.reduce((m, ab) => Math.max(m, ab.x + ab.width + 120), 1200);
-    const maxY = state.artboards.reduce((m, ab) => Math.max(m, ab.y + ab.height + 120), 860);
+    const maxX = state.artboards.reduce((m, ab) => Math.max(m, ab.x + ab.width + 160), 1200);
+    const maxY = state.artboards.reduce((m, ab) => Math.max(m, ab.y + ab.height + 140), 920);
     return { width: maxX, height: maxY };
   }, [state.artboards]);
 
@@ -69,6 +125,60 @@ export function FrameStageCanvas({
   );
 
   const palette = useMemo(() => resolveActiveTokenPalette(state.tokens), [state.tokens]);
+
+  // Smoothly pan stage when an artboard is clicked in Left Rail or Flow Ledger
+  useEffect(() => {
+    if (!stageScrollTarget || !stageContainerRef.current) return;
+    const ab = artboardMap.get(stageScrollTarget.artboardId);
+    if (!ab) return;
+    stageContainerRef.current.scrollTo({
+      left: Math.max(0, ab.x * state.zoom - 48),
+      top: Math.max(0, ab.y * state.zoom - 24),
+      behavior: 'smooth',
+    });
+  }, [stageScrollTarget, artboardMap, state.zoom]);
+
+  // Alt-key tracking for Figma-style pixel distance guides
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') setAltPressed(true);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') setAltPressed(false);
+    };
+    const onBlur = () => setAltPressed(false);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+
+  const clientToStage = (clientX: number, clientY: number) => {
+    const rect = stageContentRef.current?.getBoundingClientRect();
+    if (!rect) return { x: 0, y: 0 };
+    return {
+      x: (clientX - rect.left) / state.zoom,
+      y: (clientY - rect.top) / state.zoom,
+    };
+  };
+
+  const hitTestArtboard = (stageX: number, stageY: number): FrameArtboard | null => {
+    for (const ab of state.artboards) {
+      if (
+        stageX >= ab.x &&
+        stageX <= ab.x + ab.width &&
+        stageY >= ab.y &&
+        stageY <= ab.y + 32 + ab.height
+      ) {
+        return ab;
+      }
+    }
+    return null;
+  };
 
   const handleNodePointerDown = (
     e: React.PointerEvent,
@@ -97,6 +207,7 @@ export function FrameStageCanvas({
       origH: node.height,
       artboardW: ab.width,
       artboardH: ab.height,
+      moved: false,
     };
     setDraggingNodeId(node.id);
   };
@@ -106,8 +217,19 @@ export function FrameStageCanvas({
     if (!drag) return;
     const dx = (e.clientX - drag.startClientX) / state.zoom;
     const dy = (e.clientY - drag.startClientY) / state.zoom;
+    if (Math.hypot(dx, dy) > 4) {
+      drag.moved = true;
+    }
 
     if (drag.mode === 'move') {
+      const stagePt = clientToStage(e.clientX, e.clientY);
+      const hitAb = hitTestArtboard(stagePt.x, stagePt.y);
+      if (hitAb && hitAb.id !== drag.artboardId) {
+        setDropTargetArtboardId(hitAb.id);
+      } else {
+        setDropTargetArtboardId(null);
+      }
+
       const rawX = Math.max(0, Math.min(drag.artboardW - drag.origW, drag.origX + dx));
       const rawY = Math.max(0, Math.min(drag.artboardH - drag.origH, drag.origY + dy));
       onUpdateNode(drag.artboardId, drag.nodeId, {
@@ -115,8 +237,8 @@ export function FrameStageCanvas({
         y: snapToGrid(rawY, state.gridSize, state.gridSnap),
       });
     } else {
-      const rawW = Math.max(64, Math.min(drag.artboardW - drag.origX, drag.origW + dx));
-      const rawH = Math.max(36, Math.min(drag.artboardH - drag.origY, drag.origH + dy));
+      const rawW = Math.max(36, Math.min(drag.artboardW - drag.origX, drag.origW + dx));
+      const rawH = Math.max(32, Math.min(drag.artboardH - drag.origY, drag.origH + dy));
       onUpdateNode(drag.artboardId, drag.nodeId, {
         width: snapToGrid(rawW, state.gridSize, state.gridSnap),
         height: snapToGrid(rawH, state.gridSize, state.gridSnap),
@@ -124,10 +246,209 @@ export function FrameStageCanvas({
     }
   };
 
-  const handleNodePointerUp = () => {
+  const handleNodePointerUp = (e: React.PointerEvent) => {
+    const drag = dragRef.current;
+    if (!drag) return;
     dragRef.current = null;
     setDraggingNodeId(null);
+
+    if (drag.mode === 'move' && drag.moved) {
+      const stagePt = clientToStage(e.clientX, e.clientY);
+      const hitAb = hitTestArtboard(stagePt.x, stagePt.y);
+      if (hitAb && hitAb.id !== drag.artboardId && onMoveNodeBetweenArtboards) {
+        const dropX = stagePt.x - hitAb.x - drag.origW / 2;
+        const dropY = stagePt.y - (hitAb.y + 32) - drag.origH / 2;
+        onMoveNodeBetweenArtboards(drag.artboardId, hitAb.id, drag.nodeId, dropX, dropY);
+      } else {
+        const srcAb = artboardMap.get(drag.artboardId);
+        const movedNode = srcAb?.nodes.find((n) => n.id === drag.nodeId);
+        if (srcAb && srcAb.layoutMode !== 'free' && movedNode && onReorderDragNode) {
+          onReorderDragNode(
+            srcAb.id,
+            movedNode.id,
+            movedNode.x + movedNode.width / 2,
+            movedNode.y + movedNode.height / 2
+          );
+        }
+      }
+    }
+    setDropTargetArtboardId(null);
   };
+
+  // Artboard right-edge width resize handlers
+  const handleArtboardResizePointerDown = (e: React.PointerEvent, ab: FrameArtboard) => {
+    e.stopPropagation();
+    if (state.mode !== 'design' || !onResizeArtboardWidth) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    artboardResizeRef.current = {
+      artboardId: ab.id,
+      startClientX: e.clientX,
+      origWidth: ab.width,
+    };
+    setResizingArtboardId(ab.id);
+  };
+
+  const handleArtboardResizePointerMove = (e: React.PointerEvent) => {
+    const resize = artboardResizeRef.current;
+    if (!resize || !onResizeArtboardWidth) return;
+    const dx = (e.clientX - resize.startClientX) / state.zoom;
+    const nextWidth = Math.max(260, Math.min(1920, Math.round(resize.origWidth + dx)));
+    onResizeArtboardWidth(resize.artboardId, nextWidth);
+  };
+
+  const handleArtboardResizePointerUp = () => {
+    artboardResizeRef.current = null;
+    setResizingArtboardId(null);
+  };
+
+  // Prototype drag-to-wire noodle handlers
+  const handlePortPointerDown = (
+    e: React.PointerEvent,
+    ab: FrameArtboard,
+    node: FrameNode
+  ) => {
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const startStageX = ab.x + node.x + node.width;
+    const startStageY = ab.y + 32 + node.y + node.height / 2;
+    wireDragRef.current = {
+      sourceArtboardId: ab.id,
+      sourceNodeId: node.id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startStageX,
+      startStageY,
+      moved: false,
+    };
+    onSelectNode(ab.id, node.id);
+  };
+
+  const handlePortPointerMove = (e: React.PointerEvent) => {
+    const wd = wireDragRef.current;
+    if (!wd) return;
+    const dist = Math.hypot(e.clientX - wd.startClientX, e.clientY - wd.startClientY);
+    if (dist > 6) {
+      wd.moved = true;
+      const pt = clientToStage(e.clientX, e.clientY);
+      const hitAb = hitTestArtboard(pt.x, pt.y);
+      setWireDragLine({
+        x1: wd.startStageX,
+        y1: wd.startStageY,
+        x2: pt.x,
+        y2: pt.y,
+        hoverArtboardId: hitAb?.id || null,
+      });
+    }
+  };
+
+  const handlePortPointerUp = (e: React.PointerEvent) => {
+    const wd = wireDragRef.current;
+    if (!wd) return;
+    wireDragRef.current = null;
+    setWireDragLine(null);
+
+    if (wd.moved) {
+      const pt = clientToStage(e.clientX, e.clientY);
+      const hitAb = hitTestArtboard(pt.x, pt.y);
+      if (hitAb) {
+        onCompleteWiring(hitAb.id, {
+          artboardId: wd.sourceArtboardId,
+          nodeId: wd.sourceNodeId,
+        });
+      }
+    } else {
+      onStartWiring(wd.sourceArtboardId, wd.sourceNodeId);
+    }
+  };
+
+  // Precompute non-overlapping prototype noodle geometry & pill coordinates
+  const edgeGeometries = useMemo(() => {
+    const placedPills: { x: number; y: number }[] = [];
+    const results: {
+      edge: FrameState['edges'][number];
+      d: string;
+      pillX: number;
+      pillY: number;
+      pillWidth: number;
+      labelText: string;
+    }[] = [];
+
+    state.edges.forEach((edge, edgeIdx) => {
+      const srcAb = artboardMap.get(edge.sourceArtboardId);
+      const dstAb = artboardMap.get(edge.targetArtboardId);
+      if (!srcAb || !dstAb) return;
+      const srcNode = srcAb.nodes.find((n) => n.id === edge.sourceNodeId);
+      if (!srcNode) return;
+
+      const isSelfLoop = srcAb.id === dstAb.id;
+      const goingRight = dstAb.x >= srcAb.x;
+      let x1 = srcAb.x + (isSelfLoop || goingRight ? srcNode.x + srcNode.width : srcNode.x);
+      let y1 = srcAb.y + 32 + srcNode.y + srcNode.height / 2;
+      let x2 = isSelfLoop
+        ? dstAb.x + dstAb.width
+        : goingRight
+        ? dstAb.x
+        : dstAb.x + dstAb.width;
+      let y2 = isSelfLoop
+        ? dstAb.y + 84 + (edgeIdx % 3) * 32
+        : dstAb.y + 72 + (edgeIdx % 4) * 38;
+
+      let d = '';
+      let pillX = 0;
+      let pillY = 0;
+
+      if (isSelfLoop) {
+        const loopOffset = 88 + (edgeIdx % 3) * 26;
+        d = `M ${x1} ${y1} C ${x1 + loopOffset} ${y1}, ${x2 + loopOffset} ${y2}, ${x2} ${y2}`;
+        pillX = Math.max(x1, x2) + loopOffset - 16;
+        pillY = (y1 + y2) / 2;
+      } else {
+        const ctrlOffset = Math.max(64, Math.abs(x2 - x1) * 0.42);
+        const cx1 = goingRight ? x1 + ctrlOffset : x1 - ctrlOffset;
+        const cx2 = goingRight ? x2 - ctrlOffset : x2 + ctrlOffset;
+        d = `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`;
+        // Bezier midpoint at t=0.5 for exact curve attachment
+        pillX = 0.125 * x1 + 0.375 * cx1 + 0.375 * cx2 + 0.125 * x2;
+        pillY = 0.125 * y1 + 0.375 * y1 + 0.375 * y2 + 0.125 * y2;
+      }
+
+      const condPrefix = edge.condition?.variableName ? 'IF · ' : '';
+      const actionTag =
+        edge.actionType === 'open-overlay'
+          ? 'overlay'
+          : edge.actionType === 'back'
+          ? 'back'
+          : edge.transition === 'modal-sheet'
+          ? 'modal'
+          : edge.transition;
+      const labelText = `${condPrefix}${edge.trigger} · ${actionTag}`;
+      const pillWidth = Math.max(108, Math.min(168, labelText.length * 6.8 + 18));
+
+      // De-conflict overlapping pills vertically so labels never stack on one another
+      let attempts = 0;
+      while (
+        attempts < 8 &&
+        placedPills.some(
+          (p) => Math.abs(p.y - pillY) < 26 && Math.abs(p.x - pillX) < pillWidth + 10
+        )
+      ) {
+        pillY += attempts % 2 === 0 ? 28 : -28 * (Math.floor(attempts / 2) + 1);
+        attempts += 1;
+      }
+      placedPills.push({ x: pillX, y: pillY });
+
+      results.push({
+        edge,
+        d,
+        pillX,
+        pillY,
+        pillWidth,
+        labelText,
+      });
+    });
+
+    return results;
+  }, [artboardMap, state.edges]);
 
   const visionMode = state.visionSimulation || 'none';
   const stageVisionFilter =
@@ -135,6 +456,7 @@ export function FrameStageCanvas({
 
   return (
     <div
+      ref={stageContainerRef}
       data-testid="frame-stage-canvas"
       data-vision-mode={visionMode}
       onClick={() => {
@@ -186,8 +508,8 @@ export function FrameStageCanvas({
 
       {/* Active Prototype Wiring Banner */}
       {wiringSource && (
-        <div className="sticky top-3 left-1/2 -translate-x-1/2 w-fit mx-auto z-40 px-4 py-2 rounded-full bg-[#2563eb] text-[#ffffff] text-[12px] font-medium shadow-lg flex items-center gap-3">
-          <span>Click any target artboard to wire this interaction</span>
+        <div className="sticky top-3 left-1/2 -translate-x-1/2 w-fit mx-auto z-40 px-4 py-2 rounded-full bg-[#2563eb] text-[#ffffff] text-[12px] font-medium shadow-lg flex items-center gap-3 whitespace-nowrap">
+          <span>Click any target artboard (including same screen) to wire interaction</span>
           <button
             type="button"
             onClick={(e) => {
@@ -210,6 +532,7 @@ export function FrameStageCanvas({
         }}
       >
         <div
+          ref={stageContentRef}
           className="relative origin-top-left"
           style={{
             width: stageBounds.width,
@@ -218,7 +541,7 @@ export function FrameStageCanvas({
           }}
         >
           {/* PROTOTYPE SVG INTERACTION NOODLES */}
-          {(state.mode === 'prototype' || wiringSource) && (
+          {(state.mode === 'prototype' || wiringSource || wireDragLine) && (
             <svg
               data-testid="frame-prototype-noodles"
               width={stageBounds.width}
@@ -238,57 +561,54 @@ export function FrameStageCanvas({
                 >
                   <path d="M 0 1 L 8 5 L 0 9 z" fill="#2563eb" />
                 </marker>
+                <marker
+                  id="frameProtoArrowSelected"
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto"
+                >
+                  <path d="M 0 1 L 8 5 L 0 9 z" fill="#1d4ed8" />
+                </marker>
               </defs>
-              {state.edges.map((edge, edgeIdx) => {
-                const srcAb = artboardMap.get(edge.sourceArtboardId);
-                const dstAb = artboardMap.get(edge.targetArtboardId);
-                if (!srcAb || !dstAb) return null;
-                const srcNode = srcAb.nodes.find((n) => n.id === edge.sourceNodeId);
-                if (!srcNode) return null;
 
-                const goingRight = dstAb.x >= srcAb.x;
-                const x1 = srcAb.x + (goingRight ? srcNode.x + srcNode.width : srcNode.x);
-                const y1 = srcAb.y + 32 + srcNode.y + srcNode.height / 2;
-                const x2 = goingRight ? dstAb.x : dstAb.x + dstAb.width;
-                const y2 = dstAb.y + 72 + (edgeIdx % 3) * 44;
-                const ctrlOffset = Math.max(60, Math.abs(x2 - x1) * 0.42);
-                const cx1 = goingRight ? x1 + ctrlOffset : x1 - ctrlOffset;
-                const cx2 = goingRight ? x2 - ctrlOffset : x2 + ctrlOffset;
-                const d = `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`;
-                const midX = (x1 + x2) / 2;
-                const midY = (y1 + y2) / 2 + ((edgeIdx % 3) - 1) * 20;
-                const condPrefix = edge.condition?.variableName ? 'IF · ' : '';
-                const actionTag =
-                  edge.actionType === 'open-overlay'
-                    ? 'overlay'
-                    : edge.actionType === 'back'
-                    ? 'back'
-                    : edge.transition === 'modal-sheet'
-                    ? 'modal'
-                    : edge.transition;
-                const labelText = `${condPrefix}${edge.trigger} · ${actionTag}`;
-
+              {edgeGeometries.map(({ edge, d, pillX, pillY, pillWidth, labelText }) => {
+                const isSelected = selectedEdgeId === edge.id;
                 return (
-                  <g key={edge.id}>
+                  <g
+                    key={edge.id}
+                    className="pointer-events-auto cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectEdge?.(edge.id, edge.sourceArtboardId, edge.sourceNodeId);
+                    }}
+                  >
                     <path
                       d={d}
                       fill="none"
-                      stroke="#2563eb"
-                      strokeWidth={2.2}
+                      stroke={isSelected ? '#1d4ed8' : '#2563eb'}
+                      strokeWidth={isSelected ? 3.2 : 2.1}
+                      strokeOpacity={isSelected ? 1 : 0.85}
                       strokeDasharray={edge.condition?.variableName ? '6 4' : undefined}
-                      markerEnd="url(#frameProtoArrow)"
+                      markerEnd={
+                        isSelected ? 'url(#frameProtoArrowSelected)' : 'url(#frameProtoArrow)'
+                      }
                     />
                     <rect
-                      x={midX - 64}
-                      y={midY - 10}
-                      width={128}
+                      x={pillX - pillWidth / 2}
+                      y={pillY - 10}
+                      width={pillWidth}
                       height={20}
                       rx={6}
-                      fill="#2563eb"
+                      fill={isSelected ? '#000000' : '#2563eb'}
+                      stroke="#ffffff"
+                      strokeWidth={isSelected ? 1.5 : 1}
                     />
                     <text
-                      x={midX}
-                      y={midY + 3.5}
+                      x={pillX}
+                      y={pillY + 3.5}
                       textAnchor="middle"
                       fontSize="10"
                       fontFamily="monospace"
@@ -299,20 +619,52 @@ export function FrameStageCanvas({
                   </g>
                 );
               })}
+
+              {/* Live pointer-drag noodle preview */}
+              {wireDragLine && (
+                <path
+                  data-testid="frame-wire-drag-preview"
+                  d={`M ${wireDragLine.x1} ${wireDragLine.y1} C ${wireDragLine.x1 + 64} ${wireDragLine.y1}, ${wireDragLine.x2 - 64} ${wireDragLine.y2}, ${wireDragLine.x2} ${wireDragLine.y2}`}
+                  fill="none"
+                  stroke="#2563eb"
+                  strokeWidth={2.5}
+                  strokeDasharray="5 4"
+                  markerEnd="url(#frameProtoArrow)"
+                />
+              )}
             </svg>
           )}
 
           {/* ARTBOARDS */}
           {state.artboards.map((ab) => {
             const isAbSelected = selectedArtboardId === ab.id;
-            const isValidWireTarget = wiringSource && wiringSource.artboardId !== ab.id;
+            const isValidWireTarget =
+              Boolean(wiringSource) || wireDragLine?.hoverArtboardId === ab.id;
+            const isDropTarget = dropTargetArtboardId === ab.id;
+
             const selectedNodeInAb =
-              state.mode === 'inspect' && isAbSelected && selectedNodeId
+              isAbSelected && selectedNodeId
                 ? ab.nodes.find((n) => n.id === selectedNodeId) || null
                 : null;
-            const inspectGuides = selectedNodeInAb
-              ? computeElementSpacingGuides(ab, selectedNodeInAb)
-              : null;
+            const inspectGuides =
+              state.mode === 'inspect' && selectedNodeInAb
+                ? computeElementSpacingGuides(ab, selectedNodeInAb)
+                : null;
+
+            // Alt+hover sibling pixel distance measurement
+            const hoveredSibling =
+              altPressed &&
+              (state.mode === 'design' || state.mode === 'inspect') &&
+              selectedNodeInAb &&
+              hoveredNode &&
+              hoveredNode.artboardId === ab.id &&
+              hoveredNode.nodeId !== selectedNodeInAb.id
+                ? ab.nodes.find((n) => n.id === hoveredNode.nodeId) || null
+                : null;
+            const siblingSegments =
+              selectedNodeInAb && hoveredSibling
+                ? computeSiblingDistanceGuides(selectedNodeInAb, hoveredSibling)
+                : [];
 
             const gridStyle = state.layoutGridStyle || 'baseline';
             const visibleNodes = ab.nodes.filter((n) => !n.hidden);
@@ -325,9 +677,7 @@ export function FrameStageCanvas({
                 onClick={(e) => {
                   e.stopPropagation();
                   if (wiringSource) {
-                    if (wiringSource.artboardId !== ab.id) {
-                      onCompleteWiring(ab.id);
-                    }
+                    onCompleteWiring(ab.id);
                     return;
                   }
                   onSelectArtboard(ab.id);
@@ -354,7 +704,7 @@ export function FrameStageCanvas({
                     )}
                     <span className="text-[12.5px] font-semibold truncate">{ab.name}</span>
                   </div>
-                  <span className="font-mono text-[10.5px] opacity-60 shrink-0 tabular-nums">
+                  <span className="font-mono text-[10.5px] opacity-60 shrink-0 tabular-nums whitespace-nowrap">
                     {DEVICE_PRESETS[ab.preset].shortLabel} · {ab.width}×{ab.height}
                   </span>
                 </div>
@@ -375,7 +725,7 @@ export function FrameStageCanvas({
                         : undefined,
                   }}
                   className={`relative rounded-[16px] overflow-hidden shadow-sm transition-shadow ${
-                    isValidWireTarget
+                    isValidWireTarget || isDropTarget
                       ? 'ring-2 ring-[#2563eb] cursor-crosshair'
                       : isAbSelected
                       ? 'ring-2 ring-[#000000] dark:ring-[#ffffff]'
@@ -383,25 +733,34 @@ export function FrameStageCanvas({
                   }`}
                 >
                   {/* Responsive Column Grid Overlay (4-col or 12-col) */}
-                  {state.showLayoutGrid && (gridStyle === 'columns-4' || gridStyle === 'columns-12') && (
-                    <div
-                      className="absolute inset-0 pointer-events-none z-20 px-4 grid gap-2"
-                      style={{
-                        gridTemplateColumns: `repeat(${gridStyle === 'columns-12' ? 12 : 4}, minmax(0, 1fr))`,
-                      }}
-                    >
-                      {Array.from({ length: gridStyle === 'columns-12' ? 12 : 4 }).map((_, i) => (
-                        <div key={i} className="h-full bg-[#2563eb]/8 border-x border-[#2563eb]/15" />
-                      ))}
-                    </div>
-                  )}
+                  {state.showLayoutGrid &&
+                    (gridStyle === 'columns-4' || gridStyle === 'columns-12') && (
+                      <div
+                        className="absolute inset-0 pointer-events-none z-20 px-4 grid gap-2"
+                        style={{
+                          gridTemplateColumns: `repeat(${
+                            gridStyle === 'columns-12' ? 12 : 4
+                          }, minmax(0, 1fr))`,
+                        }}
+                      >
+                        {Array.from({ length: gridStyle === 'columns-12' ? 12 : 4 }).map(
+                          (_, i) => (
+                            <div
+                              key={i}
+                              className="h-full bg-[#2563eb]/8 border-x border-[#2563eb]/15"
+                            />
+                          )
+                        )}
+                      </div>
+                    )}
 
-                  {/* DEV INSPECT REDLINE SPACING GUIDES */}
+                  {/* DEV INSPECT REDLINE SPACING GUIDES (Top, Right, Bottom, Left + Nearest Gaps) */}
                   {state.mode === 'inspect' && selectedNodeInAb && inspectGuides && (
                     <div
                       data-testid="frame-inspect-guides"
                       className="absolute inset-0 pointer-events-none z-30"
                     >
+                      {/* Top edge distance */}
                       <div
                         style={{
                           left: selectedNodeInAb.x + selectedNodeInAb.width / 2,
@@ -410,10 +769,28 @@ export function FrameStageCanvas({
                         }}
                         className="absolute w-px border-l border-dashed border-[#dc2626]"
                       >
-                        <span className="absolute left-1.5 top-1/2 -translate-y-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9.5px] px-1 rounded tabular-nums">
+                        <span className="absolute left-1.5 top-1/2 -translate-y-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9.5px] px-1 rounded tabular-nums whitespace-nowrap">
                           {inspectGuides.top}px
                         </span>
                       </div>
+
+                      {/* Bottom edge distance */}
+                      {inspectGuides.bottom > 0 && (
+                        <div
+                          style={{
+                            left: selectedNodeInAb.x + selectedNodeInAb.width / 2,
+                            top: selectedNodeInAb.y + selectedNodeInAb.height,
+                            height: inspectGuides.bottom,
+                          }}
+                          className="absolute w-px border-l border-dashed border-[#dc2626]"
+                        >
+                          <span className="absolute left-1.5 top-1/2 -translate-y-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9.5px] px-1 rounded tabular-nums whitespace-nowrap">
+                            {inspectGuides.bottom}px
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Left edge distance */}
                       <div
                         style={{
                           left: 0,
@@ -422,10 +799,12 @@ export function FrameStageCanvas({
                         }}
                         className="absolute h-px border-t border-dashed border-[#dc2626]"
                       >
-                        <span className="absolute -top-4 left-1/2 -translate-x-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9.5px] px-1 rounded tabular-nums">
+                        <span className="absolute -top-4 left-1/2 -translate-x-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9.5px] px-1 rounded tabular-nums whitespace-nowrap">
                           {inspectGuides.left}px
                         </span>
                       </div>
+
+                      {/* Right edge distance */}
                       <div
                         style={{
                           left: selectedNodeInAb.x + selectedNodeInAb.width,
@@ -434,10 +813,29 @@ export function FrameStageCanvas({
                         }}
                         className="absolute h-px border-t border-dashed border-[#dc2626]"
                       >
-                        <span className="absolute -top-4 left-1/2 -translate-x-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9.5px] px-1 rounded tabular-nums">
+                        <span className="absolute -top-4 left-1/2 -translate-x-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9.5px] px-1 rounded tabular-nums whitespace-nowrap">
                           {inspectGuides.right}px
                         </span>
                       </div>
+
+                      {/* Sibling Above Gap Redline */}
+                      {inspectGuides.nearestAboveGap !== null &&
+                        inspectGuides.nearestAboveGap > 0 && (
+                          <div
+                            style={{
+                              left: selectedNodeInAb.x + 28,
+                              top: selectedNodeInAb.y - inspectGuides.nearestAboveGap,
+                              height: inspectGuides.nearestAboveGap,
+                            }}
+                            className="absolute w-px bg-[#dc2626]"
+                          >
+                            <span className="absolute left-1.5 top-1/2 -translate-y-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9px] px-1 rounded tabular-nums whitespace-nowrap">
+                              gap {inspectGuides.nearestAboveGap}px
+                            </span>
+                          </div>
+                        )}
+
+                      {/* Dimensions Pill */}
                       <div
                         style={{
                           left: selectedNodeInAb.x + selectedNodeInAb.width / 2,
@@ -450,11 +848,57 @@ export function FrameStageCanvas({
                     </div>
                   )}
 
+                  {/* ALT+HOVER PIXEL DISTANCE GUIDES */}
+                  {siblingSegments.length > 0 && (
+                    <div
+                      data-testid="frame-alt-distance-guides"
+                      className="absolute inset-0 pointer-events-none z-40"
+                    >
+                      {siblingSegments.map((seg, i) =>
+                        seg.axis === 'vertical' ? (
+                          <div
+                            key={i}
+                            style={{
+                              left: seg.x1,
+                              top: seg.y1,
+                              height: Math.max(1, seg.y2 - seg.y1),
+                            }}
+                            className="absolute w-px bg-[#dc2626]"
+                          >
+                            <span className="absolute left-1.5 top-1/2 -translate-y-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9.5px] px-1 rounded tabular-nums whitespace-nowrap">
+                              {seg.distancePx}px
+                            </span>
+                          </div>
+                        ) : (
+                          <div
+                            key={i}
+                            style={{
+                              left: seg.x1,
+                              top: seg.y1,
+                              width: Math.max(1, seg.x2 - seg.x1),
+                            }}
+                            className="absolute h-px bg-[#dc2626]"
+                          >
+                            <span className="absolute -top-4 left-1/2 -translate-x-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9.5px] px-1 rounded tabular-nums whitespace-nowrap">
+                              {seg.distancePx}px
+                            </span>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  )}
+
                   {/* UI NODES */}
                   {visibleNodes.map((node, tabIdx) => {
                     const isNodeSelected = isAbSelected && selectedNodeId === node.id;
                     const isBatchHighlighted = highlightedNodeKeys?.has(`${ab.id}:${node.id}`);
                     const hasEdge = wiredNodeIds.has(`${ab.id}:${node.id}`);
+                    const isAltHovered =
+                      hoveredNode?.artboardId === ab.id &&
+                      hoveredNode?.nodeId === node.id &&
+                      altPressed &&
+                      !isNodeSelected;
+
                     return (
                       <div
                         key={node.id}
@@ -465,15 +909,19 @@ export function FrameStageCanvas({
                           width: node.width,
                           height: node.height,
                         }}
+                        onPointerEnter={() => setHoveredNode({ artboardId: ab.id, nodeId: node.id })}
+                        onPointerLeave={() =>
+                          setHoveredNode((prev) =>
+                            prev?.artboardId === ab.id && prev?.nodeId === node.id ? null : prev
+                          )
+                        }
                         onPointerDown={(e) => handleNodePointerDown(e, ab, node, 'move')}
                         onPointerMove={handleNodePointerMove}
                         onPointerUp={handleNodePointerUp}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (wiringSource) {
-                            if (wiringSource.artboardId !== ab.id) {
-                              onCompleteWiring(ab.id);
-                            }
+                            onCompleteWiring(ab.id);
                             return;
                           }
                           onSelectNode(ab.id, node.id);
@@ -490,6 +938,8 @@ export function FrameStageCanvas({
                               ? state.mode === 'inspect'
                                 ? 'ring-2 ring-[#dc2626]'
                                 : 'ring-2 ring-[#2563eb]'
+                              : isAltHovered
+                              ? 'ring-1 ring-[#dc2626]'
                               : isBatchHighlighted
                               ? 'ring-2 ring-[#d97706]'
                               : hasEdge && state.mode === 'prototype'
@@ -521,14 +971,17 @@ export function FrameStageCanvas({
                         )}
 
                         {/* Dev Annotation Dot in Inspect Mode */}
-                        {state.mode === 'inspect' && (node.devAnnotation?.endpoint || node.devAnnotation?.rule) && (
-                          <span
-                            title={`Dev Spec: ${node.devAnnotation.endpoint || node.devAnnotation.rule}`}
-                            className="absolute -top-2 right-1 px-1.5 py-0.5 rounded bg-[#000000] text-[#ffffff] font-mono text-[8.5px] uppercase pointer-events-none z-20"
-                          >
-                            Spec
-                          </span>
-                        )}
+                        {state.mode === 'inspect' &&
+                          (node.devAnnotation?.endpoint || node.devAnnotation?.rule) && (
+                            <span
+                              title={`Dev Spec: ${
+                                node.devAnnotation.endpoint || node.devAnnotation.rule
+                              }`}
+                              className="absolute -top-2 right-1 px-1.5 py-0.5 rounded bg-[#000000] text-[#ffffff] font-mono text-[8.5px] uppercase pointer-events-none z-20"
+                            >
+                              Spec
+                            </span>
+                          )}
 
                         {/* Resize Handle in Design Mode */}
                         {state.mode === 'design' && isNodeSelected && !node.locked && (
@@ -541,18 +994,17 @@ export function FrameStageCanvas({
                           />
                         )}
 
-                        {/* Prototype Connector Port in Prototype Mode */}
+                        {/* Prototype Connector Port in Prototype Mode (Click OR Drag-and-Drop Noodle) */}
                         {state.mode === 'prototype' && (
                           <button
                             type="button"
-                            title="Wire click transition to another screen"
+                            title="Click or drag noodle to wire interaction"
                             aria-label={`Wire prototype transition from ${node.label}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onSelectNode(ab.id, node.id);
-                              onStartWiring(ab.id, node.id);
-                            }}
-                            className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-[#ffffff] text-[#ffffff] text-[11px] font-bold flex items-center justify-center shadow cursor-pointer z-30 transition-opacity ${
+                            onPointerDown={(e) => handlePortPointerDown(e, ab, node)}
+                            onPointerMove={handlePortPointerMove}
+                            onPointerUp={handlePortPointerUp}
+                            onClick={(e) => e.stopPropagation()}
+                            className={`absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-[#ffffff] text-[#ffffff] text-[11px] font-bold flex items-center justify-center shadow cursor-crosshair z-30 transition-opacity ${
                               isNodeSelected || hasEdge
                                 ? 'bg-[#2563eb] opacity-100'
                                 : 'bg-[#2563eb]/85 opacity-0 group-hover:opacity-100'
@@ -565,7 +1017,7 @@ export function FrameStageCanvas({
                     );
                   })}
 
-                  {/* Pinned Prototype Reviewer Comments Indicator */}
+                  {/* Pinned Prototype Reviewer Comments Indicator (kept below dragged nodes & noodles) */}
                   {state.comments
                     .filter((c) => c.artboardId === ab.id && !c.resolved)
                     .map((comment, idx) => (
@@ -573,12 +1025,41 @@ export function FrameStageCanvas({
                         key={comment.id}
                         title={`${comment.author}: ${comment.text}`}
                         style={{ left: `${comment.xPct}%`, top: `${comment.yPct}%` }}
-                        className="absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#000000] text-[#ffffff] border-2 border-[#ffffff] font-mono text-[10px] font-bold flex items-center justify-center shadow z-20 pointer-events-none"
+                        className="absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#000000] text-[#ffffff] border-2 border-[#ffffff] font-mono text-[10px] font-bold flex items-center justify-center shadow z-[12] pointer-events-none"
                       >
                         {idx + 1}
                       </div>
                     ))}
                 </div>
+
+                {/* Draggable Right-Edge Breakpoint Resize Handle on Selected Artboard */}
+                {state.mode === 'design' && isAbSelected && onResizeArtboardWidth && (
+                  <div
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label="Drag to resize artboard width and test responsive reflow"
+                    data-testid="frame-artboard-resize-handle"
+                    title="Drag horizontally to resize artboard width"
+                    onPointerDown={(e) => handleArtboardResizePointerDown(e, ab)}
+                    onPointerMove={handleArtboardResizePointerMove}
+                    onPointerUp={handleArtboardResizePointerUp}
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute top-8 -right-3 bottom-0 w-4 flex items-center justify-center cursor-ew-resize group z-20"
+                  >
+                    <div
+                      className={`w-1.5 h-12 rounded-full transition-colors ${
+                        resizingArtboardId === ab.id
+                          ? 'bg-[#2563eb]'
+                          : 'bg-[#000000]/25 dark:bg-[#ffffff]/30 group-hover:bg-[#2563eb]'
+                      }`}
+                    />
+                    {resizingArtboardId === ab.id && (
+                      <span className="absolute left-5 px-1.5 py-0.5 rounded bg-[#000000] text-[#ffffff] font-mono text-[10px] tabular-nums whitespace-nowrap shadow">
+                        {ab.width}px
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

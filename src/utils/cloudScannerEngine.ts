@@ -6,7 +6,7 @@
  * Maps discovered resources to visual C4 / architecture nodes and detects diagram drift.
  */
 
-import { ExcalidrawElement } from '../types/excalidraw';
+import type { ExcalidrawElement } from '../types/excalidraw.ts';
 
 export type CloudProviderId = 'aws' | 'gcp' | 'azure' | 'servicenow' | 'cisco';
 

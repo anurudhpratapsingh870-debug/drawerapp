@@ -381,7 +381,7 @@ function toDslNodeName(raw: string, fallback: string): string {
 }
 
 /**
- * Parses OpenAPI 3.x / Swagger 2.x JSON or YAML specs into Velum Architecture DSL:
+ * Parses OpenAPI 3.x / Swagger 2.x JSON or YAML specs into Calque Architecture DSL:
  * Maps API Gateway, Security/Auth provider, resource-grouped Endpoint Services, and Data Schemas.
  */
 export function parseOpenApiToDsl(content: string, filename = 'openapi.yaml'): InfraImportResult {
@@ -598,7 +598,7 @@ export function importInfraFileToDsl(filename: string, content: string): InfraIm
     return {
       format: 'dsl',
       dslCode: content,
-      summary: `Loaded Velum Architecture DSL from ${filename}`,
+      summary: `Loaded Calque Architecture DSL from ${filename}`,
       nodeCount: 0,
       connectionCount: 0,
     };

@@ -438,7 +438,9 @@ export function DeckSlideStage({
 
       {/* Main Content Stage by Layout */}
       <div
-        className={`flex-1 min-h-0 flex flex-col justify-center py-4 ${
+        className={`flex-1 min-h-0 flex flex-col ${
+          slide.layout === 'portal' ? 'justify-start py-2.5' : 'justify-center py-4'
+        } ${
           viewFormat === 'fluid' ? '' : 'sm:overflow-hidden'
         }`}
       >
@@ -695,39 +697,34 @@ export function DeckSlideStage({
             {/* LIVE CALQUE PORTAL FRAME */}
             <div
               data-testid="deck-live-portal-frame"
-              className={`flex-1 min-h-0 rounded-[12px] border p-4 flex flex-col justify-between overflow-hidden ${subtleBorder} ${cardBg}`}
+              className={`flex-1 min-h-0 rounded-[12px] border p-3.5 flex flex-col justify-between gap-2 overflow-hidden ${subtleBorder} ${cardBg}`}
             >
               {portalSummary ? (
                 <>
-                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#e6e6e6]/60 dark:border-[#2a2a2e]">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6e6e6]/60 dark:border-[#2a2a2e] shrink-0">
                     <div className="min-w-0">
                       <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
                         Live Synced Portal · {portalSummary.appName} · {slide.portal?.zoomPct || 100}% zoom
                       </div>
-                      <div className="text-[15px] font-bold truncate mt-0.5">
+                      <div className="text-[14px] font-bold truncate mt-0.5">
                         {portalSummary.title}
                       </div>
                     </div>
-                    <div className="font-mono text-[11px] opacity-70 shrink-0 hidden sm:block">
+                    <div className="font-mono text-[11px] opacity-70 shrink-0 hidden sm:block tabular-nums">
                       {portalSummary.headlineStats.join(' · ')}
                     </div>
                   </div>
 
-                  <div
-                    className="flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-3 gap-2.5 py-3 content-center origin-center transition-transform"
-                    style={{
-                      transform: `scale(${Math.max(0.85, Math.min(1.15, (slide.portal?.zoomPct || 100) / 100))})`,
-                    }}
-                  >
+                  <div className="flex-1 min-h-0 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2 py-1 content-start">
                     {portalSummary.previewItems.length > 0 ? (
                       portalSummary.previewItems.slice(0, 6).map((item, idx) => (
                         <div
                           key={idx}
                           style={{ backgroundColor: item.color }}
-                          className="rounded-[9px] border border-[#000000]/15 px-3 py-2 text-[#000000] min-w-0"
+                          className="rounded-[8px] border border-[#000000]/15 px-2.5 py-1.5 text-[#000000] min-w-0"
                         >
-                          <div className="text-[12px] font-semibold truncate">{item.label}</div>
-                          <div className="font-mono text-[10px] opacity-70 truncate mt-0.5">
+                          <div className="text-[11.5px] font-semibold truncate">{item.label}</div>
+                          <div className="font-mono text-[10px] opacity-70 truncate mt-0.5 tabular-nums">
                             {item.meta}
                           </div>
                         </div>
@@ -739,7 +736,7 @@ export function DeckSlideStage({
                     )}
                   </div>
 
-                  <div className="font-mono text-[10.5px] opacity-60 flex items-center justify-between">
+                  <div className="font-mono text-[10px] opacity-60 flex items-center justify-between shrink-0 pt-1 border-t border-[#e6e6e6]/40 dark:border-[#2a2a2e]/50">
                     <span className="truncate">{slide.portal?.caption}</span>
                     <span className="shrink-0">Synced · {portalSummary.updatedAt}</span>
                   </div>

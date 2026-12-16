@@ -33,15 +33,18 @@ describe('Sketch Sub-App Visual Identity & Curated Palettes', () => {
     assert.equal(sketch.dark.gridStyle, 'dots');
   });
 
-  it('provides the 3 curated Sketch ink palettes (Ink & Paper, Earth Terracotta, Chalk Dark)', () => {
+  it('provides the 4 curated Sketch ink palettes (Ink & Paper, Earth Terracotta, Chalk Dark, Cobalt Architectural)', () => {
     const names = SKETCH_CURATED_PALETTES.map((p) => p.label);
-    assert.deepEqual(names, ['Ink & Paper', 'Earth Terracotta', 'Chalk Dark']);
+    assert.deepEqual(names, ['Ink & Paper', 'Earth Terracotta', 'Chalk Dark', 'Cobalt Architectural']);
     const inkPaper = SKETCH_CURATED_PALETTES.find((p) => p.id === 'ink-paper')!;
     const chalkDark = SKETCH_CURATED_PALETTES.find((p) => p.id === 'chalk-dark')!;
+    const cobalt = SKETCH_CURATED_PALETTES.find((p) => p.id === 'cobalt-architectural')!;
     assert.equal(inkPaper.canvasBg, '#FAF7F2');
     assert.equal(inkPaper.targetTheme, 'light');
     assert.equal(chalkDark.canvasBg, '#161514');
     assert.equal(chalkDark.targetTheme, 'dark');
+    assert.equal(cobalt.canvasBg, '#F4F7FC');
+    assert.equal(cobalt.targetTheme, 'light');
   });
 });
 

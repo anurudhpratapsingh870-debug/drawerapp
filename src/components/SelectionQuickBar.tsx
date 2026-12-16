@@ -50,6 +50,7 @@ interface SelectionQuickBarProps {
   onConvertRecognizedShape?: () => void;
   onOpenColorStudio: (mode: 'stroke' | 'fill') => void;
   onCycleArrowRouting: (routing: ArrowRouting) => void;
+  onCycleStartArrowhead?: (head: ArrowheadType) => void;
   onCycleEndArrowhead: (head: ArrowheadType) => void;
   onToggleAnimatedFlow: () => void;
   onSpawnMindmapChild: () => void;
@@ -59,12 +60,14 @@ interface SelectionQuickBarProps {
   onCopyPNG: () => void;
   onDelete: () => void;
   onTableAction?: (action: 'addRow' | 'addCol' | 'removeRow' | 'removeCol') => void;
+  onEditErdTable?: (elementId: string) => void;
+  onBlastRadius?: (elementId: string) => void;
   formatPainterArmed?: boolean;
   onToggleFormatPainter?: () => void;
   onUntangleSelection?: () => void;
   onSwapSelectedPair?: () => void;
   onPreviewConnectorStyle?: (
-    patch: { arrowRouting?: ArrowRouting; endArrowhead?: ArrowheadType } | null
+    patch: { arrowRouting?: ArrowRouting; startArrowhead?: ArrowheadType; endArrowhead?: ArrowheadType } | null
   ) => void;
   onFilterSelection?: (kind: SelectionFilterKind) => void;
   onVoteElement?: (elementId: string, delta: number) => void;
@@ -136,23 +139,51 @@ const ARROWHEAD_OPTIONS: { id: ArrowheadType; label: string }[] = [
   { id: 'triangle', label: 'Triangle' },
   { id: 'diamond', label: 'Diamond' },
   { id: 'dot', label: 'Dot' },
+  { id: 'one-mandatory', label: 'One mandatory (||)' },
+  { id: 'one-optional', label: 'Zero or one (o|)' },
+  { id: 'many-mandatory', label: 'One or many (|<)' },
+  { id: 'many-optional', label: 'Zero or many (o<)' },
   { id: 'crowsfoot', label: "Crow's foot" },
-  { id: 'bar', label: 'Bar' },
+  { id: 'bar', label: 'Bar (|)' },
   { id: null, label: 'None' },
 ];
 
 function ArrowheadGlyph({ type }: { type: ArrowheadType }) {
   return (
-    <svg className="w-4 h-4 shrink-0" viewBox="0 0 18 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M2 7h11.5" />
+    <svg className="w-4 h-4 shrink-0" viewBox="0 0 18 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M1.5 7h13" />
       {type === 'arrow' && <path d="M10.2 3.5L14 7l-3.8 3.5" />}
       {type === 'triangle' && <path d="M9.8 3.8L14.5 7l-4.7 3.2V3.8z" fill="currentColor" />}
       {type === 'diamond' && <path d="M10 7l2.5-2.6L15 7l-2.5 2.6L10 7z" fill="currentColor" />}
       {type === 'dot' && <circle cx="13.5" cy="7" r="2.2" fill="currentColor" />}
+      {type === 'one-mandatory' && (
+        <>
+          <path d="M11.5 3.4v7.2" />
+          <path d="M14.3 3.4v7.2" />
+        </>
+      )}
+      {type === 'one-optional' && (
+        <>
+          <circle cx="9.6" cy="7" r="2.1" fill="var(--velum-surface)" />
+          <path d="M14.2 3.4v7.2" />
+        </>
+      )}
+      {type === 'many-mandatory' && (
+        <>
+          <path d="M15.8 3.5L11.5 7L15.8 10.5" />
+          <path d="M10 3.4v7.2" />
+        </>
+      )}
+      {type === 'many-optional' && (
+        <>
+          <path d="M15.8 3.5L11.5 7L15.8 10.5" />
+          <circle cx="8.6" cy="7" r="2.1" fill="var(--velum-surface)" />
+        </>
+      )}
       {type === 'crowsfoot' && (
         <>
-          <path d="M15 3.5L10.5 7L15 10.5" />
-          <path d="M10.5 4v6" />
+          <path d="M15.5 3.5L11 7L15.5 10.5" />
+          <path d="M11 4v6" />
         </>
       )}
       {type === 'bar' && <path d="M14 3.2v7.6" />}
@@ -170,6 +201,7 @@ export function SelectionQuickBar({
   onConvertRecognizedShape,
   onOpenColorStudio,
   onCycleArrowRouting,
+  onCycleStartArrowhead,
   onCycleEndArrowhead,
   onToggleAnimatedFlow,
   onSpawnMindmapChild,
@@ -179,6 +211,8 @@ export function SelectionQuickBar({
   onCopyPNG,
   onDelete,
   onTableAction,
+  onEditErdTable,
+  onBlastRadius,
   formatPainterArmed,
   onToggleFormatPainter,
   onUntangleSelection,
@@ -232,7 +266,7 @@ export function SelectionQuickBar({
   onTimelineAction,
   onUpdateTableFilter,
 }: SelectionQuickBarProps) {
-  const [openMenu, setOpenMenu] = useState<'routing' | 'arrowhead' | 'link' | 'shape' | 'text' | 'align' | 'order' | 'wsColor' | 'wsOrganize' | 'wsTable' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'routing' | 'startArrowhead' | 'arrowhead' | 'link' | 'shape' | 'text' | 'align' | 'order' | 'wsColor' | 'wsOrganize' | 'wsTable' | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
   const [measuredWidth, setMeasuredWidth] = useState(520);
 
@@ -295,6 +329,7 @@ export function SelectionQuickBar({
   const showTextAlignControls = Boolean(onSetTextAlign) && (allPlainText || primary.type === 'sticky');
   const isLocked = Boolean(primary.locked);
   const currentRouting: ArrowRouting = primary.arrowRouting || 'straight';
+  const currentStartHead: ArrowheadType = primary.startArrowhead ?? null;
   const currentHead: ArrowheadType = primary.endArrowhead ?? 'arrow';
 
   const showTextStyleControls = !allImages && primary.type !== 'frame';
@@ -318,6 +353,7 @@ export function SelectionQuickBar({
   const clampedY = Math.max(minTopY, Math.min(maxTopY, screenY));
 
   const activeRoutingOption = ROUTING_OPTIONS.find((r) => r.id === currentRouting) || ROUTING_OPTIONS[0];
+  const activeStartHeadOption = ARROWHEAD_OPTIONS.find((h) => h.id === currentStartHead) || ARROWHEAD_OPTIONS[ARROWHEAD_OPTIONS.length - 1];
   const activeHeadOption = ARROWHEAD_OPTIONS.find((h) => h.id === currentHead) || ARROWHEAD_OPTIONS[0];
   const categorySummary =
     selectedElements.length >= 2 ? computeSelectionCategories(selectedElements) : null;
@@ -902,13 +938,13 @@ export function SelectionQuickBar({
             </div>
           )}
 
-          {/* 3b. Wrap Selection in Section (Shift+S) */}
+          {/* 3b. Wrap Selection in Section */}
           {showWrapSection && onWrapInSection && (
             <button
               type="button"
               data-testid="quickbar-wrap-section-btn"
               onClick={onWrapInSection}
-              title="Wrap selection in Section (⇧S)"
+              title="Wrap selection in Section"
               aria-label="Wrap in Section"
               className="h-8 px-2 rounded-[6px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
@@ -1055,7 +1091,7 @@ export function SelectionQuickBar({
             </button>
           )}
 
-          {/* Facilitator Super-Lock (Host-only lock) */}
+          {/* Facilitator Super-Lock (Facilitator-only lock) */}
           {facilitatorMode && onToggleFacilitatorLock && (
             <button
               type="button"
@@ -1065,16 +1101,16 @@ export function SelectionQuickBar({
               title={
                 primary.facilitatorLocked
                   ? 'Remove Facilitator Lock (protected from participants)'
-                  : 'Facilitator Lock (participants cannot unlock or move)'
+                  : 'Facilitator Lock (participants cannot unlock, move, or delete)'
               }
               className={`h-8 px-2 rounded-[6px] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                 primary.facilitatorLocked
-                  ? 'bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c]'
-                  : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-amber-500 text-slate-950 border border-amber-400 shadow-xs'
+                  : 'hover:bg-amber-500/15 text-[var(--velum-ink-secondary)] hover:text-amber-600 dark:hover:text-amber-400'
               }`}
             >
               <IconLock size={13} />
-              <span>{primary.facilitatorLocked ? 'Host Locked' : 'Host Lock'}</span>
+              <span>{primary.facilitatorLocked ? 'Facilitator Locked' : 'Facilitator Lock'}</span>
             </button>
           )}
 
@@ -1083,21 +1119,24 @@ export function SelectionQuickBar({
             type="button"
             data-testid="quickbar-lock-btn"
             onClick={onToggleLock}
+            disabled={Boolean(primary.facilitatorLocked && !facilitatorMode)}
             title={
               primary.facilitatorLocked && !facilitatorMode
-                ? 'Locked by Facilitator'
+                ? 'Locked by Facilitator (Participant View cannot unlock)'
                 : isLocked
                 ? 'Unlock'
                 : 'Lock'
             }
             aria-label={isLocked ? 'Unlock' : 'Lock'}
             aria-pressed={isLocked}
-            className={`w-8 h-8 rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
-              primary.facilitatorLocked
-                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+            className={`w-8 h-8 rounded-[6px] flex items-center justify-center transition-colors ${
+              primary.facilitatorLocked && !facilitatorMode
+                ? 'bg-amber-500/20 text-amber-500 cursor-not-allowed opacity-75'
+                : primary.facilitatorLocked
+                ? 'bg-amber-500/20 text-amber-500 cursor-pointer'
                 : isLocked
-                ? 'bg-[var(--velum-brass-soft)] text-[var(--velum-brass)]'
-                : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                ? 'bg-[var(--velum-brass-soft)] text-[var(--velum-brass)] cursor-pointer'
+                : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer'
             }`}
           >
             {isLocked ? <IconLock size={15} /> : <IconUnlock size={15} />}
@@ -1625,14 +1664,83 @@ export function SelectionQuickBar({
             )}
           </div>
 
-          {/* Arrowhead Dropdown */}
+          {/* Start Arrowhead Dropdown */}
+          {onCycleStartArrowhead && (
+            <div className="relative">
+              <button
+                type="button"
+                data-testid="quickbar-start-arrowhead-btn"
+                aria-haspopup="listbox"
+                aria-expanded={openMenu === 'startArrowhead'}
+                aria-label={`Start arrowhead: ${activeStartHeadOption.label}`}
+                title="Start arrowhead / cardinality"
+                onClick={() => setOpenMenu((m) => (m === 'startArrowhead' ? null : 'startArrowhead'))}
+                className={`h-7.5 px-2 rounded-[8px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+                  openMenu === 'startArrowhead'
+                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                    : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+                }`}
+              >
+                <span className="scale-x-[-1] inline-flex">
+                  <ArrowheadGlyph type={currentStartHead} />
+                </span>
+                <IconChevronDown
+                  size={12}
+                  className={`opacity-60 transition-transform ${openMenu === 'startArrowhead' ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {openMenu === 'startArrowhead' && (
+                <div
+                  role="listbox"
+                  aria-label="Start arrowhead style"
+                  className="absolute top-9.5 left-0 z-50 w-52 max-h-72 overflow-y-auto velum-thin-scroll rounded-[12px] velum-menu-surface p-1.5 space-y-0.5"
+                >
+                  {ARROWHEAD_OPTIONS.map((opt) => {
+                    const active = currentStartHead === opt.id;
+                    return (
+                      <button
+                        key={`start-${String(opt.id)}`}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onMouseEnter={() => onPreviewConnectorStyle?.({ startArrowhead: opt.id })}
+                        onMouseLeave={() => onPreviewConnectorStyle?.(null)}
+                        onClick={() => {
+                          onPreviewConnectorStyle?.(null);
+                          onCycleStartArrowhead(opt.id);
+                          setOpenMenu(null);
+                        }}
+                        className={`w-full px-2.5 py-1.5 rounded-[8px] flex items-center justify-between gap-2 text-[12px] transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                            : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] font-medium'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className="scale-x-[-1] inline-flex">
+                            <ArrowheadGlyph type={opt.id} />
+                          </span>
+                          <span>{opt.label}</span>
+                        </span>
+                        {active && <IconCheck size={14} className="text-[var(--velum-accent)]" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* End Arrowhead Dropdown */}
           <div className="relative">
             <button
               type="button"
+              data-testid="quickbar-end-arrowhead-btn"
               aria-haspopup="listbox"
               aria-expanded={openMenu === 'arrowhead'}
               aria-label={`End arrowhead: ${activeHeadOption.label}`}
-              title="End arrowhead style"
+              title="End arrowhead / cardinality"
               onClick={() => setOpenMenu((m) => (m === 'arrowhead' ? null : 'arrowhead'))}
               className={`h-7.5 px-2 rounded-[8px] text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                 openMenu === 'arrowhead'
@@ -1651,7 +1759,7 @@ export function SelectionQuickBar({
               <div
                 role="listbox"
                 aria-label="End arrowhead style"
-                className="absolute top-9.5 left-0 z-50 w-44 rounded-[12px] velum-menu-surface p-1.5 space-y-0.5"
+                className="absolute top-9.5 left-0 z-50 w-52 max-h-72 overflow-y-auto velum-thin-scroll rounded-[12px] velum-menu-surface p-1.5 space-y-0.5"
               >
                 {ARROWHEAD_OPTIONS.map((opt) => {
                   const active = currentHead === opt.id;
@@ -1709,6 +1817,16 @@ export function SelectionQuickBar({
       {/* Table controls */}
       {isTable && onTableAction && (
         <>
+          {primary.shapeVariant === 'erd-table' && onEditErdTable && (
+            <button
+              type="button"
+              data-testid="quickbar-edit-erd-btn"
+              onClick={() => onEditErdTable(primary.id)}
+              className="h-7.5 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-white text-[11.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+            >
+              Edit Schema
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onTableAction('addRow')}
@@ -1716,16 +1834,37 @@ export function SelectionQuickBar({
           >
             + Row
           </button>
-          <button
-            type="button"
-            onClick={() => onTableAction('addCol')}
-            className="h-7.5 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium whitespace-nowrap cursor-pointer"
-          >
-            + Column
-          </button>
+          {primary.shapeVariant !== 'erd-table' && (
+            <button
+              type="button"
+              onClick={() => onTableAction('addCol')}
+              className="h-7.5 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium whitespace-nowrap cursor-pointer"
+            >
+              + Column
+            </button>
+          )}
           <div className="w-px h-4 bg-[var(--velum-border)] mx-1" />
         </>
       )}
+
+      {/* Architect Blast Radius Button */}
+      {workspaceMode === 'pro' &&
+        selectedElements.length === 1 &&
+        !isConnector &&
+        !isTable &&
+        primary.type !== 'frame' &&
+        primary.type !== 'text' &&
+        onBlastRadius && (
+          <button
+            type="button"
+            data-testid="quickbar-blast-radius-btn"
+            onClick={() => onBlastRadius(primary.id)}
+            title="Highlight upstream callers & downstream dependencies"
+            className="h-7.5 px-2.5 rounded-[8px] hover:bg-amber-500/15 text-[11.5px] font-semibold text-amber-600 dark:text-amber-400 inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
+          >
+            <span>Blast Radius</span>
+          </button>
+        )}
 
       {/* Mindmap Branch Button for Single Nodes (excluded on connectors, tables, frames, images, plain text) */}
       {!isConnector &&

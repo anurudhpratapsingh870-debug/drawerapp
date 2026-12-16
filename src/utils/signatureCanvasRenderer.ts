@@ -62,6 +62,7 @@ export interface SignatureRenderCtx {
   fontName: string;
   editingElementId: string | null;
   editingTextSlot?: EditableTextSlot;
+  matrixQuadrantCount?: number;
 }
 
 /**
@@ -1275,6 +1276,34 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
       ctx.textBaseline = 'top';
       ctx.fillText(el.subtitle, b.minX + 16, b.minY + 35, b.width - 32);
     }
+    if (typeof params.matrixQuadrantCount === 'number') {
+      const count = params.matrixQuadrantCount;
+      const badgeTxt = `${count} item${count === 1 ? '' : 's'}`;
+      ctx.font = `600 10.5px ${fontName}`;
+      const bw = Math.max(48, ctx.measureText(badgeTxt).width + 14);
+      const bx = b.maxX - bw - 14;
+      const by = b.minY + 13;
+      ctx.fillStyle =
+        count > 0
+          ? theme === 'dark'
+            ? 'rgba(255,255,255,0.12)'
+            : 'rgba(15,23,42,0.06)'
+          : theme === 'dark'
+          ? 'rgba(255,255,255,0.05)'
+          : 'rgba(15,23,42,0.035)';
+      ctx.strokeStyle = stroke;
+      ctx.globalAlpha = elemOpacity * (count > 0 ? 0.85 : 0.45);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, 20, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.globalAlpha = elemOpacity;
+      ctx.fillStyle = resolveElTextColor(el, theme, stroke);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeTxt, bx + bw / 2, by + 10.5);
+    }
     ctx.restore();
     return true;
   }
@@ -1690,7 +1719,8 @@ export function drawWorkshopVoteOverlay(
   theme: 'light' | 'dark',
   accentHex: string,
   votingSession?: DotVotingSession,
-  isWorkshopMode = false
+  isWorkshopMode = false,
+  voteRank?: number
 ): void {
   if (!isWorkshopMode) return;
   if (el.locked || el.shapeVariant === 'matrix-2x2' || el.shapeVariant === 'section-banner') return;
@@ -1701,28 +1731,35 @@ export function drawWorkshopVoteOverlay(
   const isWinner = Boolean(showWinners && votingSession?.winnerIds?.includes(el.id));
   const votes = el.voteDots?.length ?? el.votes ?? 0;
 
-  // Highlight winner ring ONLY when Highlight Top Voted is active in Workshop
-  if (isWinner) {
-    ctx.save();
-    ctx.strokeStyle = '#F59E0B';
-    ctx.lineWidth = 3.5;
-    ctx.shadowColor = 'rgba(245, 158, 11, 0.38)';
-    ctx.shadowBlur = 14;
-    ctx.beginPath();
-    ctx.roundRect(b.minX - 5, b.minY - 5, b.width + 10, b.height + 10, 18);
-    ctx.stroke();
-    ctx.shadowColor = 'transparent';
+  // Highlight winner ring & rank pill (#1, #2, #3) when winners are revealed in Workshop
+  if (showWinners && votes > 0 && (isWinner || (voteRank && voteRank <= 3))) {
+    const rankNum = voteRank || (isWinner ? 1 : 0);
+    const pillColor =
+      rankNum === 1 ? '#F59E0B' : rankNum === 2 ? '#64748B' : rankNum === 3 ? '#B45309' : accentHex;
+    const rankLabel = rankNum === 1 ? `#1 ★` : rankNum > 0 ? `#${rankNum}` : `★ TOP`;
 
-    // Top-left gold crown/winner tag
-    ctx.fillStyle = '#F59E0B';
+    ctx.save();
+    if (isWinner || rankNum === 1) {
+      ctx.strokeStyle = '#F59E0B';
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = 'rgba(245, 158, 11, 0.38)';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.roundRect(b.minX - 5, b.minY - 5, b.width + 10, b.height + 10, 18);
+      ctx.stroke();
+      ctx.shadowColor = 'transparent';
+    }
+
+    ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
+    const rw = Math.max(38, ctx.measureText(rankLabel).width + 14);
+    ctx.fillStyle = pillColor;
     ctx.beginPath();
-    ctx.roundRect(b.minX + 8, b.minY - 12, 74, 20, 10);
+    ctx.roundRect(b.minX + 8, b.minY - 12, rw, 20, 10);
     ctx.fill();
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`★ TOP (${votes})`, b.minX + 45, b.minY - 1.5);
+    ctx.fillText(rankLabel, b.minX + 8 + rw / 2, b.minY - 1.5);
     ctx.restore();
   }
 
@@ -1755,23 +1792,35 @@ export function drawWorkshopVoteOverlay(
     ctx.textBaseline = 'middle';
     ctx.fillText(label, px + pillW / 2, py + pillH / 2 + 0.5);
 
-    // Draw secret indicator when blind mode is active
+    // Draw secret indicator cleanly on the top-left rim so it never collides with sticky top text
     if (votes > 0 && votingSession?.blindMode) {
-      ctx.fillStyle = theme === 'dark' ? 'rgba(255, 255, 255, 0.75)' : 'rgba(51, 65, 85, 0.85)';
-      ctx.font = '600 9px "Plus Jakarta Sans", sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText('🔒 Secret Vote', b.maxX - 6, b.minY + 22);
+      const secretTxt = '🔒 Secret Vote';
+      ctx.font = '600 9.5px "Plus Jakarta Sans", sans-serif';
+      const sw = Math.max(76, ctx.measureText(secretTxt).width + 14);
+      const sx = b.minX + 6;
+      const sy = b.minY - 10;
+      ctx.fillStyle = theme === 'dark' ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.95)';
+      ctx.strokeStyle = theme === 'dark' ? 'rgba(148, 163, 184, 0.45)' : 'rgba(100, 116, 139, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(sx, sy, sw, 19, 9.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = theme === 'dark' ? '#E2E8F0' : '#334155';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(secretTxt, sx + sw / 2, sy + 9.5);
     }
 
-    // Draw vote dots below pill when votes exist and not blind
+    // Draw vote dots along top-left rim when votes exist and not blind
     if (votes > 0 && !votingSession?.blindMode) {
       const dots =
         el.voteDots && el.voteDots.length > 0
           ? el.voteDots
           : Array.from({ length: Math.min(6, votes) }, () => accentHex);
       dots.slice(0, 5).forEach((dotCol, idx) => {
-        const dx = b.maxX - 14 - idx * 11;
-        const dy = b.minY + 19;
+        const dx = b.minX + 14 + idx * 12;
+        const dy = b.minY - 1;
         ctx.fillStyle = dotCol;
         ctx.strokeStyle = '#FFFFFF';
         ctx.lineWidth = 1.6;
@@ -1805,6 +1854,50 @@ export function drawWorkshopVoteOverlay(
  * emoji Reaction sticker pills, and Private Brainstorm hidden indicator.
  * Note: Dot-Voting "+1 Vote" badges are strictly drawn via drawWorkshopVoteOverlay ONLY when Workshop voting is ON.
  */
+export function drawElementReactionPills(
+  ctx: CanvasRenderingContext2D,
+  el: ExcalidrawElement,
+  b: BoundsRect,
+  theme: 'light' | 'dark',
+  popScale = 1
+): void {
+  const reactionEntries = el.reactions
+    ? Object.entries(el.reactions).filter(([, count]) => count > 0)
+    : [];
+  if (reactionEntries.length === 0) return;
+  ctx.save();
+  let cursorX = b.maxX - 14;
+  const ry = b.maxY - 22;
+  ctx.font = '600 10.5px "Plus Jakarta Sans", sans-serif';
+  reactionEntries.slice(0, 4).forEach(([emoji, count]) => {
+    const txt = `${emoji} ${count}`;
+    const pw = ctx.measureText(txt).width + 12;
+    const px = cursorX - pw;
+    const cx = px + pw / 2;
+    const cy = ry + 9;
+    ctx.save();
+    if (popScale !== 1) {
+      ctx.translate(cx, cy);
+      ctx.scale(popScale, popScale);
+      ctx.translate(-cx, -cy);
+    }
+    ctx.fillStyle = theme === 'dark' ? '#1E2030' : '#FFFFFF';
+    ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.2)' : 'rgba(17,24,39,0.16)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(px, ry, pw, 18, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = theme === 'dark' ? '#F8FAFC' : '#111827';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(txt, cx, cy + 0.5);
+    ctx.restore();
+    cursorX = px - 4;
+  });
+  ctx.restore();
+}
+
 export function drawSmartStickyExtras(
   ctx: CanvasRenderingContext2D,
   el: ExcalidrawElement,
@@ -1813,9 +1906,11 @@ export function drawSmartStickyExtras(
   accentHex: string,
   votingSession?: DotVotingSession,
   isWorkshopMode = false,
-  privateBrainstormActive = false
+  privateBrainstormActive = false,
+  voteRank?: number,
+  popScale = 1
 ): void {
-  if (el.type !== 'sticky') return;
+  if (el.type !== 'sticky' && el.shapeVariant !== 'sticky') return;
 
   // 1. Subtle bottom-right curled fold triangle
   const fold = Math.min(16, Math.max(10, Math.min(b.width, b.height) * 0.09));
@@ -1829,17 +1924,17 @@ export function drawSmartStickyExtras(
   ctx.fill();
   ctx.restore();
 
-  // 2. Private / Blind Brainstorm subtle badge when blurred in Workshop
+  // 2. Private / Blind Brainstorm badge when hidden in Workshop
   if (isWorkshopMode && privateBrainstormActive) {
     ctx.save();
     const label = 'Private · Hidden';
     ctx.font = '600 10px "Plus Jakarta Sans", sans-serif';
-    const pw = ctx.measureText(label).width + 16;
+    const pw = ctx.measureText(label).width + 18;
     const px = b.centerX - pw / 2;
     const py = b.centerY - 11;
-    ctx.fillStyle = theme === 'dark' ? 'rgba(18,19,26,0.82)' : 'rgba(255,255,255,0.88)';
-    ctx.strokeStyle = theme === 'dark' ? 'rgba(129,140,248,0.45)' : 'rgba(99,102,241,0.35)';
-    ctx.lineWidth = 1;
+    ctx.fillStyle = theme === 'dark' ? 'rgba(18,19,26,0.92)' : 'rgba(255,255,255,0.96)';
+    ctx.strokeStyle = theme === 'dark' ? 'rgba(129,140,248,0.55)' : 'rgba(99,102,241,0.45)';
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
     ctx.roundRect(px, py, pw, 22, 11);
     ctx.fill();
@@ -1863,36 +1958,10 @@ export function drawSmartStickyExtras(
   }
 
   // 4. Reaction sticker pills bottom-right
-  const reactionEntries = el.reactions
-    ? Object.entries(el.reactions).filter(([, count]) => count > 0)
-    : [];
-  if (reactionEntries.length > 0) {
-    ctx.save();
-    let cursorX = b.maxX - 18;
-    const ry = b.maxY - 24;
-    ctx.font = '600 10.5px "Plus Jakarta Sans", sans-serif';
-    reactionEntries.slice(0, 3).forEach(([emoji, count]) => {
-      const txt = `${emoji} ${count}`;
-      const pw = ctx.measureText(txt).width + 12;
-      const px = cursorX - pw;
-      ctx.fillStyle = theme === 'dark' ? '#1E2030' : '#FFFFFF';
-      ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(17,24,39,0.14)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(px, ry, pw, 18, 9);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = theme === 'dark' ? '#F8FAFC' : '#111827';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(txt, px + pw / 2, ry + 9.5);
-      cursorX = px - 4;
-    });
-    ctx.restore();
-  }
+  drawElementReactionPills(ctx, el, b, theme, popScale);
 
   // 5. Workshop-exclusive Dot-Voting overlay (strictly hidden in Sketch/Architect & when Voting is OFF)
-  drawWorkshopVoteOverlay(ctx, el, b, theme, accentHex, votingSession, isWorkshopMode);
+  drawWorkshopVoteOverlay(ctx, el, b, theme, accentHex, votingSession, isWorkshopMode, voteRank);
 
   // 6. Planning Poker Estimate / RICE Score compact corner tag (when assigned)
   if (el.estimationPoints || typeof el.riceScore === 'number') {
