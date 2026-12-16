@@ -9,15 +9,15 @@
  * 6. Deterministic Workshop AI Assist (always returns previewable proposals before apply)
  */
 
-import {
+import type {
   ExcalidrawElement,
   Point,
   ShapeVariant,
   TableCellStyle,
   TableData,
-} from '../types/excalidraw';
-import { createExcalidrawElement, getNormalizedBounds } from './excalidrawEngine';
-import { recomputeBoundArrows } from './excalidrawGeometry';
+} from '../types/excalidraw.ts';
+import { createExcalidrawElement, getNormalizedBounds } from './excalidrawEngine.ts';
+import { recomputeBoundArrows } from './excalidrawGeometry.ts';
 
 export type WorkshopShapeCategory = 'Basic' | 'Flowchart' | 'Tech Cloud';
 
@@ -700,6 +700,35 @@ export function computeTableColumnWidths(tableData: TableData, totalWidth: numbe
   return Array.from({ length: cols }, () => totalWidth / cols);
 }
 
+export function createWorkshopTableElement(
+  center: Point,
+  rows: string[][],
+  theme: 'light' | 'dark'
+): ExcalidrawElement {
+  const safeRows = rows.length > 0 ? rows : [['Column A', 'Column B'], ['Item 1', 'Value 1']];
+  const colCount = Math.max(2, ...safeRows.map((r) => r.length));
+  const normalizedRows = safeRows.map((r) => {
+    const next = [...r];
+    while (next.length < colCount) next.push('');
+    return next.slice(0, colCount);
+  });
+  const width = Math.min(760, Math.max(440, colCount * 136));
+  const height = Math.min(540, Math.max(168, normalizedRows.length * 42 + 24));
+  return createExcalidrawElement({
+    type: 'table',
+    x: Math.round(center.x - width / 2),
+    y: Math.round(center.y - height / 2),
+    width,
+    height,
+    strokeColor: theme === 'dark' ? '#94A3B8' : '#1E293B',
+    backgroundColor: theme === 'dark' ? '#121620' : '#FFFFFF',
+    fillStyle: 'solid',
+    strokeWidth: 1.5,
+    roughness: 0,
+    tableData: { rows: normalizedRows, headerRow: true },
+  });
+}
+
 // =============================================================================
 // 5. LIVE POLL, PROJECT TRACKER, WASHI TAPE, MEDIA CARD & FACE STAMP
 // =============================================================================
@@ -925,23 +954,27 @@ export type WorkshopAiAssistAction =
   | 'expand-mindmap'
   | 'generate-table'
   | 'generate-timeline'
+  | 'generate-stickies'
   | 'shorten-text'
   | 'executive-tone'
   | 'translate-text'
   | 'explain-selection';
+
+export type WorkshopAiTargetLang = 'ES' | 'FR' | 'DE' | 'JA' | 'HI' | 'PT';
 
 export interface WorkshopAiPreviewProposal {
   action: WorkshopAiAssistAction;
   title: string;
   summary: string;
   providerLabel?: string;
+  aiPowered?: boolean;
   mode: 'append-elements' | 'patch-selected-text' | 'read-only-insight';
   proposedElements?: ExcalidrawElement[];
   patchedTexts?: Array<{ id: string; before: string; after: string }>;
   insightText?: string;
 }
 
-const TRANSLATE_DICT: Record<'ES' | 'FR' | 'DE', Array<[RegExp, string]>> = {
+const TRANSLATE_DICT: Record<WorkshopAiTargetLang, Array<[RegExp, string]>> = {
   ES: [
     [/\bNext\b/gi, 'Siguiente'],
     [/\bSprint\b/gi, 'Sprint'],
@@ -964,6 +997,27 @@ const TRANSLATE_DICT: Record<'ES' | 'FR' | 'DE', Array<[RegExp, string]>> = {
     [/\bGoal\b/gi, 'Ziel'],
     [/\bUser\b/gi, 'Benutzer'],
   ],
+  JA: [
+    [/\bNext\b/gi, '次'],
+    [/\bAction Items?\b/gi, 'アクション項目'],
+    [/\bDone\b/gi, '完了'],
+    [/\bGoal\b/gi, '目標'],
+    [/\bUser\b/gi, 'ユーザー'],
+  ],
+  HI: [
+    [/\bNext\b/gi, 'अगला'],
+    [/\bAction Items?\b/gi, 'कार्य बिंदु'],
+    [/\bDone\b/gi, 'पूर्ण'],
+    [/\bGoal\b/gi, 'लक्ष्य'],
+    [/\bUser\b/gi, 'उपयोगकर्ता'],
+  ],
+  PT: [
+    [/\bNext\b/gi, 'Próximo'],
+    [/\bAction Items?\b/gi, 'Itens de ação'],
+    [/\bDone\b/gi, 'Concluído'],
+    [/\bGoal\b/gi, 'Objetivo'],
+    [/\bUser\b/gi, 'Usuário'],
+  ],
 };
 
 export function generateWorkshopAiAssistPreview(params: {
@@ -973,11 +1027,57 @@ export function generateWorkshopAiAssistPreview(params: {
   viewportCenter: Point;
   theme: 'light' | 'dark';
   promptText?: string;
-  targetLang?: 'ES' | 'FR' | 'DE';
+  targetLang?: WorkshopAiTargetLang;
 }): WorkshopAiPreviewProposal {
   const { action, elements, selectedIds, viewportCenter, theme, promptText, targetLang = 'ES' } = params;
   const active = elements.filter((e) => !e.isDeleted && !e.isHidden);
   const selected = selectedIds.length > 0 ? active.filter((e) => selectedIds.includes(e.id)) : active;
+
+  if (action === 'generate-stickies') {
+    const topic = promptText?.trim() || 'Workshop Brainstorm';
+    const ideas = [
+      `${topic}: High-impact quick win`,
+      `${topic}: User friction to eliminate`,
+      `${topic}: Experiment to validate this week`,
+      `${topic}: Cross-team dependency to unblock`,
+      `${topic}: Metric that proves success`,
+      `${topic}: Bold bet for next quarter`,
+    ];
+    const fills = theme === 'dark'
+      ? ['#423B1F', '#1D334A', '#1B3829', '#3D2337', '#2E2649', '#45281C']
+      : ['#FEF3C7', '#DBEAFE', '#DCFCE7', '#FCE7F3', '#EDE9FE', '#FFEDD5'];
+    const strokes = theme === 'dark'
+      ? ['#CA8A04', '#38BDF8', '#4ADE80', '#F472B6', '#A78BFA', '#FB923C']
+      : ['#D97706', '#2563EB', '#16A34A', '#DB2777', '#7C3AED', '#EA580C'];
+    const stickies = ideas.map((idea, idx) => {
+      const col = idx % 3;
+      const row = Math.floor(idx / 3);
+      return createExcalidrawElement({
+        type: 'sticky',
+        x: Math.round(viewportCenter.x - 310 + col * 212),
+        y: Math.round(viewportCenter.y - 160 + row * 172),
+        width: 192,
+        height: 148,
+        backgroundColor: fills[idx % fills.length],
+        strokeColor: strokes[idx % strokes.length],
+        fillStyle: 'solid',
+        strokeWidth: 1.5,
+        roughness: 0,
+        borderRadius: 12,
+        shadow: 'lifted',
+        fontSize: 14,
+        text: idea,
+        authorName: 'AI Assist',
+      });
+    });
+    return {
+      action,
+      title: `Generate Stickies: ${topic.slice(0, 32)}`,
+      summary: `Prepared ${stickies.length} color-coded brainstorming sticky notes for "${topic}".`,
+      mode: 'append-elements',
+      proposedElements: stickies,
+    };
+  }
 
   if (action === 'extract-actions') {
     const candidates = selected

@@ -273,6 +273,56 @@ export function WorkshopWidgetGlyph({ id }: { id: string }) {
           <circle cx="8" cy="23" r="1.2" fill="var(--velum-accent)" stroke="none" />
         </>
       )}
+      {id === 'empathy-map' && (
+        <>
+          <rect x="4.5" y="4.5" width="23" height="23" rx="3" />
+          <path d="M16 4.5v23M4.5 16h23" strokeOpacity="0.65" />
+          <circle cx="16" cy="16" r="4.5" fill="var(--velum-surface)" stroke="var(--velum-accent)" />
+          <circle cx="16" cy="15.3" r="1.3" fill="var(--velum-accent)" stroke="none" />
+        </>
+      )}
+      {id === 'icebreaker' && (
+        <>
+          <rect x="4.5" y="6.5" width="23" height="19" rx="3.5" fill="var(--velum-accent-soft)" stroke="var(--velum-accent)" />
+          <path d="M9.5 13h13M9.5 17.5h8.5" stroke="var(--velum-accent)" />
+          <circle cx="22.5" cy="17.5" r="1.5" fill="var(--velum-accent)" stroke="none" />
+        </>
+      )}
+      {id === 'stickies-to-table' && (
+        <>
+          <rect x="3.5" y="7" width="8.5" height="8.5" rx="1.5" fill="#FEF3C7" stroke="#D97706" />
+          <path d="M13.5 16h4M16 13.5L18.5 16 16 18.5" stroke="var(--velum-accent)" />
+          <rect x="20" y="7" width="8.5" height="18" rx="1.5" />
+          <path d="M20 12.5h8.5M20 18.5h8.5" />
+        </>
+      )}
+      {id === 'table-to-stickies' && (
+        <>
+          <rect x="3.5" y="7" width="8.5" height="18" rx="1.5" />
+          <path d="M3.5 12.5h8.5M3.5 18.5h8.5" />
+          <path d="M13.5 16h4M16 13.5L18.5 16 16 18.5" stroke="var(--velum-accent)" />
+          <rect x="20" y="7" width="8.5" height="8" rx="1.5" fill="#DCFCE7" stroke="#16A34A" />
+          <rect x="20" y="17" width="8.5" height="8" rx="1.5" fill="#DBEAFE" stroke="#2563EB" />
+        </>
+      )}
+      {id === 'timeline-roadmap' && (
+        <>
+          <rect x="4" y="5.5" width="24" height="21" rx="3" />
+          <path d="M10 10.5h12M14 10.5v16M20 10.5v16" strokeOpacity="0.35" />
+          <rect x="6.5" y="11" width="11" height="3.5" rx="1.5" fill="#10B981" stroke="none" />
+          <rect x="11.5" y="16" width="12" height="3.5" rx="1.5" fill="var(--velum-accent)" stroke="none" />
+          <rect x="16" y="21" width="9.5" height="3.5" rx="1.5" fill="#F59E0B" stroke="none" />
+        </>
+      )}
+      {id === 'estimation-poker' && (
+        <>
+          <rect x="6" y="5.5" width="13" height="19" rx="2.5" fill="var(--velum-surface)" />
+          <rect x="13" y="7.5" width="13" height="19" rx="2.5" fill="var(--velum-accent-soft)" stroke="var(--velum-accent)" />
+          <text x="19.5" y="20" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="var(--velum-accent)" stroke="none">
+            5
+          </text>
+        </>
+      )}
     </svg>
   );
 }

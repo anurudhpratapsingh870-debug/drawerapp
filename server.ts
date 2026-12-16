@@ -1,23 +1,71 @@
 import 'dotenv/config';
 import express from 'express';
+import cookieParser from 'cookie-parser';
 import http from 'http';
 import path from 'path';
 import fs from 'fs/promises';
 import { fileURLToPath } from 'url';
-import { createServer as createViteServer } from 'vite';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 import {
   isValidSceneRecord,
-  PersistedWorkspacePayload,
+  type PersistedWorkspacePayload,
   sanitizeWorkspacePayload,
-} from './src/utils/workspaceStoreLogic';
-import { ServerGovernanceStore } from './src/utils/serverGovernanceStore';
+} from './src/utils/workspaceStoreLogic.ts';
+import { ServerGovernanceStore } from './src/utils/serverGovernanceStore.ts';
+import { ServerYjsRoomStore } from './src/utils/serverYjsRoomStore.ts';
+import { ServerBlobStore } from './src/utils/serverBlobStore.ts';
 import {
-  WorkshopAiAssistAction,
+  ServerSessionSigner,
+  type VerifiedRequestAuth,
+  authenticateBearerCredential,
+  scopeSatisfies,
+} from './src/utils/serverAuth.ts';
+import {
+  type WorkshopAiAssistAction,
+  type WorkshopAiTargetLang,
+  createMindMapStarterTree,
+  createWorkshopTableElement,
   generateWorkshopAiAssistPreview,
-} from './src/utils/workshopProEngine';
-import { ExcalidrawElement } from './src/types/excalidraw';
+} from './src/utils/workshopProEngine.ts';
+import { createExcalidrawElement, getNormalizedBounds } from './src/utils/excalidrawEngine.ts';
+import type { CommentThread, ExcalidrawElement } from './src/types/excalidraw.ts';
+import { isSafeWebhookTargetUrl } from './src/utils/workspaceGovernanceEngine.ts';
+import { ServerObservabilityTracker } from './src/utils/serverObservability.ts';
+import {
+  OAUTH_PROVIDER_CONFIGS,
+  OAUTH_SESSION_COOKIE_NAME,
+  OAUTH_STATE_COOKIE_NAME,
+  type OAuthProviderId,
+  consumeOAuthState,
+  createOAuthState,
+  getOAuthSessionSummary,
+  getProviderSessionRecord,
+  getRedirectUri,
+  isAllowedRequestOrigin,
+  isValidOAuthProvider,
+  removeProviderFromSession,
+  renderOAuthCallbackHtml,
+  saveProviderSessionToken,
+} from './src/utils/serverOAuthHelpers.ts';
+import {
+  type SyncedIssueRecord,
+  buildSlackBoardDigestPayload,
+  buildTeamsAdaptiveCardPayload,
+  extractLinkedTrackerTarget,
+  normalizeTrackerStatus,
+} from './src/utils/workspaceConnectorsEngine.ts';
+import {
+  SUPPORTED_SUITE_APP_TYPES,
+  SUITE_APP_LABELS,
+  formatMcpBoardList,
+  summarizeBoardForMcp,
+  MCP_TOOL_DEFINITIONS,
+  createDiagramViaMcp,
+  updateDiagramViaMcp,
+} from './src/utils/mcpSuiteEngine.ts';
+import { scanCloudResources, detectDriftBetweenInventoryAndDiagram } from './src/utils/cloudScannerEngine.ts';
+import { injectDiagramIntoMarkdown } from './src/utils/eraserbotEngine.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -60,6 +108,21 @@ async function withGeminiRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise
   throw lastError;
 }
 
+async function withGeminiModelRetry<T>(
+  fn: (model: string) => Promise<T>,
+  primaryModel = 'gemini-4-hydrogen',
+  fallbackModel = 'gemini-3.5-flash-lite'
+): Promise<T> {
+  try {
+    return await withGeminiRetry(() => fn(primaryModel), 1);
+  } catch (err) {
+    if (isRetryableGeminiError(err) && primaryModel !== fallbackModel) {
+      return await withGeminiRetry(() => fn(fallbackModel), 1);
+    }
+    throw err;
+  }
+}
+
 function extractCleanErrorMessage(err: unknown, fallback: string): string {
   const raw = err instanceof Error ? err.message : String(err || '');
   if (!raw) return fallback;
@@ -92,8 +155,12 @@ interface RoomPeer {
 interface CollabRoom {
   peers: Map<string, RoomPeer>;
   latestElements?: unknown[];
+  comments?: unknown[];
+  breakoutState?: unknown;
+  breakoutPages?: unknown[];
   timerState?: { running: boolean; secondsRemaining: number; updatedBy?: string };
   spotlightPeerId?: string | null;
+  spotlightFollowers: Set<string>;
   raisedHands: Map<string, { clientId: string; name: string; raisedAt: number }>;
   updatedAt: number;
 }
@@ -124,13 +191,91 @@ function getRoomRoster(room: CollabRoom) {
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
-  app.use(express.json({ limit: '12mb' }));
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+  app.use(cookieParser());
+  app.use(express.json({ limit: '16mb' }));
+
+  const obsTracker = new ServerObservabilityTracker();
+  app.use('/api', (req, res, next) => {
+    const start = performance.now();
+    res.on('finish', () => {
+      obsTracker.recordHttpRequest(req.originalUrl || req.path || '/api', res.statusCode, performance.now() - start);
+    });
+    next();
+  });
 
   const dataDir = path.resolve(__dirname, '.velum-data');
   const workspaceStateFile = path.join(dataDir, 'workspace.json');
   const governanceStore = new ServerGovernanceStore(dataDir);
+  const yjsRoomStore = new ServerYjsRoomStore(dataDir);
+  const blobStore = new ServerBlobStore(dataDir);
+  const sessionSigner = new ServerSessionSigner(dataDir);
+
+  type AuthedRequest = express.Request & { velumAuth?: VerifiedRequestAuth };
+
+  const requireAuth = (minScope: 'read' | 'read-write' | 'admin' = 'read') => {
+    return async (req: AuthedRequest, res: express.Response, next: express.NextFunction) => {
+      const checked = await authenticateBearerCredential(req.headers.authorization, {
+        governanceStore,
+        sessionSigner,
+      });
+      if (!checked.ok) {
+        res.status(401).json({
+          ok: false,
+          code: 'AUTH_REQUIRED',
+          error: checked.error,
+        });
+        return;
+      }
+      if (!scopeSatisfies(checked.auth.scope, minScope)) {
+        res.status(403).json({
+          ok: false,
+          code: 'INSUFFICIENT_SCOPE',
+          error: `Token scope "${checked.auth.scope}" cannot perform "${minScope}" operation.`,
+        });
+        return;
+      }
+      req.velumAuth = checked.auth;
+      next();
+    };
+  };
+
+  const requireTwoFactorIfAdminEnforced = async (
+    req: AuthedRequest,
+    res: express.Response,
+    next: express.NextFunction
+  ) => {
+    const codeHeader =
+      typeof req.headers['x-velum-2fa-code'] === 'string'
+        ? req.headers['x-velum-2fa-code']
+        : undefined;
+    const sessionHeader =
+      typeof req.headers['x-velum-2fa-session'] === 'string'
+        ? req.headers['x-velum-2fa-session']
+        : undefined;
+    const gate = await governanceStore.verifyAdminTwoFactorGate({
+      codeOrBackup: codeHeader,
+      sessionToken: sessionHeader,
+      actor: req.velumAuth?.actor || 'admin',
+    });
+    if (!gate.ok) {
+      res.status(403).json({
+        ok: false,
+        code: '2FA_REQUIRED',
+        error: gate.error,
+      });
+      return;
+    }
+    next();
+  };
 
   async function readPersistedWorkspace(): Promise<PersistedWorkspacePayload | null> {
     try {
@@ -150,16 +295,89 @@ async function startServer() {
     await fs.rename(tmpFile, workspaceStateFile);
   }
 
+  app.post('/api/auth/guest', async (req, res) => {
+    try {
+      const label =
+        typeof req.body?.name === 'string' && req.body.name.trim()
+          ? req.body.name.trim().slice(0, 60)
+          : 'Local Workspace User';
+      const issued = await sessionSigner.issueGuestToken(label);
+      res.json({ ok: true, ...issued });
+    } catch (err: unknown) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to issue guest session.' });
+    }
+  });
+
+  const getActivePeerCount = () => {
+    let total = 0;
+    for (const room of collabRooms.values()) {
+      total += room.peers.size;
+    }
+    return total;
+  };
+
   app.get('/api/health', (_req, res) => {
+    const activePeers = getActivePeerCount();
+    const snap = obsTracker.getSnapshot({
+      activeRooms: collabRooms.size,
+      activePeers,
+    });
     res.json({
       status: 'ok',
       activeRooms: collabRooms.size,
+      activePeers,
+      uptimeSeconds: snap.uptimeSeconds,
       timestamp: new Date().toISOString(),
     });
   });
 
-  // Real persistent workspace backend endpoints
-  app.get('/api/workspace/health', async (_req, res) => {
+  app.get('/api/observability/metrics', requireAuth('read'), async (_req, res) => {
+    try {
+      const activePeers = getActivePeerCount();
+      const snapshot = obsTracker.getSnapshot({
+        activeRooms: collabRooms.size,
+        activePeers,
+      });
+      const blobs = await blobStore.listBlobs();
+      res.json({
+        ok: true,
+        metrics: snapshot,
+        storage: {
+          blobCount: blobs.blobs.length,
+          totalBytes: blobs.totalBytes,
+        },
+      });
+    } catch (err: unknown) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to collect metrics.' });
+    }
+  });
+
+  app.get('/api/rtc/ice-servers', (_req, res) => {
+    const iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }> = [
+      { urls: 'stun:stun.l.google.com:19302' },
+    ];
+    const turnUrlsRaw = (process.env.TURN_URLS || '').trim();
+    if (turnUrlsRaw) {
+      const turnUrls = turnUrlsRaw
+        .split(',')
+        .map((u) => u.trim())
+        .filter(Boolean);
+      if (turnUrls.length > 0) {
+        iceServers.push({
+          urls: turnUrls.length === 1 ? turnUrls[0] : turnUrls,
+          ...(process.env.TURN_USERNAME ? { username: process.env.TURN_USERNAME } : {}),
+          ...(process.env.TURN_CREDENTIAL ? { credential: process.env.TURN_CREDENTIAL } : {}),
+        });
+      }
+    }
+    res.json({
+      iceServers,
+      turnConfigured: Boolean(turnUrlsRaw),
+    });
+  });
+
+  // Real persistent workspace backend endpoints (authenticated via Firebase ID token, API token, or guest session)
+  app.get('/api/workspace/health', requireAuth('read'), async (_req, res) => {
     const existing = await readPersistedWorkspace();
     res.json({
       ok: true,
@@ -171,7 +389,7 @@ async function startServer() {
     });
   });
 
-  app.get('/api/workspace/state', async (_req, res) => {
+  app.get('/api/workspace/state', requireAuth('read'), async (_req, res) => {
     const existing = await readPersistedWorkspace();
     if (!existing) {
       res.json({ persisted: false, updatedAt: null });
@@ -187,7 +405,7 @@ async function startServer() {
     });
   });
 
-  app.put('/api/workspace/state', async (req, res) => {
+  app.put('/api/workspace/state', requireAuth('read-write'), async (req, res) => {
     try {
       const checked = sanitizeWorkspacePayload(req.body);
       if (!checked.ok) {
@@ -211,7 +429,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/workspace/scenes/:sceneId', async (req, res) => {
+  app.put('/api/workspace/scenes/:sceneId', requireAuth('read-write'), async (req: AuthedRequest, res) => {
     try {
       const routeSceneId = String(req.params.sceneId || '').trim();
       if (!routeSceneId) {
@@ -259,6 +477,15 @@ async function startServer() {
       }
 
       await writePersistedWorkspace(checked.payload);
+      void governanceStore.dispatchEvent(
+        'board.updated',
+        {
+          sceneId: routeSceneId,
+          title: typeof rawScene?.title === 'string' ? rawScene.title : routeSceneId,
+          elementCount: Array.isArray(rawScene?.elements) ? rawScene.elements.length : 0,
+        },
+        req.velumAuth?.actor || 'workspace-user'
+      );
       res.json({
         ok: true,
         sceneId: routeSceneId,
@@ -271,7 +498,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/workspace/scenes/:sceneId', async (req, res) => {
+  app.delete('/api/workspace/scenes/:sceneId', requireAuth('read-write'), async (req, res) => {
     try {
       const routeSceneId = String(req.params.sceneId || '').trim();
       if (!routeSceneId) {
@@ -302,8 +529,79 @@ async function startServer() {
     }
   });
 
-  // POST /api/ai/diagram — Text-to-Diagram via Gemini (`gemini-2.5-flash`)
-  app.post('/api/ai/diagram', async (req, res) => {
+  // Cloud Object Storage (content-addressed blobs so media never bloats Firestore/CRDT scenes)
+  app.get('/api/storage/blobs', requireAuth('read'), async (_req, res) => {
+    try {
+      const list = await blobStore.listBlobs();
+      res.json({ ok: true, ...list });
+    } catch (err: unknown) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to list blobs.' });
+    }
+  });
+
+  app.post('/api/storage/blobs', requireAuth('read-write'), async (req: AuthedRequest, res) => {
+    try {
+      const body = (req.body || {}) as {
+        dataUrl?: string;
+        base64?: string;
+        mimeType?: string;
+        fileName?: string;
+      };
+      let mimeType = typeof body.mimeType === 'string' ? body.mimeType.trim() : '';
+      let rawBase64 = typeof body.base64 === 'string' ? body.base64.trim() : '';
+
+      if (typeof body.dataUrl === 'string' && body.dataUrl.startsWith('data:')) {
+        const match = /^data:([^;,]+);base64,(.+)$/i.exec(body.dataUrl.trim());
+        if (!match) {
+          res.status(400).json({ ok: false, error: 'Invalid base64 dataUrl payload.' });
+          return;
+        }
+        mimeType = match[1];
+        rawBase64 = match[2];
+      }
+
+      if (!mimeType || !rawBase64) {
+        res.status(400).json({ ok: false, error: 'Provide either dataUrl or base64 + mimeType.' });
+        return;
+      }
+
+      const bytes = Buffer.from(rawBase64, 'base64');
+      const meta = await blobStore.putBlob({
+        bytes,
+        mimeType,
+        fileName: body.fileName,
+        uploadedBy: req.velumAuth?.actor || 'workspace-user',
+      });
+      res.status(201).json({ ok: true, blob: meta });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to store asset blob.' });
+    }
+  });
+
+  app.get('/api/storage/blobs/:blobId', async (req, res) => {
+    const found = await blobStore.getBlob(String(req.params.blobId || ''));
+    if (!found) {
+      res.status(404).json({ ok: false, error: 'Asset blob not found.' });
+      return;
+    }
+    res.setHeader('Content-Type', found.meta.mimeType);
+    res.setHeader('Content-Length', String(found.bytes.byteLength));
+    res.setHeader('ETag', `"${found.meta.sha256}"`);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (found.meta.mimeType === 'image/svg+xml') {
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+    }
+    res.send(found.bytes);
+  });
+
+  app.delete('/api/storage/blobs/:blobId', requireAuth('admin'), async (req, res) => {
+    const deleted = await blobStore.deleteBlob(String(req.params.blobId || ''));
+    res.json({ ok: true, deleted });
+  });
+
+  // POST /api/ai/diagram — Text-to-Diagram via Gemini (`gemini-4-hydrogen`)
+  app.post('/api/ai/diagram', requireAuth('read-write'), async (req, res) => {
     try {
       const { prompt, parameters } = req.body as {
         prompt?: string;
@@ -332,9 +630,9 @@ async function startServer() {
       const nodeCountHint =
         complexity === 'concise' ? '4 to 5 nodes' : complexity === 'microservices' ? '7 to 10 nodes' : '5 to 7 nodes';
 
-      const response = await withGeminiRetry(() =>
+      const response = await withGeminiModelRetry((model) =>
         ai.models.generateContent({
-          model: 'gemini-2.5-flash',
+          model,
           contents: `Create a clean software/product flowchart diagram for: "${prompt}".
 Target layout direction: ${direction}.
 Target node density: ${nodeCountHint}.
@@ -396,8 +694,8 @@ Return both valid Mermaid flowchart code (starting with "flowchart ${direction}"
     }
   });
 
-  // POST /api/ai/wireframe-code — Multi-Language Wireframe-to-Code via Gemini (`gemini-2.5-flash`)
-  app.post('/api/ai/wireframe-code', async (req, res) => {
+  // POST /api/ai/wireframe-code — Multi-Language Wireframe-to-Code via Gemini (`gemini-4-hydrogen`)
+  app.post('/api/ai/wireframe-code', requireAuth('read-write'), async (req, res) => {
     try {
       const { elementsSummary, parameters } = req.body as {
         elementsSummary?: Array<{
@@ -431,10 +729,10 @@ Return both valid Mermaid flowchart code (starting with "flowchart ${direction}"
       const targetLang = parameters?.targetLanguage || 'react-tailwind';
       const theme = parameters?.theme || 'light';
 
-      const response = await withGeminiRetry(() =>
+      const response = await withGeminiModelRetry((model) =>
         ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: `Convert the following Velum wireframe elements into clean, production-ready code.
+          model,
+          contents: `Convert the following Calque wireframe elements into clean, production-ready code.
 Target Language / Framework: ${targetLang}
 Visual Theme: ${theme}
 Wireframe Nodes: ${JSON.stringify(elementsSummary)}
@@ -473,8 +771,8 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
     }
   });
 
-  // POST /api/ai/generate — Mode-Aware Create or Iterative Edit via gemini-2.5-flash
-  app.post('/api/ai/generate', async (req, res) => {
+  // POST /api/ai/generate — Mode-Aware Create or Iterative Edit via gemini-4-hydrogen
+  app.post('/api/ai/generate', requireAuth('read-write'), async (req, res) => {
     try {
       const body = req.body as {
         prompt?: string;
@@ -514,10 +812,10 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
           ? 'Collab Workshop Mode: favor colorful sticky notes (sticky), 2x2 matrices (matrix), and checklist action cards (checklist).'
           : 'Architecture Pro Studio Mode: favor C4 multi-slot cards (c4), cloud/infra nodes (gateway, service, database, cache, queue), VPC boundaries (vpc), and elbow connectors.';
 
-      const response = await withGeminiRetry(() =>
+      const response = await withGeminiModelRetry((model) =>
         ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: `You are Velum AI Co-Architect.
+          model,
+          contents: `You are Calque AI Co-Architect.
 Operation mode: ${mode === 'edit' ? 'ITERATIVE EDIT ON EXISTING BOARD (preserve existing node IDs and positions unless explicitly replaced; only return newly added nodes in newNodes, label tweaks in updatedNodes, and edges referencing existing IDs or new node IDs)' : 'CREATE NEW DIAGRAM'}.
 Active Workspace Style: ${modeGuidance}
 Preferred Layout Direction: ${direction}
@@ -610,8 +908,8 @@ User Request: "${prompt}"`,
     }
   });
 
-  // POST /api/ai/photo-to-canvas — Whiteboard/Screenshot Multimodal Vision Extraction via gemini-2.5-flash
-  app.post('/api/ai/photo-to-canvas', async (req, res) => {
+  // POST /api/ai/photo-to-canvas — Whiteboard/Screenshot Multimodal Vision Extraction via gemini-4-hydrogen
+  app.post('/api/ai/photo-to-canvas', requireAuth('read-write'), async (req, res) => {
     try {
       const body = req.body as {
         imageBase64?: string;
@@ -639,9 +937,9 @@ User Request: "${prompt}"`,
 
       const hint = typeof body.promptHint === 'string' ? body.promptHint.trim().slice(0, 600) : '';
 
-      const response = await withGeminiRetry(() =>
+      const response = await withGeminiModelRetry((model) =>
         ai.models.generateContent({
-          model: 'gemini-2.5-flash',
+          model,
           contents: {
             parts: [
               { inlineData: { mimeType, data: rawData } },
@@ -712,7 +1010,7 @@ Preserve spatial layout cleanly so nodes don't overlap, and wire every visible c
   });
 
   // POST /api/ai/image-to-diagram — Convert architecture screenshot/whiteboard image to Velum Architecture DSL
-  app.post('/api/ai/image-to-diagram', async (req, res) => {
+  app.post('/api/ai/image-to-diagram', requireAuth('read-write'), async (req, res) => {
     try {
       const body = req.body as {
         imageBase64?: string;
@@ -736,14 +1034,14 @@ Preserve spatial layout cleanly so nodes don't overlap, and wire every visible c
         return;
       }
 
-      const response = await withGeminiRetry(() =>
+      const response = await withGeminiModelRetry((model) =>
         ai.models.generateContent({
-          model: 'gemini-2.5-flash',
+          model,
           contents: {
             parts: [
               { inlineData: { mimeType, data: rawData } },
               {
-                text: `Convert this architecture diagram image into Velum Architecture DSL (Eraser-compatible syntax).
+                text: `Convert this architecture diagram image into Calque Architecture DSL (Eraser-compatible syntax).
 Return ONLY valid DSL text (no markdown fences) following this syntax:
 title <Diagram Title>
 direction right
@@ -770,8 +1068,8 @@ SourceId --> AsyncTargetId: Event Label`,
     }
   });
 
-  // POST /api/ai/analyze — Architecture Auditor, Workshop Synthesizer & RFC Writer via gemini-2.5-flash
-  app.post('/api/ai/analyze', async (req, res) => {
+  // POST /api/ai/analyze — Architecture Auditor, Workshop Synthesizer & RFC Writer via gemini-4-hydrogen
+  app.post('/api/ai/analyze', requireAuth('read-write'), async (req, res) => {
     try {
       const body = req.body as {
         task?: 'audit' | 'synthesize' | 'rfc';
@@ -786,7 +1084,7 @@ SourceId --> AsyncTargetId: Event Label`,
       const nodes = Array.isArray(body.nodes) ? body.nodes.slice(0, 100) : [];
       const edges = Array.isArray(body.edges) ? body.edges.slice(0, 150) : [];
       const stickies = Array.isArray(body.stickies) ? body.stickies.slice(0, 100) : [];
-      const sceneTitle = typeof body.sceneTitle === 'string' ? body.sceneTitle.slice(0, 120) : 'Velum Board';
+      const sceneTitle = typeof body.sceneTitle === 'string' ? body.sceneTitle.slice(0, 120) : 'Calque Board';
       const folderContext = typeof body.folderContext === 'string' ? body.folderContext.slice(0, 1500) : '';
 
       const ai = getGeminiClient();
@@ -802,9 +1100,9 @@ SourceId --> AsyncTargetId: Event Label`,
           res.status(400).json({ error: 'Add architecture nodes onto the canvas before auditing.' });
           return;
         }
-        const response = await withGeminiRetry(() =>
+        const response = await withGeminiModelRetry((model) =>
           ai.models.generateContent({
-            model: 'gemini-2.5-flash',
+            model,
             contents: `Perform a pragmatic principal-engineer Architecture Audit on "${sceneTitle}".
 Identify real risks: Single Points of Failure, missing caching or rate limiting, public DB exposure, tight synchronous coupling, or missing DLQ/observability.
 Nodes: ${JSON.stringify(nodes)}
@@ -852,9 +1150,9 @@ Pin each finding to an exact "nodeId" from Nodes and provide a concrete 1-click 
           res.status(400).json({ error: 'Add sticky notes onto the canvas before running Workshop Synthesis.' });
           return;
         }
-        const response = await withGeminiRetry(() =>
+        const response = await withGeminiModelRetry((model) =>
           ai.models.generateContent({
-            model: 'gemini-2.5-flash',
+            model,
             contents: `Synthesize these workshop sticky notes from "${sceneTitle}" into 2-4 semantic affinity clusters and concrete action items:
 Stickies: ${JSON.stringify(stickies)}`,
             config: {
@@ -899,9 +1197,9 @@ Stickies: ${JSON.stringify(stickies)}`,
       }
 
       // task === 'rfc'
-      const response = await withGeminiRetry(() =>
+      const response = await withGeminiModelRetry((model) =>
         ai.models.generateContent({
-          model: 'gemini-2.5-flash',
+          model,
           contents: `Write a crisp Engineering System RFC / README in Markdown for "${sceneTitle}".
 Include sections: ## Overview, ## Component Inventory, ## Data Flows, ## Risks & Mitigations.
 Nodes: ${JSON.stringify(nodes)}
@@ -932,7 +1230,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
   // -------------------------------------------------------------------------
   // Enterprise Governance, Security, 2FA TOTP, Teams, Tokens, Webhooks & AI
   // -------------------------------------------------------------------------
-  app.get('/api/workspace/governance', async (_req, res) => {
+  app.get('/api/workspace/governance', requireAuth('read'), async (_req, res) => {
     try {
       const snapshot = await governanceStore.getPublicSnapshot();
       res.json(snapshot);
@@ -941,27 +1239,68 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     }
   });
 
-  app.put('/api/workspace/policies', async (req, res) => {
+  app.put(
+    '/api/workspace/policies',
+    requireAuth('admin'),
+    requireTwoFactorIfAdminEnforced,
+    async (req: AuthedRequest, res) => {
+      try {
+        const actor = req.velumAuth?.actor || 'admin';
+        const governance = await governanceStore.updatePolicies(req.body || {}, actor);
+        res.json({ ok: true, governance });
+      } catch (err: unknown) {
+        res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Invalid policy update.' });
+      }
+    }
+  );
+
+  app.post(
+    '/api/workspace/policies/verify-domain',
+    requireAuth('admin'),
+    requireTwoFactorIfAdminEnforced,
+    async (req: AuthedRequest, res) => {
+      try {
+        const { domain } = (req.body || {}) as { domain?: string };
+        const governance = await governanceStore.verifyDomain(domain || '', req.velumAuth?.actor || 'admin');
+        res.json({ ok: true, governance });
+      } catch (err: unknown) {
+        res.status(422).json({
+          ok: false,
+          governance: await governanceStore.getPublicSnapshot(),
+          error: err instanceof Error ? err.message : 'Domain verification failed.',
+        });
+      }
+    }
+  );
+
+  app.post('/api/workspace/members/invite', requireAuth('admin'), async (req: AuthedRequest, res) => {
     try {
-      const actor = typeof req.headers['x-velum-actor'] === 'string' ? req.headers['x-velum-actor'] : 'admin';
-      const governance = await governanceStore.updatePolicies(req.body || {}, actor);
-      res.json({ ok: true, governance });
+      const { email, role } = (req.body || {}) as { email?: string; role?: string };
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        res.status(400).json({ ok: false, error: 'Valid email is required.' });
+        return;
+      }
+      const actor = req.velumAuth?.actor || 'admin';
+      await governanceStore.appendAudit(
+        actor,
+        'member.invited',
+        cleanEmail,
+        `Invited ${cleanEmail} with role ${role || 'Editor'}`,
+        'security'
+      );
+      void governanceStore.dispatchEvent(
+        'member.invited',
+        { email: cleanEmail, role: role || 'Editor' },
+        actor
+      );
+      res.json({ ok: true, governance: await governanceStore.getPublicSnapshot() });
     } catch (err: unknown) {
-      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Invalid policy update.' });
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to invite member.' });
     }
   });
 
-  app.post('/api/workspace/policies/verify-domain', async (req, res) => {
-    try {
-      const { domain } = (req.body || {}) as { domain?: string };
-      const governance = await governanceStore.verifyDomain(domain || '', 'admin');
-      res.json({ ok: true, governance });
-    } catch (err: unknown) {
-      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Domain verification failed.' });
-    }
-  });
-
-  app.post('/api/workspace/teams', async (req, res) => {
+  app.post('/api/workspace/teams', requireAuth('admin'), async (req: AuthedRequest, res) => {
     try {
       const { name, description, memberEmails } = (req.body || {}) as {
         name?: string;
@@ -972,7 +1311,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
         name || '',
         description || '',
         Array.isArray(memberEmails) ? memberEmails : [],
-        'admin'
+        req.velumAuth?.actor || 'admin'
       );
       res.json({ ok: true, governance });
     } catch (err: unknown) {
@@ -980,113 +1319,230 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     }
   });
 
-  app.delete('/api/workspace/teams/:teamId', async (req, res) => {
+  app.delete('/api/workspace/teams/:teamId', requireAuth('admin'), async (req: AuthedRequest, res) => {
     try {
-      const governance = await governanceStore.deleteTeam(req.params.teamId, 'admin');
+      const governance = await governanceStore.deleteTeam(
+        req.params.teamId,
+        req.velumAuth?.actor || 'admin'
+      );
       res.json({ ok: true, governance });
     } catch (err: unknown) {
       res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to remove team.' });
     }
   });
 
-  app.post('/api/workspace/2fa/setup', async (req, res) => {
+  // Sliding-window rate limiter for sensitive token creation, 2FA validation, and webhook dispatch
+  const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>();
+  const createRateLimiter = (maxRequests: number, windowMs: number, actionName: string) => {
+    return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+      const ip = req.ip || req.socket.remoteAddress || 'unknown-client';
+      const key = `${actionName}:${ip}`;
+      const now = Date.now();
+      const bucket = rateLimitBuckets.get(key);
+
+      if (!bucket || now > bucket.resetAt) {
+        rateLimitBuckets.set(key, { count: 1, resetAt: now + windowMs });
+        return next();
+      }
+
+      if (bucket.count >= maxRequests) {
+        res.setHeader('Retry-After', Math.ceil((bucket.resetAt - now) / 1000));
+        return res.status(429).json({
+          ok: false,
+          error: `Too many requests for ${actionName}. Please try again later.`,
+        });
+      }
+
+      bucket.count++;
+      return next();
+    };
+  };
+
+  const totpLimiter = createRateLimiter(15, 60_000, '2fa verification');
+  const tokenLimiter = createRateLimiter(25, 60_000, 'API token creation');
+  const webhookLimiter = createRateLimiter(25, 60_000, 'webhook creation');
+
+  app.post('/api/workspace/2fa/setup', requireAuth('admin'), async (req: AuthedRequest, res) => {
     try {
       const { accountEmail } = (req.body || {}) as { accountEmail?: string };
-      const setup = await governanceStore.beginTwoFactorSetup(accountEmail || 'admin@velum.design');
+      const setup = await governanceStore.beginTwoFactorSetup(
+        accountEmail || req.velumAuth?.email || 'admin@velum.design'
+      );
       res.json({ ok: true, ...setup });
     } catch (err: unknown) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to start 2FA setup.' });
     }
   });
 
-  app.post('/api/workspace/2fa/verify', async (req, res) => {
+  app.post('/api/workspace/2fa/verify', requireAuth('admin'), totpLimiter, async (req: AuthedRequest, res) => {
     try {
-      const { code, actor } = (req.body || {}) as { code?: string; actor?: string };
-      const result = await governanceStore.verifyTwoFactorSetup(String(code || ''), actor || 'admin');
+      const { code } = (req.body || {}) as { code?: string };
+      const result = await governanceStore.verifyTwoFactorSetup(
+        String(code || ''),
+        req.velumAuth?.actor || 'admin'
+      );
       res.json({ ok: true, ...result });
     } catch (err: unknown) {
       res.status(400).json({ ok: false, error: err instanceof Error ? err.message : '2FA verification failed.' });
     }
   });
 
-  app.post('/api/workspace/2fa/disable', async (_req, res) => {
+  app.post('/api/workspace/2fa/challenge', requireAuth('admin'), totpLimiter, async (req: AuthedRequest, res) => {
     try {
-      const governance = await governanceStore.disableTwoFactor('admin');
-      res.json({ ok: true, governance });
-    } catch (err: unknown) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to disable 2FA.' });
-    }
-  });
-
-  app.post('/api/workspace/tokens', async (req, res) => {
-    try {
-      const { name, scope } = (req.body || {}) as { name?: string; scope?: 'read' | 'read-write' | 'admin' };
-      const validScope = scope === 'read' || scope === 'admin' ? scope : 'read-write';
-      const created = await governanceStore.createApiToken(name || 'Workspace API Token', validScope, 'admin');
-      res.json({ ok: true, ...created });
-    } catch (err: unknown) {
-      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to create API token.' });
-    }
-  });
-
-  app.delete('/api/workspace/tokens/:id', async (req, res) => {
-    try {
-      const governance = await governanceStore.revokeApiToken(req.params.id, 'admin');
-      res.json({ ok: true, governance });
-    } catch (err: unknown) {
-      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to revoke token.' });
-    }
-  });
-
-  app.post('/api/workspace/webhooks', async (req, res) => {
-    try {
-      const { name, url, events } = (req.body || {}) as {
-        name?: string;
-        url?: string;
-        events?: Array<'board.updated' | 'share.created' | 'member.invited' | 'comment.added'>;
-      };
-      const governance = await governanceStore.createWebhook(
-        {
-          name: name || '',
-          url: url || '',
-          events: Array.isArray(events) ? events : ['board.updated'],
-        },
-        'admin'
+      const { code } = (req.body || {}) as { code?: string };
+      const elevated = await governanceStore.createTwoFactorElevationSession(
+        String(code || ''),
+        req.velumAuth?.actor || 'admin'
       );
-      res.json({ ok: true, governance });
+      res.json({ ok: true, ...elevated });
     } catch (err: unknown) {
-      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Invalid webhook configuration.' });
+      res.status(403).json({ ok: false, error: err instanceof Error ? err.message : 'Invalid 2FA code.' });
     }
   });
 
-  app.post('/api/workspace/webhooks/:id/test', async (req, res) => {
+  app.post(
+    '/api/workspace/2fa/disable',
+    requireAuth('admin'),
+    requireTwoFactorIfAdminEnforced,
+    async (req: AuthedRequest, res) => {
+      try {
+        const governance = await governanceStore.disableTwoFactor(req.velumAuth?.actor || 'admin');
+        res.json({ ok: true, governance });
+      } catch (err: unknown) {
+        res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to disable 2FA.' });
+      }
+    }
+  );
+
+  app.post(
+    '/api/workspace/tokens',
+    requireAuth('admin'),
+    requireTwoFactorIfAdminEnforced,
+    tokenLimiter,
+    async (req: AuthedRequest, res) => {
+      try {
+        const { name, scope } = (req.body || {}) as { name?: string; scope?: 'read' | 'read-write' | 'admin' };
+        const validScope = scope === 'read' || scope === 'admin' ? scope : 'read-write';
+        const created = await governanceStore.createApiToken(
+          name || 'Workspace API Token',
+          validScope,
+          req.velumAuth?.actor || 'admin'
+        );
+        res.json({ ok: true, ...created });
+      } catch (err: unknown) {
+        res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to create API token.' });
+      }
+    }
+  );
+
+  app.delete(
+    '/api/workspace/tokens/:id',
+    requireAuth('admin'),
+    requireTwoFactorIfAdminEnforced,
+    async (req: AuthedRequest, res) => {
+      try {
+        const governance = await governanceStore.revokeApiToken(
+          req.params.id,
+          req.velumAuth?.actor || 'admin'
+        );
+        res.json({ ok: true, governance });
+      } catch (err: unknown) {
+        res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to revoke token.' });
+      }
+    }
+  );
+
+  app.post(
+    '/api/workspace/webhooks',
+    requireAuth('admin'),
+    requireTwoFactorIfAdminEnforced,
+    webhookLimiter,
+    async (req: AuthedRequest, res) => {
+      try {
+        const { name, url, events } = (req.body || {}) as {
+          name?: string;
+          url?: string;
+          events?: Array<'board.updated' | 'share.created' | 'member.invited' | 'comment.added'>;
+        };
+        const created = await governanceStore.createWebhook(
+          {
+            name: name || '',
+            url: url || '',
+            events: Array.isArray(events) ? events : ['board.updated'],
+          },
+          req.velumAuth?.actor || 'admin'
+        );
+        res.json({ ok: true, ...created });
+      } catch (err: unknown) {
+        res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Invalid webhook configuration.' });
+      }
+    }
+  );
+
+  app.post('/api/workspace/webhooks/:id/test', requireAuth('admin'), async (req: AuthedRequest, res) => {
     try {
-      const governance = await governanceStore.testWebhook(req.params.id, 'admin');
+      const governance = await governanceStore.testWebhook(
+        req.params.id,
+        req.velumAuth?.actor || 'admin'
+      );
       res.json({ ok: true, governance });
     } catch (err: unknown) {
       res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Webhook test failed.' });
     }
   });
 
-  app.delete('/api/workspace/webhooks/:id', async (req, res) => {
-    try {
-      const governance = await governanceStore.deleteWebhook(req.params.id, 'admin');
-      res.json({ ok: true, governance });
-    } catch (err: unknown) {
-      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to remove webhook.' });
+  app.post(
+    '/api/workspace/webhooks/:id/rotate-secret',
+    requireAuth('admin'),
+    requireTwoFactorIfAdminEnforced,
+    async (req: AuthedRequest, res) => {
+      try {
+        const rotated = await governanceStore.rotateWebhookSecret(
+          req.params.id,
+          req.velumAuth?.actor || 'admin'
+        );
+        res.json({ ok: true, ...rotated });
+      } catch (err: unknown) {
+        res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to rotate webhook secret.' });
+      }
     }
-  });
+  );
 
-  app.put('/api/workspace/ai-config', async (req, res) => {
-    try {
-      const governance = await governanceStore.updateAiConfig(req.body || {}, 'admin');
-      res.json({ ok: true, governance });
-    } catch (err: unknown) {
-      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to update AI policy.' });
+  app.delete(
+    '/api/workspace/webhooks/:id',
+    requireAuth('admin'),
+    requireTwoFactorIfAdminEnforced,
+    async (req: AuthedRequest, res) => {
+      try {
+        const governance = await governanceStore.deleteWebhook(
+          req.params.id,
+          req.velumAuth?.actor || 'admin'
+        );
+        res.json({ ok: true, governance });
+      } catch (err: unknown) {
+        res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to remove webhook.' });
+      }
     }
-  });
+  );
 
-  app.get('/api/workspace/audit-logs', async (_req, res) => {
+  app.put(
+    '/api/workspace/ai-config',
+    requireAuth('admin'),
+    requireTwoFactorIfAdminEnforced,
+    async (req: AuthedRequest, res) => {
+      try {
+        const governance = await governanceStore.updateAiConfig(
+          req.body || {},
+          req.velumAuth?.actor || 'admin'
+        );
+        res.json({ ok: true, governance });
+      } catch (err: unknown) {
+        res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to update AI policy.' });
+      }
+    }
+  );
+
+  app.get('/api/workspace/audit-logs', requireAuth('read'), async (_req, res) => {
     try {
       const snapshot = await governanceStore.getPublicSnapshot();
       res.json({ ok: true, auditLogs: snapshot.auditLogs });
@@ -1096,7 +1552,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
   });
 
   // Share Passcode / Expiration Enforcement
-  app.post('/api/share/protect', async (req, res) => {
+  app.post('/api/share/protect', requireAuth('read-write'), async (req: AuthedRequest, res) => {
     try {
       const { shareId, sceneId, passcode, clearPasscode, expiresAt } = (req.body || {}) as {
         shareId?: string;
@@ -1109,13 +1565,22 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
         res.status(400).json({ ok: false, error: 'shareId and sceneId are required.' });
         return;
       }
-      const result = await governanceStore.setShareProtection({
-        shareId: String(shareId).slice(0, 120),
-        sceneId: String(sceneId).slice(0, 120),
-        passcode,
-        clearPasscode,
-        expiresAt,
-      });
+      const actor = req.velumAuth?.actor || 'admin';
+      const result = await governanceStore.setShareProtection(
+        {
+          shareId: String(shareId).slice(0, 120),
+          sceneId: String(sceneId).slice(0, 120),
+          passcode,
+          clearPasscode,
+          expiresAt,
+        },
+        actor
+      );
+      void governanceStore.dispatchEvent(
+        'share.created',
+        { shareId: result.shareId, sceneId, hasPasscode: result.hasPasscode, expiresAt: result.expiresAt },
+        actor
+      );
       res.json({ ok: true, ...result });
     } catch (err: unknown) {
       res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to update share protection.' });
@@ -1149,15 +1614,18 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     }
   });
 
-  // Previewable Workshop AI Assist Endpoint (Gemini or BYOK or Deterministic Offline Proposal)
-  app.post('/api/ai/assist', async (req, res) => {
+  // Previewable Workshop AI Assist Endpoint (Real Gemini structured generation + honest offline fallback)
+  app.post('/api/ai/assist', requireAuth('read-write'), async (req, res) => {
     try {
       const body = (req.body || {}) as {
         action?: WorkshopAiAssistAction;
         prompt?: string;
+        promptText?: string;
         theme?: 'light' | 'dark';
         viewportCenter?: { x: number; y: number };
         elements?: ExcalidrawElement[];
+        selectedIds?: string[];
+        targetLang?: WorkshopAiTargetLang;
       };
 
       const { aiConfig } = await governanceStore.getAiExecutionConfig();
@@ -1167,76 +1635,519 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       }
 
       const action: WorkshopAiAssistAction = body.action || 'extract-actions';
-      const prompt = String(body.prompt || '');
+      const prompt = String(body.prompt || body.promptText || '').trim();
       const elements = Array.isArray(body.elements) ? body.elements.slice(0, 250) : [];
+      const selectedIds = Array.isArray(body.selectedIds) ? body.selectedIds.map(String) : [];
       const viewportCenter = body.viewportCenter || { x: 420, y: 280 };
       const theme = body.theme === 'dark' ? 'dark' : 'light';
+      const targetLang: WorkshopAiTargetLang =
+        body.targetLang && ['ES', 'FR', 'DE', 'JA', 'HI', 'PT'].includes(body.targetLang)
+          ? body.targetLang
+          : 'ES';
 
-      // Always construct a deterministic structured canvas proposal as the baseline
-      const baseProposal = generateWorkshopAiAssistPreview({
+      // Baseline proposal for structure / offline fallback
+      const proposal = generateWorkshopAiAssistPreview({
         action,
         elements,
-        selectedIds: [],
+        selectedIds,
         viewportCenter,
         theme,
         promptText: prompt,
+        targetLang,
       });
+      proposal.aiPowered = false;
+      proposal.providerLabel = 'Offline Preview (Local)';
 
       const activeKey = aiConfig.customApiKey || process.env.GEMINI_API_KEY;
-      if (
+      const canCallGemini =
         aiConfig.provider === 'gemini' &&
-        activeKey &&
+        Boolean(activeKey) &&
         activeKey !== 'MY_GEMINI_API_KEY' &&
-        aiConfig.allowExternalProviders
-      ) {
+        aiConfig.allowExternalProviders;
+
+      let warning: string | undefined;
+
+      if (canCallGemini && activeKey) {
+        const ai = new GoogleGenAI({
+          apiKey: activeKey,
+          httpOptions: {
+            headers: {
+              'User-Agent': 'aistudio-build',
+            },
+          },
+        });
+        // Default to gemini-4-hydrogen (upgrade any legacy 2.5/1.5 defaults automatically)
+        const requestedModel = (aiConfig.model || '').trim();
+        const modelName =
+          !requestedModel || /^gemini-(1\.5|2\.0|2\.5)/i.test(requestedModel)
+            ? 'gemini-4-hydrogen'
+            : requestedModel;
+        const providerBadge = aiConfig.customApiKey
+          ? `Gemini (${modelName}) · BYOK`
+          : `Gemini (${modelName})`;
+
+        const activeEls = elements.filter((e) => !e.isDeleted && !e.isHidden);
+        const scopedEls =
+          selectedIds.length > 0
+            ? activeEls.filter((e) => selectedIds.includes(e.id))
+            : activeEls;
+        const contextSnippets = scopedEls
+          .filter((e) => (e.text && e.text.trim()) || e.frameName)
+          .slice(0, 28)
+          .map((e) => ({
+            id: e.id,
+            type: e.type,
+            text: (e.text || e.frameName || '').slice(0, 220),
+            votes: e.voteDots?.length ?? e.votes ?? 0,
+            author: e.authorName || undefined,
+          }));
+
         try {
-          const ai = new GoogleGenAI({ apiKey: activeKey });
-          const summaryResp = await ai.models.generateContent({
-            model: aiConfig.model || 'gemini-2.5-flash',
-            contents: `In 1 concise sentence, summarize a "${action}" workshop proposal for "${prompt || 'these board cards'}". Elements count: ${elements.length}.`,
-          });
-          if (summaryResp.text?.trim()) {
-            baseProposal.summary = summaryResp.text.trim().slice(0, 220);
-            baseProposal.providerLabel = aiConfig.customApiKey
-              ? `Gemini (${aiConfig.model}) · BYOK`
-              : `Gemini (${aiConfig.model})`;
+          if (action === 'shorten-text' || action === 'executive-tone' || action === 'translate-text') {
+            const textTargets = scopedEls
+              .filter((e) => e.text && e.text.trim().length > 0)
+              .slice(0, 10);
+            if (textTargets.length > 0) {
+              const langNames: Record<WorkshopAiTargetLang, string> = {
+                ES: 'Spanish',
+                FR: 'French',
+                DE: 'German',
+                JA: 'Japanese',
+                HI: 'Hindi',
+                PT: 'Portuguese',
+              };
+              const directive =
+                action === 'shorten-text'
+                  ? 'Tighten each card into a crisp, high-signal phrase (max 8-10 words) preserving core meaning.'
+                  : action === 'executive-tone'
+                  ? 'Rewrite each card in clear, decisive executive summary tone (action-oriented, concise, zero fluff).'
+                  : `Translate each card naturally and accurately into ${langNames[targetLang]} (${targetLang}). Do NOT prefix with [${targetLang}].`;
+
+              const resp = await withGeminiRetry(() =>
+                ai.models.generateContent({
+                  model: modelName,
+                  contents: `You are a collaborative workshop facilitator assistant.\nTask: ${directive}\nAdditional user guidance: ${prompt || 'None'}\nCards to transform (return EVERY id exactly as provided):\n${JSON.stringify(
+                    textTargets.map((t) => ({ id: t.id, text: t.text || '' }))
+                  )}`,
+                  config: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                      type: Type.OBJECT,
+                      properties: {
+                        summary: { type: Type.STRING },
+                        edits: {
+                          type: Type.ARRAY,
+                          items: {
+                            type: Type.OBJECT,
+                            properties: {
+                              id: { type: Type.STRING },
+                              after: { type: Type.STRING },
+                            },
+                            required: ['id', 'after'],
+                          },
+                        },
+                      },
+                      required: ['summary', 'edits'],
+                    },
+                  },
+                })
+              );
+
+              const parsed = JSON.parse(resp.text || '{}') as {
+                summary?: string;
+                edits?: Array<{ id: string; after: string }>;
+              };
+              const editMap = new Map(
+                (parsed.edits || [])
+                  .filter((e) => e.id && typeof e.after === 'string' && e.after.trim())
+                  .map((e) => [e.id, e.after.trim()])
+              );
+              if (editMap.size > 0) {
+                proposal.patchedTexts = textTargets.map((el) => ({
+                  id: el.id,
+                  before: el.text || '',
+                  after: editMap.get(el.id) || el.text || '',
+                }));
+                proposal.summary = (parsed.summary || proposal.summary).slice(0, 220);
+                proposal.providerLabel = providerBadge;
+                proposal.aiPowered = true;
+              }
+            }
+          } else if (action === 'extract-actions') {
+            const resp = await withGeminiRetry(() =>
+              ai.models.generateContent({
+                model: modelName,
+                contents: `Extract 4 to 6 concrete, owner-ready workshop action items from these board items.\nUser goal: ${prompt || 'Synthesize next steps'}\nBoard content:\n${JSON.stringify(contextSnippets)}`,
+                config: {
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      summary: { type: Type.STRING },
+                      items: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    },
+                    required: ['title', 'summary', 'items'],
+                  },
+                },
+              })
+            );
+            const parsed = JSON.parse(resp.text || '{}') as {
+              title?: string;
+              summary?: string;
+              items?: string[];
+            };
+            const cleanItems = (parsed.items || [])
+              .map((s) => s.replace(/^\[[ xX]?\]\s*/, '').trim())
+              .filter(Boolean)
+              .slice(0, 7);
+            if (cleanItems.length > 0) {
+              const formatted = cleanItems.map((item) => `[ ] ${item.slice(0, 78)}`);
+              const card = createExcalidrawElement({
+                type: 'rectangle',
+                x: Math.round(viewportCenter.x - 175),
+                y: Math.round(viewportCenter.y - 105),
+                width: 350,
+                height: Math.max(176, 62 + formatted.length * 26),
+                strokeColor: theme === 'dark' ? '#34D399' : '#059669',
+                backgroundColor: theme === 'dark' ? '#0D261F' : '#ECFDF5',
+                fillStyle: 'solid',
+                borderRadius: 14,
+                shadow: 'lifted',
+                shapeVariant: 'checklist-card',
+                fontSize: 13.5,
+                text: `${parsed.title || 'Action Plan'}\n${formatted.join('\n')}`,
+              });
+              proposal.title = parsed.title || 'Extract Action Items Card';
+              proposal.summary = (parsed.summary || `Synthesized ${cleanItems.length} action items.`).slice(0, 220);
+              proposal.proposedElements = [card];
+              proposal.providerLabel = providerBadge;
+              proposal.aiPowered = true;
+            }
+          } else if (action === 'expand-mindmap') {
+            const anchor =
+              scopedEls.find((e) => e.type !== 'arrow' && e.type !== 'line' && e.type !== 'frame') ||
+              scopedEls[0];
+            const topic = (anchor?.text || prompt || 'Workshop Strategy').split('\n')[0];
+            const resp = await withGeminiRetry(() =>
+              ai.models.generateContent({
+                model: modelName,
+                contents: `Generate 4 distinct, concrete, non-generic mind map sub-branches expanding on the topic "${topic}".\nExtra prompt: ${prompt || 'None'}\nBoard context:\n${JSON.stringify(contextSnippets.slice(0, 12))}`,
+                config: {
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      summary: { type: Type.STRING },
+                      branches: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    },
+                    required: ['summary', 'branches'],
+                  },
+                },
+              })
+            );
+            const parsed = JSON.parse(resp.text || '{}') as { summary?: string; branches?: string[] };
+            const branches = (parsed.branches || []).map((b) => b.trim()).filter(Boolean).slice(0, 5);
+            if (branches.length > 0) {
+              if (anchor) {
+                const generated: ExcalidrawElement[] = [];
+                const b = getNormalizedBounds(anchor);
+                const stroke = theme === 'dark' ? '#34D399' : '#059669';
+                const fill = theme === 'dark' ? '#063729' : '#D1FAE5';
+                branches.forEach((label, idx) => {
+                  const node = createExcalidrawElement({
+                    type: 'rectangle',
+                    x: Math.round(b.maxX + 96),
+                    y: Math.round(b.minY + (idx - (branches.length - 1) / 2) * 72),
+                    width: 224,
+                    height: 54,
+                    strokeColor: stroke,
+                    backgroundColor: fill,
+                    fillStyle: 'solid',
+                    strokeWidth: 2,
+                    roughness: 0,
+                    borderRadius: 12,
+                    fontSize: 13.5,
+                    text: label.slice(0, 64),
+                    mindmapParentId: anchor.id,
+                    mindmapColor: stroke,
+                  });
+                  const arrow = createExcalidrawElement({
+                    type: 'arrow',
+                    x: b.maxX,
+                    y: b.centerY,
+                    width: 96,
+                    height: 0,
+                    points: [{ x: 0, y: 0 }, { x: 96, y: 0 }],
+                    strokeColor: stroke,
+                    strokeWidth: 2,
+                    roughness: 0,
+                    arrowRouting: 'curved',
+                    endArrowhead: 'arrow',
+                    startBinding: { elementId: anchor.id, focus: 0, gap: 6, port: 'right' },
+                    endBinding: { elementId: node.id, focus: 0, gap: 6, port: 'left' },
+                  });
+                  generated.push(node, arrow);
+                });
+                proposal.proposedElements = generated;
+              } else {
+                proposal.proposedElements = createMindMapStarterTree(viewportCenter, theme, topic, branches);
+              }
+              proposal.title = `Expand Mind Map: ${topic.slice(0, 28)}`;
+              proposal.summary = (parsed.summary || `Generated ${branches.length} branches.`).slice(0, 220);
+              proposal.providerLabel = providerBadge;
+              proposal.aiPowered = true;
+            }
+          } else if (action === 'generate-table') {
+            const topic = prompt || 'Workshop Decision Matrix';
+            const resp = await withGeminiRetry(() =>
+              ai.models.generateContent({
+                model: modelName,
+                contents: `Create a structured 4-column workshop table (1 header row + 4 concise data rows) for "${topic}".\nBoard context:\n${JSON.stringify(contextSnippets.slice(0, 14))}`,
+                config: {
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      summary: { type: Type.STRING },
+                      rows: {
+                        type: Type.ARRAY,
+                        items: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      },
+                    },
+                    required: ['title', 'summary', 'rows'],
+                  },
+                },
+              })
+            );
+            const parsed = JSON.parse(resp.text || '{}') as {
+              title?: string;
+              summary?: string;
+              rows?: string[][];
+            };
+            const validRows = (parsed.rows || []).filter((r) => Array.isArray(r) && r.length >= 2).slice(0, 8);
+            if (validRows.length >= 2) {
+              const tbl = createWorkshopTableElement(viewportCenter, validRows, theme);
+              proposal.title = parsed.title || `Table: ${topic.slice(0, 28)}`;
+              proposal.summary = (parsed.summary || `Created ${validRows.length}-row table.`).slice(0, 220);
+              proposal.proposedElements = [tbl];
+              proposal.providerLabel = providerBadge;
+              proposal.aiPowered = true;
+            }
+          } else if (action === 'generate-timeline') {
+            const topic = prompt || 'Launch Roadmap';
+            const resp = await withGeminiRetry(() =>
+              ai.models.generateContent({
+                model: modelName,
+                contents: `Create a 3-phase workshop roadmap timeline for "${topic}". Each phase needs a crisp short label (e.g. "Phase 1 · Discovery") and 1-sentence milestone detail.\nBoard context:\n${JSON.stringify(contextSnippets.slice(0, 12))}`,
+                config: {
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      summary: { type: Type.STRING },
+                      phases: {
+                        type: Type.ARRAY,
+                        items: {
+                          type: Type.OBJECT,
+                          properties: {
+                            label: { type: Type.STRING },
+                            detail: { type: Type.STRING },
+                          },
+                          required: ['label', 'detail'],
+                        },
+                      },
+                    },
+                    required: ['title', 'summary', 'phases'],
+                  },
+                },
+              })
+            );
+            const parsed = JSON.parse(resp.text || '{}') as {
+              title?: string;
+              summary?: string;
+              phases?: Array<{ label: string; detail: string }>;
+            };
+            const phases = (parsed.phases || []).slice(0, 4);
+            if (phases.length >= 2) {
+              const colors = [
+                { color: '#4F46E5', fill: theme === 'dark' ? '#1E1B4B' : '#EEF2FF' },
+                { color: '#059669', fill: theme === 'dark' ? '#063729' : '#D1FAE5' },
+                { color: '#D97706', fill: theme === 'dark' ? '#3F2305' : '#FEF3C7' },
+                { color: '#0284C7', fill: theme === 'dark' ? '#0C2D48' : '#E0F2FE' },
+              ];
+              const frameW = Math.max(720, phases.length * 230 + 36);
+              const generated: ExcalidrawElement[] = [
+                createExcalidrawElement({
+                  type: 'frame',
+                  x: Math.round(viewportCenter.x - frameW / 2),
+                  y: Math.round(viewportCenter.y - 120),
+                  width: frameW,
+                  height: 248,
+                  frameName: `${parsed.title || topic} · Timeline`,
+                  strokeColor: theme === 'dark' ? '#475569' : '#CBD5E1',
+                  backgroundColor: theme === 'dark' ? '#0F172A' : '#F8FAFC',
+                  fillStyle: 'solid',
+                }),
+              ];
+              phases.forEach((p, idx) => {
+                const pal = colors[idx % colors.length];
+                generated.push(
+                  createExcalidrawElement({
+                    type: 'rectangle',
+                    x: Math.round(viewportCenter.x - frameW / 2 + 28 + idx * 230),
+                    y: Math.round(viewportCenter.y - 44),
+                    width: 206,
+                    height: 122,
+                    strokeColor: pal.color,
+                    backgroundColor: pal.fill,
+                    fillStyle: 'solid',
+                    borderRadius: 12,
+                    fontSize: 13.5,
+                    text: `${p.label}\n${p.detail}`,
+                  })
+                );
+              });
+              proposal.title = parsed.title || `Timeline: ${topic}`;
+              proposal.summary = (parsed.summary || `Created ${phases.length}-phase timeline.`).slice(0, 220);
+              proposal.proposedElements = generated;
+              proposal.providerLabel = providerBadge;
+              proposal.aiPowered = true;
+            }
+          } else if (action === 'generate-stickies') {
+            const topic = prompt || 'Workshop Brainstorm';
+            const resp = await withGeminiRetry(() =>
+              ai.models.generateContent({
+                model: modelName,
+                contents: `Generate 6 distinct, specific, high-signal brainstorming sticky notes for a workshop on "${topic}". Keep each sticky concise (under 14 words).\nBoard context:\n${JSON.stringify(contextSnippets.slice(0, 12))}`,
+                config: {
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      summary: { type: Type.STRING },
+                      ideas: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    },
+                    required: ['title', 'summary', 'ideas'],
+                  },
+                },
+              })
+            );
+            const parsed = JSON.parse(resp.text || '{}') as {
+              title?: string;
+              summary?: string;
+              ideas?: string[];
+            };
+            const ideas = (parsed.ideas || []).map((s) => s.trim()).filter(Boolean).slice(0, 6);
+            if (ideas.length > 0) {
+              const fills = theme === 'dark'
+                ? ['#423B1F', '#1D334A', '#1B3829', '#3D2337', '#2E2649', '#45281C']
+                : ['#FEF3C7', '#DBEAFE', '#DCFCE7', '#FCE7F3', '#EDE9FE', '#FFEDD5'];
+              const strokes = theme === 'dark'
+                ? ['#CA8A04', '#38BDF8', '#4ADE80', '#F472B6', '#A78BFA', '#FB923C']
+                : ['#D97706', '#2563EB', '#16A34A', '#DB2777', '#7C3AED', '#EA580C'];
+              proposal.proposedElements = ideas.map((idea, idx) => {
+                const col = idx % 3;
+                const row = Math.floor(idx / 3);
+                return createExcalidrawElement({
+                  type: 'sticky',
+                  x: Math.round(viewportCenter.x - 310 + col * 212),
+                  y: Math.round(viewportCenter.y - 160 + row * 172),
+                  width: 192,
+                  height: 148,
+                  backgroundColor: fills[idx % fills.length],
+                  strokeColor: strokes[idx % strokes.length],
+                  fillStyle: 'solid',
+                  strokeWidth: 1.5,
+                  roughness: 0,
+                  borderRadius: 12,
+                  shadow: 'lifted',
+                  fontSize: 14,
+                  text: idea,
+                  authorName: 'AI Assist',
+                });
+              });
+              proposal.title = parsed.title || `Generate Stickies: ${topic.slice(0, 28)}`;
+              proposal.summary = (parsed.summary || `Generated ${ideas.length} brainstorming stickies.`).slice(0, 220);
+              proposal.providerLabel = providerBadge;
+              proposal.aiPowered = true;
+            }
+          } else {
+            // explain-selection
+            const resp = await withGeminiRetry(() =>
+              ai.models.generateContent({
+                model: modelName,
+                contents: `Provide a crisp facilitator walkthrough of these workshop board elements: highlight key themes, top priorities, and 1 recommended next step.\nUser question: ${prompt || 'Summarize this selection'}\nBoard items:\n${JSON.stringify(contextSnippets)}`,
+                config: {
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      summary: { type: Type.STRING },
+                      insightText: { type: Type.STRING },
+                    },
+                    required: ['title', 'summary', 'insightText'],
+                  },
+                },
+              })
+            );
+            const parsed = JSON.parse(resp.text || '{}') as {
+              title?: string;
+              summary?: string;
+              insightText?: string;
+            };
+            if (parsed.insightText?.trim()) {
+              proposal.title = parsed.title || 'Board & Selection Walkthrough';
+              proposal.summary = (parsed.summary || proposal.summary).slice(0, 220);
+              proposal.insightText = parsed.insightText.trim();
+              proposal.providerLabel = providerBadge;
+              proposal.aiPowered = true;
+            }
           }
-        } catch {
-          // Graceful deterministic fallback preserves Preview-before-Apply
+        } catch (geminiErr: unknown) {
+          warning =
+            geminiErr instanceof Error
+              ? `Gemini request unavailable (${geminiErr.message.slice(0, 90)}); showing local preview.`
+              : 'Gemini request unavailable; showing local preview.';
+          proposal.providerLabel = 'Offline Preview (Gemini unavailable)';
+          proposal.aiPowered = false;
         }
       }
 
-      res.json(baseProposal);
+      res.json({
+        ok: true,
+        proposal,
+        aiPowered: Boolean(proposal.aiPowered),
+        provider: proposal.providerLabel,
+        warning,
+        ...proposal,
+      });
     } catch (err: unknown) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'AI assist preview failed.' });
     }
   });
 
-  // Bearer-authenticated REST v1 API
-  app.get('/api/v1/boards', async (req, res) => {
-    const auth = await governanceStore.authenticateBearerToken(req.headers.authorization);
-    if (!auth.ok) {
-      res.status(401).json({ error: 'Unauthorized. Pass a valid Workspace API token via Authorization: Bearer <token>.' });
-      return;
-    }
+  // Bearer-authenticated REST v1 API with enforced read / read-write / admin scopes
+  app.get('/api/v1/boards', requireAuth('read'), async (req: AuthedRequest, res) => {
     const persisted = await readPersistedWorkspace();
     const rawScenes = (persisted?.scenes || []) as Array<Record<string, unknown>>;
-    const boards = rawScenes.map((s) => ({
-      id: s.id,
-      title: s.title,
-      appType: s.appType || 'sketch',
-      updatedAt: s.updatedAt,
-      elementCount: Array.isArray(s.elements) ? s.elements.length : 0,
-    }));
-    res.json({ ok: true, count: boards.length, boards, tokenPrefix: auth.token.prefix });
+    const boards = formatMcpBoardList(rawScenes, req.query?.appType);
+    res.json({
+      ok: true,
+      count: boards.length,
+      supportedAppTypes: SUPPORTED_SUITE_APP_TYPES,
+      boards,
+      authKind: req.velumAuth?.kind,
+      scope: req.velumAuth?.scope,
+      tokenPrefix: req.velumAuth?.tokenPrefix,
+    });
   });
 
-  app.get('/api/v1/boards/:id/export', async (req, res) => {
-    const auth = await governanceStore.authenticateBearerToken(req.headers.authorization);
-    if (!auth.ok) {
-      res.status(401).json({ error: 'Unauthorized Bearer token.' });
-      return;
-    }
+  app.get('/api/v1/boards/:id/export', requireAuth('read'), async (req, res) => {
     const persisted = await readPersistedWorkspace();
     const rawScenes = (persisted?.scenes || []) as Array<Record<string, unknown>>;
     const board = rawScenes.find((s) => s && s.id === req.params.id);
@@ -1247,36 +2158,970 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     res.json({ ok: true, board });
   });
 
-  // MCP Discovery & Tool Endpoint
+  app.post('/api/v1/boards/:id/comments', requireAuth('read-write'), async (req: AuthedRequest, res) => {
+    const boardId = String(req.params.id || '').trim();
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 1000) : '';
+    if (!boardId || !text) {
+      res.status(400).json({ ok: false, error: 'board id and comment text are required.' });
+      return;
+    }
+    const actor = req.velumAuth?.actor || 'api-client';
+    const thread: CommentThread = {
+      id: `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      x: Number(req.body?.x) || 240,
+      y: Number(req.body?.y) || 240,
+      resolved: false,
+      createdAt: new Date().toISOString(),
+      messages: [{ id: `msg_${Date.now()}`, author: actor, avatarColor: '#000000', text, timestamp: 'Just now' }],
+    };
+    await yjsRoomStore.getOrLoadRoom(boardId);
+    const existingComments = yjsRoomStore.getRoomComments(boardId);
+    yjsRoomStore.applyCommentsSnapshot(boardId, [...existingComments, thread]);
+    void governanceStore.dispatchEvent(
+      'comment.added',
+      { boardId, commentId: thread.id, text },
+      actor
+    );
+    res.status(201).json({ ok: true, comment: thread });
+  });
+
+  // POST /api/ai/studio-assist — Structured Gemini Interactions API for Calque Studio Co-Planners & Triage
+  app.post('/api/ai/studio-assist', async (req, res) => {
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        ok: false,
+        error: 'GEMINI_API_KEY is not configured on the server.',
+      });
+      return;
+    }
+
+    const action = typeof req.body?.action === 'string' ? req.body.action.trim() : '';
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 3000) : '';
+
+    if (action === 'plan-coplanner') {
+      if (!prompt) {
+        res.status(400).json({ ok: false, error: 'An initiative goal prompt is required.' });
+        return;
+      }
+      const squads = Array.isArray(req.body?.squads) ? req.body.squads.slice(0, 8) : [];
+      const startWeek = Math.max(0, Math.min(10, Number(req.body?.startWeek) || 1));
+      const squadSummary = squads
+        .map((s: Record<string, unknown>) => `${String(s.id || 'sq_platform')} (${String(s.name || 'Squad')})`)
+        .join(', ');
+
+      try {
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are a Principal Technical Program Manager decomposing an initiative into 5 realistic, finish-to-start dependency-linked delivery items (1 RFC task, 2 parallel implementation epics, 1 QA/security task, 1 launch milestone). Use only the provided squad IDs and ensure startWeek + durationWeeks of blockers never exceed dependent startWeek.',
+            input: `Initiative Goal: ${prompt}\nStart Week Index (0-based): ${startWeek}\nAvailable Squads: ${squadSummary || 'sq_platform (Core Platform), sq_product (Product Experience)'}\nReturn JSON with items array.`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string' },
+                  items: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        tempId: { type: 'string' },
+                        title: { type: 'string' },
+                        description: { type: 'string' },
+                        kind: { type: 'string', enum: ['epic', 'task', 'milestone'] },
+                        priority: { type: 'string', enum: ['p0', 'p1', 'p2', 'p3'] },
+                        squadId: { type: 'string' },
+                        owner: { type: 'string' },
+                        startWeekOffset: { type: 'number' },
+                        durationWeeks: { type: 'number' },
+                        points: { type: 'number' },
+                        dependsOnTempIds: { type: 'array', items: { type: 'string' } },
+                        reach: { type: 'number' },
+                        impact: { type: 'number' },
+                        confidence: { type: 'number' },
+                        effort: { type: 'number' },
+                        subtasks: { type: 'array', items: { type: 'string' } },
+                      },
+                      required: [
+                        'tempId',
+                        'title',
+                        'description',
+                        'kind',
+                        'priority',
+                        'squadId',
+                        'owner',
+                        'startWeekOffset',
+                        'durationWeeks',
+                        'points',
+                        'dependsOnTempIds',
+                      ],
+                    },
+                  },
+                },
+                required: ['summary', 'items'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini plan co-planner failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'plan-triage') {
+      const item = req.body?.item as Record<string, unknown> | undefined;
+      const squads = Array.isArray(req.body?.squads) ? req.body.squads.slice(0, 8) : [];
+      const backlog = Array.isArray(req.body?.backlog) ? req.body.backlog.slice(0, 20) : [];
+      if (!item || typeof item.title !== 'string') {
+        res.status(400).json({ ok: false, error: 'A triage item with title is required.' });
+        return;
+      }
+
+      try {
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are an Engineering Triage Lead. Recommend the best squadId, priority (p0..p3), story points (1,2,3,5,8,13), owner, concise rationale, and any duplicate key from existing backlog items.',
+            input: `Incoming Triage Item:\nTitle: ${String(item.title)}\nDescription: ${String(item.description || '')}\nSource: ${String(item.sourceChannel || 'Intake')}\n\nSquads: ${JSON.stringify(squads)}\nExisting Backlog: ${JSON.stringify(backlog)}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  recommendedSquadId: { type: 'string' },
+                  recommendedPriority: { type: 'string', enum: ['p0', 'p1', 'p2', 'p3'] },
+                  recommendedPoints: { type: 'number' },
+                  recommendedOwner: { type: 'string' },
+                  possibleDuplicateKey: { type: 'string' },
+                  rationale: { type: 'string' },
+                },
+                required: [
+                  'recommendedSquadId',
+                  'recommendedPriority',
+                  'recommendedPoints',
+                  'recommendedOwner',
+                  'rationale',
+                ],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini triage assistant failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'frame-generate-flow') {
+      const preset =
+        req.body?.preset === 'desktop' || req.body?.preset === 'tablet' ? req.body.preset : 'mobile';
+      const imageDataUrl =
+        typeof req.body?.imageDataUrl === 'string' && req.body.imageDataUrl.startsWith('data:image/')
+          ? req.body.imageDataUrl.slice(0, 6_000_000)
+          : '';
+      if (!prompt && !imageDataUrl) {
+        res.status(400).json({
+          ok: false,
+          error: 'Provide a UI flow prompt or upload a wireframe sketch image.',
+        });
+        return;
+      }
+
+      try {
+        const textInstruction = `Design 2 realistic, cleanly structured ${preset} product screens for: "${prompt || 'Uploaded UI wireframe sketch'}".
+Return 2 screens, each with 4 to 6 UI components using only these exact types: navbar, hero, button, input, card, metric, list, tabs, avatar, modal, sidebar, table, toast, tabbar.
+Ensure Screen 1 includes a clear primary CTA button that transitions to Screen 2.`;
+
+        const inputPayload: unknown = imageDataUrl
+          ? (() => {
+              const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+              if (!match) return textInstruction;
+              return [
+                { type: 'text', text: textInstruction },
+                { type: 'image', mime_type: match[1], data: match[2] },
+              ];
+            })()
+          : textInstruction;
+
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are a Staff Product Designer generating structured multi-screen UI artboards for a Figma-class prototyping studio. Keep copy crisp, domain-authentic, and accessible.',
+            input: inputPayload as string,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string' },
+                  screens: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        name: { type: 'string' },
+                        nodes: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: [
+                                  'navbar',
+                                  'hero',
+                                  'button',
+                                  'input',
+                                  'card',
+                                  'metric',
+                                  'list',
+                                  'tabs',
+                                  'avatar',
+                                  'modal',
+                                  'sidebar',
+                                  'table',
+                                  'toast',
+                                  'tabbar',
+                                ],
+                              },
+                              label: { type: 'string' },
+                              sublabel: { type: 'string' },
+                              variant: {
+                                type: 'string',
+                                enum: ['primary', 'secondary', 'surface', 'pastel'],
+                              },
+                              items: { type: 'array', items: { type: 'string' } },
+                            },
+                            required: ['type', 'label', 'variant'],
+                          },
+                        },
+                      },
+                      required: ['name', 'nodes'],
+                    },
+                  },
+                },
+                required: ['summary', 'screens'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini Frame UI generation failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'frame-copy-polish') {
+      const mode =
+        req.body?.mode === 'stress-de' || req.body?.mode === 'concise'
+          ? req.body.mode
+          : 'realistic';
+      const nodes = Array.isArray(req.body?.nodes) ? req.body.nodes.slice(0, 14) : [];
+      if (nodes.length === 0) {
+        res.status(400).json({ ok: false, error: 'Artboard nodes are required.' });
+        return;
+      }
+
+      try {
+        const modePrompt =
+          mode === 'stress-de'
+            ? 'Translate and expand all UI labels/sublabels into realistic German product copy (30% longer) to stress-test layout truncation.'
+            : mode === 'concise'
+            ? 'Tighten all UI labels and sublabels to crisp, high-clarity microcopy.'
+            : 'Replace placeholder copy with realistic, cohesive B2B SaaS product content matching the screen context.';
+
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are a Senior UX Writer updating UI component labels while keeping exact node IDs unchanged.',
+            input: `${modePrompt}\n\nNodes:\n${JSON.stringify(nodes)}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  updates: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        label: { type: 'string' },
+                        sublabel: { type: 'string' },
+                      },
+                      required: ['id', 'label'],
+                    },
+                  },
+                },
+                required: ['updates'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini UX copy rewrite failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'flow-generate-bpmn') {
+      const imageDataUrl =
+        typeof req.body?.imageDataUrl === 'string' && req.body.imageDataUrl.startsWith('data:image/')
+          ? req.body.imageDataUrl.slice(0, 6_000_000)
+          : '';
+      if (!prompt && !imageDataUrl) {
+        res.status(400).json({
+          ok: false,
+          error: 'Provide a process description, SOP text, CSV steps, or upload a whiteboard photo.',
+        });
+        return;
+      }
+
+      try {
+        const textInstruction = `Synthesize a clean, valid multi-lane BPMN 2.0 process workflow for: "${prompt || 'Uploaded process whiteboard diagram'}".
+Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending with 'end', using 'user_task', 'service_task', 'business_rule_task', 'xor_gateway', 'and_gateway', 'or_gateway', 'timer_event'), and probability-balanced sequence flow edges totaling 100% at every gateway.`;
+
+        const inputPayload: unknown = imageDataUrl
+          ? (() => {
+              const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+              if (!match) return textInstruction;
+              return [
+                { type: 'text', text: textInstruction },
+                { type: 'image', mime_type: match[1], data: match[2] },
+              ];
+            })()
+          : textInstruction;
+
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are a Principal Business Process Architect generating strictly valid BPMN 2.0 swimlane workflows with realistic step durations (minutes), costs, IT systems, and probability-balanced gateway edges.',
+            input: inputPayload as string,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  summary: { type: 'string' },
+                  lanes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        tempId: { type: 'string' },
+                        name: { type: 'string' },
+                        role: { type: 'string' },
+                      },
+                      required: ['tempId', 'name', 'role'],
+                    },
+                  },
+                  nodes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        tempId: { type: 'string' },
+                        laneTempId: { type: 'string' },
+                        type: {
+                          type: 'string',
+                          enum: [
+                            'start',
+                            'user_task',
+                            'service_task',
+                            'business_rule_task',
+                            'task',
+                            'xor_gateway',
+                            'and_gateway',
+                            'or_gateway',
+                            'timer_event',
+                            'end',
+                          ],
+                        },
+                        label: { type: 'string' },
+                        description: { type: 'string' },
+                        durationMinutes: { type: 'number' },
+                        costAmount: { type: 'number' },
+                        itSystem: { type: 'string' },
+                        riskLevel: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
+                      },
+                      required: [
+                        'tempId',
+                        'laneTempId',
+                        'type',
+                        'label',
+                        'description',
+                        'durationMinutes',
+                        'costAmount',
+                      ],
+                    },
+                  },
+                  edges: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        sourceTempId: { type: 'string' },
+                        targetTempId: { type: 'string' },
+                        conditionLabel: { type: 'string' },
+                        probabilityPct: { type: 'number' },
+                        isFallback: { type: 'boolean' },
+                      },
+                      required: ['sourceTempId', 'targetTempId', 'probabilityPct'],
+                    },
+                  },
+                },
+                required: ['title', 'summary', 'lanes', 'nodes', 'edges'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini BPMN generation failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'flow-ai-optimize') {
+      const nodes = Array.isArray(req.body?.nodes) ? req.body.nodes.slice(0, 24) : [];
+      const edges = Array.isArray(req.body?.edges) ? req.body.edges.slice(0, 36) : [];
+      const p90Minutes = Number(req.body?.p90Minutes) || 0;
+      if (nodes.length === 0) {
+        res.status(400).json({ ok: false, error: 'Process nodes are required for optimization.' });
+        return;
+      }
+
+      try {
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are a Lean Six Sigma & Process Automation Architect. Inspect the BPMN nodes and recommend 2 to 4 concrete optimizations using only valid existing nodeIds and actionType values (automate, trim_sla, add_dmn, parallelize).',
+            input: `Process Nodes (Current P90 Lead Time: ${p90Minutes} min):\n${JSON.stringify(nodes)}\nEdges:\n${JSON.stringify(edges)}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string' },
+                  suggestions: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        nodeId: { type: 'string' },
+                        title: { type: 'string' },
+                        impactLabel: { type: 'string' },
+                        actionType: {
+                          type: 'string',
+                          enum: ['automate', 'trim_sla', 'add_dmn', 'parallelize'],
+                        },
+                      },
+                      required: ['id', 'nodeId', 'title', 'impactLabel', 'actionType'],
+                    },
+                  },
+                },
+                required: ['summary', 'suggestions'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini process optimization failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'atlas-expand-branch') {
+      const nodeTitle =
+        typeof req.body?.nodeTitle === 'string' ? req.body.nodeTitle.trim().slice(0, 200) : '';
+      const nodeNotes =
+        typeof req.body?.nodeNotes === 'string' ? req.body.nodeNotes.trim().slice(0, 1500) : '';
+      const mode =
+        req.body?.mode === 'red_team' ||
+        req.body?.mode === 'pros_cons' ||
+        req.body?.mode === 'synthesize'
+          ? req.body.mode
+          : 'sub_ideas';
+      const contextSiblings = Array.isArray(req.body?.siblings)
+        ? req.body.siblings.slice(0, 12).map((s: unknown) => String(s))
+        : [];
+      const rootTitle =
+        typeof req.body?.rootTitle === 'string' ? req.body.rootTitle.trim().slice(0, 160) : '';
+
+      if (!nodeTitle) {
+        res.status(400).json({ ok: false, error: 'A selected node title is required.' });
+        return;
+      }
+
+      const modeInstruction =
+        mode === 'red_team'
+          ? 'Play the role of a skeptical Principal Reviewer red-teaming this branch. Generate 3 sharp failure modes, edge cases, or hidden assumptions as child topics plus 2 realistic cons/risks on the parent branch.'
+          : mode === 'pros_cons'
+          ? 'Analyze strategic trade-offs for this branch. Return 3 concrete child validation/mitigation steps plus 3 strong pros and 3 honest cons for the parent node.'
+          : mode === 'synthesize'
+          ? 'Synthesize an executive strategy brief for this subtree in summary (clean Markdown paragraphs), plus 2 recommended follow-up child deliverables.'
+          : 'Brainstorm 3 high-signal, non-overlapping child sub-branches (distinct from existing siblings) with crisp notes, owners, and P1–P3 priorities.';
+
+      try {
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are a Principal Strategy & Knowledge Architect expanding a structured mind map node. Return concise, non-generic, high-signal concepts using only P1, P2, P3, P4, or P5 priorities.',
+            input: `Map Root: ${rootTitle || 'Knowledge Atlas'}\nTarget Branch: ${nodeTitle}\nExisting Notes: ${nodeNotes || '(none)'}\nExisting Siblings: ${contextSiblings.join(', ') || '(none)'}\nTask: ${modeInstruction}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string' },
+                  children: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        title: { type: 'string' },
+                        notes: { type: 'string' },
+                        owner: { type: 'string' },
+                        priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
+                        pros: { type: 'array', items: { type: 'string' } },
+                        cons: { type: 'array', items: { type: 'string' } },
+                      },
+                      required: ['title', 'notes', 'priority'],
+                    },
+                  },
+                  parentPros: { type: 'array', items: { type: 'string' } },
+                  parentCons: { type: 'array', items: { type: 'string' } },
+                },
+                required: ['summary', 'children'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini Atlas branch assist failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'atlas-extract-from-doc') {
+      const docText =
+        typeof req.body?.docText === 'string'
+          ? req.body.docText.trim().slice(0, 12000)
+          : prompt;
+      if (!docText) {
+        res.status(400).json({
+          ok: false,
+          error: 'Paste meeting notes, an article, or a PRD document to extract into an Atlas.',
+        });
+        return;
+      }
+
+      try {
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are a Knowledge Synthesis Architect converting raw notes, PRDs, or transcripts into a crisp multi-level mind map tree with verbatim key quote excerpts.',
+            input: `Extract a clean 2-level Knowledge Atlas (rootTitle, executive summary, 3 to 6 top-level theme branches each with a verbatim short quote from the source and 2 to 4 child concepts) from the following text:\n\n${docText}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  rootTitle: { type: 'string' },
+                  summary: { type: 'string' },
+                  branches: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        title: { type: 'string' },
+                        owner: { type: 'string' },
+                        priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
+                        notes: { type: 'string' },
+                        quote: { type: 'string' },
+                        sourceTitle: { type: 'string' },
+                        children: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              title: { type: 'string' },
+                              notes: { type: 'string' },
+                              priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
+                            },
+                            required: ['title', 'notes'],
+                          },
+                        },
+                      },
+                      required: ['title', 'notes', 'children'],
+                    },
+                  },
+                },
+                required: ['rootTitle', 'summary', 'branches'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini document-to-Atlas extraction failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'deck-storyteller') {
+      const brief =
+        typeof req.body?.brief === 'string' ? req.body.brief.trim().slice(0, 8000) : prompt;
+      const deckTitle =
+        typeof req.body?.deckTitle === 'string'
+          ? req.body.deckTitle.trim().slice(0, 140)
+          : 'Executive Presentation';
+      const boards = Array.isArray(req.body?.boards) ? req.body.boards.slice(0, 8) : [];
+      if (!brief && boards.length === 0) {
+        res.status(400).json({
+          ok: false,
+          error: 'Provide a narrative brief/PRD or select workspace boards to synthesize a deck.',
+        });
+        return;
+      }
+
+      try {
+        const boardContext = boards
+          .map(
+            (b: Record<string, unknown>) =>
+              `- id="${String(b.id || '')}" app="${String(b.appName || '')}" title="${String(
+                b.title || ''
+              )}" stats="${String(b.stats || '')}"`
+          )
+          .join('\n');
+
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are a Principal Executive Storyteller building crisp 16:9 boardroom presentations. Mix slide layouts deliberately: start with "title", include "metrics" (3 concrete KPI cards), include "chart" (with valid CSV in chartCsv like "Quarter,Target,Actual\\nQ1,40,46\\nQ2,55,64\\nQ3,70,83"), include "portal" referencing any provided board id if relevant, optionally "comparison" or "code-quote", and end with "closing". Keep headlines sharp (under 11 words) and include speakerNotes on every slide.',
+            input: `Deck Title: ${deckTitle}\nAuthor Brief / PRD:\n${brief || 'Synthesize an executive review from the connected workspace boards.'}\n\nAvailable Live Calque Boards:\n${boardContext || '(none selected)'}\nReturn a 5 to 7 slide deck JSON matching the schema.`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  deckTitle: { type: 'string' },
+                  slides: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        layout: {
+                          type: 'string',
+                          enum: ['title', 'split', 'metrics', 'chart', 'portal', 'comparison', 'code-quote', 'closing'],
+                        },
+                        surface: { type: 'string', enum: ['paper', 'cream', 'ink'] },
+                        kicker: { type: 'string' },
+                        title: { type: 'string' },
+                        subtitle: { type: 'string' },
+                        bullets: { type: 'array', items: { type: 'string' } },
+                        metrics: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              label: { type: 'string' },
+                              value: { type: 'string' },
+                              delta: { type: 'string' },
+                            },
+                            required: ['label', 'value', 'delta'],
+                          },
+                        },
+                        portalSceneId: { type: 'string' },
+                        chartCsv: { type: 'string' },
+                        speakerNotes: { type: 'string' },
+                      },
+                      required: ['layout', 'title', 'subtitle', 'bullets', 'speakerNotes'],
+                    },
+                  },
+                },
+                required: ['deckTitle', 'slides'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini Deck Storyteller failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'deck-polish-slide') {
+      const mode =
+        req.body?.mode === 'metrics' ||
+        req.body?.mode === 'notes' ||
+        req.body?.mode === 'translate'
+          ? req.body.mode
+          : 'tighten';
+      const targetLanguage =
+        typeof req.body?.targetLanguage === 'string' ? req.body.targetLanguage.slice(0, 40) : 'Spanish';
+      const slide = (req.body?.slide || {}) as Record<string, unknown>;
+      if (typeof slide.title !== 'string' || !slide.title.trim()) {
+        res.status(400).json({ ok: false, error: 'Active slide title is required.' });
+        return;
+      }
+
+      const modeInstruction =
+        mode === 'metrics'
+          ? 'Convert the key idea of this slide into 3 crisp, quantifiable KPI metric cards (label, value, delta) plus a punchy headline.'
+          : mode === 'notes'
+          ? 'Draft clear, natural 45-second executive presenter speaking notes with an opening hook, key transition, and anticipated Q&A point—keeping headline and bullets intact.'
+          : mode === 'translate'
+          ? `Translate the slide title, subtitle, bullets, and speakerNotes cleanly into natural business ${targetLanguage}.`
+          : 'Tighten this slide for executive back-row legibility: crisp 6–9 word headline, 1-sentence subtitle, and at most 3 scannable bullets under 12 words each.';
+
+      try {
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are an Executive Presentation Editor polishing one 16:9 slide for high clarity and back-row scannability.',
+            input: `Slide Layout: ${String(slide.layout || 'split')}\nTitle: ${String(slide.title)}\nSubtitle: ${String(
+              slide.subtitle || ''
+            )}\nBullets: ${JSON.stringify(slide.bullets || [])}\nSpeaker Notes: ${String(
+              slide.speakerNotes || ''
+            )}\nTask: ${modeInstruction}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  subtitle: { type: 'string' },
+                  bullets: { type: 'array', items: { type: 'string' } },
+                  metrics: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        label: { type: 'string' },
+                        value: { type: 'string' },
+                        delta: { type: 'string' },
+                      },
+                      required: ['label', 'value', 'delta'],
+                    },
+                  },
+                  speakerNotes: { type: 'string' },
+                },
+                required: ['title', 'subtitle', 'bullets', 'speakerNotes'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini slide polish failed.',
+        });
+      }
+      return;
+    }
+
+    res.status(400).json({ ok: false, error: `Unsupported studio-assist action: ${action || '(none)'}` });
+  });
+
+  // POST /api/v1/plan/:sceneId/triage — Webhook / Slack-Asks intake into a Calque Plan board
+  app.post('/api/v1/plan/:sceneId/triage', requireAuth('read-write'), async (req: AuthedRequest, res) => {
+    const sceneId = String(req.params.sceneId || '').trim();
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 180) : '';
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim().slice(0, 2000) : '';
+    if (!sceneId || !title) {
+      res.status(400).json({ ok: false, error: 'sceneId and item title are required.' });
+      return;
+    }
+
+    const persisted = await readPersistedWorkspace();
+    const scenes = Array.isArray(persisted?.scenes) ? [...(persisted.scenes as Array<Record<string, unknown>>)] : [];
+    const idx = scenes.findIndex((s) => s && s.id === sceneId);
+    if (idx < 0) {
+      res.status(404).json({ ok: false, error: 'Plan board not found in workspace store.' });
+      return;
+    }
+
+    const scene = scenes[idx];
+    const studioData = (scene.studioData && typeof scene.studioData === 'object' ? { ...(scene.studioData as Record<string, unknown>) } : {}) as Record<string, unknown>;
+    const planRaw = (studioData.plan && typeof studioData.plan === 'object' ? { ...(studioData.plan as Record<string, unknown>) } : { items: [] }) as Record<string, unknown>;
+    const existingItems = Array.isArray(planRaw.items) ? [...(planRaw.items as Array<Record<string, unknown>>)] : [];
+
+    let maxNum = 100;
+    for (const it of existingItems) {
+      const m = /PLN-(\d+)/i.exec(String(it.key || ''));
+      if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+    }
+
+    const priorityRaw = String(req.body?.priority || 'p1').toLowerCase();
+    const priority = ['p0', 'p1', 'p2', 'p3'].includes(priorityRaw) ? priorityRaw : 'p1';
+    const accountName = typeof req.body?.accountName === 'string' ? req.body.accountName.trim().slice(0, 100) : '';
+    const arrUsd = Math.max(0, Number(req.body?.arrUsd) || 0);
+    const sourceChannel = typeof req.body?.sourceChannel === 'string' ? req.body.sourceChannel.trim().slice(0, 80) : 'Webhook Intake';
+
+    const newItem: Record<string, unknown> = {
+      id: `pln_triage_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      key: `PLN-${maxNum + 1}`,
+      title,
+      description: description || 'Submitted via external triage webhook.',
+      kind: 'task',
+      status: 'triage',
+      priority,
+      squadId: typeof req.body?.squadId === 'string' ? req.body.squadId : 'sq_platform',
+      owner: 'Unassigned',
+      startWeek: 2,
+      durationWeeks: 1,
+      points: Math.max(1, Math.min(21, Number(req.body?.points) || 3)),
+      dependencies: [],
+      slaHours: priority === 'p0' ? 4 : priority === 'p1' ? 24 : 72,
+      createdAtIso: new Date().toISOString(),
+      sourceChannel,
+      ...(accountName
+        ? {
+            customerRequests: [
+              {
+                id: `cr_wh_${Date.now()}`,
+                accountName,
+                arrUsd,
+                quote: description.slice(0, 200) || title,
+                submittedAt: new Date().toISOString().slice(0, 10),
+              },
+            ],
+          }
+        : {}),
+    };
+
+    planRaw.items = [...existingItems, newItem];
+    studioData.plan = planRaw;
+    scenes[idx] = { ...scene, studioData, updatedAt: 'Just now' };
+    await writePersistedWorkspace({
+      ...(persisted || { version: 1, folders: [], libraries: [] }),
+      scenes,
+      updatedAt: new Date().toISOString(),
+    } as PersistedWorkspacePayload);
+
+    res.status(201).json({ ok: true, item: newItem });
+  });
+
+  // MCP Discovery & Scoped Tool Endpoint (All 8 Calque Suite Apps & Eraser Parity)
   app.get('/api/mcp', (_req, res) => {
     res.json({
       protocol: 'mcp/1.0',
-      server: 'velum-workspace-mcp',
-      auth: 'Bearer workspace API token',
-      tools: [
-        { name: 'list_boards', description: 'List boards stored in the active Velum workspace' },
-        { name: 'get_board', description: 'Fetch full JSON geometry and pages for a board id' },
-      ],
+      server: 'calque-workspace-mcp',
+      suiteApps: SUPPORTED_SUITE_APP_TYPES.map((id) => ({ id, name: SUITE_APP_LABELS[id] })),
+      auth: 'Firebase ID token or Workspace API token (read / read-write / admin scopes enforced)',
+      tools: MCP_TOOL_DEFINITIONS,
     });
   });
 
-  app.post('/api/mcp', async (req, res) => {
-    const auth = await governanceStore.authenticateBearerToken(req.headers.authorization);
-    if (!auth.ok) {
-      res.status(401).json({ error: 'Unauthorized Bearer token.' });
-      return;
-    }
+  app.post('/api/mcp', requireAuth('read'), async (req: AuthedRequest, res) => {
     const { tool, args } = (req.body || {}) as { tool?: string; args?: Record<string, unknown> };
     const persisted = await readPersistedWorkspace();
     const scenes = (persisted?.scenes || []) as Array<Record<string, unknown>>;
     if (tool === 'list_boards') {
       res.json({
         ok: true,
-        result: scenes.map((s) => ({
-          id: s.id,
-          title: s.title,
-          appType: s.appType || 'sketch',
-        })),
+        result: formatMcpBoardList(scenes, args?.appType),
       });
       return;
     }
@@ -1289,10 +3134,1365 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       res.json({ ok: true, result: target });
       return;
     }
+    if (tool === 'get_board_summary') {
+      const target = scenes.find((s) => s.id === args?.boardId);
+      if (!target) {
+        res.status(404).json({ error: 'Board not found.' });
+        return;
+      }
+      res.json({ ok: true, result: summarizeBoardForMcp(target) });
+      return;
+    }
+    if (tool === 'create_diagram') {
+      if (!req.velumAuth || !scopeSatisfies(req.velumAuth.scope, 'read-write')) {
+        res.status(403).json({ error: 'read-write or admin scope required for create_diagram.' });
+        return;
+      }
+      const title = String(args?.name || args?.title || 'New MCP Diagram');
+      const appType = args?.appType as any;
+      const code = String(args?.code || '');
+      const newScene = createDiagramViaMcp({ title, appType, code });
+      scenes.push(newScene);
+      await writePersistedWorkspace({
+        ...(persisted || { version: 1, folders: [], libraries: [] }),
+        scenes,
+        version: persisted?.version || 1,
+        updatedAt: new Date().toISOString(),
+      } as PersistedWorkspacePayload);
+      res.json({
+        ok: true,
+        result: {
+          diagramId: newScene.id,
+          title: newScene.title,
+          appType: newScene.appType,
+          url: `/app/${newScene.appType}?scene=${newScene.id}`,
+          elementCount: (newScene.elements as any[])?.length || 0,
+        },
+      });
+      return;
+    }
+    if (tool === 'update_diagram') {
+      if (!req.velumAuth || !scopeSatisfies(req.velumAuth.scope, 'read-write')) {
+        res.status(403).json({ error: 'read-write or admin scope required for update_diagram.' });
+        return;
+      }
+      const boardId = String(args?.boardId || args?.diagramId || '').trim();
+      const targetIdx = scenes.findIndex((s) => s.id === boardId);
+      if (targetIdx === -1) {
+        res.status(404).json({ error: 'Board not found.' });
+        return;
+      }
+      const updated = updateDiagramViaMcp(scenes[targetIdx], {
+        title: args?.title ? String(args.title) : undefined,
+        code: args?.code ? String(args.code) : undefined,
+        elements: Array.isArray(args?.elements) ? (args.elements as any[]) : undefined,
+      });
+      scenes[targetIdx] = updated;
+      await writePersistedWorkspace({
+        ...(persisted || { version: 1, folders: [], libraries: [] }),
+        scenes,
+        version: persisted?.version || 1,
+        updatedAt: new Date().toISOString(),
+      } as PersistedWorkspacePayload);
+      res.json({ ok: true, result: updated });
+      return;
+    }
+    if (tool === 'export_diagram') {
+      const boardId = String(args?.boardId || '').trim();
+      const target = scenes.find((s) => s.id === boardId);
+      if (!target) {
+        res.status(404).json({ error: 'Board not found.' });
+        return;
+      }
+      const format = String(args?.format || 'json');
+      res.json({
+        ok: true,
+        result: {
+          boardId: target.id,
+          title: target.title,
+          format,
+          exportedAt: new Date().toISOString(),
+          data: target,
+        },
+      });
+      return;
+    }
+    if (tool === 'sync_markdown_diagram') {
+      const md = String(args?.markdown || '');
+      const boardId = String(args?.boardId || '');
+      const code = String(args?.code || '');
+      const title = String(args?.title || 'System Diagram');
+      const synced = injectDiagramIntoMarkdown(md, boardId, code, { title });
+      res.json({ ok: true, result: { markdown: synced, boardId } });
+      return;
+    }
+    if (tool === 'scan_cloud_infra') {
+      const provider = (args?.provider || 'aws') as any;
+      const inventory = scanCloudResources(provider);
+      const boardId = String(args?.boardId || '');
+      const target = scenes.find((s) => s.id === boardId);
+      const drift = target
+        ? detectDriftBetweenInventoryAndDiagram(inventory, (target.elements as any) || [])
+        : null;
+      res.json({
+        ok: true,
+        result: {
+          inventory,
+          drift,
+        },
+      });
+      return;
+    }
+    if (tool === 'add_board_comment') {
+      if (!req.velumAuth || !scopeSatisfies(req.velumAuth.scope, 'read-write')) {
+        res.status(403).json({ error: 'read-write or admin scope required for add_board_comment.' });
+        return;
+      }
+      const boardId = String(args?.boardId || '').trim();
+      const text = String(args?.text || '').trim().slice(0, 1000);
+      if (!boardId || !text) {
+        res.status(400).json({ error: 'boardId and text are required.' });
+        return;
+      }
+      await yjsRoomStore.getOrLoadRoom(boardId);
+      const thread: CommentThread = {
+        id: `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        x: Number(args?.x) || 200,
+        y: Number(args?.y) || 200,
+        resolved: false,
+        createdAt: new Date().toISOString(),
+        messages: [{ id: `msg_${Date.now()}`, author: req.velumAuth.actor, avatarColor: '#000000', text, timestamp: 'Just now' }],
+      };
+      yjsRoomStore.applyCommentsSnapshot(boardId, [...yjsRoomStore.getRoomComments(boardId), thread]);
+      void governanceStore.dispatchEvent('comment.added', { boardId, commentId: thread.id, text }, req.velumAuth.actor);
+      res.json({ ok: true, result: thread });
+      return;
+    }
     res.status(400).json({ error: 'Unsupported MCP tool.' });
   });
 
+  // -------------------------------------------------------------------------
+  // 3P OAuth 2.0 (GitHub, Linear, Jira, Slack), Two-Way Issue Sync & Connectors
+  // -------------------------------------------------------------------------
+  app.get('/api/oauth/status', (req, res) => {
+    const sessionId =
+      typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === 'string'
+        ? req.cookies[OAUTH_SESSION_COOKIE_NAME]
+        : undefined;
+    res.json({
+      ok: true,
+      providers: getOAuthSessionSummary(sessionId),
+    });
+  });
+
+  app.get('/api/oauth/:provider/url', (req, res) => {
+    const rawProvider = String(req.params.provider || '').toLowerCase();
+    if (!isValidOAuthProvider(rawProvider)) {
+      res.status(400).json({ ok: false, error: `Unsupported OAuth provider "${rawProvider}".` });
+      return;
+    }
+    const cfg = OAUTH_PROVIDER_CONFIGS[rawProvider];
+    const clientId = process.env[cfg.clientIdEnv];
+    const clientSecret = process.env[cfg.clientSecretEnv];
+    if (!clientId || !clientSecret) {
+      res.status(400).json({
+        ok: false,
+        error: `${cfg.clientIdEnv} and ${cfg.clientSecretEnv} are not configured in Settings > Secrets. You can still use a personal API token below.`,
+      });
+      return;
+    }
+
+    const usePkce = rawProvider === 'jira';
+    const { state, nonce, codeChallenge } = createOAuthState(rawProvider, { withPkce: usePkce });
+
+    res.cookie(OAUTH_STATE_COOKIE_NAME, nonce, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'none',
+      path: '/auth/callback',
+      maxAge: 10 * 60 * 1000,
+    });
+
+    const authUrl = new URL(cfg.authorizeUrl);
+    authUrl.searchParams.set('client_id', clientId);
+    authUrl.searchParams.set('redirect_uri', getRedirectUri(cfg.callbackPath));
+    authUrl.searchParams.set('response_type', 'code');
+    authUrl.searchParams.set('scope', cfg.scope);
+    authUrl.searchParams.set('state', state);
+    if (usePkce && codeChallenge) {
+      authUrl.searchParams.set('code_challenge', codeChallenge);
+      authUrl.searchParams.set('code_challenge_method', 'S256');
+    }
+    if (cfg.extraAuthParams) {
+      Object.entries(cfg.extraAuthParams).forEach(([k, v]) => authUrl.searchParams.set(k, v));
+    }
+
+    res.json({ ok: true, provider: rawProvider, url: authUrl.toString() });
+  });
+
+  app.get(['/auth/callback/:provider', '/auth/callback/:provider/'], async (req, res) => {
+    const rawProvider = String(req.params.provider || '').toLowerCase();
+    if (!isValidOAuthProvider(rawProvider)) {
+      res.status(400).send('<!doctype html><html><body><p>Unsupported OAuth provider.</p></body></html>');
+      return;
+    }
+
+    const provider: OAuthProviderId = rawProvider;
+    const cfg = OAUTH_PROVIDER_CONFIGS[provider];
+    const cookieNonce =
+      typeof req.cookies?.[OAUTH_STATE_COOKIE_NAME] === 'string'
+        ? req.cookies[OAUTH_STATE_COOKIE_NAME]
+        : undefined;
+
+    res.clearCookie(OAUTH_STATE_COOKIE_NAME, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'none',
+      path: '/auth/callback',
+    });
+
+    const oauthError = typeof req.query.error === 'string' ? req.query.error : '';
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    const state = typeof req.query.state === 'string' ? req.query.state : undefined;
+
+    if (oauthError) {
+      res.status(400).send(renderOAuthCallbackHtml(false, provider, oauthError));
+      return;
+    }
+
+    const stateCheck = consumeOAuthState(provider, state, cookieNonce);
+    if (!stateCheck.ok || !code) {
+      res
+        .status(400)
+        .send(renderOAuthCallbackHtml(false, provider, 'Invalid or expired OAuth state.'));
+      return;
+    }
+
+    const clientId = process.env[cfg.clientIdEnv];
+    const clientSecret = process.env[cfg.clientSecretEnv];
+    if (!clientId || !clientSecret) {
+      res
+        .status(500)
+        .send(renderOAuthCallbackHtml(false, provider, `${cfg.label} OAuth credentials missing.`));
+      return;
+    }
+
+    try {
+      const redirectUri = getRedirectUri(cfg.callbackPath);
+      let tokenJson: Record<string, unknown> = {};
+
+      if (provider === 'github') {
+        const resp = await fetch(cfg.tokenUrl, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            client_id: clientId,
+            client_secret: clientSecret,
+            code,
+            redirect_uri: redirectUri,
+          }),
+        });
+        tokenJson = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      } else if (provider === 'jira') {
+        const resp = await fetch(cfg.tokenUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            grant_type: 'authorization_code',
+            client_id: clientId,
+            client_secret: clientSecret,
+            code,
+            redirect_uri: redirectUri,
+            ...(stateCheck.codeVerifier ? { code_verifier: stateCheck.codeVerifier } : {}),
+          }),
+        });
+        tokenJson = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      } else {
+        const bodyParams = new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: clientId,
+          client_secret: clientSecret,
+          code,
+          redirect_uri: redirectUri,
+        });
+        const resp = await fetch(cfg.tokenUrl, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: bodyParams.toString(),
+        });
+        tokenJson = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      }
+
+      const accessToken =
+        typeof tokenJson.access_token === 'string' ? tokenJson.access_token : '';
+      if (!accessToken) {
+        const errMsg =
+          typeof tokenJson.error_description === 'string'
+            ? tokenJson.error_description
+            : typeof tokenJson.error === 'string'
+            ? tokenJson.error
+            : 'Token exchange failed.';
+        res.status(400).send(renderOAuthCallbackHtml(false, provider, errMsg));
+        return;
+      }
+
+      let cloudId: string | undefined;
+      let accountLabel: string | undefined;
+
+      if (provider === 'jira') {
+        try {
+          const sitesResp = await fetch('https://api.atlassian.com/oauth/token/accessible-resources', {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              Accept: 'application/json',
+            },
+          });
+          if (sitesResp.ok) {
+            const sites = (await sitesResp.json()) as Array<{ id?: string; name?: string }>;
+            cloudId = sites[0]?.id;
+            accountLabel = sites[0]?.name || 'Atlassian Cloud';
+          }
+        } catch {
+          // optional enrichment
+        }
+      } else if (provider === 'github') {
+        try {
+          const userResp = await fetch('https://api.github.com/user', {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              Accept: 'application/vnd.github+json',
+              'User-Agent': 'velum-studio',
+            },
+          });
+          if (userResp.ok) {
+            const ghUser = (await userResp.json()) as { login?: string };
+            accountLabel = ghUser.login ? `@${ghUser.login}` : 'GitHub';
+          }
+        } catch {
+          // optional enrichment
+        }
+      } else if (provider === 'slack') {
+        const team = tokenJson.team as { name?: string } | undefined;
+        accountLabel = team?.name || 'Slack Workspace';
+      }
+
+      const existingSessionId =
+        typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === 'string'
+          ? req.cookies[OAUTH_SESSION_COOKIE_NAME]
+          : undefined;
+      const sessionId = saveProviderSessionToken(existingSessionId, provider, {
+        accessToken,
+        refreshToken: typeof tokenJson.refresh_token === 'string' ? tokenJson.refresh_token : undefined,
+        cloudId,
+        accountLabel,
+        connectedAt: new Date().toISOString(),
+      });
+
+      obsTracker.recordOAuthExchange();
+
+      res.cookie(OAUTH_SESSION_COOKIE_NAME, sessionId, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'none',
+        path: '/',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+
+      res.status(200).send(renderOAuthCallbackHtml(true, provider));
+    } catch (err: unknown) {
+      res
+        .status(500)
+        .send(
+          renderOAuthCallbackHtml(
+            false,
+            provider,
+            err instanceof Error ? err.message : 'OAuth exchange error.'
+          )
+        );
+    }
+  });
+
+  app.post('/api/oauth/:provider/logout', (req, res) => {
+    if (!isAllowedRequestOrigin(req.headers.origin)) {
+      res.status(403).json({ ok: false, error: 'Cross-origin request rejected.' });
+      return;
+    }
+    const rawProvider = String(req.params.provider || '').toLowerCase();
+    if (!isValidOAuthProvider(rawProvider)) {
+      res.status(400).json({ ok: false, error: 'Invalid provider.' });
+      return;
+    }
+    const sessionId =
+      typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === 'string'
+        ? req.cookies[OAUTH_SESSION_COOKIE_NAME]
+        : undefined;
+    removeProviderFromSession(sessionId, rawProvider);
+    res.json({ ok: true, providers: getOAuthSessionSummary(sessionId) });
+  });
+
+  // Two-Way Issue Sync Push (GitHub, Linear, Atlassian Jira)
+  app.post('/api/integrations/issues/push', requireAuth('read-write'), async (req, res) => {
+    try {
+      const sessionId =
+        typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === 'string'
+          ? req.cookies[OAUTH_SESSION_COOKIE_NAME]
+          : undefined;
+      if (sessionId && req.headers.origin && !isAllowedRequestOrigin(req.headers.origin)) {
+        res.status(403).json({ ok: false, error: 'Cross-origin session mutation rejected.' });
+        return;
+      }
+
+      const body = (req.body || {}) as {
+        provider?: 'github' | 'linear' | 'jira';
+        config?: Record<string, string | undefined>;
+        payload?: { title?: string; description?: string; labels?: string[] };
+      };
+      const provider = body.provider;
+      const config = body.config || {};
+      const title = String(body.payload?.title || '').trim();
+      const description = String(
+        body.payload?.description || 'Created from Calque collaborative whiteboard.'
+      ).trim();
+
+      if (!provider || !title) {
+        res.status(400).json({ ok: false, error: 'Provider and issue title are required.' });
+        return;
+      }
+
+      if (provider === 'github') {
+        const oauthRec = getProviderSessionRecord(sessionId, 'github');
+        const token = String(config.token || oauthRec?.accessToken || '').trim();
+        const owner = String(config.owner || '').trim();
+        const repo = String(config.repo || '').trim();
+        if (!token || !owner || !repo) {
+          res.status(400).json({
+            ok: false,
+            error: 'GitHub repo owner, repo name, and either OAuth connection or PAT are required.',
+          });
+          return;
+        }
+        const ghResp = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: 'application/vnd.github+json',
+              'Content-Type': 'application/json',
+              'X-GitHub-Api-Version': '2022-11-28',
+              'User-Agent': 'velum-studio',
+            },
+            body: JSON.stringify({
+              title,
+              body: description,
+              labels: Array.isArray(body.payload?.labels) ? body.payload?.labels : ['velum-sticky'],
+            }),
+          }
+        );
+        if (!ghResp.ok) {
+          const txt = await ghResp.text();
+          res.status(ghResp.status).json({ ok: false, error: `GitHub error (${ghResp.status}): ${txt.slice(0, 160)}` });
+          return;
+        }
+        const created = (await ghResp.json()) as {
+          id: number;
+          number: number;
+          title: string;
+          html_url: string;
+          state?: string;
+        };
+        obsTracker.recordIssueSync();
+        res.json({
+          ok: true,
+          issue: {
+            provider: 'github',
+            id: created.id,
+            identifier: `#${created.number}`,
+            title: created.title,
+            url: created.html_url,
+            status: created.state || 'open',
+          },
+        });
+        return;
+      }
+
+      if (provider === 'linear') {
+        const oauthRec = getProviderSessionRecord(sessionId, 'linear');
+        const token = String(config.token || oauthRec?.accessToken || '').trim();
+        const teamId = String(config.teamId || '').trim();
+        if (!token || !teamId) {
+          res.status(400).json({
+            ok: false,
+            error: 'Linear Team ID and either OAuth connection or API key are required.',
+          });
+          return;
+        }
+        const authHeader = oauthRec?.accessToken && !config.token ? `Bearer ${token}` : token;
+        const linResp = await fetch('https://api.linear.app/graphql', {
+          method: 'POST',
+          headers: {
+            Authorization: authHeader,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            query: `mutation CreateIssue($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id identifier title url state { name } } } }`,
+            variables: {
+              input: { teamId, title, description },
+            },
+          }),
+        });
+        if (!linResp.ok) {
+          const txt = await linResp.text();
+          res.status(linResp.status).json({ ok: false, error: `Linear error (${linResp.status}): ${txt.slice(0, 160)}` });
+          return;
+        }
+        const linJson = (await linResp.json()) as {
+          data?: {
+            issueCreate?: {
+              issue?: { id: string; identifier: string; title: string; url: string; state?: { name?: string } };
+            };
+          };
+          errors?: Array<{ message: string }>;
+        };
+        if (linJson.errors?.length) {
+          res.status(400).json({ ok: false, error: linJson.errors[0].message });
+          return;
+        }
+        const created = linJson.data?.issueCreate?.issue;
+        if (!created) {
+          res.status(400).json({ ok: false, error: 'Linear returned no created issue.' });
+          return;
+        }
+        obsTracker.recordIssueSync();
+        res.json({
+          ok: true,
+          issue: {
+            provider: 'linear',
+            id: created.id,
+            identifier: created.identifier,
+            title: created.title,
+            url: created.url,
+            status: created.state?.name || 'Backlog',
+          },
+        });
+        return;
+      }
+
+      if (provider === 'jira') {
+        const oauthRec = getProviderSessionRecord(sessionId, 'jira');
+        const projectKey = String(config.projectKey || '').trim().toUpperCase();
+        const issueType = String(config.issueType || 'Task').trim() || 'Task';
+        const rawDomain = String(config.domain || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+        const normalizedHost = rawDomain
+          ? rawDomain.includes('.')
+            ? rawDomain
+            : `${rawDomain}.atlassian.net`
+          : '';
+        const email = String(config.email || '').trim();
+        const apiToken = String(config.apiToken || '').trim();
+
+        if (!projectKey) {
+          res.status(400).json({ ok: false, error: 'Jira Project Key (e.g. ENG) is required.' });
+          return;
+        }
+
+        let endpoint = '';
+        let authHeader = '';
+        let browseBase = normalizedHost ? `https://${normalizedHost}` : '';
+
+        if (normalizedHost && email && apiToken) {
+          endpoint = `https://${normalizedHost}/rest/api/3/issue`;
+          authHeader = `Basic ${Buffer.from(`${email}:${apiToken}`).toString('base64')}`;
+        } else if (oauthRec?.accessToken && oauthRec.cloudId) {
+          endpoint = `https://api.atlassian.com/ex/jira/${encodeURIComponent(oauthRec.cloudId)}/rest/api/3/issue`;
+          authHeader = `Bearer ${oauthRec.accessToken}`;
+          browseBase = browseBase || `https://atlassian.net`;
+        } else {
+          res.status(400).json({
+            ok: false,
+            error:
+              'Connect Atlassian Jira via OAuth OR provide Jira Site Domain, Account Email, and Jira API Token.',
+          });
+          return;
+        }
+
+        const jiraResp = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            Authorization: authHeader,
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            fields: {
+              project: { key: projectKey },
+              summary: title.slice(0, 250),
+              issuetype: { name: issueType },
+              description: {
+                type: 'doc',
+                version: 1,
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [{ type: 'text', text: description.slice(0, 3000) }],
+                  },
+                ],
+              },
+            },
+          }),
+        });
+        if (!jiraResp.ok) {
+          const txt = await jiraResp.text();
+          res.status(jiraResp.status).json({
+            ok: false,
+            error: `Jira API error (${jiraResp.status}): ${txt.slice(0, 180)}`,
+          });
+          return;
+        }
+        const created = (await jiraResp.json()) as { id: string; key: string; self?: string };
+        let issueUrl = `${browseBase}/browse/${created.key}`;
+        if (!normalizedHost && created.self) {
+          try {
+            const selfUrl = new URL(created.self);
+            if (selfUrl.hostname.endsWith('.atlassian.net')) {
+              issueUrl = `${selfUrl.origin}/browse/${created.key}`;
+            }
+          } catch {
+            // keep browseBase fallback
+          }
+        }
+        obsTracker.recordIssueSync();
+        res.json({
+          ok: true,
+          issue: {
+            provider: 'jira',
+            id: created.id,
+            identifier: created.key,
+            title,
+            url: issueUrl,
+            status: 'To Do',
+          },
+        });
+        return;
+      }
+
+      res.status(400).json({ ok: false, error: 'Unsupported issue tracker provider.' });
+    } catch (err: unknown) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Issue push failed.' });
+    }
+  });
+
+  // Two-Way Issue Sync Pull (Fetches live statuses for linked canvas cards)
+  app.post('/api/integrations/issues/pull', requireAuth('read'), async (req, res) => {
+    try {
+      const sessionId =
+        typeof req.cookies?.[OAUTH_SESSION_COOKIE_NAME] === 'string'
+          ? req.cookies[OAUTH_SESSION_COOKIE_NAME]
+          : undefined;
+      if (sessionId && req.headers.origin && !isAllowedRequestOrigin(req.headers.origin)) {
+        res.status(403).json({ ok: false, error: 'Cross-origin session access rejected.' });
+        return;
+      }
+
+      const body = (req.body || {}) as {
+        targets?: Array<{ elementId: string; url: string }>;
+        github?: { token?: string };
+        linear?: { token?: string };
+        jira?: { domain?: string; email?: string; apiToken?: string };
+      };
+      const targets = Array.isArray(body.targets) ? body.targets.slice(0, 40) : [];
+      const updates: Array<{ elementId: string; issue: SyncedIssueRecord }> = [];
+
+      const ghOAuth = getProviderSessionRecord(sessionId, 'github');
+      const linOAuth = getProviderSessionRecord(sessionId, 'linear');
+      const jiraOAuth = getProviderSessionRecord(sessionId, 'jira');
+
+      for (const item of targets) {
+        const parsed = extractLinkedTrackerTarget(item.url);
+        if (!parsed) continue;
+
+        if (parsed.provider === 'github' && parsed.owner && parsed.repo && parsed.issueNumber) {
+          const token = String(body.github?.token || ghOAuth?.accessToken || '').trim();
+          const headers: Record<string, string> = {
+            Accept: 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+            'User-Agent': 'velum-studio',
+          };
+          if (token) headers.Authorization = `Bearer ${token}`;
+
+          const resp = await fetch(
+            `https://api.github.com/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}/issues/${encodeURIComponent(parsed.issueNumber)}`,
+            { headers }
+          );
+          if (resp.ok) {
+            const data = (await resp.json()) as {
+              id: number;
+              number: number;
+              title: string;
+              state: string;
+              html_url: string;
+              assignee?: { login?: string } | null;
+              updated_at?: string;
+            };
+            updates.push({
+              elementId: item.elementId,
+              issue: {
+                provider: 'github',
+                id: data.id,
+                identifier: `#${data.number}`,
+                title: data.title,
+                status: data.state === 'closed' ? 'Closed' : 'Open',
+                normalizedState: normalizeTrackerStatus(data.state),
+                url: data.html_url || parsed.url,
+                assignee: data.assignee?.login,
+                updatedAt: data.updated_at,
+              },
+            });
+          }
+        } else if (parsed.provider === 'linear') {
+          const token = String(body.linear?.token || linOAuth?.accessToken || '').trim();
+          if (!token) continue;
+          const authHeader = linOAuth?.accessToken && !body.linear?.token ? `Bearer ${token}` : token;
+          const resp = await fetch('https://api.linear.app/graphql', {
+            method: 'POST',
+            headers: {
+              Authorization: authHeader,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              query: `query GetIssue($id: String!) { issue(id: $id) { id identifier title url updatedAt state { name } assignee { name } } }`,
+              variables: { id: parsed.identifier },
+            }),
+          });
+          if (resp.ok) {
+            const json = (await resp.json()) as {
+              data?: {
+                issue?: {
+                  id: string;
+                  identifier: string;
+                  title: string;
+                  url: string;
+                  updatedAt?: string;
+                  state?: { name?: string };
+                  assignee?: { name?: string };
+                };
+              };
+            };
+            const iss = json.data?.issue;
+            if (iss) {
+              const status = iss.state?.name || 'Backlog';
+              updates.push({
+                elementId: item.elementId,
+                issue: {
+                  provider: 'linear',
+                  id: iss.id,
+                  identifier: iss.identifier,
+                  title: iss.title,
+                  status,
+                  normalizedState: normalizeTrackerStatus(status),
+                  url: iss.url,
+                  assignee: iss.assignee?.name,
+                  updatedAt: iss.updatedAt,
+                },
+              });
+            }
+          }
+        } else if (parsed.provider === 'jira') {
+          const rawDomain = String(body.jira?.domain || '')
+            .trim()
+            .replace(/^https?:\/\//i, '')
+            .replace(/\/+$/, '');
+          let urlHost = '';
+          try {
+            urlHost = new URL(parsed.url).hostname;
+          } catch {
+            // ignore
+          }
+          const host = rawDomain
+            ? rawDomain.includes('.')
+              ? rawDomain
+              : `${rawDomain}.atlassian.net`
+            : urlHost;
+          const email = String(body.jira?.email || '').trim();
+          const apiToken = String(body.jira?.apiToken || '').trim();
+
+          let endpoint = '';
+          let authHeader = '';
+          if (host && email && apiToken) {
+            endpoint = `https://${host}/rest/api/3/issue/${encodeURIComponent(parsed.identifier)}`;
+            authHeader = `Basic ${Buffer.from(`${email}:${apiToken}`).toString('base64')}`;
+          } else if (jiraOAuth?.accessToken && jiraOAuth.cloudId) {
+            endpoint = `https://api.atlassian.com/ex/jira/${encodeURIComponent(jiraOAuth.cloudId)}/rest/api/3/issue/${encodeURIComponent(parsed.identifier)}`;
+            authHeader = `Bearer ${jiraOAuth.accessToken}`;
+          } else {
+            continue;
+          }
+
+          const resp = await fetch(endpoint, {
+            headers: {
+              Authorization: authHeader,
+              Accept: 'application/json',
+            },
+          });
+          if (resp.ok) {
+            const data = (await resp.json()) as {
+              id: string;
+              key: string;
+              fields?: {
+                summary?: string;
+                status?: { name?: string };
+                assignee?: { displayName?: string };
+                updated?: string;
+              };
+            };
+            const status = data.fields?.status?.name || 'Open';
+            updates.push({
+              elementId: item.elementId,
+              issue: {
+                provider: 'jira',
+                id: data.id,
+                identifier: data.key,
+                title: data.fields?.summary || parsed.identifier,
+                status,
+                normalizedState: normalizeTrackerStatus(status),
+                url: parsed.url,
+                assignee: data.fields?.assignee?.displayName,
+                updatedAt: data.fields?.updated,
+              },
+            });
+          }
+        }
+      }
+
+      if (updates.length > 0) {
+        obsTracker.recordIssueSync();
+      }
+      res.json({ ok: true, updates });
+    } catch (err: unknown) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to pull issue updates.' });
+    }
+  });
+
+  // SSRF-safe Slack Block Kit & Microsoft Teams Adaptive Card Digest Relay
+  app.post('/api/integrations/connectors/send', requireAuth('read-write'), async (req: AuthedRequest, res) => {
+    try {
+      const body = (req.body || {}) as {
+        connector?: 'slack' | 'teams';
+        webhookUrl?: string;
+        title?: string;
+        summary?: string;
+        boardUrl?: string;
+        actionItems?: string[];
+      };
+      const connector = body.connector === 'teams' ? 'teams' : body.connector === 'slack' ? 'slack' : null;
+      if (!connector) {
+        res.status(400).json({ ok: false, error: 'Connector must be "slack" or "teams".' });
+        return;
+      }
+
+      const webhookUrl = String(body.webhookUrl || '').trim();
+      const safeUrlCheck = isSafeWebhookTargetUrl(webhookUrl);
+      if (!safeUrlCheck.ok) {
+        res.status(400).json({ ok: false, error: safeUrlCheck.error });
+        return;
+      }
+
+      const actor = req.velumAuth?.actor || 'Calque Facilitator';
+      const title = String(body.title || 'Calque Board Digest').slice(0, 140);
+      const summary = String(body.summary || 'Latest board snapshot shared from Calque.').slice(0, 1200);
+      const boardUrl = String(body.boardUrl || getRedirectUri('')).slice(0, 500);
+      const actionItems = Array.isArray(body.actionItems)
+        ? body.actionItems.map((i) => String(i).slice(0, 180)).slice(0, 8)
+        : [];
+
+      const payload =
+        connector === 'slack'
+          ? buildSlackBoardDigestPayload({ title, summary, boardUrl, actionItems, actor })
+          : buildTeamsAdaptiveCardPayload({ title, summary, boardUrl, actionItems, actor });
+
+      const dispatchResp = await fetch(safeUrlCheck.url.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000),
+      });
+
+      obsTracker.recordConnectorPost();
+      await governanceStore.appendAudit(
+        actor,
+        `connector.${connector}.posted`,
+        title,
+        `Dispatched ${connector} digest (${dispatchResp.status})`,
+        'info'
+      );
+
+      if (!dispatchResp.ok) {
+        const text = await dispatchResp.text().catch(() => '');
+        res.status(502).json({
+          ok: false,
+          status: dispatchResp.status,
+          error: `Upstream ${connector} webhook returned HTTP ${dispatchResp.status}: ${text.slice(0, 140)}`,
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        status: dispatchResp.status,
+        message: `Posted "${title}" to ${connector === 'slack' ? 'Slack' : 'Microsoft Teams'}.`,
+      });
+    } catch (err: unknown) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Connector dispatch failed.' });
+    }
+  });
+
+  // ============================================================================
+  // PHASE E: LIVE AUDIENCE PARTICIPATION, ANALYTICS & BRANDED REVIEW ROOMS
+  // ============================================================================
+  const deckLiveFile = path.join(dataDir, 'deck-live-rooms.json');
+  const deckAnalyticsFile = path.join(dataDir, 'deck-analytics.json');
+  const deckRoomsFile = path.join(dataDir, 'deck-rooms.json');
+
+  interface ServerDeckLiveSession {
+    sessionId: string;
+    deckSceneId: string;
+    deckTitle: string;
+    activeSlideIndex: number;
+    slides: Array<Record<string, unknown>>;
+    qaQuestions: Array<{
+      id: string;
+      author: string;
+      text: string;
+      upvotes: number;
+      pinned?: boolean;
+      answered?: boolean;
+      createdAt: string;
+    }>;
+    reactions: Array<{
+      id: string;
+      emoji: string;
+      author: string;
+      createdAt: number;
+    }>;
+    participantCount: number;
+    updatedAt: string;
+  }
+
+  interface ServerDeckAnalyticsRecord {
+    deckId: string;
+    events: Array<{
+      viewerId: string;
+      source: 'Presenter' | 'Review Room' | 'Audience Live';
+      slideId: string;
+      slideTitle: string;
+      slideIdx: number;
+      dwellSec: number;
+      ts: number;
+    }>;
+  }
+
+  interface ServerReviewRoomRecord {
+    roomId: string;
+    deckSceneId: string;
+    deckTitle: string;
+    config: Record<string, unknown>;
+    deckState: Record<string, unknown>;
+    linkedBoards: Array<Record<string, unknown>>;
+    updatedAt: string;
+  }
+
+  async function readJsonMap<T>(filePath: string): Promise<Record<string, T>> {
+    try {
+      const raw = await fs.readFile(filePath, 'utf-8');
+      const parsed = JSON.parse(raw) as Record<string, T>;
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  async function writeJsonMap<T>(filePath: string, map: Record<string, T>): Promise<void> {
+    await fs.mkdir(dataDir, { recursive: true });
+    const tmp = `${filePath}.${Date.now()}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(map, null, 2), 'utf-8');
+    await fs.rename(tmp, filePath);
+  }
+
+  // Create or sync a live audience session
+  app.post('/api/deck-live/sessions', async (req, res) => {
+    try {
+      const sessions = await readJsonMap<ServerDeckLiveSession>(deckLiveFile);
+      const requestedId =
+        typeof req.body?.sessionId === 'string'
+          ? req.body.sessionId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48)
+          : '';
+      const sessionId =
+        requestedId ||
+        `live_${Math.random().toString(36).slice(2, 8)}`;
+      const existing = sessions[sessionId];
+      const next: ServerDeckLiveSession = {
+        sessionId,
+        deckSceneId: String(req.body?.deckSceneId || existing?.deckSceneId || 'scene_deck').slice(0, 120),
+        deckTitle: String(req.body?.deckTitle || existing?.deckTitle || 'Live Presentation').slice(0, 160),
+        activeSlideIndex: Number.isFinite(Number(req.body?.activeSlideIndex))
+          ? Math.max(0, Number(req.body.activeSlideIndex))
+          : existing?.activeSlideIndex || 0,
+        slides: Array.isArray(req.body?.slides)
+          ? req.body.slides.slice(0, 60)
+          : existing?.slides || [],
+        qaQuestions: existing?.qaQuestions || [
+          {
+            id: 'qa_seed_1',
+            author: 'Audience Moderator',
+            text: 'Welcome! Submit questions here or upvote existing questions for the presenter.',
+            upvotes: 1,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+        reactions: existing?.reactions || [],
+        participantCount: Math.max(1, existing?.participantCount || 1),
+        updatedAt: new Date().toISOString(),
+      };
+      sessions[sessionId] = next;
+      await writeJsonMap(deckLiveFile, sessions);
+      broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session: next });
+      res.status(201).json({ ok: true, session: next });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to start live session.' });
+    }
+  });
+
+  app.get('/api/deck-live/:sessionId', async (req, res) => {
+    const sessionId = String(req.params.sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+    const sessions = await readJsonMap<ServerDeckLiveSession>(deckLiveFile);
+    const found = sessions[sessionId];
+    if (!found) {
+      res.status(404).json({ ok: false, error: 'Live session not found or has ended.' });
+      return;
+    }
+    res.json({ ok: true, session: found });
+  });
+
+  app.post('/api/deck-live/:sessionId/interact', async (req, res) => {
+    const sessionId = String(req.params.sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+    const sessions = await readJsonMap<ServerDeckLiveSession>(deckLiveFile);
+    const session = sessions[sessionId];
+    if (!session) {
+      res.status(404).json({ ok: false, error: 'Live session not found.' });
+      return;
+    }
+
+    const kind = typeof req.body?.kind === 'string' ? req.body.kind : '';
+    const slideId = typeof req.body?.slideId === 'string' ? req.body.slideId : '';
+
+    if (kind === 'vote' && slideId && typeof req.body?.optionId === 'string') {
+      const optionId = req.body.optionId;
+      session.slides = session.slides.map((s) => {
+        if (s.id !== slideId || !s.poll || typeof s.poll !== 'object') return s;
+        const poll = s.poll as {
+          enabled?: boolean;
+          question?: string;
+          options?: Array<{ id: string; label: string; votes: number }>;
+          ratingScores?: number[];
+        };
+        const options = Array.isArray(poll.options) ? poll.options : [];
+        const optIdx = options.findIndex((o) => o.id === optionId);
+        return {
+          ...s,
+          poll: {
+            ...poll,
+            options: options.map((o) => (o.id === optionId ? { ...o, votes: (Number(o.votes) || 0) + 1 } : o)),
+            ratingScores: Array.isArray(poll.ratingScores)
+              ? poll.ratingScores.map((c, i) => (i === optIdx ? (Number(c) || 0) + 1 : c))
+              : undefined,
+          },
+        };
+      });
+    } else if (kind === 'word' && slideId && typeof req.body?.word === 'string') {
+      const cleanWord = req.body.word.trim().replace(/\s+/g, ' ').slice(0, 32);
+      if (cleanWord) {
+        session.slides = session.slides.map((s) => {
+          if (s.id !== slideId) return s;
+          const entries = Array.isArray(s.wordCloudEntries)
+            ? (s.wordCloudEntries as Array<{ word: string; count: number; hidden?: boolean }>)
+            : [];
+          const existingIdx = entries.findIndex((e) => e.word.toLowerCase() === cleanWord.toLowerCase());
+          const nextEntries =
+            existingIdx >= 0
+              ? entries.map((e, i) => (i === existingIdx ? { ...e, count: (Number(e.count) || 0) + 1, hidden: false } : e))
+              : [...entries, { word: cleanWord, count: 1, hidden: false }];
+          return { ...s, wordCloudEntries: nextEntries };
+        });
+      }
+    } else if (kind === 'question' && typeof req.body?.text === 'string') {
+      const text = req.body.text.trim().slice(0, 240);
+      if (text) {
+        const author =
+          typeof req.body?.author === 'string' && req.body.author.trim()
+            ? req.body.author.trim().slice(0, 48)
+            : 'Anonymous Attendee';
+        session.qaQuestions = [
+          {
+            id: `qa_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+            author,
+            text,
+            upvotes: 1,
+            createdAt: new Date().toISOString(),
+          },
+          ...session.qaQuestions,
+        ].slice(0, 80);
+      }
+    } else if (kind === 'upvote-question' && typeof req.body?.questionId === 'string') {
+      const qid = req.body.questionId;
+      session.qaQuestions = session.qaQuestions.map((q) =>
+        q.id === qid ? { ...q, upvotes: (Number(q.upvotes) || 0) + 1 } : q
+      );
+    } else if (kind === 'reaction' && typeof req.body?.emoji === 'string') {
+      const emoji = req.body.emoji.slice(0, 8);
+      const author = typeof req.body?.author === 'string' ? req.body.author.slice(0, 40) : 'Viewer';
+      session.reactions = [
+        ...session.reactions.filter((r) => Date.now() - r.createdAt < 12000),
+        { id: `rx_${Date.now().toString(36)}`, emoji, author, createdAt: Date.now() },
+      ].slice(-16);
+    } else if (kind === 'join') {
+      session.participantCount = (session.participantCount || 1) + 1;
+    } else {
+      res.status(400).json({ ok: false, error: 'Unsupported audience interaction payload.' });
+      return;
+    }
+
+    session.updatedAt = new Date().toISOString();
+    sessions[sessionId] = session;
+    await writeJsonMap(deckLiveFile, sessions);
+    broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session });
+    res.json({ ok: true, session });
+  });
+
+  app.post('/api/deck-live/:sessionId/presenter', async (req, res) => {
+    const sessionId = String(req.params.sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+    const sessions = await readJsonMap<ServerDeckLiveSession>(deckLiveFile);
+    const session = sessions[sessionId];
+    if (!session) {
+      res.status(404).json({ ok: false, error: 'Live session not found.' });
+      return;
+    }
+
+    const op = typeof req.body?.op === 'string' ? req.body.op : '';
+    if (op === 'set-slide' && Number.isFinite(Number(req.body?.activeSlideIndex))) {
+      session.activeSlideIndex = Math.max(
+        0,
+        Math.min(Math.max(0, session.slides.length - 1), Number(req.body.activeSlideIndex))
+      );
+    } else if (op === 'pin-qa' && typeof req.body?.questionId === 'string') {
+      const qid = req.body.questionId;
+      session.qaQuestions = session.qaQuestions.map((q) => ({
+        ...q,
+        pinned: q.id === qid ? !q.pinned : false,
+      }));
+    } else if (op === 'answer-qa' && typeof req.body?.questionId === 'string') {
+      const qid = req.body.questionId;
+      session.qaQuestions = session.qaQuestions.map((q) =>
+        q.id === qid ? { ...q, answered: !q.answered, pinned: false } : q
+      );
+    } else if (op === 'moderate-word' && typeof req.body?.slideId === 'string' && typeof req.body?.word === 'string') {
+      const targetWord = req.body.word.toLowerCase();
+      session.slides = session.slides.map((s) => {
+        if (s.id !== req.body.slideId || !Array.isArray(s.wordCloudEntries)) return s;
+        return {
+          ...s,
+          wordCloudEntries: (s.wordCloudEntries as Array<{ word: string; count: number; hidden?: boolean }>).map((w) =>
+            w.word.toLowerCase() === targetWord ? { ...w, hidden: !w.hidden } : w
+          ),
+        };
+      });
+    } else if (op === 'reveal-quiz' && typeof req.body?.slideId === 'string') {
+      session.slides = session.slides.map((s) => {
+        if (s.id !== req.body.slideId || !s.poll || typeof s.poll !== 'object') return s;
+        const poll = s.poll as Record<string, unknown>;
+        return { ...s, poll: { ...poll, revealed: !poll.revealed } };
+      });
+    } else {
+      res.status(400).json({ ok: false, error: 'Unsupported presenter operation.' });
+      return;
+    }
+
+    session.updatedAt = new Date().toISOString();
+    sessions[sessionId] = session;
+    await writeJsonMap(deckLiveFile, sessions);
+    broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session });
+    res.json({ ok: true, session });
+  });
+
+  // Slide-by-slide Viewer Analytics
+  app.post('/api/deck-analytics/:deckId/event', async (req, res) => {
+    try {
+      const deckId = String(req.params.deckId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+      if (!deckId) {
+        res.status(400).json({ ok: false, error: 'Invalid deckId.' });
+        return;
+      }
+      const all = await readJsonMap<ServerDeckAnalyticsRecord>(deckAnalyticsFile);
+      const rec = all[deckId] || { deckId, events: [] };
+      const source =
+        req.body?.source === 'Review Room' || req.body?.source === 'Audience Live'
+          ? req.body.source
+          : 'Presenter';
+      rec.events.push({
+        viewerId: String(req.body?.viewerId || 'anon').slice(0, 48),
+        source,
+        slideId: String(req.body?.slideId || 'slide_1').slice(0, 64),
+        slideTitle: String(req.body?.slideTitle || 'Untitled Slide').slice(0, 120),
+        slideIdx: Math.max(0, Number(req.body?.slideIdx) || 0),
+        dwellSec: Math.max(1, Math.min(3600, Math.round(Number(req.body?.dwellSec) || 1))),
+        ts: Date.now(),
+      });
+      if (rec.events.length > 500) {
+        rec.events = rec.events.slice(-500);
+      }
+      all[deckId] = rec;
+      await writeJsonMap(deckAnalyticsFile, all);
+      res.status(201).json({ ok: true, totalEvents: rec.events.length });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to record analytics.' });
+    }
+  });
+
+  app.get('/api/deck-analytics/:deckId', async (req, res) => {
+    const deckId = String(req.params.deckId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+    const all = await readJsonMap<ServerDeckAnalyticsRecord>(deckAnalyticsFile);
+    const rec = all[deckId] || { deckId, events: [] };
+
+    const viewersMap = new Map<
+      string,
+      { viewerLabel: string; source: 'Presenter' | 'Review Room' | 'Audience Live'; startedAt: number; slideSet: Set<string>; dwellSec: number }
+    >();
+    const slideMap = new Map<string, { slideId: string; slideTitle: string; slideIdx: number; viewers: Set<string>; totalDwell: number }>();
+
+    for (const ev of rec.events) {
+      const v = viewersMap.get(ev.viewerId) || {
+        viewerLabel: `Viewer ${ev.viewerId.slice(-4).toUpperCase()}`,
+        source: ev.source,
+        startedAt: ev.ts,
+        slideSet: new Set<string>(),
+        dwellSec: 0,
+      };
+      v.slideSet.add(ev.slideId);
+      v.dwellSec += ev.dwellSec;
+      viewersMap.set(ev.viewerId, v);
+
+      const s = slideMap.get(ev.slideId) || {
+        slideId: ev.slideId,
+        slideTitle: ev.slideTitle,
+        slideIdx: ev.slideIdx,
+        viewers: new Set<string>(),
+        totalDwell: 0,
+      };
+      s.slideTitle = ev.slideTitle || s.slideTitle;
+      s.slideIdx = ev.slideIdx;
+      s.viewers.add(ev.viewerId);
+      s.totalDwell += ev.dwellSec;
+      slideMap.set(ev.slideId, s);
+    }
+
+    const uniqueViewers = viewersMap.size;
+    const perSlideRaw = Array.from(slideMap.values()).sort((a, b) => a.slideIdx - b.slideIdx);
+    const maxSlideIdx = perSlideRaw.length > 0 ? Math.max(...perSlideRaw.map((s) => s.slideIdx)) : 0;
+    const perSlide = perSlideRaw.map((s) => {
+      const views = s.viewers.size;
+      return {
+        slideId: s.slideId,
+        slideTitle: s.slideTitle,
+        views,
+        avgDwellSec: views > 0 ? Math.round(s.totalDwell / views) : 0,
+        dropoffPct: uniqueViewers > 0 ? Math.max(0, Math.round(((uniqueViewers - views) / uniqueViewers) * 100)) : 0,
+      };
+    });
+
+    const totalDwellAll = Array.from(viewersMap.values()).reduce((sum, v) => sum + v.dwellSec, 0);
+    const avgTotalDwellSec = uniqueViewers > 0 ? Math.round(totalDwellAll / uniqueViewers) : 0;
+    const completedViewers = Array.from(viewersMap.values()).filter(
+      (v) => v.slideSet.size >= Math.max(1, maxSlideIdx)
+    ).length;
+
+    res.json({
+      ok: true,
+      summary: {
+        deckId,
+        totalViews: rec.events.length,
+        uniqueViewers,
+        completionRatePct: uniqueViewers > 0 ? Math.round((completedViewers / uniqueViewers) * 100) : 0,
+        avgTotalDwellSec,
+        perSlide,
+        recentSessions: Array.from(viewersMap.values())
+          .slice(-8)
+          .reverse()
+          .map((v) => ({
+            viewerLabel: v.viewerLabel,
+            source: v.source,
+            startedAt: new Date(v.startedAt).toISOString(),
+            slidesViewed: v.slideSet.size,
+            dwellSec: v.dwellSec,
+          })),
+      },
+    });
+  });
+
+  app.delete('/api/deck-analytics/:deckId', async (req, res) => {
+    const deckId = String(req.params.deckId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
+    const all = await readJsonMap<ServerDeckAnalyticsRecord>(deckAnalyticsFile);
+    delete all[deckId];
+    await writeJsonMap(deckAnalyticsFile, all);
+    res.json({ ok: true });
+  });
+
+  // Branded Review Rooms (/room/:roomId)
+  app.post('/api/deck-rooms', async (req, res) => {
+    try {
+      const rooms = await readJsonMap<ServerReviewRoomRecord>(deckRoomsFile);
+      const roomId = String(req.body?.roomId || `room_${Date.now().toString(36)}`)
+        .replace(/[^a-zA-Z0-9_-]/g, '')
+        .slice(0, 64);
+      const record: ServerReviewRoomRecord = {
+        roomId,
+        deckSceneId: String(req.body?.deckSceneId || '').slice(0, 100),
+        deckTitle: String(req.body?.deckTitle || 'Executive Review Room').slice(0, 160),
+        config: (req.body?.config && typeof req.body.config === 'object' ? req.body.config : {}) as Record<string, unknown>,
+        deckState: (req.body?.deckState && typeof req.body.deckState === 'object' ? req.body.deckState : {}) as Record<string, unknown>,
+        linkedBoards: Array.isArray(req.body?.linkedBoards) ? req.body.linkedBoards.slice(0, 12) : [],
+        updatedAt: new Date().toISOString(),
+      };
+      rooms[roomId] = record;
+      await writeJsonMap(deckRoomsFile, rooms);
+      res.status(201).json({ ok: true, room: record });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to publish review room.' });
+    }
+  });
+
+  app.get('/api/deck-rooms/:roomId', async (req, res) => {
+    const roomId = String(req.params.roomId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+    const rooms = await readJsonMap<ServerReviewRoomRecord>(deckRoomsFile);
+    const found = rooms[roomId];
+    if (!found) {
+      res.status(404).json({ ok: false, error: 'Review Room not found.' });
+      return;
+    }
+    res.json({ ok: true, room: found });
+  });
+
+  // Return JSON 404 for unknown /api/* routes instead of falling through to SPA HTML
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ ok: false, error: 'API route not found.' });
+  });
+
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -1301,20 +4501,36 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
   } else {
     const distPath = path.join(__dirname, 'dist');
     app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
+    app.get(/^(?!\/api\/|\/ws\/|\/auth\/).*/, (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
   const server = http.createServer(app);
 
-  // Real-time WebSocket Collaboration Rooms (/ws/collab) on Port 3000
+  // Real-time WebSocket Collaboration Rooms (/ws/collab) with Firebase/Session auth + persistent Yjs CRDT state
   const wss = new WebSocketServer({ server, path: '/ws/collab' });
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', async (ws, req) => {
+    const reqUrl = new URL(req.url || '/ws/collab', 'http://localhost');
+    const queryToken = reqUrl.searchParams.get('token') || undefined;
+    const headerToken = req.headers.authorization;
+    const rawCred = headerToken || (queryToken ? `Bearer ${queryToken}` : undefined);
+
+    const authCheck = await authenticateBearerCredential(rawCred, {
+      governanceStore,
+      sessionSigner,
+    });
+    if (!authCheck.ok) {
+      ws.close(4401, 'Unauthorized: valid Firebase ID token or session credential required.');
+      return;
+    }
+
+    obsTracker.recordWsConnection();
     let activePeer: RoomPeer | null = null;
 
-    ws.on('message', (raw) => {
+    ws.on('message', async (raw) => {
+      obsTracker.recordWsMessage();
       try {
         const msg = JSON.parse(raw.toString()) as {
           type: string;
@@ -1324,11 +4540,21 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
           color?: string;
           x?: number;
           y?: number;
+          zoom?: number;
+          pageId?: string;
           laserPoint?: { x: number; y: number } | null;
           selectedIds?: string[];
           elements?: unknown[];
+          comments?: unknown[];
+          update?: string;
+          stateVector?: string;
+          breakoutState?: unknown;
+          breakoutPages?: unknown[];
+          announcement?: unknown;
+          caption?: unknown;
           timerState?: { running: boolean; secondsRemaining: number; updatedBy?: string };
           active?: boolean;
+          following?: boolean;
           raised?: boolean;
           emoji?: string;
           text?: string;
@@ -1343,11 +4569,21 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
           const roomId = String(msg.roomId).slice(0, 128);
           const clientId = String(msg.clientId).slice(0, 64);
 
+          const persistedRoom = await yjsRoomStore.getOrLoadRoom(roomId);
+
           if (!collabRooms.has(roomId)) {
+            const persistedElements = yjsRoomStore.getRoomElements(roomId);
+            const persistedComments = yjsRoomStore.getRoomComments(roomId);
             collabRooms.set(roomId, {
               peers: new Map(),
+              latestElements: persistedElements.length > 0 ? persistedElements : undefined,
+              comments: persistedComments.length > 0 ? persistedComments : undefined,
+              breakoutState: persistedRoom.meta.breakoutState,
+              breakoutPages: persistedRoom.meta.breakoutPages,
+              timerState: persistedRoom.meta.timerState,
+              spotlightFollowers: new Set(),
               raisedHands: new Map(),
-              updatedAt: Date.now(),
+              updatedAt: persistedRoom.meta.updatedAt || Date.now(),
             });
           }
           const room = collabRooms.get(roomId)!;
@@ -1356,20 +4592,29 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
             ws,
             clientId,
             roomId,
-            name: String(msg.name || 'Guest').slice(0, 60),
+            name: String(msg.name || authCheck.auth.actor || 'Guest').slice(0, 60),
             color: String(msg.color || '#6965db').slice(0, 20),
             x: 0,
             y: 0,
           };
           room.peers.set(clientId, activePeer);
 
+          const yjsElements = yjsRoomStore.getRoomElements(roomId);
+          const yjsComments = yjsRoomStore.getRoomComments(roomId);
+
           ws.send(
             JSON.stringify({
               type: 'room:init',
               peers: getRoomRoster(room).filter((p) => p.clientId !== clientId),
-              elements: room.peers.size > 1 ? room.latestElements || null : null,
+              elements: yjsElements.length > 0 ? yjsElements : room.latestElements || null,
+              comments: yjsComments.length > 0 ? yjsComments : room.comments || null,
+              yjsUpdate: yjsElements.length > 0 || yjsComments.length > 0 ? yjsRoomStore.encodeSyncStep2(roomId) : undefined,
+              yjsStateVector: yjsRoomStore.encodeStateVector(roomId),
+              breakoutState: room.breakoutState || null,
+              breakoutPages: room.breakoutPages || null,
               timerState: room.timerState || null,
               spotlightPeerId: room.spotlightPeerId || null,
+              followerCount: room.spotlightFollowers.size,
               raisedHands: Array.from(room.raisedHands.values()),
             })
           );
@@ -1395,7 +4640,32 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
         const room = collabRooms.get(activePeer.roomId);
         if (!room) return;
 
-        if (msg.type === 'cursor:moved') {
+        if (msg.type === 'yjs:sync-step1' && typeof msg.stateVector === 'string') {
+          const diffUpdate = yjsRoomStore.encodeSyncStep2(activePeer.roomId, msg.stateVector);
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(
+              JSON.stringify({
+                type: 'yjs:sync-step2',
+                update: diffUpdate,
+                stateVector: yjsRoomStore.encodeStateVector(activePeer.roomId),
+              })
+            );
+          }
+        } else if (msg.type === 'yjs:update' && typeof msg.update === 'string') {
+          yjsRoomStore.applyUpdateBase64(activePeer.roomId, msg.update);
+          room.latestElements = yjsRoomStore.getRoomElements(activePeer.roomId);
+          room.comments = yjsRoomStore.getRoomComments(activePeer.roomId);
+          room.updatedAt = Date.now();
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: 'yjs:update',
+              clientId: activePeer.clientId,
+              update: msg.update,
+            },
+            activePeer.clientId
+          );
+        } else if (msg.type === 'cursor:moved') {
           activePeer.x = Number(msg.x) || 0;
           activePeer.y = Number(msg.y) || 0;
           broadcastToRoom(
@@ -1413,8 +4683,10 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
             activePeer.clientId
           );
         } else if (msg.type === 'scene:update' && Array.isArray(msg.elements)) {
-          room.latestElements = msg.elements.slice(0, 400);
+          const bounded = msg.elements.slice(0, 400) as ExcalidrawElement[];
+          room.latestElements = bounded;
           room.updatedAt = Date.now();
+          yjsRoomStore.applyElementsSnapshot(activePeer.roomId, bounded);
           broadcastToRoom(
             activePeer.roomId,
             {
@@ -1430,6 +4702,9 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
             secondsRemaining: Math.max(0, Math.round(Number(msg.timerState.secondsRemaining) || 0)),
             updatedBy: activePeer.name,
           };
+          const rec = await yjsRoomStore.getOrLoadRoom(activePeer.roomId);
+          rec.meta.timerState = room.timerState;
+          yjsRoomStore.scheduleSave(activePeer.roomId);
           broadcastToRoom(
             activePeer.roomId,
             {
@@ -1438,13 +4713,114 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
             },
             activePeer.clientId
           );
+        } else if (msg.type === 'comment:sync' && Array.isArray(msg.comments)) {
+          const prevCount = Array.isArray(room.comments) ? room.comments.length : 0;
+          const nextComments = msg.comments.slice(0, 200) as CommentThread[];
+          room.comments = nextComments;
+          room.updatedAt = Date.now();
+          yjsRoomStore.applyCommentsSnapshot(activePeer.roomId, nextComments);
+          if (nextComments.length > prevCount) {
+            void governanceStore.dispatchEvent(
+              'comment.added',
+              { roomId: activePeer.roomId, commentCount: nextComments.length },
+              activePeer.name
+            );
+          }
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: 'comment:sync',
+              clientId: activePeer.clientId,
+              comments: room.comments,
+            },
+            activePeer.clientId
+          );
         } else if (msg.type === 'facilitation:spotlight') {
           room.spotlightPeerId = msg.active ? activePeer.clientId : null;
+          if (!msg.active) {
+            room.spotlightFollowers.clear();
+          } else {
+            room.spotlightFollowers.delete(activePeer.clientId);
+          }
           broadcastToRoom(
             activePeer.roomId,
             {
               type: 'facilitation:spotlight',
               spotlightPeerId: room.spotlightPeerId,
+              followerCount: room.spotlightFollowers.size,
+              leaderName: msg.active ? activePeer.name : undefined,
+            },
+            activePeer.clientId
+          );
+        } else if (msg.type === 'facilitation:take-lead') {
+          room.spotlightPeerId = activePeer.clientId;
+          room.spotlightFollowers.delete(activePeer.clientId);
+          broadcastToRoom(activePeer.roomId, {
+            type: 'facilitation:spotlight',
+            spotlightPeerId: room.spotlightPeerId,
+            followerCount: room.spotlightFollowers.size,
+            leaderName: activePeer.name,
+            takenOver: true,
+          });
+        } else if (msg.type === 'facilitation:follow-state') {
+          if (msg.following && room.spotlightPeerId && room.spotlightPeerId !== activePeer.clientId) {
+            room.spotlightFollowers.add(activePeer.clientId);
+          } else {
+            room.spotlightFollowers.delete(activePeer.clientId);
+          }
+          broadcastToRoom(activePeer.roomId, {
+            type: 'facilitation:follower-count',
+            followerCount: room.spotlightFollowers.size,
+          });
+        } else if (msg.type === 'facilitation:summon') {
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: 'facilitation:summon',
+              fromClientId: activePeer.clientId,
+              fromName: activePeer.name,
+              x: Number(msg.x) || 0,
+              y: Number(msg.y) || 0,
+              zoom: Number(msg.zoom) || 1,
+              pageId: typeof msg.pageId === 'string' ? msg.pageId : undefined,
+            },
+            activePeer.clientId
+          );
+        } else if (msg.type === 'breakout:state') {
+          room.breakoutState = msg.breakoutState || null;
+          room.breakoutPages = Array.isArray(msg.breakoutPages) ? msg.breakoutPages.slice(0, 20) : undefined;
+          room.updatedAt = Date.now();
+          const rec = await yjsRoomStore.getOrLoadRoom(activePeer.roomId);
+          rec.meta.breakoutState = room.breakoutState;
+          rec.meta.breakoutPages = room.breakoutPages;
+          yjsRoomStore.scheduleSave(activePeer.roomId);
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: 'breakout:state',
+              clientId: activePeer.clientId,
+              breakoutState: room.breakoutState,
+              breakoutPages: room.breakoutPages,
+            },
+            activePeer.clientId
+          );
+        } else if (msg.type === 'breakout:broadcast' && msg.announcement) {
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: 'breakout:broadcast',
+              clientId: activePeer.clientId,
+              announcement: msg.announcement,
+            },
+            activePeer.clientId
+          );
+        } else if (msg.type === 'rtc:caption' && msg.caption) {
+          broadcastToRoom(
+            activePeer.roomId,
+            {
+              type: 'rtc:caption',
+              clientId: activePeer.clientId,
+              caption: msg.caption,
             },
             activePeer.clientId
           );
@@ -1515,11 +4891,19 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       if (!room) return;
       room.peers.delete(activePeer.clientId);
       room.raisedHands.delete(activePeer.clientId);
+      const removedFollower = room.spotlightFollowers.delete(activePeer.clientId);
       if (room.spotlightPeerId === activePeer.clientId) {
         room.spotlightPeerId = null;
+        room.spotlightFollowers.clear();
         broadcastToRoom(activePeer.roomId, {
           type: 'facilitation:spotlight',
           spotlightPeerId: null,
+          followerCount: 0,
+        });
+      } else if (removedFollower) {
+        broadcastToRoom(activePeer.roomId, {
+          type: 'facilitation:follower-count',
+          followerCount: room.spotlightFollowers.size,
         });
       }
       broadcastToRoom(activePeer.roomId, {
@@ -1528,13 +4912,14 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
         raisedHands: Array.from(room.raisedHands.values()),
       });
       if (room.peers.size === 0) {
+        void yjsRoomStore.flushRoomNow(activePeer.roomId);
         collabRooms.delete(activePeer.roomId);
       }
     });
   });
 
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`Velum Studio full-stack server (HTTP + WS) running on http://localhost:${PORT}`);
+    console.log(`Calque Studio full-stack server (HTTP + WS) running on http://localhost:${PORT}`);
   });
 }
 

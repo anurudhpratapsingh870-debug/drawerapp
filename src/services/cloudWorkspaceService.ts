@@ -28,6 +28,7 @@ import {
   ExcalidrawElement,
   SubAppId,
 } from '../types/excalidraw';
+import { SUB_APP_ORDER } from '../utils/subAppEngine';
 
 function sanitizeId(raw: string, fallbackPrefix = 'id'): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
@@ -228,8 +229,8 @@ export async function ensureUserWorkspace(
     if (!userSnap.exists()) {
       await setDoc(userRef, {
         uid: user.uid,
-        displayName: clampString(user.displayName || user.email?.split('@')[0], 120, 'Velum Creator'),
-        email: clampString(user.email, 254, 'creator@velum.design'),
+        displayName: clampString(user.displayName || user.email?.split('@')[0], 120, 'Calque Creator'),
+        email: clampString(user.email, 254, 'creator@calque.design'),
         photoURL: clampString(user.photoURL || '', 500, ''),
         defaultWorkspaceId: workspaceId,
         createdAt: serverTimestamp(),
@@ -381,7 +382,7 @@ export async function saveCloudScene(
     ...(scene.appState?.votingSession ? { votingSession: scene.appState.votingSession } : {}),
   };
 
-  const sceneAppType = scene.appType && ['sketch', 'workshop', 'architect'].includes(scene.appType) ? scene.appType : 'sketch';
+  const sceneAppType = scene.appType && SUB_APP_ORDER.includes(scene.appType) ? scene.appType : 'sketch';
   const basePayload: Record<string, unknown> = {
     title: clampString(scene.title, 160, 'Untitled Scene'),
     folderId: sanitizeId(scene.folderId || 'folder_arch'),
@@ -399,6 +400,9 @@ export async function saveCloudScene(
   if (scene.architectureReview && typeof scene.architectureReview === 'object') {
     basePayload.architectureReview = scene.architectureReview;
   }
+  if (scene.studioData && typeof scene.studioData === 'object') {
+    basePayload.studioData = scene.studioData;
+  }
   const safePages = sanitizePagesForFirestore(scene.pages);
   if (safePages) basePayload.pages = safePages;
   if (typeof scene.activePageId === 'string' && scene.activePageId.trim()) {
@@ -413,7 +417,7 @@ export async function saveCloudScene(
     id: sceneId,
     workspaceId,
     ownerId,
-    authorName: clampString(scene.author, 120, 'Velum Creator'),
+    authorName: clampString(scene.author, 120, 'Calque Creator'),
     createdAt: serverTimestamp(),
     ...basePayload,
   };
@@ -631,7 +635,7 @@ export async function publishPublicShare(
     roughBowing: scene.appState?.roughBowing ?? 1,
     hachureGap: scene.appState?.hachureGap ?? 5,
   };
-  const shareAppType = scene.appType && ['sketch', 'workshop', 'architect'].includes(scene.appType) ? scene.appType : 'sketch';
+  const shareAppType = scene.appType && SUB_APP_ORDER.includes(scene.appType) ? scene.appType : 'sketch';
   const sharePayload: Record<string, unknown> = {
     title: clampString(scene.title, 160, 'Shared Scene'),
     shareMode,
@@ -643,6 +647,9 @@ export async function publishPublicShare(
   };
   if (scene.architectureReview && typeof scene.architectureReview === 'object') {
     sharePayload.architectureReview = scene.architectureReview;
+  }
+  if (scene.studioData && typeof scene.studioData === 'object') {
+    sharePayload.studioData = scene.studioData;
   }
 
   try {
@@ -686,6 +693,7 @@ export async function fetchPublicShare(shareId: string): Promise<SceneDocument |
       shareId: safeId,
       proposalMarkdown: typeof data.proposalMarkdown === 'string' ? data.proposalMarkdown : undefined,
       architectureReview: data.architectureReview && typeof data.architectureReview === 'object' ? data.architectureReview : undefined,
+      studioData: data.studioData && typeof data.studioData === 'object' ? data.studioData : undefined,
       elements: (data.elements || []) as ExcalidrawElement[],
       comments: [],
       appState: data.appState || {
@@ -740,6 +748,7 @@ export async function loadWorkspaceSnapshot(workspaceId: string): Promise<{
       shareId: data.shareId || '',
       proposalMarkdown: typeof data.proposalMarkdown === 'string' ? data.proposalMarkdown : undefined,
       architectureReview: data.architectureReview && typeof data.architectureReview === 'object' ? data.architectureReview : undefined,
+      studioData: data.studioData && typeof data.studioData === 'object' ? data.studioData : undefined,
       pages: Array.isArray(data.pages) ? (data.pages as ScenePage[]) : undefined,
       activePageId: typeof data.activePageId === 'string' ? data.activePageId : undefined,
       guides: Array.isArray(data.guides) ? (data.guides as CanvasGuide[]) : undefined,

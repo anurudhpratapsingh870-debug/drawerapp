@@ -2,8 +2,10 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ExcalidrawElement, FontFamilyId } from '../../types/excalidraw';
 import {
   InlineFormatKind,
+  RichBlockKind,
   TEXT_HIGHLIGHT_SWATCHES,
   isSafeHttpUrl,
+  parseRichTextBlocks,
 } from '../../utils/richTextEngine';
 import { COLOR_DOT_STROKES } from '../../utils/studioPalette';
 import { IconChevronDown, IconLink } from '../icons/VelumIcons';
@@ -11,6 +13,7 @@ import { IconChevronDown, IconLink } from '../icons/VelumIcons';
 export interface FloatingTextToolbarProps {
   element: ExcalidrawElement;
   isEditing: boolean;
+  activeTextValue?: string;
   anchorBoundsScreen: {
     minX: number;
     minY: number;
@@ -26,6 +29,7 @@ export interface FloatingTextToolbarProps {
   onPatchElement: (patch: Partial<ExcalidrawElement>, historyLabel?: string) => void;
   onApplyInlineFormat: (kind: InlineFormatKind, linkUrl?: string) => void;
   onToggleListPrefix: (kind: 'bullet' | 'numbered' | 'checkbox') => void;
+  onToggleHeading?: (level: 0 | 1 | 2 | 3) => void;
   onSaveSelectionSnapshot?: () => void;
   onRestoreEditorFocus?: () => void;
 }
@@ -48,6 +52,7 @@ const SIZE_PRESETS = [
 export function FloatingTextToolbar({
   element,
   isEditing,
+  activeTextValue,
   anchorBoundsScreen,
   viewportWidth,
   viewportHeight,
@@ -57,6 +62,7 @@ export function FloatingTextToolbar({
   onPatchElement,
   onApplyInlineFormat,
   onToggleListPrefix,
+  onToggleHeading,
   onSaveSelectionSnapshot,
   onRestoreEditorFocus,
 }: FloatingTextToolbarProps) {
@@ -126,6 +132,10 @@ export function FloatingTextToolbar({
     element.type !== 'text' && element.type !== 'arrow' && element.type !== 'line';
   const currentColor = element.textColor || element.strokeColor || '#1e1e1e';
   const currentHighlight = element.textHighlightColor || 'transparent';
+  const activeBlockKind: RichBlockKind =
+    parseRichTextBlocks(activeTextValue ?? element.text ?? '')[0]?.kind || 'paragraph';
+  const activeHeadingLevel: 0 | 1 | 2 | 3 =
+    activeBlockKind === 'h1' ? 1 : activeBlockKind === 'h2' ? 2 : activeBlockKind === 'h3' ? 3 : 0;
 
   // Position cleanly 10px above element, auto-flipping below if near top HUD (< 76px)
   const barEstHeight = 46;
@@ -303,6 +313,46 @@ export function FloatingTextToolbar({
             </div>
           )}
         </div>
+
+        {onToggleHeading && (
+          <>
+            <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
+            <div
+              className="inline-flex items-center rounded-[7px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]/70 p-0.5 gap-0.5"
+              role="group"
+              aria-label="Heading level"
+            >
+              {(
+                [
+                  { level: 0 as const, label: 'Body', title: 'Body paragraph' },
+                  { level: 1 as const, label: 'H1', title: 'Heading 1 (# )' },
+                  { level: 2 as const, label: 'H2', title: 'Heading 2 (## )' },
+                  { level: 3 as const, label: 'H3', title: 'Heading 3 (### )' },
+                ]
+              ).map((item) => {
+                const active = activeHeadingLevel === item.level;
+                return (
+                  <button
+                    key={item.level}
+                    type="button"
+                    data-testid={`ftb-heading-${item.level}`}
+                    onMouseDown={preventBlur}
+                    onClick={() => onToggleHeading(item.level)}
+                    title={item.title}
+                    aria-pressed={active}
+                    className={`h-6 px-1.5 rounded-[5px] text-[10.5px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                        : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
 
         <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
 
@@ -545,7 +595,7 @@ export function FloatingTextToolbar({
                 <button
                   type="submit"
                   data-testid="ftb-link-apply-btn"
-                  className="h-7 px-2.5 rounded-[7px] bg-[var(--velum-accent)] text-white text-[11px] font-semibold cursor-pointer"
+                  className="h-7 px-2.5 rounded-[7px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer"
                 >
                   Apply
                 </button>

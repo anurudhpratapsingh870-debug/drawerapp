@@ -1,6 +1,7 @@
 import { ExcalidrawElement, Point } from '../types/excalidraw';
 import { createExcalidrawElement } from './excalidrawEngine';
 import { getNormalizedBounds } from './excalidrawGeometry';
+import { freedrawToPptxShapeXml } from './traceInkGeometry';
 
 export type WebEmbedProvider = 'youtube' | 'vimeo' | 'figma' | 'loom' | 'codepen' | 'web';
 
@@ -398,16 +399,64 @@ function pdfEscapeText(input: string): string {
     .replace(/\)/g, '\\)');
 }
 
-export function buildRealPdfBytes(
-  sceneTitle: string,
-  elements: ExcalidrawElement[],
+export interface ProjectPagePdfInput {
+  id: string;
+  name: string;
+  elements: ExcalidrawElement[];
+}
+
+export function buildMultiPageProjectPdfBytes(
+  projectTitle: string,
+  pages: ProjectPagePdfInput[],
   options?: { backgroundColor?: string; includeSpeakerNotes?: boolean }
 ): Uint8Array {
-  const frames = getOrderedSlideFrames(elements);
-  const slides =
-    frames.length > 0
-      ? frames.map((f) => getSlideElementsForFrame(elements, f))
-      : [getSlideElementsForFrame(elements, null)];
+  interface SlideEntry {
+    pageName: string;
+    title: string;
+    bounds: ReturnType<typeof getSlideElementsForFrame>['bounds'];
+    items: ExcalidrawElement[];
+    speakerNotes: string;
+  }
+
+  const slides: SlideEntry[] = [];
+  for (const page of pages) {
+    const pageFrames = getOrderedSlideFrames(page.elements);
+    if (pageFrames.length > 0) {
+      for (const f of pageFrames) {
+        const frameSlide = getSlideElementsForFrame(page.elements, f);
+        slides.push({
+          pageName: page.name,
+          title: frameSlide.title ? `${page.name} · ${frameSlide.title}` : page.name,
+          bounds: frameSlide.bounds,
+          items: frameSlide.items,
+          speakerNotes: frameSlide.speakerNotes,
+        });
+      }
+    } else {
+      const nonDeleted = page.elements.filter((e) => !e.isDeleted);
+      if (nonDeleted.length > 0) {
+        const pageSlide = getSlideElementsForFrame(page.elements, null);
+        slides.push({
+          pageName: page.name,
+          title: page.name,
+          bounds: pageSlide.bounds,
+          items: pageSlide.items,
+          speakerNotes: pageSlide.speakerNotes,
+        });
+      }
+    }
+  }
+
+  if (slides.length === 0) {
+    const emptySlide = getSlideElementsForFrame([], null);
+    slides.push({
+      pageName: projectTitle,
+      title: projectTitle,
+      bounds: emptySlide.bounds,
+      items: [],
+      speakerNotes: '',
+    });
+  }
 
   // Standard 16:9 widescreen PDF page in points (960 x 540 pt)
   const pageW = 960;
@@ -432,10 +481,10 @@ export function buildRealPdfBytes(
 
     // Subtle header divider + title
     cmds.push(`0.88 0.90 0.94 RG 0.8 w 28 ${pageH - headerH} m ${pageW - 28} ${pageH - headerH} l S`);
-    cmds.push(`0.10 0.14 0.22 rg BT /F2 12 Tf 28 ${pageH - 25} Td (${pdfEscapeText(slide.title || sceneTitle)}) Tj ET`);
+    cmds.push(`0.10 0.14 0.22 rg BT /F2 12 Tf 28 ${pageH - 25} Td (${pdfEscapeText(slide.title || projectTitle)}) Tj ET`);
     cmds.push(
       `0.42 0.47 0.56 rg BT /F1 10 Tf ${pageW - 140} ${pageH - 25} Td (${pdfEscapeText(
-        `${sceneTitle.slice(0, 18)}  ${slideIdx + 1}/${slides.length}`
+        `${projectTitle.slice(0, 18)}  ${slideIdx + 1}/${slides.length}`
       )}) Tj ET`
     );
 
@@ -581,6 +630,18 @@ export function buildRealPdfBytes(
   chunks.push(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
 
   return new TextEncoder().encode(chunks.join(''));
+}
+
+export function buildRealPdfBytes(
+  sceneTitle: string,
+  elements: ExcalidrawElement[],
+  options?: { backgroundColor?: string; includeSpeakerNotes?: boolean }
+): Uint8Array {
+  return buildMultiPageProjectPdfBytes(
+    sceneTitle,
+    [{ id: 'active', name: sceneTitle, elements }],
+    options
+  );
 }
 
 // =============================================================================
@@ -757,7 +818,18 @@ export function buildRealPptxBytes(sceneTitle: string, elements: ExcalidrawEleme
 
     let shapeId = 3;
     for (const el of slide.items) {
-      if (el.type === 'freedraw') continue;
+      if (el.type === 'freedraw') {
+        const inkXml = freedrawToPptxShapeXml({
+          element: el,
+          shapeId: shapeId++,
+          scale,
+          offsetX,
+          offsetY,
+          slideBounds: slide.bounds,
+        });
+        if (inkXml) shapesXml.push(inkXml);
+        continue;
+      }
       const b = getNormalizedBounds(el);
       const x = Math.max(0, Math.round(offsetX + (b.minX - slide.bounds.minX) * scale));
       const y = Math.max(0, Math.round(offsetY + (b.minY - slide.bounds.minY) * scale));

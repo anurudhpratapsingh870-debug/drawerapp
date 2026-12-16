@@ -1,4 +1,4 @@
-import { ExcalidrawElement, FontFamilyId, Point } from '../types/excalidraw';
+import type { ExcalidrawElement, FontFamilyId, Point } from '../types/excalidraw.ts';
 
 export const UNIFIED_TEXT_LINE_HEIGHT = 1.38;
 
@@ -23,7 +23,7 @@ export interface SafeTextBox {
   bottomReserved: number;
 }
 
-export type RichBlockKind = 'paragraph' | 'bullet' | 'numbered' | 'checkbox';
+export type RichBlockKind = 'paragraph' | 'bullet' | 'numbered' | 'checkbox' | 'h1' | 'h2' | 'h3';
 
 export interface RichTextRun {
   text: string;
@@ -33,6 +33,7 @@ export interface RichTextRun {
   strike: boolean;
   code: boolean;
   highlight: boolean;
+  mention?: boolean;
   linkUrl?: string;
 }
 
@@ -45,6 +46,13 @@ export interface RichTextBlock {
   rawLine: string;
   runs: RichTextRun[];
   plainBody: string;
+}
+
+export function getBlockHeadingScale(kind: RichBlockKind): number {
+  if (kind === 'h1') return 1.42;
+  if (kind === 'h2') return 1.22;
+  if (kind === 'h3') return 1.08;
+  return 1;
 }
 
 export interface PositionedRichRun extends RichTextRun {
@@ -360,6 +368,16 @@ function findNextInlineMatch(input: string, fromIdx: number): InlineMatch | null
       ? { ...DEFAULT_RUN_FLAGS, text: m[0], underline: true, linkUrl: m[0] }
       : null
   );
+  pushRegexMatch(/(^|\s)@([A-Za-z][A-Za-z0-9_.-]{1,24})/, (m) => {
+    const lead = m[1] || '';
+    const offset = (m.index ?? 0) + lead.length;
+    candidates.push({
+      index: fromIdx + offset,
+      fullLength: m[0].length - lead.length,
+      run: { ...DEFAULT_RUN_FLAGS, text: `@${m[2]}`, bold: true, mention: true },
+    });
+    return null;
+  });
 
   if (candidates.length === 0) return null;
   candidates.sort((a, b) => a.index - b.index || b.fullLength - a.fullLength);
@@ -399,30 +417,39 @@ export function parseRichTextBlocks(rawText: string): RichTextBlock[] {
     let body = rawLine;
     let rawPrefixLength = 0;
 
-    const cbMatch = rawLine.match(/^(\s*\[(x|X| )\]\s*)(.*)$/);
-    if (cbMatch) {
-      kind = 'checkbox';
-      checked = cbMatch[2].toLowerCase() === 'x';
-      rawPrefixLength = cbMatch[1].length;
-      body = cbMatch[3];
+    const headingMatch = rawLine.match(/^(\s*(#{1,3})\s+)(.*)$/);
+    if (headingMatch) {
+      const hashes = headingMatch[2].length;
+      kind = hashes === 1 ? 'h1' : hashes === 2 ? 'h2' : 'h3';
+      rawPrefixLength = headingMatch[1].length;
+      body = headingMatch[3];
       numberedCounter = 0;
     } else {
-      const bulletMatch = rawLine.match(/^(\s*[-•]\s+)(.*)$/);
-      if (bulletMatch) {
-        kind = 'bullet';
-        rawPrefixLength = bulletMatch[1].length;
-        body = bulletMatch[2];
+      const cbMatch = rawLine.match(/^(\s*\[(x|X| )\]\s*)(.*)$/);
+      if (cbMatch) {
+        kind = 'checkbox';
+        checked = cbMatch[2].toLowerCase() === 'x';
+        rawPrefixLength = cbMatch[1].length;
+        body = cbMatch[3];
         numberedCounter = 0;
       } else {
-        const numMatch = rawLine.match(/^(\s*(\d+)\.\s+)(.*)$/);
-        if (numMatch) {
-          kind = 'numbered';
-          numberedCounter += 1;
-          numberLabel = `${Number(numMatch[2]) || numberedCounter}.`;
-          rawPrefixLength = numMatch[1].length;
-          body = numMatch[3];
-        } else {
+        const bulletMatch = rawLine.match(/^(\s*[-•]\s+)(.*)$/);
+        if (bulletMatch) {
+          kind = 'bullet';
+          rawPrefixLength = bulletMatch[1].length;
+          body = bulletMatch[2];
           numberedCounter = 0;
+        } else {
+          const numMatch = rawLine.match(/^(\s*(\d+)\.\s+)(.*)$/);
+          if (numMatch) {
+            kind = 'numbered';
+            numberedCounter += 1;
+            numberLabel = `${Number(numMatch[2]) || numberedCounter}.`;
+            rawPrefixLength = numMatch[1].length;
+            body = numMatch[3];
+          } else {
+            numberedCounter = 0;
+          }
         }
       }
     }
@@ -454,13 +481,15 @@ export function stripRichMarkersToPlain(rawText: string): string {
     .join('\n');
 }
 
-export type MeasureRunFn = (text: string, run: RichTextRun) => number;
+export type MeasureRunFn = (text: string, run: RichTextRun, blockKind?: RichBlockKind) => number;
 
 function defaultMeasureRun(fontSize: number): MeasureRunFn {
-  return (text: string, run: RichTextRun) => {
-    const scale = run.code ? 0.6 : run.bold ? 0.58 : 0.55;
+  return (text: string, run: RichTextRun, blockKind?: RichBlockKind) => {
+    const hScale = blockKind ? getBlockHeadingScale(blockKind) : 1;
+    const effSize = fontSize * hScale;
+    const scale = run.code ? 0.6 : run.bold || hScale > 1 ? 0.58 : 0.55;
     const extra = run.code ? 8 : 0;
-    return text.length * Math.max(5.5, fontSize * scale) + (text.length > 0 ? extra : 0);
+    return text.length * Math.max(5.5, effSize * scale) + (text.length > 0 ? extra : 0);
   };
 }
 
@@ -515,7 +544,7 @@ export function layoutRichTextLines(
         tokens.push({
           text: part,
           run,
-          width: measure(part, run),
+          width: measure(part, run, block.kind),
         });
       }
     }
@@ -638,7 +667,13 @@ export function layoutRichTextLines(
   }
 
   const maxLineWidth = lines.reduce((acc, l) => Math.max(acc, l.totalWidth), 0);
-  const totalHeight = Math.max(lineHeightPx, lines.length * lineHeightPx);
+  const totalHeight =
+    lines.length === 0
+      ? lineHeightPx
+      : Math.max(
+          lineHeightPx,
+          lines.reduce((sum, l) => sum + lineHeightPx * getBlockHeadingScale(l.blockKind), 0)
+        );
 
   return {
     lines,
@@ -1007,3 +1042,82 @@ export function handleEnterInListText(
 
   return null;
 }
+
+/**
+ * Toggles H1 (# ), H2 (## ), H3 (### ), or resets back to Body (0) on selected lines.
+ */
+export function toggleHeadingPrefixInText(
+  text: string,
+  selStart: number,
+  selEnd: number,
+  level: 0 | 1 | 2 | 3
+): { nextText: string; nextStart: number; nextEnd: number } {
+  const start = Math.max(0, Math.min(selStart, selEnd));
+  const end = Math.min(text.length, Math.max(selStart, selEnd));
+  const lines = text.split('\n');
+  const offsets: Array<{ start: number; end: number }> = [];
+  let cursor = 0;
+  for (const l of lines) {
+    offsets.push({ start: cursor, end: cursor + l.length });
+    cursor += l.length + 1;
+  }
+  const affected: number[] = [];
+  offsets.forEach((o, idx) => {
+    if (o.end >= start && o.start <= end) affected.push(idx);
+  });
+  if (affected.length === 0) affected.push(0);
+
+  const prefix = level === 1 ? '# ' : level === 2 ? '## ' : level === 3 ? '### ' : '';
+  const nextLines = lines.map((line, idx) => {
+    if (!affected.includes(idx)) return line;
+    const stripped = line.replace(/^\s*#{1,3}\s+/, '');
+    if (!prefix) return stripped;
+    if (line.startsWith(prefix)) return stripped;
+    return `${prefix}${stripped}`;
+  });
+
+  const nextText = nextLines.join('\n');
+  const delta = nextText.length - text.length;
+  return {
+    nextText,
+    nextStart: Math.max(0, end + delta),
+    nextEnd: Math.max(0, end + delta),
+  };
+}
+
+/**
+ * Detects an active @mention token immediately before the caret (for autocomplete dropdown).
+ */
+export function detectActiveMentionQuery(
+  text: string,
+  cursorPos: number
+): { query: string; atIndex: number } | null {
+  const clamped = Math.max(0, Math.min(text.length, cursorPos));
+  const before = text.slice(0, clamped);
+  const match = before.match(/(?:^|\s)@([A-Za-z0-9_.-]{0,24})$/);
+  if (!match || match.index === undefined) return null;
+  const atIndex = before.lastIndexOf('@');
+  if (atIndex < 0) return null;
+  return {
+    query: match[1] || '',
+    atIndex,
+  };
+}
+
+/**
+ * Inserts the chosen collaborator @mention cleanly (using underscores or clean single-token handle)
+ * followed by a trailing space so canvas inline mention highlighting triggers immediately.
+ */
+export function applyMentionSuggestion(
+  text: string,
+  atIndex: number,
+  cursorPos: number,
+  memberName: string
+): { nextText: string; nextCursor: number } {
+  const handle = memberName.trim().replace(/\s+/g, '.').replace(/[^A-Za-z0-9_.-]/g, '') || 'Teammate';
+  const insertion = `@${handle} `;
+  const nextText = text.slice(0, atIndex) + insertion + text.slice(cursorPos);
+  const nextCursor = atIndex + insertion.length;
+  return { nextText, nextCursor };
+}
+

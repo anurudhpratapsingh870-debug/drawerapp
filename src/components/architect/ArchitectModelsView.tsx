@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ExcalidrawElement } from '../../types/excalidraw';
 import {
   ArchitectureModelKind,
@@ -7,18 +7,32 @@ import {
   summarizeModelCounts,
 } from '../../utils/architectGovernanceEngine';
 import {
+  ConditionalFormatRule,
+  DEFAULT_CONDITIONAL_RULES,
+  SAMPLE_TELEMETRY_CSV,
+  applyDataLinkAndFormatting,
+  exportArchitectureModelsToCsv,
+  exportArchitectureModelsToJson,
+  parseTelemetryDataInput,
+} from '../../utils/architectDataLinkEngine';
+import {
   IconDatabase,
+  IconDownload,
   IconFlowGraph,
   IconSearch,
+  IconSpark,
+  IconUpload,
 } from '../icons/VelumIcons';
 
 interface ArchitectModelsViewProps {
+  boardTitle?: string;
   elements: ExcalidrawElement[];
   onPatchElement: (
     elementId: string,
     patch: Partial<ExcalidrawElement>,
     historyLabel?: string
   ) => void;
+  onApplyDataLinkElements?: (nextElements: ExcalidrawElement[], summary: string) => void;
   onJumpToMap: (elementId: string) => void;
   onLoadSample?: () => void;
 }
@@ -35,16 +49,112 @@ const STATUS_OPTIONS: Array<{
 ];
 
 export function ArchitectModelsView({
+  boardTitle = 'Architecture Board',
   elements,
   onPatchElement,
+  onApplyDataLinkElements,
   onJumpToMap,
   onLoadSample,
 }: ArchitectModelsViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<'all' | ArchitectureModelKind>('all');
+  const [showDataLinkPanel, setShowDataLinkPanel] = useState(false);
+  const [telemetryInput, setTelemetryInput] = useState('');
+  const [rules, setRules] = useState<ConditionalFormatRule[]>(DEFAULT_CONDITIONAL_RULES);
+  const [dataLinkStatus, setDataLinkStatus] = useState<{
+    tone: 'ok' | 'error';
+    message: string;
+  } | null>(null);
+  const dataLinkFileRef = useRef<HTMLInputElement | null>(null);
 
   const models = useMemo(() => extractArchitectureModels(elements), [elements]);
   const countsByKind = useMemo(() => summarizeModelCounts(models), [models]);
+
+  const elementById = useMemo(() => {
+    const map = new Map<string, ExcalidrawElement>();
+    for (const el of elements) map.set(el.id, el);
+    return map;
+  }, [elements]);
+
+  const downloadTextFile = (content: string, filename: string, mime: string) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const slug = (boardTitle || 'architecture')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+
+  const handleExportCsv = () => {
+    const csv = exportArchitectureModelsToCsv(elements);
+    downloadTextFile(csv, `${slug || 'architecture'}-service-registry.csv`, 'text/csv;charset=utf-8');
+  };
+
+  const handleExportJson = () => {
+    const json = exportArchitectureModelsToJson(elements, boardTitle);
+    downloadTextFile(json, `${slug || 'architecture'}-service-registry.json`, 'application/json');
+  };
+
+  const handleApplyDataLink = () => {
+    const raw = telemetryInput.trim();
+    if (!raw) {
+      setDataLinkStatus({
+        tone: 'error',
+        message: 'Paste CSV or JSON telemetry rows (or click Load Sample Telemetry) before binding.',
+      });
+      return;
+    }
+    let rows;
+    try {
+      rows = parseTelemetryDataInput(raw);
+    } catch {
+      setDataLinkStatus({
+        tone: 'error',
+        message: 'Invalid JSON or CSV syntax. Check quotes and brackets and try again.',
+      });
+      return;
+    }
+    if (rows.length === 0) {
+      setDataLinkStatus({
+        tone: 'error',
+        message: 'Could not parse any rows. Provide valid CSV headers or a JSON array of service objects.',
+      });
+      return;
+    }
+    const result = applyDataLinkAndFormatting(elements, rows, rules);
+    if (result.matchedCount === 0) {
+      setDataLinkStatus({
+        tone: 'error',
+        message: `Parsed ${rows.length} rows, but none matched active canvas node names. Check the "name" column against your service labels.`,
+      });
+      return;
+    }
+    const summary = `Bound ${result.matchedCount} service${result.matchedCount === 1 ? '' : 's'} · formatted ${result.formattedCount} node${result.formattedCount === 1 ? '' : 's'}`;
+    if (onApplyDataLinkElements) {
+      onApplyDataLinkElements(result.elements, summary);
+    } else {
+      result.elements.forEach((nextEl) => {
+        const prev = elementById.get(nextEl.id);
+        if (prev && prev.version !== nextEl.version) {
+          onPatchElement(nextEl.id, nextEl, 'Bind Telemetry Data');
+        }
+      });
+    }
+    const unmatchedSuffix =
+      result.unmatchedRowNames.length > 0
+        ? ` (${result.unmatchedRowNames.length} unmatched row${result.unmatchedRowNames.length === 1 ? '' : 's'})`
+        : '';
+    setDataLinkStatus({
+      tone: 'ok',
+      message: `${summary}${unmatchedSuffix}`,
+    });
+  };
 
   const connectorCount = useMemo(
     () =>
@@ -110,16 +220,194 @@ export function ArchitectModelsView({
               Live inventory extracted from your active Map. Edit runtime stack specs, team ownership, or deployment status directly and jump back to any component.
             </p>
           </div>
-          {models.length === 0 && onLoadSample && (
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={onLoadSample}
-              className="h-8 px-3.5 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-semibold whitespace-nowrap cursor-pointer"
+              data-testid="architect-datalink-toggle-btn"
+              onClick={() => setShowDataLinkPanel((v) => !v)}
+              className={`h-8 px-3 rounded-[7px] text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                showDataLinkPanel
+                  ? 'bg-[var(--velum-accent)] text-white'
+                  : 'border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:opacity-90'
+              }`}
             >
-              Load Sample Topology
+              <IconSpark className="w-3.5 h-3.5" />
+              <span>Live Data Link</span>
             </button>
-          )}
+            <button
+              type="button"
+              data-testid="architect-export-models-csv"
+              disabled={models.length === 0}
+              onClick={handleExportCsv}
+              className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-40 cursor-pointer"
+            >
+              <IconDownload className="w-3.5 h-3.5" />
+              <span>Export CSV</span>
+            </button>
+            <button
+              type="button"
+              data-testid="architect-export-models-json"
+              disabled={models.length === 0}
+              onClick={handleExportJson}
+              className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-40 cursor-pointer"
+            >
+              <IconDownload className="w-3.5 h-3.5" />
+              <span>Export JSON</span>
+            </button>
+            {models.length === 0 && onLoadSample && (
+              <button
+                type="button"
+                onClick={onLoadSample}
+                className="h-8 px-3.5 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-semibold whitespace-nowrap cursor-pointer"
+              >
+                Load Sample Topology
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Live Data Linking & Conditional Formatting Drawer */}
+        {showDataLinkPanel && (
+          <div
+            data-testid="architect-datalink-panel"
+            className="rounded-[10px] border border-[var(--velum-accent)]/35 bg-[var(--velum-surface)] p-4 space-y-3.5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-[13.5px] font-bold text-[var(--velum-ink)]">
+                  Live Telemetry Data Linking &amp; Conditional Formatting
+                </h3>
+                <p className="text-[11.5px] text-[var(--velum-ink-secondary)] mt-0.5">
+                  Import CSV or JSON metrics (owner, SLA, P99 latency, monthly cost, status) to bind live telemetry onto matching diagram nodes and auto-highlight SLO breaches.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="architect-datalink-sample-btn"
+                  onClick={() => {
+                    setTelemetryInput(SAMPLE_TELEMETRY_CSV);
+                    setDataLinkStatus(null);
+                  }}
+                  className="h-7.5 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                >
+                  Load Sample Telemetry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => dataLinkFileRef.current?.click()}
+                  className="h-7.5 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <IconUpload className="w-3 h-3" />
+                  <span>Upload CSV / JSON</span>
+                </button>
+                <input
+                  ref={dataLinkFileRef}
+                  type="file"
+                  accept=".csv,.json,.txt"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (f) {
+                      const txt = await f.text();
+                      setTelemetryInput(txt);
+                      setDataLinkStatus(null);
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-3">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="architect-telemetry-input"
+                  className="block text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]"
+                >
+                  Telemetry Source (CSV or JSON Array)
+                </label>
+                <textarea
+                  id="architect-telemetry-input"
+                  data-testid="architect-datalink-textarea"
+                  value={telemetryInput}
+                  onChange={(e) => setTelemetryInput(e.target.value)}
+                  rows={6}
+                  spellCheck={false}
+                  placeholder={`name,owner,sla,p99_ms,monthly_cost,status\nAPI Gateway,Edge Team,99.99%,42,1450,production`}
+                  className="w-full rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-canvas)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                  Conditional Formatting Rules
+                </div>
+                <div className="space-y-1.5">
+                  {rules.map((rule) => (
+                    <label
+                      key={rule.id}
+                      className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 hover:bg-[var(--velum-surface-muted)]/75 cursor-pointer text-[11.5px]"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={rule.enabled}
+                          onChange={() =>
+                            setRules((prev) =>
+                              prev.map((r) =>
+                                r.id === rule.id ? { ...r, enabled: !r.enabled } : r
+                              )
+                            )
+                          }
+                          className="accent-[var(--velum-accent)] cursor-pointer"
+                        />
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0 border"
+                          style={{
+                            backgroundColor: rule.backgroundColor,
+                            borderColor: rule.strokeColor,
+                          }}
+                        />
+                        <span className="font-medium text-[var(--velum-ink)] truncate">
+                          {rule.label}
+                        </span>
+                      </span>
+                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] shrink-0">
+                        {rule.badgeText}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--velum-border)]">
+              <div className="text-[11.5px] min-h-[18px]">
+                {dataLinkStatus && (
+                  <span
+                    data-testid="architect-datalink-status"
+                    className={
+                      dataLinkStatus.tone === 'error'
+                        ? 'text-rose-600 dark:text-rose-400 font-medium'
+                        : 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                    }
+                  >
+                    {dataLinkStatus.message}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                data-testid="architect-datalink-apply-btn"
+                onClick={handleApplyDataLink}
+                className="h-8 px-4 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-semibold cursor-pointer transition-colors"
+              >
+                Bind &amp; Format Canvas
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Summary KPI Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
@@ -225,8 +513,32 @@ export function ArchitectModelsView({
                       data-testid={`architect-model-row-${model.elementId}`}
                       className="hover:bg-[var(--velum-surface-muted)]/40 transition-colors"
                     >
-                      <td className="py-2.5 px-3.5 font-semibold text-[var(--velum-ink)] max-w-[180px] truncate">
-                        {model.name}
+                      <td className="py-2.5 px-3.5 font-semibold text-[var(--velum-ink)] max-w-[220px]">
+                        <div className="truncate">{model.name}</div>
+                        {(() => {
+                          const rawEl = elementById.get(model.elementId);
+                          const metrics = rawEl?.dataMetrics;
+                          if (!metrics || Object.keys(metrics).length === 0) return null;
+                          return (
+                            <div className="flex flex-wrap items-center gap-1 mt-1">
+                              {metrics.latencyMs !== undefined && (
+                                <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[9.5px] font-medium text-[var(--velum-ink-secondary)]">
+                                  p99 {metrics.latencyMs}ms
+                                </span>
+                              )}
+                              {metrics.costMonthly !== undefined && (
+                                <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[9.5px] font-medium text-[var(--velum-ink-secondary)]">
+                                  ${metrics.costMonthly}/mo
+                                </span>
+                              )}
+                              {metrics.sla !== undefined && (
+                                <span className="px-1.5 py-0.5 rounded-[4px] bg-emerald-500/10 font-mono text-[9.5px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                  SLA {metrics.sla}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         <span className="font-mono text-[11px] text-[var(--velum-ink-secondary)]">

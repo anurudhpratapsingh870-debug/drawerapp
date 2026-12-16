@@ -1,5 +1,6 @@
-import { ExcalidrawElement, Point } from '../types/excalidraw';
-import { getNormalizedBounds } from './excalidrawEngine';
+import type { ExcalidrawElement, Point } from '../types/excalidraw.ts';
+import { getNormalizedBounds } from './excalidrawEngine.ts';
+import { computeConnectorGeometry, computeParallelLaneOffset } from './connectorRouting.ts';
 export { getNormalizedBounds };
 
 export type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate';
@@ -784,12 +785,17 @@ function resolveBoundAnchorPoint(
 /**
  * Automatically recalculates start/end points of any arrows bound to moved or resized shapes,
  * while preserving explicit port anchors, intermediate polyline points, and curved control bends.
+ * Dynamically computes obstacle-avoiding orthogonal elbow routes and parallel lane offsets.
  */
 export function recomputeBoundArrows(
   elements: ExcalidrawElement[],
-  changedIds: Set<string>
+  changedIds: Set<string>,
+  options?: {
+    obstacles?: ExcalidrawElement[];
+  }
 ): ExcalidrawElement[] {
   const byId = new Map(elements.map((el) => [el.id, el]));
+  const obstacles = options?.obstacles ?? elements;
 
   return elements.map((el) => {
     if (el.isDeleted || (el.type !== 'arrow' && el.type !== 'line')) return el;
@@ -830,22 +836,56 @@ export function recomputeBoundArrows(
     const dEndX = endPt.x - oldEnd.x;
     const dEndY = endPt.y - oldEnd.y;
 
-    const nextPoints: Point[] =
-      pts.length <= 2
-        ? [
-            { x: 0, y: 0 },
-            { x: endPt.x - startPt.x, y: endPt.y - startPt.y },
-          ]
-        : pts.map((p, idx) => {
-            if (idx === 0) return { x: 0, y: 0 };
-            if (idx === pts.length - 1) return { x: endPt.x - startPt.x, y: endPt.y - startPt.y };
-            const t = idx / (pts.length - 1);
-            const wx = el.x + p.x + dStartX * (1 - t) + dEndX * t;
-            const wy = el.y + p.y + dStartY * (1 - t) + dEndY * t;
-            return { x: wx - startPt.x, y: wy - startPt.y };
-          });
+    const laneOffset = computeParallelLaneOffset(el, elements);
 
+    let nextPoints: Point[];
     let nextControlPoint = el.controlPoint;
+
+    if (el.arrowRouting === 'elbow') {
+      const tempArrow: ExcalidrawElement = {
+        ...el,
+        x: startPt.x,
+        y: startPt.y,
+        width: endPt.x - startPt.x,
+        height: endPt.y - startPt.y,
+        points: [{ x: 0, y: 0 }, { x: endPt.x - startPt.x, y: endPt.y - startPt.y }],
+      };
+      const geom = computeConnectorGeometry(tempArrow, obstacles, laneOffset);
+      nextPoints = geom.elbowPoints.map((p) => ({
+        x: p.x - startPt.x,
+        y: p.y - startPt.y,
+      }));
+    } else if (pts.length <= 2) {
+      nextPoints = [
+        { x: 0, y: 0 },
+        { x: endPt.x - startPt.x, y: endPt.y - startPt.y },
+      ];
+      if (el.arrowRouting === 'curved' && !el.controlPoint) {
+        const tempArrow: ExcalidrawElement = {
+          ...el,
+          x: startPt.x,
+          y: startPt.y,
+          width: endPt.x - startPt.x,
+          height: endPt.y - startPt.y,
+          points: nextPoints,
+        };
+        const geom = computeConnectorGeometry(tempArrow, obstacles, laneOffset);
+        nextControlPoint = {
+          x: geom.control.x - startPt.x,
+          y: geom.control.y - startPt.y,
+        };
+      }
+    } else {
+      nextPoints = pts.map((p, idx) => {
+        if (idx === 0) return { x: 0, y: 0 };
+        if (idx === pts.length - 1) return { x: endPt.x - startPt.x, y: endPt.y - startPt.y };
+        const t = idx / (pts.length - 1);
+        const wx = el.x + p.x + dStartX * (1 - t) + dEndX * t;
+        const wy = el.y + p.y + dStartY * (1 - t) + dEndY * t;
+        return { x: wx - startPt.x, y: wy - startPt.y };
+      });
+    }
+
     if (el.controlPoint) {
       const midDeltaX = (dStartX + dEndX) / 2;
       const midDeltaY = (dStartY + dEndY) / 2;

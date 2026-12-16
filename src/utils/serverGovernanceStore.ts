@@ -1,26 +1,30 @@
 import crypto from 'crypto';
+import { resolveTxt as nodeResolveTxt } from 'dns/promises';
 import fs from 'fs/promises';
 import path from 'path';
 import {
-  WorkspaceAiConfigPublic,
-  WorkspaceApiTokenSummary,
-  WorkspaceAuditLogEntry,
-  WorkspaceGovernancePublic,
-  WorkspaceSecurityPoliciesExtended,
-  WorkspaceTeamGroup,
-  WorkspaceWebhookSummary,
+  type WorkspaceAiConfigPublic,
+  type WorkspaceApiTokenSummary,
+  type WorkspaceAuditLogEntry,
+  type WorkspaceGovernancePublic,
+  type WorkspaceSecurityPoliciesExtended,
+  type WorkspaceTeamGroup,
+  type WorkspaceWebhookDelivery,
+  type WorkspaceWebhookSummary,
   createDefaultWorkspaceAiConfig,
   createDefaultWorkspacePolicies,
   isSafeWebhookTargetUrl,
   maskSecretKeyHint,
-} from './workspaceGovernanceEngine';
-import { generateBackupCodes, generateTotpSecret, buildOtpAuthUri, verifyTotpCode } from './totpEngine';
+} from './workspaceGovernanceEngine.ts';
+import { generateBackupCodes, generateTotpSecret, buildOtpAuthUri, verifyTotpCode } from './totpEngine.ts';
 
 interface StoredApiToken extends WorkspaceApiTokenSummary {
   tokenHash: string;
 }
 
-interface StoredWebhook extends WorkspaceWebhookSummary {}
+interface StoredWebhook extends WorkspaceWebhookSummary {
+  secret: string;
+}
 
 interface StoredAiConfig extends WorkspaceAiConfigPublic {
   customApiKey?: string;
@@ -48,13 +52,48 @@ interface PersistedGovernanceRecord {
   };
   apiTokens: StoredApiToken[];
   webhooks: StoredWebhook[];
+  webhookDeliveries: WorkspaceWebhookDelivery[];
   aiConfig: StoredAiConfig;
   shareProtections: Record<string, StoredShareProtection>;
   auditLogs: WorkspaceAuditLogEntry[];
 }
 
+export type TxtResolverFn = (hostname: string) => Promise<string[][]>;
+export type WebhookFetchFn = typeof fetch;
+
 function sha256Hex(raw: string): string {
   return crypto.createHash('sha256').update(raw).digest('hex');
+}
+
+export function buildHmacWebhookSignature(secret: string, timestampSec: number, rawBody: string): string {
+  const digest = crypto
+    .createHmac('sha256', secret)
+    .update(`${timestampSec}.${rawBody}`)
+    .digest('hex');
+  return `t=${timestampSec},v1=${digest}`;
+}
+
+export function verifyHmacWebhookSignature(
+  secret: string,
+  signatureHeader: string,
+  rawBody: string
+): boolean {
+  const parts = Object.fromEntries(
+    signatureHeader
+      .split(',')
+      .map((kv) => kv.trim().split('='))
+      .filter(([k, v]) => k && v)
+  ) as { t?: string; v1?: string };
+  if (!parts.t || !parts.v1) return false;
+  const expected = crypto
+    .createHmac('sha256', secret)
+    .update(`${parts.t}.${rawBody}`)
+    .digest('hex');
+  try {
+    return crypto.timingSafeEqual(Buffer.from(parts.v1, 'hex'), Buffer.from(expected, 'hex'));
+  } catch {
+    return false;
+  }
 }
 
 function createInitialGovernanceRecord(): PersistedGovernanceRecord {
@@ -88,6 +127,7 @@ function createInitialGovernanceRecord(): PersistedGovernanceRecord {
       },
     ],
     webhooks: [],
+    webhookDeliveries: [],
     aiConfig: createDefaultWorkspaceAiConfig(),
     shareProtections: {},
     auditLogs: [
@@ -107,9 +147,17 @@ function createInitialGovernanceRecord(): PersistedGovernanceRecord {
 export class ServerGovernanceStore {
   private filePath: string;
   private cache: PersistedGovernanceRecord | null = null;
+  private txtResolver: TxtResolverFn;
+  private webhookFetch: WebhookFetchFn;
+  private twoFactorSessions = new Map<string, { actor: string; expiresAt: number }>();
 
-  constructor(dataDir: string) {
+  constructor(
+    dataDir: string,
+    deps?: { txtResolver?: TxtResolverFn; webhookFetch?: WebhookFetchFn }
+  ) {
     this.filePath = path.join(dataDir, 'governance.json');
+    this.txtResolver = deps?.txtResolver || ((host) => nodeResolveTxt(host));
+    this.webhookFetch = deps?.webhookFetch || fetch;
   }
 
   private async load(): Promise<PersistedGovernanceRecord> {
@@ -121,6 +169,10 @@ export class ServerGovernanceStore {
         this.cache = {
           ...createInitialGovernanceRecord(),
           ...parsed,
+          policies: {
+            ...createDefaultWorkspacePolicies(),
+            ...parsed.policies,
+          },
           twoFactor: {
             enabled: Boolean(parsed.twoFactor?.enabled),
             pendingSecret: parsed.twoFactor?.pendingSecret,
@@ -131,7 +183,14 @@ export class ServerGovernanceStore {
               : [],
           },
           apiTokens: Array.isArray(parsed.apiTokens) ? parsed.apiTokens : [],
-          webhooks: Array.isArray(parsed.webhooks) ? parsed.webhooks : [],
+          webhooks: Array.isArray(parsed.webhooks)
+            ? parsed.webhooks.map((w) => ({
+                ...w,
+                secret: w.secret || `whsec_${crypto.randomBytes(24).toString('hex')}`,
+                secretHint: w.secretHint || maskSecretKeyHint(w.secret || 'whsec_rotated'),
+              }))
+            : [],
+          webhookDeliveries: Array.isArray(parsed.webhookDeliveries) ? parsed.webhookDeliveries : [],
           teams: Array.isArray(parsed.teams) ? parsed.teams : [],
           shareProtections:
             parsed.shareProtections && typeof parsed.shareProtections === 'object'
@@ -185,9 +244,14 @@ export class ServerGovernanceStore {
         enabled: rec.twoFactor.enabled,
         verifiedAt: rec.twoFactor.verifiedAt || null,
         backupCodesRemaining: rec.twoFactor.backupCodeHashes.length,
+        challengeRequired: Boolean(rec.policies.requireTwoFactorForAdmins && rec.twoFactor.enabled),
       },
       apiTokens: rec.apiTokens.map(({ tokenHash: _omit, ...pub }) => pub),
-      webhooks: rec.webhooks,
+      webhooks: rec.webhooks.map(({ secret: _omitSecret, ...pub }) => ({
+        ...pub,
+        secretHint: pub.secretHint || maskSecretKeyHint(_omitSecret),
+      })),
+      webhookDeliveries: rec.webhookDeliveries.slice(0, 40),
       aiConfig: {
         aiEnabled: rec.aiConfig.aiEnabled,
         allowExternalProviders: rec.aiConfig.allowExternalProviders,
@@ -219,45 +283,189 @@ export class ServerGovernanceStore {
     };
   }
 
+  /**
+   * Enforces admin 2FA verification when both `requireTwoFactorForAdmins` and `twoFactor.enabled` are active.
+   */
+  public async verifyAdminTwoFactorGate(input: {
+    codeOrBackup?: string;
+    sessionToken?: string;
+    actor?: string;
+  }): Promise<{ ok: true } | { ok: false; error: string }> {
+    const rec = await this.load();
+    if (!rec.policies.requireTwoFactorForAdmins || !rec.twoFactor.enabled) {
+      return { ok: true };
+    }
+
+    if (input.sessionToken) {
+      const sess = this.twoFactorSessions.get(input.sessionToken.trim());
+      if (sess && sess.expiresAt > Date.now()) {
+        return { ok: true };
+      }
+      if (sess) this.twoFactorSessions.delete(input.sessionToken.trim());
+    }
+
+    const candidate = (input.codeOrBackup || '').trim();
+    if (!candidate) {
+      return {
+        ok: false,
+        error: 'Two-factor verification code required because TOTP 2FA is enforced for workspace admins.',
+      };
+    }
+
+    const verified = await this.verifyTwoFactorChallenge(candidate, input.actor || 'admin');
+    if (!verified.ok) {
+      return {
+        ok: false,
+        error: 'Invalid TOTP 2FA or backup recovery code.',
+      };
+    }
+    return { ok: true };
+  }
+
+  public async createTwoFactorElevationSession(
+    codeOrBackup: string,
+    actor = 'admin'
+  ): Promise<{ sessionToken: string; expiresAt: string }> {
+    const res = await this.verifyTwoFactorChallenge(codeOrBackup, actor);
+    if (!res.ok) {
+      throw new Error('Invalid 6-digit authenticator code or backup recovery code.');
+    }
+    const sessionToken = `vlm_2fa_${crypto.randomBytes(20).toString('hex')}`;
+    const expiresAt = Date.now() + 15 * 60_000;
+    this.twoFactorSessions.set(sessionToken, { actor, expiresAt });
+    return { sessionToken, expiresAt: new Date(expiresAt).toISOString() };
+  }
+
+  public async verifyTwoFactorChallenge(
+    codeOrBackup: string,
+    actor = 'admin'
+  ): Promise<{ ok: boolean; usedBackupCode?: boolean }> {
+    const rec = await this.load();
+    if (!rec.twoFactor.enabled || !rec.twoFactor.activeSecret) {
+      return { ok: false };
+    }
+    const cleaned = codeOrBackup.trim();
+    if (verifyTotpCode(rec.twoFactor.activeSecret, cleaned, Date.now(), 1)) {
+      return { ok: true, usedBackupCode: false };
+    }
+    const candidateHash = sha256Hex(cleaned.toUpperCase());
+    const idx = rec.twoFactor.backupCodeHashes.findIndex((h) => {
+      try {
+        return crypto.timingSafeEqual(Buffer.from(h, 'hex'), Buffer.from(candidateHash, 'hex'));
+      } catch {
+        return false;
+      }
+    });
+    if (idx >= 0) {
+      rec.twoFactor.backupCodeHashes.splice(idx, 1);
+      this.pushAudit(
+        rec,
+        actor,
+        'security.2fa_backup_used',
+        actor,
+        `Used 1 single-use backup code (${rec.twoFactor.backupCodeHashes.length} remaining)`,
+        'security'
+      );
+      await this.save(rec);
+      return { ok: true, usedBackupCode: true };
+    }
+    return { ok: false };
+  }
+
   public async updatePolicies(
     patch: Partial<WorkspaceSecurityPoliciesExtended>,
     actor = 'admin'
   ): Promise<WorkspaceGovernancePublic> {
     const rec = await this.load();
+    const prevDomain = rec.policies.verifiedDomain;
+    const nextDomain =
+      typeof patch.verifiedDomain === 'string'
+        ? patch.verifiedDomain.trim().toLowerCase().slice(0, 120)
+        : rec.policies.verifiedDomain;
+
     rec.policies = {
       ...rec.policies,
       ...patch,
-      verifiedDomain:
-        typeof patch.verifiedDomain === 'string'
-          ? patch.verifiedDomain.trim().toLowerCase().slice(0, 120)
-          : rec.policies.verifiedDomain,
+      verifiedDomain: nextDomain,
+      // Reset domainVerified if the configured domain changed without verification
+      domainVerified:
+        nextDomain !== prevDomain ? false : rec.policies.domainVerified,
+      domainVerificationToken: rec.policies.domainVerificationToken,
     };
     this.pushAudit(
       rec,
       actor,
       'policies.updated',
       'security_policies',
-      `Updated policies (SSO=${rec.policies.ssoEnabled}, SCIM=${rec.policies.scimEnabled}, Retention=${rec.policies.retentionDays}d)`,
+      `Updated policies (SSO=${rec.policies.ssoEnabled}, SCIM=${rec.policies.scimEnabled}, 2FA=${rec.policies.requireTwoFactorForAdmins}, Retention=${rec.policies.retentionDays}d)`,
       'security'
     );
     await this.save(rec);
     return this.toPublic(rec);
   }
 
+  /**
+   * Performs genuine DNS TXT lookup against `_velum-verification.<domain>` and `<domain>`
+   * checking for `policies.domainVerificationToken`.
+   */
   public async verifyDomain(domain: string, actor = 'admin'): Promise<WorkspaceGovernancePublic> {
     const rec = await this.load();
-    const cleaned = domain.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
-    if (!cleaned || !cleaned.includes('.')) {
+    const cleaned = domain
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .split('/')[0]
+      .replace(/:\d+$/, '');
+    if (!cleaned || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(cleaned)) {
       throw new Error('Provide a valid domain name such as acme.io.');
     }
+
+    const expectedToken = rec.policies.domainVerificationToken;
+    const hostsToCheck = [`_velum-verification.${cleaned}`, cleaned];
+    const observedTxtValues: string[] = [];
+
+    for (const host of hostsToCheck) {
+      try {
+        const records = await this.txtResolver(host);
+        for (const chunks of records) {
+          const joined = chunks.join('').trim();
+          if (joined) observedTxtValues.push(joined);
+        }
+      } catch {
+        // Host may have NXDOMAIN/ENODATA while the alternate record exists
+      }
+    }
+
+    const matched = observedTxtValues.some((txt) => txt.includes(expectedToken));
+    const checkedAt = new Date().toISOString();
     rec.policies.verifiedDomain = cleaned;
+    rec.policies.lastDnsCheckAt = checkedAt;
+
+    if (!matched) {
+      rec.policies.domainVerified = false;
+      rec.policies.lastDnsStatus = `Missing TXT record on _velum-verification.${cleaned}`;
+      this.pushAudit(
+        rec,
+        actor,
+        'domain.verification_failed',
+        cleaned,
+        `DNS TXT verification failed for ${cleaned} (found ${observedTxtValues.length} TXT records, missing ${expectedToken})`,
+        'security'
+      );
+      await this.save(rec);
+      throw new Error(
+        `DNS TXT record not found for ${cleaned}. Add TXT "${expectedToken}" to _velum-verification.${cleaned} (or root @) and retry.`
+      );
+    }
+
     rec.policies.domainVerified = true;
+    rec.policies.lastDnsStatus = `Verified via DNS TXT (${checkedAt})`;
     this.pushAudit(
       rec,
       actor,
       'domain.verified',
       cleaned,
-      `Verified domain ownership for ${cleaned}`,
+      `Verified DNS TXT ownership for ${cleaned}`,
       'security'
     );
     await this.save(rec);
@@ -333,7 +541,7 @@ export class ServerGovernanceStore {
       activeSecret: candidateSecret,
       pendingSecret: undefined,
       verifiedAt: new Date().toISOString(),
-      backupCodeHashes: backupCodes.map((c) => sha256Hex(c)),
+      backupCodeHashes: backupCodes.map((c) => sha256Hex(c.toUpperCase())),
     };
     this.pushAudit(
       rec,
@@ -357,6 +565,7 @@ export class ServerGovernanceStore {
       verifiedAt: null,
       backupCodeHashes: [],
     };
+    this.twoFactorSessions.clear();
     this.pushAudit(rec, actor, 'security.2fa_disabled', actor, 'Disabled TOTP two-factor authentication.', 'security');
     await this.save(rec);
     return this.toPublic(rec);
@@ -441,25 +650,111 @@ export class ServerGovernanceStore {
       events: WorkspaceWebhookSummary['events'];
     },
     actor = 'admin'
-  ): Promise<WorkspaceGovernancePublic> {
+  ): Promise<{ signingSecret: string; governance: WorkspaceGovernancePublic }> {
     const checked = isSafeWebhookTargetUrl(input.url);
     if (!checked.ok) {
       throw new Error(checked.error);
     }
     const rec = await this.load();
+    const signingSecret = `whsec_${crypto.randomBytes(24).toString('hex')}`;
     const hook: StoredWebhook = {
       id: `wh_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
       name: input.name.trim().slice(0, 80) || checked.url.hostname,
       url: checked.url.toString(),
       events: input.events.length > 0 ? input.events : ['board.updated'],
       enabled: true,
-      lastDeliveryStatus: 'Ready',
+      secret: signingSecret,
+      secretHint: maskSecretKeyHint(signingSecret),
+      lastDeliveryStatus: 'Ready (HMAC-SHA256 signed)',
       lastDeliveryAt: null,
     };
     rec.webhooks = [hook, ...rec.webhooks].slice(0, 30);
-    this.pushAudit(rec, actor, 'webhook.created', hook.url, `Configured webhook "${hook.name}"`, 'security');
+    this.pushAudit(rec, actor, 'webhook.created', hook.url, `Configured HMAC webhook "${hook.name}"`, 'security');
     await this.save(rec);
-    return this.toPublic(rec);
+    return { signingSecret, governance: this.toPublic(rec) };
+  }
+
+  public async rotateWebhookSecret(
+    webhookId: string,
+    actor = 'admin'
+  ): Promise<{ signingSecret: string; governance: WorkspaceGovernancePublic }> {
+    const rec = await this.load();
+    const hook = rec.webhooks.find((w) => w.id === webhookId);
+    if (!hook) throw new Error('Webhook not found.');
+    const nextSecret = `whsec_${crypto.randomBytes(24).toString('hex')}`;
+    hook.secret = nextSecret;
+    hook.secretHint = maskSecretKeyHint(nextSecret);
+    this.pushAudit(rec, actor, 'webhook.secret_rotated', hook.name, `Rotated signing secret (${hook.secretHint})`, 'security');
+    await this.save(rec);
+    return { signingSecret: nextSecret, governance: this.toPublic(rec) };
+  }
+
+  private async deliverSingleWebhook(
+    rec: PersistedGovernanceRecord,
+    hook: StoredWebhook,
+    event: string,
+    payload: Record<string, unknown>
+  ): Promise<WorkspaceWebhookDelivery> {
+    const checked = isSafeWebhookTargetUrl(hook.url);
+    const deliveryId = `whd_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+    const timestampSec = Math.floor(Date.now() / 1000);
+    const bodyObj = {
+      id: deliveryId,
+      event,
+      sentAt: new Date(timestampSec * 1000).toISOString(),
+      webhookId: hook.id,
+      data: payload,
+    };
+    const rawBody = JSON.stringify(bodyObj);
+    const signatureHeader = buildHmacWebhookSignature(hook.secret, timestampSec, rawBody);
+    const started = Date.now();
+
+    let statusCode: number | null = null;
+    let ok = false;
+    let statusText = 'Blocked by URL policy';
+
+    if (checked.ok) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 3500);
+        const resp = await this.webhookFetch(checked.url.toString(), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Velum-Event': event,
+            'X-Velum-Delivery': deliveryId,
+            'X-Velum-Timestamp': String(timestampSec),
+            'X-Velum-Signature-256': signatureHeader,
+          },
+          body: rawBody,
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+        statusCode = resp.status;
+        ok = resp.ok;
+        statusText = resp.ok ? `Delivered (${resp.status})` : `Remote returned ${resp.status}`;
+      } catch (err) {
+        statusText = `Queued / unreachable (${err instanceof Error ? err.message.slice(0, 48) : 'network'})`;
+      }
+    }
+
+    const delivery: WorkspaceWebhookDelivery = {
+      id: deliveryId,
+      webhookId: hook.id,
+      webhookName: hook.name,
+      event,
+      timestamp: new Date().toISOString(),
+      ok,
+      statusCode,
+      statusText,
+      durationMs: Math.max(1, Date.now() - started),
+      signatureHeader: `${signatureHeader.slice(0, 26)}…`,
+    };
+
+    hook.lastDeliveryStatus = statusText;
+    hook.lastDeliveryAt = delivery.timestamp;
+    rec.webhookDeliveries = [delivery, ...rec.webhookDeliveries].slice(0, 50);
+    return delivery;
   }
 
   public async testWebhook(webhookId: string, actor = 'admin'): Promise<WorkspaceGovernancePublic> {
@@ -469,27 +764,41 @@ export class ServerGovernanceStore {
     const checked = isSafeWebhookTargetUrl(hook.url);
     if (!checked.ok) throw new Error(checked.error);
 
-    let deliveryStatus = 'Delivered (200 OK)';
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 3500);
-      const resp = await fetch(checked.url.toString(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Velum-Event': 'webhook.test' },
-        body: JSON.stringify({ event: 'webhook.test', webhookId: hook.id, sentAt: new Date().toISOString() }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeout);
-      deliveryStatus = resp.ok ? `Delivered (${resp.status})` : `Remote returned ${resp.status}`;
-    } catch (err) {
-      deliveryStatus = `Queued / unreachable (${err instanceof Error ? err.message.slice(0, 48) : 'network'})`;
-    }
-
-    hook.lastDeliveryStatus = deliveryStatus;
-    hook.lastDeliveryAt = new Date().toISOString();
-    this.pushAudit(rec, actor, 'webhook.tested', hook.name, deliveryStatus);
+    const delivery = await this.deliverSingleWebhook(rec, hook, 'webhook.test', {
+      triggeredBy: actor,
+      message: 'Signed HMAC-SHA256 verification ping from Velum Studio',
+    });
+    this.pushAudit(rec, actor, 'webhook.tested', hook.name, delivery.statusText);
     await this.save(rec);
     return this.toPublic(rec);
+  }
+
+  public async dispatchEvent(
+    event: 'board.updated' | 'share.created' | 'member.invited' | 'comment.added',
+    payload: Record<string, unknown>,
+    actor = 'system'
+  ): Promise<WorkspaceWebhookDelivery[]> {
+    const rec = await this.load();
+    const matching = rec.webhooks.filter((w) => w.enabled && w.events.includes(event));
+    if (matching.length === 0) return [];
+
+    const deliveries: WorkspaceWebhookDelivery[] = [];
+    for (const hook of matching) {
+      const delivery = await this.deliverSingleWebhook(rec, hook, event, {
+        actor,
+        ...payload,
+      });
+      deliveries.push(delivery);
+    }
+    this.pushAudit(
+      rec,
+      actor,
+      `webhook.dispatched`,
+      event,
+      `Dispatched HMAC-signed "${event}" to ${deliveries.length} subscriber(s)`
+    );
+    await this.save(rec);
+    return deliveries;
   }
 
   public async deleteWebhook(webhookId: string, actor = 'admin'): Promise<WorkspaceGovernancePublic> {

@@ -22,74 +22,662 @@ const baseProps = (size: number, className?: string): React.SVGProps<SVGSVGEleme
 export function VelumBrandMark({
   size = 26,
   monochrome = false,
+  tileMode = 'raw',
   className = 'shrink-0',
 }: {
   size?: number;
   monochrome?: boolean;
+  tileMode?: 'raw' | 'dark' | 'light';
   className?: string;
 }) {
-  const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const id = React.useId().replace(/:/g, '');
+  const sq =
+    'M 24 0.5 C 44.5 0.5 47.5 3.5 47.5 24 C 47.5 44.5 44.5 47.5 24 47.5 C 3.5 47.5 0.5 44.5 0.5 24 C 0.5 3.5 3.5 0.5 24 0.5 Z';
+
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 32 32"
+      viewBox="0 0 48 48"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
       className={className}
     >
-      {!monochrome && (
-        <defs>
-          <linearGradient id={`vbm-bg-${uid}`} x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="var(--velum-accent)" />
-            <stop offset="100%" stopColor="#0E1C47" />
+      <defs>
+        <linearGradient id={`${id}-c`} x1="9" y1="16" x2="36" y2="41" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FF7A45" />
+          <stop offset="100%" stopColor="#F43F5E" />
+        </linearGradient>
+        <linearGradient id={`${id}-b`} x1="12" y1="6" x2="39" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#38BDF8" />
+          <stop offset="100%" stopColor="#2563EB" />
+        </linearGradient>
+        <linearGradient id={`${id}-o`} x1="12" y1="15" x2="18" y2="33" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#5B46F6" />
+          <stop offset="100%" stopColor="#2E1065" />
+        </linearGradient>
+        <clipPath id={`${id}-cl`}>
+          <path d="M 35.71 36.62 A 16 16 0 0 1 11.26 16.10 A 4.4 4.4 0 0 1 18.38 21.27 A 7.2 7.2 0 0 0 29.38 30.50 A 4.4 4.4 0 0 1 35.71 36.62 Z" />
+        </clipPath>
+        {tileMode === 'dark' && (
+          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#1E222E" />
+            <stop offset="100%" stopColor="#0D1017" />
           </linearGradient>
-          <linearGradient id={`vbm-ice-${uid}`} x1="24" y1="9" x2="17" y2="24" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#DCE9FF" />
-            <stop offset="100%" stopColor="#7AA5FF" />
+        )}
+        {tileMode === 'light' && (
+          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="100%" stopColor="#F1F5F9" />
           </linearGradient>
-        </defs>
+        )}
+      </defs>
+      {tileMode === 'dark' && (
+        <path d={sq} fill={`url(#${id}-bg)`} stroke="#FFFFFF" strokeOpacity={0.14} strokeWidth="1" />
       )}
-      <rect
-        x="1.5"
-        y="1.5"
-        width="29"
-        height="29"
-        rx="9"
-        fill={monochrome ? 'currentColor' : `url(#vbm-bg-${uid})`}
-        fillOpacity={monochrome ? 0.12 : 1}
-        stroke={monochrome ? 'currentColor' : '#C9DAFF'}
-        strokeOpacity={monochrome ? 0.55 : 0.34}
-        strokeWidth={monochrome ? 1.4 : 0.9}
-      />
-      {/* Left folded matte vellum ribbon */}
-      <path
-        d="M8.2 9.4L15.4 23.8L18.1 18.4L13.1 9.4H8.2Z"
-        fill={monochrome ? 'currentColor' : '#FFFFFF'}
-      />
-      {/* Right frosted translucent cobalt plane */}
-      <path
-        d="M18.9 9.4L15.8 15.8L18.4 21L23.8 9.4H18.9Z"
-        fill={monochrome ? 'currentColor' : `url(#vbm-ice-${uid})`}
-        fillOpacity={monochrome ? 0.55 : 0.96}
-      />
-      {/* Subtle architectural compass jewel pivot */}
-      <circle
-        cx="16"
-        cy="9.2"
-        r="2.1"
-        fill={monochrome ? 'currentColor' : '#E7B454'}
-        stroke={monochrome ? 'none' : '#FFF4D4'}
-        strokeWidth="0.65"
-      />
+      {tileMode === 'light' && (
+        <path d={sq} fill={`url(#${id}-bg)`} stroke="#0F172A" strokeOpacity={0.10} strokeWidth="1" />
+      )}
+      <g transform={tileMode !== 'raw' ? 'translate(24 24) scale(0.75) translate(-24 -24)' : undefined}>
+        <path
+          d="M 35.71 36.62 A 16 16 0 0 1 11.26 16.10 A 4.4 4.4 0 0 1 18.38 21.27 A 7.2 7.2 0 0 0 29.38 30.50 A 4.4 4.4 0 0 1 35.71 36.62 Z"
+          fill={monochrome ? 'currentColor' : `url(#${id}-c)`}
+        />
+        <path
+          d="M 38.31 11.38 A 16 16 0 0 0 13.86 31.90 A 4.4 4.4 0 0 0 20.98 26.73 A 7.2 7.2 0 0 1 31.98 17.50 A 4.4 4.4 0 0 0 38.31 11.38 Z"
+          fill={monochrome ? 'currentColor' : `url(#${id}-b)`}
+          fillOpacity={monochrome ? 0.6 : 1}
+        />
+        <path
+          clipPath={`url(#${id}-cl)`}
+          d="M 38.31 11.38 A 16 16 0 0 0 13.86 31.90 A 4.4 4.4 0 0 0 20.98 26.73 A 7.2 7.2 0 0 1 31.98 17.50 A 4.4 4.4 0 0 0 38.31 11.38 Z"
+          fill={monochrome ? 'currentColor' : `url(#${id}-o)`}
+          fillOpacity={monochrome ? 0.35 : 1}
+        />
+      </g>
     </svg>
   );
+}
+
+/* Bespoke Calque Studio Emblems */
+export function VelumSketchEmblem({
+  size = 22,
+  tileMode = 'raw',
+  className = 'shrink-0',
+}: {
+  size?: number;
+  tileMode?: 'raw' | 'dark' | 'light';
+  className?: string;
+}) {
+  const id = React.useId().replace(/:/g, '');
+  const sq =
+    'M 24 0.5 C 44.5 0.5 47.5 3.5 47.5 24 C 47.5 44.5 44.5 47.5 24 47.5 C 3.5 47.5 0.5 44.5 0.5 24 C 0.5 3.5 3.5 0.5 24 0.5 Z';
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      className={className}
+    >
+      <defs>
+        <linearGradient id={`${id}-c`} x1="0" y1="-10" x2="27" y2="2" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FF7A45" />
+          <stop offset="100%" stopColor="#F43F5E" />
+        </linearGradient>
+        <linearGradient id={`${id}-a`} x1="0" y1="10" x2="27" y2="-2" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FDE047" />
+          <stop offset="100%" stopColor="#F59E0B" />
+        </linearGradient>
+        <linearGradient id={`${id}-o`} x1="2" y1="0" x2="26" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#BE123C" />
+          <stop offset="100%" stopColor="#881337" />
+        </linearGradient>
+        <linearGradient id={`${id}-t`} x1="10" y1="36" x2="40" y2="36" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#F59E0B" />
+          <stop offset="100%" stopColor="#FF7A45" />
+        </linearGradient>
+        <clipPath id={`${id}-cl`}>
+          <path d="M 0 0 C 5.5 -6.5 13 -10.5 21.5 -8.5 C 25.5 -7.5 27.5 -4.2 27.5 -0.8 C 27.5 1.8 25 3 22 2.5 L 0 0 Z" />
+        </clipPath>
+        {tileMode === 'dark' && (
+          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#1E222E" />
+            <stop offset="100%" stopColor="#0D1017" />
+          </linearGradient>
+        )}
+        {tileMode === 'light' && (
+          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="100%" stopColor="#F1F5F9" />
+          </linearGradient>
+        )}
+      </defs>
+      {tileMode === 'dark' && (
+        <path d={sq} fill={`url(#${id}-bg)`} stroke="#FFFFFF" strokeOpacity={0.14} strokeWidth="1" />
+      )}
+      {tileMode === 'light' && (
+        <path d={sq} fill={`url(#${id}-bg)`} stroke="#0F172A" strokeOpacity={0.10} strokeWidth="1" />
+      )}
+      <g transform={tileMode !== 'raw' ? 'translate(24 24) scale(0.75) translate(-24 -24)' : undefined}>
+        <path
+          d="M 14.5 31.5 C 9.5 36.5 8 39.5 14 39.5 C 21 39.5 24 35.5 31.5 36.2 C 35 36.5 37.5 35.8 39.5 34.5"
+          stroke={`url(#${id}-t)`}
+          strokeWidth="5.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <g transform="translate(14.5 31.5) rotate(-45)">
+          <path
+            d="M 0 0 C 5.5 6.5 13 10.5 21.5 8.5 C 25.5 7.5 27.5 4.2 27.5 0.8 C 27.5 -1.8 25 -3 22 -2.5 L 0 0 Z"
+            fill={`url(#${id}-a)`}
+          />
+          <path
+            d="M 0 0 C 5.5 -6.5 13 -10.5 21.5 -8.5 C 25.5 -7.5 27.5 -4.2 27.5 -0.8 C 27.5 1.8 25 3 22 2.5 L 0 0 Z"
+            fill={`url(#${id}-c)`}
+          />
+          <path
+            clipPath={`url(#${id}-cl)`}
+            d="M 0 0 C 5.5 6.5 13 10.5 21.5 8.5 C 25.5 7.5 27.5 4.2 27.5 0.8 C 27.5 -1.8 25 -3 22 -2.5 L 0 0 Z"
+            fill={`url(#${id}-o)`}
+          />
+          <line x1="2" y1="0" x2="11.5" y2="0" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
+          <circle cx="13.5" cy="0" r="2.4" fill="#FFFFFF" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+export function VelumWorkshopEmblem({
+  size = 22,
+  tileMode = 'raw',
+  className = 'shrink-0',
+}: {
+  size?: number;
+  tileMode?: 'raw' | 'dark' | 'light';
+  className?: string;
+}) {
+  const id = React.useId().replace(/:/g, '');
+  const sq =
+    'M 24 0.5 C 44.5 0.5 47.5 3.5 47.5 24 C 47.5 44.5 44.5 47.5 24 47.5 C 3.5 47.5 0.5 44.5 0.5 24 C 0.5 3.5 3.5 0.5 24 0.5 Z';
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      className={className}
+    >
+      <defs>
+        <linearGradient id={`${id}-a`} x1="6.5" y1="7" x2="28" y2="28.5" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FDE047" />
+          <stop offset="100%" stopColor="#F59E0B" />
+        </linearGradient>
+        <linearGradient id={`${id}-m`} x1="17" y1="12.5" x2="38.5" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#34D399" />
+          <stop offset="100%" stopColor="#059669" />
+        </linearGradient>
+        <linearGradient id={`${id}-o`} x1="17" y1="12.5" x2="28" y2="28.5" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#047857" />
+          <stop offset="100%" stopColor="#064E3B" />
+        </linearGradient>
+        <linearGradient id={`${id}-c`} x1="28" y1="27" x2="41" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#6366F1" />
+          <stop offset="100%" stopColor="#3730A3" />
+        </linearGradient>
+        <clipPath id={`${id}-cl`}>
+          <rect x="6.5" y="7" width="21.5" height="21.5" rx="5.8" transform="rotate(-8 17.25 17.75)" />
+        </clipPath>
+        {tileMode === 'dark' && (
+          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#1E222E" />
+            <stop offset="100%" stopColor="#0D1017" />
+          </linearGradient>
+        )}
+        {tileMode === 'light' && (
+          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="100%" stopColor="#F1F5F9" />
+          </linearGradient>
+        )}
+      </defs>
+      {tileMode === 'dark' && (
+        <path d={sq} fill={`url(#${id}-bg)`} stroke="#FFFFFF" strokeOpacity={0.14} strokeWidth="1" />
+      )}
+      {tileMode === 'light' && (
+        <path d={sq} fill={`url(#${id}-bg)`} stroke="#0F172A" strokeOpacity={0.10} strokeWidth="1" />
+      )}
+      <g transform={tileMode !== 'raw' ? 'translate(24 24) scale(0.75) translate(-24 -24)' : undefined}>
+        <rect
+          x="6.5"
+          y="7"
+          width="21.5"
+          height="21.5"
+          rx="5.8"
+          transform="rotate(-8 17.25 17.75)"
+          fill={`url(#${id}-a)`}
+        />
+        <g transform="rotate(5 27.75 23.25)">
+          <path
+            d="M 22.5 12.5 H 33 A 5.5 5.5 0 0 1 38.5 18 V 26.5 L 31 34 H 22.5 A 5.5 5.5 0 0 1 17 28.5 V 18 A 5.5 5.5 0 0 1 22.5 12.5 Z"
+            fill={`url(#${id}-m)`}
+          />
+        </g>
+        <g clipPath={`url(#${id}-cl)`}>
+          <path
+            transform="rotate(5 27.75 23.25)"
+            d="M 22.5 12.5 H 33 A 5.5 5.5 0 0 1 38.5 18 V 26.5 L 31 34 H 22.5 A 5.5 5.5 0 0 1 17 28.5 V 18 A 5.5 5.5 0 0 1 22.5 12.5 Z"
+            fill={`url(#${id}-o)`}
+          />
+        </g>
+        <path
+          transform="rotate(5 27.75 23.25)"
+          d="M 31 34 V 28.8 Q 31 26.5 33.3 26.5 H 38.5 Z"
+          fill="#047857"
+        />
+        <circle cx="13" cy="13.5" r="3.3" fill="#FF5A36" stroke="#FFFFFF" strokeWidth="1.35" />
+        <path
+          d="M 29.9 27.5 Q 28 27 28.5 28.9 L 31.1 38.4 Q 31.6 40.2 32.4 38.7 L 34.3 35.2 Q 35.0 34.0 36.2 33.3 L 39.7 31.4 Q 41.2 30.6 39.4 30.1 Z"
+          fill={`url(#${id}-c)`}
+          stroke="#FFFFFF"
+          strokeOpacity={0.35}
+          strokeWidth="0.9"
+          strokeLinejoin="round"
+        />
+      </g>
+    </svg>
+  );
+}
+
+export function VelumArchitectEmblem({
+  size = 22,
+  tileMode = 'raw',
+  className = 'shrink-0',
+}: {
+  size?: number;
+  tileMode?: 'raw' | 'dark' | 'light';
+  className?: string;
+}) {
+  const id = React.useId().replace(/:/g, '');
+  const sq =
+    'M 24 0.5 C 44.5 0.5 47.5 3.5 47.5 24 C 47.5 44.5 44.5 47.5 24 47.5 C 3.5 47.5 0.5 44.5 0.5 24 C 0.5 3.5 3.5 0.5 24 0.5 Z';
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      className={className}
+    >
+      <defs>
+        <linearGradient id={`${id}-c`} x1="7" y1="22" x2="25" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#38BDF8" />
+          <stop offset="100%" stopColor="#0284C7" />
+        </linearGradient>
+        <linearGradient id={`${id}-b`} x1="11.5" y1="17" x2="29.5" y2="35" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#3B82F6" />
+          <stop offset="100%" stopColor="#1D4ED8" />
+        </linearGradient>
+        <linearGradient id={`${id}-o`} x1="11.5" y1="22" x2="25" y2="35" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#4338CA" />
+          <stop offset="100%" stopColor="#1E1B4B" />
+        </linearGradient>
+        <linearGradient id={`${id}-w`} x1="14.5" y1="9.5" x2="38.5" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#6366F1" />
+          <stop offset="100%" stopColor="#4338CA" />
+        </linearGradient>
+        <clipPath id={`${id}-cl`}>
+          <rect x="7" y="22" width="18" height="18" rx="4.8" />
+        </clipPath>
+        {tileMode === 'dark' && (
+          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#1E222E" />
+            <stop offset="100%" stopColor="#0D1017" />
+          </linearGradient>
+        )}
+        {tileMode === 'light' && (
+          <linearGradient id={`${id}-bg`} x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="100%" stopColor="#F1F5F9" />
+          </linearGradient>
+        )}
+      </defs>
+      {tileMode === 'dark' && (
+        <path d={sq} fill={`url(#${id}-bg)`} stroke="#FFFFFF" strokeOpacity={0.14} strokeWidth="1" />
+      )}
+      {tileMode === 'light' && (
+        <path d={sq} fill={`url(#${id}-bg)`} stroke="#0F172A" strokeOpacity={0.10} strokeWidth="1" />
+      )}
+      <g transform={tileMode !== 'raw' ? 'translate(24 24) scale(0.75) translate(-24 -24)' : undefined}>
+        <path
+          d="M 14.5 9.5 H 33.7 A 4.8 4.8 0 0 1 38.5 14.3 V 38"
+          stroke={`url(#${id}-w)`}
+          strokeWidth="4.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path d="M 29.5 26 H 38.5" stroke={`url(#${id}-w)`} strokeWidth="4.4" strokeLinecap="round" />
+        <rect x="7" y="22" width="18" height="18" rx="4.8" fill={`url(#${id}-c)`} />
+        <rect x="11.5" y="17" width="18" height="18" rx="4.8" fill={`url(#${id}-b)`} />
+        <rect clipPath={`url(#${id}-cl)`} x="11.5" y="17" width="18" height="18" rx="4.8" fill={`url(#${id}-o)`} />
+        <rect x="15" y="21.7" width="10.5" height="2.3" rx="1.15" fill="#FFFFFF" fillOpacity={0.92} />
+        <rect x="15" y="26" width="7" height="2.3" rx="1.15" fill="#FFFFFF" fillOpacity={0.52} />
+        <circle cx="14.5" cy="9.5" r="3.6" fill="#312E81" />
+        <circle cx="14.5" cy="9.5" r="1.6" fill="#FFFFFF" />
+        <circle cx="29.5" cy="26" r="3.4" fill="#312E81" />
+        <circle cx="29.5" cy="26" r="1.5" fill="#FFFFFF" />
+        <circle cx="38.5" cy="38" r="3.6" fill="#0284C7" />
+        <circle cx="38.5" cy="38" r="1.6" fill="#FFFFFF" />
+      </g>
+    </svg>
+  );
+}
+
+export function CalquePlanEmblem({
+  size = 20,
+  tileMode = 'raw',
+  className = 'shrink-0',
+}: {
+  size?: number;
+  tileMode?: 'raw' | 'dark' | 'light';
+  className?: string;
+}) {
+  const uid = React.useId().replace(/:/g, '');
+  const showTile = tileMode !== 'raw';
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+      <defs>
+        <linearGradient id={`${uid}-p1`} x1="8" y1="10" x2="36" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#14B8A6" />
+          <stop offset="100%" stopColor="#0F766E" />
+        </linearGradient>
+        <linearGradient id={`${uid}-p2`} x1="16" y1="22" x2="40" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#34D399" />
+          <stop offset="100%" stopColor="#059669" />
+        </linearGradient>
+      </defs>
+      {showTile && (
+        <rect
+          x="1"
+          y="1"
+          width="46"
+          height="46"
+          rx="12"
+          fill={tileMode === 'dark' ? '#0D1317' : '#F4FBF8'}
+          stroke={tileMode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)'}
+        />
+      )}
+      <g transform={showTile ? 'translate(5.2, 5.2) scale(0.78)' : undefined}>
+        <rect x="7" y="10" width="21" height="7.5" rx="3.75" fill={`url(#${uid}-p1)`} />
+        <rect x="16" y="21" width="24" height="7.5" rx="3.75" fill={`url(#${uid}-p2)`} />
+        <rect x="10" y="32" width="16" height="7.5" rx="3.75" fill="#0F172A" opacity="0.86" />
+        <path d="M28 13.75 H34 Q36 13.75 36 16 V19" stroke="#0F766E" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+        <rect x="33.5" y="31.5" width="7.5" height="7.5" rx="2" transform="rotate(45 37.25 35.25)" fill="#F59E0B" />
+      </g>
+    </svg>
+  );
+}
+
+export function CalqueFrameEmblem({
+  size = 20,
+  tileMode = 'raw',
+  className = 'shrink-0',
+}: {
+  size?: number;
+  tileMode?: 'raw' | 'dark' | 'light';
+  className?: string;
+}) {
+  const uid = React.useId().replace(/:/g, '');
+  const showTile = tileMode !== 'raw';
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+      <defs>
+        <linearGradient id={`${uid}-f1`} x1="8" y1="8" x2="36" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#8B5CF6" />
+          <stop offset="100%" stopColor="#5B21B6" />
+        </linearGradient>
+      </defs>
+      {showTile && (
+        <rect
+          x="1"
+          y="1"
+          width="46"
+          height="46"
+          rx="12"
+          fill={tileMode === 'dark' ? '#13101D' : '#F8F5FF'}
+          stroke={tileMode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)'}
+        />
+      )}
+      <g transform={showTile ? 'translate(5.2, 5.2) scale(0.78)' : undefined}>
+        <rect x="8" y="9" width="22" height="30" rx="5" fill={`url(#${uid}-f1)`} />
+        <rect x="12" y="14" width="14" height="5" rx="2" fill="#FFFFFF" opacity="0.92" />
+        <rect x="12" y="22" width="14" height="11" rx="2.5" fill="#FFFFFF" opacity="0.28" />
+        <rect x="27" y="17" width="13" height="22" rx="4" fill="#EC4899" />
+        <path d="M25 25 C29 25 29 28 33 28" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="33.5" cy="28" r="2.6" fill="#FFFFFF" />
+      </g>
+    </svg>
+  );
+}
+
+export function CalqueFlowEmblem({
+  size = 20,
+  tileMode = 'raw',
+  className = 'shrink-0',
+}: {
+  size?: number;
+  tileMode?: 'raw' | 'dark' | 'light';
+  className?: string;
+}) {
+  const uid = React.useId().replace(/:/g, '');
+  const showTile = tileMode !== 'raw';
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+      <defs>
+        <linearGradient id={`${uid}-fl1`} x1="6" y1="12" x2="42" y2="36" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0EA5E9" />
+          <stop offset="100%" stopColor="#0369A1" />
+        </linearGradient>
+      </defs>
+      {showTile && (
+        <rect
+          x="1"
+          y="1"
+          width="46"
+          height="46"
+          rx="12"
+          fill={tileMode === 'dark' ? '#0C151D' : '#F3FAFF'}
+          stroke={tileMode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)'}
+        />
+      )}
+      <g transform={showTile ? 'translate(5.2, 5.2) scale(0.78)' : undefined}>
+        <circle cx="11.5" cy="24" r="5" fill="#10B981" />
+        <path d="M16.5 24 H20.5" stroke="#0369A1" strokeWidth="2.6" strokeLinecap="round" />
+        <rect x="20.5" y="17.5" width="13" height="13" rx="2.6" transform="rotate(45 27 24)" fill={`url(#${uid}-fl1)`} />
+        <path d="M35.5 24 H39.5" stroke="#0369A1" strokeWidth="2.6" strokeLinecap="round" />
+        <circle cx="40.5" cy="24" r="4" fill="#0F172A" />
+        <circle cx="27" cy="24" r="2.4" fill="#FFFFFF" />
+      </g>
+    </svg>
+  );
+}
+
+export function CalqueAtlasEmblem({
+  size = 20,
+  tileMode = 'raw',
+  className = 'shrink-0',
+}: {
+  size?: number;
+  tileMode?: 'raw' | 'dark' | 'light';
+  className?: string;
+}) {
+  const uid = React.useId().replace(/:/g, '');
+  const showTile = tileMode !== 'raw';
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+      <defs>
+        <linearGradient id={`${uid}-a1`} x1="10" y1="10" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#F59E0B" />
+          <stop offset="100%" stopColor="#B45309" />
+        </linearGradient>
+      </defs>
+      {showTile && (
+        <rect
+          x="1"
+          y="1"
+          width="46"
+          height="46"
+          rx="12"
+          fill={tileMode === 'dark' ? '#19140C' : '#FFFBF2'}
+          stroke={tileMode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)'}
+        />
+      )}
+      <g transform={showTile ? 'translate(5.2, 5.2) scale(0.78)' : undefined}>
+        <path d="M24 24 L12 13 M24 24 L36 13 M24 24 L13 35 M24 24 L36 35" stroke="#D97706" strokeWidth="2.6" strokeLinecap="round" />
+        <circle cx="12" cy="13" r="4.5" fill="#0EA5E9" />
+        <circle cx="36" cy="13" r="4.5" fill="#10B981" />
+        <circle cx="13" cy="35" r="4.5" fill="#8B5CF6" />
+        <circle cx="36" cy="35" r="4.5" fill="#F43F5E" />
+        <circle cx="24" cy="24" r="7.5" fill={`url(#${uid}-a1)`} />
+        <circle cx="24" cy="24" r="2.8" fill="#FFFFFF" />
+      </g>
+    </svg>
+  );
+}
+
+export function CalqueDeckEmblem({
+  size = 20,
+  tileMode = 'raw',
+  className = 'shrink-0',
+}: {
+  size?: number;
+  tileMode?: 'raw' | 'dark' | 'light';
+  className?: string;
+}) {
+  const uid = React.useId().replace(/:/g, '');
+  const showTile = tileMode !== 'raw';
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true" className={className}>
+      <defs>
+        <linearGradient id={`${uid}-d1`} x1="8" y1="10" x2="40" y2="36" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#F43F5E" />
+          <stop offset="100%" stopColor="#BE123C" />
+        </linearGradient>
+      </defs>
+      {showTile && (
+        <rect
+          x="1"
+          y="1"
+          width="46"
+          height="46"
+          rx="12"
+          fill={tileMode === 'dark' ? '#1A0F14' : '#FFF5F7'}
+          stroke={tileMode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)'}
+        />
+      )}
+      <g transform={showTile ? 'translate(5.2, 5.2) scale(0.78)' : undefined}>
+        <rect x="11" y="8" width="28" height="20" rx="4" fill="#FB7185" opacity="0.45" />
+        <rect x="7" y="13" width="32" height="22" rx="5" fill={`url(#${uid}-d1)`} />
+        <path d="M20 19.5 L29 24 L20 28.5 Z" fill="#FFFFFF" />
+        <path d="M18 39 H30" stroke="#0F172A" strokeWidth="2.8" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
+
+export function VelumStudioEmblem({
+  app,
+  size = 20,
+  tileMode = 'raw',
+  className = 'shrink-0',
+}: {
+  app: 'sketch' | 'workshop' | 'architect' | 'plan' | 'frame' | 'flow' | 'atlas' | 'deck';
+  size?: number;
+  tileMode?: 'raw' | 'dark' | 'light';
+  className?: string;
+}) {
+  if (app === 'sketch') return <VelumSketchEmblem size={size} tileMode={tileMode} className={className} />;
+  if (app === 'workshop') return <VelumWorkshopEmblem size={size} tileMode={tileMode} className={className} />;
+  if (app === 'architect') return <VelumArchitectEmblem size={size} tileMode={tileMode} className={className} />;
+  if (app === 'plan') return <CalquePlanEmblem size={size} tileMode={tileMode} className={className} />;
+  if (app === 'frame') return <CalqueFrameEmblem size={size} tileMode={tileMode} className={className} />;
+  if (app === 'flow') return <CalqueFlowEmblem size={size} tileMode={tileMode} className={className} />;
+  if (app === 'atlas') return <CalqueAtlasEmblem size={size} tileMode={tileMode} className={className} />;
+  return <CalqueDeckEmblem size={size} tileMode={tileMode} className={className} />;
+}
+
+/* Calque Brand & Studio Component Aliases */
+export const CalqueBrandMark = VelumBrandMark;
+export const CalqueTraceEmblem = VelumSketchEmblem;
+export const CalqueHuddleEmblem = VelumWorkshopEmblem;
+export const CalqueSchemaEmblem = VelumArchitectEmblem;
+export const CalqueStudioEmblem = VelumStudioEmblem;
+
+export type EditorialStampId = 'approved' | 'ship-it' | 'spark' | 'review' | 'pin';
+
+export function VelumEditorialStampSVG({
+  stamp,
+  size = 20,
+  className = 'shrink-0',
+}: {
+  stamp: EditorialStampId;
+  size?: number;
+  className?: string;
+}) {
+  switch (stamp) {
+    case 'approved':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <circle cx="12" cy="12" r="9.2" fill="#c8e6cd" stroke="currentColor" strokeWidth="1.75" />
+          <path d="M8 12.2L10.8 15L16.3 9.2" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'ship-it':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <path d="M4.5 13.5L19.5 4.8L14.8 19.6L11.7 13.9L4.5 13.5Z" fill="#dceeb1" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'spark':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <path d="M12 3L14.4 9.6L21 12L14.4 14.4L12 21L9.6 14.4L3 12L9.6 9.6L12 3Z" fill="#c5b0f4" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'review':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <rect x="3.5" y="4.5" width="17" height="12.5" rx="3" fill="#f4ecd6" stroke="currentColor" strokeWidth="1.75" />
+          <path d="M8 17L6 20.5L11.5 17" fill="#f4ecd6" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+          <path d="M8 9.5H16M8 12.8H13.2" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
+        </svg>
+      );
+    case 'pin':
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <circle cx="12" cy="9.5" r="5.5" fill="#f3c9b6" stroke="currentColor" strokeWidth="1.75" />
+          <path d="M12 15V21" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+          <circle cx="12" cy="9.5" r="1.6" fill="currentColor" />
+        </svg>
+      );
+  }
 }
 
 /*
  * From Uiverse.io by gustavofusco - https://uiverse.io/gustavofusco/rare-pug-90
  * MIT License, Copyright (c) gustavofusco (Gustavo Sperandio)
+ * Restyled in Velum Editorial Monochrome + Pastel Lime/Coral/Cream Palette
  */
 export interface VelumPencilLoaderProps {
   size?: number;
@@ -138,7 +726,7 @@ export function VelumPencilLoader({
         strokeLinecap="round"
         strokeDashoffset="439.82"
         strokeDasharray="439.82 439.82"
-        strokeWidth="2"
+        strokeWidth="2.5"
         stroke="currentColor"
         fill="none"
         r="70"
@@ -151,7 +739,7 @@ export function VelumPencilLoader({
             strokeDashoffset="402"
             strokeDasharray="402.12 402.12"
             strokeWidth="30"
-            stroke="hsl(223,90%,50%)"
+            stroke="#141416"
             r="64"
             className="velum-uiverse-pencil__body1"
           />
@@ -160,7 +748,7 @@ export function VelumPencilLoader({
             strokeDashoffset="465"
             strokeDasharray="464.96 464.96"
             strokeWidth="10"
-            stroke="hsl(223,90%,60%)"
+            stroke="#dceeb1"
             r="74"
             className="velum-uiverse-pencil__body2"
           />
@@ -169,26 +757,26 @@ export function VelumPencilLoader({
             strokeDashoffset="339"
             strokeDasharray="339.29 339.29"
             strokeWidth="10"
-            stroke="hsl(223,90%,40%)"
+            stroke="#27272a"
             r="54"
             className="velum-uiverse-pencil__body3"
           />
         </g>
         <g transform="rotate(-90) translate(49,0)" className="velum-uiverse-pencil__eraser">
           <g className="velum-uiverse-pencil__eraser-skew">
-            <rect height="30" width="30" ry="5" rx="5" fill="hsl(223,90%,70%)" />
-            <rect clipPath={`url(#${clipId})`} height="30" width="5" fill="hsl(223,90%,60%)" />
-            <rect height="20" width="30" fill="hsl(223,10%,90%)" />
-            <rect height="20" width="15" fill="hsl(223,10%,70%)" />
-            <rect height="20" width="5" fill="hsl(223,10%,80%)" />
-            <rect height="2" width="30" y="6" fill="hsla(223,10%,10%,0.2)" />
-            <rect height="2" width="30" y="13" fill="hsla(223,10%,10%,0.2)" />
+            <rect height="30" width="30" ry="5" rx="5" fill="#f3c9b6" />
+            <rect clipPath={`url(#${clipId})`} height="30" width="5" fill="#e5b39c" />
+            <rect height="20" width="30" fill="#f7f7f5" />
+            <rect height="20" width="15" fill="#e6e6e6" />
+            <rect height="20" width="5" fill="#d4d4d8" />
+            <rect height="2" width="30" y="6" fill="rgba(0,0,0,0.22)" />
+            <rect height="2" width="30" y="13" fill="rgba(0,0,0,0.22)" />
           </g>
         </g>
         <g transform="rotate(-90) translate(49,-30)" className="velum-uiverse-pencil__point">
-          <polygon points="15 0,30 30,0 30" fill="hsl(33,90%,70%)" />
-          <polygon points="15 0,6 30,0 30" fill="hsl(33,90%,50%)" />
-          <polygon points="15 0,20 10,10 10" fill="hsl(223,10%,10%)" />
+          <polygon points="15 0,30 30,0 30" fill="#f4ecd6" />
+          <polygon points="15 0,6 30,0 30" fill="#e2d5b5" />
+          <polygon points="15 0,20 10,10 10" fill="#000000" />
         </g>
       </g>
     </svg>
@@ -212,26 +800,26 @@ export function createUiversePencilSvgDataUrl(): string {
       <rect height="30" width="30" ry="5" rx="5"></rect>
     </clipPath>
   </defs>
-  <circle cx="100" cy="100" transform="rotate(-113,100,100)" stroke-linecap="round" stroke-dashoffset="190" stroke-dasharray="439.82 439.82" stroke-width="2.5" stroke="#1b43c6" fill="none" r="70"></circle>
+  <circle cx="100" cy="100" transform="rotate(-113,100,100)" stroke-linecap="round" stroke-dashoffset="190" stroke-dasharray="439.82 439.82" stroke-width="2.5" stroke="#000000" fill="none" r="70"></circle>
   <g transform="translate(100,100) rotate(24)">
     <g fill="none">
-      <circle transform="rotate(-145)" stroke-dashoffset="210" stroke-dasharray="402.12 402.12" stroke-width="30" stroke="hsl(223,90%,50%)" r="64"></circle>
-      <circle transform="rotate(-145)" stroke-dashoffset="242" stroke-dasharray="464.96 464.96" stroke-width="10" stroke="hsl(223,90%,60%)" r="74"></circle>
-      <circle transform="rotate(-145)" stroke-dashoffset="176" stroke-dasharray="339.29 339.29" stroke-width="10" stroke="hsl(223,90%,40%)" r="54"></circle>
+      <circle transform="rotate(-145)" stroke-dashoffset="210" stroke-dasharray="402.12 402.12" stroke-width="30" stroke="#141416" r="64"></circle>
+      <circle transform="rotate(-145)" stroke-dashoffset="242" stroke-dasharray="464.96 464.96" stroke-width="10" stroke="#dceeb1" r="74"></circle>
+      <circle transform="rotate(-145)" stroke-dashoffset="176" stroke-dasharray="339.29 339.29" stroke-width="10" stroke="#27272a" r="54"></circle>
     </g>
     <g transform="rotate(-20) translate(49,0)">
-      <rect height="30" width="30" ry="5" rx="5" fill="hsl(223,90%,70%)"></rect>
-      <rect clip-path="url(#pencil-eraser-stamp)" height="30" width="5" fill="hsl(223,90%,60%)"></rect>
-      <rect height="20" width="30" fill="hsl(223,10%,90%)"></rect>
-      <rect height="20" width="15" fill="hsl(223,10%,70%)"></rect>
-      <rect height="20" width="5" fill="hsl(223,10%,80%)"></rect>
-      <rect height="2" width="30" y="6" fill="hsla(223,10%,10%,0.2)"></rect>
-      <rect height="2" width="30" y="13" fill="hsla(223,10%,10%,0.2)"></rect>
+      <rect height="30" width="30" ry="5" rx="5" fill="#f3c9b6"></rect>
+      <rect clip-path="url(#pencil-eraser-stamp)" height="30" width="5" fill="#e5b39c"></rect>
+      <rect height="20" width="30" fill="#f7f7f5"></rect>
+      <rect height="20" width="15" fill="#e6e6e6"></rect>
+      <rect height="20" width="5" fill="#d4d4d8"></rect>
+      <rect height="2" width="30" y="6" fill="rgba(0,0,0,0.22)"></rect>
+      <rect height="2" width="30" y="13" fill="rgba(0,0,0,0.22)"></rect>
     </g>
     <g transform="rotate(-145) translate(49,-30)">
-      <polygon points="15 0,30 30,0 30" fill="hsl(33,90%,70%)"></polygon>
-      <polygon points="15 0,6 30,0 30" fill="hsl(33,90%,50%)"></polygon>
-      <polygon points="15 0,20 10,10 10" fill="hsl(223,10%,10%)"></polygon>
+      <polygon points="15 0,30 30,0 30" fill="#f4ecd6"></polygon>
+      <polygon points="15 0,6 30,0 30" fill="#e2d5b5"></polygon>
+      <polygon points="15 0,20 10,10 10" fill="#000000"></polygon>
     </g>
   </g>
 </svg>`;
@@ -1582,6 +2170,27 @@ export function IconSection({ size = 16, className, ...rest }: VelumIconProps) {
     </svg>
   );
 }
+
+export function IconBell({ size = 16, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <path
+        d="M10 2.5C7.5 2.5 5.8 4.2 5.8 6.8V11.2L4.2 13.5H15.8L14.2 11.2V6.8C14.2 4.2 12.5 2.5 10 2.5Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8.2 14.8C8.5 16 9.2 16.8 10 16.8C10.8 16.8 11.5 16 11.8 14.8"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 
 
 

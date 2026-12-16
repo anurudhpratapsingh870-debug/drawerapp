@@ -58,16 +58,17 @@ import {
   VelumSketchArtwork,
   VelumHeroSketchBackdrop,
 } from './VelumSketchArtwork';
+import { TrustCredentialIcon } from './icons/TrustEcosystemIcons';
 
 const STUDIO_TEAMS = [
-  'Helios Cloud',
-  'Northstar',
-  'Kinetix',
-  'Strata Data',
-  'Veridian',
-  'Aether Labs',
-  'Lattice',
-  'Monolith',
+  'GitHub',
+  'Linear',
+  'Slack',
+  'PostgreSQL',
+  'Kubernetes',
+  'AWS',
+  'Google Cloud',
+  'VS Code',
 ];
 
 interface HomeViewProps {
@@ -275,7 +276,7 @@ export function HomeMarketingView({
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-1.5">
               <div className="font-mono-tabular text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--velum-accent)]">
-                Crafted directly in Velum
+                Crafted directly in Calque
               </div>
               <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-[var(--velum-ink)]">
                 Every stroke, arrow, and spec stays native to the canvas
@@ -596,7 +597,7 @@ export function HomeMarketingView({
                       Mermaid Parser
                     </div>
                     <p className="text-xs text-white/60 mt-1.5 leading-relaxed">
-                      Convert Mermaid flowcharts into tactile, cleanly routed Velum nodes in milliseconds.
+                      Convert Mermaid flowcharts into tactile, cleanly routed Calque nodes in milliseconds.
                     </p>
                   </button>
 
@@ -981,6 +982,10 @@ interface PricingViewProps {
 export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewProps) {
   const [billingCycle, setBillingCycle] = useState<'annual' | 'monthly'>('annual');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [mobileCompareTier, setMobileCompareTier] = useState<'solo' | 'plus' | 'team'>('plus');
+  const [openCompareCats, setOpenCompareCats] = useState<Record<string, boolean>>({
+    [PRICING_COMPARISON_CATEGORIES[0]?.category ?? '']: true,
+  });
   const [teamSeats, setTeamSeats] = useState<number>(12);
   const [calcSector, setCalcSector] = useState<string>('Software & Cloud');
 
@@ -991,31 +996,29 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
   const annualHoursSaved = hoursSavedPerWeek * 50;
 
   return (
-    <div className="bg-[var(--velum-bg)] text-[var(--velum-ink)] transition-colors">
-      <div className="max-w-6xl mx-auto pt-14 pb-20 px-6">
+    <div className="bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff] transition-colors">
+      <div className="max-w-[1280px] mx-auto pt-14 sm:pt-20 pb-24 px-5 sm:px-8 lg:px-12">
         {/* Header */}
-        <div className="text-center max-w-2xl mx-auto">
-          <div className="text-xs font-semibold tracking-[0.04em] text-[var(--velum-accent)]">
-            Transparent Pricing
-          </div>
-          <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-[-0.03em] text-[var(--velum-ink)] mt-2">
+        <div className="max-w-3xl space-y-5">
+          <p className="figma-eyebrow">Transparent Pricing</p>
+          <h1 className="figma-display-xl text-[#000000] dark:text-[#ffffff]">
             Start free. Scale when your studio grows.
           </h1>
-          <p className="text-sm text-[var(--velum-ink-secondary)] mt-3 leading-relaxed">
-            Sketch, Workshop, and Architect are free forever for solo builders. Upgrade to Velum Plus or Team for cloud collections, 24h Open Sessions, embeds, and SSO.
+          <p className="text-[18px] sm:text-[20px] font-light leading-[1.45] tracking-[-0.14px] max-w-2xl">
+            Trace, Huddle, and Schema are free forever for solo builders. Upgrade to Calque Plus or Team for cloud collections, 24h Open Sessions, embeds, and SSO.
           </p>
 
-          {/* Billing Cycle Toggle */}
-          <div className="mt-7 inline-flex items-center p-1 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] gap-1">
+          {/* Pill Billing Cycle Toggle (pricing-tab-default + pricing-tab-selected) */}
+          <div className="pt-2 flex flex-wrap items-center gap-2">
             <button
               type="button"
               data-testid="pricing-billing-monthly"
               aria-pressed={billingCycle === 'monthly'}
               onClick={() => setBillingCycle('monthly')}
-              className={`px-4 py-1.5 rounded-[7px] text-xs font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[44px] px-5 rounded-[50px] text-[16px] font-medium tracking-[-0.10px] transition-all active:scale-[0.97] cursor-pointer ${
                 billingCycle === 'monthly'
-                  ? 'bg-[#0F172A] text-white dark:bg-white dark:text-[#0F172A]'
-                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                  : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22]'
               }`}
             >
               Monthly
@@ -1025,52 +1028,54 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               data-testid="pricing-billing-annual"
               aria-pressed={billingCycle === 'annual'}
               onClick={() => setBillingCycle('annual')}
-              className={`px-4 py-1.5 rounded-[7px] text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
+              className={`min-h-[44px] px-5 rounded-[50px] text-[16px] font-medium tracking-[-0.10px] transition-all active:scale-[0.97] cursor-pointer inline-flex items-center gap-2 ${
                 billingCycle === 'annual'
-                  ? 'bg-[#0F172A] text-white dark:bg-white dark:text-[#0F172A]'
-                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                  : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22]'
               }`}
             >
               <span>Annual</span>
-              <span className="font-mono-tabular text-[10px] opacity-85">-20%</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-85">-20%</span>
             </button>
           </div>
         </div>
 
-        {/* Crisp 3-Tier Plan Grid: Velum Solo, Velum Plus, Velum Team */}
+        {/* Crisp 3-Tier Plan Grid (24px hairline pricing-cards; 1-up <768, 2-up 768-959, 3-up >=960) */}
         <div
           data-testid="pricing-tiers-grid"
-          className="mt-12 grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch"
+          className="mt-14 grid grid-cols-1 md:grid-cols-2 min-[960px]:grid-cols-3 gap-6 items-stretch"
         >
           {/* SOLO */}
           <article
             data-testid="pricing-card-solo"
-            className="rounded-[16px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-7 flex flex-col justify-between shadow-[var(--velum-shadow-sm)]"
+            className="figma-pricing-card flex flex-col justify-between"
           >
             <div>
-              <div className="font-mono-tabular text-[10.5px] uppercase tracking-[0.1em] text-[var(--velum-ink-muted)] mb-2">
+              <div className="font-mono text-[11px] uppercase tracking-[0.60px] opacity-70 mb-3">
                 Solo Edition · Local Vault
               </div>
-              <div className="flex items-baseline justify-between gap-3 pb-5 border-b border-[var(--velum-border)]">
+              <div className="flex items-baseline justify-between gap-3 pb-6 border-b border-[#f1f1f1] dark:border-[#2a2a2e]">
                 <div>
-                  <h2 className="font-display text-2xl font-bold text-[var(--velum-ink)]">
-                    Velum Solo
+                  <h2 className="font-sans text-[24px] font-bold leading-[1.35]">
+                    Calque Solo
                   </h2>
-                  <p className="text-xs text-[var(--velum-ink-muted)] mt-1">
+                  <p className="text-[14px] font-light opacity-75 mt-1">
                     Instant browser studio
                   </p>
                 </div>
                 <div className="text-right shrink-0">
-                  <div className="font-mono-tabular text-3xl font-bold text-[var(--velum-ink)]">
+                  <div className="font-sans text-[32px] font-semibold tracking-[-0.5px]">
                     $0
                   </div>
-                  <div className="text-[11px] text-[var(--velum-ink-muted)]">free forever</div>
+                  <div className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-65">
+                    free forever
+                  </div>
                 </div>
               </div>
 
-              <ul className="mt-5 space-y-3 text-xs text-[var(--velum-ink-secondary)]">
+              <ul className="mt-6 space-y-3.5 text-[15px] font-light leading-[1.45]">
                 {[
-                  'Full Sketch, Workshop & Architect canvases',
+                  'Full Trace, Huddle & Schema canvases',
                   'RoughJS hand-drawn strokes, stickies & timers',
                   'Offline IndexedDB vault + .excalidraw import/export',
                   '15 AI diagram & wireframe syntheses per day',
@@ -1078,14 +1083,14 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                   'Crisp PNG, SVG & JSON open export',
                 ].map((feat) => (
                   <li key={feat} className="flex items-start gap-2.5">
-                    <IconCheckCircle size={15} className="text-[var(--velum-pine)] shrink-0 mt-0.5" />
+                    <span className="figma-checkmark mt-0.5" aria-hidden="true">✓</span>
                     <span>{feat}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="mt-7 pt-5 border-t border-[var(--velum-border)]">
+            <div className="mt-8 pt-6 border-t border-[#f1f1f1] dark:border-[#2a2a2e]">
               <VelumButton variant="secondary" size="lg" onClick={onOpenEditor} className="w-full">
                 Open Solo Studio
               </VelumButton>
@@ -1095,40 +1100,37 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
           {/* PLUS (RECOMMENDED) */}
           <article
             data-testid="pricing-card-plus"
-            className="rounded-[16px] border-2 border-[var(--velum-accent)] bg-[var(--velum-surface)] p-7 flex flex-col justify-between shadow-[var(--velum-shadow-md)]"
+            className="rounded-[24px] border-2 border-[#000000] dark:border-[#ffffff] bg-[#ffffff] dark:bg-[#141416] p-6 flex flex-col justify-between"
           >
             <div>
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="font-mono-tabular text-[10.5px] uppercase tracking-[0.1em] text-[var(--velum-accent)] font-semibold">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="inline-block px-2.5 py-1 rounded-[6px] bg-[#dceeb1] text-[#000000] font-mono text-[11px] uppercase tracking-[0.60px] font-medium">
                   Plus Edition · Most Popular
                 </span>
-                <span className="font-mono-tabular text-[10.5px] font-semibold text-[var(--velum-pine)]">
-                  Excalidraw+ &amp; FigJam Pro
-                </span>
               </div>
-              <div className="flex items-baseline justify-between gap-3 pb-5 border-b border-[var(--velum-border)]">
+              <div className="flex items-baseline justify-between gap-3 pb-6 border-b border-[#f1f1f1] dark:border-[#2a2a2e]">
                 <div>
-                  <h2 className="font-display text-2xl font-bold text-[var(--velum-ink)]">
-                    Velum Plus
+                  <h2 className="font-sans text-[24px] font-bold leading-[1.35]">
+                    Calque Plus
                   </h2>
-                  <p className="text-xs text-[var(--velum-accent)] font-medium mt-1">
+                  <p className="text-[14px] font-light opacity-75 mt-1">
                     For builders &amp; facilitators
                   </p>
                 </div>
                 <div className="text-right shrink-0">
                   <div
                     data-testid="pricing-plus-amount"
-                    className="font-mono-tabular text-3xl font-bold text-[var(--velum-ink)]"
+                    className="font-sans text-[32px] font-semibold tracking-[-0.5px]"
                   >
                     ${plusPrice}
                   </div>
-                  <div className="text-[11px] text-[var(--velum-ink-muted)]">
-                    per editor / mo {billingCycle === 'annual' ? '(yearly)' : ''}
+                  <div className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-65">
+                    / editor / mo {billingCycle === 'annual' ? 'yearly' : ''}
                   </div>
                 </div>
               </div>
 
-              <ul className="mt-5 space-y-3 text-xs text-[var(--velum-ink-secondary)]">
+              <ul className="mt-6 space-y-3.5 text-[15px] font-light leading-[1.45]">
                 {[
                   'Everything in Solo, plus unlimited cloud boards',
                   'Read-only stakeholder links & live <iframe> embeds',
@@ -1138,14 +1140,14 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                   '200 AI syntheses/day + cloud synced community kits',
                 ].map((feat) => (
                   <li key={feat} className="flex items-start gap-2.5">
-                    <IconCheckCircle size={15} className="text-[var(--velum-accent)] shrink-0 mt-0.5" />
+                    <span className="figma-checkmark mt-0.5" aria-hidden="true">✓</span>
                     <span>{feat}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="mt-7 pt-5 border-t border-[var(--velum-border)] space-y-2.5">
+            <div className="mt-8 pt-6 border-t border-[#f1f1f1] dark:border-[#2a2a2e] space-y-3">
               <VelumButton
                 variant="primary"
                 size="lg"
@@ -1155,8 +1157,8 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 Start 14-day Plus Trial
                 <IconArrowRight size={15} />
               </VelumButton>
-              <p className="text-[11px] text-center text-[var(--velum-ink-muted)]">
-                No credit card required · Workshop guests always join free
+              <p className="font-mono text-[11px] uppercase tracking-[0.05em] text-center opacity-65">
+                No credit card required · Guests join free
               </p>
             </div>
           </article>
@@ -1164,35 +1166,35 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
           {/* TEAM & ORG */}
           <article
             data-testid="pricing-card-team"
-            className="rounded-[16px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-7 flex flex-col justify-between shadow-[var(--velum-shadow-sm)]"
+            className="figma-pricing-card flex flex-col justify-between md:col-span-2 min-[960px]:col-span-1"
           >
             <div>
-              <div className="font-mono-tabular text-[10.5px] uppercase tracking-[0.1em] text-[var(--velum-ink-muted)] mb-2">
+              <div className="font-mono text-[11px] uppercase tracking-[0.60px] opacity-70 mb-3">
                 Team &amp; Org · Governance
               </div>
-              <div className="flex items-baseline justify-between gap-3 pb-5 border-b border-[var(--velum-border)]">
+              <div className="flex items-baseline justify-between gap-3 pb-6 border-b border-[#f1f1f1] dark:border-[#2a2a2e]">
                 <div>
-                  <h2 className="font-display text-2xl font-bold text-[var(--velum-ink)]">
-                    Velum Team
+                  <h2 className="font-sans text-[24px] font-bold leading-[1.35]">
+                    Calque Team
                   </h2>
-                  <p className="text-xs text-[var(--velum-ink-muted)] mt-1">
+                  <p className="text-[14px] font-light opacity-75 mt-1">
                     For product &amp; platform orgs
                   </p>
                 </div>
                 <div className="text-right shrink-0">
                   <div
                     data-testid="pricing-team-amount"
-                    className="font-mono-tabular text-3xl font-bold text-[var(--velum-ink)]"
+                    className="font-sans text-[32px] font-semibold tracking-[-0.5px]"
                   >
                     ${teamPrice}
                   </div>
-                  <div className="text-[11px] text-[var(--velum-ink-muted)]">
-                    per editor / mo {billingCycle === 'annual' ? '(yearly)' : ''}
+                  <div className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-65">
+                    / editor / mo {billingCycle === 'annual' ? 'yearly' : ''}
                   </div>
                 </div>
               </div>
 
-              <ul className="mt-5 space-y-3 text-xs text-[var(--velum-ink-secondary)]">
+              <ul className="mt-6 space-y-3.5 text-[15px] font-light leading-[1.45]">
                 {[
                   'Everything in Plus, with unlimited version history',
                   'SAML / Google Workspace SSO & domain capture',
@@ -1202,14 +1204,14 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                   'Bring Your Own Model Key (BYOK) + priority support',
                 ].map((feat) => (
                   <li key={feat} className="flex items-start gap-2.5">
-                    <IconCheckCircle size={15} className="text-[var(--velum-accent)] shrink-0 mt-0.5" />
+                    <span className="figma-checkmark mt-0.5" aria-hidden="true">✓</span>
                     <span>{feat}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="mt-7 pt-5 border-t border-[var(--velum-border)]">
+            <div className="mt-8 pt-6 border-t border-[#f1f1f1] dark:border-[#2a2a2e]">
               <VelumButton
                 variant="secondary"
                 size="lg"
@@ -1222,14 +1224,14 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
           </article>
         </div>
 
-        {/* Interactive Cross-Sector Team Value & Seat Calculator */}
-        <section className="mt-14 rounded-[16px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-6 sm:p-8 shadow-[var(--velum-shadow-sm)]">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-[var(--velum-border)]">
-            <div>
-              <div className="text-xs font-semibold tracking-[0.04em] text-[var(--velum-accent)]">
+        {/* Interactive Studio Estimator — Warm Cream Color Block */}
+        <section className="mt-20 figma-color-block figma-color-block-bleed figma-block-cream space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-black/10">
+            <div className="space-y-2">
+              <p className="font-mono text-[12px] uppercase tracking-[0.60px] text-[#000000] opacity-75">
                 Interactive Studio Estimator
-              </div>
-              <h2 className="font-display text-xl sm:text-2xl font-bold mt-1">
+              </p>
+              <h2 className="font-sans text-[26px] sm:text-[32px] font-semibold tracking-[-0.02em] leading-[1.15] text-[#000000]">
                 Calculate team investment &amp; weekly hours reclaimed
               </h2>
             </div>
@@ -1238,7 +1240,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               align="right"
               value={calcSector}
               onChange={setCalcSector}
-              className="min-w-[210px]"
+              className="min-w-[220px]"
               options={SECTOR_BLUEPRINTS.map((s) => ({
                 value: s.sectorLabel,
                 label: `Sector: ${s.sectorLabel}`,
@@ -1246,11 +1248,11 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
             />
           </div>
 
-          <div className="mt-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-            <div className="md:col-span-6 space-y-3">
-              <div className="flex items-center justify-between text-xs font-semibold">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+            <div className="md:col-span-6 space-y-4">
+              <div className="flex items-center justify-between text-[15px] font-medium text-[#000000]">
                 <span>Active Plus Editors ({calcSector})</span>
-                <span className="font-mono-tabular text-base text-[var(--velum-accent)]">
+                <span className="font-mono text-[18px] font-semibold">
                   {teamSeats} seats
                 </span>
               </div>
@@ -1263,7 +1265,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 aria-label="Active Studio Editors Count"
                 className="velum-slider"
               />
-              <div className="flex justify-between text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
+              <div className="flex justify-between font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000]/70">
                 <span>1 solo</span>
                 <span>25 pod</span>
                 <span>50 dept</span>
@@ -1271,50 +1273,131 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               </div>
             </div>
 
-            <div className="md:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
-              <div className="p-3.5 rounded-[10px] bg-[var(--velum-bg)] border border-[var(--velum-border)]">
-                <div className="text-[11px] text-[var(--velum-ink-muted)]">Monthly Total</div>
-                <div className="font-mono-tabular text-xl font-bold text-[var(--velum-ink)] mt-1">
+            <div className="md:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+              <div className="p-5 rounded-[16px] bg-[#ffffff] text-[#000000] border border-[#e6e6e6]">
+                <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-70">Monthly Total</div>
+                <div className="font-sans text-[28px] font-semibold tracking-[-0.02em] mt-1">
                   ${monthlyTotal}
                 </div>
-                <div className="text-[10px] text-[var(--velum-ink-muted)]">unlimited guests free</div>
+                <div className="text-[12px] font-light opacity-75 mt-1">unlimited guests free</div>
               </div>
-              <div className="p-3.5 rounded-[10px] bg-[var(--velum-bg)] border border-[var(--velum-border)]">
-                <div className="text-[11px] text-[var(--velum-ink-muted)]">Weekly Saved</div>
-                <div className="font-mono-tabular text-xl font-bold text-[var(--velum-pine)] mt-1">
+              <div className="p-5 rounded-[16px] bg-[#ffffff] text-[#000000] border border-[#e6e6e6]">
+                <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-70">Weekly Saved</div>
+                <div className="font-sans text-[28px] font-semibold tracking-[-0.02em] text-[#1ea64a] mt-1">
                   {hoursSavedPerWeek} hrs
                 </div>
-                <div className="text-[10px] text-[var(--velum-ink-muted)]">diagram + retro sync</div>
+                <div className="text-[12px] font-light opacity-75 mt-1">diagram + retro sync</div>
               </div>
-              <div className="p-3.5 rounded-[10px] bg-[var(--velum-bg)] border border-[var(--velum-border)]">
-                <div className="text-[11px] text-[var(--velum-ink-muted)]">Annual Reclaimed</div>
-                <div className="font-mono-tabular text-xl font-bold text-[var(--velum-accent)] mt-1">
+              <div className="p-5 rounded-[16px] bg-[#ffffff] text-[#000000] border border-[#e6e6e6]">
+                <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-70">Annual Reclaimed</div>
+                <div className="font-sans text-[28px] font-semibold tracking-[-0.02em] mt-1">
                   {annualHoursSaved.toLocaleString()}h
                 </div>
-                <div className="text-[10px] text-[var(--velum-ink-muted)]">across 50 sprint weeks</div>
+                <div className="text-[12px] font-light opacity-75 mt-1">across 50 sprint weeks</div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 3-Column Comparison Matrix */}
-        <div className="mt-16">
-          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-center mb-8">
-            Detailed Plan Comparison
-          </h2>
+        {/* Verified Enterprise Security & Trust Credentials Anchor (#security) */}
+        <section
+          id="security"
+          data-testid="pricing-security-section"
+          className="mt-24 scroll-mt-24"
+        >
+          <div className="space-y-2 mb-8">
+            <p className="figma-eyebrow">Security &amp; Trust Architecture</p>
+            <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
+              Built for verified enterprise compliance.
+            </h2>
+            <p className="text-[16px] font-light text-[#666666] dark:text-[#a1a1aa] max-w-2xl">
+              Every Calque workspace protects sensitive architecture specs, roadmaps, and board snapshots with verifiable transport encryption, local-first offline vaults, and workspace-level access controls.
+            </p>
+          </div>
 
-          <div className="rounded-[16px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[var(--velum-shadow-sm)] overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
+              <div className="w-10 h-10 rounded-[12px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+                <TrustCredentialIcon credential="soc2" size={20} />
+              </div>
+              <div>
+                <h3 className="font-sans text-[16px] font-semibold tracking-[-0.01em] text-[#000000] dark:text-[#ffffff]">
+                  SOC 2 Type II Controls
+                </h3>
+                <p className="text-[13px] font-light leading-[1.5] text-[#666666] dark:text-[#a1a1aa] mt-1">
+                  Scoped Firebase Firestore security rules, role-based workspace isolation, and auditable revision checkpoints.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
+              <div className="w-10 h-10 rounded-[12px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+                <TrustCredentialIcon credential="encryption" size={20} />
+              </div>
+              <div>
+                <h3 className="font-sans text-[16px] font-semibold tracking-[-0.01em] text-[#000000] dark:text-[#ffffff]">
+                  TLS 1.3 &amp; AES-256
+                </h3>
+                <p className="text-[13px] font-light leading-[1.5] text-[#666666] dark:text-[#a1a1aa] mt-1">
+                  Encrypted in transit and at rest, with optional passcode-protected guest share links and read-only review modes.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
+              <div className="w-10 h-10 rounded-[12px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+                <TrustCredentialIcon credential="local-first" size={20} />
+              </div>
+              <div>
+                <h3 className="font-sans text-[16px] font-semibold tracking-[-0.01em] text-[#000000] dark:text-[#ffffff]">
+                  Offline-First Vault
+                </h3>
+                <p className="text-[13px] font-light leading-[1.5] text-[#666666] dark:text-[#a1a1aa] mt-1">
+                  Instant IndexedDB persistence keeps drawings safe offline with full .excalidraw, SVG, and PNG portability.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
+              <div className="w-10 h-10 rounded-[12px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+                <TrustCredentialIcon credential="realtime" size={20} />
+              </div>
+              <div>
+                <h3 className="font-sans text-[16px] font-semibold tracking-[-0.01em] text-[#000000] dark:text-[#ffffff]">
+                  Verified Live Sync
+                </h3>
+                <p className="text-[13px] font-light leading-[1.5] text-[#666666] dark:text-[#a1a1aa] mt-1">
+                  Low-latency collaborative cursors, scene presence, and deterministic state merging across Trace, Huddle, and Schema.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Detailed Plan Comparison (Desktop Table >= 960px + Mobile Per-Tier Accordion < 960px) */}
+        <div className="mt-20">
+          <div className="space-y-2 mb-10">
+            <p className="figma-eyebrow">Compare capabilities</p>
+            <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
+              Detailed Plan Comparison
+            </h2>
+          </div>
+
+          {/* Desktop 3-Column Comparison Matrix */}
+          <div className="hidden min-[960px]:block rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden">
+            <table className="w-full text-left border-collapse text-[15px]">
               <thead>
-                <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]">
-                  <th className="py-3.5 px-5 font-semibold text-[var(--velum-ink)]">Capability</th>
-                  <th className="py-3.5 px-4 text-center font-semibold text-[var(--velum-ink)] w-36">
+                <tr className="border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+                  <th className="py-4 px-6 font-mono text-[12px] uppercase tracking-[0.60px] font-medium">
+                    Capability
+                  </th>
+                  <th className="py-4 px-5 text-center font-mono text-[12px] uppercase tracking-[0.60px] font-medium w-40">
                     Solo
                   </th>
-                  <th className="py-3.5 px-4 text-center font-semibold text-[var(--velum-accent)] w-36">
+                  <th className="py-4 px-5 text-center font-mono text-[12px] uppercase tracking-[0.60px] font-semibold w-40">
                     Plus
                   </th>
-                  <th className="py-3.5 px-4 text-center font-semibold text-[var(--velum-ink)] w-36">
+                  <th className="py-4 px-5 text-center font-mono text-[12px] uppercase tracking-[0.60px] font-medium w-40">
                     Team
                   </th>
                 </tr>
@@ -1322,10 +1405,10 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               <tbody>
                 {PRICING_COMPARISON_CATEGORIES.map((cat) => (
                   <React.Fragment key={cat.category}>
-                    <tr className="bg-[var(--velum-bg)] border-y border-[var(--velum-border)]">
+                    <tr className="bg-[#f7f7f5]/70 dark:bg-[#1b1b1f]/70 border-y border-[#e6e6e6] dark:border-[#2a2a2e]">
                       <td
                         colSpan={4}
-                        className="py-2.5 px-5 font-semibold text-[11px] uppercase tracking-[0.08em] text-[var(--velum-ink-muted)]"
+                        className="py-3 px-6 font-mono text-[11px] uppercase tracking-[0.60px] font-medium opacity-75"
                       >
                         {cat.category}
                       </td>
@@ -1335,53 +1418,47 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                       return (
                         <tr
                           key={row.feature}
-                          className="border-b border-[var(--velum-border)] last:border-b-0 hover:bg-[var(--velum-surface-muted)]/50 transition-colors"
+                          className="border-b border-[#f1f1f1] dark:border-[#2a2a2e] last:border-b-0 hover:bg-[#f7f7f5]/50 dark:hover:bg-[#1b1b1f]/50 transition-colors"
                         >
-                          <td className="py-3 px-5 text-[var(--velum-ink-secondary)]">
+                          <td className="py-3.5 px-6 font-light">
                             <span>{row.feature}</span>
                             {row.badge && (
-                              <span className="ml-2 text-[10px] font-mono-tabular uppercase text-[var(--velum-accent)]">
+                              <span className="ml-2 inline-block px-2 py-0.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#26262b] font-mono text-[10px] uppercase tracking-[0.05em]">
                                 {row.badge}
                               </span>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-center">
+                          <td className="py-3.5 px-5 text-center">
                             {typeof row.freeValue === 'boolean' ? (
                               row.freeValue ? (
-                                <IconCheck size={15} className="mx-auto text-[var(--velum-pine)]" />
+                                <span className="figma-checkmark mx-auto" aria-label="Included">✓</span>
                               ) : (
-                                <IconClose size={14} className="mx-auto text-[var(--velum-ink-muted)] opacity-45" />
+                                <span className="font-mono text-[13px] opacity-35" aria-label="Not included">—</span>
                               )
                             ) : (
-                              <span className="font-mono-tabular text-[var(--velum-ink-secondary)]">
-                                {row.freeValue}
-                              </span>
+                              <span className="font-mono text-[12.5px]">{row.freeValue}</span>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-center">
+                          <td className="py-3.5 px-5 text-center">
                             {typeof row.plusValue === 'boolean' ? (
                               row.plusValue ? (
-                                <IconCheck size={15} className="mx-auto text-[var(--velum-accent)]" />
+                                <span className="figma-checkmark mx-auto" aria-label="Included">✓</span>
                               ) : (
-                                <IconClose size={14} className="mx-auto text-[var(--velum-ink-muted)] opacity-45" />
+                                <span className="font-mono text-[13px] opacity-35" aria-label="Not included">—</span>
                               )
                             ) : (
-                              <span className="font-mono-tabular font-semibold text-[var(--velum-ink)]">
-                                {row.plusValue}
-                              </span>
+                              <span className="font-mono text-[12.5px] font-medium">{row.plusValue}</span>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-center">
+                          <td className="py-3.5 px-5 text-center">
                             {typeof teamVal === 'boolean' ? (
                               teamVal ? (
-                                <IconCheck size={15} className="mx-auto text-[var(--velum-pine)]" />
+                                <span className="figma-checkmark mx-auto" aria-label="Included">✓</span>
                               ) : (
-                                <IconClose size={14} className="mx-auto text-[var(--velum-ink-muted)] opacity-45" />
+                                <span className="font-mono text-[13px] opacity-35" aria-label="Not included">—</span>
                               )
                             ) : (
-                              <span className="font-mono-tabular font-semibold text-[var(--velum-ink)]">
-                                {teamVal}
-                              </span>
+                              <span className="font-mono text-[12.5px] font-medium">{teamVal}</span>
                             )}
                           </td>
                         </tr>
@@ -1392,38 +1469,136 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               </tbody>
             </table>
           </div>
-        </div>
 
-        {/* FAQ Accordion */}
-        <div className="mt-20 max-w-3xl mx-auto">
-          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-center mb-8">
-            Frequently Asked Questions
-          </h2>
-          <div className="divide-y divide-[var(--velum-border)] border-y border-[var(--velum-border)]">
-            {PRICING_FAQ_ITEMS.map((faq, idx) => {
-              const isOpen = openFaqIndex === idx;
-              return (
-                <div key={faq.question} className="py-4">
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                    className="w-full flex items-center justify-between gap-4 text-left cursor-pointer"
+          {/* Mobile & Tablet (< 960px) Per-Tier Collapsible Accordions (Zero Horizontal Scroll) */}
+          <div className="min-[960px]:hidden space-y-5">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {(
+                [
+                  { id: 'solo', label: 'Solo ($0)' },
+                  { id: 'plus', label: `Plus ($${plusPrice})` },
+                  { id: 'team', label: `Team ($${teamPrice})` },
+                ] as const
+              ).map((tier) => (
+                <button
+                  key={tier.id}
+                  type="button"
+                  onClick={() => setMobileCompareTier(tier.id)}
+                  className={`min-h-[40px] px-4 rounded-[50px] text-[14px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                    mobileCompareTier === tier.id
+                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                      : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e]'
+                  }`}
+                >
+                  {tier.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-3">
+              {PRICING_COMPARISON_CATEGORIES.map((cat) => {
+                const isOpen = !!openCompareCats[cat.category];
+                return (
+                  <div
+                    key={cat.category}
+                    className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden"
                   >
-                    <span className="text-sm font-semibold text-[var(--velum-ink)]">{faq.question}</span>
-                    <span className="text-[var(--velum-ink-muted)] shrink-0">
-                      {isOpen ? <IconMinus size={16} /> : <IconPlus size={16} />}
-                    </span>
-                  </button>
-                  {isOpen && (
-                    <p className="mt-2.5 text-xs sm:text-[13px] text-[var(--velum-ink-secondary)] leading-relaxed pr-8">
-                      {faq.answer}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() =>
+                        setOpenCompareCats((prev) => ({ ...prev, [cat.category]: !isOpen }))
+                      }
+                      className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left cursor-pointer"
+                    >
+                      <span className="font-mono text-[12px] uppercase tracking-[0.60px] font-medium">
+                        {cat.category}
+                      </span>
+                      <span className="w-8 h-8 rounded-full bg-[#f7f7f5] dark:bg-[#1b1b1f] flex items-center justify-center shrink-0">
+                        {isOpen ? <IconMinus size={14} /> : <IconPlus size={14} />}
+                      </span>
+                    </button>
+                    {isOpen && (
+                      <div className="divide-y divide-[#f1f1f1] dark:divide-[#2a2a2e] border-t border-[#e6e6e6] dark:border-[#2a2a2e] px-5">
+                        {cat.rows.map((row) => {
+                          const rawVal =
+                            mobileCompareTier === 'solo'
+                              ? row.freeValue
+                              : mobileCompareTier === 'plus'
+                              ? row.plusValue
+                              : row.teamValue !== undefined
+                              ? row.teamValue
+                              : row.plusValue;
+                          return (
+                            <div
+                              key={row.feature}
+                              className="py-3 flex items-center justify-between gap-4 text-[14px]"
+                            >
+                              <span className="font-light">{row.feature}</span>
+                              <span className="shrink-0">
+                                {typeof rawVal === 'boolean' ? (
+                                  rawVal ? (
+                                    <span className="figma-checkmark" aria-label="Included">✓</span>
+                                  ) : (
+                                    <span className="font-mono opacity-35">—</span>
+                                  )
+                                ) : (
+                                  <span className="font-mono text-[12px] font-medium">{rawVal}</span>
+                                )}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
+
+        {/* Signature Lime FAQ Color Block (per Figma pricing page spec) */}
+        <section className="mt-24 figma-color-block figma-color-block-bleed figma-block-lime">
+          <div className="max-w-3xl mx-auto space-y-8">
+            <div className="space-y-2">
+              <p className="font-mono text-[12px] uppercase tracking-[0.60px] text-[#000000] opacity-75">
+                FAQ · Everything you need to know
+              </p>
+              <h2 className="font-sans text-[32px] sm:text-[40px] font-semibold tracking-[-0.025em] leading-[1.1] text-[#000000]">
+                Frequently Asked Questions
+              </h2>
+            </div>
+
+            <div className="divide-y divide-black/15 border-y border-black/15">
+              {PRICING_FAQ_ITEMS.map((faq, idx) => {
+                const isOpen = openFaqIndex === idx;
+                return (
+                  <div key={faq.question} className="py-5">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                      className="w-full flex items-center justify-between gap-4 text-left cursor-pointer"
+                    >
+                      <span className="text-[18px] font-medium tracking-[-0.015em] text-[#000000]">
+                        {faq.question}
+                      </span>
+                      <span className="w-10 h-10 rounded-full bg-[#ffffff] text-[#000000] flex items-center justify-center shrink-0">
+                        {isOpen ? <IconMinus size={16} /> : <IconPlus size={16} />}
+                      </span>
+                    </button>
+                    {isOpen && (
+                      <p className="mt-3 text-[16px] font-light text-[#000000] leading-[1.5] pr-10">
+                        {faq.answer}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );
@@ -1448,96 +1623,117 @@ export function RoadmapMarketingView() {
       it.description.toLowerCase().includes(search.toLowerCase())
   );
 
-  const columns: { key: RoadmapItem['status']; title: string; subtitle: string }[] = [
-    { key: 'backlog', title: 'Planned', subtitle: 'Queued for upcoming cycles' },
-    { key: 'in_progress', title: 'In Craft', subtitle: 'Currently in active engineering' },
-    { key: 'shipped', title: 'Shipped', subtitle: 'Live in Velum Studio today' },
+  const columns: {
+    key: RoadmapItem['status'];
+    title: string;
+    subtitle: string;
+    bgClass: string;
+  }[] = [
+    {
+      key: 'backlog',
+      title: 'Planned',
+      subtitle: 'Queued for upcoming cycles',
+      bgClass: 'bg-[#f7f7f5] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff]',
+    },
+    {
+      key: 'in_progress',
+      title: 'In Craft',
+      subtitle: 'Currently in active engineering',
+      bgClass: 'bg-[#f4ecd6] text-[#000000]',
+    },
+    {
+      key: 'shipped',
+      title: 'Shipped',
+      subtitle: 'Live in Calque Studio today',
+      bgClass: 'bg-[#c8e6cd] text-[#000000]',
+    },
   ];
 
   return (
-    <div className="bg-[var(--velum-bg)] text-[var(--velum-ink)] transition-colors">
-      <div className="max-w-7xl mx-auto pt-14 pb-20 px-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[var(--velum-border)]">
-          <div>
-            <div className="text-xs font-semibold tracking-[0.04em] text-[var(--velum-accent)]">
-              Public Release Log
-            </div>
-            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] mt-1.5">
+    <div className="bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff] transition-colors">
+      <div className="max-w-[1280px] mx-auto pt-14 sm:pt-20 pb-24 px-5 sm:px-8 lg:px-12">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-10 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
+          <div className="space-y-3">
+            <p className="figma-eyebrow">Public Release Log</p>
+            <h1 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
               Product Releases &amp; Roadmap
             </h1>
-            <p className="text-sm text-[var(--velum-ink-secondary)] mt-2 max-w-xl">
-              Track what has shipped in Velum Studio and upvote the capabilities you want prioritized next.
+            <p className="text-[18px] font-light leading-[1.45] max-w-xl">
+              Track what has shipped in Calque Studio and upvote the capabilities you want prioritized next.
             </p>
           </div>
 
-          <div className="relative w-full md:w-72">
+          <div className="relative w-full md:w-80">
             <IconSearch
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--velum-ink-muted)]"
+              size={16}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 opacity-60 pointer-events-none"
             />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter capabilities..."
-              className="w-full h-9 pl-9 pr-3 rounded-[9px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+              aria-label="Filter roadmap capabilities"
+              className="figma-input w-full pl-10 text-[16px]"
             />
           </div>
         </div>
 
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {columns.map((col) => {
             const colItems = filtered.filter((it) => it.status === col.key);
             return (
-              <VelumDraftingPlate
+              <div
                 key={col.key}
-                variant="satin"
-                className="overflow-hidden flex flex-col"
+                className={`rounded-[24px] p-6 flex flex-col ${col.bgClass}`}
               >
-                <div className="p-5 flex-1 flex flex-col">
-                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--velum-border)]">
-                    <div>
-                      <div className="text-sm font-display font-bold text-[var(--velum-ink)]">{col.title}</div>
-                      <p className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">{col.subtitle}</p>
+                <div className="flex items-center justify-between pb-4 mb-4 border-b border-black/10 dark:border-white/10">
+                  <div>
+                    <div className="font-sans text-[22px] font-semibold tracking-[-0.02em]">
+                      {col.title}
                     </div>
-                    <span className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-accent)]">
-                      {colItems.length}
-                    </span>
+                    <p className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-70 mt-0.5">
+                      {col.subtitle}
+                    </p>
                   </div>
-
-                  <div className="space-y-3">
-                    {colItems.map((item) => {
-                      const voted = !!votedIds[item.id];
-                      return (
-                        <div
-                          key={item.id}
-                          className="p-3.5 rounded-[12px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] transition-colors flex items-start justify-between gap-3"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-[var(--velum-ink)]">{item.title}</div>
-                            <p className="text-[11px] text-[var(--velum-ink-secondary)] mt-1 leading-relaxed">
-                              {item.description}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleVote(item.id)}
-                            aria-label={`Upvote ${item.title}`}
-                            className={`flex flex-col items-center justify-center min-w-[42px] py-1.5 px-2 rounded-[8px] border text-[11px] font-mono-tabular font-semibold transition-colors cursor-pointer shrink-0 ${
-                              voted
-                                ? 'bg-[var(--velum-accent-soft)] border-[var(--velum-accent)] text-[var(--velum-accent)]'
-                                : 'bg-[var(--velum-surface)] border-[var(--velum-border-strong)] text-[var(--velum-ink-secondary)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-ink)]'
-                            }`}
-                          >
-                            <IconUpvote size={12} filled={voted} />
-                            <span>{item.votes}</span>
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <span className="w-8 h-8 rounded-full bg-[#ffffff] text-[#000000] font-mono text-[12px] font-semibold flex items-center justify-center">
+                    {colItems.length}
+                  </span>
                 </div>
-              </VelumDraftingPlate>
+
+                <div className="space-y-3.5 flex-1">
+                  {colItems.map((item) => {
+                    const voted = !!votedIds[item.id];
+                    return (
+                      <div
+                        key={item.id}
+                        className="p-4 rounded-[12px] bg-[#ffffff] text-[#000000] border border-[#e6e6e6] flex items-start justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[15px] font-semibold leading-snug">{item.title}</div>
+                          <p className="text-[13.5px] font-light mt-1 leading-[1.45] opacity-85">
+                            {item.description}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleVote(item.id)}
+                          aria-label={`Upvote ${item.title}`}
+                          aria-pressed={voted}
+                          className={`inline-flex items-center justify-center gap-1 min-h-[34px] px-3 rounded-[50px] text-[12px] font-mono font-medium transition-all active:scale-[0.96] cursor-pointer shrink-0 ${
+                            voted
+                              ? 'bg-[#000000] text-[#ffffff]'
+                              : 'bg-[#f7f7f5] text-[#000000] border border-[#e6e6e6] hover:bg-[#ebebea]'
+                          }`}
+                        >
+                          <IconUpvote size={12} filled={voted} />
+                          <span>{item.votes}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
         </div>

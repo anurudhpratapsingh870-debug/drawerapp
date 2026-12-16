@@ -2,33 +2,48 @@ import React, { useMemo, useState } from 'react';
 import { SceneDocument, SubAppId } from '../../types/excalidraw';
 import { ActiveAppView } from '../MarketingChrome';
 import { WorkspaceProductLens, subAppToProductView } from '../../utils/suiteRouting';
-import { resolveSceneSubApp } from '../../utils/subAppEngine';
+import {
+  SUB_APP_DEFINITIONS,
+  SUB_APP_ORDER,
+  SubAppCategory,
+  resolveSceneSubApp,
+} from '../../utils/subAppEngine';
 import {
   IconArrowRight,
-  IconPen,
-  IconUsers,
-  IconFlowGraph,
   IconLayers,
   IconCloud,
   IconCheck,
   IconSpark,
+  VelumStudioEmblem,
 } from '../icons/VelumIcons';
+import { EditorialShowcaseMedia } from '../illustrations/EditorialShowcaseMedia';
+import {
+  REAL_ECOSYSTEM_APPS,
+  RealAppIcon,
+  RealAppIconId,
+  TrustCredentialIcon,
+  TrustCredentialId,
+} from '../icons/TrustEcosystemIcons';
 
 interface VelumSuiteLandingProps {
   scenes: SceneDocument[];
-  onNavigate: (view: ActiveAppView, options?: { workspaceLens?: WorkspaceProductLens }) => void;
+  onNavigate: (
+    view: ActiveAppView,
+    options?: { workspaceLens?: WorkspaceProductLens; subApp?: SubAppId; hash?: string }
+  ) => void;
   onLaunchSubApp: (app: SubAppId) => void;
   onCreateSubAppScene: (app: SubAppId, initialMode?: 'default' | 'ai-diagram') => void;
 }
 
 interface SuiteProductCard {
-  id: SubAppId;
+  id: 'sketch' | 'workshop' | 'architect';
   number: string;
   name: string;
   eyebrow: string;
   headline: string;
   description: string;
-  accent: string;
+  blockClass: string;
+  isInverse?: boolean;
   capabilities: string[];
   exploreLabel: string;
   launchLabel: string;
@@ -38,53 +53,139 @@ const SUITE_PRODUCTS: SuiteProductCard[] = [
   {
     id: 'sketch',
     number: '01',
-    name: 'Velum Sketch',
-    eyebrow: 'Hand-drawn whiteboard · Wireframes · Reviews',
+    name: 'Calque Trace',
+    eyebrow: 'HAND-DRAWN WHITEBOARD · WIREFRAMES · REVIEWS',
     headline: 'Sketch ideas with organic ink feel and zero friction.',
     description:
       'Built for rapid visual thinking, rough wireframes, and annotated reviews. Rough-ink geometry, hachure fills, custom ink swatches, and threaded canvas comments stay effortless without clutter.',
-    accent: '#6965db',
+    blockClass: 'figma-block-lime',
     capabilities: [
       'Rough-ink geometry with Architect, Artist & Cartoonist sloppiness',
       'Hachure, cross-hatch, and solid fills with custom hex palettes',
       'Spatial comment pins, collaborator roster, and frame presentations',
     ],
-    exploreLabel: 'Explore Velum Sketch',
-    launchLabel: 'Launch Sketch',
+    exploreLabel: 'Explore Calque Trace',
+    launchLabel: 'Launch Trace',
   },
   {
     id: 'workshop',
     number: '02',
-    name: 'Velum Workshop',
-    eyebrow: 'Facilitation · Sticky notes · Team alignment',
+    name: 'Calque Huddle',
+    eyebrow: 'FACILITATION · STICKY NOTES · TEAM ALIGNMENT',
     headline: 'Run collaborative sessions that end with clear decisions.',
     description:
       'Purpose-built for sprint retrospectives, journey mapping, and group brainstorms. Combine color-coded sticky notes, section frames, dot voting, countdown timers, and AI theme synthesis.',
-    accent: '#7c3aed',
+    blockClass: 'figma-block-navy',
+    isInverse: true,
     capabilities: [
       'Structured sections, pastel stickies, and checklist cards',
       'Live facilitator countdown timer and interactive dot voting',
       'AI sticky clustering and instant action-item extraction',
     ],
-    exploreLabel: 'Explore Velum Workshop',
-    launchLabel: 'Launch Workshop',
+    exploreLabel: 'Explore Calque Huddle',
+    launchLabel: 'Launch Huddle',
   },
   {
     id: 'architect',
     number: '03',
-    name: 'Velum Architect',
-    eyebrow: 'System design · Diagram-as-code · ERDs',
+    name: 'Calque Schema',
+    eyebrow: 'SYSTEM DESIGN · DIAGRAM-AS-CODE · ERDS',
     headline: 'Map cloud topologies and data models grounded in code.',
     description:
       'Engineered for software and solutions architects. Generate and edit cloud VPCs, Mermaid flows, and SQL DDL schemas on a precision blueprint grid with snap-to-port orthogonal connectors.',
-    accent: '#1d4ed8',
+    blockClass: 'figma-block-coral',
     capabilities: [
       'Bi-directional Mermaid and PostgreSQL SQL DDL diagramming',
       'Snap-to-port orthogonal routing with cloud & C4 stencil packs',
       'AI architecture copilot for system audits and schema drafts',
     ],
-    exploreLabel: 'Explore Velum Architect',
-    launchLabel: 'Launch Architect',
+    exploreLabel: 'Explore Calque Schema',
+    launchLabel: 'Launch Schema',
+  },
+];
+
+interface RealWorldWorkflowCard {
+  id: string;
+  apps: [RealAppIconId, RealAppIconId];
+  appLabels: string;
+  title: string;
+  description: string;
+  studio: SubAppId;
+  actionLabel: string;
+  swatch: string;
+}
+
+const REAL_WORLD_WORKFLOWS: RealWorldWorkflowCard[] = [
+  {
+    id: 'github-rfc',
+    apps: ['github', 'vscode'],
+    appLabels: 'GitHub · VS Code',
+    title: 'PR Architecture & Engineering RFCs',
+    description:
+      'Keep Mermaid sequences, system boundaries, and versioned architecture snapshots in sync with pull requests.',
+    studio: 'architect',
+    actionLabel: 'Open in Schema',
+    swatch: '#f3c9b6',
+  },
+  {
+    id: 'linear-retros',
+    apps: ['linear', 'slack'],
+    appLabels: 'Linear · Slack',
+    title: 'Sprint Retros & Priority Alignment',
+    description:
+      'Run time-boxed brainstorms, dot-vote top proposals, and turn sticky clusters into crisp sprint action items.',
+    studio: 'workshop',
+    actionLabel: 'Open in Huddle',
+    swatch: '#f4ecd6',
+  },
+  {
+    id: 'postgres-k8s',
+    apps: ['postgres', 'kubernetes'],
+    appLabels: 'PostgreSQL · Kubernetes',
+    title: 'Live SQL ERDs & Cloud Topologies',
+    description:
+      'Parse PostgreSQL DDL schemas into editable ERD tables alongside AWS, GCP, and Kubernetes cluster maps.',
+    studio: 'architect',
+    actionLabel: 'Open Schema Studio',
+    swatch: '#c8e6cd',
+  },
+  {
+    id: 'notion-wireframes',
+    apps: ['notion', 'excalidraw'],
+    appLabels: 'Notion · .excalidraw',
+    title: 'Product Wireframes & Spec Embeds',
+    description:
+      'Draft rough UX flows with hachure fills, import .excalidraw files losslessly, and share read-only review links.',
+    studio: 'sketch',
+    actionLabel: 'Open in Trace',
+    swatch: '#dceeb1',
+  },
+];
+
+const VERIFIED_TRUST_CREDENTIALS: {
+  id: TrustCredentialId;
+  title: string;
+  detail: string;
+}[] = [
+  {
+    id: 'soc2',
+    title: 'SOC 2 Type II Controls',
+    detail: 'Audit logs, RBAC roles & passcode share links',
+  },
+  {
+    id: 'encryption',
+    title: 'TLS 1.3 & AES-256',
+    detail: 'Encrypted cloud persistence via Google Cloud Firestore',
+  },
+  {
+    id: 'local-first',
+    title: 'Offline-First Vault',
+    detail: 'Instant local IndexedDB saves with zero lock-in exports',
+  },
+  {
+    id: 'realtime',
+    title: 'Live Multi-User Sync',
+    detail: 'WebSocket cursors, spotlight mode & instant room links',
   },
 ];
 
@@ -102,147 +203,142 @@ function SuiteHeroPreviewStage({
   return (
     <div
       data-testid="suite-hero-stage"
-      className="rounded-[18px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--velum-shadow-lg)] overflow-hidden flex flex-col"
+      className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden flex flex-col"
     >
-      {/* Interactive Product Mode Switcher Header */}
-      <div className="px-4 py-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-wrap items-center justify-between gap-3">
+      {/* Interactive 8-App Product Mode Switcher Header */}
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] space-y-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000]/65 dark:text-[#ffffff]/65">
+            {SUB_APP_DEFINITIONS[activeApp].number} / 08 · {SUB_APP_DEFINITIONS[activeApp].fullName}
+          </span>
+          <button
+            type="button"
+            data-testid="suite-hero-stage-launch"
+            onClick={() => onLaunchSubApp(activeApp)}
+            className="text-[13.5px] font-medium text-[#000000] dark:text-[#ffffff] hover:opacity-70 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
+          >
+            <span>Open {SUB_APP_DEFINITIONS[activeApp].name}</span>
+            <IconArrowRight size={14} />
+          </button>
+        </div>
+
         <div
           role="tablist"
-          aria-label="Preview Velum Studio Apps"
-          className="inline-flex items-center gap-1 p-1 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)]"
+          aria-label="Preview all 8 Calque Studio Apps"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-1.5"
         >
-          {(
-            [
-              { id: 'sketch', label: 'Sketch', icon: IconPen, color: '#6965db' },
-              { id: 'workshop', label: 'Workshop', icon: IconUsers, color: '#7c3aed' },
-              { id: 'architect', label: 'Architect', icon: IconFlowGraph, color: '#1d4ed8' },
-            ] as const
-          ).map((tab) => {
-            const Icon = tab.icon;
-            const selected = activeApp === tab.id;
+          {SUB_APP_ORDER.map((appId) => {
+            const def = SUB_APP_DEFINITIONS[appId];
+            const selected = activeApp === appId;
             return (
               <button
-                key={tab.id}
+                key={appId}
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                data-testid={`suite-hero-tab-${tab.id}`}
-                onClick={() => onSelectApp(tab.id)}
-                className={`h-8 px-3 rounded-[7px] text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                data-testid={`suite-hero-tab-${appId}`}
+                onClick={() => onSelectApp(appId)}
+                className={`min-h-[34px] px-2.5 rounded-[50px] text-[12.5px] font-medium tracking-[-0.01em] inline-flex items-center justify-center gap-1.5 transition-[background-color,color,transform] duration-150 active:scale-[0.97] whitespace-nowrap cursor-pointer ${
                   selected
-                    ? 'text-white shadow-xs'
-                    : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                    : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f1f1f1] dark:hover:bg-[#26262b]'
                 }`}
-                style={selected ? { backgroundColor: tab.color } : undefined}
               >
-                <Icon size={13} />
-                <span>{tab.label}</span>
+                <VelumStudioEmblem app={appId} size={14} />
+                <span>{def.name}</span>
               </button>
             );
           })}
         </div>
-
-        <button
-          type="button"
-          data-testid="suite-hero-stage-launch"
-          onClick={() => onLaunchSubApp(activeApp)}
-          className="text-[12.5px] font-semibold text-[var(--velum-ink)] hover:text-[var(--velum-accent)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-        >
-          <span>Open {activeApp === 'sketch' ? 'Sketch' : activeApp === 'workshop' ? 'Workshop' : 'Architect'}</span>
-          <IconArrowRight size={13} />
-        </button>
       </div>
 
       {/* Live Visual Stage */}
-      <div className="relative h-[340px] sm:h-[380px] p-5 overflow-hidden bg-[var(--velum-canvas-bg)]">
+      <div className="relative h-[340px] sm:h-[380px] p-5 overflow-hidden bg-[#f7f7f5] dark:bg-[#0e0e11]">
         {activeApp === 'sketch' && (
           <div
             data-testid="suite-preview-sketch"
-            className="h-full w-full rounded-[12px] border border-[var(--velum-border)] bg-white dark:bg-[#14161c] p-4 flex flex-col justify-between relative overflow-hidden"
+            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between relative overflow-hidden"
           >
-            {/* Mini Excalidraw-inspired floating toolbar */}
-            <div className="mx-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--velum-shadow-xs)]">
-              <span className="w-6 h-6 rounded-[6px] bg-[#6965db]/12 text-[#6965db] flex items-center justify-center text-[11px] font-mono-tabular font-semibold">
+            {/* Mini floating pill toolbar */}
+            <div className="mx-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[50px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]">
+              <span className="w-6 h-6 rounded-full bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] flex items-center justify-center text-[11px] font-mono font-medium">
                 1
               </span>
-              <span className="w-6 h-6 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] flex items-center justify-center text-[11px] font-mono-tabular">
-                2
-              </span>
-              <span className="w-6 h-6 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] flex items-center justify-center text-[11px] font-mono-tabular">
-                3
-              </span>
-              <span className="w-6 h-6 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] flex items-center justify-center text-[11px] font-mono-tabular">
-                4
-              </span>
-              <span className="w-6 h-6 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] flex items-center justify-center text-[11px] font-mono-tabular">
-                5
-              </span>
+              {['2', '3', '4', '5'].map((n) => (
+                <span
+                  key={n}
+                  className="w-6 h-6 rounded-full bg-[#f7f7f5] dark:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center text-[11px] font-mono"
+                >
+                  {n}
+                </span>
+              ))}
             </div>
 
             {/* Hand-drawn SVG flow preview */}
-            <svg viewBox="0 0 640 220" className="w-full h-[215px]" aria-label="Velum Sketch canvas preview">
+            <svg viewBox="0 0 640 220" className="w-full h-[215px]" aria-label="Calque Trace canvas preview">
               <defs>
                 <pattern id="suiteHachure" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(42)">
-                  <line x1="0" y1="0" x2="0" y2="8" stroke="#6965db" strokeWidth="1.2" strokeOpacity="0.28" />
+                  <line x1="0" y1="0" x2="0" y2="8" stroke="#000000" strokeWidth="1.2" strokeOpacity="0.18" />
                 </pattern>
               </defs>
               {/* Rough rounded card 1 */}
               <path
                 d="M42 52 Q122 48 196 52 Q204 54 202 104 Q198 148 192 152 Q115 156 44 150 Q36 146 38 100 Q38 56 42 52 Z"
-                fill="url(#suiteHachure)"
-                stroke="#6965db"
+                fill="#c5b0f4"
+                fillOpacity="0.45"
+                stroke="#000000"
                 strokeWidth="2"
                 strokeLinecap="round"
               />
-              <text x="120" y="96" textAnchor="middle" className="fill-[#1e1e1e] dark:fill-[#f3f4f6] text-[18px]" style={{ fontFamily: 'Caveat, cursive', fontWeight: 700 }}>
+              <text x="120" y="96" textAnchor="middle" className="fill-[#000000] dark:fill-[#ffffff] text-[18px]" style={{ fontFamily: 'Caveat, cursive', fontWeight: 700 }}>
                 Mobile Flow
               </text>
-              <text x="120" y="120" textAnchor="middle" className="fill-[#6b7280] text-[13px]" style={{ fontFamily: 'Caveat, cursive' }}>
+              <text x="120" y="120" textAnchor="middle" className="fill-[#000000] dark:fill-[#ffffff] opacity-75 text-[13px]" style={{ fontFamily: 'Caveat, cursive' }}>
                 rough wireframe
               </text>
 
               {/* Hand-drawn arrow 1 */}
-              <path d="M210 102 Q245 96 276 102" fill="none" stroke="#1e1e1e" className="dark:stroke-[#d1d5db]" strokeWidth="1.8" strokeLinecap="round" />
-              <path d="M268 95 L278 102 L267 109" fill="none" stroke="#1e1e1e" className="dark:stroke-[#d1d5db]" strokeWidth="1.8" strokeLinecap="round" />
+              <path d="M210 102 Q245 96 276 102" fill="none" stroke="#000000" className="dark:stroke-[#ffffff]" strokeWidth="1.8" strokeLinecap="round" />
+              <path d="M268 95 L278 102 L267 109" fill="none" stroke="#000000" className="dark:stroke-[#ffffff]" strokeWidth="1.8" strokeLinecap="round" />
 
               {/* Rough diamond */}
               <path
                 d="M352 38 L428 102 L352 166 L278 102 Z"
-                fill="#fff3bf"
-                fillOpacity="0.65"
-                stroke="#f08c00"
+                fill="#f4ecd6"
+                stroke="#000000"
                 strokeWidth="2"
                 strokeLinejoin="round"
               />
-              <text x="352" y="106" textAnchor="middle" className="fill-[#1e1e1e] text-[17px]" style={{ fontFamily: 'Caveat, cursive', fontWeight: 700 }}>
+              <text x="352" y="106" textAnchor="middle" className="fill-[#000000] text-[17px]" style={{ fontFamily: 'Caveat, cursive', fontWeight: 700 }}>
                 Team Review
               </text>
 
               {/* Hand-drawn arrow 2 */}
-              <path d="M434 102 Q466 106 492 100" fill="none" stroke="#1e1e1e" className="dark:stroke-[#d1d5db]" strokeWidth="1.8" strokeLinecap="round" />
-              <path d="M483 93 L494 100 L484 108" fill="none" stroke="#1e1e1e" className="dark:stroke-[#d1d5db]" strokeWidth="1.8" strokeLinecap="round" />
+              <path d="M434 102 Q466 106 492 100" fill="none" stroke="#000000" className="dark:stroke-[#ffffff]" strokeWidth="1.8" strokeLinecap="round" />
+              <path d="M483 93 L494 100 L484 108" fill="none" stroke="#000000" className="dark:stroke-[#ffffff]" strokeWidth="1.8" strokeLinecap="round" />
 
               {/* Output card */}
               <path
                 d="M502 58 Q562 54 606 58 Q610 104 606 146 Q558 150 502 146 Q498 102 502 58 Z"
-                fill="#d3f9d8"
-                fillOpacity="0.65"
-                stroke="#2f9e44"
+                fill="#dceeb1"
+                stroke="#000000"
                 strokeWidth="2"
               />
-              <text x="554" y="106" textAnchor="middle" className="fill-[#1e1e1e] text-[17px]" style={{ fontFamily: 'Caveat, cursive', fontWeight: 700 }}>
+              <text x="554" y="106" textAnchor="middle" className="fill-[#000000] text-[17px]" style={{ fontFamily: 'Caveat, cursive', fontWeight: 700 }}>
                 Ship It
               </text>
             </svg>
 
-            <div className="flex items-center justify-between text-[12px] text-[var(--velum-ink-secondary)] border-t border-[var(--velum-border)] pt-2.5">
-              <span>Rough-ink engine · Hachure fills · Threaded comments</span>
+            <div className="flex items-center justify-between text-[12px] text-[#000000] dark:text-[#ffffff] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+                Rough-ink engine · Hachure fills · Comments
+              </span>
               <button
                 type="button"
                 onClick={() => onNavigate('product-sketch')}
-                className="font-semibold text-[#6965db] hover:underline cursor-pointer whitespace-nowrap"
+                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
               >
-                Explore Sketch →
+                Explore Trace →
               </button>
             </div>
           </div>
@@ -251,52 +347,54 @@ function SuiteHeroPreviewStage({
         {activeApp === 'workshop' && (
           <div
             data-testid="suite-preview-workshop"
-            className="h-full w-full rounded-[12px] border border-[var(--velum-border)] velum-paper-dots p-4 flex flex-col justify-between"
+            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="font-display text-[13px] font-semibold text-[var(--velum-ink)]">
+              <div className="text-[14px] font-semibold text-[#000000] dark:text-[#ffffff]">
                 Q4 Sprint Retrospective
               </div>
-              <div className="font-mono-tabular text-[12px] font-semibold px-2.5 py-1 rounded-[7px] bg-[#7c3aed]/12 text-[#7c3aed]">
+              <div className="font-mono text-[11px] uppercase tracking-[0.06em] px-3 py-1 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]">
                 04:53 Timer
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-3 my-3 flex-1 items-center">
-              <div className="rounded-[10px] bg-[#fef3c7] text-[#1f2937] p-3 border border-[#f59e0b]/30 shadow-[var(--velum-shadow-xs)]">
-                <div className="text-[12.5px] font-semibold leading-snug">
+              <div className="rounded-[6px] bg-[#f4ecd6] text-[#000000] p-3.5 -rotate-1">
+                <div className="text-[13px] font-medium leading-snug">
                   Ship instant onboarding checklist
                 </div>
-                <div className="mt-3 text-[11px] font-mono-tabular text-[#92400e]">
+                <div className="mt-3 font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-75">
                   6 votes · Maya
                 </div>
               </div>
-              <div className="rounded-[10px] bg-[#ede9fe] text-[#1f2937] p-3 border border-[#7c3aed]/25 shadow-[var(--velum-shadow-xs)] translate-y-2">
-                <div className="text-[12.5px] font-semibold leading-snug">
+              <div className="rounded-[6px] bg-[#c5b0f4] text-[#000000] p-3.5 rotate-1 translate-y-2">
+                <div className="text-[13px] font-medium leading-snug">
                   Automate async design handoffs
                 </div>
-                <div className="mt-3 text-[11px] font-mono-tabular text-[#5b21b6]">
+                <div className="mt-3 font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-75">
                   9 votes · Dev
                 </div>
               </div>
-              <div className="rounded-[10px] bg-[#dcfce7] text-[#1f2937] p-3 border border-[#16a34a]/25 shadow-[var(--velum-shadow-xs)]">
-                <div className="text-[12.5px] font-semibold leading-snug">
+              <div className="rounded-[6px] bg-[#c8e6cd] text-[#000000] p-3.5 -rotate-1">
+                <div className="text-[13px] font-medium leading-snug">
                   Trim CI wait times under 4 min
                 </div>
-                <div className="mt-3 text-[11px] font-mono-tabular text-[#166534]">
+                <div className="mt-3 font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-75">
                   4 votes · Priya
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[12px] text-[var(--velum-ink-secondary)] border-t border-[var(--velum-border)] pt-2.5">
-              <span>Stickies · Dot voting · Facilitator timer · AI clustering</span>
+            <div className="flex items-center justify-between text-[12px] text-[#000000] dark:text-[#ffffff] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+                Stickies · Dot voting · Timer · AI clustering
+              </span>
               <button
                 type="button"
                 onClick={() => onNavigate('product-workshop')}
-                className="font-semibold text-[#7c3aed] hover:underline cursor-pointer whitespace-nowrap"
+                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
               >
-                Explore Workshop →
+                Explore Huddle →
               </button>
             </div>
           </div>
@@ -305,61 +403,285 @@ function SuiteHeroPreviewStage({
         {activeApp === 'architect' && (
           <div
             data-testid="suite-preview-architect"
-            className="h-full w-full rounded-[12px] border border-[var(--velum-border)] velum-paper-blueprint p-4 flex flex-col justify-between"
+            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
           >
             <div className="flex items-center justify-between text-[12px]">
-              <span className="font-mono-tabular font-semibold text-[var(--velum-ink)]">
+              <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium text-[#000000] dark:text-[#ffffff]">
                 us-east-1 · Payments VPC Topology
               </span>
-              <span className="font-mono-tabular text-[11.5px] text-[var(--velum-ink-secondary)]">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
                 Mermaid + SQL Sync
               </span>
             </div>
 
             <div className="grid grid-cols-12 gap-3 my-3 flex-1 items-center">
-              <div className="col-span-3 rounded-[9px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-2.5">
-                <div className="text-[10.5px] font-mono-tabular text-[var(--velum-ink-muted)]">
+              <div className="col-span-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3">
+                <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-70">
                   Edge Ingress
                 </div>
-                <div className="text-[12.5px] font-semibold text-[var(--velum-ink)] mt-0.5">
+                <div className="text-[13px] font-semibold mt-1">
                   CloudFront + WAF
                 </div>
               </div>
-              <div className="col-span-1 flex items-center justify-center text-[var(--velum-accent)] font-mono-tabular">
+              <div className="col-span-1 flex items-center justify-center font-mono text-[14px]">
                 →
               </div>
-              <div className="col-span-4 rounded-[9px] border border-[#1d4ed8]/40 bg-[var(--velum-surface)] p-2.5">
-                <div className="text-[10.5px] font-mono-tabular text-[#1d4ed8]">
+              <div className="col-span-4 rounded-[8px] border border-[#000000] dark:border-[#ffffff] bg-[#f3c9b6] text-[#000000] p-3">
+                <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-80">
                   Private Subnet · 10.20.0.0/16
                 </div>
-                <div className="text-[12.5px] font-semibold text-[var(--velum-ink)] mt-0.5">
+                <div className="text-[13px] font-semibold mt-1">
                   Payments API + Workers
                 </div>
-                <div className="text-[11px] text-[var(--velum-ink-secondary)] mt-1">
+                <div className="text-[11.5px] font-light mt-1">
                   gRPC · Idempotent ledger queue
                 </div>
               </div>
-              <div className="col-span-1 flex items-center justify-center text-[var(--velum-accent)] font-mono-tabular">
+              <div className="col-span-1 flex items-center justify-center font-mono text-[14px]">
                 →
               </div>
-              <div className="col-span-3 rounded-[9px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-2.5">
-                <div className="text-[10.5px] font-mono-tabular text-[var(--velum-ink-muted)]">
+              <div className="col-span-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3">
+                <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-70">
                   Primary Store
                 </div>
-                <div className="text-[12.5px] font-semibold text-[var(--velum-ink)] mt-0.5">
+                <div className="text-[13px] font-semibold mt-1">
                   PostgreSQL 16
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[12px] text-[var(--velum-ink-secondary)] border-t border-[var(--velum-border)] pt-2.5">
-              <span>Snap-to-port routing · SQL DDL ERDs · AI Architecture Audit</span>
+            <div className="flex items-center justify-between text-[12px] text-[#000000] dark:text-[#ffffff] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+                Snap-to-port routing · SQL ERDs · AI Audit
+              </span>
               <button
                 type="button"
                 onClick={() => onNavigate('product-architect')}
-                className="font-semibold text-[#1d4ed8] dark:text-[#60a5fa] hover:underline cursor-pointer whitespace-nowrap"
+                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
               >
-                Explore Architect →
+                Explore Schema →
+              </button>
+            </div>
+          </div>
+        )}
+
+        {activeApp === 'plan' && (
+          <div
+            data-testid="suite-preview-plan"
+            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
+                Q3 Launch · Gantt &amp; Critical Path
+              </span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
+                Roadmap · Kanban · PI Grid
+              </span>
+            </div>
+            <div className="space-y-2.5 my-2">
+              <div className="grid grid-cols-12 gap-2 items-center">
+                <span className="col-span-3 text-[12px] font-medium">Platform</span>
+                <div className="col-start-4 col-span-5 rounded-[8px] bg-[#c8e6cd] text-[#000000] px-3 py-2 text-[12px] font-medium truncate">
+                  Auth &amp; RBAC v2 · 8 pts
+                </div>
+              </div>
+              <div className="grid grid-cols-12 gap-2 items-center">
+                <span className="col-span-3 text-[12px] font-medium">Product</span>
+                <div className="col-start-6 col-span-6 rounded-[8px] bg-[#dceeb1] text-[#000000] px-3 py-2 text-[12px] font-medium truncate">
+                  8-App Catalog &amp; Switcher · 8 pts
+                </div>
+              </div>
+              <div className="grid grid-cols-12 gap-2 items-center">
+                <span className="col-span-3 text-[12px] font-medium">Blocker</span>
+                <div className="col-start-5 col-span-4 rounded-[8px] bg-[#f3c9b6] text-[#000000] border border-[#000000] px-3 py-2 text-[12px] font-semibold truncate">
+                  Billing Webhook SLA → GA
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-between text-[12px] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+                WIP Limits · Critical Path · Table Sync
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigate('product-plan')}
+                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
+              >
+                Explore Plan →
+              </button>
+            </div>
+          </div>
+        )}
+
+        {activeApp === 'frame' && (
+          <div
+            data-testid="suite-preview-frame"
+            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
+                Checkout Flow · 3 Responsive Artboards
+              </span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
+                Design · Prototype · Inspect
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-3 my-2 flex-1 items-center">
+              {[
+                { label: '01 · Cart', bg: '#e4dcf7', meta: '390×844' },
+                { label: '02 · Pay', bg: '#d8e6f8', meta: 'onClick →' },
+                { label: '03 · Done', bg: '#c8e6cd', meta: 'Tailwind JSX' },
+              ].map((s) => (
+                <div
+                  key={s.label}
+                  className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between text-[11.5px] font-semibold">
+                    <span>{s.label}</span>
+                    <span className="font-mono text-[10px] opacity-65">{s.meta}</span>
+                  </div>
+                  <div className="h-14 rounded-[8px]" style={{ backgroundColor: s.bg }} />
+                  <div className="h-6 rounded-[50px] bg-[#000000] dark:bg-[#ffffff]" />
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center justify-between text-[12px] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+                Device Artboards · Clickable Play · Dev Inspect
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigate('product-frame')}
+                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
+              >
+                Explore Frame →
+              </button>
+            </div>
+          </div>
+        )}
+
+        {activeApp === 'flow' && (
+          <div
+            data-testid="suite-preview-flow"
+            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
+                Order-to-Cash · BPMN 2.0 Swimlanes
+              </span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
+                Lint: 0 Errors · 52m Cycle
+              </span>
+            </div>
+            <div className="space-y-2.5 my-2">
+              <div className="rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
+                <span className="font-mono text-[10px] uppercase opacity-65 w-16 shrink-0">Billing</span>
+                <span className="px-2.5 py-1 rounded-full bg-[#c8e6cd] text-[#000000] font-medium shrink-0">Start</span>
+                <span>→</span>
+                <span className="px-2.5 py-1 rounded-[6px] bg-[#d8e6f8] text-[#000000] font-medium shrink-0">Validate (2m)</span>
+                <span>→</span>
+                <span className="px-2.5 py-1 rounded-[6px] bg-[#f4ecd6] text-[#000000] font-medium shrink-0">XOR &gt;$10k?</span>
+              </div>
+              <div className="rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
+                <span className="font-mono text-[10px] uppercase opacity-65 w-16 shrink-0">Risk Ops</span>
+                <span className="px-2.5 py-1 rounded-[6px] bg-[#f3c9b6] text-[#000000] font-semibold shrink-0">Risk Sign-off (45m)</span>
+                <span>→</span>
+                <span className="px-2.5 py-1 rounded-[6px] bg-[#dceeb1] text-[#000000] font-medium shrink-0">Dispatch (5m)</span>
+                <span>→</span>
+                <span className="px-2.5 py-1 rounded-full bg-[#000000] text-[#ffffff] font-medium shrink-0">End</span>
+              </div>
+            </div>
+            <div className="flex items-center justify-between text-[12px] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+                Swimlanes · Linter · Simulation · Auto-SOP
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigate('product-flow')}
+                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
+              >
+                Explore Flow →
+              </button>
+            </div>
+          </div>
+        )}
+
+        {activeApp === 'atlas' && (
+          <div
+            data-testid="suite-preview-atlas"
+            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
+                2026 Strategy · Radial Map ↔ Outline
+              </span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
+                Tab Child · Enter Sibling
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-3 items-center my-2 flex-1">
+              <div className="space-y-2">
+                <div className="rounded-[8px] bg-[#dceeb1] text-[#000000] p-2.5 text-[12px] font-medium">01 · Core Depth</div>
+                <div className="rounded-[8px] bg-[#f4ecd6] text-[#000000] p-2.5 text-[12px] font-medium">02 · Offline Vault</div>
+              </div>
+              <div className="rounded-[12px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] p-3.5 text-center">
+                <div className="font-mono text-[9.5px] uppercase opacity-70">Root Node</div>
+                <div className="text-[13px] font-semibold mt-0.5">Product Strategy</div>
+              </div>
+              <div className="space-y-2">
+                <div className="rounded-[8px] bg-[#e4dcf7] text-[#000000] p-2.5 text-[12px] font-medium">03 · Live Graph</div>
+                <div className="rounded-[8px] bg-[#d8e6f8] text-[#000000] p-2.5 text-[12px] font-medium">04 · Decision Score</div>
+              </div>
+            </div>
+            <div className="flex items-center justify-between text-[12px] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+                Mind Map · Org Tree · Markdown · Decision Matrix
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigate('product-atlas')}
+                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
+              >
+                Explore Atlas →
+              </button>
+            </div>
+          </div>
+        )}
+
+        {activeApp === 'deck' && (
+          <div
+            data-testid="suite-preview-deck"
+            className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="font-mono text-[11.5px] uppercase tracking-[0.05em] font-medium">
+                Slide 02 / 06 · Executive Review Deck
+              </span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
+                Live Portal · Zero Screenshots
+              </span>
+            </div>
+            <div className="grid grid-cols-12 gap-3 my-2 flex-1 items-stretch">
+              <div className="col-span-8 rounded-[10px] bg-[#d8e6f8] text-[#000000] p-3.5 flex flex-col justify-between">
+                <span className="font-mono text-[10px] uppercase opacity-75">Embedded Live Schema Board</span>
+                <div className="text-[14px] font-semibold">Payments VPC Failover Architecture</div>
+                <div className="text-[11.5px] font-light">Interactive zoom &amp; pan enabled inside slide</div>
+              </div>
+              <div className="col-span-4 rounded-[10px] bg-[#f3c9b6] text-[#000000] p-3 flex flex-col justify-between">
+                <span className="font-mono text-[10px] uppercase opacity-75">Speaker Cue</span>
+                <div className="text-[11.5px] font-medium leading-snug">Highlight 99.98% SLA &amp; Aug 12 GA milestone.</div>
+              </div>
+            </div>
+            <div className="flex items-center justify-between text-[12px] border-t border-[#f1f1f1] dark:border-[#2a2a2e] pt-2.5">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
+                Live Portals · Laser Pointer · Async Walkthroughs
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigate('product-deck')}
+                className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
+              >
+                Explore Deck →
               </button>
             </div>
           </div>
@@ -376,6 +698,7 @@ export function VelumSuiteLanding({
   onCreateSubAppScene,
 }: VelumSuiteLandingProps) {
   const [heroApp, setHeroApp] = useState<SubAppId>('sketch');
+  const [catalogCategory, setCatalogCategory] = useState<'all' | SubAppCategory>('all');
   const [workspacePreviewLens, setWorkspacePreviewLens] = useState<WorkspaceProductLens>('all');
 
   const activeScenes = useMemo(() => scenes.filter((s) => !s.isTrashed), [scenes]);
@@ -386,12 +709,22 @@ export function VelumSuiteLanding({
       sketch: 0,
       workshop: 0,
       architect: 0,
+      plan: 0,
+      frame: 0,
+      flow: 0,
+      atlas: 0,
+      deck: 0,
     };
     for (const s of activeScenes) {
       map[resolveSceneSubApp(s)] += 1;
     }
     return map;
   }, [activeScenes]);
+
+  const filteredCatalogApps = useMemo(() => {
+    if (catalogCategory === 'all') return SUB_APP_ORDER;
+    return SUB_APP_ORDER.filter((id) => SUB_APP_DEFINITIONS[id].category === catalogCategory);
+  }, [catalogCategory]);
 
   const previewScenes = useMemo(() => {
     const filtered =
@@ -402,51 +735,51 @@ export function VelumSuiteLanding({
   }, [activeScenes, workspacePreviewLens]);
 
   return (
-    <main className="bg-[var(--velum-bg)] text-[var(--velum-ink)]">
+    <main className="bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff]">
       {/* ---------------------------------------------------------------------
-       * 1. HERO SECTION (Figma-inspired confident asymmetric split)
+       * 1. HERO SECTION (Monochrome Editorial White Canvas + Interactive Stage)
        * --------------------------------------------------------------------- */}
-      <section className="border-b border-[var(--velum-border)] bg-[var(--velum-surface)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-5 space-y-6">
-            <p className="text-[13px] font-medium text-[var(--velum-ink-secondary)]">
-              Velum Suite · Sketch · Workshop · Architect
+      <section className="bg-[#ffffff] dark:bg-[#0a0a0b] pt-14 sm:pt-20 lg:pt-24 pb-16 lg:pb-24">
+        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <div className="lg:col-span-5 space-y-7">
+            <p className="figma-eyebrow">
+              Calque Suite · 8 Dedicated Visual Studios
             </p>
-            <h1 className="font-display font-bold tracking-[-0.032em] text-[var(--velum-ink)] text-[clamp(2.35rem,4.1vw,3.65rem)] leading-[1.06]">
+            <h1 className="figma-display-xl text-[#000000] dark:text-[#ffffff]">
               One visual suite for every stage of your work.
             </h1>
-            <p className="text-[16px] leading-[1.6] text-[var(--velum-ink-secondary)] max-w-[46ch]">
-              Three focused studios built for completely different workflows—hand-drawn sketching, team workshops, and code-grounded architecture—united by one shared workspace.
+            <p className="text-[18px] sm:text-[20px] font-light leading-[1.4] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-[46ch]">
+              Eight purpose-built visual studios—Trace, Huddle, Schema, Plan, Frame, Flow, Atlas, and Deck—each with its own dedicated navbar and workflow, united by one shared workspace.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
                 data-testid="suite-hero-cta-workspace"
                 onClick={() => onNavigate('workspace', { workspaceLens: 'all' })}
-                className="h-11 px-6 rounded-[10px] bg-[#111827] hover:bg-[#1f2937] dark:bg-[#2563eb] dark:hover:bg-[#1d4ed8] text-white text-[14px] font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="figma-btn figma-btn-primary figma-cta-responsive"
               >
-                <span>Enter Velum Workspace</span>
-                <IconArrowRight size={15} />
+                <span>Enter Calque Workspace</span>
+                <IconArrowRight size={16} />
               </button>
               <button
                 type="button"
                 data-testid="suite-hero-cta-explore"
                 onClick={() => {
-                  document.getElementById('suite-products')?.scrollIntoView({ behavior: 'smooth' });
+                  document.getElementById('suite-catalog')?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="h-11 px-5 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[14px] font-semibold text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="figma-btn figma-btn-secondary figma-cta-responsive"
               >
-                Explore the 3 Apps
+                Explore All 8 Apps
               </button>
             </div>
 
-            <div className="pt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-[var(--velum-ink-muted)]">
-              <span className="whitespace-nowrap">Local IndexedDB vault</span>
-              <span className="text-[var(--velum-border-strong)]" aria-hidden="true">/</span>
-              <span className="whitespace-nowrap">Firestore cloud sync</span>
-              <span className="text-[var(--velum-border-strong)] hidden sm:inline" aria-hidden="true">/</span>
-              <span className="whitespace-nowrap">Dedicated AI helpers</span>
+            <div className="pt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[11px] uppercase tracking-[0.06em] opacity-70">
+              <span className="whitespace-nowrap">8 dedicated studios</span>
+              <span aria-hidden="true">/</span>
+              <span className="whitespace-nowrap">Local + Firestore sync</span>
+              <span className="hidden sm:inline" aria-hidden="true">/</span>
+              <span className="whitespace-nowrap">Zero-lock-in exports</span>
             </div>
           </div>
 
@@ -462,48 +795,195 @@ export function VelumSuiteLanding({
       </section>
 
       {/* ---------------------------------------------------------------------
-       * 2. THREE INDEPENDENT APPS — Editorial Alternating Showcases
+       * 1B. REAL ECOSYSTEM MARQUEE STRIP (Pure Black Ribbon + Real App Icons)
        * --------------------------------------------------------------------- */}
-      <section id="suite-products" className="max-w-7xl mx-auto px-4 sm:px-6 py-20 lg:py-28 space-y-20">
-        <div className="max-w-2xl space-y-3">
-          <p className="text-[13px] font-medium text-[var(--velum-ink-secondary)]">
-            Independent by design
-          </p>
-          <h2 className="font-display font-bold text-[clamp(1.75rem,2.8vw,2.65rem)] leading-[1.12] tracking-[-0.025em] text-[var(--velum-ink)]">
-            Three deep applications. Zero compromised toolbars.
+      <div className="figma-marquee-strip" aria-label="Built for modern engineering and product ecosystems">
+        <div className="figma-marquee-track">
+          {[...REAL_ECOSYSTEM_APPS, ...REAL_ECOSYSTEM_APPS].map((item, idx) => (
+            <span
+              key={`${item.id}-${idx}`}
+              className="inline-flex items-center gap-2 text-[#ffffff]"
+            >
+              <RealAppIcon app={item.id} size={14} className="opacity-90" />
+              <span>{item.name}</span>
+              <span className="opacity-45 font-light">· {item.category}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* ---------------------------------------------------------------------
+       * 1C. SINGLE-SHOT INLINE LILAC PROMO BANNER + MAGENTA CTA
+       * --------------------------------------------------------------------- */}
+      <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pt-14">
+        <div className="figma-promo-banner">
+          <div className="text-[16px] leading-[1.45] tracking-[-0.14px] text-[#000000]">
+            <strong className="font-semibold">Release Notes</strong> · Explore live audio haptics, GitHub &amp; Linear issue sync, and multi-studio cloud workflows in Calque.
+          </div>
+          <button
+            type="button"
+            data-testid="suite-promo-releases-btn"
+            onClick={() => onNavigate('roadmap')}
+            className="figma-btn figma-btn-magenta shrink-0"
+          >
+            <span>Explore Releases</span>
+            <IconArrowRight size={15} />
+          </button>
+        </div>
+      </div>
+
+      {/* ---------------------------------------------------------------------
+       * 1D. COMPACT 8-APP CATALOG GRID (All 8 Flagship Studios with Category Lens)
+       * --------------------------------------------------------------------- */}
+      <section
+        id="suite-catalog"
+        data-testid="suite-8app-catalog"
+        className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pt-16 lg:pt-20 space-y-8"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-2.5">
+            <p className="figma-eyebrow">The Complete Calque App Catalog · 01 — 08</p>
+            <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
+              Eight specialized studios. One shared visual graph.
+            </h2>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Filter Calque App Catalog by category"
+            className="inline-flex items-center gap-1.5 flex-wrap"
+          >
+            {(
+              [
+                { id: 'all', label: 'All 8 Studios' },
+                { id: 'create', label: 'Create & Design' },
+                { id: 'align', label: 'Align & Plan' },
+                { id: 'engineer', label: 'Engineer & Operate' },
+              ] as const
+            ).map((cat) => {
+              const active = catalogCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`catalog-category-${cat.id}`}
+                  onClick={() => setCatalogCategory(cat.id)}
+                  className={`min-h-[36px] px-4 rounded-[50px] text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                      : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f]'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {filteredCatalogApps.map((appId) => {
+            const def = SUB_APP_DEFINITIONS[appId];
+            return (
+              <article
+                key={appId}
+                data-testid={`suite-catalog-card-${appId}`}
+                className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-5 flex flex-col justify-between gap-5 transition-colors"
+              >
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="w-10 h-10 rounded-[10px] border border-[#000000]/10 flex items-center justify-center text-[#000000] shrink-0"
+                      style={{ backgroundColor: def.blockBg }}
+                    >
+                      <VelumStudioEmblem app={appId} size={22} />
+                    </span>
+                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-60">
+                      {def.number} · {def.categoryLabel}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="font-sans text-[18px] font-semibold tracking-[-0.015em] text-[#000000] dark:text-[#ffffff]">
+                      {def.fullName}
+                    </h3>
+                    <p className="text-[13.5px] font-light leading-[1.45] text-[#000000]/80 dark:text-[#ffffff]/80 mt-1">
+                      {def.shortTagline} — {def.primaryWorkflow}.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-[#f1f1f1] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    data-testid={`suite-catalog-explore-${appId}`}
+                    onClick={() => onNavigate(subAppToProductView(appId))}
+                    className="text-[13px] font-medium text-[#000000] dark:text-[#ffffff] hover:opacity-70 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>Explore</span>
+                    <IconArrowRight size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid={`suite-catalog-open-${appId}`}
+                    onClick={() => onLaunchSubApp(appId)}
+                    className="h-8 px-3.5 rounded-[50px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    Open
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ---------------------------------------------------------------------
+       * 2. FEATURED CORE STUDIOS — Oversized Pastel & Navy Color Blocks
+       *    (White canvas returns between every color block; full-bleed <=768px)
+       * --------------------------------------------------------------------- */}
+      <section id="suite-products" className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 py-20 lg:py-24 space-y-20">
+        <div className="max-w-3xl space-y-4">
+          <p className="figma-eyebrow">01 — Independent by design</p>
+          <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
+            Deep applications. Zero compromised toolbars.
           </h2>
-          <p className="text-[15.5px] leading-[1.65] text-[var(--velum-ink-secondary)]">
-            Instead of squeezing every feature onto one cluttered screen, each Velum product has its own canvas mechanics, templates, inspector, and dedicated home.
+          <p className="text-[18px] sm:text-[20px] font-light leading-[1.45] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff]">
+            Instead of squeezing every feature onto one cluttered screen, each Calque studio has its own canvas mechanics, templates, inspector, and dedicated home.
           </p>
         </div>
 
-        <div className="space-y-14">
+        <EditorialShowcaseMedia
+          variant="suite"
+          captionLeft="CALQUE STUDIO SUITE · HAND-DRAWN INK & FLAT PASTEL SYSTEM"
+          captionRight="TRACE · HUDDLE · SCHEMA"
+        />
+
+        <div className="space-y-20 lg:space-y-24">
           {SUITE_PRODUCTS.map((product, index) => {
             const reversed = index % 2 === 1;
             const productView = subAppToProductView(product.id);
+            const isInverse = Boolean(product.isInverse);
             return (
               <article
                 key={product.id}
                 data-testid={`suite-product-showcase-${product.id}`}
-                className="rounded-[20px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-7 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
+                className={`figma-color-block figma-color-block-bleed ${product.blockClass} grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center`}
               >
                 <div className={`lg:col-span-6 space-y-5 ${reversed ? 'lg:order-2' : ''}`}>
-                  <div className="text-[12.5px] font-medium text-[var(--velum-ink-secondary)]">
-                    <span className="font-mono-tabular font-semibold" style={{ color: product.accent }}>
-                      {product.number}.
-                    </span>{' '}
-                    <span>{product.name}</span>
-                    <span className="mx-2 text-[var(--velum-ink-muted)]" aria-hidden="true">
-                      /
-                    </span>
-                    <span className="text-[var(--velum-ink-muted)]">{product.eyebrow}</span>
+                  <div className="font-mono text-[12px] uppercase tracking-[0.60px] opacity-80">
+                    <span>{product.number} · {product.name}</span>
+                    <span className="mx-2" aria-hidden="true">/</span>
+                    <span>{product.eyebrow}</span>
                   </div>
 
-                  <h3 className="font-display font-bold text-[clamp(1.45rem,2.2vw,2.05rem)] leading-[1.15] tracking-[-0.024em] text-[var(--velum-ink)]">
+                  <h3 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.12] tracking-[-0.025em]">
                     {product.headline}
                   </h3>
 
-                  <p className="text-[15px] leading-[1.65] text-[var(--velum-ink-secondary)]">
+                  <p className="text-[17px] sm:text-[18px] font-light leading-[1.45] tracking-[-0.2px] opacity-90">
                     {product.description}
                   </p>
 
@@ -511,12 +991,11 @@ export function VelumSuiteLanding({
                     {product.capabilities.map((cap) => (
                       <li
                         key={cap}
-                        className="flex items-start gap-2.5 text-[14px] text-[var(--velum-ink)]"
+                        className="flex items-start gap-2.5 text-[15px] font-normal leading-[1.45]"
                       >
                         <IconCheck
-                          size={15}
-                          className="mt-1 shrink-0"
-                          style={{ color: product.accent }}
+                          size={16}
+                          className={`mt-1 shrink-0 ${isInverse ? 'text-[#ffffff]' : 'text-[#000000]'}`}
                         />
                         <span>{cap}</span>
                       </li>
@@ -528,141 +1007,44 @@ export function VelumSuiteLanding({
                       type="button"
                       data-testid={`suite-explore-${product.id}`}
                       onClick={() => onNavigate(productView)}
-                      className="h-10 px-5 rounded-[9px] text-white text-[13.5px] font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-opacity hover:opacity-92"
-                      style={{ backgroundColor: product.accent }}
+                      className={
+                        isInverse
+                          ? 'figma-btn figma-btn-on-color figma-cta-responsive'
+                          : 'figma-btn figma-btn-primary-fixed figma-cta-responsive'
+                      }
                     >
                       <span>{product.exploreLabel}</span>
-                      <IconArrowRight size={14} />
+                      <IconArrowRight size={15} />
                     </button>
 
                     <button
                       type="button"
                       data-testid={`suite-launch-${product.id}`}
                       onClick={() => onLaunchSubApp(product.id)}
-                      className="h-10 px-4 rounded-[9px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[13.5px] font-semibold text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      className={
+                        isInverse
+                          ? 'figma-btn figma-cta-responsive bg-white/15 hover:bg-white/25 text-[#ffffff]'
+                          : 'figma-btn figma-btn-on-color figma-cta-responsive'
+                      }
                     >
                       {product.launchLabel}
                     </button>
                   </div>
                 </div>
 
-                {/* Product Architectural Specimen Visual */}
+                {/* Embedded Art-Directed Editorial Sketch Showcase Frame */}
                 <div className={`lg:col-span-6 ${reversed ? 'lg:order-1' : ''}`}>
-                  {product.id === 'sketch' && (
-                    <div className="rounded-[14px] border border-[var(--velum-border)] bg-[#fbfbfd] dark:bg-[#12141b] p-6 space-y-5">
-                      <div className="flex items-center justify-between text-[12px] text-[var(--velum-ink-muted)]">
-                        <span className="font-mono-tabular">Sketch Studio · Roughness 1.5</span>
-                        <span>Hachure Fill</span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="rounded-[10px] border-2 border-[#6965db] bg-[#6965db]/8 p-4">
-                          <div
-                            className="text-[20px] font-bold text-[#1e1e1e] dark:text-white"
-                            style={{ fontFamily: 'Caveat, cursive' }}
-                          >
-                            Checkout Flow
-                          </div>
-                          <div className="text-[12px] text-[var(--velum-ink-secondary)] mt-1">
-                            3 interactive screens · 4 comments
-                          </div>
-                        </div>
-                        <div className="rounded-[10px] border-2 border-dashed border-[#f08c00] bg-[#fff3bf]/45 dark:bg-[#f08c00]/12 p-4">
-                          <div
-                            className="text-[20px] font-bold text-[#1e1e1e] dark:text-white"
-                            style={{ fontFamily: 'Caveat, cursive' }}
-                          >
-                            Design Note
-                          </div>
-                          <div className="text-[12px] text-[var(--velum-ink-secondary)] mt-1">
-                            Simplify payment selector step
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between pt-2 border-t border-[var(--velum-border)] text-[12px] text-[var(--velum-ink-secondary)]">
-                        <span>Swatches · Eyedropper · Layers · Frame Deck</span>
-                        <span className="font-mono-tabular text-[#6965db]">/sketch</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {product.id === 'workshop' && (
-                    <div className="rounded-[14px] border border-[var(--velum-border)] velum-paper-dots p-6 space-y-5">
-                      <div className="flex items-center justify-between text-[12px]">
-                        <span className="font-semibold text-[var(--velum-ink)]">
-                          How might we speed up releases?
-                        </span>
-                        <span className="font-mono-tabular text-[#7c3aed] font-semibold">
-                          19 votes cast
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3.5">
-                        <div className="rounded-[10px] bg-[#fef3c7] text-[#1f2937] p-3.5 border border-[#f59e0b]/30">
-                          <div className="text-[13px] font-semibold">
-                            Automate preview deployments per PR
-                          </div>
-                          <div className="text-[11px] font-mono-tabular text-[#92400e] mt-2">
-                            8 votes · Cluster A
-                          </div>
-                        </div>
-                        <div className="rounded-[10px] bg-[#ede9fe] text-[#1f2937] p-3.5 border border-[#7c3aed]/25">
-                          <div className="text-[13px] font-semibold">
-                            Weekly 15-min architecture sync
-                          </div>
-                          <div className="text-[11px] font-mono-tabular text-[#5b21b6] mt-2">
-                            11 votes · Cluster A
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between pt-2 border-t border-[var(--velum-border)] text-[12px] text-[var(--velum-ink-secondary)]">
-                        <span>Timers · Voting · Sections · AI Synthesis</span>
-                        <span className="font-mono-tabular text-[#7c3aed]">/workshop</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {product.id === 'architect' && (
-                    <div className="rounded-[14px] border border-[var(--velum-border)] velum-paper-blueprint p-6 space-y-4">
-                      <div className="flex items-center justify-between text-[12px] font-mono-tabular">
-                        <span className="text-[var(--velum-ink)] font-semibold">
-                          schema.sql ↔ Live ERD
-                        </span>
-                        <span className="text-[#1d4ed8] dark:text-[#60a5fa]">Synced</span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <pre className="rounded-[9px] bg-[#0f172a] text-[#e2e8f0] p-3 text-[11px] font-mono-tabular leading-relaxed overflow-x-auto">
-{`CREATE TABLE workspaces (
-  id UUID PRIMARY KEY,
-  slug TEXT UNIQUE NOT NULL
-);
-CREATE TABLE scenes (
-  id UUID PRIMARY KEY,
-  workspace_id UUID REFERENCES workspaces(id)
-);`}
-                        </pre>
-                        <div className="rounded-[9px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-3 space-y-2">
-                          <div className="text-[11.5px] font-mono-tabular font-semibold text-[#1d4ed8] dark:text-[#60a5fa]">
-                            scenes (table)
-                          </div>
-                          <div className="text-[11.5px] font-mono-tabular text-[var(--velum-ink)] flex justify-between border-t border-[var(--velum-border)] pt-1.5">
-                            <span>PK id</span>
-                            <span className="text-[var(--velum-ink-muted)]">UUID</span>
-                          </div>
-                          <div className="text-[11.5px] font-mono-tabular text-[var(--velum-ink)] flex justify-between">
-                            <span>FK workspace_id</span>
-                            <span className="text-[var(--velum-ink-muted)]">UUID</span>
-                          </div>
-                          <div className="text-[11.5px] font-mono-tabular text-[var(--velum-ink)] flex justify-between">
-                            <span>app_type</span>
-                            <span className="text-[var(--velum-ink-muted)]">ENUM</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between pt-2 border-t border-[var(--velum-border)] text-[12px] text-[var(--velum-ink-secondary)]">
-                        <span>Mermaid · SQL DDL · Cloud Stencils · AI Audit</span>
-                        <span className="font-mono-tabular text-[#1d4ed8] dark:text-[#60a5fa]">/architect</span>
-                      </div>
-                    </div>
-                  )}
+                  <EditorialShowcaseMedia
+                    variant={product.id}
+                    captionLeft={
+                      product.id === 'sketch'
+                        ? 'SKETCH STUDIO · ROUGHNESS 1.5 · HACHURE FILL'
+                        : product.id === 'workshop'
+                        ? 'WORKSHOP STUDIO · CLUSTERS · 19 VOTES CAST'
+                        : 'ARCHITECT STUDIO · SCHEMA.SQL ↔ LIVE ERD'
+                    }
+                    captionRight={`/${product.id}`}
+                  />
                 </div>
               </article>
             );
@@ -671,33 +1053,33 @@ CREATE TABLE scenes (
       </section>
 
       {/* ---------------------------------------------------------------------
-       * 3. ONE UNIFIED WORKSPACE WITH PRODUCT LENSES
+       * 3. ONE UNIFIED WORKSPACE WITH PRODUCT LENSES (Warm Cream Color Block)
        * --------------------------------------------------------------------- */}
-      <section className="border-y border-[var(--velum-border)] bg-[var(--velum-surface)] py-20 lg:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+      <section className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pb-20 lg:pb-24">
+        <div className="figma-color-block figma-color-block-bleed figma-block-cream grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           <div className="lg:col-span-5 space-y-5">
-            <p className="text-[13px] font-medium text-[var(--velum-ink-secondary)]">
-              Unified Workspace · Zero Fragmentation
+            <p className="font-mono text-[12px] uppercase tracking-[0.60px] text-[#000000] opacity-75">
+              02 — Unified Workspace · Zero Fragmentation
             </p>
-            <h2 className="font-display font-bold text-[clamp(1.65rem,2.6vw,2.35rem)] leading-[1.14] tracking-[-0.024em] text-[var(--velum-ink)]">
+            <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.6rem)] leading-[1.1] tracking-[-0.025em] text-[#000000]">
               One shared library, filtered to whichever studio you open.
             </h2>
-            <p className="text-[15px] leading-[1.65] text-[var(--velum-ink-secondary)]">
-              No juggling separate dashboards or duplicate team lists. Every Sketch board, Workshop session, and Architect blueprint syncs through one workspace—and opens filtered to your active product whenever you want focus.
+            <p className="text-[17px] font-light leading-[1.45] tracking-[-0.14px] text-[#000000]">
+              No juggling separate dashboards or duplicate team lists. Every Trace board, Huddle session, and Schema blueprint syncs through one workspace—and opens filtered to your active studio whenever you want focus.
             </p>
 
-            <div className="space-y-3 pt-2 text-[14px] text-[var(--velum-ink)]">
+            <div className="space-y-3 pt-2 text-[15px] text-[#000000]">
               <div className="flex items-center gap-2.5">
-                <IconLayers size={16} className="text-[var(--velum-accent)] shrink-0" />
+                <IconLayers size={16} className="shrink-0" />
                 <span>Shared folders, instant cross-board search, and reusable component libraries</span>
               </div>
               <div className="flex items-center gap-2.5">
-                <IconCloud size={16} className="text-[var(--velum-accent)] shrink-0" />
+                <IconCloud size={16} className="shrink-0" />
                 <span>Offline IndexedDB vault paired with real-time Firestore cloud sync</span>
               </div>
               <div className="flex items-center gap-2.5">
-                <IconSpark size={16} className="text-[var(--velum-accent)] shrink-0" />
-                <span>Tailored AI helpers built specifically for Sketch, Workshop, and Architect</span>
+                <IconSpark size={16} className="shrink-0" />
+                <span>Tailored AI helpers built specifically for Trace, Huddle, and Schema</span>
               </div>
             </div>
 
@@ -706,78 +1088,80 @@ CREATE TABLE scenes (
                 type="button"
                 data-testid="suite-open-workspace-lens-btn"
                 onClick={() => onNavigate('workspace', { workspaceLens: workspacePreviewLens })}
-                className="h-10 px-5 rounded-[9px] bg-[#111827] hover:bg-[#1f2937] dark:bg-[#2563eb] dark:hover:bg-[#1d4ed8] text-white text-[13.5px] font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="figma-btn figma-btn-primary-fixed figma-cta-responsive"
               >
                 <span>
                   Open{' '}
                   {workspacePreviewLens === 'all'
                     ? 'Unified Workspace'
-                    : `${workspacePreviewLens.charAt(0).toUpperCase() + workspacePreviewLens.slice(1)} Workspace`}
+                    : `${SUB_APP_DEFINITIONS[workspacePreviewLens].name} Workspace`}
                 </span>
-                <IconArrowRight size={14} />
+                <IconArrowRight size={15} />
               </button>
             </div>
           </div>
 
-          <div className="lg:col-span-7 rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-bg)] p-5 space-y-4">
+          <div className="lg:col-span-7 rounded-[24px] border border-[#e6e6e6] bg-[#ffffff] text-[#000000] p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-1 p-1 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border)]">
+              <div className="inline-flex items-center gap-1.5 flex-wrap">
                 {(
                   [
-                    { id: 'all', label: 'All Suite' },
-                    { id: 'sketch', label: 'Sketch' },
-                    { id: 'workshop', label: 'Workshop' },
-                    { id: 'architect', label: 'Architect' },
-                  ] as const
+                    { id: 'all' as const, label: 'All Suite' },
+                    ...SUB_APP_ORDER.map((id) => ({
+                      id,
+                      label: SUB_APP_DEFINITIONS[id].name,
+                    })),
+                  ]
                 ).map((lens) => (
                   <button
                     key={lens.id}
                     type="button"
                     data-testid={`suite-lens-preview-${lens.id}`}
                     onClick={() => setWorkspacePreviewLens(lens.id)}
-                    className={`h-8 px-3 rounded-[7px] text-[12.5px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`min-h-[34px] px-3.5 rounded-[50px] text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       workspacePreviewLens === lens.id
-                        ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]'
-                        : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                        ? 'bg-[#000000] text-[#ffffff]'
+                        : 'bg-[#ffffff] text-[#000000] border border-[#f1f1f1] hover:bg-[#f7f7f5]'
                     }`}
                   >
                     {lens.label}{' '}
-                    <span className="font-mono-tabular opacity-75 ml-1">{counts[lens.id]}</span>
+                    <span className="font-mono text-[11px] opacity-75 ml-1">{counts[lens.id]}</span>
                   </button>
                 ))}
               </div>
-              <span className="text-[12px] font-mono-tabular text-[var(--velum-ink-muted)]">
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
                 Live Workspace Preview
               </span>
             </div>
 
-            <div className="divide-y divide-[var(--velum-border)] rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden">
+            <div className="divide-y divide-[#f1f1f1] rounded-[12px] border border-[#e6e6e6] bg-[#ffffff] overflow-hidden">
               {previewScenes.length > 0 ? (
                 previewScenes.map((scene) => {
                   const sub = resolveSceneSubApp(scene);
+                  const subLabel = SUB_APP_DEFINITIONS[sub].name;
                   return (
                     <button
                       key={scene.id}
                       type="button"
                       onClick={() => onNavigate('workspace', { workspaceLens: sub })}
-                      className="w-full px-4 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-[var(--velum-surface-muted)]/60 transition-colors cursor-pointer"
+                      className="w-full px-4 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-[#f7f7f5] transition-colors cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <div className="text-[13.5px] font-semibold text-[var(--velum-ink)] truncate">
+                        <div className="text-[15px] font-medium text-[#000000] truncate">
                           {scene.title}
                         </div>
-                        <div className="text-[12px] text-[var(--velum-ink-secondary)] mt-0.5">
-                          Velum {sub.charAt(0).toUpperCase() + sub.slice(1)} ·{' '}
-                          <span className="font-mono-tabular">{scene.elements.length} elements</span> ·{' '}
-                          {scene.updatedAt}
+                        <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[#000000]/70 mt-0.5">
+                          Calque {subLabel} · {scene.elements.length} elements · {scene.updatedAt}
                         </div>
                       </div>
-                      <IconArrowRight size={14} className="text-[var(--velum-ink-muted)] shrink-0" />
+                      <span className="figma-icon-btn w-9 h-9 shrink-0">
+                        <IconArrowRight size={14} />
+                      </span>
                     </button>
                   );
                 })
               ) : (
-                <div className="px-4 py-8 text-center text-[13px] text-[var(--velum-ink-secondary)]">
+                <div className="px-4 py-8 text-center text-[14px] font-light text-[#000000]">
                   No boards in this lens yet. Launch a studio to create your first file.
                 </div>
               )}
@@ -787,36 +1171,131 @@ CREATE TABLE scenes (
       </section>
 
       {/* ---------------------------------------------------------------------
-       * 4. CLOSING CONVERSION BAND
+       * 3B. REAL-WORLD APPLICATIONS & VERIFIED TRUST CREDENTIALS
        * --------------------------------------------------------------------- */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-20 text-center space-y-6">
-        <h2 className="font-display font-bold text-[clamp(1.75rem,3vw,2.6rem)] leading-[1.12] tracking-[-0.026em] text-[var(--velum-ink)] max-w-2xl mx-auto">
+      <section
+        id="real-applications"
+        data-testid="suite-real-applications"
+        className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pb-20 lg:pb-24 space-y-10"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-3">
+            <p className="figma-eyebrow">03 — Built for real engineering &amp; product stacks</p>
+            <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
+              Real workflows that fit the tools your team ships with every day.
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('pricing', { hash: '#security' })}
+            className="figma-btn figma-btn-secondary"
+          >
+            <span>Security &amp; Governance</span>
+            <IconArrowRight size={15} />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {REAL_WORLD_WORKFLOWS.map((wf) => (
+            <button
+              key={wf.id}
+              type="button"
+              data-testid={`workflow-app-card-${wf.id}`}
+              onClick={() => onLaunchSubApp(wf.studio)}
+              className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group"
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2">
+                    <span
+                      className="w-9 h-9 rounded-[10px] border border-[#000000]/12 flex items-center justify-center text-[#000000]"
+                      style={{ backgroundColor: wf.swatch }}
+                    >
+                      <RealAppIcon app={wf.apps[0]} size={18} />
+                    </span>
+                    <span className="w-9 h-9 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+                      <RealAppIcon app={wf.apps[1]} size={18} />
+                    </span>
+                  </div>
+                  <VelumStudioEmblem app={wf.studio} size={18} />
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000]/60 dark:text-[#ffffff]/60">
+                    {wf.appLabels}
+                  </div>
+                  <h3 className="font-sans text-[18px] font-semibold leading-[1.28] tracking-[-0.015em] text-[#000000] dark:text-[#ffffff]">
+                    {wf.title}
+                  </h3>
+                  <p className="text-[14px] font-light leading-[1.45] text-[#000000]/80 dark:text-[#ffffff]/80">
+                    {wf.description}
+                  </p>
+                </div>
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[#000000] dark:text-[#ffffff]">
+                <span>{wf.actionLabel}</span>
+                <IconArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Verified Security & Reliability Strip */}
+        <div
+          data-testid="suite-trust-credentials"
+          className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
+        >
+          {VERIFIED_TRUST_CREDENTIALS.map((cred) => (
+            <div key={cred.id} className="flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-[10px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center shrink-0 text-[#000000] dark:text-[#ffffff]">
+                <TrustCredentialIcon credential={cred.id} size={20} />
+              </div>
+              <div className="min-w-0">
+                <div className="font-sans text-[14.5px] font-semibold text-[#000000] dark:text-[#ffffff] leading-snug">
+                  {cred.title}
+                </div>
+                <p className="text-[12.5px] font-light text-[#000000]/75 dark:text-[#ffffff]/70 leading-snug mt-0.5">
+                  {cred.detail}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ---------------------------------------------------------------------
+       * 4. CLOSING CONVERSION BAND (White Canvas + Monochrome Pill Pair)
+       * --------------------------------------------------------------------- */}
+      <section className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pb-24 pt-4 text-center space-y-6">
+        <p className="figma-eyebrow">Start creating today</p>
+        <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff] max-w-3xl mx-auto">
           Start in one studio. Grow across the whole suite.
         </h2>
-        <p className="text-[15.5px] text-[var(--velum-ink-secondary)] max-w-xl mx-auto">
-          Open a fresh Sketch, kick off a Workshop board, or map your system in Architect—with instant local saving and cloud sync whenever you sign in.
+        <p className="text-[18px] font-light leading-[1.45] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-xl mx-auto">
+          Open a fresh Trace, kick off a Huddle board, or map your system in Schema—with instant local saving and cloud sync whenever you sign in.
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
           <button
             type="button"
             onClick={() => onCreateSubAppScene('sketch')}
-            className="h-11 px-5 rounded-[10px] bg-[#6965db] hover:bg-[#5854c7] text-white text-[13.5px] font-semibold cursor-pointer transition-colors whitespace-nowrap"
+            className="figma-btn figma-btn-primary figma-cta-responsive"
           >
-            New Sketch Board
+            New Trace Board
           </button>
           <button
             type="button"
             onClick={() => onCreateSubAppScene('workshop')}
-            className="h-11 px-5 rounded-[10px] bg-[#7c3aed] hover:bg-[#6d28d9] text-white text-[13.5px] font-semibold cursor-pointer transition-colors whitespace-nowrap"
+            className="figma-btn figma-btn-secondary figma-cta-responsive"
           >
-            New Workshop Board
+            New Huddle Board
           </button>
           <button
             type="button"
             onClick={() => onCreateSubAppScene('architect')}
-            className="h-11 px-5 rounded-[10px] bg-[#111827] hover:bg-[#1f2937] dark:bg-[#2563eb] dark:hover:bg-[#1d4ed8] text-white text-[13.5px] font-semibold cursor-pointer transition-colors whitespace-nowrap"
+            className="figma-btn figma-btn-secondary figma-cta-responsive"
           >
-            New Architect Blueprint
+            New Schema Blueprint
           </button>
         </div>
       </section>

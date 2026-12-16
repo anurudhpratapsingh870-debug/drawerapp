@@ -47,7 +47,7 @@ export function OverviewTypographySpecimen({
               Architectural display type paired with living calligraphic ink
             </h2>
             <p className="text-sm text-[var(--velum-ink-secondary)] leading-relaxed">
-              Type any phrase below to test Velum&apos;s synchronized display faces, italic editorial contrast, flowing cursive annotation scripts, and tabular monospace metrics live.
+              Type any phrase below to test Calque&apos;s synchronized display faces, italic editorial contrast, flowing cursive annotation scripts, and tabular monospace metrics live.
             </p>
           </div>
 

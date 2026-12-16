@@ -1,0 +1,775 @@
+import React, { useMemo, useState } from 'react';
+import { SceneDocument } from '../../types/excalidraw';
+import {
+  ATLAS_BRANCH_COLORS,
+  ATLAS_PRIORITY_META,
+  ATLAS_STATUS_META,
+  AtlasKnowledgeBacklink,
+  AtlasNode,
+  AtlasNodeStatus,
+  AtlasPriority,
+  AtlasSourceExcerpt,
+  AtlasState,
+  extractWikiLinksFromMarkdown,
+} from '../../utils/atlasEngine';
+import { IconCheck, IconPlus, IconSpark, IconTrash } from '../icons/VelumIcons';
+
+interface AtlasNodeSidecarProps {
+  state: AtlasState;
+  node: AtlasNode | null;
+  allScenes: SceneDocument[];
+  currentSceneId: string;
+  incomingBacklinks: AtlasKnowledgeBacklink[];
+  onSelectNode: (nodeId: string) => void;
+  onUpdateNode: (nodeId: string, patch: Partial<AtlasNode>) => void;
+  onDeleteNode: (nodeId: string) => void;
+  onAddChild: (parentId: string) => void;
+  onExpandWithAi: (nodeId: string) => void;
+  onToggleFocusBranch: (nodeId: string) => void;
+  onToggleBoundary: (nodeId: string) => void;
+  onAddRelationArc: (fromId: string, toId: string, label: string) => void;
+  onSpawnExcerptInsight: (parentId: string, excerpt: AtlasSourceExcerpt) => void;
+  onOpenBacklinkScene: (sceneId: string) => void;
+}
+
+export function AtlasNodeSidecar({
+  state,
+  node,
+  allScenes,
+  currentSceneId,
+  incomingBacklinks,
+  onSelectNode,
+  onUpdateNode,
+  onDeleteNode,
+  onAddChild,
+  onExpandWithAi,
+  onToggleFocusBranch,
+  onToggleBoundary,
+  onAddRelationArc,
+  onSpawnExcerptInsight,
+  onOpenBacklinkScene,
+}: AtlasNodeSidecarProps) {
+  const [newCheckText, setNewCheckText] = useState('');
+  const [newTagText, setNewTagText] = useState('');
+  const [newProText, setNewProText] = useState('');
+  const [newConText, setNewConText] = useState('');
+  const [newQuoteText, setNewQuoteText] = useState('');
+  const [newQuoteSource, setNewQuoteSource] = useState('');
+  const [relTargetId, setRelTargetId] = useState('');
+  const [relLabel, setRelLabel] = useState('Supports');
+  const [notePreviewMode, setNotePreviewMode] = useState(false);
+
+  const outgoingWikiLinks = useMemo(
+    () => (node ? extractWikiLinksFromMarkdown(node.notesMarkdown) : []),
+    [node]
+  );
+
+  if (!node) {
+    return (
+      <aside className="w-[340px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 text-[12.5px] opacity-65">
+        Select any Atlas node to inspect its Markdown notes, WikiLinks, source excerpts, checklists, and decision pros/cons.
+      </aside>
+    );
+  }
+
+  const isRoot = node.id === state.rootId;
+  const isFocused = state.focusBranchId === node.id;
+  const hasBoundary = Boolean((state.boundaries || []).some((b) => b.nodeId === node.id));
+  const linkableScenes = allScenes.filter(
+    (s) => !s.isTrashed && s.id !== currentSceneId
+  );
+  const otherNodes = state.nodes.filter((n) => n.id !== node.id && !n.floating);
+
+  const handleAddChecklist = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = newCheckText.trim();
+    if (!text) return;
+    onUpdateNode(node.id, {
+      checklist: [
+        ...node.checklist,
+        { id: `ck_${Date.now().toString(36)}`, text, done: false },
+      ],
+    });
+    setNewCheckText('');
+  };
+
+  const handleAddTag = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newTagText.trim().toLowerCase().replace(/^#/, '');
+    if (!cleaned || node.tags.includes(cleaned)) return;
+    onUpdateNode(node.id, { tags: [...node.tags, cleaned] });
+    setNewTagText('');
+  };
+
+  const handleAddPro = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = newProText.trim();
+    if (!text) return;
+    onUpdateNode(node.id, { pros: [...node.pros, text] });
+    setNewProText('');
+  };
+
+  const handleAddCon = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = newConText.trim();
+    if (!text) return;
+    onUpdateNode(node.id, { cons: [...node.cons, text] });
+    setNewConText('');
+  };
+
+  const handleAddExcerpt = (e: React.FormEvent) => {
+    e.preventDefault();
+    const quote = newQuoteText.trim();
+    if (!quote) return;
+    const excerpt: AtlasSourceExcerpt = {
+      id: `ex_${Date.now().toString(36)}`,
+      quote,
+      sourceTitle: newQuoteSource.trim() || 'Primary Source',
+    };
+    onUpdateNode(node.id, {
+      excerpts: [...(node.excerpts || []), excerpt],
+    });
+    setNewQuoteText('');
+    setNewQuoteSource('');
+  };
+
+  const toggleBacklink = (sceneId: string) => {
+    const exists = node.backlinkSceneIds.includes(sceneId);
+    onUpdateNode(node.id, {
+      backlinkSceneIds: exists
+        ? node.backlinkSceneIds.filter((id) => id !== sceneId)
+        : [...node.backlinkSceneIds, sceneId],
+    });
+  };
+
+  const handleJumpWikiLink = (titleRef: string) => {
+    const target = state.nodes.find(
+      (n) => n.title.trim().toLowerCase() === titleRef.trim().toLowerCase()
+    );
+    if (target) {
+      onSelectNode(target.id);
+    } else {
+      // Create child node if WikiLink doesn't exist yet!
+      onAddChild(node.id);
+    }
+  };
+
+  return (
+    <aside
+      data-testid="atlas-node-sidecar"
+      className="w-[340px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex flex-col overflow-hidden"
+    >
+      {/* Sidecar Header */}
+      <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
+        <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
+          {isRoot ? 'Root Map Node' : node.floating ? 'Floating Topic' : 'Branch Sidecar'}
+        </span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            data-testid="atlas-sidecar-boundary-btn"
+            onClick={() => onToggleBoundary(node.id)}
+            title="Toggle dashed subtree boundary"
+            className={`h-7 px-2 rounded-[6px] border text-[11px] font-medium cursor-pointer ${
+              hasBoundary
+                ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
+                : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff]'
+            }`}
+          >
+            Scope
+          </button>
+          <button
+            type="button"
+            data-testid="atlas-sidecar-focus-btn"
+            onClick={() => onToggleFocusBranch(node.id)}
+            className={`h-7 px-2 rounded-[6px] border text-[11px] font-medium cursor-pointer ${
+              isFocused
+                ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
+                : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff]'
+            }`}
+          >
+            {isFocused ? 'Unfocus' : 'Focus'}
+          </button>
+          {!isRoot && (
+            <button
+              type="button"
+              data-testid="atlas-sidecar-delete-btn"
+              onClick={() => onDeleteNode(node.id)}
+              aria-label="Delete branch"
+              title="Delete branch and children"
+              className="w-7 h-7 rounded-[6px] hover:bg-[#fee2e2] dark:hover:bg-[#3f1616] text-[#b91c1c] dark:text-[#f87171] flex items-center justify-center cursor-pointer"
+            >
+              <IconTrash size={13} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Scrollable Inspector Body */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12.5px]">
+        {/* Node Title */}
+        <label className="block space-y-1">
+          <span className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+            Topic Title
+          </span>
+          <input
+            type="text"
+            data-testid="atlas-node-title-input"
+            value={node.title}
+            onChange={(e) => onUpdateNode(node.id, { title: e.target.value })}
+            className="w-full h-9 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[13px] font-semibold"
+          />
+        </label>
+
+        {/* Quick Actions: + Child & AI Expand */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => onAddChild(node.id)}
+            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <IconPlus size={12} />
+            <span>Add Child</span>
+          </button>
+          <button
+            type="button"
+            data-testid="atlas-sidecar-ai-expand-btn"
+            onClick={() => onExpandWithAi(node.id)}
+            className="h-8 px-2.5 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <IconSpark size={12} />
+            <span>AI Expand</span>
+          </button>
+        </div>
+
+        {/* Owner, Priority, Status & Timeframe */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <label className="block space-y-1">
+            <span className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+              Owner
+            </span>
+            <input
+              type="text"
+              value={node.owner}
+              onChange={(e) => onUpdateNode(node.id, { owner: e.target.value })}
+              className="w-full h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12px]"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+              Status
+            </span>
+            <select
+              value={node.status}
+              onChange={(e) =>
+                onUpdateNode(node.id, { status: e.target.value as AtlasNodeStatus })
+              }
+              className="w-full h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12px]"
+            >
+              {(Object.keys(ATLAS_STATUS_META) as AtlasNodeStatus[]).map((st) => (
+                <option key={st} value={st}>
+                  {ATLAS_STATUS_META[st].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block space-y-1">
+            <span className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+              Priority
+            </span>
+            <select
+              value={node.priority || ''}
+              onChange={(e) =>
+                onUpdateNode(node.id, {
+                  priority: (e.target.value || undefined) as AtlasPriority | undefined,
+                })
+              }
+              className="w-full h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11.5px]"
+            >
+              <option value="">None</option>
+              {(Object.keys(ATLAS_PRIORITY_META) as AtlasPriority[]).map((p) => (
+                <option key={p} value={p}>
+                  {ATLAS_PRIORITY_META[p].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block space-y-1">
+            <span className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+              Timeframe
+            </span>
+            <input
+              type="text"
+              value={node.timeframe || ''}
+              onChange={(e) => onUpdateNode(node.id, { timeframe: e.target.value })}
+              placeholder="Q3 · Sprint 2"
+              className="w-full h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12px]"
+            />
+          </label>
+        </div>
+
+        {/* Branch Color Swatch & Matrix / Open Role toggles */}
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              {ATLAS_BRANCH_COLORS.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  aria-label={`Set branch color ${hex}`}
+                  onClick={() => onUpdateNode(node.id, { color: hex })}
+                  style={{ backgroundColor: hex }}
+                  className={`w-5 h-5 rounded-full border cursor-pointer ${
+                    node.color === hex
+                      ? 'border-[#000000] dark:border-[#ffffff] scale-110'
+                      : 'border-[#000000]/20'
+                  }`}
+                />
+              ))}
+            </div>
+            {!isRoot && (
+              <label className="flex items-center gap-1.5 text-[11.5px] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(node.isDecisionOption)}
+                  onChange={(e) =>
+                    onUpdateNode(node.id, { isDecisionOption: e.target.checked })
+                  }
+                />
+                <span>Matrix Option</span>
+              </label>
+            )}
+          </div>
+
+          {!isRoot && state.viewMode === 'tree' && (
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <label className="flex items-center gap-1.5 text-[11.5px] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(node.isOpenRole)}
+                  onChange={(e) =>
+                    onUpdateNode(node.id, { isOpenRole: e.target.checked })
+                  }
+                />
+                <span>Open Hiring Slot</span>
+              </label>
+              <select
+                value={node.dottedManagerId || ''}
+                aria-label="Dotted line secondary manager"
+                onChange={(e) =>
+                  onUpdateNode(node.id, { dottedManagerId: e.target.value || null })
+                }
+                className="h-7 max-w-[160px] px-1.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11px]"
+              >
+                <option value="">No dotted report</option>
+                {otherNodes.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    Dotted: {n.title.slice(0, 22)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+
+        {/* Rich Markdown Note + WikiLinks */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+              Markdown Note (Supports [[WikiLinks]])
+            </span>
+            <button
+              type="button"
+              onClick={() => setNotePreviewMode((v) => !v)}
+              className="font-mono text-[10px] underline opacity-75 hover:opacity-100 cursor-pointer"
+            >
+              {notePreviewMode ? 'Edit' : 'Preview'}
+            </button>
+          </div>
+          {notePreviewMode ? (
+            <div className="p-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12px] leading-relaxed space-y-1.5 whitespace-pre-wrap">
+              {node.notesMarkdown
+                ? node.notesMarkdown.split(/(\[\[[^\]\n]+\]\])/).map((part, i) => {
+                    const m = part.match(/^\[\[(.+)\]\]$/);
+                    if (m) {
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => handleJumpWikiLink(m[1])}
+                          className="font-mono text-[11.5px] underline text-[#2563eb] cursor-pointer"
+                        >
+                          [[{m[1]}]]
+                        </button>
+                      );
+                    }
+                    return <span key={i}>{part}</span>;
+                  })
+                : 'No notes yet.'}
+            </div>
+          ) : (
+            <textarea
+              rows={4}
+              data-testid="atlas-node-notes-input"
+              value={node.notesMarkdown}
+              onChange={(e) => onUpdateNode(node.id, { notesMarkdown: e.target.value })}
+              placeholder="Write research notes, [[Target Node]], `code`, or decision context..."
+              className="w-full p-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12px] leading-relaxed resize-y"
+            />
+          )}
+          {outgoingWikiLinks.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {outgoingWikiLinks.map((ref) => (
+                <button
+                  key={ref}
+                  type="button"
+                  onClick={() => handleJumpWikiLink(ref)}
+                  className="font-mono text-[10.5px] underline text-[#2563eb] cursor-pointer"
+                >
+                  → [[{ref}]]
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Incoming Backlinks */}
+        {incomingBacklinks.length > 0 && (
+          <div
+            data-testid="atlas-incoming-backlinks"
+            className="space-y-1.5 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]"
+          >
+            <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+              Incoming Backlinks ({incomingBacklinks.length})
+            </div>
+            <div className="space-y-1">
+              {incomingBacklinks.map((bl, idx) => (
+                <button
+                  key={`${bl.sourceSceneId}_${bl.sourceNodeId}_${idx}`}
+                  type="button"
+                  onClick={() => {
+                    if (bl.sourceSceneId === currentSceneId) {
+                      onSelectNode(bl.sourceNodeId);
+                    } else {
+                      onOpenBacklinkScene(bl.sourceSceneId);
+                    }
+                  }}
+                  className="w-full text-left p-2 rounded-[7px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] border border-transparent text-[11.5px] cursor-pointer"
+                >
+                  <div className="font-semibold truncate">
+                    ← {bl.sourceNodeTitle}
+                  </div>
+                  <div className="font-mono text-[10px] opacity-60 truncate">
+                    {bl.sourceSceneTitle} · {bl.kind}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Source Quote Excerpts */}
+        <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+          <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+            Source Excerpts ({(node.excerpts || []).length})
+          </div>
+          {(node.excerpts || []).map((ex) => (
+            <div
+              key={ex.id}
+              className="p-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/60 dark:bg-[#1b1b1f] space-y-1.5 text-[11.5px]"
+            >
+              <div className="italic opacity-90">&ldquo;{ex.quote}&rdquo;</div>
+              <div className="flex items-center justify-between gap-2 font-mono text-[10px] opacity-65">
+                <span className="truncate">
+                  {ex.sourceTitle}
+                  {ex.pageRef ? ` · ${ex.pageRef}` : ''}
+                </span>
+                <button
+                  type="button"
+                  data-testid={`atlas-spawn-excerpt-${ex.id}`}
+                  onClick={() => onSpawnExcerptInsight(node.id, ex)}
+                  className="underline font-semibold text-[#000000] dark:text-[#ffffff] shrink-0 cursor-pointer"
+                >
+                  + Spawn Child
+                </button>
+              </div>
+            </div>
+          ))}
+          <form onSubmit={handleAddExcerpt} className="space-y-1.5">
+            <input
+              type="text"
+              value={newQuoteText}
+              onChange={(e) => setNewQuoteText(e.target.value)}
+              placeholder="Paste verbatim quote citation..."
+              data-testid="atlas-excerpt-quote-input"
+              className="w-full h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+            />
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={newQuoteSource}
+                onChange={(e) => setNewQuoteSource(e.target.value)}
+                placeholder="Source title / page..."
+                className="flex-1 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+              />
+              <button
+                type="submit"
+                data-testid="atlas-excerpt-add-btn"
+                className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
+              >
+                Cite
+              </button>
+            </div>
+          </form>
+        </div>
+
+        {/* Cross-Branch Relation Arc Creator */}
+        {otherNodes.length > 0 && (
+          <div className="space-y-1.5 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+              Cross-Branch Relationship Arc
+            </div>
+            <div className="flex items-center gap-1.5">
+              <select
+                value={relTargetId || otherNodes[0]?.id || ''}
+                onChange={(e) => setRelTargetId(e.target.value)}
+                aria-label="Target node for relationship arc"
+                className="flex-1 h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11px]"
+              >
+                {otherNodes.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.title.slice(0, 26)}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                value={relLabel}
+                onChange={(e) => setRelLabel(e.target.value)}
+                placeholder="Label"
+                className="w-20 h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11px]"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const target = relTargetId || otherNodes[0]?.id;
+                  if (target) onAddRelationArc(node.id, target, relLabel);
+                }}
+                className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
+              >
+                Link
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Tags */}
+        <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+          <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+            Tags ({node.tags.length})
+          </div>
+          {node.tags.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11.5px]">
+              {node.tags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  title="Remove tag"
+                  onClick={() =>
+                    onUpdateNode(node.id, {
+                      tags: node.tags.filter((t) => t !== tag),
+                    })
+                  }
+                  className="hover:line-through opacity-80 cursor-pointer"
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+          )}
+          <form onSubmit={handleAddTag} className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={newTagText}
+              onChange={(e) => setNewTagText(e.target.value)}
+              placeholder="Add tag..."
+              className="flex-1 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+            />
+            <button
+              type="submit"
+              className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
+            >
+              Add
+            </button>
+          </form>
+        </div>
+
+        {/* Checklist */}
+        <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+          <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+            Action Checklist ({node.checklist.filter((c) => c.done).length}/{node.checklist.length})
+          </div>
+          <div className="space-y-1.5">
+            {node.checklist.map((item) => (
+              <label
+                key={item.id}
+                className="flex items-start gap-2 text-[12px] cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={item.done}
+                  onChange={() =>
+                    onUpdateNode(node.id, {
+                      checklist: node.checklist.map((c) =>
+                        c.id === item.id ? { ...c, done: !c.done } : c
+                      ),
+                    })
+                  }
+                  className="mt-0.5"
+                />
+                <span className={item.done ? 'line-through opacity-55' : ''}>
+                  {item.text}
+                </span>
+              </label>
+            ))}
+          </div>
+          <form onSubmit={handleAddChecklist} className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={newCheckText}
+              onChange={(e) => setNewCheckText(e.target.value)}
+              placeholder="Add checklist item..."
+              className="flex-1 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+            />
+            <button
+              type="submit"
+              className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
+            >
+              Add
+            </button>
+          </form>
+        </div>
+
+        {/* Pros & Cons */}
+        <div className="space-y-2.5 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+          <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+            Decision Pros &amp; Cons
+          </div>
+          <div className="space-y-1">
+            {node.pros.map((pro, idx) => (
+              <div key={idx} className="flex items-center justify-between gap-2 text-[12px] text-[#166534] dark:text-[#86efac]">
+                <span>+ {pro}</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateNode(node.id, {
+                      pros: node.pros.filter((_, i) => i !== idx),
+                    })
+                  }
+                  className="opacity-50 hover:opacity-100 font-mono text-[10px] cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            <form onSubmit={handleAddPro} className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={newProText}
+                onChange={(e) => setNewProText(e.target.value)}
+                placeholder="Add pro..."
+                className="flex-1 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+              />
+              <button
+                type="submit"
+                className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer"
+              >
+                + Pro
+              </button>
+            </form>
+          </div>
+
+          <div className="space-y-1">
+            {node.cons.map((con, idx) => (
+              <div key={idx} className="flex items-center justify-between gap-2 text-[12px] text-[#b91c1c] dark:text-[#fca5a5]">
+                <span>− {con}</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateNode(node.id, {
+                      cons: node.cons.filter((_, i) => i !== idx),
+                    })
+                  }
+                  className="opacity-50 hover:opacity-100 font-mono text-[10px] cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            <form onSubmit={handleAddCon} className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={newConText}
+                onChange={(e) => setNewConText(e.target.value)}
+                placeholder="Add risk or con..."
+                className="flex-1 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+              />
+              <button
+                type="submit"
+                className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer"
+              >
+                − Con
+              </button>
+            </form>
+          </div>
+        </div>
+
+        {/* Cross-Board Backlinks */}
+        {linkableScenes.length > 0 && (
+          <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+              Calque Board Backlinks ({node.backlinkSceneIds.length})
+            </div>
+            <div className="space-y-1 max-h-32 overflow-y-auto">
+              {linkableScenes.slice(0, 6).map((s) => {
+                const linked = node.backlinkSceneIds.includes(s.id);
+                return (
+                  <div
+                    key={s.id}
+                    className="flex items-center justify-between gap-2 py-1 text-[11.5px]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleBacklink(s.id)}
+                      className="flex items-center gap-1.5 truncate text-left cursor-pointer"
+                    >
+                      <span
+                        className={`w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 ${
+                          linked
+                            ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
+                            : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                        }`}
+                      >
+                        {linked && <IconCheck size={10} />}
+                      </span>
+                      <span className="truncate">{s.title}</span>
+                    </button>
+                    {linked && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenBacklinkScene(s.id)}
+                        className="font-mono text-[10px] underline shrink-0 cursor-pointer"
+                      >
+                        Open
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

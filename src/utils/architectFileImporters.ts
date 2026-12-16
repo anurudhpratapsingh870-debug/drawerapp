@@ -2,6 +2,7 @@ export type DetectedInfraFormat =
   | 'docker-compose'
   | 'terraform'
   | 'kubernetes'
+  | 'openapi'
   | 'sql-ddl'
   | 'mermaid'
   | 'dsl'
@@ -19,6 +20,16 @@ export function detectInfraFileFormat(filename: string, content: string): Detect
   const lowerName = filename.toLowerCase();
   const trimmed = content.trim();
 
+  if (
+    lowerName.includes('openapi') ||
+    lowerName.includes('swagger') ||
+    /^\s*openapi\s*:\s*["']?3\./m.test(trimmed) ||
+    /^\s*swagger\s*:\s*["']?2\./m.test(trimmed) ||
+    /"openapi"\s*:\s*"3\./.test(trimmed) ||
+    /"swagger"\s*:\s*"2\./.test(trimmed)
+  ) {
+    return 'openapi';
+  }
   if (lowerName.endsWith('.tf') || lowerName.endsWith('.hcl') || /\bresource\s+"[^"]+"\s+"[^"]+"/i.test(trimmed)) {
     return 'terraform';
   }
@@ -321,8 +332,265 @@ export function parseKubernetesToDsl(content: string, filename = 'k8s.yaml'): In
   };
 }
 
+export const SAMPLE_OPENAPI_SPEC = `openapi: 3.0.3
+info:
+  title: Payments & Ledger API
+  version: 2.1.0
+servers:
+  - url: https://api.velum.dev/v2
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    PaymentIntent:
+      type: object
+    LedgerEntry:
+      type: object
+    WebhookEvent:
+      type: object
+paths:
+  /payments:
+    post:
+      tags: [Payments]
+    get:
+      tags: [Payments]
+  /payments/{id}/capture:
+    post:
+      tags: [Payments]
+  /ledger/accounts:
+    get:
+      tags: [Ledger]
+  /ledger/transfers:
+    post:
+      tags: [Ledger]
+  /webhooks/deliveries:
+    post:
+      tags: [Webhooks]`;
+
+function toDslNodeName(raw: string, fallback: string): string {
+  const clean = raw
+    .replace(/[^a-zA-Z0-9\s_-]/g, ' ')
+    .trim()
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('');
+  return clean || fallback;
+}
+
+/**
+ * Parses OpenAPI 3.x / Swagger 2.x JSON or YAML specs into Velum Architecture DSL:
+ * Maps API Gateway, Security/Auth provider, resource-grouped Endpoint Services, and Data Schemas.
+ */
+export function parseOpenApiToDsl(content: string, filename = 'openapi.yaml'): InfraImportResult {
+  const trimmed = content.trim();
+  let apiTitle = 'API Platform';
+  let serverUrl = '';
+  const serviceEndpoints = new Map<string, Set<string>>();
+  const schemas: string[] = [];
+  let hasAuth = false;
+
+  if (trimmed.startsWith('{')) {
+    try {
+      const spec = JSON.parse(trimmed) as {
+        info?: { title?: string; version?: string };
+        servers?: Array<{ url?: string }>;
+        paths?: Record<string, Record<string, { tags?: string[] }>>;
+        components?: {
+          schemas?: Record<string, unknown>;
+          securitySchemes?: Record<string, unknown>;
+        };
+        definitions?: Record<string, unknown>;
+        securityDefinitions?: Record<string, unknown>;
+      };
+
+      if (spec.info?.title) apiTitle = spec.info.title;
+      if (spec.servers?.[0]?.url) serverUrl = spec.servers[0].url;
+      hasAuth = Boolean(
+        (spec.components?.securitySchemes && Object.keys(spec.components.securitySchemes).length > 0) ||
+          (spec.securityDefinitions && Object.keys(spec.securityDefinitions).length > 0)
+      );
+
+      const schemaObj = spec.components?.schemas || spec.definitions || {};
+      for (const sName of Object.keys(schemaObj).slice(0, 6)) {
+        schemas.push(sName);
+      }
+
+      const paths = spec.paths || {};
+      for (const [pathKey, methodsObj] of Object.entries(paths)) {
+        if (!methodsObj || typeof methodsObj !== 'object') continue;
+        const firstSeg = pathKey.split('/').filter((s) => s && !s.startsWith('{'))[0] || 'Core';
+        for (const [method, op] of Object.entries(methodsObj)) {
+          if (!/^(get|post|put|patch|delete)$/i.test(method)) continue;
+          const groupTag = (op && Array.isArray(op.tags) && op.tags[0]) || firstSeg;
+          const svcKey = toDslNodeName(groupTag, 'CoreService');
+          if (!serviceEndpoints.has(svcKey)) serviceEndpoints.set(svcKey, new Set());
+          serviceEndpoints.get(svcKey)!.add(`${method.toUpperCase()} ${pathKey}`);
+        }
+      }
+    } catch {
+      // Fall through to lightweight text parser below
+    }
+  } else {
+    // Lightweight zero-dependency OpenAPI YAML extractor
+    const lines = trimmed.split(/\r?\n/);
+    const titleMatch = trimmed.match(/^\s+title\s*:\s*["']?([^"'\n]+)["']?/m);
+    if (titleMatch) apiTitle = titleMatch[1].trim();
+    const serverMatch = trimmed.match(/^\s*-?\s*url\s*:\s*["']?([^"'\n]+)["']?/m);
+    if (serverMatch) serverUrl = serverMatch[1].trim();
+    hasAuth = /securitySchemes\s*:|securityDefinitions\s*:|bearerAuth|oauth2/i.test(trimmed);
+
+    let section: 'none' | 'paths' | 'schemas' = 'none';
+    let currentPath = '';
+    let currentMethod = '';
+    let schemasIndent = -1;
+
+    for (const rawLine of lines) {
+      const noComment = rawLine.replace(/#.*$/, '');
+      if (!noComment.trim()) continue;
+      const indent = rawLine.search(/\S/);
+      const t = noComment.trim();
+
+      if (indent === 0 && /^paths\s*:/i.test(t)) {
+        section = 'paths';
+        currentPath = '';
+        currentMethod = '';
+        continue;
+      }
+      if (/^\s*schemas\s*:/i.test(noComment) || /^\s*definitions\s*:/i.test(noComment)) {
+        section = 'schemas';
+        schemasIndent = indent;
+        continue;
+      }
+      if (indent === 0 && /^[a-zA-Z]/.test(t) && !/^paths\s*:/i.test(t)) {
+        section = 'none';
+        continue;
+      }
+
+      if (section === 'paths') {
+        const pathMatch = t.match(/^["']?(\/[^"':\s]*)["']?\s*:/);
+        if (pathMatch) {
+          currentPath = pathMatch[1];
+          currentMethod = '';
+          continue;
+        }
+        const methodMatch = t.match(/^(get|post|put|patch|delete)\s*:/i);
+        if (methodMatch && currentPath) {
+          currentMethod = methodMatch[1].toUpperCase();
+          const seg = currentPath.split('/').filter((s) => s && !s.startsWith('{'))[0] || 'Core';
+          const svcKey = toDslNodeName(seg, 'CoreService');
+          if (!serviceEndpoints.has(svcKey)) serviceEndpoints.set(svcKey, new Set());
+          serviceEndpoints.get(svcKey)!.add(`${currentMethod} ${currentPath}`);
+          continue;
+        }
+        const inlineTagMatch = t.match(/^tags\s*:\s*\[([^\]]+)\]/i);
+        if (inlineTagMatch && currentPath && currentMethod) {
+          const firstTag = inlineTagMatch[1].split(',')[0]?.replace(/["']/g, '').trim();
+          if (firstTag) {
+            const oldSeg = toDslNodeName(
+              currentPath.split('/').filter((s) => s && !s.startsWith('{'))[0] || 'Core',
+              'CoreService'
+            );
+            const newSvc = toDslNodeName(firstTag, oldSeg);
+            if (newSvc !== oldSeg) {
+              serviceEndpoints.get(oldSeg)?.delete(`${currentMethod} ${currentPath}`);
+              if (serviceEndpoints.get(oldSeg)?.size === 0) serviceEndpoints.delete(oldSeg);
+              if (!serviceEndpoints.has(newSvc)) serviceEndpoints.set(newSvc, new Set());
+              serviceEndpoints.get(newSvc)!.add(`${currentMethod} ${currentPath}`);
+            }
+          }
+        }
+      } else if (section === 'schemas') {
+        if (indent <= schemasIndent) {
+          section = 'none';
+          continue;
+        }
+        if (indent === schemasIndent + 2) {
+          const schemaMatch = t.match(/^([A-Za-z0-9_-]+)\s*:/);
+          if (schemaMatch && schemas.length < 6) {
+            schemas.push(schemaMatch[1]);
+          }
+        }
+      }
+    }
+  }
+
+  const services = Array.from(serviceEndpoints.entries()).slice(0, 8);
+  const dslLines: string[] = [
+    `// Imported from OpenAPI (${filename})`,
+    `title ${apiTitle}`,
+    'direction right',
+    'colorMode pastel',
+    '',
+    `Edge [color: indigo] {`,
+    `  ClientApp [icon: webapp, color: slate, label: "API Consumer", subtitle: "Web / Mobile SDK"]`,
+    `  APIGateway [icon: gateway, color: indigo, label: "${apiTitle.replace(/"/g, '')} Gateway", subtitle: "${(serverUrl || 'REST · OpenAPI 3').replace(/"/g, '')}"]`,
+  ];
+
+  if (hasAuth) {
+    dslLines.push(
+      `  AuthGuard [icon: auth, color: violet, label: "Security & Auth", subtitle: "Bearer / OAuth2"]`
+    );
+  }
+  dslLines.push('}', '');
+
+  dslLines.push(`APIServices [color: blue] {`);
+  if (services.length === 0) {
+    dslLines.push(`  CoreAPI [icon: service, color: blue, label: "Core API Service", subtitle: "REST Endpoints"]`);
+  } else {
+    for (const [svcId, eps] of services) {
+      const { icon, color } = guessIconAndColor(svcId);
+      const sampleEp = Array.from(eps).slice(0, 2).join(', ').replace(/"/g, '');
+      dslLines.push(
+        `  ${svcId} [icon: ${icon}, color: ${color}, label: "${svcId} Service", subtitle: "${eps.size} ep · ${sampleEp.slice(0, 32)}"]`
+      );
+    }
+  }
+  dslLines.push('}', '');
+
+  if (schemas.length > 0) {
+    dslLines.push(`DataModels [color: emerald] {`);
+    dslLines.push(
+      `  PrimaryDB [icon: postgres, color: emerald, label: "Schema Store", subtitle: "${schemas.slice(0, 4).join(', ')}"]`
+    );
+    dslLines.push('}', '');
+  }
+
+  let connCount = 0;
+  dslLines.push(`ClientApp > APIGateway: HTTPS / JSON`);
+  connCount++;
+  if (hasAuth) {
+    dslLines.push(`APIGateway > AuthGuard: Verify Token`);
+    connCount++;
+  }
+
+  const targetServices = services.length > 0 ? services.map(([s]) => s) : ['CoreAPI'];
+  for (const svcId of targetServices) {
+    const epCount = serviceEndpoints.get(svcId)?.size || 1;
+    dslLines.push(`APIGateway > ${svcId}: ${epCount} route${epCount === 1 ? '' : 's'}`);
+    connCount++;
+    if (schemas.length > 0) {
+      dslLines.push(`${svcId} > PrimaryDB: Read/Write`);
+      connCount++;
+    }
+  }
+
+  const nodeCount = 2 + (hasAuth ? 1 : 0) + targetServices.length + (schemas.length > 0 ? 1 : 0);
+
+  return {
+    format: 'openapi',
+    dslCode: dslLines.join('\n').trim(),
+    summary: `Parsed OpenAPI "${apiTitle}": ${targetServices.length} service groups, ${schemas.length} schemas & ${connCount} flows`,
+    nodeCount,
+    connectionCount: connCount,
+  };
+}
+
 export function importInfraFileToDsl(filename: string, content: string): InfraImportResult {
   const format = detectInfraFileFormat(filename, content);
+  if (format === 'openapi') return parseOpenApiToDsl(content, filename);
   if (format === 'docker-compose') return parseDockerComposeToDsl(content, filename);
   if (format === 'terraform') return parseTerraformToDsl(content, filename);
   if (format === 'kubernetes') return parseKubernetesToDsl(content, filename);

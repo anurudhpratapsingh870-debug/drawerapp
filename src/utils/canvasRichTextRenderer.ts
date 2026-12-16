@@ -2,10 +2,12 @@ import { ExcalidrawElement, Point } from '../types/excalidraw';
 import { BoundsRect, adaptColorForTheme } from './excalidrawGeometry';
 import { computePointOnConnector } from './canvasProEngine';
 import {
+  RichBlockKind,
   RichTextRun,
   SafeTextBox,
   TextLinkHitRegion,
   computeStickySmartFontSize,
+  getBlockHeadingScale,
   getEffectiveFontSize,
   getShapeSafeTextBox,
   layoutRichTextLines,
@@ -33,16 +35,20 @@ function buildCanvasFont(
   fontName: string,
   baseBold: boolean,
   baseItalic: boolean,
-  run: RichTextRun
+  run: RichTextRun,
+  blockKind?: RichBlockKind
 ): string {
-  const isBold = baseBold || run.bold;
+  const hScale = blockKind ? getBlockHeadingScale(blockKind) : 1;
+  const isHeading = hScale > 1;
+  const isBold = baseBold || run.bold || isHeading;
   const isItalic = baseItalic || run.italic;
   const weight = isBold ? '700' : '500';
   const style = isItalic ? 'italic ' : '';
   const family = run.code
     ? '"JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace'
     : fontName;
-  const size = run.code ? Math.max(10, Math.round(fontSize * 0.9 * 10) / 10) : fontSize;
+  const scaled = fontSize * hScale;
+  const size = run.code ? Math.max(10, Math.round(scaled * 0.9 * 10) / 10) : Math.round(scaled * 10) / 10;
   return `${style}${weight} ${size}px ${family}`;
 }
 
@@ -92,8 +98,8 @@ export function computeElementRichTextRenderLayout(
     blocks,
     safeBox.width,
     fontSize,
-    (txt, run) => {
-      ctx.font = buildCanvasFont(fontSize, fontName, baseBold, baseItalic, run);
+    (txt, run, blockKind) => {
+      ctx.font = buildCanvasFont(fontSize, fontName, baseBold, baseItalic, run, blockKind);
       return ctx.measureText(txt).width + (run.code && txt.length > 0 ? 8 : 0);
     },
     { autoWidth }
@@ -111,8 +117,11 @@ export function computeElementRichTextRenderLayout(
   const linkRegions: TextLinkHitRegion[] = [];
   const checkboxRegions: { lineIndex: number; x: number; y: number; size: number }[] = [];
 
-  layout.lines.forEach((line, idx) => {
-    const centerY = topY + idx * layout.lineHeightPx + layout.lineHeightPx / 2;
+  let accLineY = topY;
+  layout.lines.forEach((line) => {
+    const lineH = layout.lineHeightPx * getBlockHeadingScale(line.blockKind);
+    const centerY = accLineY + lineH / 2;
+    accLineY += lineH;
     const lineStartX = isConnector
       ? b.centerX - line.totalWidth / 2
       : textAlign === 'left'
@@ -138,9 +147,9 @@ export function computeElementRichTextRenderLayout(
           url: run.linkUrl,
           label: run.text,
           x: bodyStartX + run.x,
-          y: centerY - layout.lineHeightPx / 2,
+          y: centerY - lineH / 2,
           width: Math.max(12, run.width),
-          height: layout.lineHeightPx,
+          height: lineH,
         });
       }
     });
@@ -221,8 +230,11 @@ export function drawRichTextElementOnCanvas(params: {
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
 
-  layout.lines.forEach((line, idx) => {
-    const centerY = topY + idx * layout.lineHeightPx + layout.lineHeightPx / 2;
+  let renderAccY = topY;
+  layout.lines.forEach((line) => {
+    const lineH = layout.lineHeightPx * getBlockHeadingScale(line.blockKind);
+    const centerY = renderAccY + lineH / 2;
+    renderAccY += lineH;
     if (!isConnector && el.type !== 'text' && (centerY < safeBox.y - 6 || centerY > safeBox.y + safeBox.height + 6)) {
       return;
     }
@@ -299,7 +311,7 @@ export function drawRichTextElementOnCanvas(params: {
       const rw = run.width;
       const isCheckedLine = line.blockKind === 'checkbox' && line.checked;
 
-      // Inline code pill or highlight pill
+      // Inline code pill, @mention tint, or highlight pill
       if (run.code && run.text.length > 0) {
         ctx.save();
         ctx.fillStyle = theme === 'dark' ? 'rgba(148,163,184,0.18)' : 'rgba(15,23,42,0.07)';
@@ -310,6 +322,13 @@ export function drawRichTextElementOnCanvas(params: {
         ctx.fill();
         ctx.stroke();
         ctx.restore();
+      } else if (run.mention && run.text.length > 0) {
+        ctx.save();
+        ctx.fillStyle = theme === 'dark' ? 'rgba(99,102,241,0.24)' : 'rgba(79,70,229,0.10)';
+        ctx.beginPath();
+        ctx.roundRect(rx - 2, centerY - layout.lineHeightPx * 0.38, rw + 4, layout.lineHeightPx * 0.76, 4.5);
+        ctx.fill();
+        ctx.restore();
       } else if (run.highlight && run.text.length > 0) {
         ctx.save();
         ctx.fillStyle = theme === 'dark' ? 'rgba(250,204,21,0.32)' : '#FEF08A';
@@ -319,11 +338,15 @@ export function drawRichTextElementOnCanvas(params: {
         ctx.restore();
       }
 
-      ctx.font = buildCanvasFont(fontSize, fontName, baseBold, baseItalic, run);
+      ctx.font = buildCanvasFont(fontSize, fontName, baseBold, baseItalic, run, line.blockKind);
       ctx.fillStyle = run.linkUrl
         ? theme === 'dark'
           ? '#93C5FD'
           : '#2563EB'
+        : run.mention
+        ? theme === 'dark'
+          ? '#A5B4FC'
+          : '#4338CA'
         : isCheckedLine
         ? theme === 'dark'
           ? '#9CA3AF'

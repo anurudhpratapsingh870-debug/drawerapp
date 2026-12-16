@@ -1,0 +1,1145 @@
+import { ExcalidrawElement, SceneDocument, SubAppId } from '../types/excalidraw';
+import { createExcalidrawElement } from './excalidrawEngine';
+import {
+  SUB_APP_DEFINITIONS,
+  resolveSceneSubApp,
+  subAppToComplexityMode,
+} from './subAppEngine';
+import { MODE_AESTHETIC_PRESETS } from './workspaceModeEngine';
+import {
+  PlanItem,
+  PlanPriority,
+  PlanState,
+  createDefaultPlanState,
+  syncPlanToPreviewElements,
+} from './planEngine';
+import {
+  FrameArtboard,
+  FrameNode,
+  FrameNodeType,
+  FrameState,
+  createDefaultFrameState,
+  syncFrameToPreviewElements,
+} from './frameEngine';
+import { FlowState, hydrateFlowState } from './flowEngine';
+import {
+  ATLAS_BRANCH_COLORS,
+  AtlasNode,
+  AtlasState,
+  createDefaultAtlasState,
+  evaluateDecisionMatrix,
+  hydrateAtlasState,
+  syncAtlasToPreviewElements,
+} from './atlasEngine';
+import {
+  DeckState,
+  generateDeckFromWorkspaceScenes,
+  syncDeckToPreviewElements,
+} from './deckEngine';
+
+export type CrossAppBridgeId =
+  | 'trace-to-frame'
+  | 'huddle-to-plan'
+  | 'flow-to-schema'
+  | 'atlas-to-plan'
+  | 'schema-to-plan'
+  | 'board-to-deck'
+  | 'board-to-atlas';
+
+export interface CrossAppBridgeOption {
+  id: CrossAppBridgeId;
+  sourceApps: SubAppId[];
+  targetApp: SubAppId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  outcomeSummary: string;
+}
+
+export interface BridgeConversionResult {
+  bridgeId: CrossAppBridgeId;
+  targetApp: SubAppId;
+  newScene: SceneDocument;
+  summary: string;
+  convertedCount: number;
+}
+
+export const CROSS_APP_BRIDGE_OPTIONS: CrossAppBridgeOption[] = [
+  {
+    id: 'trace-to-frame',
+    sourceApps: ['sketch'],
+    targetApp: 'frame',
+    label: 'Graduate Wireframe to Frame',
+    shortLabel: 'Trace → Frame',
+    description:
+      'Convert rough Trace blocks and labels into a structured responsive Frame artboard with clickable prototype wiring.',
+    outcomeSummary: 'Creates a responsive Frame board with auto-mapped UI components & prototype screen',
+  },
+  {
+    id: 'huddle-to-plan',
+    sourceApps: ['workshop'],
+    targetApp: 'plan',
+    label: 'Convert Stickies to Sprint Plan',
+    shortLabel: 'Huddle → Plan',
+    description:
+      'Extract sticky notes and action checklists ranked by votes into a sequenced Calque Plan roadmap & Kanban board.',
+    outcomeSummary: 'Creates a prioritized Plan board with effort points, owners & backlinks to Huddle',
+  },
+  {
+    id: 'flow-to-schema',
+    sourceApps: ['flow'],
+    targetApp: 'architect',
+    label: 'Graduate Process to Schema Blueprint',
+    shortLabel: 'Flow → Schema',
+    description:
+      'Transform BPMN actor swimlanes, service tasks, and gateways into an orthogonal Calque Schema system architecture diagram.',
+    outcomeSummary: 'Creates a Schema topology with service containers, actor zones & orthogonal arrows',
+  },
+  {
+    id: 'atlas-to-plan',
+    sourceApps: ['atlas'],
+    targetApp: 'plan',
+    label: 'Promote Map Branches to Plan Roadmap',
+    shortLabel: 'Atlas → Plan',
+    description:
+      'Turn winning decision options and key Atlas branches into sequenced Plan epics, tasks, and delivery milestones.',
+    outcomeSummary: 'Creates a sequenced Plan board preserving branch hierarchy as upstream dependencies',
+  },
+  {
+    id: 'schema-to-plan',
+    sourceApps: ['architect'],
+    targetApp: 'plan',
+    label: 'Generate Delivery Plan from Schema',
+    shortLabel: 'Schema → Plan',
+    description:
+      'Turn system architecture services, data stores, and edges into an engineering implementation roadmap.',
+    outcomeSummary: 'Creates a Plan board with engineering deliverables wired to architectural dependencies',
+  },
+  {
+    id: 'board-to-deck',
+    sourceApps: ['sketch', 'workshop', 'architect', 'plan', 'frame', 'flow', 'atlas'],
+    targetApp: 'deck',
+    label: 'Present Live in Calque Deck',
+    shortLabel: 'Open in Deck',
+    description:
+      'Compile an executive 16:9 presentation embedding a live synced Calque Portal to this board—zero static screenshots.',
+    outcomeSummary: 'Creates a live Deck with cover, synced Calque Portal stage, insights & next steps',
+  },
+  {
+    id: 'board-to-atlas',
+    sourceApps: ['sketch', 'workshop', 'architect', 'plan', 'frame', 'flow', 'deck'],
+    targetApp: 'atlas',
+    label: 'Map Concepts in Calque Atlas',
+    shortLabel: 'Map in Atlas',
+    description:
+      'Extract key items from this board into a structured Atlas mind map & decision tree with automatic backlinks.',
+    outcomeSummary: 'Creates a navigable Atlas map linked directly back to this source board',
+  },
+];
+
+export function getAvailableBridgesForScene(scene: SceneDocument): CrossAppBridgeOption[] {
+  const sourceApp = resolveSceneSubApp(scene);
+  return CROSS_APP_BRIDGE_OPTIONS.filter((opt) => opt.sourceApps.includes(sourceApp));
+}
+
+function buildBaseSceneShell(
+  source: SceneDocument,
+  targetApp: SubAppId,
+  title: string,
+  elements: ExcalidrawElement[],
+  theme: 'light' | 'dark',
+  extraTags: string[],
+  studioData?: SceneDocument['studioData']
+): SceneDocument {
+  const complexityMode = subAppToComplexityMode(targetApp);
+  const preset = MODE_AESTHETIC_PRESETS[complexityMode];
+  const modeSpec = theme === 'dark' ? preset.dark : preset.light;
+  const def = SUB_APP_DEFINITIONS[targetApp];
+  const cleanTags = Array.from(
+    new Set([def.name, ...extraTags, 'Bridged'].filter(Boolean))
+  ).slice(0, 6);
+
+  return {
+    id: `scene_${targetApp}_bridge_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    appType: targetApp,
+    title,
+    folderId: source.folderId || 'folder_arch',
+    tags: cleanTags,
+    updatedAt: 'Just now',
+    isFavorite: false,
+    author: source.author || 'Workspace Creator',
+    collaboratorsCount: 1,
+    elements,
+    comments: [],
+    ...(studioData ? { studioData } : {}),
+    appState: {
+      viewBackgroundColor: modeSpec.canvasBg,
+      zoom: 1,
+      scrollX: 0,
+      scrollY: 0,
+      gridSize: 20,
+      gridStyle: modeSpec.gridStyle,
+      theme,
+      zenModeEnabled: false,
+      viewModeEnabled: false,
+      complexityMode,
+      snapToPort: targetApp === 'architect' || targetApp === 'flow',
+      sketchPaletteId: targetApp === 'sketch' ? (theme === 'dark' ? 'chalk-dark' : 'ink-paper') : undefined,
+      roughBowing: targetApp === 'sketch' ? 1 : 0,
+      hachureGap: 5,
+    },
+  };
+}
+
+function classifyWireframeNodeType(label: string, el: ExcalidrawElement): FrameNodeType {
+  const lower = label.toLowerCase();
+  if (/nav|header|topbar|menu/.test(lower) || (el.height <= 68 && el.width >= 320)) return 'navbar';
+  if (/hero|banner|welcome|headline/.test(lower)) return 'hero';
+  if (/cta|submit|save|continue|start|sign|button|action|launch/.test(lower) || (el.width <= 190 && el.height <= 54)) {
+    return 'button';
+  }
+  if (/input|email|search|field|password|filter/.test(lower)) return 'input';
+  if (/kpi|metric|revenue|growth|conversion|%|rate|\$/.test(lower)) return 'metric';
+  if (/tab|switch|segment/.test(lower)) return 'tabs';
+  if (/list|activity|feed|table|items/.test(lower)) return 'list';
+  return 'card';
+}
+
+function extractReadableBlocks(scene: SceneDocument): Array<{ id: string; text: string; el: ExcalidrawElement; votes: number }> {
+  const active = (scene.elements || []).filter((e) => !e.isDeleted && e.type !== 'arrow' && e.type !== 'line');
+  const results: Array<{ id: string; text: string; el: ExcalidrawElement; votes: number }> = [];
+
+  for (const el of active) {
+    const rawText = (el.text || el.name || '').trim();
+    if (!rawText) continue;
+    const checklistSuffix =
+      Array.isArray(el.checklistItems) && el.checklistItems.length > 0
+        ? ` (${el.checklistItems.length} steps)`
+        : '';
+    const votes = typeof el.votes === 'number' ? el.votes : 0;
+    results.push({
+      id: el.id,
+      text: `${rawText.replace(/\s+/g, ' ').slice(0, 88)}${checklistSuffix}`,
+      el,
+      votes,
+    });
+  }
+  return results;
+}
+
+export function promoteTraceToFrame(
+  source: SceneDocument,
+  theme: 'light' | 'dark' = 'light'
+): BridgeConversionResult {
+  const blocks = extractReadableBlocks(source)
+    .sort((a, b) => a.el.y - b.el.y || a.el.x - b.el.x)
+    .slice(0, 8);
+
+  const base = createDefaultFrameState();
+  const mappedNodes: FrameNode[] = [];
+
+  if (blocks.length > 0) {
+    let cursorY = 24;
+    blocks.forEach((b, idx) => {
+      const nodeType = classifyWireframeNodeType(b.text, b.el);
+      const height =
+        nodeType === 'navbar'
+          ? 56
+          : nodeType === 'hero'
+          ? 124
+          : nodeType === 'button'
+          ? 44
+          : nodeType === 'input'
+          ? 48
+          : nodeType === 'metric'
+          ? 84
+          : 92;
+      const width = nodeType === 'button' ? 200 : 980;
+      mappedNodes.push({
+        id: `fn_tr_${idx + 1}`,
+        type: nodeType,
+        label: b.text.slice(0, 48),
+        sublabel:
+          nodeType === 'hero'
+            ? `Promoted from Trace board "${source.title}"`
+            : nodeType === 'metric'
+            ? '+14% target'
+            : undefined,
+        x: 48,
+        y: cursorY,
+        width,
+        height,
+        variant: nodeType === 'button' ? 'primary' : nodeType === 'navbar' ? 'surface' : 'surface',
+        radius: 10,
+        padding: 16,
+        fontSize: nodeType === 'hero' ? 22 : 14,
+        fontWeight: nodeType === 'hero' || nodeType === 'button' ? 'bold' : 'semibold',
+      });
+      cursorY += height + 16;
+    });
+  } else {
+    mappedNodes.push(
+      {
+        id: 'fn_tr_1',
+        type: 'navbar',
+        label: source.title.slice(0, 32),
+        x: 48,
+        y: 24,
+        width: 980,
+        height: 56,
+        variant: 'surface',
+        radius: 10,
+        padding: 16,
+        fontSize: 14,
+        fontWeight: 'semibold',
+      },
+      {
+        id: 'fn_tr_2',
+        type: 'hero',
+        label: `${source.title} — Interactive Screen`,
+        sublabel: 'Graduated from Calque Trace sketch into a responsive Frame artboard.',
+        x: 48,
+        y: 96,
+        width: 980,
+        height: 132,
+        variant: 'surface',
+        radius: 10,
+        padding: 20,
+        fontSize: 22,
+        fontWeight: 'bold',
+      },
+      {
+        id: 'fn_tr_3',
+        type: 'button',
+        label: 'Continue to Detail View',
+        x: 48,
+        y: 244,
+        width: 220,
+        height: 44,
+        variant: 'primary',
+        radius: 10,
+        padding: 12,
+        fontSize: 13,
+        fontWeight: 'bold',
+      }
+    );
+  }
+
+  const primaryTriggerNode =
+    mappedNodes.find((n) => n.type === 'button') || mappedNodes[mappedNodes.length - 1];
+
+  const mainArtboard: FrameArtboard = {
+    id: 'ab_trace_main',
+    name: `${source.title.slice(0, 26)} · Screen 1`,
+    preset: 'desktop',
+    x: 40,
+    y: 40,
+    width: 1080,
+    height: Math.max(720, mappedNodes.reduce((acc, n) => Math.max(acc, n.y + n.height + 48), 720)),
+    layoutMode: 'auto-vertical',
+    gap: 16,
+    padding: 32,
+    isStartScreen: true,
+    nodes: mappedNodes,
+  };
+
+  const detailArtboard: FrameArtboard = {
+    id: 'ab_trace_detail',
+    name: 'Detail & Confirmation',
+    preset: 'desktop',
+    x: 1180,
+    y: 40,
+    width: 1080,
+    height: 720,
+    layoutMode: 'auto-vertical',
+    gap: 16,
+    padding: 32,
+    isStartScreen: false,
+    nodes: [
+      {
+        id: 'fn_det_1',
+        type: 'navbar',
+        label: `${source.title.slice(0, 24)} · Detail`,
+        x: 48,
+        y: 24,
+        width: 980,
+        height: 56,
+        variant: 'surface',
+        radius: 10,
+        padding: 16,
+        fontSize: 14,
+        fontWeight: 'semibold',
+      },
+      {
+        id: 'fn_det_2',
+        type: 'card',
+        label: 'Flow Completed Successfully',
+        sublabel: 'Connected automatically from your graduated Trace screen. Preview or inspect Tailwind code.',
+        x: 48,
+        y: 96,
+        width: 980,
+        height: 140,
+        variant: 'surface',
+        radius: 10,
+        padding: 20,
+        fontSize: 16,
+        fontWeight: 'semibold',
+      },
+      {
+        id: 'fn_det_3',
+        type: 'button',
+        label: 'Back to Screen 1',
+        x: 48,
+        y: 256,
+        width: 190,
+        height: 44,
+        variant: 'secondary',
+        radius: 10,
+        padding: 12,
+        fontSize: 13,
+        fontWeight: 'semibold',
+      },
+    ],
+  };
+
+  const frameState: FrameState = {
+    ...base,
+    mode: 'design',
+    artboards: [mainArtboard, detailArtboard],
+    edges: [
+      {
+        id: 'pe_tr_1',
+        sourceArtboardId: mainArtboard.id,
+        sourceNodeId: primaryTriggerNode.id,
+        targetArtboardId: detailArtboard.id,
+        trigger: 'click',
+        transition: 'slide-left',
+      },
+      {
+        id: 'pe_tr_2',
+        sourceArtboardId: detailArtboard.id,
+        sourceNodeId: 'fn_det_3',
+        targetArtboardId: mainArtboard.id,
+        trigger: 'click',
+        transition: 'fade',
+      },
+    ],
+    comments: [],
+  };
+
+  const title = `${source.title} — Frame UI`;
+  const previewElements = syncFrameToPreviewElements(title, frameState);
+  const newScene = buildBaseSceneShell(
+    source,
+    'frame',
+    title,
+    previewElements,
+    theme,
+    ['From Trace', 'UI Prototype'],
+    { frame: frameState }
+  );
+
+  return {
+    bridgeId: 'trace-to-frame',
+    targetApp: 'frame',
+    newScene,
+    summary: `Graduated ${mappedNodes.length} Trace blocks into a 2-screen clickable Frame prototype.`,
+    convertedCount: mappedNodes.length,
+  };
+}
+
+export function promoteHuddleToPlan(
+  source: SceneDocument,
+  theme: 'light' | 'dark' = 'light'
+): BridgeConversionResult {
+  const base = createDefaultPlanState();
+  const active = (source.elements || []).filter((e) => !e.isDeleted);
+
+  const stickiesAndCards = active
+    .filter(
+      (e) =>
+        e.type === 'sticky' ||
+        e.shapeVariant === 'checklist-card' ||
+        (e.type === 'rectangle' && Boolean(e.text && e.text.trim().length > 2))
+    )
+    .sort((a, b) => (b.votes || 0) - (a.votes || 0));
+
+  const extractedItems: PlanItem[] = [];
+  const squads = base.squads;
+
+  stickiesAndCards.slice(0, 12).forEach((el, idx) => {
+    const votes = typeof el.votes === 'number' ? el.votes : 0;
+    const priority: PlanPriority =
+      votes >= 3 || idx < 2 ? 'p0' : votes >= 1 || idx < 5 ? 'p1' : 'p2';
+    const squad = squads[idx % squads.length];
+    const startWeek = Math.min(8, Math.floor(idx / 2) * 2);
+    const title = (el.text || el.name || `Workshop Action ${idx + 1}`)
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 72);
+    const isChecklist = el.shapeVariant === 'checklist-card' || (el.checklistItems?.length || 0) > 0;
+    const checklistNote =
+      Array.isArray(el.checklistItems) && el.checklistItems.length > 0
+        ? `Checklist: ${el.checklistItems.map((c) => c.text).join('; ')}`
+        : `Promoted from Huddle board "${source.title}"${votes > 0 ? ` (${votes} votes)` : ''}.`;
+
+    extractedItems.push({
+      id: `pi_hud_${idx + 1}`,
+      key: `CAL-${101 + idx}`,
+      title,
+      description: checklistNote,
+      kind: isChecklist ? 'epic' : 'task',
+      status: idx < 2 ? 'in_progress' : idx < 6 ? 'planned' : 'backlog',
+      priority,
+      squadId: squad.id,
+      owner: idx % 2 === 0 ? 'Maya Lin' : 'Devon Park',
+      startWeek,
+      durationWeeks: isChecklist ? 3 : 2,
+      points: votes >= 3 ? 8 : votes >= 1 ? 5 : 3,
+      dependencies: idx >= 2 && idx % 3 === 0 ? [`pi_hud_${idx - 1}`] : [],
+      linkedBoardId: source.id,
+    });
+  });
+
+  if (extractedItems.length === 0) {
+    extractedItems.push(
+      {
+        id: 'pi_hud_1',
+        key: 'CAL-101',
+        title: `Synthesize takeaways from ${source.title}`,
+        description: `Action epic promoted from Calque Huddle board "${source.title}".`,
+        kind: 'epic',
+        status: 'planned',
+        priority: 'p0',
+        squadId: squads[0].id,
+        owner: 'Maya Lin',
+        startWeek: 0,
+        durationWeeks: 2,
+        points: 5,
+        dependencies: [],
+        linkedBoardId: source.id,
+      },
+      {
+        id: 'pi_hud_2',
+        key: 'CAL-102',
+        title: 'Assign sprint owners & ship quick wins',
+        description: 'Follow-up execution milestone linked back to the Huddle session.',
+        kind: 'milestone',
+        status: 'backlog',
+        priority: 'p1',
+        squadId: squads[1 % squads.length].id,
+        owner: 'Devon Park',
+        startWeek: 2,
+        durationWeeks: 1,
+        points: 3,
+        dependencies: ['pi_hud_1'],
+        linkedBoardId: source.id,
+      }
+    );
+  }
+
+  const planState: PlanState = {
+    ...base,
+    viewMode: 'kanban',
+    quarterLabel: `${source.title.slice(0, 18)} · Sprint`,
+    items: extractedItems,
+  };
+
+  const title = `${source.title} — Sprint Plan`;
+  const previewElements = syncPlanToPreviewElements(title, planState);
+  const newScene = buildBaseSceneShell(
+    source,
+    'plan',
+    title,
+    previewElements,
+    theme,
+    ['From Huddle', 'Sprint Backlog'],
+    { plan: planState }
+  );
+
+  return {
+    bridgeId: 'huddle-to-plan',
+    targetApp: 'plan',
+    newScene,
+    summary: `Converted ${extractedItems.length} Huddle stickies & cards into a prioritized Sprint Plan.`,
+    convertedCount: extractedItems.length,
+  };
+}
+
+export function promoteFlowToSchema(
+  source: SceneDocument,
+  theme: 'light' | 'dark' = 'light'
+): BridgeConversionResult {
+  const flow = hydrateFlowState(source);
+  const elements: ExcalidrawElement[] = [];
+  const nodeElementIdByFlowId = new Map<string, string>();
+  const nodeCenterByFlowId = new Map<string, { x: number; y: number; w: number; h: number }>();
+
+  const laneHeight = 200;
+  const laneWidth = Math.max(1060, flow.nodes.reduce((m, n) => Math.max(m, n.x + 280), 960));
+
+  // 1. Convert actor swimlanes into Schema VPC / Boundary zones
+  flow.lanes.forEach((lane, laneIdx) => {
+    const laneY = 60 + laneIdx * (laneHeight + 24);
+    elements.push(
+      createExcalidrawElement({
+        id: `sch_lane_${lane.id}`,
+        type: 'rectangle',
+        x: 40,
+        y: laneY,
+        width: laneWidth,
+        height: laneHeight,
+        strokeColor: '#000000',
+        backgroundColor: lane.color || '#f7f7f5',
+        fillStyle: 'solid',
+        roughness: 0,
+        strokeWidth: 1.5,
+        strokeStyle: 'dashed',
+        opacity: 45,
+        text: `${lane.name} · ${lane.role}`,
+        shapeVariant: 'vpc-boundary',
+        fontSize: 13,
+        fontFamily: 2,
+        textAlign: 'left',
+        verticalAlign: 'top',
+      })
+    );
+  });
+
+  // 2. Convert BPMN nodes into Schema C4 / Architecture service cards
+  flow.nodes.forEach((node, idx) => {
+    const laneIdx = Math.max(
+      0,
+      flow.lanes.findIndex((l) => l.id === node.laneId)
+    );
+    const laneY = 60 + laneIdx * (laneHeight + 24);
+    const isGateway = node.type === 'xor_gateway' || node.type === 'and_gateway';
+    const isEvent = node.type === 'start' || node.type === 'end' || node.type === 'timer_event';
+    const width = isGateway ? 150 : isEvent ? 140 : 210;
+    const height = isGateway ? 92 : isEvent ? 68 : 96;
+    const x = 90 + Math.max(0, node.x);
+    const y = laneY + Math.round((laneHeight - height) / 2) + 10;
+
+    const elId = `sch_node_${idx + 1}`;
+    nodeElementIdByFlowId.set(node.id, elId);
+    nodeCenterByFlowId.set(node.id, { x, y, w: width, h: height });
+
+    const roleSubtitle =
+      node.type === 'service_task'
+        ? `Automated Service · ${node.durationMinutes}m`
+        : node.type === 'user_task'
+        ? `Operator UI · ${node.durationMinutes}m`
+        : node.type === 'xor_gateway'
+        ? 'Router / Rule Gate'
+        : node.type === 'and_gateway'
+        ? 'Parallel Fan-Out'
+        : `${node.type.replace('_', ' ')} · ${node.durationMinutes}m`;
+
+    elements.push(
+      createExcalidrawElement({
+        id: elId,
+        type: isGateway ? 'diamond' : isEvent ? 'ellipse' : 'rectangle',
+        x,
+        y,
+        width,
+        height,
+        strokeColor: '#000000',
+        backgroundColor:
+          node.type === 'service_task'
+            ? '#d8e6f8'
+            : isGateway
+            ? '#f4ecd6'
+            : isEvent
+            ? '#dceeb1'
+            : '#ffffff',
+        fillStyle: 'solid',
+        roughness: 0,
+        strokeWidth: 1.75,
+        text: node.label,
+        subtitle: roleSubtitle,
+        description: node.description,
+        shapeVariant: isGateway || isEvent ? undefined : 'c4-container',
+        iconKey:
+          node.type === 'service_task'
+            ? 'service'
+            : isGateway
+            ? 'gateway'
+            : node.type === 'user_task'
+            ? 'web'
+            : 'queue',
+        fontSize: 13,
+        fontFamily: 2,
+        textAlign: 'center',
+        verticalAlign: 'middle',
+      })
+    );
+  });
+
+  // 3. Convert BPMN edges into orthogonal Schema arrows
+  flow.edges.forEach((edge, idx) => {
+    const src = nodeCenterByFlowId.get(edge.sourceId);
+    const dst = nodeCenterByFlowId.get(edge.targetId);
+    if (!src || !dst) return;
+    const startX = src.x + src.w;
+    const startY = src.y + src.h / 2;
+    const endX = dst.x;
+    const endY = dst.y + dst.h / 2;
+    const dx = endX - startX;
+    const dy = endY - startY;
+
+    elements.push(
+      createExcalidrawElement({
+        id: `sch_edge_${idx + 1}`,
+        type: 'arrow',
+        x: startX,
+        y: startY,
+        width: dx,
+        height: dy,
+        points: [
+          { x: 0, y: 0 },
+          { x: dx / 2, y: 0 },
+          { x: dx / 2, y: dy },
+          { x: dx, y: dy },
+        ],
+        strokeColor: '#000000',
+        strokeWidth: 1.5,
+        roughness: 0,
+        arrowRouting: 'elbow',
+        startArrowhead: null,
+        endArrowhead: 'arrow',
+        startBinding: nodeElementIdByFlowId.has(edge.sourceId)
+          ? { elementId: nodeElementIdByFlowId.get(edge.sourceId)!, focus: 0, gap: 6 }
+          : null,
+        endBinding: nodeElementIdByFlowId.has(edge.targetId)
+          ? { elementId: nodeElementIdByFlowId.get(edge.targetId)!, focus: 0, gap: 6 }
+          : null,
+        text: edge.conditionLabel || '',
+        fontSize: 11,
+      })
+    );
+  });
+
+  const title = `${source.title} — System Schema`;
+  const newScene = buildBaseSceneShell(
+    source,
+    'architect',
+    title,
+    elements,
+    theme,
+    ['From Flow', 'Architecture']
+  );
+
+  return {
+    bridgeId: 'flow-to-schema',
+    targetApp: 'architect',
+    newScene,
+    summary: `Graduated ${flow.lanes.length} swimlanes, ${flow.nodes.length} BPMN steps, and ${flow.edges.length} flows into a Schema blueprint.`,
+    convertedCount: flow.nodes.length,
+  };
+}
+
+export function promoteAtlasToPlan(
+  source: SceneDocument,
+  theme: 'light' | 'dark' = 'light'
+): BridgeConversionResult {
+  const atlas = hydrateAtlasState(source);
+  const matrix = evaluateDecisionMatrix(atlas);
+  const winnerId = matrix.winnerNodeId;
+  const base = createDefaultPlanState();
+  const squads = base.squads;
+
+  const nonRootNodes = atlas.nodes.filter((n) => n.id !== atlas.rootId && n.status !== 'parked');
+  const orderedNodes = [...nonRootNodes].sort((a, b) => {
+    if (a.id === winnerId) return -1;
+    if (b.id === winnerId) return 1;
+    const rankOrder = { decided: 0, aligned: 1, exploring: 2, parked: 3 };
+    return rankOrder[a.status] - rankOrder[b.status];
+  });
+
+  const idToPlanId = new Map<string, string>();
+  orderedNodes.slice(0, 12).forEach((node, idx) => {
+    idToPlanId.set(node.id, `pi_atl_${idx + 1}`);
+  });
+
+  const items: PlanItem[] = orderedNodes.slice(0, 12).map((node, idx) => {
+    const isTopLevel = node.parentId === atlas.rootId;
+    const parentPlanId = node.parentId ? idToPlanId.get(node.parentId) : undefined;
+    const isWinner = node.id === winnerId;
+    const squad = squads[idx % squads.length];
+    const startWeek = isTopLevel ? Math.min(6, Math.floor(idx / 2) * 2) : Math.min(8, Math.floor(idx / 2) * 2 + 1);
+    const checklistDetail =
+      node.checklist.length > 0
+        ? `Checklist (${node.checklist.filter((c) => c.done).length}/${node.checklist.length}): ${node.checklist
+            .map((c) => c.text)
+            .join(', ')}`
+        : '';
+
+    return {
+      id: idToPlanId.get(node.id)!,
+      key: `ATL-${101 + idx}`,
+      title: isWinner ? `★ ${node.title}` : node.title,
+      description: [node.notesMarkdown, checklistDetail]
+        .filter(Boolean)
+        .join('\n')
+        .slice(0, 260) || `Promoted from Calque Atlas "${source.title}".`,
+      kind: isTopLevel ? 'epic' : 'task',
+      status: node.status === 'decided' ? 'in_progress' : node.status === 'aligned' ? 'planned' : 'backlog',
+      priority: isWinner || node.status === 'decided' ? 'p0' : node.status === 'aligned' ? 'p1' : 'p2',
+      squadId: squad.id,
+      owner: node.owner || 'Strategy Lead',
+      startWeek,
+      durationWeeks: isTopLevel ? 3 : 2,
+      points: isTopLevel ? 8 : Math.max(2, node.checklist.length * 2 || 3),
+      dependencies: parentPlanId ? [parentPlanId] : [],
+      linkedBoardId: source.id,
+    };
+  });
+
+  const planState: PlanState = {
+    ...base,
+    viewMode: 'roadmap',
+    quarterLabel: `${source.title.slice(0, 18)} · Execution`,
+    items: items.length > 0 ? items : base.items,
+  };
+
+  const title = `${source.title} — Delivery Plan`;
+  const previewElements = syncPlanToPreviewElements(title, planState);
+  const newScene = buildBaseSceneShell(
+    source,
+    'plan',
+    title,
+    previewElements,
+    theme,
+    ['From Atlas', 'Roadmap'],
+    { plan: planState }
+  );
+
+  return {
+    bridgeId: 'atlas-to-plan',
+    targetApp: 'plan',
+    newScene,
+    summary: `Promoted ${items.length} Atlas branches${winnerId ? ' (prioritizing winning decision option)' : ''} into a sequenced Plan roadmap.`,
+    convertedCount: items.length,
+  };
+}
+
+export function promoteSchemaToPlan(
+  source: SceneDocument,
+  theme: 'light' | 'dark' = 'light'
+): BridgeConversionResult {
+  const base = createDefaultPlanState();
+  const squads = base.squads;
+  const active = (source.elements || []).filter((e) => !e.isDeleted);
+  const nodeElements = active
+    .filter((e) => e.type !== 'arrow' && e.type !== 'line' && Boolean(e.text || e.name))
+    .slice(0, 10);
+
+  const elToPlanId = new Map<string, string>();
+  nodeElements.forEach((el, idx) => elToPlanId.set(el.id, `pi_sch_${idx + 1}`));
+
+  const upstreamByPlanId = new Map<string, Set<string>>();
+  active
+    .filter((e) => e.type === 'arrow')
+    .forEach((arrow) => {
+      const fromPlan = arrow.startBinding?.elementId ? elToPlanId.get(arrow.startBinding.elementId) : undefined;
+      const toPlan = arrow.endBinding?.elementId ? elToPlanId.get(arrow.endBinding.elementId) : undefined;
+      if (fromPlan && toPlan && fromPlan !== toPlan) {
+        const set = upstreamByPlanId.get(toPlan) || new Set<string>();
+        set.add(fromPlan);
+        upstreamByPlanId.set(toPlan, set);
+      }
+    });
+
+  const items: PlanItem[] = nodeElements.map((el, idx) => {
+    const planId = elToPlanId.get(el.id)!;
+    const rawTitle = (el.text || el.name || `Component ${idx + 1}`).split('\n')[0].trim();
+    const deps = Array.from(upstreamByPlanId.get(planId) || []);
+    return {
+      id: planId,
+      key: `ENG-${201 + idx}`,
+      title: `Build ${rawTitle.slice(0, 56)}`,
+      description:
+        el.subtitle ||
+        el.description ||
+        `Implementation deliverable derived from Schema board "${source.title}".`,
+      kind: idx === 0 ? 'epic' : 'task',
+      status: idx < 2 ? 'in_progress' : 'planned',
+      priority: idx < 3 ? 'p0' : 'p1',
+      squadId: squads[idx % squads.length].id,
+      owner: idx % 2 === 0 ? 'Alex Rivera' : 'Sam Patel',
+      startWeek: Math.min(8, deps.length > 0 ? Math.min(7, idx + 1) : Math.floor(idx / 2) * 2),
+      durationWeeks: 2,
+      points: 5,
+      dependencies: deps,
+      linkedBoardId: source.id,
+    };
+  });
+
+  const planState: PlanState = {
+    ...base,
+    viewMode: 'roadmap',
+    quarterLabel: `${source.title.slice(0, 18)} · Build`,
+    items: items.length > 0 ? items : base.items,
+  };
+
+  const title = `${source.title} — Engineering Plan`;
+  const previewElements = syncPlanToPreviewElements(title, planState);
+  const newScene = buildBaseSceneShell(
+    source,
+    'plan',
+    title,
+    previewElements,
+    theme,
+    ['From Schema', 'Engineering'],
+    { plan: planState }
+  );
+
+  return {
+    bridgeId: 'schema-to-plan',
+    targetApp: 'plan',
+    newScene,
+    summary: `Generated ${items.length} sequenced engineering deliverables from your Schema topology.`,
+    convertedCount: items.length,
+  };
+}
+
+export function promoteBoardToDeck(
+  source: SceneDocument,
+  allScenes: SceneDocument[],
+  theme: 'light' | 'dark' = 'light'
+): BridgeConversionResult {
+  const sourceApp = resolveSceneSubApp(source);
+  const appDef = SUB_APP_DEFINITIONS[sourceApp];
+  const siblingBoards = allScenes
+    .filter((s) => !s.isTrashed && s.id !== source.id && s.folderId === source.folderId)
+    .slice(0, 2);
+  const orderedBoards = [source, ...siblingBoards];
+
+  const generated = generateDeckFromWorkspaceScenes(source.title, orderedBoards, '');
+  const deckState: DeckState = {
+    ...generated,
+    mode: 'edit',
+    walkthroughChapters: [
+      {
+        id: 'wc_br_1',
+        slideId: generated.slides[0]?.id || 'ds_1',
+        slideTitle: generated.slides[0]?.title || source.title,
+        timestampSec: 0,
+        note: `Introduce "${source.title}" (${appDef.name}) live from workspace.`,
+      },
+    ],
+  };
+
+  const title = `${source.title} — Executive Deck`;
+  const previewElements = syncDeckToPreviewElements(title, deckState);
+  const newScene = buildBaseSceneShell(
+    source,
+    'deck',
+    title,
+    previewElements,
+    theme,
+    [`From ${appDef.name}`, 'Live Deck'],
+    { deck: deckState }
+  );
+
+  return {
+    bridgeId: 'board-to-deck',
+    targetApp: 'deck',
+    newScene,
+    summary: `Compiled a ${deckState.slides.length}-slide Deck with Live Calque Portals linked to "${source.title}".`,
+    convertedCount: deckState.slides.length,
+  };
+}
+
+export function compileBoardsToDeck(
+  boards: SceneDocument[],
+  deckTitle: string,
+  theme: 'light' | 'dark' = 'light'
+): BridgeConversionResult {
+  const validBoards = boards.filter((b) => !b.isTrashed);
+  const anchor = validBoards[0];
+  const generated = generateDeckFromWorkspaceScenes(deckTitle, validBoards, '');
+  const deckState: DeckState = {
+    ...generated,
+    mode: 'edit',
+    walkthroughChapters: generated.slides.slice(0, 3).map((s, idx) => ({
+      id: `wc_col_${idx + 1}`,
+      slideId: s.id,
+      slideTitle: s.title,
+      timestampSec: idx * 35,
+      note: `Walk through ${s.title}`,
+    })),
+  };
+
+  const title = `${deckTitle} — Suite Deck`;
+  const previewElements = syncDeckToPreviewElements(title, deckState);
+  const newScene = buildBaseSceneShell(
+    anchor,
+    'deck',
+    title,
+    previewElements,
+    theme,
+    ['Compiled Deck', 'Live Portals'],
+    { deck: deckState }
+  );
+
+  return {
+    bridgeId: 'board-to-deck',
+    targetApp: 'deck',
+    newScene,
+    summary: `Compiled ${validBoards.length} boards into a ${deckState.slides.length}-slide Deck with Live Calque Portals.`,
+    convertedCount: deckState.slides.length,
+  };
+}
+
+export function promoteBoardToAtlas(
+  source: SceneDocument,
+  theme: 'light' | 'dark' = 'light'
+): BridgeConversionResult {
+  const sourceApp = resolveSceneSubApp(source);
+  const appDef = SUB_APP_DEFINITIONS[sourceApp];
+  const base = createDefaultAtlasState();
+  const rootId = 'an_br_root';
+
+  const extractedLabels: Array<{ title: string; note: string; owner: string }> = [];
+
+  const planData = source.studioData?.plan as PlanState | undefined;
+  const flowData = source.studioData?.flow as FlowState | undefined;
+  const frameData = source.studioData?.frame as FrameState | undefined;
+
+  if (sourceApp === 'plan' && planData?.items?.length) {
+    planData.items.slice(0, 8).forEach((item) => {
+      extractedLabels.push({
+        title: item.title,
+        note: item.description || `${item.key} · ${item.status} · ${item.points} pts`,
+        owner: item.owner || 'PM',
+      });
+    });
+  } else if (sourceApp === 'flow' && flowData?.nodes?.length) {
+    flowData.nodes
+      .filter((n) => n.type !== 'start' && n.type !== 'end')
+      .slice(0, 8)
+      .forEach((n) => {
+        extractedLabels.push({
+          title: n.label,
+          note: n.description || `${n.durationMinutes} min · $${n.costAmount}`,
+          owner: 'Ops Lead',
+        });
+      });
+  } else if (sourceApp === 'frame' && frameData?.artboards?.length) {
+    frameData.artboards.slice(0, 6).forEach((ab) => {
+      extractedLabels.push({
+        title: ab.name,
+        note: `${ab.preset} artboard · ${ab.nodes.length} UI components`,
+        owner: 'Design Lead',
+      });
+    });
+  } else {
+    extractReadableBlocks(source)
+      .slice(0, 8)
+      .forEach((b) => {
+        extractedLabels.push({
+          title: b.text.slice(0, 56),
+          note: `Extracted from ${appDef.name} board "${source.title}".`,
+          owner: source.author || 'Creator',
+        });
+      });
+  }
+
+  if (extractedLabels.length === 0) {
+    extractedLabels.push(
+      { title: 'Core Problem & Goals', note: `Research branch for "${source.title}".`, owner: 'Lead' },
+      { title: 'Architecture & Trade-offs', note: 'Key system constraints to evaluate.', owner: 'Eng' },
+      { title: 'Delivery Risks & Open Questions', note: 'Dependencies and next decisions.', owner: 'PM' }
+    );
+  }
+
+  const nodes: AtlasNode[] = [
+    {
+      id: rootId,
+      parentId: null,
+      title: source.title,
+      owner: source.author || 'Workspace Lead',
+      status: 'aligned',
+      color: '#ffffff',
+      tags: [appDef.name, 'Source'],
+      notesMarkdown: `Knowledge map promoted from **${appDef.name}** board "${source.title}".`,
+      checklist: [],
+      pros: [],
+      cons: [],
+      scores: {},
+      backlinkSceneIds: [source.id],
+    },
+    ...extractedLabels.map((item, idx) => ({
+      id: `an_br_${idx + 1}`,
+      parentId: rootId,
+      title: item.title,
+      owner: item.owner,
+      status: (idx < 2 ? 'aligned' : 'exploring') as AtlasNode['status'],
+      color: ATLAS_BRANCH_COLORS[idx % ATLAS_BRANCH_COLORS.length],
+      tags: [appDef.name],
+      notesMarkdown: item.note,
+      checklist: [],
+      pros: ['Directly linked to live workspace board'],
+      cons: [],
+      scores: {
+        crit_impact: 4,
+        crit_speed: 3 + (idx % 2),
+        crit_confidence: 4,
+      },
+      backlinkSceneIds: [source.id],
+      isDecisionOption: idx < 3,
+    })),
+  ];
+
+  const atlasState: AtlasState = {
+    ...base,
+    rootId,
+    nodes,
+  };
+
+  const title = `${source.title} — Atlas Map`;
+  const previewElements = syncAtlasToPreviewElements(title, atlasState);
+  const newScene = buildBaseSceneShell(
+    source,
+    'atlas',
+    title,
+    previewElements,
+    theme,
+    [`From ${appDef.name}`, 'Knowledge Map'],
+    { atlas: atlasState }
+  );
+
+  return {
+    bridgeId: 'board-to-atlas',
+    targetApp: 'atlas',
+    newScene,
+    summary: `Mapped ${extractedLabels.length} concepts into an Atlas tree with live backlinks to "${source.title}".`,
+    convertedCount: extractedLabels.length,
+  };
+}
+
+export function runCrossAppBridge(
+  bridgeId: CrossAppBridgeId,
+  source: SceneDocument,
+  allScenes: SceneDocument[],
+  theme: 'light' | 'dark' = 'light'
+): BridgeConversionResult {
+  switch (bridgeId) {
+    case 'trace-to-frame':
+      return promoteTraceToFrame(source, theme);
+    case 'huddle-to-plan':
+      return promoteHuddleToPlan(source, theme);
+    case 'flow-to-schema':
+      return promoteFlowToSchema(source, theme);
+    case 'atlas-to-plan':
+      return promoteAtlasToPlan(source, theme);
+    case 'schema-to-plan':
+      return promoteSchemaToPlan(source, theme);
+    case 'board-to-atlas':
+      return promoteBoardToAtlas(source, theme);
+    case 'board-to-deck':
+    default:
+      return promoteBoardToDeck(source, allScenes, theme);
+  }
+}

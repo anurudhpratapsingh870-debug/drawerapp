@@ -18,7 +18,7 @@ export function PWAInstallButton({ compact = false, className = '' }: PWAInstall
       <button
         type="button"
         onClick={() => void install()}
-        title="Install Velum Studio for offline desktop and mobile use"
+        title="Install Calque Studio for offline desktop and mobile use"
         className={`inline-flex items-center gap-1.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[var(--velum-ink)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
           compact ? 'h-8 px-2.5' : 'h-9 px-3'
         } ${className}`}

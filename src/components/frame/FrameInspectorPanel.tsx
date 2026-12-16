@@ -1,0 +1,1352 @@
+import React, { useMemo, useState } from 'react';
+import {
+  DevicePresetId,
+  FrameArtboard,
+  FrameArtboardDevStatus,
+  FrameLayoutMode,
+  FrameNode,
+  FrameNodeConstraints,
+  FrameNodeShadow,
+  FrameNodeSizeVariant,
+  FrameNodeStateVariant,
+  FramePrototypeVariable,
+  FrameState,
+  PrototypeActionType,
+  PrototypeEdge,
+  PrototypeTransition,
+  PrototypeTrigger,
+  autoFixNodeContrast,
+  computeArtboardBaselineDiff,
+  computeContrastRatio,
+  computeElementSpacingGuides,
+  emitArtboardReactTailwind,
+  emitArtboardSpecMarkdown,
+  emitArtboardSvg,
+  emitNodeCssTokens,
+  emitNodeFlutter,
+  emitNodeHtmlCss,
+  emitNodeReactTailwind,
+  emitNodeSwiftUi,
+  resolveNodeEffectiveColors,
+} from '../../utils/frameEngine';
+import { IconCheck, IconCopy, IconDownload, IconTrash } from '../icons/VelumIcons';
+
+const PASTEL_SWATCHES = ['#d8e6f8', '#c8e6cd', '#dceeb1', '#f4ecd6', '#f3c9b6', '#e4dcf7'];
+
+type CodeLangTarget = 'tailwind' | 'css' | 'tokens' | 'swiftui' | 'flutter';
+
+interface FrameInspectorPanelProps {
+  state: FrameState;
+  artboard: FrameArtboard | null;
+  node: FrameNode | null;
+  onUpdateArtboard: (artboardId: string, patch: Partial<FrameArtboard>) => void;
+  onApplyLayoutMode: (artboardId: string, mode: FrameLayoutMode, gridColumns?: 2 | 3 | 4) => void;
+  onCaptureBaseline: (artboardId: string) => void;
+  onReflowArtboard: (artboardId: string, targetPreset: DevicePresetId) => void;
+  onSetStartScreen: (artboardId: string) => void;
+  onDeleteArtboard: (artboardId: string) => void;
+  onUpdateNode: (artboardId: string, nodeId: string, patch: Partial<FrameNode>) => void;
+  onDeleteNode: (artboardId: string, nodeId: string) => void;
+  onPromoteMaster: (artboardId: string, nodeId: string) => void;
+  onPropagateMaster: (masterId: string, sourceNode?: FrameNode) => void;
+  onDetachInstance: (artboardId: string, nodeId: string) => void;
+  onSelectMatchingNodes: (node: FrameNode) => void;
+  onUpsertEdge: (edge: Omit<PrototypeEdge, 'id'>) => void;
+  onDeleteEdge: (edgeId: string) => void;
+  onAddPrototypeVariable: (v: Omit<FramePrototypeVariable, 'id'>) => void;
+  onDeletePrototypeVariable: (varId: string) => void;
+  onSelectArtboard: (artboardId: string) => void;
+  onRunAiCopyPolish: (artboardId: string, mode: 'realistic' | 'stress-de') => void;
+  aiCopyLoading?: boolean;
+}
+
+function downloadFile(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function FrameInspectorPanel({
+  state,
+  artboard,
+  node,
+  onUpdateArtboard,
+  onApplyLayoutMode,
+  onCaptureBaseline,
+  onReflowArtboard,
+  onSetStartScreen,
+  onDeleteArtboard,
+  onUpdateNode,
+  onDeleteNode,
+  onPromoteMaster,
+  onPropagateMaster,
+  onDetachInstance,
+  onSelectMatchingNodes,
+  onUpsertEdge,
+  onDeleteEdge,
+  onAddPrototypeVariable,
+  onDeletePrototypeVariable,
+  onSelectArtboard,
+  onRunAiCopyPolish,
+  aiCopyLoading = false,
+}: FrameInspectorPanelProps) {
+  const [codeLang, setCodeLang] = useState<CodeLangTarget>('tailwind');
+  const [codeScope, setCodeScope] = useState<'node' | 'artboard'>('node');
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [showDiffPanel, setShowDiffPanel] = useState(false);
+
+  // Prototype edge draft state
+  const existingEdge =
+    artboard && node
+      ? state.edges.find(
+          (e) => e.sourceArtboardId === artboard.id && e.sourceNodeId === node.id
+        ) || null
+      : null;
+
+  const [edgeTargetId, setEdgeTargetId] = useState('');
+  const [edgeTrigger, setEdgeTrigger] = useState<PrototypeTrigger>('click');
+  const [edgeTransition, setEdgeTransition] = useState<PrototypeTransition>('slide-left');
+  const [edgeActionType, setEdgeActionType] = useState<PrototypeActionType>('navigate');
+  const [newVarName, setNewVarName] = useState('');
+  const [newVarType, setNewVarType] = useState<'boolean' | 'number' | 'string'>('boolean');
+
+  const baselineDiff = useMemo(
+    () => (artboard ? computeArtboardBaselineDiff(artboard) : null),
+    [artboard]
+  );
+
+  if (!artboard) {
+    return (
+      <aside className="w-full lg:w-[330px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 text-[12.5px] opacity-65">
+        Select an artboard or UI component to inspect properties.
+      </aside>
+    );
+  }
+
+  // =========================================================================
+  // DEV INSPECT MODE PANEL
+  // =========================================================================
+  if (state.mode === 'inspect') {
+    const inspectTarget = node || artboard.nodes[0] || null;
+    const guides = inspectTarget ? computeElementSpacingGuides(artboard, inspectTarget) : null;
+    const targetContrast = inspectTarget
+      ? (() => {
+          const { fgHex, bgHex } = resolveNodeEffectiveColors(inspectTarget, state.tokens);
+          return computeContrastRatio(fgHex, bgHex);
+        })()
+      : null;
+
+    const codeSnippet =
+      codeScope === 'artboard' || !inspectTarget
+        ? emitArtboardReactTailwind(artboard, state.tokens)
+        : codeLang === 'tailwind'
+        ? emitNodeReactTailwind(inspectTarget, state.tokens)
+        : codeLang === 'css'
+        ? emitNodeHtmlCss(inspectTarget, state.tokens)
+        : codeLang === 'tokens'
+        ? emitNodeCssTokens(inspectTarget, state.tokens)
+        : codeLang === 'swiftui'
+        ? emitNodeSwiftUi(inspectTarget, state.tokens)
+        : emitNodeFlutter(inspectTarget, state.tokens);
+
+    const handleCopySnippet = async () => {
+      try {
+        await navigator.clipboard.writeText(codeSnippet);
+        setCopiedCode(true);
+        window.setTimeout(() => setCopiedCode(false), 1800);
+      } catch {
+        setCopiedCode(false);
+      }
+    };
+
+    return (
+      <aside
+        data-testid="frame-dev-inspect-panel"
+        aria-label="Dev Inspect Panel"
+        className="w-full lg:w-[356px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex flex-col overflow-hidden"
+      >
+        <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
+          <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold">
+            Dev Mode · Handoff
+          </span>
+          <select
+            aria-label="Artboard Dev Readiness Status"
+            data-testid="frame-dev-status-select"
+            value={artboard.devStatus || 'draft'}
+            onChange={(e) => {
+              const nextStatus = e.target.value as FrameArtboardDevStatus;
+              if (nextStatus === 'ready-for-dev' && !artboard.baselineSnapshot) {
+                onCaptureBaseline(artboard.id);
+              } else {
+                onUpdateArtboard(artboard.id, { devStatus: nextStatus });
+              }
+            }}
+            className="h-7 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 font-mono text-[10.5px]"
+          >
+            <option value="draft">Draft</option>
+            <option value="in-review">In Review</option>
+            <option value="ready-for-dev">Ready for Dev</option>
+          </select>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
+          {/* Dev Baseline Snapshot & Diff Control */}
+          <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] uppercase opacity-65">
+                Baseline Diff ({baselineDiff?.capturedAt || 'No snapshot'})
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="frame-capture-baseline-btn"
+                  onClick={() => onCaptureBaseline(artboard.id)}
+                  className="px-2 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] font-mono text-[10px] cursor-pointer"
+                >
+                  Snapshot
+                </button>
+                {baselineDiff?.hasBaseline && (
+                  <button
+                    type="button"
+                    data-testid="frame-toggle-diff-btn"
+                    onClick={() => setShowDiffPanel((v) => !v)}
+                    className="px-2 py-0.5 rounded-[5px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-mono text-[10px] font-semibold cursor-pointer tabular-nums"
+                  >
+                    Diff ({baselineDiff.totalChanges})
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {showDiffPanel && baselineDiff?.hasBaseline && (
+              <div
+                data-testid="frame-baseline-diff-list"
+                className="pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-1.5 text-[11px]"
+              >
+                {baselineDiff.totalChanges === 0 ? (
+                  <div className="opacity-70 font-mono">Matches baseline snapshot exactly.</div>
+                ) : (
+                  <>
+                    {baselineDiff.added.map((a) => (
+                      <div key={a.id} className="text-[#16a34a] font-mono">
+                        + Added {a.type}: {a.label}
+                      </div>
+                    ))}
+                    {baselineDiff.removed.map((r) => (
+                      <div key={r.id} className="text-[#dc2626] font-mono">
+                        − Removed {r.type}: {r.label}
+                      </div>
+                    ))}
+                    {baselineDiff.modified.map((m) => (
+                      <div key={m.nodeId} className="space-y-0.5">
+                        <div className="font-semibold text-[#d97706]">Δ {m.label}</div>
+                        {m.changes.map((c, idx) => (
+                          <div key={idx} className="font-mono text-[10px] opacity-80 pl-2">
+                            {c}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* CSS Box-Model Visual Diagram */}
+          {inspectTarget && guides && (
+            <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold truncate">{inspectTarget.label}</span>
+                {targetContrast && (
+                  <span
+                    className={`font-mono text-[10px] font-semibold tabular-nums ${
+                      targetContrast.grade === 'Fail' ? 'text-[#dc2626]' : 'text-[#16a34a]'
+                    }`}
+                  >
+                    WCAG {targetContrast.ratio}:1 ({targetContrast.grade})
+                  </span>
+                )}
+              </div>
+
+              {/* Nested CSS Box Model */}
+              <div className="rounded-[8px] border border-dashed border-[#a1a1aa] p-2 text-center font-mono text-[10px] tabular-nums bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60">
+                <div className="opacity-60 mb-1">
+                  Edge Offset: T {guides.top} · R {guides.right} · B {guides.bottom} · L {guides.left}
+                </div>
+                <div className="rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2 bg-[#ffffff] dark:bg-[#141416]">
+                  <div className="opacity-65 mb-1">
+                    Padding {inspectTarget.padding ?? state.tokens.spacingUnit}px · Radius{' '}
+                    {inspectTarget.radius ?? state.tokens.radiusScale}px
+                  </div>
+                  <div className="rounded-[5px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] py-1 font-semibold">
+                    {inspectTarget.width} × {inspectTarget.height}px
+                  </div>
+                </div>
+              </div>
+
+              {/* Code Connect Snippet */}
+              {inspectTarget.codeConnect && (
+                <div className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2 space-y-1">
+                  <div className="font-mono text-[9.5px] uppercase opacity-60">Code Connect (Repo)</div>
+                  <code className="block font-mono text-[10.5px] break-all">
+                    {inspectTarget.codeConnect}
+                  </code>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Scope & 5-Target Code Switcher */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-0.5 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+                <button
+                  type="button"
+                  onClick={() => setCodeScope('node')}
+                  className={`px-2 py-1 rounded-[6px] text-[11px] font-medium cursor-pointer ${
+                    codeScope === 'node'
+                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                      : 'opacity-70'
+                  }`}
+                >
+                  Element
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCodeScope('artboard')}
+                  className={`px-2 py-1 rounded-[6px] text-[11px] font-medium cursor-pointer ${
+                    codeScope === 'artboard'
+                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                      : 'opacity-70'
+                  }`}
+                >
+                  Full Screen
+                </button>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadFile(
+                      `${artboard.id}-spec.md`,
+                      emitArtboardSpecMarkdown(artboard, state.tokens),
+                      'text/markdown;charset=utf-8'
+                    )
+                  }
+                  className="h-7 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] flex items-center gap-1 cursor-pointer"
+                >
+                  <IconDownload size={11} />
+                  <span>Spec.md</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadFile(
+                      `${artboard.id}.svg`,
+                      emitArtboardSvg(artboard, state.tokens),
+                      'image/svg+xml;charset=utf-8'
+                    )
+                  }
+                  className="h-7 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] cursor-pointer"
+                >
+                  SVG
+                </button>
+              </div>
+            </div>
+
+            {codeScope === 'node' && (
+              <div className="grid grid-cols-5 gap-1 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-0.5 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+                {(
+                  [
+                    { id: 'tailwind', label: 'React' },
+                    { id: 'css', label: 'CSS' },
+                    { id: 'tokens', label: 'Tokens' },
+                    { id: 'swiftui', label: 'Swift' },
+                    { id: 'flutter', label: 'Flutter' },
+                  ] as const
+                ).map((lang) => (
+                  <button
+                    key={lang.id}
+                    type="button"
+                    data-testid={`frame-code-lang-${lang.id}`}
+                    onClick={() => setCodeLang(lang.id)}
+                    className={`py-1 rounded-[6px] text-[10.5px] font-medium cursor-pointer ${
+                      codeLang === lang.id
+                        ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                        : 'opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    {lang.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Emitted Code Output */}
+          <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden">
+            <div className="px-3 py-2 bg-[#f7f7f5] dark:bg-[#1b1b1f] border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+              <span className="font-mono text-[10.5px] opacity-70 truncate">
+                {codeScope === 'artboard'
+                  ? `${artboard.name}.tsx`
+                  : codeLang === 'tailwind'
+                  ? 'Component.tsx'
+                  : codeLang === 'css'
+                  ? 'styles.css'
+                  : codeLang === 'tokens'
+                  ? 'tokens.css'
+                  : codeLang === 'swiftui'
+                  ? 'ComponentView.swift'
+                  : 'component.dart'}
+              </span>
+              <button
+                type="button"
+                data-testid="frame-copy-code-btn"
+                onClick={handleCopySnippet}
+                className="flex items-center gap-1 text-[11px] font-medium hover:opacity-75 cursor-pointer shrink-0"
+              >
+                {copiedCode ? <IconCheck size={12} /> : <IconCopy size={12} />}
+                <span>{copiedCode ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
+            <pre
+              data-testid="frame-dev-code-output"
+              className="p-3 text-[11px] font-mono leading-relaxed overflow-x-auto bg-[#ffffff] dark:bg-[#0a0a0b] max-h-[240px]"
+            >
+              {codeSnippet}
+            </pre>
+          </div>
+
+          {/* Structured Dev Mode Spec Annotations */}
+          {inspectTarget && (
+            <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2">
+              <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
+                Dev Spec Annotations
+              </div>
+              <input
+                type="text"
+                aria-label="API Endpoint annotation"
+                placeholder="API Endpoint (e.g. POST /api/checkout)"
+                value={inspectTarget.devAnnotation?.endpoint || ''}
+                onChange={(e) =>
+                  onUpdateNode(artboard.id, inspectTarget.id, {
+                    devAnnotation: {
+                      ...(inspectTarget.devAnnotation || {}),
+                      endpoint: e.target.value,
+                    },
+                  })
+                }
+                className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 font-mono text-[11px]"
+              />
+              <textarea
+                rows={2}
+                aria-label="Interaction rule annotation"
+                placeholder="Edge-case or validation rule for engineers…"
+                value={inspectTarget.devAnnotation?.rule || ''}
+                onChange={(e) =>
+                  onUpdateNode(artboard.id, inspectTarget.id, {
+                    devAnnotation: {
+                      ...(inspectTarget.devAnnotation || {}),
+                      rule: e.target.value,
+                    },
+                  })
+                }
+                className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[11.5px]"
+              />
+            </div>
+          )}
+        </div>
+      </aside>
+    );
+  }
+
+  // =========================================================================
+  // PROTOTYPE MODE PANEL
+  // =========================================================================
+  if (state.mode === 'prototype') {
+    const otherArtboards = state.artboards.filter((a) => a.id !== artboard.id);
+    const activeTarget = existingEdge?.targetArtboardId || edgeTargetId || otherArtboards[0]?.id || '';
+    const activeTrigger = existingEdge?.trigger || edgeTrigger;
+    const activeTransition = existingEdge?.transition || edgeTransition;
+    const activeAction: PrototypeActionType = existingEdge?.actionType || edgeActionType;
+    const variables = state.prototypeVariables || [];
+
+    const saveEdgePatch = (patch: Partial<Omit<PrototypeEdge, 'id'>>) => {
+      if (!node || !activeTarget) return;
+      onUpsertEdge({
+        sourceArtboardId: artboard.id,
+        sourceNodeId: node.id,
+        targetArtboardId: activeTarget,
+        trigger: activeTrigger,
+        transition: activeTransition,
+        actionType: activeAction,
+        setVariable: existingEdge?.setVariable,
+        condition: existingEdge?.condition,
+        fallbackTargetArtboardId: existingEdge?.fallbackTargetArtboardId,
+        delayMs: existingEdge?.delayMs,
+        ...patch,
+      });
+    };
+
+    return (
+      <aside
+        data-testid="frame-prototype-panel"
+        aria-label="Prototype Interactions Panel"
+        className="w-full lg:w-[356px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex flex-col overflow-hidden"
+      >
+        <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+          <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold">
+            Prototype · Stateful Flows
+          </span>
+          <span className="font-mono text-[10.5px] opacity-60 tabular-nums">
+            {state.edges.length} links
+          </span>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
+          {node ? (
+            <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 space-y-3 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+              <div>
+                <div className="font-mono text-[10px] uppercase opacity-60">Selected Trigger</div>
+                <div className="font-semibold mt-0.5 truncate">{node.label}</div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block space-y-1">
+                  <span className="font-mono text-[10px] uppercase opacity-65">Action</span>
+                  <select
+                    value={activeAction}
+                    onChange={(e) => {
+                      const nextAct = e.target.value as PrototypeActionType;
+                      setEdgeActionType(nextAct);
+                      saveEdgePatch({ actionType: nextAct });
+                    }}
+                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
+                  >
+                    <option value="navigate">Navigate</option>
+                    <option value="open-overlay">Open Overlay</option>
+                    <option value="back">Go Back</option>
+                  </select>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="font-mono text-[10px] uppercase opacity-65">Trigger</span>
+                  <select
+                    value={activeTrigger}
+                    onChange={(e) => {
+                      const nextTr = e.target.value as PrototypeTrigger;
+                      setEdgeTrigger(nextTr);
+                      saveEdgePatch({ trigger: nextTr });
+                    }}
+                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
+                  >
+                    <option value="click">On Click</option>
+                    <option value="hover">On Hover</option>
+                    <option value="submit">On Submit</option>
+                    <option value="delay">After Delay</option>
+                  </select>
+                </label>
+              </div>
+
+              {activeAction !== 'back' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[10px] uppercase opacity-65">Target Screen</span>
+                    <select
+                      value={activeTarget}
+                      onChange={(e) => {
+                        setEdgeTargetId(e.target.value);
+                        saveEdgePatch({ targetArtboardId: e.target.value });
+                      }}
+                      className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
+                    >
+                      {otherArtboards.map((target) => (
+                        <option key={target.id} value={target.id}>
+                          {target.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[10px] uppercase opacity-65">Transition</span>
+                    <select
+                      value={activeTransition}
+                      onChange={(e) => {
+                        const nextTrans = e.target.value as PrototypeTransition;
+                        setEdgeTransition(nextTrans);
+                        saveEdgePatch({ transition: nextTrans });
+                      }}
+                      className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
+                    >
+                      <option value="instant">Instant</option>
+                      <option value="fade">Fade</option>
+                      <option value="slide-left">Slide Left</option>
+                      <option value="slide-up">Slide Up</option>
+                      <option value="modal-sheet">Modal Sheet</option>
+                      <option value="smart-morph">Smart Morph</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+
+              {/* Set Variable Mutation */}
+              {variables.length > 0 && (
+                <div className="pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-1.5">
+                  <span className="font-mono text-[10px] uppercase opacity-65">
+                    Update Variable on Trigger
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <select
+                      aria-label="Variable to mutate"
+                      value={existingEdge?.setVariable?.name || ''}
+                      onChange={(e) => {
+                        const name = e.target.value;
+                        saveEdgePatch({
+                          setVariable: name ? { name, op: 'toggle' } : undefined,
+                        });
+                      }}
+                      className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
+                    >
+                      <option value="">None</option>
+                      {variables.map((v) => (
+                        <option key={v.id} value={v.name}>
+                          {v.name}
+                        </option>
+                      ))}
+                    </select>
+                    {existingEdge?.setVariable?.name && (
+                      <select
+                        aria-label="Variable mutation op"
+                        value={existingEdge.setVariable.op}
+                        onChange={(e) =>
+                          saveEdgePatch({
+                            setVariable: {
+                              name: existingEdge.setVariable!.name,
+                              op: e.target.value as 'set' | 'toggle' | 'increment',
+                              value: e.target.value === 'set' ? true : 1,
+                            },
+                          })
+                        }
+                        className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
+                      >
+                        <option value="toggle">Toggle</option>
+                        <option value="set">Set True</option>
+                        <option value="increment">+1 Increment</option>
+                      </select>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Conditional Branching */}
+              {variables.length > 0 && otherArtboards.length > 1 && (
+                <div className="pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-1.5">
+                  <span className="font-mono text-[10px] uppercase opacity-65">
+                    Conditional Branch (IF / ELSE)
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <select
+                      aria-label="Condition variable"
+                      value={existingEdge?.condition?.variableName || ''}
+                      onChange={(e) => {
+                        const vName = e.target.value;
+                        saveEdgePatch({
+                          condition: vName
+                            ? { variableName: vName, operator: '==', value: true }
+                            : undefined,
+                          fallbackTargetArtboardId: vName ? otherArtboards[1]?.id : undefined,
+                        });
+                      }}
+                      className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
+                    >
+                      <option value="">Always Navigate</option>
+                      {variables.map((v) => (
+                        <option key={v.id} value={v.name}>
+                          IF {v.name} == true
+                        </option>
+                      ))}
+                    </select>
+                    {existingEdge?.condition?.variableName && (
+                      <select
+                        aria-label="Fallback else screen"
+                        value={existingEdge.fallbackTargetArtboardId || ''}
+                        onChange={(e) =>
+                          saveEdgePatch({ fallbackTargetArtboardId: e.target.value })
+                        }
+                        className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[11px]"
+                      >
+                        {otherArtboards.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            ELSE → {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 pt-1">
+                {!existingEdge && activeTarget && (
+                  <button
+                    type="button"
+                    onClick={() => saveEdgePatch({})}
+                    className="flex-1 h-8 rounded-[8px] bg-[#2563eb] text-[#ffffff] text-[12px] font-semibold cursor-pointer"
+                  >
+                    Wire Interaction
+                  </button>
+                )}
+                {existingEdge && (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteEdge(existingEdge.id)}
+                    className="h-8 px-3 rounded-[8px] border border-[#dc2626]/40 text-[#dc2626] text-[11.5px] font-medium cursor-pointer"
+                  >
+                    Remove Link
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="text-[12px] opacity-70">
+              Select any button or component on an artboard—or click its blue <strong>+</strong> port—to wire a stateful screen transition.
+            </p>
+          )}
+
+          {/* Prototype State Variables Manager */}
+          <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
+              Prototype State Variables ({variables.length})
+            </div>
+            <div className="space-y-1">
+              {variables.map((v) => (
+                <div
+                  key={v.id}
+                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[11px]"
+                >
+                  <span className="truncate">
+                    {v.name} <span className="opacity-55">= {String(v.initialValue)}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onDeletePrototypeVariable(v.id)}
+                    aria-label={`Remove variable ${v.name}`}
+                    className="opacity-55 hover:opacity-100 hover:text-[#dc2626] cursor-pointer"
+                  >
+                    <IconTrash size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                aria-label="New prototype variable name"
+                value={newVarName}
+                onChange={(e) => setNewVarName(e.target.value)}
+                placeholder="e.g. cartItems"
+                className="flex-1 min-w-0 h-7 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 font-mono text-[11px]"
+              />
+              <select
+                aria-label="New prototype variable type"
+                value={newVarType}
+                onChange={(e) =>
+                  setNewVarType(e.target.value as 'boolean' | 'number' | 'string')
+                }
+                className="h-7 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-1.5 font-mono text-[10.5px]"
+              >
+                <option value="boolean">bool</option>
+                <option value="number">num</option>
+                <option value="string">str</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  const clean = newVarName.trim().replace(/[^a-zA-Z0-9_]/g, '');
+                  if (!clean) return;
+                  onAddPrototypeVariable({
+                    name: clean,
+                    type: newVarType,
+                    initialValue: newVarType === 'boolean' ? false : newVarType === 'number' ? 0 : '',
+                  });
+                  setNewVarName('');
+                }}
+                className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          {/* Flow Connections Ledger */}
+          <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
+              Active Flow Connections ({state.edges.length})
+            </div>
+            <div className="space-y-1.5">
+              {state.edges.map((edge) => {
+                const srcAb = state.artboards.find((a) => a.id === edge.sourceArtboardId);
+                const dstAb = state.artboards.find((a) => a.id === edge.targetArtboardId);
+                const srcNode = srcAb?.nodes.find((n) => n.id === edge.sourceNodeId);
+                return (
+                  <div
+                    key={edge.id}
+                    className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2 flex items-center justify-between gap-2 text-[11.5px]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectArtboard(edge.sourceArtboardId)}
+                      className="text-left min-w-0 cursor-pointer"
+                    >
+                      <div className="font-semibold truncate">
+                        {srcNode?.label || 'Element'} → {dstAb?.name || 'Screen'}
+                      </div>
+                      <div className="font-mono text-[10px] opacity-65">
+                        {edge.trigger} · {edge.actionType || 'navigate'} · {edge.transition}
+                        {edge.setVariable ? ` · ${edge.setVariable.name}` : ''}
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteEdge(edge.id)}
+                      aria-label="Remove prototype link"
+                      className="p-1 opacity-60 hover:opacity-100 hover:text-[#dc2626] cursor-pointer"
+                    >
+                      <IconTrash size={13} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </aside>
+    );
+  }
+
+  // =========================================================================
+  // DESIGN MODE PANEL
+  // =========================================================================
+  const nodeContrast = node
+    ? (() => {
+        const { fgHex, bgHex } = resolveNodeEffectiveColors(node, state.tokens);
+        return computeContrastRatio(fgHex, bgHex);
+      })()
+    : null;
+
+  return (
+    <aside
+      data-testid="frame-design-inspector"
+      aria-label="Design Properties Inspector"
+      className="w-full lg:w-[332px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex flex-col overflow-hidden"
+    >
+      <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
+        <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold truncate">
+          {node ? `Element · ${node.type}` : 'Artboard Properties'}
+        </span>
+        {node && (
+          <button
+            type="button"
+            onClick={() => onDeleteNode(artboard.id, node.id)}
+            aria-label="Delete selected element"
+            className="text-[#dc2626] hover:opacity-75 p-1 cursor-pointer shrink-0"
+          >
+            <IconTrash size={14} />
+          </button>
+        )}
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
+        {node ? (
+          <>
+            {/* Component Master / Instance Actions + Multi-Edit */}
+            <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase opacity-70">
+                  {node.isMaster
+                    ? '◆ Master Component'
+                    : node.masterId
+                    ? '◇ Linked Instance'
+                    : 'Local Element'}
+                </span>
+                {nodeContrast && (
+                  <span
+                    data-testid="frame-node-contrast-badge"
+                    className={`font-mono text-[10px] font-semibold tabular-nums ${
+                      nodeContrast.grade === 'Fail' ? 'text-[#dc2626]' : 'text-[#16a34a]'
+                    }`}
+                  >
+                    {nodeContrast.ratio}:1 {nodeContrast.grade}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {!node.masterId ? (
+                  <button
+                    type="button"
+                    data-testid="frame-create-master-btn"
+                    onClick={() => onPromoteMaster(artboard.id, node.id)}
+                    className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer"
+                  >
+                    Create Master ◆
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="frame-sync-master-btn"
+                      onClick={() => onPropagateMaster(node.masterId!, node)}
+                      className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer"
+                    >
+                      Push to Instances
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDetachInstance(artboard.id, node.id)}
+                      className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer"
+                    >
+                      Detach
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  data-testid="frame-select-matching-btn"
+                  onClick={() => onSelectMatchingNodes(node)}
+                  className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer"
+                >
+                  Select Matching
+                </button>
+                {nodeContrast?.grade === 'Fail' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const fixed = autoFixNodeContrast(node, state.tokens);
+                      onUpdateNode(artboard.id, node.id, {
+                        textColor: fixed.textColor,
+                        height: fixed.height,
+                      });
+                    }}
+                    className="h-7 px-2 rounded-[7px] bg-[#dc2626] text-[#ffffff] text-[11px] font-semibold cursor-pointer"
+                  >
+                    Fix Contrast
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] uppercase opacity-65">Label / Headline</span>
+                <input
+                  type="text"
+                  data-testid="frame-node-label-input"
+                  value={node.label}
+                  onChange={(e) => onUpdateNode(artboard.id, node.id, { label: e.target.value })}
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[13px] font-medium"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] uppercase opacity-65">Sublabel / Copy</span>
+                <textarea
+                  rows={2}
+                  value={node.sublabel || ''}
+                  onChange={(e) =>
+                    onUpdateNode(artboard.id, node.id, { sublabel: e.target.value })
+                  }
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
+                />
+              </label>
+            </div>
+
+            {/* Variants & Interactive States */}
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] uppercase opacity-65">Surface Variant</span>
+                <select
+                  value={node.variant || 'surface'}
+                  onChange={(e) =>
+                    onUpdateNode(artboard.id, node.id, {
+                      variant: e.target.value as FrameNode['variant'],
+                      fill: e.target.value === 'pastel' ? node.fill || '#d8e6f8' : undefined,
+                    })
+                  }
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[11.5px]"
+                >
+                  <option value="primary">Primary Ink</option>
+                  <option value="secondary">Secondary</option>
+                  <option value="surface">Surface Card</option>
+                  <option value="pastel">Pastel Swatch</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] uppercase opacity-65">State Variant</span>
+                <select
+                  data-testid="frame-node-state-select"
+                  value={node.stateVariant || 'default'}
+                  onChange={(e) =>
+                    onUpdateNode(artboard.id, node.id, {
+                      stateVariant: e.target.value as FrameNodeStateVariant,
+                    })
+                  }
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[11.5px]"
+                >
+                  <option value="default">Default</option>
+                  <option value="hover">Hover</option>
+                  <option value="pressed">Pressed</option>
+                  <option value="disabled">Disabled</option>
+                  <option value="loading">Loading</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] uppercase opacity-65">Size Scale</span>
+                <select
+                  value={node.sizeVariant || 'md'}
+                  onChange={(e) =>
+                    onUpdateNode(artboard.id, node.id, {
+                      sizeVariant: e.target.value as FrameNodeSizeVariant,
+                    })
+                  }
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[11.5px]"
+                >
+                  <option value="sm">Small (sm)</option>
+                  <option value="md">Medium (md)</option>
+                  <option value="lg">Large (lg)</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] uppercase opacity-65">Elevation Shadow</span>
+                <select
+                  value={node.shadow || 'none'}
+                  onChange={(e) =>
+                    onUpdateNode(artboard.id, node.id, {
+                      shadow: e.target.value as FrameNodeShadow,
+                    })
+                  }
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[11.5px]"
+                >
+                  <option value="none">Flat</option>
+                  <option value="sm">Subtle SM</option>
+                  <option value="md">Elevated MD</option>
+                  <option value="lg">Floating LG</option>
+                </select>
+              </label>
+            </div>
+
+            {node.variant === 'pastel' && (
+              <div className="space-y-1.5">
+                <span className="font-mono text-[10px] uppercase opacity-65">Pastel Fill</span>
+                <div className="flex items-center gap-2">
+                  {PASTEL_SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      aria-label={`Set swatch ${hex}`}
+                      onClick={() => onUpdateNode(artboard.id, node.id, { fill: hex })}
+                      style={{ backgroundColor: hex }}
+                      className={`w-6 h-6 rounded-full border cursor-pointer ${
+                        node.fill === hex
+                          ? 'border-[#000000] ring-2 ring-[#000000]/30'
+                          : 'border-[#000000]/20'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Responsive Pinning Constraints */}
+            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] uppercase opacity-65">H-Constraint</span>
+                <select
+                  value={node.constraints?.horizontal || 'scale'}
+                  onChange={(e) =>
+                    onUpdateNode(artboard.id, node.id, {
+                      constraints: {
+                        horizontal: e.target.value as FrameNodeConstraints['horizontal'],
+                        vertical: node.constraints?.vertical || 'top',
+                      },
+                    })
+                  }
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[11.5px]"
+                >
+                  <option value="scale">Stretch / Scale</option>
+                  <option value="left">Pin Left</option>
+                  <option value="center">Pin Center</option>
+                  <option value="right">Pin Right</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] uppercase opacity-65">Radius (px)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={32}
+                  value={node.radius ?? state.tokens.radiusScale}
+                  onChange={(e) =>
+                    onUpdateNode(artboard.id, node.id, {
+                      radius: Math.max(0, Number(e.target.value) || 0),
+                    })
+                  }
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px] font-mono tabular-nums"
+                />
+              </label>
+            </div>
+
+            {/* Geometry */}
+            <div className="grid grid-cols-2 gap-2 font-mono tabular-nums">
+              <label className="block space-y-1">
+                <span className="text-[10px] uppercase opacity-65">X</span>
+                <input
+                  type="number"
+                  value={node.x}
+                  onChange={(e) =>
+                    onUpdateNode(artboard.id, node.id, {
+                      x: Math.max(0, Number(e.target.value) || 0),
+                    })
+                  }
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[10px] uppercase opacity-65">Y</span>
+                <input
+                  type="number"
+                  value={node.y}
+                  onChange={(e) =>
+                    onUpdateNode(artboard.id, node.id, {
+                      y: Math.max(0, Number(e.target.value) || 0),
+                    })
+                  }
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[10px] uppercase opacity-65">Width</span>
+                <input
+                  type="number"
+                  min={48}
+                  value={node.width}
+                  onChange={(e) =>
+                    onUpdateNode(artboard.id, node.id, {
+                      width: Math.max(48, Number(e.target.value) || 48),
+                    })
+                  }
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[10px] uppercase opacity-65">Height</span>
+                <input
+                  type="number"
+                  min={32}
+                  value={node.height}
+                  onChange={(e) =>
+                    onUpdateNode(artboard.id, node.id, {
+                      height: Math.max(32, Number(e.target.value) || 32),
+                    })
+                  }
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
+                />
+              </label>
+            </div>
+
+            {/* Code Connect Production JSX Mapping */}
+            <label className="block space-y-1 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <span className="font-mono text-[10px] uppercase opacity-65">
+                Code Connect JSX Snippet
+              </span>
+              <input
+                type="text"
+                placeholder='<Button variant="primary">Continue</Button>'
+                value={node.codeConnect || ''}
+                onChange={(e) =>
+                  onUpdateNode(artboard.id, node.id, { codeConnect: e.target.value })
+                }
+                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 font-mono text-[11px]"
+              />
+            </label>
+          </>
+        ) : (
+          <>
+            {/* Artboard Inspector */}
+            <label className="block space-y-1">
+              <span className="font-mono text-[10px] uppercase opacity-65">Screen Name</span>
+              <input
+                type="text"
+                value={artboard.name}
+                onChange={(e) => onUpdateArtboard(artboard.id, { name: e.target.value })}
+                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[13px] font-medium"
+              />
+            </label>
+
+            {/* 2D Flexbox & CSS Grid Auto-Layout Engine */}
+            <div className="space-y-2">
+              <span className="font-mono text-[10px] uppercase opacity-65">
+                2D Layout Engine (Flexbox &amp; CSS Grid)
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    { id: 'free', label: 'Freeform', tid: 'frame-layout-free' },
+                    { id: 'auto-vertical', label: 'Flex Column', tid: 'frame-auto-layout-btn' },
+                    { id: 'auto-horizontal', label: 'Flex Row', tid: 'frame-layout-row-btn' },
+                    { id: 'css-grid', label: 'CSS Grid', tid: 'frame-layout-grid-btn' },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    data-testid={mode.tid}
+                    onClick={() =>
+                      onApplyLayoutMode(artboard.id, mode.id, artboard.gridColumns || 2)
+                    }
+                    className={`h-8 rounded-[8px] border text-[11.5px] font-medium cursor-pointer ${
+                      artboard.layoutMode === mode.id
+                        ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
+                        : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+
+              {artboard.layoutMode === 'css-grid' && (
+                <div className="grid grid-cols-3 gap-1 pt-1">
+                  {([2, 3, 4] as const).map((cols) => (
+                    <button
+                      key={cols}
+                      type="button"
+                      data-testid={`frame-grid-cols-${cols}`}
+                      onClick={() => onApplyLayoutMode(artboard.id, 'css-grid', cols)}
+                      className={`h-7 rounded-[6px] border font-mono text-[11px] cursor-pointer ${
+                        (artboard.gridColumns || 2) === cols
+                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
+                          : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                      }`}
+                    >
+                      {cols} Cols
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2 font-mono tabular-nums pt-1">
+                <label className="block space-y-1">
+                  <span className="text-[10px] uppercase opacity-65">Gap (px)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={48}
+                    value={artboard.gap}
+                    onChange={(e) => {
+                      const nextGap = Math.max(0, Number(e.target.value) || 0);
+                      onUpdateArtboard(artboard.id, { gap: nextGap });
+                    }}
+                    className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-[10px] uppercase opacity-65">Padding (px)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={64}
+                    value={artboard.padding}
+                    onChange={(e) => {
+                      const nextPad = Math.max(0, Number(e.target.value) || 0);
+                      onUpdateArtboard(artboard.id, { padding: nextPad });
+                    }}
+                    className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* Responsive Reflow */}
+            <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <span className="font-mono text-[10px] uppercase opacity-65">
+                Responsive Reflow (Create Breakpoint Copy)
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['mobile', 'tablet', 'desktop'] as DevicePresetId[]).map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    data-testid={`frame-reflow-${preset}`}
+                    onClick={() => onReflowArtboard(artboard.id, preset)}
+                    className="h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium capitalize cursor-pointer"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* AI UX Copy & Localization Stress-Test */}
+            <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <span className="font-mono text-[10px] uppercase opacity-65">
+                AI UX Copy &amp; Localization Test
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  disabled={aiCopyLoading}
+                  onClick={() => onRunAiCopyPolish(artboard.id, 'realistic')}
+                  className="h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium disabled:opacity-50 cursor-pointer"
+                >
+                  {aiCopyLoading ? 'Polishing…' : 'Realistic Copy'}
+                </button>
+                <button
+                  type="button"
+                  disabled={aiCopyLoading}
+                  onClick={() => onRunAiCopyPolish(artboard.id, 'stress-de')}
+                  className="h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium disabled:opacity-50 cursor-pointer"
+                >
+                  DE Length Test
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <button
+                type="button"
+                disabled={artboard.isStartScreen}
+                onClick={() => onSetStartScreen(artboard.id)}
+                className="w-full h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-medium disabled:opacity-45 hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+              >
+                {artboard.isStartScreen ? 'Active Flow Start Screen' : 'Set as Flow Start Screen'}
+              </button>
+
+              {state.artboards.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => onDeleteArtboard(artboard.id)}
+                  className="w-full h-8 rounded-[8px] border border-[#dc2626]/35 text-[#dc2626] text-[12px] font-medium hover:bg-[#dc2626]/5 cursor-pointer"
+                >
+                  Delete Artboard
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}

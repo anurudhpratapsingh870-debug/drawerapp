@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+.velum-data/
+dev-dist/
+.playwright-cli/

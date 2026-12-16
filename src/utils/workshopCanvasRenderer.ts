@@ -437,5 +437,168 @@ export function drawWorkshopWidgetVariant({
     return true;
   }
 
+  // 7. Interactive Timeline / Roadmap Bars Widget
+  if (variant === 'timeline-roadmap') {
+    const timeline = el.timelineData || {
+      title: el.text || 'Product Delivery Roadmap',
+      scale: 'Quarters' as const,
+      periods: ['Q1 · Align', 'Q2 · Build', 'Q3 · Beta', 'Q4 · Scale'],
+      bars: [],
+    };
+    const rad = 14;
+    ctx.save();
+    ctx.fillStyle = fill || (theme === 'dark' ? '#111622' : '#FFFFFF');
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
+    ctx.fill();
+    ctx.stroke();
+
+    // Header strip & controls
+    ctx.fillStyle = accentHex;
+    ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`ROADMAP · ${timeline.scale.toUpperCase()}`, b.minX + 18, b.minY + 13);
+
+    if (!textHidden) {
+      ctx.fillStyle = theme === 'dark' ? '#F8FAFC' : '#0F172A';
+      ctx.font = `700 14.5px ${fontName}`;
+      ctx.fillText(timeline.title || 'Product Delivery Roadmap', b.minX + 18, b.minY + 29, b.width - 230);
+    }
+
+    // Header interactive button 1: Scale toggle (Quarters / Weeks) -> [b.maxX - 196 .. b.maxX - 110, b.minY + 12 .. b.minY + 38]
+    ctx.fillStyle = theme === 'dark' ? '#1E293B' : '#F1F5F9';
+    ctx.strokeStyle = theme === 'dark' ? '#334155' : '#CBD5E1';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(b.maxX - 196, b.minY + 12, 86, 26, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = theme === 'dark' ? '#E2E8F0' : '#334155';
+    ctx.font = '600 10.5px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(timeline.scale === 'Quarters' ? 'Quarters ⇄' : 'Weeks ⇄', b.maxX - 153, b.minY + 25.5);
+
+    // Header interactive button 2: + Milestone -> [b.maxX - 102 .. b.maxX - 14, b.minY + 12 .. b.minY + 38]
+    ctx.fillStyle = accentHex;
+    ctx.beginPath();
+    ctx.roundRect(b.maxX - 102, b.minY + 12, 88, 26, 7);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 10.5px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('+ Milestone', b.maxX - 58, b.minY + 25.5);
+
+    // Period Grid Columns
+    const periods = timeline.periods.length > 0 ? timeline.periods : ['Q1', 'Q2', 'Q3', 'Q4'];
+    const colCount = periods.length;
+    const gridLeft = b.minX + 18;
+    const gridRight = b.maxX - 18;
+    const gridW = Math.max(80, gridRight - gridLeft);
+    const colW = gridW / colCount;
+    const headerBandY = b.minY + 54;
+    const startY = b.minY + 86;
+
+    ctx.fillStyle = theme === 'dark' ? 'rgba(255,255,255,0.04)' : '#F8FAFC';
+    ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.10)' : '#E2E8F0';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(gridLeft, headerBandY, gridW, 26, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    periods.forEach((pLabel, idx) => {
+      const cx = gridLeft + idx * colW;
+      if (idx > 0) {
+        ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.08)' : '#E2E8F0';
+        ctx.beginPath();
+        ctx.moveTo(cx, headerBandY);
+        ctx.lineTo(cx, b.maxY - 12);
+        ctx.stroke();
+      }
+      ctx.fillStyle = theme === 'dark' ? '#94A3B8' : '#475569';
+      ctx.font = '700 10.5px "JetBrains Mono", ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pLabel, cx + colW / 2, headerBandY + 13.5, Math.max(24, colW - 8));
+    });
+
+    // Milestone / Deliverable Bars
+    const rowH = Math.min(50, Math.max(36, (b.maxY - startY - 14) / Math.max(1, timeline.bars.length)));
+    timeline.bars.forEach((bar, idx) => {
+      const ry = startY + idx * rowH;
+      if (ry + 28 > b.maxY) return;
+      const barX = gridLeft + bar.startCol * colW + 4;
+      const barW = Math.max(54, bar.spanCols * colW - 8);
+      const barH = Math.max(28, rowH - 10);
+      const barY = ry + 4;
+
+      const statusTint =
+        bar.status === 'Shipped'
+          ? '#059669'
+          : bar.status === 'In Progress'
+          ? '#4F46E5'
+          : '#D97706';
+      const barBg =
+        theme === 'dark'
+          ? bar.status === 'Shipped'
+            ? 'rgba(5,150,105,0.22)'
+            : bar.status === 'In Progress'
+            ? 'rgba(79,70,229,0.24)'
+            : 'rgba(217,119,6,0.22)'
+          : bar.status === 'Shipped'
+          ? '#ECFDF5'
+          : bar.status === 'In Progress'
+          ? '#EEF2FF'
+          : '#FFFBEB';
+
+      ctx.fillStyle = barBg;
+      ctx.strokeStyle = statusTint;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW, barH, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Subtle shift chevrons on left/right inside bar
+      ctx.fillStyle = statusTint;
+      ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
+      ctx.textBaseline = 'middle';
+      if (bar.startCol > 0) {
+        ctx.textAlign = 'left';
+        ctx.fillText('‹', barX + 6, barY + barH / 2);
+      }
+      if (bar.startCol + bar.spanCols < colCount) {
+        ctx.textAlign = 'right';
+        ctx.fillText('›', barX + barW - 6, barY + barH / 2);
+      }
+
+      // Bar Title + Owner
+      const leftPad = bar.startCol > 0 ? 18 : 10;
+      const rightPad = bar.startCol + bar.spanCols < colCount ? 84 : 74;
+      ctx.fillStyle = theme === 'dark' ? '#F8FAFC' : '#0F172A';
+      ctx.font = `600 11.5px ${fontName}`;
+      ctx.textAlign = 'left';
+      ctx.fillText(bar.title, barX + leftPad, barY + barH / 2, Math.max(28, barW - leftPad - rightPad));
+
+      // Status text badge inside bar right
+      ctx.fillStyle = statusTint;
+      ctx.font = '700 9.5px "JetBrains Mono", ui-monospace, monospace';
+      ctx.textAlign = 'right';
+      const statusText = `${bar.owner} · ${bar.status}`;
+      ctx.fillText(
+        statusText,
+        barX + barW - (bar.startCol + bar.spanCols < colCount ? 16 : 8),
+        barY + barH / 2,
+        74
+      );
+    });
+
+    ctx.restore();
+    return true;
+  }
+
   return false;
 }

@@ -963,7 +963,7 @@ export function createTemplateSceneElements(template: VelumTemplateId): Excalidr
       y: 110,
       width: 210,
       height: 155,
-      text: 'NOW\nShip isometric & blueprint drafting grids in Velum Studio',
+      text: 'NOW\nShip isometric & blueprint drafting grids in Calque Studio',
       strokeColor: '#1d5bff',
       backgroundColor: '#dbe7ff',
       fillStyle: 'solid',
@@ -2399,7 +2399,7 @@ export interface ComparisonCategory {
 
 export const PRICING_COMPARISON_CATEGORIES: ComparisonCategory[] = [
   {
-    category: 'Velum Sketch (Hand-Drawn & Excalidraw+)',
+    category: 'Calque Trace (Hand-Drawn & Excalidraw+)',
     rows: [
       { feature: 'Infinite hand-drawn canvas & RoughJS strokes', freeValue: true, plusValue: true, teamValue: true },
       { feature: 'Smart elbow arrows, arrowheads & shape bindings', freeValue: true, plusValue: true, teamValue: true },
@@ -2410,7 +2410,7 @@ export const PRICING_COMPARISON_CATEGORIES: ComparisonCategory[] = [
     ],
   },
   {
-    category: 'Velum Workshop (Facilitation & FigJam)',
+    category: 'Calque Huddle (Facilitation & FigJam)',
     rows: [
       { feature: 'Sticky notes with authors, colors & quick cluster', freeValue: true, plusValue: true, teamValue: true },
       { feature: 'Timer, dot-voting sessions & emoji stamp reactions', freeValue: true, plusValue: true, teamValue: true },
@@ -2420,7 +2420,7 @@ export const PRICING_COMPARISON_CATEGORIES: ComparisonCategory[] = [
     ],
   },
   {
-    category: 'Velum Architect & AI Synthesis',
+    category: 'Calque Schema & AI Synthesis',
     rows: [
       { feature: 'Diagram-as-Code DSL (Cloud, ERD, Sequence, Flow)', freeValue: true, plusValue: true, teamValue: true },
       { feature: 'Split Design Doc + live Architecture Canvas', freeValue: true, plusValue: true, teamValue: true },
@@ -2444,7 +2444,7 @@ export const PRICING_FAQ_ITEMS = [
   {
     question: 'Can I start drafting without creating an account?',
     answer:
-      'Yes. Velum Solo opens directly into the full studio canvas with local persistence. Whenever you want cloud sync, version snapshots, or team folders, sign in with Google in one click.',
+      'Yes. Calque Solo opens directly into the full studio canvas with local persistence. Whenever you want cloud sync, version snapshots, or team folders, sign in with Google in one click.',
   },
   {
     question: 'Do external guests count toward paid Studio seats?',
@@ -2454,7 +2454,7 @@ export const PRICING_FAQ_ITEMS = [
   {
     question: 'Is there an annual billing discount?',
     answer:
-      'Annual billing reduces Velum Studio from $10/seat/month to $8/seat/month — a 20% savings automatically applied at checkout, with additional grants for educators and open-source maintainers.',
+      'Annual billing reduces Calque Studio from $10/seat/month to $8/seat/month — a 20% savings automatically applied at checkout, with additional grants for educators and open-source maintainers.',
   },
   {
     question: 'What happens to my scenes if I downgrade?',
@@ -2467,7 +2467,7 @@ export const PRICING_FAQ_ITEMS = [
       'Yes. Create nested folders, manage team member roles (Admin, Editor, Viewer), and share reusable component libraries across engineering and design pods.',
   },
   {
-    question: 'How does Velum handle security and compliance?',
+    question: 'How does Calque handle security and compliance?',
     answer:
       'All cloud scenes sync over encrypted TLS channels to isolated per-workspace storage backed by granular security rules and SOC 2 Type II controls.',
   },
@@ -2492,7 +2492,7 @@ export const ROADMAP_ITEMS: RoadmapItem[] = [
   {
     id: 'rm_2',
     title: 'Offline Desktop PWA Mode',
-    description: 'Install Velum Studio natively with seamless offline drafting and automatic background reconciliation.',
+    description: 'Install Calque Studio natively with seamless offline drafting and automatic background reconciliation.',
     status: 'backlog',
     votes: 289,
   },
@@ -2520,7 +2520,7 @@ export const ROADMAP_ITEMS: RoadmapItem[] = [
   {
     id: 'rm_6',
     title: 'Self-Hosted Enterprise Container',
-    description: 'Deploy Velum Studio inside your own VPC with custom SAML identity providers.',
+    description: 'Deploy Calque Studio inside your own VPC with custom SAML identity providers.',
     status: 'backlog',
     votes: 520,
   },
@@ -2616,7 +2616,7 @@ export const TESTIMONIALS = [
     handle: 'Principal Systems Architect',
     role: 'Helios Cloud',
     quote:
-      'Velum strikes the rare balance between tactile sketching speed and crisp engineering precision. Our RFC diagrams went from afterthoughts to living artifacts.',
+      'Calque strikes the rare balance between tactile sketching speed and crisp engineering precision. Our RFC diagrams went from afterthoughts to living artifacts.',
   },
   {
     name: 'Marcus Osei',

@@ -1,0 +1,837 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { SceneDocument } from '../../types/excalidraw';
+import {
+  DECK_SLASH_COMMANDS,
+  DeckBrandKit,
+  DeckReadabilityIssue,
+  DeckReviewRoomConfig,
+  DeckSlashCommandId,
+  DeckSlide,
+  DeckSlideNarration,
+  DeckState,
+  DeckViewerAnalyticsSummary,
+  TeamMasterSlide,
+} from '../../utils/deckEngine';
+import { uploadBlobToServer } from '../../services/workspaceApi';
+import { resolveSceneSubApp, SUB_APP_DEFINITIONS } from '../../utils/subAppEngine';
+import { IconClose, IconPlay, IconTrash } from '../icons/VelumIcons';
+
+// ============================================================================
+// 1. "/" SLASH COMMAND QUICK-INSERT PALETTE
+// ============================================================================
+
+export function DeckSlashCommandModal({
+  onSelectCommand,
+  onClose,
+}: {
+  onSelectCommand: (cmd: DeckSlashCommandId) => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const filtered = DECK_SLASH_COMMANDS.filter((item) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.command.toLowerCase().includes(q) ||
+      item.label.toLowerCase().includes(q) ||
+      item.description.toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-[#000000]/45 flex items-start justify-center pt-20 p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Slash Quick Insert Slide"
+        data-testid="deck-slash-modal"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+      >
+        <div className="p-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center gap-2">
+          <input
+            type="text"
+            autoFocus
+            data-testid="deck-slash-filter-input"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && filtered[0]) {
+                e.preventDefault();
+                onSelectCommand(filtered[0].command);
+              }
+            }}
+            placeholder="Type /chart, /metric, /poll, /wordcloud, /quote…"
+            className="flex-1 h-9 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[12.5px] focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close slash menu"
+            className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+          >
+            <IconClose size={14} />
+          </button>
+        </div>
+        <div className="max-h-72 overflow-y-auto p-2 space-y-1">
+          {filtered.map((item) => (
+            <button
+              key={item.command}
+              type="button"
+              data-testid={`deck-slash-cmd-${item.command.slice(1)}`}
+              onClick={() => onSelectCommand(item.command)}
+              className="w-full text-left px-3 py-2.5 rounded-[9px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between gap-3 cursor-pointer"
+            >
+              <div className="min-w-0">
+                <div className="text-[13px] font-semibold">{item.label}</div>
+                <div className="text-[11.5px] opacity-65 truncate">{item.description}</div>
+              </div>
+              <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] shrink-0">
+                {item.command}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 2. BRAND KIT LOCK & TEAM MASTER SLIDES MODAL
+// ============================================================================
+
+export function DeckBrandKitModal({
+  brandKit,
+  masters,
+  onUpdateBrandKit,
+  onInsertMaster,
+  onDeleteMaster,
+  onClose,
+}: {
+  brandKit: DeckBrandKit;
+  masters: TeamMasterSlide[];
+  onUpdateBrandKit: (next: DeckBrandKit) => void;
+  onInsertMaster: (master: TeamMasterSlide) => void;
+  onDeleteMaster: (masterId: string) => void;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-[#000000]/45 flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Brand Kit and Team Master Slides"
+        data-testid="deck-brand-masters-modal"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+      >
+        <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+          <h2 className="text-[15px] font-semibold">Brand Kit &amp; Team Master Slides</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Brand Kit modal"
+            className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+          >
+            <IconClose size={15} />
+          </button>
+        </div>
+
+        <div className="p-5 overflow-y-auto space-y-6 text-[13px]">
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
+                Deck Brand Kit
+              </span>
+              <label className="flex items-center gap-2 text-[12px] font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={brandKit.locked}
+                  onChange={(e) =>
+                    onUpdateBrandKit({ ...brandKit, locked: e.target.checked })
+                  }
+                />
+                <span>Lock Brand Kit Across Deck</span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] uppercase opacity-60">Logo Wordmark</span>
+                <input
+                  type="text"
+                  data-testid="deck-brand-logo-input"
+                  value={brandKit.logoLabel}
+                  onChange={(e) =>
+                    onUpdateBrandKit({ ...brandKit, logoLabel: e.target.value })
+                  }
+                  className="w-full h-9 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f]"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] uppercase opacity-60">Heading Font</span>
+                <select
+                  value={brandKit.headingFont}
+                  onChange={(e) =>
+                    onUpdateBrandKit({
+                      ...brandKit,
+                      headingFont: e.target.value as DeckBrandKit['headingFont'],
+                    })
+                  }
+                  className="w-full h-9 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f]"
+                >
+                  <option value="geometric">Geometric Sans</option>
+                  <option value="editorial">Editorial Serif</option>
+                  <option value="mono">Technical Mono</option>
+                </select>
+              </label>
+
+              <label className="block space-y-1 sm:col-span-2">
+                <span className="font-mono text-[10px] uppercase opacity-60">Locked Slide Footer</span>
+                <input
+                  type="text"
+                  value={brandKit.footerText}
+                  onChange={(e) =>
+                    onUpdateBrandKit({ ...brandKit, footerText: e.target.value })
+                  }
+                  className="w-full h-9 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f]"
+                />
+              </label>
+            </div>
+          </section>
+
+          <section className="space-y-3 pt-4 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
+              Team Master Slides Library ({masters.length})
+            </div>
+            <div className="space-y-2">
+              {masters.map((m) => (
+                <div
+                  key={m.id}
+                  data-testid={`deck-master-item-${m.id}`}
+                  className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="font-mono text-[10px] uppercase opacity-60">
+                      {m.category} · {m.slide.layout} · {m.savedAt}
+                    </div>
+                    <div className="font-semibold truncate">{m.name}</div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      data-testid={`deck-insert-master-${m.id}`}
+                      onClick={() => onInsertMaster(m)}
+                      className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold cursor-pointer"
+                    >
+                      Insert Slide
+                    </button>
+                    {!m.savedAt.includes('Built-in') && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteMaster(m.id)}
+                        aria-label={`Remove ${m.name}`}
+                        className="w-8 h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center cursor-pointer"
+                      >
+                        <IconTrash size={12} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 3. BACK-ROW READABILITY AUDITOR DRAWER
+// ============================================================================
+
+export function DeckReadabilityModal({
+  issues,
+  onSelectSlide,
+  onClose,
+}: {
+  issues: DeckReadabilityIssue[];
+  onSelectSlide: (slideId: string) => void;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-[#000000]/45 flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Deck Readability Audit"
+        data-testid="deck-readability-modal"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden flex flex-col max-h-[80vh]"
+      >
+        <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+          <div>
+            <h2 className="text-[15px] font-semibold">Readability &amp; Back-Row Audit</h2>
+            <p className="text-[11.5px] opacity-65">
+              {issues.length === 0
+                ? 'All slides pass legibility and speaker-note readiness checks.'
+                : `${issues.length} legibility or review items detected`}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close readability audit"
+            className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+          >
+            <IconClose size={15} />
+          </button>
+        </div>
+        <div className="p-4 overflow-y-auto space-y-2 text-[12.5px]">
+          {issues.length === 0 ? (
+            <div className="rounded-[10px] border border-[#16a34a] bg-[#dcfce7] text-[#000000] p-4 font-medium">
+              All slides are crisp, scannable, and presenter-ready.
+            </div>
+          ) : (
+            issues.map((issue) => (
+              <button
+                key={issue.id}
+                type="button"
+                onClick={() => {
+                  onSelectSlide(issue.slideId);
+                  onClose();
+                }}
+                className="w-full text-left rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] p-3 space-y-1 cursor-pointer"
+              >
+                <div className="flex items-center justify-between font-mono text-[10px] uppercase">
+                  <span
+                    className={
+                      issue.severity === 'warning'
+                        ? 'text-[#d97706] font-bold'
+                        : 'opacity-65'
+                    }
+                  >
+                    {issue.severity} · Slide {issue.slideIndex + 1}
+                  </span>
+                  <span className="underline">Jump →</span>
+                </div>
+                <div className="font-semibold truncate">{issue.slideTitle}</div>
+                <div className="opacity-75">{issue.message}</div>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 4. ASYNC SLIDE AUDIO/VIDEO NARRATION RECORDER BAR (IN NOTES VIEW)
+// ============================================================================
+
+export function DeckNarrationRecorder({
+  slide,
+  isPlayingAll,
+  onSaveNarration,
+  onClearNarration,
+  onTogglePlayAll,
+  onNotify,
+}: {
+  slide: DeckSlide;
+  isPlayingAll: boolean;
+  onSaveNarration: (narration: DeckSlideNarration) => void;
+  onClearNarration: () => void;
+  onTogglePlayAll: () => void;
+  onNotify: (msg: string) => void;
+}) {
+  const [recordingMode, setRecordingMode] = useState<'audio' | 'video' | null>(null);
+  const [recElapsed, setRecElapsed] = useState(0);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<number | null>(null);
+  const startTimeRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) window.clearInterval(timerRef.current);
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  const stopRecording = () => {
+    if (timerRef.current) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    const mode = recordingMode || 'audio';
+    const dur = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
+    setRecordingMode(null);
+
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop();
+      return;
+    }
+
+    // Timed cue fallback (when running headless / without microphone hardware)
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    onSaveNarration({
+      mode,
+      mediaUrl: '',
+      durationSec: dur,
+      recordedAt: new Date().toISOString(),
+    });
+    onNotify(`Saved ${dur}s timed slide narration cue`);
+  };
+
+  const startRecording = async (mode: 'audio' | 'video') => {
+    setRecElapsed(0);
+    startTimeRef.current = Date.now();
+    setRecordingMode(mode);
+    timerRef.current = window.setInterval(
+      () => setRecElapsed((s) => s + 1),
+      1000
+    );
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      onNotify('Recording timed slide narration cue (no microphone detected)');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: mode === 'video',
+      });
+      streamRef.current = stream;
+      chunksRef.current = [];
+      const mimeType = mode === 'video' ? 'video/webm' : 'audio/webm';
+      const rec = new MediaRecorder(stream);
+      recorderRef.current = rec;
+      rec.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunksRef.current.push(ev.data);
+      };
+      rec.onstop = () => {
+        const durationSec = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
+        stream.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+        const blob = new Blob(chunksRef.current, { type: mimeType });
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const dataUrl = String(reader.result || '');
+          const uploaded = dataUrl
+            ? await uploadBlobToServer({
+                dataUrl,
+                mimeType,
+                fileName: `${slide.id}-narration.webm`,
+              })
+            : null;
+          onSaveNarration({
+            mode,
+            mediaUrl: uploaded?.url || dataUrl,
+            durationSec,
+            recordedAt: new Date().toISOString(),
+          });
+          onNotify(`Saved ${durationSec}s ${mode} narration`);
+        };
+        reader.readAsDataURL(blob);
+      };
+      rec.start();
+    } catch {
+      onNotify('Mic permission unavailable — timing slide narration cue instead');
+    }
+  };
+
+  return (
+    <div
+      data-testid="deck-narration-bar"
+      className="w-full max-w-4xl rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-wrap items-center justify-between gap-3"
+    >
+      <div className="space-y-0.5 min-w-0">
+        <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
+          Async Slide Narration · Slide Voiceover / Camera PiP
+        </div>
+        <div className="text-[12.5px] opacity-80 truncate">
+          {slide.narration
+            ? `Recorded ${slide.narration.mode} clip (${slide.narration.durationSec}s)`
+            : 'Record per-slide voice or video narration for async Review Room playback.'}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        {recordingMode ? (
+          <button
+            type="button"
+            data-testid="deck-narration-stop-btn"
+            onClick={stopRecording}
+            className="h-8 px-3 rounded-[8px] bg-[#dc2626] text-[#ffffff] text-[12px] font-semibold tabular-nums cursor-pointer"
+          >
+            Stop ({recElapsed}s)
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              data-testid="deck-narration-audio-btn"
+              onClick={() => void startRecording('audio')}
+              className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium cursor-pointer"
+            >
+              Record Mic
+            </button>
+            <button
+              type="button"
+              onClick={() => void startRecording('video')}
+              className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium cursor-pointer"
+            >
+              Record Video PiP
+            </button>
+          </>
+        )}
+
+        {slide.narration && (
+          <button
+            type="button"
+            onClick={onClearNarration}
+            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px] opacity-75 hover:opacity-100 cursor-pointer"
+          >
+            Clear Clip
+          </button>
+        )}
+
+        <button
+          type="button"
+          data-testid="deck-play-all-narrations-btn"
+          onClick={onTogglePlayAll}
+          className={`h-8 px-3 rounded-[8px] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer ${
+            isPlayingAll
+              ? 'bg-[#16a34a] text-[#ffffff]'
+              : 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+          }`}
+        >
+          <IconPlay size={11} />
+          <span>{isPlayingAll ? 'Pause Play-All' : 'Play-All Slides'}</span>
+        </button>
+      </div>
+
+      {slide.narration?.mediaUrl && (
+        <div className="w-full pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+          {slide.narration.mode === 'video' ? (
+            <video src={slide.narration.mediaUrl} controls className="max-h-36 rounded-[8px]" />
+          ) : (
+            <audio src={slide.narration.mediaUrl} controls className="w-full h-9" />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// 5. SLIDE ANALYTICS TAB & BRANDED REVIEW ROOM PUBLISHER
+// ============================================================================
+
+export function DeckAnalyticsAndRoomView({
+  scene,
+  deckState,
+  allScenes,
+  onUpdateReviewRoom,
+  onNotify,
+}: {
+  scene: SceneDocument;
+  deckState: DeckState;
+  allScenes: SceneDocument[];
+  onUpdateReviewRoom: (config: DeckReviewRoomConfig) => void;
+  onNotify: (msg: string) => void;
+}) {
+  const [summary, setSummary] = useState<DeckViewerAnalyticsSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [publishing, setPublishing] = useState(false);
+  const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
+
+  const loadAnalytics = useCallback(async () => {
+    setLoading(true);
+    try {
+      const resp = await fetch(`/api/deck-analytics/${encodeURIComponent(scene.id)}`);
+      const payload = (await resp.json().catch(() => ({}))) as {
+        ok?: boolean;
+        summary?: DeckViewerAnalyticsSummary;
+      };
+      if (resp.ok && payload.ok && payload.summary) {
+        setSummary(payload.summary);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [scene.id]);
+
+  useEffect(() => {
+    void loadAnalytics();
+  }, [loadAnalytics]);
+
+  const handlePublishReviewRoom = async () => {
+    setPublishing(true);
+    try {
+      const candidateBoards = allScenes.filter(
+        (s) => !s.isTrashed && s.id !== scene.id
+      );
+      const selectedIds =
+        deckState.reviewRoom.linkedBoardIds.length > 0
+          ? deckState.reviewRoom.linkedBoardIds
+          : candidateBoards.slice(0, 3).map((b) => b.id);
+      const linkedBoards = selectedIds
+        .map((id) => candidateBoards.find((b) => b.id === id))
+        .filter((b): b is SceneDocument => Boolean(b))
+        .map((b) => ({
+          id: b.id,
+          title: b.title,
+          appName: SUB_APP_DEFINITIONS[resolveSceneSubApp(b)].name,
+          stats: `${(b.elements || []).length} elements · ${b.updatedAt}`,
+        }));
+
+      const roomId = deckState.reviewRoom.roomId || `room_${scene.id.slice(0, 18)}`;
+      const resp = await fetch('/api/deck-rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roomId,
+          deckSceneId: scene.id,
+          deckTitle: scene.title,
+          config: deckState.reviewRoom,
+          deckState,
+          linkedBoards,
+        }),
+      });
+      const payload = (await resp.json().catch(() => ({}))) as {
+        ok?: boolean;
+        room?: { roomId: string };
+      };
+      if (resp.ok && payload.ok && payload.room) {
+        const url = `${window.location.origin}/room/${payload.room.roomId}`;
+        setPublishedUrl(url);
+        onNotify('Published Branded Review Room');
+      } else {
+        onNotify('Failed to publish Review Room');
+      }
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const otherBoards = allScenes.filter((s) => !s.isTrashed && s.id !== scene.id);
+
+  return (
+    <div
+      data-testid="deck-analytics-view"
+      className="flex-1 overflow-y-auto bg-[#f7f7f5] dark:bg-[#0a0a0b] p-5 sm:p-8"
+    >
+      <div className="max-w-5xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-60">
+              Slide Engagement Telemetry &amp; Branded Review Rooms
+            </div>
+            <h2 className="text-[20px] font-bold mt-0.5">{scene.title}</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void loadAnalytics()}
+              className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[12px] font-medium cursor-pointer"
+            >
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await fetch(`/api/deck-analytics/${encodeURIComponent(scene.id)}`, {
+                  method: 'DELETE',
+                });
+                void loadAnalytics();
+                onNotify('Cleared analytics history');
+              }}
+              className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[12px] font-medium cursor-pointer"
+            >
+              Reset Telemetry
+            </button>
+          </div>
+        </div>
+
+        {/* KPI Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            ['Total Views', loading ? '…' : String(summary?.totalViews || 0)],
+            ['Unique Viewers', loading ? '…' : String(summary?.uniqueViewers || 0)],
+            ['Completion Rate', loading ? '…' : `${summary?.completionRatePct || 0}%`],
+            ['Avg Dwell Time', loading ? '…' : `${summary?.avgTotalDwellSec || 0}s`],
+          ].map(([label, val]) => (
+            <div
+              key={label}
+              className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4"
+            >
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-60">
+                {label}
+              </div>
+              <div className="font-mono text-[26px] font-bold tabular-nums mt-1">
+                {val}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Per-Slide Retention & Dwell Table */}
+        <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
+            Per-Slide Views, Avg Dwell &amp; Drop-Off
+          </div>
+          {!summary || summary.perSlide.length === 0 ? (
+            <div className="p-6 text-[13px] opacity-70">
+              No viewer telemetry recorded yet. Present this deck or share a Review Room link to track per-slide dwell time.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[12.5px]">
+                <thead className="border-b border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] uppercase opacity-60">
+                  <tr>
+                    <th className="px-4 py-2.5">Slide</th>
+                    <th className="px-4 py-2.5 text-right">Unique Views</th>
+                    <th className="px-4 py-2.5 text-right">Avg Dwell</th>
+                    <th className="px-4 py-2.5 text-right">Drop-Off</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summary.perSlide.map((row) => (
+                    <tr
+                      key={row.slideId}
+                      className="border-t border-[#e6e6e6]/60 dark:border-[#2a2a2e]"
+                    >
+                      <td className="px-4 py-2.5 font-medium">{row.slideTitle}</td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">{row.views}</td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">{row.avgDwellSec}s</td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">{row.dropoffPct}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Branded Review Room Publisher */}
+        <div
+          data-testid="deck-review-room-publisher"
+          className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-60">
+                Branded Client Review Room (/room/:roomId)
+              </div>
+              <h3 className="text-[15px] font-semibold mt-0.5">
+                Publish Deal / Executive Microsite
+              </h3>
+            </div>
+            <button
+              type="button"
+              data-testid="deck-publish-room-btn"
+              disabled={publishing}
+              onClick={() => void handlePublishReviewRoom()}
+              className="h-9 px-4 rounded-[9px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12.5px] font-semibold cursor-pointer disabled:opacity-45"
+            >
+              {publishing ? 'Publishing…' : 'Publish Review Room'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12.5px]">
+            <label className="block space-y-1">
+              <span className="font-mono text-[10px] uppercase opacity-60">Room Headline</span>
+              <input
+                type="text"
+                value={deckState.reviewRoom.title}
+                onChange={(e) =>
+                  onUpdateReviewRoom({ ...deckState.reviewRoom, title: e.target.value })
+                }
+                className="w-full h-9 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f]"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="font-mono text-[10px] uppercase opacity-60">Primary CTA Label</span>
+              <input
+                type="text"
+                value={deckState.reviewRoom.ctaLabel}
+                onChange={(e) =>
+                  onUpdateReviewRoom({ ...deckState.reviewRoom, ctaLabel: e.target.value })
+                }
+                className="w-full h-9 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f]"
+              />
+            </label>
+          </div>
+
+          {otherBoards.length > 0 && (
+            <div className="space-y-1.5">
+              <span className="font-mono text-[10px] uppercase opacity-60">
+                Bundle Connected Workspace Boards ({deckState.reviewRoom.linkedBoardIds.length} selected)
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {otherBoards.slice(0, 6).map((b) => {
+                  const selected = deckState.reviewRoom.linkedBoardIds.includes(b.id);
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        const prev = deckState.reviewRoom.linkedBoardIds;
+                        const next = selected
+                          ? prev.filter((id) => id !== b.id)
+                          : [...prev, b.id];
+                        onUpdateReviewRoom({ ...deckState.reviewRoom, linkedBoardIds: next });
+                      }}
+                      className={`h-7 px-2.5 rounded-[7px] border text-[11.5px] cursor-pointer ${
+                        selected
+                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent font-semibold'
+                          : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                      }`}
+                    >
+                      {SUB_APP_DEFINITIONS[resolveSceneSubApp(b)].name}: {b.title}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {publishedUrl && (
+            <div
+              data-testid="deck-published-room-banner"
+              className="rounded-[9px] border border-[#16a34a] bg-[#dcfce7] text-[#000000] p-3 flex flex-wrap items-center justify-between gap-2 text-[12px]"
+            >
+              <span className="font-mono truncate">{publishedUrl}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={`/room/${encodeURIComponent(deckState.reviewRoom.roomId)}`}
+                  data-testid="deck-open-published-room-link"
+                  className="px-2.5 py-1 rounded bg-[#000000] text-[#ffffff] font-semibold"
+                >
+                  Open Room →
+                </a>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

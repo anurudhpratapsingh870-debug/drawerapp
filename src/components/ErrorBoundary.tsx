@@ -24,7 +24,7 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error) {
-    console.error('Velum Studio ErrorBoundary caught:', error);
+    console.error('Calque Studio ErrorBoundary caught:', error);
   }
 
   render() {
@@ -50,7 +50,7 @@ export class ErrorBoundary extends React.Component<
                   window.location.reload();
                 }}
               >
-                Reload Velum Studio
+                Reload Calque Studio
               </VelumButton>
             </div>
           </div>

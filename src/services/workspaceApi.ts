@@ -1,4 +1,5 @@
 import { LibraryComponent, SceneDocument, WorkspaceFolder } from '../types/excalidraw';
+import { authorizedFetch } from './clientAuth';
 
 export interface ServerWorkspaceStateResponse {
   persisted: boolean;
@@ -16,9 +17,20 @@ export interface SaveServerWorkspaceResult {
   folderCount?: number;
 }
 
+export interface UploadedBlobMeta {
+  id: string;
+  sha256: string;
+  mimeType: string;
+  sizeBytes: number;
+  fileName: string;
+  url: string;
+  createdAt: string;
+  uploadedBy: string;
+}
+
 export async function fetchWorkspaceFromServer(): Promise<ServerWorkspaceStateResponse | null> {
   try {
-    const res = await fetch('/api/workspace/state', {
+    const res = await authorizedFetch('/api/workspace/state', {
       method: 'GET',
       headers: { Accept: 'application/json' },
       cache: 'no-store',
@@ -38,7 +50,7 @@ export async function saveWorkspaceToServer(payload: {
   folderContexts: Record<string, string>;
 }): Promise<SaveServerWorkspaceResult> {
   try {
-    const res = await fetch('/api/workspace/state', {
+    const res = await authorizedFetch('/api/workspace/state', {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -64,7 +76,7 @@ export async function saveSceneToServer(scene: SceneDocument): Promise<{
   sceneCount?: number;
 }> {
   try {
-    const res = await fetch(`/api/workspace/scenes/${encodeURIComponent(scene.id)}`, {
+    const res = await authorizedFetch(`/api/workspace/scenes/${encodeURIComponent(scene.id)}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -85,7 +97,7 @@ export async function deleteSceneFromServer(sceneId: string): Promise<{
   updatedAt?: string;
 }> {
   try {
-    const res = await fetch(`/api/workspace/scenes/${encodeURIComponent(sceneId)}`, {
+    const res = await authorizedFetch(`/api/workspace/scenes/${encodeURIComponent(sceneId)}`, {
       method: 'DELETE',
       headers: { Accept: 'application/json' },
     });
@@ -93,5 +105,39 @@ export async function deleteSceneFromServer(sceneId: string): Promise<{
     return (await res.json()) as { ok: boolean; deleted?: boolean; updatedAt?: string };
   } catch {
     return { ok: false };
+  }
+}
+
+export async function uploadBlobToServer(payload: {
+  dataUrl: string;
+  mimeType?: string;
+  fileName?: string;
+}): Promise<UploadedBlobMeta | null> {
+  try {
+    const res = await authorizedFetch('/api/storage/blobs', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { ok?: boolean; blob?: UploadedBlobMeta };
+    return data.ok && data.blob ? data.blob : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function inviteMemberOnServer(email: string, role: string): Promise<void> {
+  try {
+    await authorizedFetch('/api/workspace/members/invite', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ email, role }),
+    });
+  } catch {
+    // ignore offline invite audit log
   }
 }

@@ -1,0 +1,413 @@
+elumpro
+Gemini 4 Neon
+Ran for 1m 2s
+
+Worked for 1m 2s
+Build pure Atlas engine and unit tests
+Done
+Build Mind Map and Org Tree canvas
+Done
+Build Outline Doc and Decision Matrix views
+Done
+Build Atlas studio shell and inspector
+Done
+Connect Atlas studio and verify end-to-end
+Done
+Phase 5 (Calque Atlas) is complete and verified across desktop and mobile. You can now map ideas at keyboard speed (Tab / Enter / Space) across Radial Mind Map, Top-Down Org Tree, and Linear Outline views, score options live in the Weighted Decision Matrix, attach Markdown research notes, checklists, pros/cons, and cross-board backlinks, synthesize executive briefs, and import or export Markdown and OPML 2.0.
+Let me know when you're ready to proceed to Phase 6: Calque Deck (Live Calque Portal Slides, Slide Grid, Presenter View, and Walkthrough Recording).
+Yes
+Gemini 4 Neon
+Ran for 6m 15s
+
+Worked for 6m 15s
+Build pure Deck engine and unit tests
+Done
+Build 16:9 slide stage and Live Calque Portals
+Done
+Build Slide Grid, Inspector, and Presenter View
+Done
+Build Deck studio shell and walkthroughs
+Done
+Connect Deck studio and verify end-to-end
+Done
+Phase 6 (Calque Deck) is built and verified—you can now author 16:9 editorial presentations with live synced Calque Portals from your other boards, interactive audience polls, walkthrough chapters, speaker notes, full-screen live presenting, and HTML/PDF/Markdown exports. Would you like me to proceed to Phase 7 next to add 1-click Cross-App Bridges across all 8 studios, route-level lazy loading, and final production hardening?
+Yes and phase 8 also inn one go with best quality
+Gemini 4 Neon
+Ran for 20m 47s
+
+Worked for 20m 47s
+Build cross-app conversion engine
+Done
+Add Promote UI across workspace and studios
+Done
+Split heavy studios with lazy loading
+Done
+Extend MCP and REST API for all 8 apps
+Done
+Run tests, typecheck, and build verification
+Done
+Verify cross-app flows in real browser
+Done
+Phases 7 and 8 are complete, wrapping up the entire 8-app Calque Suite. You can now non-destructively promote work between studios—including Trace to Frame, Huddle to Plan, Flow to Schema, Atlas to Plan, Schema to Plan, and multi-board compilation into live Calque Decks—directly from Workspace cards, bulk selection, or each studio's top switcher menu. All heavy studios now load on demand for fast startup, the REST and MCP endpoints support all 8 app types with structured summaries, and desktop and mobile flows have been verified end to end with zero console errors.
+Now we have the eight sub app in our website. So the next target would be that you should check the competitor also and list out all their services they provide and also the sub features, the services and the way of services they provide and so people use them and every small and small services and list out every all of them and don't miss any even though it is about 20 or 30 services per app. So search in the way intensively.
+Gemini 4 Neon
+Ran for 4m 38s
+
+Worked for 4m 38s
+Build cross-app bridge engine and tests
+Done
+Add Promote modal and studio bridges
+Not started
+Enable route-level lazy loading for studios
+Not started
+Extend MCP and REST API for all 8 apps
+Not started
+Run full test, build, and server checks
+Not started
+Verify cross-app flows in real browser
+Not started
+Now we have the eight sub app in our website. So the next target would be that you should check the competitor also and list out all their services they provide and also the sub features, the services and the way of services they provide and so people use them and every small and small services and list out every all of them and don't miss any even though it is about 20 or 30 services per app. So search in the way intensively.
+Gemini 4 Neon
+Ran for 2m 38s
+
+Action history
+Here is an exhaustive competitive audit across all 8 Calque studios plus the shared platform/enterprise layer, detailing the real competitors, how people use them & how they deliver services, and 25–32 granular services and micro-features per app (over 240 distinct services in total).
+1. Calque Trace — Freehand Sketching, Fast Diagrams & Wireframes
+Primary Competitors: Excalidraw / Excalidraw+, tldraw, Whimsical (Diagrams & Wireframes), Draw.io (diagrams.net)
+How People Use Them & Delivery Model
+Zero-friction instant scratchpad: Engineers and PMs open a URL with no login to explain an idea during a live Zoom/Slack huddle, then paste the PNG/SVG straight into Notion, GitHub PRs, or RFC docs.
+Persistent personal/team sketchbooks (Excalidraw+ / Whimsical): Teams organize hundreds of sketches in folders, embed them live in docs, and present frame-by-frame.
+IDE & local-first workflows: Developers edit .excalidraw / .drawio.svg files directly inside VS Code, Obsidian, or Git repos so visuals version alongside code.
+Exhaustive Services & Micro-Features (30)
+Hand-drawn vs. Architectural Stroke Engine: Adjustable sloppiness, roughness, roundness, and hatch/hachure/cross-hatch fills.
+Smart Arrow Binding & Elbow/Curved/Straight Routing: Arrows stay glued to shapes when moved, with orthogonal 90° elbow paths and multi-point bend handles.
+Keyboard-Speed Flowcharting: Cmd/Ctrl + Arrow spawns a connected sibling/child box automatically without touching the mouse.
+Text-in-Container Wrapping & Unbinding: Right-click any text to wrap it inside a shape or unbind text from its container dynamically.
+Paste-Table-to-Chart Engine: Pasting TSV/CSV spreadsheet cells auto-generates hand-drawn bar, line, or radar charts directly on the canvas.
+Mermaid-to-Editable-Shapes Converter: Paste Mermaid syntax (flowcharts, sequence, class, state, ER) and convert it into editable vector elements.
+Pressure-Sensitive & Velocity Freehand Pen: Apple Pencil / stylus palm rejection, smoothing, and stroke thinning for iPad/tablet sketching.
+Laser Pointer (Fading Ink): Temporary glowing trail for live calls that disappears without dirtying the canvas.
+Frame-to-Slide Presentation Mode: Wrap canvas regions in Frames, reorder them in a slide rail, and present fullscreen with speaker notes.
+Mobile QR Remote Control: Scan a QR code during presentations to advance frames and trigger laser cues from a phone.
+Live Web Embeds on Canvas: Draw an interactive iframe box to embed YouTube, Figma prototypes, Loom videos, or live web apps directly on the board.
+Community & Team Shape Library Marketplace: One-click install of community icon packs (AWS, K8s, iOS, UML, stick figures) plus synced private team libraries.
+Canvas Search & Command Palette (Cmd+K): Jump to text, tools, settings, alignment commands, or frames across huge infinite boards.
+Multi-Select Alignment, Distribution & Smart Guides: Pixel-snapping distance readouts, equal spacing, and group/ungroup nesting.
+Element Locking & Layer Z-Order Controls: Lock background reference images/templates while freely sketching on top.
+Image Cropping, Background Removal & SVG Paste: Paste raster screenshots, crop inline, or drop raw SVGs directly onto the canvas.
+End-to-End Encrypted (E2EE) Instant Rooms: Zero-signup multiplayer rooms where decryption keys stay solely in the URL hash fragment.
+Built-in Voice Hangouts & Screen Sharing (Excalidraw+): Talk directly inside the canvas without launching Zoom/Meet.
+Threaded Anchored Comments & Mentions: Pin discussions to exact canvas coordinates with resolve states and @mentions.
+Time Machine / Version Replay (Whimsical): Scrub backward through full edit history and restore any historical snapshot.
+Follow-User Viewport Sync: Click a collaborator's avatar to mirror their pan/zoom position live.
+Read-Only Share Links & Interactive iFrame Embeds: Publish view-only links or live-updating embeds for Confluence, Notion, and Linear.
+Embedded Scene Metadata inside PNG/SVG: Export a PNG or SVG with the full editable JSON embedded inside the file so dropping it back reloads all layers.
+Multi-Format Exports: PNG (1x/2x/3x, transparent/dark mode), SVG, PDF, PPTX (multi-frame deck), .excalidraw JSON, and Mermaid code copy.
+Text-to-Diagram AI Generation: Generate flowcharts, architecture sketches, or sequences from plain prompts.
+Sketch-to-Code / Wireframe-to-HTML AI: Draw a rough UI box sketch and convert it into live HTML/Tailwind/React preview code.
+MCP Server & CLI for Coding Agents: Let Cursor/Claude read and draw diagrams directly into workspaces via Model Context Protocol.
+Offline PWA & Local File System Access: Work offline with IndexedDB auto-save or bind directly to local .excalidraw/.drawio files.
+VS Code & Obsidian Plugins: Edit diagrams natively inside developer IDEs and Markdown vaults.
+Embeddable React SDK (tldraw model): Package the canvas as an extensible SDK for custom shapes, bindings, and host apps.
+2. Calque Huddle — Collaborative Whiteboard, Workshops & Facilitation
+Primary Competitors: Miro, FigJam, Mural, Lucidspark
+How People Use Them & Delivery Model
+Facilitated live workshops: Product managers, agile coaches, and consultants run 5–150 person sprints, retros, PI planning, and discovery sessions using strict timeboxing, hidden ideation, and dot-voting.
+Async walkthroughs & alignment rooms: Distributed teams drop sticky notes ahead of meetings, record video tours (Talktrack), and convert winning ideas directly into Jira/Linear tickets.
+Workspaces & "Spaces": Teams treat boards as living project hubs combining sticky walls, embedded docs, tables, and live widgets.
+Exhaustive Services & Micro-Features (32)
+Bulk Sticky-Note Paste & Quick-Add Grid: Paste 50 spreadsheet rows or newline text to spawn a neat color-coded sticky grid; Tab/Enter spawns adjacent stickies.
+Author Attribution Toggle on Stickies: Show or hide who wrote each sticky note for psychological safety.
+Private Mode (Blind Ideation + Big Reveal): Participants write stickies invisibly to others to prevent groupthink until the facilitator clicks Reveal.
+Structured Dot-Voting Sessions: Configurable votes per person, max votes per object, anonymous/named modes, timer-bound voting, and ranked winner heatmaps.
+Countdown Timer with Ambient Music & Chimes: Shared workshop timer with "+1 min" extensions, lo-fi/ambient audio player (FigJam), and completion alerts.
+Facilitator "Summon / Bring Everyone to Me": Pull all participant viewports to the facilitator's active frame or section instantly.
+Spotlight & Attention Management: Lock participant navigation to a single frame or follow-mode during guided walkthroughs.
+Breakout Frames & Team Rooms: Partition large workshops into numbered group frames with quick jump navigation.
+Interactive Agenda / Outline Panel: Collapsible meeting agenda sidebar where clicking each step pans smoothly to that workshop zone.
+Stamps, Stickers, Confetti & Emote Bursts: Lightweight nonverbal reactions (thumbs up, +1, fire, custom sticker packs) and high-five cursor collisions (FigJam).
+Cursor Chat (Ephemeral Floating Typing): Press / to type fleeting chat bubbles directly next to your live cursor without leaving permanent clutter.
+Live Audio Huddles Inside the Board: Instant drop-in voice chat with speaking-ring indicators around cursors.
+Talktrack (Async Audio/Video Walkthroughs): Record camera, voice, and live pan/zoom cursor movements directly over the board for async teammates.
+Auto-Clustering & Theme Synthesis (AI): Select 100 messy stickies and cluster them automatically by topic, sentiment, or keyword with summary headers.
+Smart Containers, Grids & Dynamic Tables: Drag stickies into Kanban columns, 2×2 Effort/Impact matrices, or tables that auto-snap and resize.
+Tagging, Emoji Filtering & Sticky Search: Tag stickies (#risk, #ux, #q3) and filter/gather all matching stickies into a new cluster.
+Mind-Map & Connector Quick-Drafting: Convert sticky hierarchies into mind maps or wire user journeys with auto-routed connectors.
+Interactive Workshop Widgets: Built-in polls, alignment scales (sliding avatars), spinner wheels, dice, icebreaker question decks, and checklists.
+Stickable Widgets (FigJam): Snap micro-widgets (status badges, vote counters, timers) directly onto sticky notes or cards.
+Embedded Docs & Tables on Canvas (Miro Docs): Write long-form PRDs or structured tables right beside brainstorming clusters with suggestion mode.
+Two-Way Jira / Linear / Azure DevOps / Asana Sync Cards: Convert sticky notes into real synced engineering tickets showing live status, assignee, and story points.
+Methodological Template Marketplace (7,000+): Pre-built Agile Retros, Design Sprints, LUMA System methods, Liberating Structures, Empathy Maps, and Icebreakers.
+AI Workshop Builder & Sidekick Agents: Generate an entire multi-section retro or discovery board—or synthesize post-meeting action items—from a prompt.
+Board Locking & Protected Locking: Two lock tiers—soft lock (any editor can unlock) and Facilitator/Protected lock (only board owner/facilitator can unlock).
+Visitor / Guest Pass Access: Let external clients or workshop interviewees join and edit via link without creating paid accounts.
+Spaces & Unified Project Hubs: Group boards, docs, Talktracks, and external links into team-level Spaces.
+Activity Log & Granular Change History: Track who deleted/moved objects and restore deleted frames or full board versions.
+Presentation / Slides Mode on Frames: Turn workshop sections into an executive readout deck directly inside the board.
+Smart Export (CSV of Stickies, PDF Handout, High-Res Frame Zip): Export sticky clusters straight to CSV/Excel, Markdown summary, or multi-page PDF.
+Confluence, Notion, Slack, Teams & Zoom Native Apps: Embed interactive boards live inside Zoom meetings, MS Teams tabs, and Confluence pages.
+Custom Plugin & Widget SDK Marketplace (250+ Apps): Third-party apps for Miro/FigJam (Typeform, Airtable, Loom, Salesforce, GitHub).
+Enterprise Guard, SCIM & AI Governance: Granular admin controls for guest expiry, data residency, classification labels, and AI opt-out policies.
+3. Calque Schema — System Architecture, C4, ERD & Cloud Topology
+Primary Competitors: IcePanel, Eraser.io (DiagramGPT), Lucidchart / Lucidscale, dbdiagram.io / dbdocs.io, Structurizr, Cloudcraft
+How People Use Them & Delivery Model
+Living Model-Driven Architecture (IcePanel / Structurizr): Staff engineers define services, databases, and actors once in a central catalog and project them across C4 levels (Context → Container → Component → Deployment) so diagrams never drift apart.
+Docs + Diagrams-as-Code (Eraser / dbdiagram / Mermaid): Engineers write DSL/DBML/SQL alongside Markdown RFCs, commit them to Git, and review visual diffs inside Pull Requests.
+Live Cloud Discovery & Costing (Cloudcraft / Lucidscale): DevOps connects read-only AWS/Azure/GCP IAM roles to auto-discover production VPCs, Kubernetes clusters, and monthly spend overlays.
+Exhaustive Services & Micro-Features (31)
+Single-Source-of-Truth Object Model (C4): Define a microservice or DB once in a catalog; renaming or changing its tech stack updates every diagram referencing it.
+Zoomable C4 Hierarchy (L1 Context → L2 Container → L3 Component → L4 Code): Drill down interactively into any container to inspect its internal components.
+Official Hyperscaler Icon Packs: Always-current icon sets for AWS, GCP, Azure, Kubernetes, CNCF, Terraform, Snowflake, Kafka, and Cisco networking.
+Isometric 3D vs. Orthogonal 2D Cloud Views (Cloudcraft): Toggle crisp 2D architecture blueprints or executive-friendly 3D isometric cloud topology.
+Live Cloud Account Auto-Discovery (AWS/Azure/GCP IAM): Read-only scan of live cloud accounts to auto-generate VPC, subnet, EC2, RDS, and Lambda diagrams.
+Architecture Drift Detection: Compare documented diagrams against live cloud state or Terraform state and flag undeclared/drifted resources.
+Real-Time Cloud Cost Estimation & BOM: Calculate estimated monthly/annual AWS/GCP/Azure spend directly from diagrammed instance types and storage tiers.
+Interactive Sequence / Request Flow Overlays (IcePanel Flows): Overlay numbered step-by-step animated request paths (e.g., "Checkout Auth Flow") directly on top of static architecture maps.
+Bi-Directional Diagram-as-Code DSL: Edit text syntax (Mermaid, Structurizr DSL, Eraser DSL, PlantUML) side-by-side with live visual drag-and-drop canvas sync.
+DBML & SQL-to-ERD Engine (dbdiagram.io): Write DBML or paste PostgreSQL/MySQL/SQL Server DDL to auto-render normalized ERDs with PK/FK crows-foot cardinality.
+ERD-to-SQL Migration Export: Generate valid CREATE TABLE DDL scripts (Postgres, MySQL, MSSQL, Oracle) directly from a visual ERD.
+Auto-Published Data Dictionary Portals (dbdocs.io): Publish searchable web documentation of every table, column type, constraint, and description.
+Terraform / CloudFormation / Pulumi IaC Import & Export: Parse .tf files into visual topologies or scaffold starter Terraform HCL from a diagram.
+Tagging, Metadata & View Filtering: Attach tags (owner:payments, tier:critical, compliance:pci, env:prod) and dim/highlight matching nodes dynamically.
+Logical Layers & Overlays: Toggle visibility of Security/Network boundaries, Observability agents, Data-flow paths, or Disaster Recovery failover links.
+Architecture Decision Records (ADRs) Linking: Attach Markdown ADRs (Context, Decision, Consequences, Status) directly to nodes or diagrams.
+Side-by-Side Tech Spec / RFC Markdown Editor (Eraser): Author engineering RFCs and living system docs right next to synchronized architecture diagrams.
+Architecture Rules & Governance Linter: Automated checks for single points of failure, missing encryption-in-transit, direct public DB exposure, or undocumented owners.
+Codebase & Repo Deep-Linking: Link diagram components directly to GitHub/GitLab repositories, OpenAPI/Swagger specs, Datadog dashboards, or Backstage catalog entities.
+Git Sync & PR Visual Diffs: Push/pull diagram definitions to GitHub/GitLab so architecture changes undergo Pull Request review with visual diff previews.
+Versioned Architecture Proposals ("As-Is" vs. "To-Be"): Branch current production architecture into a proposed future-state blueprint for ARB (Architecture Review Board) sign-off.
+Automated Graph Layout Engines (ELK / Dagre / LR / TD): One-click hierarchical, orthogonal, and swimlane auto-layout for complex graphs.
+Orthogonal Port-Snapping & Jump-Arc Connectors: Smart 90° routing with line-hop bridges where wires cross so dense diagrams stay legible.
+DiagramGPT / Repo-to-Architecture AI: Generate cloud architectures, sequence diagrams, or ERDs from natural language prompts, OpenAPI specs, or GitHub repos.
+Auto-Generated System Legend & Component Inventory Table: Automatically list every technology, protocol, and component owner shown in the current view.
+Interactive Guided Walkthroughs & Onboarding Tours: Step new engineers through system architecture node-by-node with narrated notes.
+Confluence, Backstage, Notion & Readme.io Live Embeds: Always-up-to-date interactive architecture embeds inside internal developer portals.
+CI/CD CLI Automation: GitHub Actions / CLI (structurizr, dbdocs, eraser) to rebuild and publish architecture docs automatically on every merge.
+Export Pack (SVG, PNG, PDF, Mermaid, PlantUML, Structurizr JSON, SQL, Terraform): Full interoperability with zero vendor lock-in.
+Dependency Impact Analysis: Click any service or database to highlight all upstream callers and downstream blast-radius dependents.
+Role-Based ARB Approvals & Audit Trails: Formal sign-off states (Draft, Under Review, Approved, Deprecated) with immutable audit logs.
+4. Calque Plan — Roadmaps, Kanban, Dependencies & Capacity Planning
+Primary Competitors: Linear, Jira + Jira Product Discovery, Productboard, Aha! Roadmaps, Shortcut, Monday.com
+How People Use Them & Delivery Model
+High-velocity engineering execution (Linear / Shortcut): Engineering teams manage backlogs, 1–2 week Cycles, triage queues, and GitHub PR auto-closing at keyboard speed.
+Customer-driven discovery & scoring (Productboard / Jira Product Discovery): PMs ingest feedback from Slack/Zendesk/Gong, score ideas via RICE/WSJF, and promote winners to engineering roadmaps.
+Portfolio & dependency alignment (Aha! / Jira Plans): VPs and TPMs coordinate multi-squad timelines, critical-path dependencies, team capacity, and executive status updates.
+Exhaustive Services & Micro-Features (32)
+Multi-View Projection on One Dataset: Instant switch between Timeline Roadmap (Gantt), Kanban Board, Dependency Graph, Table/List, and Calendar views.
+Hierarchy Modeling: Initiatives → Projects/Epics → Milestones → Issues/Stories → Sub-issues with automatic progress roll-ups.
+Interactive Timeline / Gantt Drag-and-Resize: Drag bars across quarters/sprints, snap to sprint boundaries, and adjust durations directly on the timeline.
+Dependency Mapping (Blocks / Blocked By / Relates To): Visual connector arrows across squads with cycle detection and cross-team conflict alerts.
+Critical Path Calculation & Conflict Auto-Resolution: Highlight the longest blocking chain and cascade downstream dates automatically when an upstream task slips.
+Cycles / Sprints with Auto-Rollover: Automated 1–2 week iterations that automatically carry unfinished work into the next cycle while recording velocity history.
+Squad Capacity & Workload Heatmaps: Compare assigned story points/hours per engineer or squad against sprint capacity and PTO/holiday calendars.
+Kanban WIP Limits & Swimlanes: Group Kanban columns by Assignee, Squad, Priority, or Epic with visual alerts when Work-In-Progress limits are exceeded.
+Dedicated Triage Inbox & Routing Rules: Holding queue for incoming bugs, support escalations, and external requests before they pollute team backlogs.
+SLA Timers & Breach Alerts: Auto-escalate P0/P1 or enterprise-customer issues when response or resolution SLAs approach breach.
+Quantitative Prioritization Frameworks (RICE, WSJF, Impact/Effort Matrix): Weighted scoring formulas and visual 2×2 quadrant plots to rank initiatives objectively.
+Customer Feedback & Request Intake Hub (Productboard / Linear Customer Requests): Link customer quotes, ARR/revenue weight, and account segments directly to roadmap features.
+Public Customer Portal & Roadmap Voting: Branded external portal where customers submit ideas, upvote priorities, and see shipped changelogs.
+Slack/Teams Intake ("Linear Asks"): Turn any Slack thread or emoji reaction into a structured ticket without requiring the requester to hold a seat.
+Structured Weekly Project Updates: One-click On Track / At Risk / Off Track health updates with diffs and auto-broadcasting to Slack/email digests.
+Burnup, Burndown, Velocity & Cumulative Flow Charts (Insights): Real-time analytics tracking cycle time, lead time, scope creep, and throughput.
+GitHub / GitLab / Bitbucket Deep Automation: Auto-generate git branch names, link PRs, auto-transition issues (In Review → Done) on PR merge, and link commits.
+Sentry / Datadog / PagerDuty Error Linking: Create issues directly from production stack traces and auto-resolve when fixes deploy.
+Event-Driven & Scheduled Automations (Rules Engine): "If label = Security → assign AppSec squad & set 24h SLA" or weekly automated digest agents.
+AI Triage Intelligence & Duplicate Detection: Suggest assignees, labels, effort estimates, and flag duplicate tickets as soon as an item is filed.
+AI Co-Planner / Initiative Breakdown: Generate milestone plans, user stories, acceptance criteria, and risk summaries from a brief or PRD.
+Keyboard-First Command Palette & Single-Key Shortcuts: Press C to create, A to assign, P to set priority, L to label, and Cmd+K for every action.
+Custom Views, Saved Filters & Multi-Sort Queries: Build dynamic saved views (My P0 Bugs, Blocked Q3 Epics) shareable across the org.
+Bulk Multi-Edit Actions: Select 30 issues and change sprint, assignee, status, or priority in one keystroke.
+Recurring Issues & Issue Templates: Auto-create monthly security audits or standardize bug reports with pre-filled Markdown templates.
+Release Management & Auto-Generated Changelogs: Group shipped issues into versioned releases (v2.4.0) with one-click customer-facing release notes.
+Custom Fields & Schema Governance: Add typed fields (Dropdown, Currency, Target Quarter, Risk Level, Multi-select) per workspace/team.
+Time Tracking & Estimate vs. Actual Variance: Log time or story points and compare original estimates against actual delivery duration.
+Stakeholder-Safe Shareable Roadmap Links: Publish read-only, filtered executive or customer roadmaps (hiding internal estimates/bugs).
+CSV / Jira / Trello / GitHub Issues Importers & Exporters: One-click migration pipelines plus CSV/JSON/Markdown digest exports.
+Two-Way Support Tool Sync (Zendesk, Intercom, Front): Notify support agents automatically inside their ticket when the linked engineering bug ships.
+Webhooks, GraphQL/REST API & MCP Integration: Programmatic syncing with BI warehouses, CI/CD pipelines, and AI coding agents.
+5. Calque Frame — UI Design, Interactive Prototyping & Dev Handoff
+Primary Competitors: Figma (Design + Dev Mode + Make/Sites), Penpot, Framer, Balsamiq, Uizard
+How People Use Them & Delivery Model
+End-to-end product design & design systems (Figma / Penpot): Designers build token-driven component libraries, multi-screen responsive layouts, and clickable prototypes, then mark frames "Ready for Dev" for engineers to inspect CSS/Tailwind/React specs.
+Rapid PM/founder concepting (Balsamiq / Uizard): Non-designers turn prompts, sketches, or screenshots into clickable low/mid-fidelity wireframes for stakeholder alignment and usability testing.
+Design-to-live publishing (Framer / Figma Sites): Teams publish marketing pages or interactive prototypes straight to live URLs without manual frontend re-implementation.
+Exhaustive Services & Micro-Features (32)
+Multi-Device Responsive Artboards & Breakpoint Presets: Desktop, Tablet, Mobile, Watch, and Fluid custom frames with live breakpoint reflow testing.
+True Auto-Layout (Flexbox + CSS Grid): Direction, gap, padding, min/max width, wrap, fill-container / hug-contents, and native CSS Grid rows/columns.
+Constraints & Responsive Pinning: Pin elements to Left/Right/Center/Scale/Top-Bottom when parent artboards resize.
+Reusable Components, Nested Instances & Variants: Master components with interactive state variants (Default, Hover, Pressed, Disabled, Loading, Error).
+Component Properties & Slots: Boolean visibility toggles, text overrides, instance-swap props, and flexible content slots.
+Design Tokens & Multi-Mode Variables (W3C Standard): Color, typography, spacing, radius, and string tokens that switch entire screens across Light / Dark, Compact / Cozy, or Multi-Brand / Locale modes.
+Layout Grids, Columns, Baselines & Redline Rulers: Configurable 12-column grids, 4px/8px spatial grids, snap-to-pixel, and live pixel-distance guides (Alt hover).
+Multi-Edit Across Frames: Select matching layers across 10 artboards and edit text, color, alignment, or variants simultaneously.
+Vector Pen, Boolean Operations & Masking: Union, Subtract, Intersect, Exclude, Flatten, corner smoothing (squircle), and alpha/outline masks.
+Rich Typography & OpenType Controls: Variable fonts, line-height/letter-spacing scales, text styles, truncation (...), and auto-resize modes.
+Interactive Prototyping Triggers & Actions: On Click, Hover, Drag, Key/Gamepad, After Delay, Scroll-To, Open Overlay, Swap Overlay, Back, External URL.
+Smart Animate & Physics Transitions: Auto-interpolate matching layers across frames with spring physics, easing curves, and interactive component state transitions.
+Conditional Prototyping Logic & Variables: Stateful prototypes (e.g., working shopping cart counter, form validation, login state) without writing code.
+Scrolling Regions & Sticky Headers/Tab Bars: Horizontal carousels, vertical scroll containers, and pinned sticky navbars inside device bezels.
+Device-Framed Preview Player & Hotspot Hints: Interactive player with iPhone/Desktop/Browser frames, flow starting points, and pulsing clickable hotspot highlights.
+Pinned Design Critique Comments & Annotations: Drop numbered comments on exact UI pixels, resolve threads, and add dedicated Dev Mode spec annotations.
+Dedicated Dev Mode Workspace: Clean read-only inspection interface for engineers with box-model visualizer, spacing redlines, and downloadable SVG/PNG/WebP assets.
+Live Code Emission (CSS, Tailwind, React JSX, iOS SwiftUI, Android Compose): Inspect any selected layer or artboard and copy production-ready styling/component code.
+Code Connect (Design-to-Repo Mapping): Map visual design-system components directly to real React/Storybook/Swift code snippets in the team's Git repo.
+Ready-for-Dev Status Badges & Visual Diff Compare: Mark sections Ready for Dev and let engineers visually diff changes side-by-side/overlay since the last sprint.
+Design System Branching, Review & Merge: Branch design files like Git to explore redesigns safely, resolve visual conflicts, and merge into main.
+Library Analytics & Detachment Tracking: Track component adoption rates, most-used tokens, and where designers detached instances across the org.
+Accessibility & Contrast Checker: Built-in WCAG AA/AAA contrast scoring, color-blindness simulators, and focus-order annotations.
+Usability Testing & Heatmaps (Maze / Uizard integrations): Share prototype links to collect click heatmaps, task completion rates, and time-on-task metrics.
+AI UI Generator ("Figma Make" / Uizard Autodesigner): Prompt multi-screen flows, convert hand-drawn sketches/screenshots into editable components, or rename layers automatically.
+AI Realistic Content & Localization Fill: Auto-populate dummy avatars, realistic copy, or translate an entire artboard flow into Japanese/German to test overflow.
+Design-to-Live Web Publishing (Framer / Figma Sites): One-click publish of responsive prototypes with CMS collections and custom domains.
+Figma-to-IDE MCP Server: Connect Cursor/Windsurf/VS Code directly to design frames so coding agents inspect exact tokens, layout geometry, and assets.
+Export Slices & Multi-Resolution Asset Bundles: Batch export @1x, @2x, @3x, SVG, PDF, and W3C JSON Design Tokens.
+Interactive Figma/Penpot File Importers: Import Sketch, SVG, PSD, or W3C Token JSON files smoothly.
+Plugin & Community Kit Ecosystem: Thousands of UI kits (Material 3, Apple iOS HIG, Shadcn, Ant Design) and workflow plugins (Iconify, Stark, Unsplash, Lottie).
+Self-Hosting & Open Standards Option (Penpot): Deploy entirely on private enterprise infrastructure using pure SVG/CSS standards.
+6. Calque Flow — BPMN 2.0 Swimlanes, Process Simulation & SOP Runbooks
+Primary Competitors: SAP Signavio, Camunda, Bizagi Modeler, Lucidchart Process, Process Street, Scribe
+How People Use Them & Delivery Model
+Enterprise process mapping & compliance (Signavio / Bizagi): Ops leaders, business analysts, and auditors map multi-department workflows (Order-to-Cash, KYC, Incident Response) in strict BPMN 2.0, assign RACI ownership, and publish governance hubs.
+Process optimization & simulation (Bizagi / Signavio / Camunda Optimize): Operations teams simulate throughput, wait times, staffing costs, and SLA breaches before reorganizing teams or automating steps.
+Executable orchestration & daily SOP runbooks (Camunda / Process Street / Scribe): Engineers deploy BPMN/DMN directly to workflow engines, while ops teams turn flows into trackable recurring checklists and step-by-step visual SOP guides.
+Exhaustive Services & Micro-Features (29)
+Strict BPMN 2.0 Notation Palette: Pools, Actor Swimlanes, Start/Intermediate/Boundary/End Events (Timer, Message, Error, Escalation, Signal), User/Service/Script/Manual/Send/Receive Tasks, Call Activities, and Sub-processes.
+All BPMN Gateway Types: Exclusive (XOR), Parallel (AND), Inclusive (OR), Event-Based, and Complex gateways with default fallback branch markers.
+Auto-Docked Swimlane Ownership: Dragging a task across horizontal or vertical actor lanes automatically reassigns its department/role metadata.
+Collapsible Sub-Processes & Value-Chain Hierarchy: Drill from L1 Enterprise Value Chain down to L2 End-to-End Process and L3 Detailed BPMN procedures.
+Deterministic BPMN Process Linter & Compliance Validator: Flag missing Start/End events, dead-end tasks, unreachable branches, unlabeled gateways, probability sums ≠ 100%, and infinite deadlock loops.
+One-Click Auto-Fix Remediation: Automatically normalize gateway probabilities, mark default fallback paths, or wire orphan end-events.
+Token-Flow Step-Through Simulator: Animate visual tokens walking through branches to verify handoffs and edge-case routing live with stakeholders.
+Monte Carlo & What-If Scenario Simulation (Bizagi / Signavio): Run 1,000+ stochastic runs modeling arrival rates, task duration distributions, resource queues, and shift calendars to compare "As-Is" vs. "To-Be".
+Cycle Time, Lead Time, Cost & Handoff Metrics: Automatically calculate active processing time vs. wait time, total cost per execution, automation ratio, and cross-lane handoff count.
+Visual Bottleneck & SLA Breach Heatmaps: Color-code tasks green-to-red directly on the canvas based on latency, queue buildup, or SLA breach risk.
+DMN Decision Tables (Decision Model & Notation): Decouple complex business rules (pricing tiers, credit scoring, escalation thresholds) into structured input/output tables linked to Business Rule Tasks.
+Auto-Generated RACI Governance Matrix: Automatically compile Responsible, Accountable, Consulted, and Informed matrices from swimlane and task metadata.
+Auto-Compiled Standard Operating Procedure (SOP) Handbook: Convert the live BPMN graph into numbered, role-grouped Markdown/Word/PDF runbooks that stay permanently synced with diagram edits.
+Interactive Checklist Execution Runs (Process Street): Turn any SOP into an assignable, trackable recurring checklist with form fields, due dates, and conditional approval gates.
+Auto-Capture Screen Recorder to SOP (Scribe): Record clicks and browser/desktop steps to auto-generate annotated screenshot guides embedded into BPMN tasks.
+Risk, Controls & Compliance Tagging (SOX / ISO 9001 / GDPR): Tag tasks with internal controls, audit risks, regulatory citations, and required evidence artifacts.
+IT System & Application Catalog Linking: Map which software systems (Stripe, Salesforce, SAP, Zendesk) execute each task and generate IT-dependency reports.
+Centralized Process Dictionary / Glossary: Reusable shared definitions for Roles, Systems, Documents, and KPIs so terminology stays consistent across 500 processes.
+Event-Log Process Mining (SAP Signavio / Celonis): Ingest ERP/CRM event logs to auto-discover actual real-world process paths and measure conformance against the ideal BPMN model.
+Image-to-BPMN & Table-to-BPMN AI Importer: Upload a photo of a whiteboard sketch, Visio file, or spreadsheet list of steps to generate a valid BPMN 2.0 swimlane diagram.
+AI Process Optimizer: Identify redundant approval hops, suggest parallelization opportunities, and flag manual steps ripe for API automation.
+Executable Engine Binding & Connectors (Camunda): Attach REST webhooks, worker job types, input/output payload mappings, and retry policies to Service Tasks.
+Standards-Compliant BPMN 2.0 XML Import & Export: Round-trip .bpmn XML cleanly between Camunda, Signavio, Bizagi, and Draw.io.
+Visio (.vsdx) & Lucidchart Migration Importers: Convert legacy corporate Visio swimlane files into structured BPMN models.
+Multi-Stage Governance & Approval Workflows: Route process revisions (Draft → SME Review → Compliance Sign-Off → Published) with electronic signatures.
+Process Revision Diffing: Highlight added, modified, or removed tasks and SLA shifts visually between v1.0 and v2.0.
+Read-Only Employee Process Portal (Collaboration Hub): Clean, searchable intranet portal where frontline employees look up approved SOPs and leave feedback.
+Automated Notification on SOP Change: Alert all assigned role owners and require read-acknowledgment when a critical SOP is updated.
+Multi-Format Documentation Exports: BPMN 2.0 XML, DMN XML, Markdown SOP, DOCX/PDF operational manual, RACI CSV, and SVG/PNG prints.
+7. Calque Atlas — Mind Maps, Org Trees, Outliners & Decision Matrices
+Primary Competitors: Xmind, MindMeister, Heptabase, Obsidian Canvas, Whimsical Mind Maps, Coggle
+How People Use Them & Delivery Model
+Keyboard-speed solo brainstorming & synthesis (Xmind / Whimsical): Thinkers dump complex thoughts at typing speed (Tab = child, Enter = sibling), reorganize branches via drag-and-drop, and flip instantly into clean outlines or pitch decks.
+Visual deep research & knowledge graphs (Heptabase / Obsidian Canvas): Researchers, writers, and strategists combine spatial whiteboards with rich Markdown cards, bi-directional backlinks, and PDF highlight excerpts.
+Structured team org planning & decision-making (Xmind Matrix / MindMeister): Leaders map team hierarchies, run root-cause fishbone analyses, and score strategic trade-offs transparently.
+Exhaustive Services & Micro-Features (29)
+Zero-Friction Keyboard Capture: Tab (add child), Enter (add sibling), Shift+Enter (add parent), Arrow keys (spatial traverse), Space (collapse/expand) without touching the mouse.
+Instant Structural Layout Switching (Same Data): Flip a single map between Radial Mind Map, Right/Left Logic Chart, Top-Down Org Chart, Tree Table, Timeline, Fishbone (Ishikawa), and 2D Matrix without redrawing.
+Bi-Directional Linear Outliner View: Edit the entire map as a nested bulleted document (Indent/Outdent, drag-reorder) with 100% live sync to the visual tree.
+Weighted Decision Matrix & Option Scoring: Evaluate competing options across custom weighted criteria (1–10 scores), compute live weighted totals, rank winners, and log decision rationale.
+Rich Sidecar Markdown Notes per Node: Keep canvas bubbles clean while storing deep prose, checklists, code blocks, quotes, and tables inside each node's note drawer.
+Visual Branch Folding & Subtree Focus ("Drill Down"): Collapse noisy subtrees with child-count badges or isolate one branch as the temporary root to think cleanly.
+Zen Mode (Distraction-Free Authoring): Hide all chrome, panels, and toolbars with an optional session word/node goal and focus timer (Xmind).
+Auto-Generated Pitch Mode (Map-to-Slides): Automatically step through the mind map branch-by-branch with smooth animated camera pans as a live presentation.
+Cross-Branch Relationship Arcs & Summaries: Draw dashed curved association links between distant branches, plus curly-brace "Summary" nodes grouping multiple siblings.
+Visual Boundaries / Subtree Enclosures: Wrap any subtree in a styled boundary container (cloud, rounded box, callout) to spotlight conceptual domains.
+Priority Markers, Stickers & Task Progress Roll-ups: Attach P1–P5 flags, status badges, owners, due dates, and auto-calculated completion percentages bubbling up from child tasks to parent branches.
+Bi-Directional Backlinks & Knowledge Graph (Obsidian / Heptabase): Link concepts via [[WikiLinks]], inspect incoming backlinks, and reuse the same knowledge card across multiple maps.
+PDF & Web-Clipper Annotation Cards (Heptabase): Highlight passages inside embedded PDFs and drag quoted excerpts directly onto the spatial map with automatic source citations.
+Multi-Root Floating Topics & Brainstorm Parking Lot: Place unattached floating ideas anywhere on the canvas and drag them onto branches later.
+Smart Branch Color Palettes & Skeleton Themes: Rainbow branch coding (distinct hue per top-level branch), monochrome editorial themes, and hand-drawn sketch styles.
+Rich Media Inside Nodes: Embed images, audio voice memos, math equations (LaTeX/KaTeX), hyperlinks, and file attachments right inside topics.
+Tagging, Multi-Filter & Search Highlight: Filter the tree by tag, owner, priority, or status (dim non-matching branches) and search across titles + sidecar notes.
+Org Chart Specialized Metadata: Role titles, headcount roll-ups, open hiring slots, dotted-line reporting relationships, and squad tags.
+Fishbone / 5-Whys Root Cause Analysis Mode: Dedicated Ishikawa spine layout for engineering postmortems and quality investigations.
+Real-Time Multiplayer Co-Mapping (MindMeister / Whimsical): Live cursors, branch comments, emoji voting on ideas, and revision history replay.
+AI Branch Expander & Idea Copilot: Select any node to auto-generate child ideas, counterarguments, pros/cons, risks, or an entire map from a topic/document.
+Document/URL/Transcript-to-Mind-Map AI: Paste a meeting transcript, article, or PDF and extract a clean hierarchical mind map automatically.
+Node-to-Task Integration (MeisterTask / Jira / Linear): Push action-item nodes directly into task trackers with live status reflection.
+Spaced-Repetition / Flashcard Study Export: Convert map hierarchies and Q&A nodes into study flashcards or Anki decks.
+Markdown / OPML / FreeMind / XMind Import & Export: Full round-trip portability with Markdown headings, OPML outliners, .xmind, .mm, and JSON.
+High-Resolution Print Tiling & Poster Export: Export massive maps as multi-page tiled PDFs, crisp SVGs, PNGs, or Word/DOCX outlines.
+Local-First Markdown Vault Sync (Obsidian): Store maps as open JSON Canvas (.canvas) + plain .md files synced via Git or cloud drive.
+Template Gallery for Thinking Frameworks: Pre-built SWOT, OKR Trees, Strategy Cascades, Competitive Landscapes, Story Arcs, and Postmortem 5-Whys.
+Voice-to-Branch Mobile Capture: Dictate ideas on mobile and transcribe them directly into structured map branches.
+8. Calque Deck — Presentations, Live Portals & Audience Engagement
+Primary Competitors: Gamma.app, Pitch, Figma Slides, Beautiful.ai, Mentimeter / Slido, Canva Presentations
+How People Use Them & Delivery Model
+AI-accelerated narrative & web-native decks (Gamma / Beautiful.ai): Founders, PMs, and consultants turn outlines or docs into visually locked, responsive slide/card decks in minutes without wrestling with text-box alignment.
+Live collaborative product & investor pitches (Pitch / Figma Slides): Teams co-edit slides with status workflows, embed live clickable UI prototypes or dashboards, and send tracked links to see which slides investors read longest.
+Interactive all-hands & live audience rooms (Mentimeter / Slido): Speakers turn passive broadcasts into two-way sessions with phone-joined live polls, word clouds, ranked Q&A, and real-time quiz leaderboards.
+Exhaustive Services & Micro-Features (32)
+Smart Auto-Layout Slide Templates & Design Guardrails (Beautiful.ai / Gamma): Add a 4th bullet or KPI card and the slide mathematically reflows typography, spacing, and columns so layouts never break.
+Flexible Fluid Cards vs. Fixed 16:9 / 4:3 Slides: Switch between traditional 16:9 slide frames and scrollable web-native presentation cards (Gamma).
+Live Interactive Portals / Native Embeds (Figma Slides / Gamma): Embed live clickable UI prototypes, roadmaps, architecture diagrams, Looker/Metabase charts, Looms, or web apps directly inside a slide.
+Master Theme & Brand Kit Governance: Lock corporate fonts, color tokens, logos, footers, and slide masters across an entire workspace so every deck stays on-brand.
+Grid / Light-Table Slide Sorter & Section Dividers: Drag-and-drop reorder slides across chapters, duplicate, bulk-style, or toggle Skip / Hidden slides for tailored audiences.
+Slide Workflow Status & Assignees (Pitch): Tag individual slides as To Do, In Progress, In Review, or Done with slide-level owners and approval sign-offs.
+Progressive Build Steps & Smart Transitions: Reveal bullets, KPI metrics, diagrams, or code highlights step-by-step on click, plus Magic-Move / Smart-Animate transitions across slides.
+Dual-Screen Presenter View: Dedicated speaker window showing current slide, next slide/build preview, elapsed timer, clock, and resizable speaker notes.
+On-Stage Laser Pointer & Live Slide Annotation Pen: Highlight points or circle metrics live during presentation mode without mutating the deck.
+Mobile Remote Control & Audience Join via QR Code: Scan a QR code to control slides from a phone or let the audience join interactive polls in 2 seconds.
+Live Interactive Polls (Multiple Choice, Scales, Ranking, 2×2 Matrix) (Mentimeter): Real-time bar/donut charts animating as attendees vote from their phones/browsers.
+Live Word Clouds & Open-Ended Brainstorm Streams: Crowdsource audience keywords that dynamically scale by frequency with profanity/moderation filters.
+Upvoted Live Audience Q&A: Attendees submit questions anonymously or named, upvote others' questions, and presenters mark questions Answered or pin them on screen.
+Interactive Quizzes & Leaderboards: Gamified timed knowledge checks for training, workshops, and town halls.
+Live Audience Emoji Reactions: Floating applause, hearts, and raised hands during remote all-hands talks.
+Built-in Data Visualization & Live Sheet Sync: Bar, stacked, line, area, pie, funnel, and KPI stat cards linked live to CSV, Google Sheets, or Airtable.
+AI Deck Storyteller (Prompt / Doc / Outline-to-Deck): Paste a PRD, Markdown doc, or topic prompt to generate a complete structured deck with layouts, speaker notes, and imagery.
+AI Rewrite, Tone Shift & Auto-Restyle: Condense wordy slides into punchy headlines, translate decks, or flip an entire deck's visual aesthetic in one click.
+Async Video & Audio Narration Bubble (Pitch / Loom-style): Record a picture-in-picture webcam + voice walkthrough per slide so recipients can watch asynchronously.
+Slide-by-Slide Viewer Analytics (Pitch): Track unique views, total duration, completion rate, and exact seconds spent per slide per recipient link.
+Branded Deal / Investor Rooms (Pitch Rooms): Bundle multiple decks, links, videos, and action plans inside a single client-facing microsite with engagement tracking.
+Granular Sharing Controls: Public link, password protection, email-gate capture, expiring links, disable download/copy, and watermarked viewer links.
+Custom Domains & White-Label Hosting: Publish decks on decks.yourcompany.com with custom OpenGraph social preview cards.
+Multiplayer Co-Editing & Threaded Slide Comments: Live cursors, element-level comments, @mentions, and Slack/email comment notifications.
+Reusable Slide Library ("Team Slides"): Maintain a synced library of approved company slides (About Us, Security, Pricing, Case Studies); updating the master slide can push updates to linked decks.
+Built-in Media & Asset Pickers: Integrated stock photography (Unsplash), icons, GIFs, AI image generation, and code-block syntax highlighters.
+Keyboard-First Quick-Insert (/ Slash Menu): Type /chart, /poll, /callout, /code, /embed, or /columns to insert structured blocks instantaneously.
+Offline Present Mode & Standalone HTML Export: Present reliably on conference Wi-Fi with offline caching or export a self-contained HTML presentation.
+High-Fidelity Exports: PowerPoint (.pptx), Google Slides, Print-ready PDF (with or without speaker notes/handout grid), PNG/SVG slide zip, and Markdown speaker script.
+PowerPoint / Keynote / PDF Importer: Upload legacy .pptx or PDF decks and convert them into editable native slides.
+Accessibility Checker & Auto-Alt-Text: Verify slide contrast, reading order, font legibility for back-row rooms, and image alt descriptions.
+Post-Session Engagement Reports (Mentimeter): Export poll breakdowns, Q&A transcripts, and quiz scores to Excel/PDF after the event.
+9. Cross-Suite Platform, Ecosystem & Enterprise Services (Shared Across All Top Competitors)
+Every category leader monetizes and retains teams through a shared operational layer that sits underneath all individual studios:
+Unified Workspace Hierarchy: Organization → Teams / Spaces → Folders / Projects → Boards, with Favorites, Recents, Shared-with-me, and Trash (30-day recovery).
+Global Full-Text & Semantic Search (Cmd+K): Search across board titles, sticky text, node notes, slide copy, comments, and tags across all apps at once.
+Cross-App Embedded References & Live Backlinks: Mention any board, roadmap item, or diagram inside another app with live status preview cards.
+Unified Notification Center & Digest Emails: In-app inbox for @mentions, comment replies, share invites, approval requests, and Slack/Teams push notifications.
+Granular RBAC & Seat Types: Owner, Admin, Full Editor, Dev/Reviewer Seat, Free Viewer, and External Guest Pass with link-level permissions (View, Comment, Edit, No Export).
+Enterprise Identity & Provisioning: SAML 2.0 / OIDC SSO (Okta, Entra ID, Google Workspace), automated SCIM user/group sync, and domain capture.
+Security, Compliance & Audit Logs: Immutable admin audit trail (logins, exports, permission changes, deletions), IP allowlisting, session timeouts, BYOK encryption, and EU/US data residency.
+AI Governance & Privacy Controls: Zero-training-on-customer-data guarantees, workspace AI kill-switch, and BYOK (Bring Your Own LLM Key) support.
+Universal Template Gallery & Internal Org Templates: Public community templates plus private company-approved templates with usage metrics.
+Version History, Named Milestones & Restore: Automatic autosave snapshots plus named milestones (v1.0 Approved), diff previews, and non-destructive restore/duplicate.
+Multi-Platform Clients: Responsive Web, Offline-capable PWA, Native Desktop (macOS/Windows/Linux via Electron/Tauri), iPad/Apple Pencil companion, and Mobile viewer/quick-capture apps.
+Developer Platform: REST + GraphQL APIs, Outgoing Webhooks, Official MCP (Model Context Protocol) Server, CLI tools, OAuth app marketplace, and Embeddable SDKs.
+Native Ecosystem Integrations: Bi-directional connectors for Slack, Microsoft Teams, Jira, Linear, GitHub, GitLab, Confluence, Notion, Google Drive, Zoom, and Figma.
+Accessibility & Internationalization (i18n): Full keyboard navigation, screen-reader landmarks, high-contrast/dark themes, and multi-language UI localization.
+Billing, Seat Analytics & Self-Serve Upgrades: Free tier, Pro/Team per-seat billing, Enterprise annual contracts, inactive-seat reclamation, and usage/storage metering.
+If you'd like, we can next turn this into a gap matrix against what Calque currently has built across all 8 studios and prioritize a high-impact roadmap (e.g., picking the top missing flagship services per studio to build next).
+I made some changes.
+Manual edit
+Edited 15 files
+dev-dist/registerSW.js
+dev-dist/sw.js
+dev-dist/workbox-7e5eb42b.js
+.velum-data/workspace.json
+.velum-data/governance.json
+.velum-data/session-secret.key
+.velum-data/blobs/51dfc9148ee019421107635f76842590437eb677861e24ef4e7b5294cebdf30b.bin
+.velum-data/blobs/51dfc9148ee019421107635f76842590437eb677861e24ef4e7b5294cebdf30b.meta.json
+.velum-data/rooms/verify_phase4_room_1797252113561.meta.json
+.velum-data/rooms/scene_sprint_retro.meta.json
+.velum-data/rooms/scene_sprint_retro.yjs
+.velum-data/rooms/scene_cloud_arch.meta.json
+.velum-data/rooms/scene_cloud_arch.yjs
+.velum-data/rooms/scene_saas_wireframe.meta.json
+.velum-data/rooms/scene_saas_wireframe.yjs

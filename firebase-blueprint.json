@@ -227,13 +227,16 @@
         },
         "appType": {
           "type": "string",
-          "enum": ["sketch", "workshop", "architect"]
+          "enum": ["sketch", "workshop", "architect", "plan", "frame", "flow", "atlas", "deck"]
         },
         "proposalMarkdown": {
           "type": "string",
           "maxLength": 30000
         },
         "architectureReview": {
+          "type": "object"
+        },
+        "studioData": {
           "type": "object"
         },
         "elements": {
@@ -445,13 +448,16 @@
         },
         "appType": {
           "type": "string",
-          "enum": ["sketch", "workshop", "architect"]
+          "enum": ["sketch", "workshop", "architect", "plan", "frame", "flow", "atlas", "deck"]
         },
         "proposalMarkdown": {
           "type": "string",
           "maxLength": 30000
         },
         "architectureReview": {
+          "type": "object"
+        },
+        "studioData": {
           "type": "object"
         },
         "elements": {

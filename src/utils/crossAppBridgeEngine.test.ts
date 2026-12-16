@@ -1,0 +1,195 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SceneDocument } from '../types/excalidraw';
+import { createExcalidrawElement } from './excalidrawEngine';
+import { createDefaultFlowState } from './flowEngine';
+import { AtlasState, createDefaultAtlasState } from './atlasEngine';
+import { PlanState, createDefaultPlanState } from './planEngine';
+import { FrameState } from './frameEngine';
+import { DeckState } from './deckEngine';
+import {
+  compileBoardsToDeck,
+  getAvailableBridgesForScene,
+  promoteAtlasToPlan,
+  promoteBoardToAtlas,
+  promoteBoardToDeck,
+  promoteFlowToSchema,
+  promoteHuddleToPlan,
+  promoteSchemaToPlan,
+  promoteTraceToFrame,
+  runCrossAppBridge,
+} from './crossAppBridgeEngine';
+
+function makeBaseScene(overrides: Partial<SceneDocument>): SceneDocument {
+  return {
+    id: 'scene_src_1',
+    appType: 'sketch',
+    title: 'Sample Board',
+    folderId: 'folder_arch',
+    tags: [],
+    updatedAt: 'Just now',
+    isFavorite: false,
+    author: 'Tester',
+    collaboratorsCount: 1,
+    elements: [],
+    comments: [],
+    appState: {
+      viewBackgroundColor: '#ffffff',
+      zoom: 1,
+      scrollX: 0,
+      scrollY: 0,
+      gridSize: 20,
+      gridStyle: 'dots',
+      theme: 'light',
+      zenModeEnabled: false,
+      viewModeEnabled: false,
+      roughBowing: 0,
+      hachureGap: 5,
+    },
+    ...overrides,
+  };
+}
+
+test('Trace -> Frame converts wireframe shapes into clickable responsive artboards without mutating source', () => {
+  const traceScene = makeBaseScene({
+    id: 'scene_trace_1',
+    appType: 'sketch',
+    title: 'Checkout Wireframe',
+    elements: [
+      createExcalidrawElement({ id: 'el1', type: 'rectangle', x: 0, y: 0, width: 480, height: 50, text: 'Top Navbar' }),
+      createExcalidrawElement({ id: 'el2', type: 'rectangle', x: 0, y: 80, width: 480, height: 140, text: 'Hero Banner Pricing' }),
+      createExcalidrawElement({ id: 'el3', type: 'rectangle', x: 0, y: 260, width: 160, height: 44, text: 'Submit Order' }),
+    ],
+  });
+  const beforeCount = traceScene.elements.length;
+
+  const res = promoteTraceToFrame(traceScene, 'light');
+  assert.equal(res.targetApp, 'frame');
+  assert.equal(res.newScene.appType, 'frame');
+  assert.equal(traceScene.elements.length, beforeCount);
+  const frameData = res.newScene.studioData?.frame as FrameState | undefined;
+  assert.ok(frameData);
+  assert.equal(frameData.artboards.length, 2);
+  assert.equal(frameData.artboards[0].nodes[0].type, 'navbar');
+  assert.equal(frameData.artboards[0].nodes[2].type, 'button');
+  assert.ok(frameData.edges.length >= 1);
+  assert.ok(res.newScene.elements.length > 0);
+});
+
+test('Huddle -> Plan converts stickies ranked by votes into sequenced Plan items linked to source', () => {
+  const huddleScene = makeBaseScene({
+    id: 'scene_huddle_1',
+    appType: 'workshop',
+    title: 'Q4 Retro',
+    elements: [
+      createExcalidrawElement({ id: 's1', type: 'sticky', x: 0, y: 0, width: 180, height: 180, text: 'Fix onboarding latency', votes: 1 }),
+      createExcalidrawElement({ id: 's2', type: 'sticky', x: 220, y: 0, width: 180, height: 180, text: 'Launch SSO Enterprise', votes: 5 }),
+      createExcalidrawElement({ id: 's3', type: 'rectangle', shapeVariant: 'checklist-card', x: 440, y: 0, width: 220, height: 180, text: 'Security Audit Prep', votes: 3 }),
+    ],
+  });
+
+  const res = promoteHuddleToPlan(huddleScene, 'light');
+  assert.equal(res.targetApp, 'plan');
+  const planData = res.newScene.studioData?.plan as PlanState | undefined;
+  const items = planData?.items || [];
+  assert.equal(items.length, 3);
+  assert.equal(items[0].title, 'Launch SSO Enterprise');
+  assert.equal(items[0].priority, 'p0');
+  assert.equal(items[0].linkedBoardId, 'scene_huddle_1');
+});
+
+test('Flow -> Schema graduates BPMN lanes, tasks, and edges into orthogonal Schema elements', () => {
+  const flowState = createDefaultFlowState();
+  const flowScene = makeBaseScene({
+    id: 'scene_flow_1',
+    appType: 'flow',
+    title: 'Invoice Approval Flow',
+    studioData: { flow: flowState },
+  });
+
+  const res = promoteFlowToSchema(flowScene, 'light');
+  assert.equal(res.targetApp, 'architect');
+  assert.equal(res.newScene.appType, 'architect');
+  const arrows = res.newScene.elements.filter((e) => e.type === 'arrow');
+  assert.ok(arrows.length >= flowState.edges.length - 1);
+  assert.ok(res.newScene.elements.some((e) => e.iconKey === 'service'));
+});
+
+test('Atlas -> Plan promotes winning decision option first and preserves hierarchy dependencies', () => {
+  const atlasState = createDefaultAtlasState();
+  const atlasScene = makeBaseScene({
+    id: 'scene_atlas_1',
+    appType: 'atlas',
+    title: 'Platform Strategy',
+    studioData: { atlas: atlasState },
+  });
+
+  const res = promoteAtlasToPlan(atlasScene, 'light');
+  assert.equal(res.targetApp, 'plan');
+  const planData = res.newScene.studioData?.plan as PlanState | undefined;
+  const items = planData?.items || [];
+  assert.ok(items.length >= 4);
+  assert.ok(items[0].title.startsWith('★ '));
+  assert.ok(items.some((item) => item.dependencies.length > 0));
+});
+
+test('Schema -> Plan extracts architecture components and arrow dependencies into Plan items', () => {
+  const schemaScene = makeBaseScene({
+    id: 'scene_schema_1',
+    appType: 'architect',
+    title: 'Payments Core',
+    elements: [
+      createExcalidrawElement({ id: 'n1', type: 'rectangle', x: 0, y: 0, width: 180, height: 80, text: 'API Gateway', shapeVariant: 'c4-container' }),
+      createExcalidrawElement({ id: 'n2', type: 'rectangle', x: 260, y: 0, width: 180, height: 80, text: 'Ledger Service', shapeVariant: 'c4-container' }),
+      createExcalidrawElement({
+        id: 'a1',
+        type: 'arrow',
+        x: 180,
+        y: 40,
+        width: 80,
+        height: 0,
+        startBinding: { elementId: 'n1', focus: 0, gap: 4 },
+        endBinding: { elementId: 'n2', focus: 0, gap: 4 },
+      }),
+    ],
+  });
+
+  const res = promoteSchemaToPlan(schemaScene, 'light');
+  const planData = res.newScene.studioData?.plan as PlanState | undefined;
+  const items = planData?.items || [];
+  assert.equal(items.length, 2);
+  assert.ok(items[1].dependencies.includes(items[0].id));
+});
+
+test('Any board -> Deck, Multi-board -> Deck, and Board -> Atlas work cleanly across all 8 apps', () => {
+  const planScene = makeBaseScene({
+    id: 'scene_plan_1',
+    appType: 'plan',
+    title: 'Q3 Release Plan',
+    studioData: { plan: createDefaultPlanState() },
+  });
+  const flowScene = makeBaseScene({
+    id: 'scene_flow_2',
+    appType: 'flow',
+    title: 'Support Triage',
+    studioData: { flow: createDefaultFlowState() },
+  });
+
+  const deckRes = promoteBoardToDeck(planScene, [planScene, flowScene], 'light');
+  assert.equal(deckRes.targetApp, 'deck');
+  const deckData = deckRes.newScene.studioData?.deck as DeckState | undefined;
+  assert.ok(deckData?.slides.some((s) => s.portal?.sceneId === 'scene_plan_1'));
+
+  const multiDeck = compileBoardsToDeck([planScene, flowScene], 'Q3 Executive Bundle', 'dark');
+  assert.equal(multiDeck.targetApp, 'deck');
+  const multiDeckData = multiDeck.newScene.studioData?.deck as DeckState | undefined;
+  assert.ok((multiDeckData?.slides.length || 0) >= 4);
+
+  const atlasRes = promoteBoardToAtlas(planScene, 'light');
+  assert.equal(atlasRes.targetApp, 'atlas');
+  const atlasData = atlasRes.newScene.studioData?.atlas as AtlasState | undefined;
+  assert.equal(atlasData?.nodes[0].backlinkSceneIds[0], 'scene_plan_1');
+
+  assert.ok(getAvailableBridgesForScene(flowScene).some((b) => b.id === 'flow-to-schema'));
+  assert.equal(runCrossAppBridge('flow-to-schema', flowScene, [flowScene]).targetApp, 'architect');
+});

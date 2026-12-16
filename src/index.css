@@ -121,60 +121,112 @@
 }
 
 /* ============================================================================
- * VELUM FLAGSHIP DESIGN SYSTEM — Crisp Neutral Light & True Pro Dark
+ * FIGMA EDITORIAL MONOCHROME & COLOR-BLOCK DESIGN SYSTEM TOKENS
  * ============================================================================ */
 @layer base {
   :root {
-    --font-display: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-sans: 'DM Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    /* Exact Figma Design System Brand, Surface, Color-Block & Semantic Tokens */
+    --primary: #000000;
+    --on-primary: #ffffff;
+    --accent-magenta: #ff3d8b;
+    --canvas: #ffffff;
+    --inverse-canvas: #000000;
+    --surface-soft: #f7f7f5;
+    --hairline: #e6e6e6;
+    --hairline-soft: #f1f1f1;
+    --ink: #000000;
+    --inverse-ink: #ffffff;
+    --on-inverse-soft: rgba(255, 255, 255, 0.16);
+    --semantic-success: #1ea64a;
+    --overlay-scrim: rgba(0, 0, 0, 0.60);
+
+    /* Oversized Pastel & Deep Editorial Color Blocks */
+    --block-lime: #dceeb1;
+    --block-lilac: #c5b0f4;
+    --block-cream: #f4ecd6;
+    --block-mint: #c8e6cd;
+    --block-pink: #efd4d4;
+    --block-coral: #f3c9b6;
+    --block-navy: #1f1d3d;
+
+    /* Exact Typography Families */
+    --sans: 'Inter', 'figmaSans Fallback', 'SF Pro Display', system-ui, -apple-system, helvetica, sans-serif;
+    --mono: 'JetBrains Mono', 'figmaMono Fallback', 'SF Mono', menlo, monospace;
+    --font-display: var(--sans);
+    --font-sans: var(--sans);
+    --font-mono: var(--mono);
     --font-cursive: 'Caveat', 'Dancing Script', cursive;
     --font-hand: 'Caveat', 'Kalam', cursive;
 
-    /* Luminous Airy Daylight Tokens (Stratify + Payway inspired) */
-    --velum-bg: #f2f6fc;
-    --velum-canvas-bg: #fafbfd;
+    /* Border Radius Tokens */
+    --radius-xs: 2px;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 24px;
+    --radius-xl: 32px;
+    --radius-pill: 50px;
+    --radius-full: 9999px;
+
+    /* Spacing Scale (Base 8px) */
+    --space-hair: 1px;
+    --space-xxs: 4px;
+    --space-xs: 8px;
+    --space-sm: 12px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --space-xl: 32px;
+    --space-xxl: 48px;
+    --space-section: 96px;
+
+    /* Elevation Levels (L0 Flat -> L3 Modal) */
+    --shadow-l0: none;
+    --shadow-l2: 0 4px 16px rgba(0, 0, 0, 0.06);
+    --shadow-l3: 0 12px 32px rgba(0, 0, 0, 0.18);
+
+    /* Unified Velum Semantic Tokens Mapped Strictly to Figma Design System */
+    --velum-bg: #ffffff;
+    --velum-canvas-bg: #ffffff;
     --velum-surface: #ffffff;
-    --velum-surface-muted: #f3f6fb;
-    --velum-surface-hover: #eef3fa;
-    --velum-surface-elevated: rgba(255, 255, 255, 0.99);
-    --velum-surface-rail: rgba(255, 255, 255, 0.99);
-    --velum-surface-glass: rgba(255, 255, 255, 0.98);
-    --velum-border: #e4ebf5;
-    --velum-border-strong: #cfd9e8;
-    --velum-ink-frame: #475569;
-    --velum-ink: #0f172a;
-    --velum-ink-secondary: #475569;
-    --velum-ink-muted: #7b8aa1;
+    --velum-surface-muted: #f7f7f5;
+    --velum-surface-hover: #f1f1f1;
+    --velum-surface-elevated: rgba(255, 255, 255, 0.98);
+    --velum-surface-rail: rgba(255, 255, 255, 0.98);
+    --velum-surface-glass: rgba(255, 255, 255, 0.96);
+    --velum-border: #e6e6e6;
+    --velum-border-strong: #d4d4d4;
+    --velum-ink-frame: #262626;
+    --velum-ink: #000000;
+    --velum-ink-secondary: #262626;
+    --velum-ink-muted: #525252;
 
-    /* Crisp Vibrant Primary & Semantic Accents */
-    --velum-accent: #2563eb;
-    --velum-accent-hover: #1d4ed8;
-    --velum-accent-soft: #eaf2ff;
-    --velum-accent-ink: #1d4ed8;
-    --velum-accent-ring: rgba(37, 99, 235, 0.25);
-    --velum-selection-halo: #2563eb;
-    --velum-snap-guide: #ec4899;
-    --velum-nib: #ff5a1f;
-    --velum-brass: #f59e0b;
-    --velum-brass-soft: #fef8dc;
-    --velum-pine: #10b981;
-    --velum-danger: #ef4444;
+    /* Primary Monochrome Action & Semantic Tokens */
+    --velum-accent: #000000;
+    --velum-accent-hover: #1f1f1f;
+    --velum-accent-soft: #f7f7f5;
+    --velum-accent-ink: #000000;
+    --velum-accent-ring: rgba(0, 0, 0, 0.14);
+    --velum-selection-halo: #000000;
+    --velum-snap-guide: #ff3d8b;
+    --velum-nib: #ff3d8b;
+    --velum-brass: #b45309;
+    --velum-brass-soft: #f4ecd6;
+    --velum-pine: #1ea64a;
+    --velum-danger: #dc2626;
 
-    /* Crisp High-Definition Elevation Shadows */
-    --velum-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-    --velum-shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.045), 0 1px 2px rgba(15, 23, 42, 0.03);
-    --velum-shadow-md: 0 8px 24px -6px rgba(15, 23, 42, 0.075), 0 2px 6px -1px rgba(15, 23, 42, 0.035);
-    --velum-shadow-lg: 0 18px 40px -10px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
-    --velum-plate-shadow: 0 4px 18px rgba(15, 23, 42, 0.045), 0 1px 2px rgba(15, 23, 42, 0.03);
-    --velum-plate-shadow-hover: 0 12px 30px -6px rgba(37, 99, 235, 0.14), 0 3px 10px -2px rgba(15, 23, 42, 0.06);
+    /* Restraint Elevation Shadows */
+    --velum-shadow-xs: none;
+    --velum-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.04);
+    --velum-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.06);
+    --velum-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.18);
+    --velum-plate-shadow: none;
+    --velum-plate-shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.06);
 
-    /* Custom Aesthetic Scrollbar Tokens */
-    --velum-scroll-thumb: rgba(15, 23, 42, 0.14);
-    --velum-scroll-thumb-hover: rgba(15, 23, 42, 0.28);
+    /* Custom Scrollbar Tokens */
+    --velum-scroll-thumb: rgba(0, 0, 0, 0.16);
+    --velum-scroll-thumb-hover: rgba(0, 0, 0, 0.34);
 
-    /* Segmented Control Elevation Tokens */
-    --velum-segment-track: #eef2f8;
+    /* Segmented Control Tokens */
+    --velum-segment-track: #ecece8;
     --velum-segment-active: #ffffff;
 
     /* Motion Tokens */
@@ -182,79 +234,89 @@
   }
 
   .dark {
-    /* Crisp High-Contrast Pro Dark Mode Tokens */
-    --velum-bg: #0c0f16;
-    --velum-canvas-bg: #0e1118;
-    --velum-surface: #151923;
-    --velum-surface-muted: #1e2432;
-    --velum-surface-hover: #252c3d;
-    --velum-surface-elevated: rgba(21, 25, 35, 0.99);
-    --velum-surface-rail: rgba(21, 25, 35, 0.99);
-    --velum-surface-glass: rgba(21, 25, 35, 0.98);
-    --velum-border: #252c3b;
-    --velum-border-strong: #374156;
-    --velum-ink-frame: #8290a8;
-    --velum-ink: #f8fafc;
-    --velum-ink-secondary: #a8b5ca;
-    --velum-ink-muted: #76849d;
+    /* High-Contrast Monochrome Dark Mode Tokens */
+    --primary: #ffffff;
+    --on-primary: #000000;
+    --canvas: #0a0a0b;
+    --inverse-canvas: #ffffff;
+    --surface-soft: #161618;
+    --hairline: #27272a;
+    --hairline-soft: #1f1f23;
+    --ink: #ffffff;
+    --inverse-ink: #000000;
+    --on-inverse-soft: rgba(255, 255, 255, 0.16);
 
-    /* Electric Azure Accent (#3B82F6) */
-    --velum-accent: #3b82f6;
-    --velum-accent-hover: #60a5fa;
-    --velum-accent-soft: rgba(59, 130, 246, 0.18);
-    --velum-accent-ink: #60a5fa;
-    --velum-accent-ring: rgba(59, 130, 246, 0.36);
-    --velum-selection-halo: #3b82f6;
-    --velum-snap-guide: #f472b6;
-    --velum-nib: #ff703d;
+    --velum-bg: #0a0a0b;
+    --velum-canvas-bg: #0e0e10;
+    --velum-surface: #141416;
+    --velum-surface-muted: #1c1c20;
+    --velum-surface-hover: #252529;
+    --velum-surface-elevated: rgba(20, 20, 22, 0.98);
+    --velum-surface-rail: rgba(20, 20, 22, 0.98);
+    --velum-surface-glass: rgba(20, 20, 22, 0.96);
+    --velum-border: #27272a;
+    --velum-border-strong: #3f3f46;
+    --velum-ink-frame: #a1a1aa;
+    --velum-ink: #ffffff;
+    --velum-ink-secondary: #d4d4d8;
+    --velum-ink-muted: #a1a1aa;
+
+    --velum-accent: #ffffff;
+    --velum-accent-hover: #e4e4e7;
+    --velum-accent-soft: rgba(255, 255, 255, 0.1);
+    --velum-accent-ink: #ffffff;
+    --velum-accent-ring: rgba(255, 255, 255, 0.24);
+    --velum-selection-halo: #c5b0f4;
+    --velum-snap-guide: #ff3d8b;
+    --velum-nib: #ff3d8b;
     --velum-brass: #fbbf24;
     --velum-brass-soft: rgba(251, 191, 36, 0.16);
-    --velum-pine: #34d399;
+    --velum-pine: #22c55e;
     --velum-danger: #f87171;
 
-    --velum-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.42);
-    --velum-shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.44);
-    --velum-shadow-md: 0 10px 28px -4px rgba(0, 0, 0, 0.56);
-    --velum-shadow-lg: 0 20px 48px -10px rgba(0, 0, 0, 0.7);
-    --velum-plate-shadow: 0 6px 20px rgba(0, 0, 0, 0.44);
-    --velum-plate-shadow-hover: 0 12px 32px -6px rgba(0, 0, 0, 0.62);
+    --velum-shadow-xs: none;
+    --velum-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.35);
+    --velum-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.48);
+    --velum-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.65);
+    --velum-plate-shadow: none;
+    --velum-plate-shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.5);
 
-    --velum-scroll-thumb: rgba(248, 250, 252, 0.16);
-    --velum-scroll-thumb-hover: rgba(248, 250, 252, 0.3);
+    --velum-scroll-thumb: rgba(255, 255, 255, 0.18);
+    --velum-scroll-thumb-hover: rgba(255, 255, 255, 0.34);
 
-    --velum-segment-track: #0c0f16;
-    --velum-segment-active: #1e2432;
+    --velum-segment-track: #161618;
+    --velum-segment-active: #27272a;
   }
 
   /* ============================================================================
-   * DISTINCT VIBRANT APP IDENTITIES — Sketch (Indigo), Workshop (Orange), Architect (Azure)
+   * UNIFIED EDITORIAL MONOCHROME WORKSPACE MODES (Sketch, Workshop, Architect)
    * ============================================================================ */
   [data-workspace-mode="sketch"] {
-    --velum-bg: #f8f9fc;
+    --velum-bg: #ffffff;
     --velum-canvas-bg: #ffffff;
     --velum-surface: #ffffff;
-    --velum-border: #e4e7f2;
-    --velum-accent: #4f46e5;
-    --velum-accent-hover: #4338ca;
-    --velum-accent-soft: #e0dfff;
-    --velum-selection-halo: #4f46e5;
+    --velum-border: #e6e6e6;
+    --velum-accent: #000000;
+    --velum-accent-hover: #262626;
+    --velum-accent-soft: #f7f7f5;
+    --velum-selection-halo: #000000;
   }
 
   .dark [data-workspace-mode="sketch"],
   [data-workspace-mode="sketch"].dark {
-    --velum-bg: #0d0f17;
-    --velum-canvas-bg: #0f121b;
-    --velum-surface: #161a26;
-    --velum-border: #272d3f;
-    --velum-accent: #818cf8;
-    --velum-accent-hover: #a5b4fc;
-    --velum-accent-soft: rgba(129, 140, 248, 0.22);
-    --velum-selection-halo: #818cf8;
+    --velum-bg: #0a0a0b;
+    --velum-canvas-bg: #0e0e10;
+    --velum-surface: #141416;
+    --velum-border: #27272a;
+    --velum-accent: #c5b0f4;
+    --velum-accent-hover: #d8c8fa;
+    --velum-accent-soft: rgba(197, 176, 244, 0.16);
+    --velum-selection-halo: #c5b0f4;
   }
 
   [data-workspace-mode="sketch"][data-sketch-heading="editorial"] .sketch-heading-font {
-    font-family: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    letter-spacing: -0.018em;
+    font-family: var(--sans);
+    letter-spacing: -0.02em;
   }
 
   [data-workspace-mode="sketch"][data-sketch-heading="hand"] .sketch-heading-font {
@@ -264,60 +326,60 @@
   }
 
   [data-workspace-mode="workshop"] {
-    --velum-bg: #fafafa;
-    --velum-canvas-bg: #fcfcfd;
+    --velum-bg: #ffffff;
+    --velum-canvas-bg: #ffffff;
     --velum-surface: #ffffff;
-    --velum-border: #e6e8ef;
-    --velum-accent: #ff5a1f;
-    --velum-accent-hover: #e5480f;
-    --velum-accent-soft: #fff1eb;
-    --velum-selection-halo: #ff5a1f;
+    --velum-border: #e6e6e6;
+    --velum-accent: #000000;
+    --velum-accent-hover: #262626;
+    --velum-accent-soft: #f7f7f5;
+    --velum-selection-halo: #000000;
   }
 
   .dark [data-workspace-mode="workshop"],
   [data-workspace-mode="workshop"].dark {
-    --velum-bg: #101116;
-    --velum-canvas-bg: #121319;
-    --velum-surface: #191b23;
-    --velum-border: #2a2d3a;
-    --velum-accent: #ff703d;
-    --velum-accent-hover: #ff8a60;
-    --velum-accent-soft: rgba(255, 112, 61, 0.18);
-    --velum-selection-halo: #ff703d;
+    --velum-bg: #0a0a0b;
+    --velum-canvas-bg: #0e0e10;
+    --velum-surface: #141416;
+    --velum-border: #27272a;
+    --velum-accent: #dceeb1;
+    --velum-accent-hover: #eaf5cc;
+    --velum-accent-soft: rgba(220, 238, 177, 0.15);
+    --velum-selection-halo: #dceeb1;
   }
 
   [data-workspace-mode="workshop"] .velum-instrument-rail {
-    border-radius: 14px;
-    box-shadow: var(--velum-shadow-sm);
+    border-radius: 16px;
+    box-shadow: var(--shadow-l2);
   }
 
   [data-workspace-mode="pro"] {
-    --velum-bg: #f8fafc;
-    --velum-canvas-bg: #fcfdfe;
+    --velum-bg: #ffffff;
+    --velum-canvas-bg: #ffffff;
     --velum-surface: #ffffff;
-    --velum-border: #e2e8f0;
-    --velum-accent: #2563eb;
-    --velum-accent-hover: #1d4ed8;
-    --velum-accent-soft: #eaf2ff;
-    --velum-selection-halo: #2563eb;
+    --velum-border: #e6e6e6;
+    --velum-accent: #000000;
+    --velum-accent-hover: #262626;
+    --velum-accent-soft: #f7f7f5;
+    --velum-selection-halo: #000000;
   }
 
   .dark [data-workspace-mode="pro"],
   [data-workspace-mode="pro"].dark {
-    --velum-bg: #0c0f16;
-    --velum-canvas-bg: #0e1118;
-    --velum-surface: #151923;
-    --velum-border: #252c3b;
-    --velum-accent: #3b82f6;
-    --velum-accent-hover: #60a5fa;
-    --velum-accent-soft: rgba(59, 130, 246, 0.18);
-    --velum-selection-halo: #3b82f6;
+    --velum-bg: #0a0a0b;
+    --velum-canvas-bg: #0e0e10;
+    --velum-surface: #141416;
+    --velum-border: #27272a;
+    --velum-accent: #f3c9b6;
+    --velum-accent-hover: #f8ddd0;
+    --velum-accent-soft: rgba(243, 201, 182, 0.16);
+    --velum-selection-halo: #f3c9b6;
   }
 
   [data-workspace-mode="pro"] .velum-instrument-rail {
-    border-radius: 10px;
+    border-radius: 12px;
     border-width: 1px;
-    box-shadow: var(--velum-shadow-sm);
+    box-shadow: var(--shadow-l2);
   }
 
   /* Studio Palette 2: Archival Warm Limestone & Deep Terracotta */
@@ -530,24 +592,20 @@
   }
 
   body {
-    font-family: var(--font-sans);
+    font-family: var(--sans);
     background-color: var(--velum-bg);
     color: var(--velum-ink);
+    font-feature-settings: "kern" 1;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    letter-spacing: 0.005em;
-    word-spacing: 0.02em;
-  }
-
-  .dark body,
-  .dark {
-    letter-spacing: 0.008em;
+    letter-spacing: -0.01em;
   }
 
   h1, h2, h3, .font-display {
-    font-family: var(--font-display);
-    letter-spacing: -0.022em;
+    font-family: var(--sans);
+    font-feature-settings: "kern" 1;
+    letter-spacing: -0.02em;
     text-wrap: balance;
   }
 
@@ -760,33 +818,27 @@
  * ARCHITECTURAL DRAFTING ATELIER SURFACES (Cotton Vellum, Blueprint, Sculpted Folios)
  * ============================================================================ */
 
-/* Luminous Airy Sky-Ice Field (zero muddy noise filter) */
+/* Flat Editorial Neutral Field (Figma --surface-soft #f7f7f5 / dark #0a0a0b) */
 .velum-vellum-field {
-  background-color: var(--velum-bg);
-  background-image:
-    radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.11), transparent 44%),
-    radial-gradient(circle at 88% 6%, rgba(99, 102, 241, 0.08), transparent 40%),
-    linear-gradient(165deg, #edf5fd 0%, #f5f8fd 52%, #eef4fc 100%);
+  background-color: #f7f7f5;
+  background-image: none;
 }
 
 .dark .velum-vellum-field {
-  background-color: var(--velum-bg);
-  background-image:
-    radial-gradient(circle at 14% 0%, rgba(59, 130, 246, 0.14), transparent 46%),
-    radial-gradient(circle at 86% 8%, rgba(255, 112, 61, 0.07), transparent 42%),
-    linear-gradient(165deg, #0b0e15 0%, #0e121b 100%);
+  background-color: #0a0a0b;
+  background-image: none;
 }
 
-/* Ultra-Clean HD Thumbnail Paper (crisp subtle dot lattice, zero grain) */
+/* Ultra-Clean HD Thumbnail Paper (crisp subtle dot lattice, neutral monochrome) */
 .velum-paper-vellum {
-  background-color: #fafcfe;
-  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+  background-color: #f7f7f5;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 1px);
   background-size: 18px 18px;
 }
 
 .dark .velum-paper-vellum {
-  background-color: #121621;
-  background-image: radial-gradient(rgba(248, 250, 252, 0.08) 1px, transparent 1px);
+  background-color: #141416;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
   background-size: 18px 18px;
 }
 
@@ -888,13 +940,11 @@
   background-repeat: no-repeat;
 }
 
-/* Precision studio dark footer surface */
+/* Clean Monochrome Editorial Footer Surface */
 .velum-footer-surface {
-  background-color: #0c0e12;
-  background-image:
-    radial-gradient(circle at 18% 0%, rgba(88, 130, 255, 0.11), transparent 46%),
-    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 26px 26px;
+  background-color: var(--canvas);
+  color: var(--ink);
+  border-top: 1px solid var(--hairline);
 }
 
 /* Varied Sculptural Architectural Surfaces — All layered inside @layer components */
@@ -1808,5 +1858,397 @@ textarea:focus-visible,
   animation: velum-emote-rise 1.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
+
+/* ============================================================================
+ * FIGMA DESIGN SYSTEM — EXACT TYPOGRAPHY, COLOR BLOCKS, MARQUEE & COMPONENTS
+ * ============================================================================ */
+
+/* Typography Scale */
+.figma-display-xl {
+  font-family: var(--sans);
+  font-size: clamp(2.75rem, 6vw, 5.375rem); /* 44px -> 86px */
+  font-weight: 500;
+  line-height: 1.0;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.figma-display-lg {
+  font-family: var(--sans);
+  font-size: clamp(2.15rem, 4.4vw, 4rem); /* 34px -> 64px */
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+.figma-section-heading {
+  font-family: var(--sans);
+  font-size: clamp(1.5rem, 2.8vw, 2.5rem); /* 24px -> 40px */
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.figma-headline {
+  font-family: var(--sans);
+  font-size: 1.625rem; /* 26px */
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.figma-subhead {
+  font-family: var(--sans);
+  font-size: clamp(1.125rem, 1.8vw, 1.625rem); /* 18px -> 26px */
+  font-weight: 400;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+}
+
+.figma-eyebrow {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.figma-caption {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.0;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Oversized Hand-Cut Pastel & Deep Color-Block Sections (Zero Shadow, L0 Flat) */
+.figma-color-block {
+  border-radius: 24px;
+  padding: 48px;
+  box-shadow: none;
+}
+
+.figma-block-lime {
+  background-color: var(--block-lime);
+  color: #000000;
+}
+
+.figma-block-lilac {
+  background-color: var(--block-lilac);
+  color: #000000;
+}
+
+.figma-block-cream {
+  background-color: var(--block-cream);
+  color: #000000;
+}
+
+.figma-block-mint {
+  background-color: var(--block-mint);
+  color: #000000;
+}
+
+.figma-block-pink {
+  background-color: var(--block-pink);
+  color: #000000;
+}
+
+.figma-block-coral {
+  background-color: var(--block-coral);
+  color: #000000;
+}
+
+.figma-block-navy {
+  background-color: var(--block-navy);
+  color: #ffffff;
+}
+
+/* Inline Release Notes Lilac Promo Banner (8px radius) */
+.figma-promo-banner {
+  background-color: var(--block-lilac);
+  color: #000000;
+  border-radius: 8px;
+  padding: 16px 24px;
+}
+
+/* Pill Buttons (50px radius, 44px min-height, 0.97 press micro-scale) */
+.figma-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 22px;
+  border-radius: 50px;
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.006em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 150ms var(--velum-ease), background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+}
+
+.figma-btn:active {
+  transform: scale(0.97);
+}
+
+.figma-btn-primary {
+  background-color: #000000;
+  color: #ffffff;
+  border: 1px solid transparent;
+}
+.figma-btn-primary:hover {
+  background-color: #222222;
+}
+.dark .figma-btn-primary {
+  background-color: #ffffff;
+  color: #000000;
+}
+.dark .figma-btn-primary:hover {
+  background-color: #e4e4e7;
+}
+
+.figma-btn-primary-fixed {
+  background-color: #000000;
+  color: #ffffff;
+  border: 1px solid transparent;
+}
+.figma-btn-primary-fixed:hover {
+  background-color: #222222;
+}
+
+.figma-btn-secondary {
+  background-color: #ffffff;
+  color: #000000;
+  border: 1px solid #e6e6e6;
+}
+.figma-btn-secondary:hover {
+  background-color: #f7f7f5;
+}
+.dark .figma-btn-secondary {
+  background-color: #141416;
+  color: #ffffff;
+  border-color: #27272a;
+}
+.dark .figma-btn-secondary:hover {
+  background-color: #1c1c20;
+}
+
+.figma-btn-on-color {
+  background-color: #ffffff;
+  color: #000000;
+  border: 1px solid transparent;
+}
+.figma-btn-on-color:hover {
+  background-color: #f7f7f5;
+}
+
+/* Single-Shot Magenta Promo CTA (#ff3d8b) — max 1 per page */
+.figma-btn-magenta {
+  background-color: #ff3d8b;
+  color: #ffffff;
+  border: 1px solid transparent;
+}
+.figma-btn-magenta:hover {
+  background-color: #e52e79;
+}
+
+/* Circular 40px Icon Buttons (44px mobile) */
+.figma-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  background-color: #f7f7f5;
+  color: #000000;
+  cursor: pointer;
+  transition: transform 150ms var(--velum-ease), background-color 150ms ease;
+}
+.figma-icon-btn:hover {
+  background-color: #eaeae7;
+}
+.figma-icon-btn:active {
+  transform: scale(0.95);
+}
+.dark .figma-icon-btn {
+  background-color: #1c1c20;
+  color: #ffffff;
+}
+.dark .figma-icon-btn:hover {
+  background-color: #27272a;
+}
+
+.figma-icon-btn-inverse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 150ms var(--velum-ease), background-color 150ms ease;
+}
+.figma-icon-btn-inverse:hover {
+  background-color: rgba(255, 255, 255, 0.26);
+}
+
+/* Text Inputs (8px radius, 48px min-height, crisp #000000 focus ring) */
+.figma-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #e6e6e6;
+  background-color: #ffffff;
+  color: #000000;
+  font-family: var(--sans);
+  font-size: 16px;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.figma-input:focus {
+  border-color: #000000;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.08);
+}
+.dark .figma-input {
+  background-color: #141416;
+  border-color: #27272a;
+  color: #ffffff;
+}
+.dark .figma-input:focus {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14);
+}
+
+/* Hairline Cards (L1) & Soft Template Tiles (L0) */
+.figma-pricing-card {
+  background-color: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: 24px;
+  padding: 24px;
+}
+
+.figma-template-card {
+  background-color: var(--surface-soft);
+  border-radius: 8px;
+  padding: 16px;
+  transition: background-color 150ms ease, transform 150ms var(--velum-ease);
+}
+.figma-template-card:hover {
+  background-color: #efefec;
+}
+.dark .figma-template-card:hover {
+  background-color: #222227;
+}
+
+/* Comparison Table 16px Circular Green Checkmark */
+.figma-checkmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  border: 1.5px solid #1ea64a;
+  color: #1ea64a;
+  flex-shrink: 0;
+}
+.dark .figma-checkmark {
+  background-color: transparent;
+  border-color: #22c55e;
+  color: #22c55e;
+}
+
+/* 36px Black Marquee Strip */
+@keyframes figma-marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.figma-marquee-strip {
+  height: 36px;
+  background-color: #000000;
+  color: #ffffff;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  border-block: 1px solid #000000;
+}
+.dark .figma-marquee-strip {
+  background-color: #141416;
+  border-color: #27272a;
+}
+
+.figma-marquee-track {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  white-space: nowrap;
+  width: max-content;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  animation: figma-marquee-scroll 34s linear infinite;
+}
+
+.figma-marquee-strip:hover .figma-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Responsive Breakpoints per Exact Figma Spec (1280 / 960 / 768 / 560) */
+@media (max-width: 1024px) {
+  .figma-color-block {
+    padding: 36px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Color blocks go full-bleed on mobile with 0px outer radius */
+  .figma-color-block-bleed {
+    border-radius: 0 !important;
+    padding: 32px 20px !important;
+  }
+  .figma-icon-btn,
+  .figma-icon-btn-inverse {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 560px) {
+  .figma-display-xl {
+    font-size: 2.75rem;
+    letter-spacing: -0.025em;
+  }
+  .figma-mobile-full-cta,
+  .figma-cta-responsive {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .figma-marquee-track {
+    animation: none;
+  }
+}
+
 
 

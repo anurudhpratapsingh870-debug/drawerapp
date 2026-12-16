@@ -1,0 +1,784 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SceneDocument } from '../../types/excalidraw';
+import {
+  DeckBrandKit,
+  DeckLiveSessionState,
+  DeckSlide,
+  advancePresenterStep,
+  exportEngagementToCsv,
+  exportEngagementToMarkdown,
+  getPresentableSlides,
+  getSlideBuildStepCount,
+} from '../../utils/deckEngine';
+import { generateQrMatrix } from '../../utils/qrCodeSvg';
+import { IconClose, IconDownload } from '../icons/VelumIcons';
+import { DeckSlideStage } from './DeckSlideStage';
+
+interface DeckPresenterModalProps {
+  deckId: string;
+  title: string;
+  slides: DeckSlide[];
+  brandKit?: DeckBrandKit;
+  initialSlideId?: string;
+  allScenes: SceneDocument[];
+  onVotePoll: (slideId: string, optionId: string) => void;
+  onSubmitWord?: (slideId: string, word: string) => void;
+  onSyncLiveSlides?: (liveSlides: DeckSlide[]) => void;
+  onOpenPortalScene: (sceneId: string) => void;
+  onClose: () => void;
+}
+
+interface InkStroke {
+  color: string;
+  points: { x: number; y: number }[];
+}
+
+function formatTimer(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function downloadTextFile(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function DeckPresenterModal({
+  deckId,
+  title,
+  slides,
+  brandKit,
+  initialSlideId,
+  allScenes,
+  onVotePoll,
+  onSubmitWord,
+  onSyncLiveSlides,
+  onOpenPortalScene,
+  onClose,
+}: DeckPresenterModalProps) {
+  const presentable = getPresentableSlides(slides);
+  const startIdx = Math.max(
+    0,
+    presentable.findIndex((s) => s.id === initialSlideId)
+  );
+
+  const [slideIdx, setSlideIdx] = useState(startIdx);
+  const [buildStep, setBuildStep] = useState(1);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [showNotes, setShowNotes] = useState(true);
+  const [laserEnabled, setLaserEnabled] = useState(false);
+  const [laserPos, setLaserPos] = useState<{ x: number; y: number } | null>(null);
+
+  // Temporary Drawing Pen (D toggle, X clear)
+  const [drawEnabled, setDrawEnabled] = useState(false);
+  const [penColor, setPenColor] = useState('#dc2626');
+  const [strokes, setStrokes] = useState<InkStroke[]>([]);
+  const drawingStrokeRef = useRef<InkStroke | null>(null);
+  const stageOverlayRef = useRef<SVGSVGElement | null>(null);
+
+  // Transition visual cue
+  const [transitionActive, setTransitionActive] = useState(false);
+
+  // Live Audience Participation + QR Session
+  const [liveSession, setLiveSession] = useState<DeckLiveSessionState | null>(null);
+  const [liveDrawerOpen, setLiveDrawerOpen] = useState(false);
+  const [startingLive, setStartingLive] = useState(false);
+
+  // Viewer dwell analytics tracking
+  const viewerIdRef = useRef(`pr_${Math.random().toString(36).slice(2, 8)}`);
+  const slideEnteredAtRef = useRef(Date.now());
+  const prevTrackedRef = useRef<{ id: string; title: string; idx: number } | null>(null);
+
+  const currentSlide = presentable[slideIdx] || presentable[0];
+  const maxBuild = currentSlide ? getSlideBuildStepCount(currentSlide) : 1;
+
+  // Render live slide data when liveSession updates polls/word clouds
+  const mergedCurrentSlide = useMemo(() => {
+    if (!currentSlide || !liveSession) return currentSlide;
+    return liveSession.slides.find((s) => s.id === currentSlide.id) || currentSlide;
+  }, [currentSlide, liveSession]);
+
+  const pinnedQa = useMemo(() => {
+    if (!liveSession) return null;
+    const pinned = liveSession.qaQuestions.find((q) => q.pinned);
+    return pinned ? { author: pinned.author, text: pinned.text } : null;
+  }, [liveSession]);
+
+  const emitDwellBeacon = useCallback(
+    (sId: string, sTitle: string, idx: number) => {
+      if (!deckId) return;
+      const dwellSec = Math.max(
+        1,
+        Math.round((Date.now() - slideEnteredAtRef.current) / 1000)
+      );
+      void fetch(`/api/deck-analytics/${encodeURIComponent(deckId)}/event`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          viewerId: viewerIdRef.current,
+          source: 'Presenter',
+          slideId: sId,
+          slideTitle: sTitle,
+          slideIdx: idx,
+          dwellSec,
+        }),
+      }).catch(() => undefined);
+    },
+    [deckId]
+  );
+
+  useEffect(() => {
+    if (!currentSlide) return;
+    if (prevTrackedRef.current && prevTrackedRef.current.id !== currentSlide.id) {
+      emitDwellBeacon(
+        prevTrackedRef.current.id,
+        prevTrackedRef.current.title,
+        prevTrackedRef.current.idx
+      );
+    }
+    slideEnteredAtRef.current = Date.now();
+    prevTrackedRef.current = {
+      id: currentSlide.id,
+      title: currentSlide.title,
+      idx: slideIdx,
+    };
+
+    // Subtle transition entrance
+    setTransitionActive(true);
+    const tid = window.setTimeout(() => setTransitionActive(false), 180);
+    return () => window.clearTimeout(tid);
+  }, [currentSlide, emitDwellBeacon, slideIdx]);
+
+  useEffect(() => {
+    return () => {
+      if (prevTrackedRef.current) {
+        emitDwellBeacon(
+          prevTrackedRef.current.id,
+          prevTrackedRef.current.title,
+          prevTrackedRef.current.idx
+        );
+      }
+    };
+  }, [emitDwellBeacon]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Poll active live session for audience votes, words, Q&A, reactions, and remote nav
+  useEffect(() => {
+    if (!liveSession) return;
+    const id = window.setInterval(async () => {
+      try {
+        const resp = await fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}`);
+        const payload = (await resp.json().catch(() => ({}))) as {
+          ok?: boolean;
+          session?: DeckLiveSessionState;
+        };
+        if (resp.ok && payload.ok && payload.session) {
+          setLiveSession(payload.session);
+          onSyncLiveSlides?.(payload.session.slides);
+          if (
+            typeof payload.session.activeSlideIndex === 'number' &&
+            payload.session.activeSlideIndex !== slideIdx &&
+            payload.session.activeSlideIndex < presentable.length
+          ) {
+            setSlideIdx(payload.session.activeSlideIndex);
+            setBuildStep(1);
+          }
+        }
+      } catch {
+        // ignore transient poll errors
+      }
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, [liveSession, onSyncLiveSlides, presentable.length, slideIdx]);
+
+  const stepBy = useCallback(
+    (delta: 1 | -1) => {
+      const next = advancePresenterStep(presentable, slideIdx, buildStep, delta);
+      if (next.slideIdx !== slideIdx) {
+        setStrokes([]); // clear temporary ink on slide advance
+        if (liveSession) {
+          void fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}/presenter`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ op: 'set-slide', activeSlideIndex: next.slideIdx }),
+          }).catch(() => undefined);
+        }
+      }
+      setSlideIdx(next.slideIdx);
+      setBuildStep(next.buildStep);
+    },
+    [buildStep, liveSession, presentable, slideIdx]
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing =
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if (typing) return;
+
+      if (e.key === 'Escape') {
+        onClose();
+      } else if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault();
+        stepBy(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepBy(-1);
+      } else if (e.key.toLowerCase() === 'n') {
+        setShowNotes((v) => !v);
+      } else if (e.key.toLowerCase() === 'l') {
+        setLaserEnabled((v) => !v);
+        setDrawEnabled(false);
+      } else if (e.key.toLowerCase() === 'd') {
+        setDrawEnabled((v) => !v);
+        setLaserEnabled(false);
+      } else if (e.key.toLowerCase() === 'x') {
+        setStrokes([]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose, stepBy]);
+
+  const handleToggleLiveSession = async () => {
+    if (liveSession) {
+      setLiveDrawerOpen((v) => !v);
+      return;
+    }
+    setStartingLive(true);
+    try {
+      const resp = await fetch('/api/deck-live/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deckSceneId: deckId,
+          deckTitle: title,
+          activeSlideIndex: slideIdx,
+          slides: presentable,
+        }),
+      });
+      const payload = (await resp.json().catch(() => ({}))) as {
+        ok?: boolean;
+        session?: DeckLiveSessionState;
+      };
+      if (resp.ok && payload.ok && payload.session) {
+        setLiveSession(payload.session);
+        setLiveDrawerOpen(true);
+      }
+    } finally {
+      setStartingLive(false);
+    }
+  };
+
+  const handlePresenterOp = async (body: Record<string, unknown>) => {
+    if (!liveSession) return;
+    const resp = await fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}/presenter`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const payload = (await resp.json().catch(() => ({}))) as {
+      ok?: boolean;
+      session?: DeckLiveSessionState;
+    };
+    if (resp.ok && payload.ok && payload.session) {
+      setLiveSession(payload.session);
+      onSyncLiveSlides?.(payload.session.slides);
+    }
+  };
+
+  const handleDrawPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!drawEnabled || !stageOverlayRef.current) return;
+    const rect = stageOverlayRef.current.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 1000;
+    const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 562.5;
+    const nextStroke: InkStroke = { color: penColor, points: [{ x, y }] };
+    drawingStrokeRef.current = nextStroke;
+    setStrokes((prev) => [...prev, nextStroke]);
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  };
+
+  const handleDrawPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!drawEnabled || !drawingStrokeRef.current || !stageOverlayRef.current) return;
+    const rect = stageOverlayRef.current.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 1000;
+    const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 562.5;
+    drawingStrokeRef.current.points.push({ x, y });
+    const updated = drawingStrokeRef.current;
+    setStrokes((prev) => [...prev.slice(0, -1), { ...updated, points: [...updated.points] }]);
+  };
+
+  const handleDrawPointerUp = () => {
+    drawingStrokeRef.current = null;
+  };
+
+  const liveJoinUrl = useMemo(() => {
+    if (!liveSession) return '';
+    return `${window.location.origin}/deck-live/${liveSession.sessionId}`;
+  }, [liveSession]);
+
+  const qrMatrix = useMemo(
+    () => (liveJoinUrl ? generateQrMatrix(liveJoinUrl) : []),
+    [liveJoinUrl]
+  );
+
+  if (!currentSlide || !mergedCurrentSlide) return null;
+
+  const transitionClass = transitionActive
+    ? currentSlide.transition === 'scale'
+      ? 'scale-[0.985] opacity-85'
+      : currentSlide.transition === 'slide'
+      ? 'translate-x-2 opacity-85'
+      : 'opacity-80'
+    : 'scale-100 translate-x-0 opacity-100';
+
+  const recentReactions = (liveSession?.reactions || []).slice(-5);
+
+  return (
+    <div
+      data-testid="deck-presenter-modal"
+      onPointerMove={(e) => {
+        if (laserEnabled) setLaserPos({ x: e.clientX, y: e.clientY });
+      }}
+      className="fixed inset-0 z-50 bg-[#0a0a0b] text-[#ffffff] flex flex-col overflow-hidden"
+    >
+      {/* Top Presenter HUD */}
+      <div className="h-14 shrink-0 px-4 sm:px-6 border-b border-[#2a2a2e] flex items-center justify-between gap-2 overflow-x-auto">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="font-mono text-[11px] uppercase tracking-[0.07em] opacity-65 whitespace-nowrap">
+            Live Presenter View
+          </span>
+          <span aria-hidden="true" className="opacity-35 hidden sm:inline">/</span>
+          <span className="text-[13px] font-semibold truncate hidden sm:inline">{title}</span>
+        </div>
+
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <span
+            data-testid="deck-presenter-timer"
+            className="font-mono text-[12px] tabular-nums px-2.5 py-1 rounded-[7px] bg-[#1b1b1f] border border-[#2a2a2e] whitespace-nowrap"
+          >
+            {formatTimer(elapsedSec)}
+          </span>
+
+          <button
+            type="button"
+            data-testid="deck-presenter-live-btn"
+            disabled={startingLive}
+            onClick={() => void handleToggleLiveSession()}
+            className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
+              liveSession
+                ? 'bg-[#16a34a] border-[#16a34a] text-[#ffffff]'
+                : 'border-[#2a2a2e] hover:border-[#ffffff]'
+            }`}
+          >
+            {startingLive
+              ? 'Starting…'
+              : liveSession
+              ? `Live Q&A (${liveSession.qaQuestions.length})`
+              : 'Go Live · QR'}
+          </button>
+
+          <button
+            type="button"
+            data-testid="deck-presenter-laser-btn"
+            onClick={() => {
+              setLaserEnabled((v) => !v);
+              setDrawEnabled(false);
+            }}
+            className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
+              laserEnabled
+                ? 'bg-[#dc2626] border-[#dc2626] text-[#ffffff]'
+                : 'border-[#2a2a2e] hover:border-[#ffffff]'
+            }`}
+          >
+            Laser (L)
+          </button>
+
+          <button
+            type="button"
+            data-testid="deck-presenter-draw-btn"
+            onClick={() => {
+              setDrawEnabled((v) => !v);
+              setLaserEnabled(false);
+            }}
+            className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
+              drawEnabled
+                ? 'bg-[#2563eb] border-[#2563eb] text-[#ffffff]'
+                : 'border-[#2a2a2e] hover:border-[#ffffff]'
+            }`}
+          >
+            Pen (D)
+          </button>
+
+          {drawEnabled && (
+            <div className="hidden md:flex items-center gap-1 px-1.5 py-1 rounded-[7px] bg-[#1b1b1f] border border-[#2a2a2e]">
+              {['#dc2626', '#2563eb', '#16a34a', '#ffffff'].map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  aria-label={`Pen color ${hex}`}
+                  onClick={() => setPenColor(hex)}
+                  style={{ backgroundColor: hex }}
+                  className={`w-4 h-4 rounded-full cursor-pointer ${
+                    penColor === hex ? 'ring-2 ring-[#ffffff]' : 'opacity-70'
+                  }`}
+                />
+              ))}
+              {strokes.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="deck-presenter-clear-ink"
+                  onClick={() => setStrokes([])}
+                  className="ml-1 text-[10.5px] font-mono underline cursor-pointer"
+                >
+                  Clear (X)
+                </button>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            data-testid="deck-presenter-notes-toggle"
+            onClick={() => setShowNotes((v) => !v)}
+            className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
+              showNotes
+                ? 'bg-[#ffffff] text-[#000000] border-[#ffffff]'
+                : 'border-[#2a2a2e] hover:border-[#ffffff]'
+            }`}
+          >
+            Notes (N)
+          </button>
+
+          <button
+            type="button"
+            data-testid="deck-presenter-close-btn"
+            onClick={onClose}
+            aria-label="Exit Presenter View"
+            className="h-8 px-3 rounded-[8px] border border-[#2a2a2e] hover:bg-[#1f1f23] text-[12px] font-medium flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            <IconClose size={13} />
+            <span>Exit</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Presenter Stage + Drawers */}
+      <div className="flex-1 min-h-0 flex overflow-hidden relative">
+        <div className="flex-1 min-w-0 flex items-center justify-center p-4 sm:p-8 overflow-auto">
+          <div className={`w-full max-w-5xl relative transition-all duration-200 ${transitionClass}`}>
+            <DeckSlideStage
+              slide={mergedCurrentSlide}
+              slideNumber={slideIdx + 1}
+              totalSlides={presentable.length}
+              allScenes={allScenes}
+              brandKit={brandKit}
+              presenterBuildStep={buildStep}
+              isPresenting={true}
+              pinnedQa={pinnedQa}
+              onVotePoll={(optId) => {
+                onVotePoll(currentSlide.id, optId);
+                if (liveSession) {
+                  void fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}/interact`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'vote', slideId: currentSlide.id, optionId: optId }),
+                  }).catch(() => undefined);
+                }
+              }}
+              onSubmitWord={
+                onSubmitWord ? (w) => onSubmitWord(currentSlide.id, w) : undefined
+              }
+              onOpenPortalScene={(sceneId) => {
+                onClose();
+                onOpenPortalScene(sceneId);
+              }}
+            />
+
+            {/* Temporary Drawing Pen Ink Overlay */}
+            {(drawEnabled || strokes.length > 0) && (
+              <svg
+                ref={stageOverlayRef}
+                data-testid="deck-presenter-ink-layer"
+                viewBox="0 0 1000 562.5"
+                onPointerDown={handleDrawPointerDown}
+                onPointerMove={handleDrawPointerMove}
+                onPointerUp={handleDrawPointerUp}
+                className={`absolute inset-0 w-full h-full rounded-[14px] ${
+                  drawEnabled ? 'cursor-crosshair pointer-events-auto' : 'pointer-events-none'
+                }`}
+              >
+                {strokes.map((st, idx) => {
+                  if (st.points.length === 0) return null;
+                  const d = st.points
+                    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+                    .join(' ');
+                  return (
+                    <path
+                      key={idx}
+                      d={d}
+                      fill="none"
+                      stroke={st.color}
+                      strokeWidth="4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  );
+                })}
+              </svg>
+            )}
+          </div>
+        </div>
+
+        {/* Live Audience Floating Reactions Overlay */}
+        {recentReactions.length > 0 && (
+          <div className="fixed bottom-20 left-6 z-[55] flex items-center gap-2 pointer-events-none">
+            {recentReactions.map((rx) => (
+              <span
+                key={rx.id}
+                className="px-2.5 py-1 rounded-full bg-[#1b1b1f]/90 border border-[#2a2a2e] text-[14px] shadow-md"
+              >
+                {rx.emoji}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Live QR + Q&A Moderation Drawer */}
+        {liveSession && liveDrawerOpen && (
+          <aside
+            data-testid="deck-presenter-live-drawer"
+            className="w-[340px] shrink-0 border-l border-[#2a2a2e] bg-[#141416] flex flex-col overflow-hidden"
+          >
+            <div className="px-4 py-3 border-b border-[#2a2a2e] flex items-center justify-between">
+              <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-75">
+                Live Audience · {liveSession.participantCount} Joined
+              </span>
+              <button
+                type="button"
+                onClick={() => setLiveDrawerOpen(false)}
+                className="text-[11px] opacity-65 hover:opacity-100 cursor-pointer"
+              >
+                Hide
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
+              {/* QR Code Card */}
+              <div className="rounded-[10px] border border-[#2a2a2e] bg-[#1b1b1f] p-3 flex items-center gap-3">
+                <div className="bg-[#ffffff] p-1.5 rounded-[6px] shrink-0" data-testid="deck-live-qr-svg">
+                  <svg
+                    width="76"
+                    height="76"
+                    viewBox={`0 0 ${qrMatrix.length + 4} ${qrMatrix.length + 4}`}
+                    shapeRendering="crispEdges"
+                    role="img"
+                    aria-label="QR Code to join live session"
+                  >
+                    <rect
+                      width={qrMatrix.length + 4}
+                      height={qrMatrix.length + 4}
+                      fill="#ffffff"
+                    />
+                    <g fill="#000000">
+                      {qrMatrix.map((row, r) =>
+                        row.map((cell, c) =>
+                          cell ? <rect key={`${r}-${c}`} x={c + 2} y={r + 2} width="1" height="1" /> : null
+                        )
+                      )}
+                    </g>
+                  </svg>
+                </div>
+                <div className="min-w-0 space-y-1.5">
+                  <div className="font-mono text-[10px] uppercase opacity-60">
+                    Scan or Open Join Link
+                  </div>
+                  <a
+                    href={`/deck-live/${encodeURIComponent(liveSession.sessionId)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    data-testid="deck-live-join-link"
+                    className="block font-mono text-[11px] underline break-all text-[#93c5fd]"
+                  >
+                    /deck-live/{liveSession.sessionId}
+                  </a>
+                </div>
+              </div>
+
+              {/* Quiz Reveal or Word Cloud Moderation if applicable */}
+              {mergedCurrentSlide.poll?.kind === 'quiz' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handlePresenterOp({ op: 'reveal-quiz', slideId: currentSlide.id })
+                  }
+                  className="w-full h-8 rounded-[8px] bg-[#ffffff] text-[#000000] font-semibold cursor-pointer"
+                >
+                  {mergedCurrentSlide.poll.revealed ? 'Hide Quiz Answer' : 'Reveal Quiz Answer'}
+                </button>
+              )}
+
+              {/* Upvoted Audience Q&A Queue */}
+              <div className="space-y-2">
+                <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-60">
+                  Audience Q&amp;A Queue ({liveSession.qaQuestions.length})
+                </div>
+                {liveSession.qaQuestions
+                  .slice()
+                  .sort((a, b) => b.upvotes - a.upvotes)
+                  .map((q) => (
+                    <div
+                      key={q.id}
+                      className={`rounded-[9px] border p-2.5 space-y-2 ${
+                        q.pinned
+                          ? 'border-[#d97706] bg-[#261d0d]'
+                          : 'border-[#2a2a2e] bg-[#1b1b1f]'
+                      } ${q.answered ? 'opacity-50' : ''}`}
+                    >
+                      <div className="flex items-center justify-between font-mono text-[10px] opacity-65">
+                        <span>{q.author}</span>
+                        <span>▲ {q.upvotes}</span>
+                      </div>
+                      <p className="text-[12.5px] leading-snug">{q.text}</p>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handlePresenterOp({ op: 'pin-qa', questionId: q.id })
+                          }
+                          className="h-6 px-2 rounded border border-[#3f3f46] text-[10.5px] cursor-pointer"
+                        >
+                          {q.pinned ? 'Unpin' : 'Pin on Stage'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handlePresenterOp({ op: 'answer-qa', questionId: q.id })
+                          }
+                          className="h-6 px-2 rounded border border-[#3f3f46] text-[10.5px] cursor-pointer"
+                        >
+                          {q.answered ? 'Reopen' : 'Mark Answered'}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+
+              {/* Post-session CSV & MD Export */}
+              <div className="pt-2 border-t border-[#2a2a2e] grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const csv = exportEngagementToCsv(
+                      title,
+                      liveSession.slides,
+                      liveSession.qaQuestions
+                    );
+                    downloadTextFile('engagement-report.csv', csv, 'text/csv;charset=utf-8');
+                  }}
+                  className="h-8 px-2 rounded-[7px] border border-[#2a2a2e] hover:border-[#ffffff] flex items-center justify-center gap-1 text-[11px] cursor-pointer"
+                >
+                  <IconDownload size={11} />
+                  <span>Q&amp;A CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const md = exportEngagementToMarkdown(
+                      title,
+                      liveSession.slides,
+                      liveSession.qaQuestions
+                    );
+                    downloadTextFile('engagement-summary.md', md, 'text/markdown;charset=utf-8');
+                  }}
+                  className="h-8 px-2 rounded-[7px] border border-[#2a2a2e] hover:border-[#ffffff] flex items-center justify-center gap-1 text-[11px] cursor-pointer"
+                >
+                  <IconDownload size={11} />
+                  <span>Summary MD</span>
+                </button>
+              </div>
+            </div>
+          </aside>
+        )}
+
+        {showNotes && (
+          <aside
+            data-testid="deck-presenter-notes-drawer"
+            className="hidden lg:flex w-[300px] shrink-0 border-l border-[#2a2a2e] bg-[#141416] flex-col p-5 gap-4"
+          >
+            <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-60">
+              Speaker Notes · Slide {slideIdx + 1} of {presentable.length}
+            </div>
+            <div className="flex-1 overflow-y-auto text-[14px] leading-relaxed opacity-90 whitespace-pre-wrap">
+              {currentSlide.speakerNotes.trim() || 'No speaker notes for this slide.'}
+            </div>
+            {presentable[slideIdx + 1] && (
+              <div className="pt-3 border-t border-[#2a2a2e]">
+                <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+                  Up Next
+                </div>
+                <div className="text-[13px] font-semibold mt-1">
+                  {presentable[slideIdx + 1].title}
+                </div>
+              </div>
+            )}
+          </aside>
+        )}
+      </div>
+
+      {/* Bottom Navigation Bar */}
+      <div className="h-14 shrink-0 px-4 sm:px-6 border-t border-[#2a2a2e] flex items-center justify-between gap-3">
+        <div className="font-mono text-[11.5px] opacity-65 tabular-nums">
+          Slide {slideIdx + 1} / {presentable.length}
+          {maxBuild > 1 ? ` · Build step ${buildStep} / ${maxBuild}` : ''}
+          {drawEnabled ? ' · Pen active (press X to clear)' : ''}
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="deck-presenter-prev"
+            onClick={() => stepBy(-1)}
+            disabled={slideIdx === 0 && buildStep === 1}
+            className="h-8 px-3.5 rounded-[8px] border border-[#2a2a2e] hover:border-[#ffffff] disabled:opacity-35 text-[12px] font-medium cursor-pointer"
+          >
+            ← Prev
+          </button>
+          <button
+            type="button"
+            data-testid="deck-presenter-next"
+            onClick={() => stepBy(1)}
+            disabled={slideIdx === presentable.length - 1 && buildStep === maxBuild}
+            className="h-8 px-4 rounded-[8px] bg-[#ffffff] text-[#000000] hover:opacity-90 disabled:opacity-35 text-[12px] font-semibold cursor-pointer"
+          >
+            Next →
+          </button>
+        </div>
+      </div>
+
+      {/* Live Laser Pointer Dot */}
+      {laserEnabled && laserPos && (
+        <div
+          aria-hidden="true"
+          style={{
+            transform: `translate3d(${laserPos.x - 8}px, ${laserPos.y - 8}px, 0)`,
+          }}
+          className="fixed top-0 left-0 w-4 h-4 rounded-full bg-[#dc2626] shadow-[0_0_16px_4px_rgba(220,38,38,0.85)] pointer-events-none z-[60]"
+        />
+      )}
+    </div>
+  );
+}

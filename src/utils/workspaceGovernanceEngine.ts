@@ -2,7 +2,7 @@
  * Workspace Governance, RBAC, Security Policies, Webhooks, API Keys & AI Policy Types/Defaults
  */
 
-import { WorkspaceMember } from '../types/excalidraw';
+import type { WorkspaceMember } from '../types/excalidraw.ts';
 
 export interface WorkspaceTeamGroup {
   id: string;
@@ -27,8 +27,22 @@ export interface WorkspaceWebhookSummary {
   url: string;
   events: Array<'board.updated' | 'share.created' | 'member.invited' | 'comment.added'>;
   enabled: boolean;
+  secretHint?: string;
   lastDeliveryStatus?: string | null;
   lastDeliveryAt?: string | null;
+}
+
+export interface WorkspaceWebhookDelivery {
+  id: string;
+  webhookId: string;
+  webhookName: string;
+  event: string;
+  timestamp: string;
+  ok: boolean;
+  statusCode: number | null;
+  statusText: string;
+  durationMs: number;
+  signatureHeader?: string;
 }
 
 export interface WorkspaceAuditLogEntry {
@@ -67,6 +81,8 @@ export interface WorkspaceSecurityPoliciesExtended {
   verifiedDomain: string;
   domainVerificationToken: string;
   domainVerified: boolean;
+  lastDnsCheckAt?: string | null;
+  lastDnsStatus?: string | null;
   retentionDays: 0 | 30 | 90 | 365;
   requireTwoFactorForAdmins: boolean;
 }
@@ -78,9 +94,11 @@ export interface WorkspaceGovernancePublic {
     enabled: boolean;
     verifiedAt?: string | null;
     backupCodesRemaining: number;
+    challengeRequired?: boolean;
   };
   apiTokens: WorkspaceApiTokenSummary[];
   webhooks: WorkspaceWebhookSummary[];
+  webhookDeliveries: WorkspaceWebhookDelivery[];
   aiConfig: WorkspaceAiConfigPublic;
   auditLogs: WorkspaceAuditLogEntry[];
 }
@@ -98,6 +116,8 @@ export function createDefaultWorkspacePolicies(): WorkspaceSecurityPoliciesExten
     verifiedDomain: 'company.com',
     domainVerificationToken: 'velum-domain-verify=vlm_784a21c9e',
     domainVerified: false,
+    lastDnsCheckAt: null,
+    lastDnsStatus: 'Pending DNS TXT lookup',
     retentionDays: 90,
     requireTwoFactorForAdmins: false,
   };
@@ -109,7 +129,7 @@ export function createDefaultWorkspaceAiConfig(): WorkspaceAiConfigPublic {
     allowExternalProviders: true,
     trainingOptOut: true,
     provider: 'gemini',
-    model: 'gemini-2.5-flash',
+    model: 'gemini-4-hydrogen',
     customBaseUrl: '',
     hasCustomApiKey: false,
     maskedKeyHint: undefined,

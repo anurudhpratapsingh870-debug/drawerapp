@@ -1,4 +1,4 @@
-import {
+import type {
   ExcalidrawElement,
   ExcalidrawAppState,
   Point,
@@ -6,8 +6,8 @@ import {
   FillStyle,
   FontFamilyId,
   DiagramLayoutDirection,
-} from '../types/excalidraw';
-import { computeConnectorGeometry, computePointOnConnector, getSpecializedShapeSVGPath } from './canvasProEngine';
+} from '../types/excalidraw.ts';
+import { computeConnectorGeometry, computePointOnConnector, getSpecializedShapeSVGPath } from './canvasProEngine.ts';
 import {
   getEffectiveFontSize,
   getShapeSafeTextBox,
@@ -16,7 +16,8 @@ import {
   resolveFontStack,
   stripRichMarkersToPlain,
   UNIFIED_TEXT_LINE_HEIGHT,
-} from './richTextEngine';
+} from './richTextEngine.ts';
+import { freedrawToSvgFragment } from './traceInkGeometry.ts';
 
 export function resolveCanvasFontFamily(fontFamily?: FontFamilyId | number): string {
   return resolveFontStack(fontFamily);
@@ -752,10 +753,7 @@ export function exportElementsToSVGString(
       }
 
       if (el.type === 'freedraw' && el.points && el.points.length > 1) {
-        const d = el.points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${el.x + p.x} ${el.y + p.y}`).join(' ');
-        const strokeW = el.isHighlighter ? Math.max(14, el.strokeWidth * 4) : el.strokeWidth + 1;
-        const effectiveOp = el.isHighlighter ? op * 0.38 : op;
-        return `<path d="${d}" fill="none" stroke="${el.strokeColor}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round" opacity="${effectiveOp}" />`;
+        return freedrawToSvgFragment(el, op);
       }
 
       if (el.type === 'table' && el.tableData) {

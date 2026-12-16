@@ -1,51 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
   <defs>
-    <linearGradient id="velum-icon-bg" x1="24" y1="20" x2="488" y2="496" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1B43C6" />
-      <stop offset="58%" stop-color="#1434A1" />
-      <stop offset="100%" stop-color="#0E1C47" />
+    <linearGradient id="calque-c" x1="9" y1="16" x2="36" y2="41" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF7A45" />
+      <stop offset="100%" stop-color="#F43F5E" />
     </linearGradient>
-    <linearGradient id="velum-plane-ivory" x1="120" y1="138" x2="262" y2="394" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="100%" stop-color="#EAE8E0" />
+    <linearGradient id="calque-b" x1="12" y1="6" x2="39" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#2563EB" />
     </linearGradient>
-    <linearGradient id="velum-plane-ice" x1="392" y1="138" x2="256" y2="396" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#D4E4FF" stop-opacity="0.96" />
-      <stop offset="100%" stop-color="#76A4FF" stop-opacity="0.88" />
+    <linearGradient id="calque-o" x1="12" y1="15" x2="18" y2="33" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5B46F6" />
+      <stop offset="100%" stop-color="#2E1065" />
     </linearGradient>
-    <radialGradient id="velum-brass-dial" cx="38%" cy="32%" r="68%">
-      <stop offset="0%" stop-color="#FDE5AD" />
-      <stop offset="55%" stop-color="#D4922A" />
-      <stop offset="100%" stop-color="#8A560F" />
-    </radialGradient>
-    <pattern id="velum-blueprint-etch" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#B7CEFF" stroke-opacity="0.16" stroke-width="1.2" />
-    </pattern>
+    <clipPath id="calque-cl">
+      <path d="M 35.71 36.62 A 16 16 0 0 1 11.26 16.10 A 4.4 4.4 0 0 1 18.38 21.27 A 7.2 7.2 0 0 0 29.38 30.50 A 4.4 4.4 0 0 1 35.71 36.62 Z" />
+    </clipPath>
   </defs>
-
-  <!-- Rounded Studio Plate -->
-  <rect x="20" y="20" width="472" height="472" rx="108" fill="url(#velum-icon-bg)" />
-  <rect x="20" y="20" width="472" height="472" rx="108" fill="url(#velum-blueprint-etch)" />
-  <rect x="34" y="34" width="444" height="444" rx="94" stroke="#B7CEFF" stroke-opacity="0.24" stroke-width="2" />
-
-  <!-- Architectural Construction Compass Rings & Registration Crosshairs -->
-  <circle cx="256" cy="264" r="154" stroke="#B7CEFF" stroke-opacity="0.17" stroke-width="1.6" stroke-dasharray="6 8" />
-  <path d="M96 264H416M256 96V424" stroke="#B7CEFF" stroke-opacity="0.14" stroke-width="1.5" />
-  <path d="M74 102V74H102M438 410V438H410" stroke="#F6F5F0" stroke-opacity="0.34" stroke-width="3" stroke-linecap="round" />
-
-  <!-- Left Folded Matte Vellum Plane -->
-  <path d="M114 146L238 388L278 308L192 146H114Z" fill="url(#velum-plane-ivory)" />
-  <path d="M114 146L192 146L222 204L162 240L114 146Z" fill="#FFFFFF" fill-opacity="0.72" />
-  <path d="M192 146L278 308" stroke="#CBD5F5" stroke-width="2" />
-
-  <!-- Right Translucent Frosted Prussian Plane -->
-  <path d="M312 146L242 288L278 360L398 146H312Z" fill="url(#velum-plane-ice)" />
-  <path d="M312 146H398L340 250L280 210L312 146Z" fill="#E3EEFF" fill-opacity="0.34" />
-  <path d="M242 288L278 360L398 146" stroke="#FFFFFF" stroke-opacity="0.48" stroke-width="2.2" stroke-linejoin="round" />
-
-  <!-- Precision Brushed-Brass Compass Pivot Dial with Drafting Vermilion Center -->
-  <circle cx="256" cy="146" r="34" fill="url(#velum-brass-dial)" stroke="#FFF2CC" stroke-opacity="0.58" stroke-width="2.2" />
-  <circle cx="256" cy="146" r="22" stroke="#5A3908" stroke-opacity="0.4" stroke-width="1.5" stroke-dasharray="3 3" />
-  <path d="M256 126L265 148L256 143L247 148L256 126Z" fill="#FFF7DE" />
-  <circle cx="256" cy="146" r="5" fill="#D63B22" />
+  <path d="M 35.71 36.62 A 16 16 0 0 1 11.26 16.10 A 4.4 4.4 0 0 1 18.38 21.27 A 7.2 7.2 0 0 0 29.38 30.50 A 4.4 4.4 0 0 1 35.71 36.62 Z" fill="url(#calque-c)" />
+  <path d="M 38.31 11.38 A 16 16 0 0 0 13.86 31.90 A 4.4 4.4 0 0 0 20.98 26.73 A 7.2 7.2 0 0 1 31.98 17.50 A 4.4 4.4 0 0 0 38.31 11.38 Z" fill="url(#calque-b)" />
+  <path clip-path="url(#calque-cl)" d="M 38.31 11.38 A 16 16 0 0 0 13.86 31.90 A 4.4 4.4 0 0 0 20.98 26.73 A 7.2 7.2 0 0 1 31.98 17.50 A 4.4 4.4 0 0 0 38.31 11.38 Z" fill="url(#calque-o)" />
 </svg>

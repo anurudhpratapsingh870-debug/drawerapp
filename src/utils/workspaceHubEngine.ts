@@ -7,6 +7,9 @@ import {
 } from '../types/excalidraw';
 import { createExcalidrawElement } from './excalidrawEngine';
 import { resolveSceneSubApp } from './subAppEngine';
+import { importInfraFileToDsl } from './architectFileImporters';
+import { compileArchitectDslToElements } from './architectDslEngine';
+import { importAnyDeveloperFile } from './interoperabilityImporters';
 
 export type WorkspaceHubSection =
   | 'all'
@@ -766,4 +769,312 @@ export function removeCommunityLibraryPack(
   packId: string
 ): LibraryComponent[] {
   return libraries.filter((lib) => lib.id !== packId);
+}
+
+export interface UniversalWorkspaceImportResult {
+  scene: SceneDocument;
+  formatLabel: string;
+}
+
+/**
+ * Universally imports .excalidraw, .drawio, .xml, OpenAPI .yaml/.json, Terraform .tf,
+ * Docker Compose, Kubernetes .yaml, SQL DDL .sql, Prisma .prisma, or Mermaid .mmd
+ * directly into a ready-to-open Velum SceneDocument.
+ */
+export function importUniversalWorkspaceFile(
+  rawInput: string | Uint8Array,
+  fileName: string,
+  folderId: string,
+  preferredApp: SubAppId = 'sketch'
+): UniversalWorkspaceImportResult | null {
+  const lower = fileName.toLowerCase();
+  const isBinaryInput = rawInput instanceof Uint8Array;
+  const trimmed = isBinaryInput ? '' : rawInput.trim();
+  if (!isBinaryInput && !trimmed) return null;
+  if (isBinaryInput && rawInput.byteLength === 0) return null;
+
+  // 0. Binary Miro (.rtb), Lucid (.lucid), or Jamboard (.jam) archive or explicit extension
+  if (isBinaryInput || /\.(rtb|lucid|jam|csv)$/i.test(lower)) {
+    try {
+      const migrated = importAnyDeveloperFile(fileName, rawInput);
+      if (migrated && migrated.elements.length > 0) {
+        const appType: SubAppId =
+          migrated.format === 'lucid' || migrated.format === 'drawio'
+            ? 'architect'
+            : migrated.format === 'miro' || migrated.format === 'jamboard'
+            ? 'workshop'
+            : preferredApp;
+        const formatLabel =
+          migrated.format === 'miro'
+            ? 'Miro Board'
+            : migrated.format === 'lucid'
+            ? 'Lucidchart / Lucidspark'
+            : migrated.format === 'jamboard'
+            ? 'Google Jamboard'
+            : migrated.format.toUpperCase();
+        const scene: SceneDocument = {
+          id: `scene_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          title: migrated.title || fileName.replace(/\.[^/.]+$/, ''),
+          appType,
+          folderId,
+          tags: ['Imported', formatLabel],
+          updatedAt: 'Just now',
+          isFavorite: false,
+          author: 'You',
+          collaboratorsCount: 1,
+          elements: migrated.elements,
+          comments: [],
+          appState: {
+            viewBackgroundColor: '#FFFFFF',
+            zoom: 1,
+            scrollX: 60,
+            scrollY: 60,
+            gridSize: 20,
+            gridStyle: appType === 'workshop' || appType === 'architect' ? 'dots' : 'none',
+            complexityMode: appType === 'architect' ? 'pro' : appType === 'workshop' ? 'workshop' : 'sketch',
+            theme: 'light',
+            zenModeEnabled: false,
+            viewModeEnabled: false,
+            roughBowing: appType === 'sketch' ? 1.2 : 0,
+            hachureGap: 5,
+          },
+        };
+        return { scene, formatLabel };
+      }
+    } catch {
+      if (isBinaryInput) return null;
+    }
+  }
+
+  // 1. Check OpenAPI / Terraform / Docker Compose / Kubernetes / Architect DSL first
+  const looksLikeOpenApiJson =
+    lower.endsWith('.json') && /"(openapi|swagger)"\s*:/.test(trimmed);
+  const looksLikeInfra =
+    looksLikeOpenApiJson ||
+    /\.(tf|hcl|ya?ml|dsl)$/i.test(lower);
+
+  if (looksLikeInfra) {
+    const infraRes = importInfraFileToDsl(fileName, trimmed);
+    if (infraRes.dslCode) {
+      const compiled = compileArchitectDslToElements(infraRes.dslCode);
+      if (compiled.elements.length > 0) {
+        const cleanTitle =
+          fileName
+            .replace(/\.(tf|hcl|ya?ml|json|dsl)$/i, '')
+            .replace(/[_-]+/g, ' ')
+            .trim() || 'Imported Architecture';
+        const formatLabel =
+          infraRes.format === 'openapi'
+            ? 'OpenAPI Spec'
+            : infraRes.format === 'terraform'
+            ? 'Terraform HCL'
+            : infraRes.format === 'docker-compose'
+            ? 'Docker Compose'
+            : infraRes.format === 'kubernetes'
+            ? 'Kubernetes Manifest'
+            : 'Architecture DSL';
+        const scene: SceneDocument = {
+          id: `scene_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          title: cleanTitle,
+          appType: 'architect',
+          folderId,
+          tags: ['Imported', 'Architect', formatLabel],
+          updatedAt: 'Just now',
+          isFavorite: false,
+          author: 'You',
+          collaboratorsCount: 1,
+          elements: compiled.elements,
+          comments: [],
+          architectDslCode: infraRes.dslCode,
+          appState: {
+            viewBackgroundColor: '#FFFFFF',
+            zoom: 1,
+            scrollX: 60,
+            scrollY: 60,
+            gridSize: 20,
+            gridStyle: 'dots',
+            complexityMode: 'pro',
+            theme: 'light',
+            zenModeEnabled: false,
+            viewModeEnabled: false,
+            roughBowing: 0,
+            hachureGap: 5,
+          },
+        };
+        return { scene, formatLabel };
+      }
+    }
+  }
+
+  // 2. Excalidraw / Velum JSON (and Miro/Lucid/Jamboard JSON exports)
+  if (lower.endsWith('.excalidraw') || lower.endsWith('.json')) {
+    try {
+      const special = importAnyDeveloperFile(fileName, trimmed);
+      if (special.format === 'miro' || special.format === 'lucid' || special.format === 'jamboard') {
+        const appType: SubAppId = special.format === 'lucid' ? 'architect' : 'workshop';
+        const formatLabel =
+          special.format === 'miro'
+            ? 'Miro Board'
+            : special.format === 'lucid'
+            ? 'Lucidchart / Lucidspark'
+            : 'Google Jamboard';
+        return {
+          scene: {
+            id: `scene_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            title: special.title,
+            appType,
+            folderId,
+            tags: ['Imported', formatLabel],
+            updatedAt: 'Just now',
+            isFavorite: false,
+            author: 'You',
+            collaboratorsCount: 1,
+            elements: special.elements,
+            comments: [],
+            appState: {
+              viewBackgroundColor: '#FFFFFF',
+              zoom: 1,
+              scrollX: 60,
+              scrollY: 60,
+              gridSize: 20,
+              gridStyle: 'dots',
+              complexityMode: appType === 'architect' ? 'pro' : 'workshop',
+              theme: 'light',
+              zenModeEnabled: false,
+              viewModeEnabled: false,
+              roughBowing: 0,
+              hachureGap: 5,
+            },
+          },
+          formatLabel,
+        };
+      }
+    } catch {
+      // fall through to standard Excalidraw/Velum JSON
+    }
+    const jsonScene = parseImportedSceneJSON(trimmed, fileName, folderId, preferredApp);
+    if (jsonScene) {
+      return { scene: jsonScene, formatLabel: 'Excalidraw JSON' };
+    }
+  }
+
+  // 3. Draw.io (.drawio / .xml), SQL DDL (.sql), Prisma (.prisma), Mermaid (.mmd)
+  try {
+    const devImport = importAnyDeveloperFile(fileName, trimmed);
+    if (devImport && devImport.elements.length > 0) {
+      const appType: SubAppId =
+        devImport.format === 'sql' || devImport.format === 'prisma' || devImport.format === 'drawio'
+          ? 'architect'
+          : preferredApp;
+      const formatLabel =
+        devImport.format === 'drawio'
+          ? 'Draw.io XML'
+          : devImport.format === 'sql'
+          ? 'SQL DDL'
+          : devImport.format === 'prisma'
+          ? 'Prisma Schema'
+          : 'Mermaid Diagram';
+      const cleanTitle =
+        fileName
+          .replace(/\.(drawio|xml|sql|prisma|mmd|mermaid|txt)$/i, '')
+          .replace(/[_-]+/g, ' ')
+          .trim() || 'Imported Diagram';
+
+      const scene: SceneDocument = {
+        id: `scene_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        title: cleanTitle,
+        appType,
+        folderId,
+        tags: ['Imported', formatLabel],
+        updatedAt: 'Just now',
+        isFavorite: false,
+        author: 'You',
+        collaboratorsCount: 1,
+        elements: devImport.elements,
+        comments: [],
+        appState: {
+          viewBackgroundColor: '#FFFFFF',
+          zoom: 1,
+          scrollX: 60,
+          scrollY: 60,
+          gridSize: 20,
+          gridStyle: appType === 'architect' ? 'dots' : 'none',
+          complexityMode: appType === 'architect' ? 'pro' : appType === 'workshop' ? 'workshop' : 'sketch',
+          theme: 'light',
+          zenModeEnabled: false,
+          viewModeEnabled: false,
+          roughBowing: appType === 'sketch' ? 1.2 : 0,
+          hachureGap: 5,
+        },
+      };
+      return { scene, formatLabel };
+    }
+  } catch {
+    // Fall through to generic JSON fallback
+  }
+
+  // 4. Fallback JSON parse if extension was omitted
+  const fallbackJson = parseImportedSceneJSON(trimmed, fileName, folderId, preferredApp);
+  if (fallbackJson) {
+    return { scene: fallbackJson, formatLabel: 'JSON Scene' };
+  }
+
+  return null;
+}
+
+export interface WorkspaceInsightsSummary {
+  activeBoards: number;
+  boardsWithOpenComments: number;
+  openCommentsCount: number;
+  sharedLiveBoards: number;
+  totalElements: number;
+}
+
+export function computeWorkspaceInsights(scenes: SceneDocument[]): WorkspaceInsightsSummary {
+  const active = scenes.filter((s) => !s.isTrashed && !s.isArchived);
+  let boardsWithOpenComments = 0;
+  let openCommentsCount = 0;
+  let sharedLiveBoards = 0;
+  let totalElements = 0;
+
+  for (const s of active) {
+    const unresolved = (s.comments || []).filter((c) => !c.resolved).length;
+    if (unresolved > 0) {
+      boardsWithOpenComments += 1;
+      openCommentsCount += unresolved;
+    }
+    if (Boolean(s.shareId) || Boolean(s.shareLinkToken) || (s.shareMode && s.shareMode !== 'private')) {
+      sharedLiveBoards += 1;
+    }
+    totalElements += (s.elements || []).filter((e) => !e.isDeleted).length;
+  }
+
+  return {
+    activeBoards: active.length,
+    boardsWithOpenComments,
+    openCommentsCount,
+    sharedLiveBoards,
+    totalElements,
+  };
+}
+
+/**
+ * Serializes a selected subset of boards into a portable .velum.json bundle.
+ */
+export function serializeSelectedScenesBundle(
+  scenes: SceneDocument[],
+  selectedIds: Set<string>
+): string {
+  const subset = scenes.filter((s) => selectedIds.has(s.id));
+  return JSON.stringify(
+    {
+      format: 'velum-workspace-bundle',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      boardCount: subset.length,
+      scenes: subset,
+    },
+    null,
+    2
+  );
 }

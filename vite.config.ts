@@ -21,8 +21,8 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Velum Studio',
-          short_name: 'Velum',
+          name: 'Calque Studio',
+          short_name: 'Calque',
           description: 'Offline-first spatial canvas, architectural diagramming, and flowchart studio.',
           start_url: '/',
           scope: '/',

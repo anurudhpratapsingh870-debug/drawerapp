@@ -217,12 +217,22 @@ export function CanvasDirectOverlays({
     };
   };
 
-  // Pillar 2: Corner radius handle for single rectangle (not sticky notes)
+  // Pillar 2: Corner radius handle for single rectangle (not sticky notes or interactive widgets)
+  const isInteractiveWidgetVariant =
+    single?.shapeVariant === 'timeline-roadmap' ||
+    single?.shapeVariant === 'live-poll' ||
+    single?.shapeVariant === 'project-tracker' ||
+    single?.shapeVariant === 'code-block' ||
+    single?.shapeVariant === 'matrix-2x2' ||
+    single?.shapeVariant === 'swimlane' ||
+    single?.shapeVariant === 'washi-tape' ||
+    single?.shapeVariant === 'kanban-column';
   const showCornerRadiusHandle =
     canShowDirectHandles &&
     single &&
     !single.locked &&
     single.type === 'rectangle' &&
+    !isInteractiveWidgetVariant &&
     singleScreen &&
     singleScreen.w >= 84 &&
     singleScreen.h >= 56;
@@ -236,9 +246,14 @@ export function CanvasDirectOverlays({
     singleScreen &&
     singleScreen.w >= 110;
 
-  // Pillar 2: Uniform Spacing Bars for 3+ selected unlocked shapes
+  // Pillar 2: Uniform Spacing Bars for 3+ selected unlocked non-grouped shapes
+  const firstGroupId = selectedElements[0]?.groupIds?.[0];
+  const allSameGroup =
+    Boolean(firstGroupId) &&
+    selectedElements.every((el) => el.groupIds?.includes(firstGroupId!));
+  const allFreedraw = selectedElements.every((el) => el.type === 'freedraw');
   const spacingLayout =
-    canShowDirectHandles && selectedElements.length >= 3
+    canShowDirectHandles && selectedElements.length >= 3 && !allSameGroup && !allFreedraw
       ? computeUniformSpacingLayout(selectedElements)
       : null;
 

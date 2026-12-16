@@ -1214,7 +1214,7 @@ export function ArchitectWorkbenchShell({
                 }`}
               >
                 <IconCode className="w-3.5 h-3.5" />
-                <span>DSL Code</span>
+                <span>Code & Schema</span>
               </button>
             </div>
 
@@ -1327,7 +1327,7 @@ export function ArchitectWorkbenchShell({
             <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
               {(
                 [
-                  { id: 'dsl' as ArchitectRightTab, label: 'DSL Code' },
+                  { id: 'dsl' as ArchitectRightTab, label: 'Code & Schema' },
                   { id: 'inspector' as ArchitectRightTab, label: 'Properties' },
                 ] as const
               ).map((tab) => (

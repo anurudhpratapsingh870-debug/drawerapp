@@ -52,7 +52,7 @@ export function LocalVaultPanel({
     setPersistNotice(
       granted
         ? 'Persistent browser storage enabled. Your OS will not automatically evict local boards.'
-        : 'Browser kept standard storage mode (Tip: install Velum as a PWA or bookmark it to grant persistent storage).'
+        : 'Browser kept standard storage mode (Tip: install Calque as a PWA or bookmark it to grant persistent storage).'
     );
     await refreshDiagnostics();
   };
@@ -205,7 +205,7 @@ export function LocalVaultPanel({
             )}
           </div>
           <p className="text-xs text-[var(--velum-ink-secondary)] leading-relaxed">
-            Enabling persistent storage asks your browser to exempt Velum&apos;s IndexedDB boards, revision milestones, and deduplicated images from automatic low-disk cache eviction.
+            Enabling persistent storage asks your browser to exempt Calque&apos;s IndexedDB boards, revision milestones, and deduplicated images from automatic low-disk cache eviction.
           </p>
           <p className="text-[11.5px] text-[var(--velum-ink-muted)] leading-relaxed">
             Tip: For version-controlled architecture diagrams, use <span className="font-mono text-[var(--velum-ink)]">⌘O / ⌘S</span> inside any board to edit local <span className="font-mono text-[var(--velum-ink)]">.excalidraw</span> files directly in your Git repository.

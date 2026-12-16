@@ -1,0 +1,1494 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LocalSaveStatus, SceneDocument } from '../../types/excalidraw';
+import {
+  ATLAS_TEMPLATES,
+  AtlasNode,
+  AtlasSkeletonTheme,
+  AtlasSourceExcerpt,
+  AtlasState,
+  AtlasViewMode,
+  addChildNode,
+  addDecisionCriterion,
+  addFloatingTopic,
+  addRelationArc,
+  addSiblingNode,
+  applyAiExpandedNodes,
+  buildAtlasFromExtractedDoc,
+  buildKnowledgeGraph,
+  createDefaultAtlasState,
+  deleteAtlasNode,
+  deleteRelationArc,
+  dockFloatingNode,
+  evaluateDecisionMatrix,
+  expandBranchWithSuggestions,
+  exportAtlasToMarkdown,
+  exportAtlasToObsidianCanvas,
+  exportAtlasToOpml,
+  exportAtlasToPrintHtml,
+  exportAtlasToSvg,
+  hydrateAtlasState,
+  importObsidianCanvasToAtlas,
+  indentNode,
+  insertParentNode,
+  outdentNode,
+  parseMarkdownOutlineToAtlas,
+  reorderSiblingNode,
+  setExpandDepth,
+  spawnChildInsightFromExcerpt,
+  syncAtlasToPreviewElements,
+  synthesizeSubtreeBrief,
+  toggleCollapseNode,
+  toggleSubtreeBoundary,
+  updateAtlasNode,
+  updateCriterionWeight,
+  updateOptionScore,
+} from '../../utils/atlasEngine';
+import { resolveSceneSubApp } from '../../utils/subAppEngine';
+import { CrossAppBridgeId } from '../../utils/crossAppBridgeEngine';
+import {
+  IconCheck,
+  IconClose,
+  IconCopy,
+  IconDownload,
+  IconMoon,
+  IconPlus,
+  IconSpark,
+  IconSun,
+  VelumStudioEmblem,
+} from '../icons/VelumIcons';
+import { AtlasSpatialCanvas } from './AtlasSpatialCanvas';
+import { AtlasOutlineView } from './AtlasOutlineView';
+import { AtlasDecisionMatrixView } from './AtlasDecisionMatrixView';
+import { AtlasTreeMatrixView } from './AtlasTreeMatrixView';
+import { AtlasNodeSidecar } from './AtlasNodeSidecar';
+import {
+  FlashcardsStudyModal,
+  KnowledgeGraphModal,
+  PitchModeOverlay,
+  ZenModeOverlay,
+} from './AtlasExperienceOverlays';
+
+export interface AtlasStudioAppProps {
+  scene: SceneDocument;
+  allScenes: SceneDocument[];
+  onUpdateScene: (updated: SceneDocument) => void;
+  onSwitchScene: (sceneId: string) => void;
+  onCreateAtlasBoard: () => void;
+  onBackToWorkspace: () => void;
+  onBackToMarketing: () => void;
+  appTheme: 'light' | 'dark';
+  onToggleTheme: () => void;
+  localSaveStatus: LocalSaveStatus;
+  cloudSyncStatus: 'guest' | 'loading' | 'saving' | 'synced' | 'offline';
+  onPromoteBoard?: (bridgeId: CrossAppBridgeId) => void;
+}
+
+const VIEW_TABS: { id: AtlasViewMode; label: string; shortLabel: string; shortcut: string }[] = [
+  { id: 'mindmap', label: 'Map', shortLabel: 'Map', shortcut: '1' },
+  { id: 'tree', label: 'Org', shortLabel: 'Org', shortcut: '2' },
+  { id: 'fishbone', label: 'Fishbone', shortLabel: 'Fishbone', shortcut: '3' },
+  { id: 'timeline', label: 'Timeline', shortLabel: 'Timeline', shortcut: '4' },
+  { id: 'treematrix', label: 'Table', shortLabel: 'Table', shortcut: '5' },
+  { id: 'outline', label: 'Outline', shortLabel: 'Outline', shortcut: '6' },
+  { id: 'matrix', label: 'Matrix', shortLabel: 'Matrix', shortcut: '7' },
+];
+
+function triggerDownload(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function AtlasStudioApp({
+  scene,
+  allScenes,
+  onUpdateScene,
+  onSwitchScene,
+  onCreateAtlasBoard,
+  onBackToWorkspace,
+  onBackToMarketing,
+  appTheme,
+  onToggleTheme,
+  localSaveStatus,
+  cloudSyncStatus,
+  onPromoteBoard,
+}: AtlasStudioAppProps) {
+  const [atlasState, setAtlasState] = useState<AtlasState>(() => hydrateAtlasState(scene));
+  const [titleDraft, setTitleDraft] = useState(scene.title);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
+    () => hydrateAtlasState(scene).rootId
+  );
+
+  // Modals & Immersive Modes
+  const [boardMenuOpen, setBoardMenuOpen] = useState(false);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [graphModalOpen, setGraphModalOpen] = useState(false);
+  const [flashcardsOpen, setFlashcardsOpen] = useState(false);
+  const [zenModeOpen, setZenModeOpen] = useState(false);
+  const [pitchModeOpen, setPitchModeOpen] = useState(false);
+
+  // AI & Import Form States
+  const [aiTab, setAiTab] = useState<'branch' | 'extract' | 'brief'>('branch');
+  const [aiBranchMode, setAiBranchMode] = useState<'sub_ideas' | 'red_team' | 'pros_cons' | 'synthesize'>('sub_ideas');
+  const [aiDocDraft, setAiDocDraft] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiSummaryText, setAiSummaryText] = useState<string | null>(null);
+
+  const [importTextDraft, setImportTextDraft] = useState('');
+  const [briefCopied, setBriefCopied] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [isListeningVoice, setIsListeningVoice] = useState(false);
+
+  const sceneIdRef = useRef(scene.id);
+  const boardMenuRef = useRef<HTMLDivElement | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (sceneIdRef.current !== scene.id) {
+      sceneIdRef.current = scene.id;
+      const hydrated = hydrateAtlasState(scene);
+      setAtlasState(hydrated);
+      setTitleDraft(scene.title);
+      setSelectedNodeId(hydrated.rootId);
+    } else if (scene.title !== titleDraft) {
+      setTitleDraft(scene.title);
+    }
+  }, [scene, titleDraft]);
+
+  useEffect(() => {
+    document.title = `Calque Atlas — ${scene.title}`;
+  }, [scene.title]);
+
+  useEffect(() => {
+    if (!boardMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (boardMenuRef.current && !boardMenuRef.current.contains(e.target as Node)) {
+        setBoardMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
+  }, [boardMenuOpen]);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const commitAtlasState = useCallback(
+    (nextState: AtlasState, overrideTitle?: string) => {
+      const nextTitle = overrideTitle !== undefined ? overrideTitle : scene.title;
+      setAtlasState(nextState);
+      const previewElements = syncAtlasToPreviewElements(nextTitle, nextState);
+      onUpdateScene({
+        ...scene,
+        title: nextTitle,
+        updatedAt: 'Just now',
+        elements: previewElements,
+        studioData: {
+          ...(scene.studioData || {}),
+          atlas: nextState,
+        },
+      });
+    },
+    [onUpdateScene, scene]
+  );
+
+  const matrix = useMemo(() => evaluateDecisionMatrix(atlasState), [atlasState]);
+
+  const knowledgeGraph = useMemo(
+    () => buildKnowledgeGraph(scene.id, scene.title, atlasState, allScenes),
+    [allScenes, atlasState, scene.id, scene.title]
+  );
+
+  const allTags = useMemo(() => {
+    const set = new Set<string>();
+    for (const n of atlasState.nodes) {
+      for (const t of n.tags) set.add(t);
+    }
+    return Array.from(set).sort();
+  }, [atlasState.nodes]);
+
+  const atlasBoards = useMemo(
+    () => allScenes.filter((s) => !s.isTrashed && resolveSceneSubApp(s) === 'atlas'),
+    [allScenes]
+  );
+
+  const selectedNode = useMemo(
+    () => atlasState.nodes.find((n) => n.id === selectedNodeId) || atlasState.nodes[0] || null,
+    [atlasState.nodes, selectedNodeId]
+  );
+
+  const handleAddChild = useCallback(
+    (parentId: string) => {
+      const { state: next, newNodeId } = addChildNode(atlasState, parentId);
+      commitAtlasState(next);
+      if (newNodeId) setSelectedNodeId(newNodeId);
+    },
+    [atlasState, commitAtlasState]
+  );
+
+  const handleAddSibling = useCallback(
+    (nodeId: string) => {
+      const { state: next, newNodeId } = addSiblingNode(atlasState, nodeId);
+      commitAtlasState(next);
+      if (newNodeId) setSelectedNodeId(newNodeId);
+    },
+    [atlasState, commitAtlasState]
+  );
+
+  const handleInsertParent = useCallback(
+    (nodeId: string) => {
+      const { state: next, newNodeId } = insertParentNode(atlasState, nodeId);
+      if (!newNodeId) {
+        showToast('Select a child branch to wrap under a parent');
+        return;
+      }
+      commitAtlasState(next);
+      setSelectedNodeId(newNodeId);
+      showToast('Inserted parent wrapper node');
+    },
+    [atlasState, commitAtlasState, showToast]
+  );
+
+  const handleReorderSibling = useCallback(
+    (nodeId: string, delta: -1 | 1) => {
+      const next = reorderSiblingNode(atlasState, nodeId, delta);
+      if (next !== atlasState) {
+        commitAtlasState(next);
+      }
+    },
+    [atlasState, commitAtlasState]
+  );
+
+  const handleUpdateNode = useCallback(
+    (nodeId: string, patch: Partial<AtlasNode>) => {
+      commitAtlasState(updateAtlasNode(atlasState, nodeId, patch));
+    },
+    [atlasState, commitAtlasState]
+  );
+
+  const handleDeleteNode = useCallback(
+    (nodeId: string) => {
+      if (nodeId === atlasState.rootId) return;
+      const target = atlasState.nodes.find((n) => n.id === nodeId);
+      const next = deleteAtlasNode(atlasState, nodeId);
+      commitAtlasState(next);
+      setSelectedNodeId(target?.parentId || atlasState.rootId);
+      showToast('Deleted branch');
+    },
+    [atlasState, commitAtlasState, showToast]
+  );
+
+  const handleToggleCollapse = useCallback(
+    (nodeId: string) => {
+      commitAtlasState(toggleCollapseNode(atlasState, nodeId));
+    },
+    [atlasState, commitAtlasState]
+  );
+
+  const handleLocalQuickExpand = useCallback(
+    (nodeId: string) => {
+      const { state: next, addedCount } = expandBranchWithSuggestions(atlasState, nodeId);
+      if (addedCount === 0) {
+        showToast('Branch already has balanced sub-topics');
+        return;
+      }
+      commitAtlasState(next);
+      showToast(`Added ${addedCount} balanced sub-branches`);
+    },
+    [atlasState, commitAtlasState, showToast]
+  );
+
+  const handleToggleFocusBranch = useCallback(
+    (nodeId: string) => {
+      const nextFocus = atlasState.focusBranchId === nodeId ? null : nodeId;
+      commitAtlasState({ ...atlasState, focusBranchId: nextFocus });
+      showToast(nextFocus ? 'Focus Branch active' : 'Cleared Focus Branch');
+    },
+    [atlasState, commitAtlasState, showToast]
+  );
+
+  const handleToggleBoundary = useCallback(
+    (nodeId: string) => {
+      commitAtlasState(toggleSubtreeBoundary(atlasState, nodeId));
+      showToast('Updated subtree scope boundary');
+    },
+    [atlasState, commitAtlasState, showToast]
+  );
+
+  const handleAddRelationArc = useCallback(
+    (fromId: string, toId: string, label: string) => {
+      commitAtlasState(addRelationArc(atlasState, fromId, toId, label));
+      showToast('Added cross-branch relationship arc');
+    },
+    [atlasState, commitAtlasState, showToast]
+  );
+
+  const handleSpawnExcerptInsight = useCallback(
+    (parentId: string, excerpt: AtlasSourceExcerpt) => {
+      const { state: next, newNodeId } = spawnChildInsightFromExcerpt(
+        atlasState,
+        parentId,
+        excerpt
+      );
+      commitAtlasState(next);
+      if (newNodeId) setSelectedNodeId(newNodeId);
+      showToast('Spawned child insight from quote');
+    },
+    [atlasState, commitAtlasState, showToast]
+  );
+
+  const handleApplyTemplate = useCallback(
+    (templateId: string, templateName: string) => {
+      const next = createDefaultAtlasState(templateId);
+      commitAtlasState(next, templateName);
+      setSelectedNodeId(next.rootId);
+      setBoardMenuOpen(false);
+      showToast(`Loaded "${templateName}" template`);
+    },
+    [commitAtlasState, showToast]
+  );
+
+  // Real Gemini AI calls via /api/ai/studio-assist
+  const handleRunGeminiBranchAssist = async () => {
+    if (!selectedNode) return;
+    setAiLoading(true);
+    setAiError(null);
+    setAiSummaryText(null);
+    try {
+      const siblings = atlasState.nodes
+        .filter((n) => n.parentId === selectedNode.parentId && n.id !== selectedNode.id)
+        .map((n) => n.title);
+      const rootNode = atlasState.nodes.find((n) => n.id === atlasState.rootId);
+      const res = await fetch('/api/ai/studio-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'atlas-expand-branch',
+          mode: aiBranchMode,
+          nodeTitle: selectedNode.title,
+          nodeNotes: selectedNode.notesMarkdown,
+          siblings,
+          rootTitle: rootNode?.title || scene.title,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok || !json.result) {
+        setAiError(json.error || 'Gemini AI branch synthesis failed.');
+        return;
+      }
+      const { state: next, addedCount } = applyAiExpandedNodes(
+        atlasState,
+        selectedNode.id,
+        json.result
+      );
+      commitAtlasState(next);
+      setAiSummaryText(json.result.summary || null);
+      showToast(
+        addedCount > 0
+          ? `Added ${addedCount} AI sub-branches`
+          : 'Applied AI analysis to branch'
+      );
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Network error calling Gemini AI.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleRunGeminiDocExtract = async () => {
+    if (!aiDocDraft.trim()) return;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const res = await fetch('/api/ai/studio-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'atlas-extract-from-doc',
+          docText: aiDocDraft.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok || !json.result) {
+        setAiError(json.error || 'Document-to-Atlas extraction failed.');
+        return;
+      }
+      const next = buildAtlasFromExtractedDoc(json.result, scene.title);
+      commitAtlasState(next, json.result.rootTitle || scene.title);
+      setSelectedNodeId(next.rootId);
+      setAiModalOpen(false);
+      setAiDocDraft('');
+      showToast(`Extracted ${next.nodes.length} knowledge nodes from document`);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'Network error calling Gemini AI.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  // Optional Web Speech API Voice Branch Capture
+  const handleVoiceCapture = () => {
+    const SpeechRec =
+      (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      showToast('Voice dictation requires a browser supporting Web Speech Recognition');
+      return;
+    }
+
+    try {
+      const rec = new SpeechRec() as {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+      };
+      rec.lang = 'en-US';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      setIsListeningVoice(true);
+      rec.onresult = (event) => {
+        const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+        if (transcript) {
+          const parentId = selectedNode?.id || atlasState.rootId;
+          const { state: next, newNodeId } = addChildNode(atlasState, parentId, transcript);
+          commitAtlasState(next);
+          if (newNodeId) setSelectedNodeId(newNodeId);
+          showToast(`Captured "${transcript}"`);
+        }
+      };
+      rec.onerror = () => {
+        setIsListeningVoice(false);
+        showToast('Microphone unavailable or permission denied');
+      };
+      rec.onend = () => setIsListeningVoice(false);
+      rec.start();
+    } catch {
+      setIsListeningVoice(false);
+      showToast('Could not start microphone dictation');
+    }
+  };
+
+  // Global keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const editing =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (e.key === 'Escape') {
+        if (pitchModeOpen) setPitchModeOpen(false);
+        else if (zenModeOpen) setZenModeOpen(false);
+        else if (graphModalOpen) setGraphModalOpen(false);
+        else if (flashcardsOpen) setFlashcardsOpen(false);
+        else if (aiModalOpen) setAiModalOpen(false);
+        else if (exportModalOpen) setExportModalOpen(false);
+        else if (boardMenuOpen) setBoardMenuOpen(false);
+        else if (atlasState.focusBranchId) {
+          commitAtlasState({ ...atlasState, focusBranchId: null });
+        }
+        return;
+      }
+
+      if (pitchModeOpen || editing || e.metaKey || e.ctrlKey) return;
+
+      const activeId = selectedNodeId || atlasState.rootId;
+
+      if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        if (activeId) handleReorderSibling(activeId, e.key === 'ArrowUp' ? -1 : 1);
+        return;
+      }
+
+      if (e.altKey) return;
+
+      const byKey: Record<string, AtlasViewMode> = {
+        '1': 'mindmap',
+        '2': 'tree',
+        '3': 'fishbone',
+        '4': 'timeline',
+        '5': 'treematrix',
+        '6': 'outline',
+        '7': 'matrix',
+      };
+      if (!zenModeOpen && byKey[e.key]) {
+        e.preventDefault();
+        commitAtlasState({ ...atlasState, viewMode: byKey[e.key] });
+        return;
+      }
+
+      if (e.key === 'Enter' && e.shiftKey && activeId && atlasState.viewMode !== 'matrix') {
+        e.preventDefault();
+        handleInsertParent(activeId);
+      } else if (e.key === 'Tab' && !e.shiftKey && activeId && atlasState.viewMode !== 'matrix') {
+        e.preventDefault();
+        handleAddChild(activeId);
+      } else if (e.key === 'Enter' && activeId && atlasState.viewMode !== 'matrix') {
+        e.preventDefault();
+        handleAddSibling(activeId);
+      } else if (e.key === ' ' && activeId && atlasState.viewMode !== 'matrix') {
+        e.preventDefault();
+        handleToggleCollapse(activeId);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    aiModalOpen,
+    atlasState,
+    boardMenuOpen,
+    commitAtlasState,
+    exportModalOpen,
+    flashcardsOpen,
+    graphModalOpen,
+    handleAddChild,
+    handleAddSibling,
+    handleInsertParent,
+    handleReorderSibling,
+    handleToggleCollapse,
+    pitchModeOpen,
+    selectedNodeId,
+    zenModeOpen,
+  ]);
+
+  const handleCommitTitle = () => {
+    const trimmed = titleDraft.trim() || 'Untitled Knowledge Atlas';
+    setTitleDraft(trimmed);
+    if (trimmed !== scene.title) {
+      commitAtlasState(atlasState, trimmed);
+    }
+  };
+
+  const handleSetViewMode = (viewMode: AtlasViewMode) => {
+    commitAtlasState({ ...atlasState, viewMode });
+  };
+
+  const handleDepthPreset = (depth: 1 | 2 | 'all') => {
+    commitAtlasState(setExpandDepth(atlasState, depth));
+    showToast(depth === 'all' ? 'Expanded all branches' : `Showing depth level ${depth}`);
+  };
+
+  const handleImportOutlineOrCanvas = () => {
+    const raw = importTextDraft.trim();
+    if (!raw) return;
+    if (raw.startsWith('{')) {
+      const parsed = importObsidianCanvasToAtlas(raw, scene.title);
+      commitAtlasState(parsed);
+      setSelectedNodeId(parsed.rootId);
+      showToast(`Imported ${parsed.nodes.length} nodes from Obsidian Canvas`);
+    } else {
+      const parsed = parseMarkdownOutlineToAtlas(raw, scene.title);
+      commitAtlasState(parsed);
+      setSelectedNodeId(parsed.rootId);
+      showToast(`Imported ${parsed.nodes.length} nodes from Markdown`);
+    }
+    setImportTextDraft('');
+    setExportModalOpen(false);
+  };
+
+  const executiveBrief = useMemo(
+    () => synthesizeSubtreeBrief(scene.title, atlasState, selectedNode?.id || atlasState.rootId),
+    [atlasState, scene.title, selectedNode?.id]
+  );
+
+  const syncLabel =
+    cloudSyncStatus === 'saving' || localSaveStatus === 'saving'
+      ? 'Saving…'
+      : cloudSyncStatus === 'synced'
+      ? 'Cloud synced'
+      : 'Saved locally';
+
+  const safeSlug = scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-atlas';
+
+  return (
+    <div
+      data-testid="atlas-studio-app"
+      className="h-screen w-screen overflow-hidden flex flex-col bg-[#ffffff] text-[#000000] dark:bg-[#0a0a0b] dark:text-[#f5f5f5]"
+    >
+      {/* DEDICATED CALQUE ATLAS TOP NAVBAR */}
+      <header className="h-14 shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-3 sm:px-4 flex items-center justify-between gap-2 relative z-40">
+        {/* Zone 1: Back, Atlas Board Switcher + Templates & Editable Map Title */}
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={onBackToWorkspace}
+            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            ← Workspace
+          </button>
+
+          <div className="relative" ref={boardMenuRef}>
+            <button
+              type="button"
+              onClick={() => setBoardMenuOpen((v) => !v)}
+              aria-expanded={boardMenuOpen}
+              data-testid="atlas-board-menu-btn"
+              className="h-8 px-2.5 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#ecece9] dark:hover:bg-[#25252a] flex items-center gap-1.5 text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <VelumStudioEmblem size={16} app="atlas" />
+              <span className="font-mono text-[10.5px] uppercase tracking-[0.06em]">Atlas</span>
+              <span className="opacity-50 text-[10px]">▾</span>
+            </button>
+
+            {boardMenuOpen && (
+              <div className="absolute left-0 top-10 w-72 rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-xl p-2 z-50 max-h-[82vh] overflow-y-auto">
+                <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+                  Calque Atlas Maps ({atlasBoards.length})
+                </div>
+                <div className="max-h-40 overflow-y-auto space-y-0.5 my-1">
+                  {atlasBoards.map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        setBoardMenuOpen(false);
+                        onSwitchScene(b.id);
+                      }}
+                      className={`w-full text-left px-2.5 py-2 rounded-[8px] text-[12.5px] flex items-center justify-between gap-2 cursor-pointer ${
+                        b.id === scene.id
+                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold'
+                          : 'hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23]'
+                      }`}
+                    >
+                      <span className="truncate">{b.title}</span>
+                      {b.id === scene.id && <IconCheck size={12} />}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="border-t border-[#e6e6e6] dark:border-[#2a2a2e] pt-1.5 mt-1 space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBoardMenuOpen(false);
+                      onCreateAtlasBoard();
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <IconPlus size={12} />
+                    <span>New Blank Atlas</span>
+                  </button>
+
+                  <div className="px-2 pt-1.5 pb-0.5 font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+                    Load Starter Template
+                  </div>
+                  {ATLAS_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      data-testid={`atlas-template-${tpl.id}`}
+                      onClick={() => handleApplyTemplate(tpl.id, tpl.name)}
+                      className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] cursor-pointer"
+                    >
+                      <div className="font-medium">{tpl.name}</div>
+                      <div className="text-[10.5px] opacity-60 truncate">{tpl.description}</div>
+                    </button>
+                  ))}
+
+                  {onPromoteBoard && (
+                    <>
+                      <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
+                      <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+                        Promote To…
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="studio-promote-atlas-to-plan"
+                        onClick={() => {
+                          setBoardMenuOpen(false);
+                          onPromoteBoard('atlas-to-plan');
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium flex items-center justify-between cursor-pointer"
+                      >
+                        <span>Promote to Plan Roadmap</span>
+                        <span className="opacity-55">→</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="studio-promote-board-to-deck"
+                        onClick={() => {
+                          setBoardMenuOpen(false);
+                          onPromoteBoard('board-to-deck');
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium flex items-center justify-between cursor-pointer"
+                      >
+                        <span>Present Live in Deck</span>
+                        <span className="opacity-55">→</span>
+                      </button>
+                    </>
+                  )}
+                  <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBoardMenuOpen(false);
+                      onBackToMarketing();
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] opacity-75 cursor-pointer"
+                  >
+                    Atlas Overview Page
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <input
+            type="text"
+            value={titleDraft}
+            onChange={(e) => setTitleDraft(e.target.value)}
+            onBlur={handleCommitTitle}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
+            }}
+            aria-label="Atlas map title"
+            className="hidden sm:block min-w-0 w-32 xl:w-44 h-8 px-2 rounded-[7px] bg-transparent hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] focus:bg-[#f7f7f5] dark:focus:bg-[#1f1f23] text-[13px] font-semibold truncate focus:outline-none"
+          />
+        </div>
+
+        {/* Zone 2: 7-View Projection Switcher (Desktop) */}
+        <div
+          role="tablist"
+          aria-label="Calque Atlas Views"
+          className="hidden lg:flex items-center gap-0.5 p-1 rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] shrink-0"
+        >
+          {VIEW_TABS.map((tab) => {
+            const active = atlasState.viewMode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-testid={`atlas-view-tab-${tab.id}`}
+                onClick={() => handleSetViewMode(tab.id)}
+                className={`h-7 px-2.5 rounded-[7px] text-[11.5px] font-medium whitespace-nowrap flex items-center gap-1 cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] shadow-xs'
+                    : 'opacity-75 hover:opacity-100'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className="hidden xl:inline font-mono text-[9.5px] opacity-55">
+                  {tab.shortcut}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Zone 3: Zen, Pitch, AI Studio, Export, + Branch & Theme */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="hidden 2xl:inline font-mono text-[11px] opacity-55 mr-1">
+            {syncLabel}
+          </span>
+
+          <button
+            type="button"
+            data-testid="atlas-zen-open-btn"
+            onClick={() => setZenModeOpen(true)}
+            className="hidden md:inline-flex items-center h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Zen
+          </button>
+
+          <button
+            type="button"
+            data-testid="atlas-pitch-open-btn"
+            onClick={() => setPitchModeOpen(true)}
+            className="hidden sm:inline-flex items-center h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Pitch
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAiModalOpen(true)}
+            data-testid="atlas-ai-open-btn"
+            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+          >
+            <IconSpark size={13} />
+            <span className="hidden xl:inline">AI Studio</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setExportModalOpen(true)}
+            data-testid="atlas-export-open-btn"
+            aria-label="Export or Import Knowledge Atlas"
+            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+          >
+            <IconDownload size={13} />
+            <span className="hidden xl:inline">Export</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleAddChild(selectedNode?.id || atlasState.rootId)}
+            data-testid="atlas-add-child-primary"
+            className="h-8 px-2.5 sm:px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[12px] font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+          >
+            <IconPlus size={12} />
+            <span className="hidden sm:inline">Add Branch</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="w-8 h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            {appTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
+          </button>
+        </div>
+      </header>
+
+      {/* SUB-BAR: DEPTH CONTROLS + GRAPH/STUDY/VOICE + SEARCH & TAG FILTER */}
+      <div className="shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2 overflow-x-auto">
+        {/* Mobile/Tablet View Switcher */}
+        <div className="flex lg:hidden items-center gap-1 shrink-0">
+          {VIEW_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handleSetViewMode(tab.id)}
+              className={`h-7 px-2 rounded-[7px] text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+                atlasState.viewMode === tab.id
+                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                  : 'opacity-75'
+              }`}
+            >
+              {tab.shortLabel}
+            </button>
+          ))}
+        </div>
+
+        {/* Depth Controls & Knowledge Tools */}
+        <div className="hidden sm:flex items-center gap-2 shrink-0">
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-60">
+            Depth
+          </span>
+          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+            {([1, 2, 'all'] as const).map((lvl) => (
+              <button
+                key={String(lvl)}
+                type="button"
+                data-testid={`atlas-depth-${lvl}`}
+                onClick={() => handleDepthPreset(lvl)}
+                className="h-6 px-2 rounded-[5px] hover:bg-[#f7f7f5] dark:hover:bg-[#2a2a2e] font-mono text-[10.5px] font-semibold cursor-pointer"
+              >
+                {lvl === 'all' ? 'All' : `L${lvl}`}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            data-testid="atlas-focus-toggle-btn"
+            onClick={() =>
+              handleToggleFocusBranch(selectedNode?.id || atlasState.rootId)
+            }
+            aria-pressed={Boolean(atlasState.focusBranchId)}
+            className={`h-7 px-2 rounded-[7px] border text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+              atlasState.focusBranchId
+                ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
+                : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]'
+            }`}
+          >
+            {atlasState.focusBranchId ? 'Focused' : 'Focus'}
+          </button>
+
+          <button
+            type="button"
+            data-testid="atlas-graph-open-btn"
+            onClick={() => setGraphModalOpen(true)}
+            className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium whitespace-nowrap cursor-pointer"
+          >
+            Graph ({knowledgeGraph.edges.length})
+          </button>
+
+          <button
+            type="button"
+            data-testid="atlas-flashcards-open-btn"
+            onClick={() => setFlashcardsOpen(true)}
+            className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium whitespace-nowrap cursor-pointer"
+          >
+            Flashcards
+          </button>
+
+          <button
+            type="button"
+            data-testid="atlas-voice-btn"
+            onClick={handleVoiceCapture}
+            className={`h-7 px-2.5 rounded-[7px] border text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+              isListeningVoice
+                ? 'bg-[#dc2626] text-[#ffffff] border-transparent'
+                : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]'
+            }`}
+          >
+            {isListeningVoice ? 'Listening…' : 'Dictate'}
+          </button>
+        </div>
+
+        {/* Search & Tag Filter */}
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
+          <span className="font-mono text-[10.5px] opacity-60 hidden xl:inline tabular-nums">
+            {atlasState.nodes.length} nodes · Top: {matrix.rows[0]?.title.slice(0, 22) || '—'}
+          </span>
+          <input
+            type="search"
+            value={atlasState.searchQuery}
+            onChange={(e) =>
+              commitAtlasState({ ...atlasState, searchQuery: e.target.value })
+            }
+            placeholder="Filter nodes & quotes..."
+            data-testid="atlas-search-input"
+            aria-label="Filter Atlas nodes and quotes"
+            className="w-36 sm:w-44 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[12px]"
+          />
+          {allTags.length > 0 && (
+            <select
+              value={atlasState.tagFilter || ''}
+              onChange={(e) =>
+                commitAtlasState({
+                  ...atlasState,
+                  tagFilter: e.target.value || null,
+                })
+              }
+              aria-label="Filter by tag"
+              data-testid="atlas-tag-filter"
+              className="hidden sm:block h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[11px]"
+            >
+              <option value="">All tags</option>
+              {allTags.map((tag) => (
+                <option key={tag} value={tag}>
+                  #{tag}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      </div>
+
+      {/* MAIN BODY */}
+      <main className="flex-1 min-h-0 flex overflow-hidden relative z-10">
+        {atlasState.viewMode === 'outline' ? (
+          <AtlasOutlineView
+            state={atlasState}
+            selectedNodeId={selectedNode?.id || null}
+            onSelectNode={(id) => setSelectedNodeId(id)}
+            onUpdateNode={handleUpdateNode}
+            onAddChild={handleAddChild}
+            onAddSibling={handleAddSibling}
+            onToggleCollapse={handleToggleCollapse}
+            onReorderSibling={handleReorderSibling}
+            onIndentNode={(id) => commitAtlasState(indentNode(atlasState, id))}
+            onOutdentNode={(id) => commitAtlasState(outdentNode(atlasState, id))}
+          />
+        ) : atlasState.viewMode === 'treematrix' ? (
+          <AtlasTreeMatrixView
+            state={atlasState}
+            selectedNodeId={selectedNode?.id || null}
+            onSelectNode={(id) => setSelectedNodeId(id)}
+            onUpdateNode={handleUpdateNode}
+            onAddChild={handleAddChild}
+          />
+        ) : atlasState.viewMode === 'matrix' ? (
+          <AtlasDecisionMatrixView
+            title={scene.title}
+            state={atlasState}
+            matrix={matrix}
+            selectedNodeId={selectedNode?.id || null}
+            onSelectNode={(id) => setSelectedNodeId(id)}
+            onUpdateScore={(nodeId, critId, score) =>
+              commitAtlasState(updateOptionScore(atlasState, nodeId, critId, score))
+            }
+            onUpdateWeight={(critId, weight) =>
+              commitAtlasState(updateCriterionWeight(atlasState, critId, weight))
+            }
+            onAddCriterion={(name, weight) => {
+              commitAtlasState(addDecisionCriterion(atlasState, name, weight));
+              showToast(`Added criterion "${name}"`);
+            }}
+            onAddOption={() => handleAddChild(atlasState.rootId)}
+            onNotify={showToast}
+          />
+        ) : (
+          <AtlasSpatialCanvas
+            state={atlasState}
+            selectedNodeId={selectedNode?.id || null}
+            onSelectNode={(id) => setSelectedNodeId(id)}
+            onAddChild={handleAddChild}
+            onToggleCollapse={handleToggleCollapse}
+            onAddFloatingTopic={() => {
+              const { state: next, newNodeId } = addFloatingTopic(atlasState);
+              commitAtlasState(next);
+              if (newNodeId) setSelectedNodeId(newNodeId);
+              showToast('Added Parking Lot idea');
+            }}
+            onDockFloatingNode={(floatingId, targetParentId) => {
+              commitAtlasState(dockFloatingNode(atlasState, floatingId, targetParentId));
+              showToast('Docked floating topic onto branch');
+            }}
+            onSetSkeletonTheme={(th: AtlasSkeletonTheme) =>
+              commitAtlasState({ ...atlasState, skeletonTheme: th })
+            }
+            onDeleteRelation={(relId) => {
+              commitAtlasState(deleteRelationArc(atlasState, relId));
+              showToast('Removed relationship arc');
+            }}
+          />
+        )}
+
+        {/* RIGHT RICH NODE NOTE SIDECAR (Desktop) */}
+        <div className="hidden lg:flex">
+          <AtlasNodeSidecar
+            state={atlasState}
+            node={selectedNode}
+            allScenes={allScenes}
+            currentSceneId={scene.id}
+            incomingBacklinks={
+              selectedNode ? knowledgeGraph.backlinksByNodeId[selectedNode.id] || [] : []
+            }
+            onSelectNode={(id) => setSelectedNodeId(id)}
+            onUpdateNode={handleUpdateNode}
+            onDeleteNode={handleDeleteNode}
+            onAddChild={handleAddChild}
+            onExpandWithAi={handleLocalQuickExpand}
+            onToggleFocusBranch={handleToggleFocusBranch}
+            onToggleBoundary={handleToggleBoundary}
+            onAddRelationArc={handleAddRelationArc}
+            onSpawnExcerptInsight={handleSpawnExcerptInsight}
+            onOpenBacklinkScene={onSwitchScene}
+          />
+        </div>
+
+        {/* BOTTOM-CENTER TOAST */}
+        {toastMsg && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium shadow-lg whitespace-nowrap"
+          >
+            {toastMsg}
+          </div>
+        )}
+      </main>
+
+      {/* ZEN MODE & PITCH MODE FULLSCREEN OVERLAYS */}
+      {zenModeOpen && (
+        <ZenModeOverlay
+          state={atlasState}
+          selectedNodeId={selectedNode?.id || null}
+          onSelectNode={(id) => setSelectedNodeId(id)}
+          onAddChild={handleAddChild}
+          onToggleCollapse={handleToggleCollapse}
+          onAddFloatingTopic={() => {
+            const { state: next, newNodeId } = addFloatingTopic(atlasState);
+            commitAtlasState(next);
+            if (newNodeId) setSelectedNodeId(newNodeId);
+          }}
+          onDockFloatingNode={(floatingId, targetParentId) =>
+            commitAtlasState(dockFloatingNode(atlasState, floatingId, targetParentId))
+          }
+          onSetSkeletonTheme={(th) =>
+            commitAtlasState({ ...atlasState, skeletonTheme: th })
+          }
+          onUpdateGoal={(goal) => commitAtlasState({ ...atlasState, sessionGoal: goal })}
+          onExit={() => setZenModeOpen(false)}
+        />
+      )}
+
+      {pitchModeOpen && (
+        <PitchModeOverlay
+          title={scene.title}
+          state={atlasState}
+          onExit={() => setPitchModeOpen(false)}
+        />
+      )}
+
+      {graphModalOpen && (
+        <KnowledgeGraphModal
+          currentSceneId={scene.id}
+          title={scene.title}
+          state={atlasState}
+          allScenes={allScenes}
+          onSelectLocalNode={(nodeId) => setSelectedNodeId(nodeId)}
+          onOpenExternalScene={onSwitchScene}
+          onClose={() => setGraphModalOpen(false)}
+        />
+      )}
+
+      {flashcardsOpen && (
+        <FlashcardsStudyModal
+          title={scene.title}
+          state={atlasState}
+          onClose={() => setFlashcardsOpen(false)}
+          onNotify={showToast}
+        />
+      )}
+
+      {/* AI KNOWLEDGE SYNTHESIZER, GEMINI EXPANDER & DOC EXTRACTOR MODAL */}
+      {aiModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#000000]/45 flex items-center justify-center p-4"
+          onClick={() => setAiModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="atlas-ai-title"
+            data-testid="atlas-ai-modal"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xl rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+          >
+            <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <IconSpark size={16} />
+                <h2 id="atlas-ai-title" className="text-[15px] font-semibold">
+                  AI Knowledge Studio
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAiModalOpen(false)}
+                aria-label="Close AI modal"
+                className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+              >
+                <IconClose size={15} />
+              </button>
+            </div>
+
+            <div className="px-5 pt-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center gap-2">
+              {(
+                [
+                  { id: 'branch', label: 'Expand Branch' },
+                  { id: 'extract', label: 'Extract Doc → Atlas' },
+                  { id: 'brief', label: 'Executive Brief' },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setAiTab(t.id);
+                    setAiError(null);
+                  }}
+                  className={`pb-2.5 px-2 text-[12.5px] font-semibold border-b-2 cursor-pointer ${
+                    aiTab === t.id
+                      ? 'border-[#000000] dark:border-[#ffffff] opacity-100'
+                      : 'border-transparent opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="p-5 space-y-4 text-[13px]">
+              {aiError && (
+                <div className="p-3 rounded-[8px] border border-[#dc2626]/40 bg-[#fee2e2]/40 dark:bg-[#3f1616]/40 text-[#b91c1c] dark:text-[#fca5a5] text-[12px]">
+                  {aiError}
+                </div>
+              )}
+
+              {aiTab === 'branch' && (
+                <>
+                  <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-semibold truncate">
+                          AI Branch Co-Thinker · &ldquo;{selectedNode?.title || scene.title}&rdquo;
+                        </div>
+                        <div className="text-[12px] opacity-70">
+                          Generate non-overlapping ideas, red-team failure modes, or strategic trade-offs.
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      {(
+                        [
+                          { id: 'sub_ideas', label: 'Sub-Ideas' },
+                          { id: 'red_team', label: 'Red-Team' },
+                          { id: 'pros_cons', label: 'Pros & Cons' },
+                          { id: 'synthesize', label: 'Synthesize' },
+                        ] as const
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setAiBranchMode(m.id)}
+                          className={`h-8 rounded-[7px] border text-[11.5px] font-medium cursor-pointer ${
+                            aiBranchMode === m.id
+                              ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
+                              : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <button
+                        type="button"
+                        data-testid="atlas-modal-expand-btn"
+                        onClick={() => {
+                          if (selectedNode) handleLocalQuickExpand(selectedNode.id);
+                          setAiModalOpen(false);
+                        }}
+                        className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-medium cursor-pointer"
+                      >
+                        Quick Local Expand
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={aiLoading}
+                        data-testid="atlas-gemini-expand-btn"
+                        onClick={handleRunGeminiBranchAssist}
+                        className="h-8 px-3.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                      >
+                        <IconSpark size={12} />
+                        <span>{aiLoading ? 'Generating…' : 'Generate with AI'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {aiSummaryText && (
+                    <div className="p-3.5 rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12.5px] leading-relaxed whitespace-pre-wrap">
+                      {aiSummaryText}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {aiTab === 'extract' && (
+                <div className="space-y-3">
+                  <div className="text-[12px] opacity-75">
+                    Paste a meeting transcript, PRD, or article text. Calque AI will synthesize themes, hierarchy, and verbatim evidence quotes into a structured Atlas.
+                  </div>
+                  <textarea
+                    rows={7}
+                    value={aiDocDraft}
+                    onChange={(e) => setAiDocDraft(e.target.value)}
+                    placeholder="Paste research doc, meeting transcript, or specification..."
+                    data-testid="atlas-ai-doc-input"
+                    className="w-full p-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12.5px]"
+                  />
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={aiLoading || !aiDocDraft.trim()}
+                      data-testid="atlas-ai-extract-btn"
+                      onClick={handleRunGeminiDocExtract}
+                      className="h-9 px-4 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
+                    >
+                      <IconSpark size={12} />
+                      <span>{aiLoading ? 'Extracting Map…' : 'Convert Document to Atlas'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {aiTab === 'brief' && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
+                      Live Executive Brief (Markdown)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(executiveBrief);
+                          setBriefCopied(true);
+                          window.setTimeout(() => setBriefCopied(false), 1800);
+                        } catch {
+                          showToast('Copy unavailable in this browser context');
+                        }
+                      }}
+                      className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {briefCopied ? <IconCheck size={12} /> : <IconCopy size={12} />}
+                      <span>{briefCopied ? 'Copied' : 'Copy Brief'}</span>
+                    </button>
+                  </div>
+                  <pre className="max-h-64 overflow-y-auto p-3.5 rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[11.5px] whitespace-pre-wrap leading-relaxed">
+                    {executiveBrief}
+                  </pre>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EXPORT / IMPORT OPEN FORMATS MODAL */}
+      {exportModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#000000]/45 flex items-center justify-center p-4"
+          onClick={() => setExportModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="atlas-export-title"
+            data-testid="atlas-export-modal"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+          >
+            <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+              <h2 id="atlas-export-title" className="text-[15px] font-semibold">
+                Export &amp; Import Knowledge Atlas
+              </h2>
+              <button
+                type="button"
+                onClick={() => setExportModalOpen(false)}
+                aria-label="Close export modal"
+                className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+              >
+                <IconClose size={15} />
+              </button>
+            </div>
+            <div className="p-5 space-y-2.5 text-[13px] max-h-[80vh] overflow-y-auto">
+              <button
+                type="button"
+                data-testid="atlas-export-md-btn"
+                onClick={() => {
+                  const md = exportAtlasToMarkdown(scene.title, atlasState);
+                  triggerDownload(`${safeSlug}.md`, md, 'text/markdown;charset=utf-8');
+                  showToast('Downloaded Markdown outline');
+                }}
+                className="w-full h-9 px-4 rounded-[9px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold flex items-center justify-between cursor-pointer"
+              >
+                <span>Download Markdown Outline (.md)</span>
+                <IconDownload size={14} />
+              </button>
+
+              <button
+                type="button"
+                data-testid="atlas-export-obsidian-btn"
+                onClick={() => {
+                  const canvasJson = exportAtlasToObsidianCanvas(scene.title, atlasState);
+                  triggerDownload(`${safeSlug}.canvas`, canvasJson, 'application/json;charset=utf-8');
+                  showToast('Downloaded Obsidian JSON Canvas (.canvas)');
+                }}
+                className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+              >
+                <span>Download Obsidian Canvas (.canvas)</span>
+                <IconDownload size={14} />
+              </button>
+
+              <button
+                type="button"
+                data-testid="atlas-export-opml-btn"
+                onClick={() => {
+                  const opml = exportAtlasToOpml(scene.title, atlasState);
+                  triggerDownload(`${safeSlug}.opml`, opml, 'application/xml;charset=utf-8');
+                  showToast('Downloaded OPML 2.0 (XMind / MindNode)');
+                }}
+                className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+              >
+                <span>Download OPML 2.0 (.opml)</span>
+                <IconDownload size={14} />
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-testid="atlas-export-svg-btn"
+                  onClick={() => {
+                    const svg = exportAtlasToSvg(scene.title, atlasState);
+                    triggerDownload(`${safeSlug}.svg`, svg, 'image/svg+xml;charset=utf-8');
+                    showToast('Downloaded SVG vector diagram');
+                  }}
+                  className="h-9 px-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer text-[12px]"
+                >
+                  <span>Vector (.svg)</span>
+                  <IconDownload size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const html = exportAtlasToPrintHtml(scene.title, atlasState);
+                    triggerDownload(`${safeSlug}-poster.html`, html, 'text/html;charset=utf-8');
+                    showToast('Downloaded Printable HTML Poster');
+                  }}
+                  className="h-9 px-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer text-[12px]"
+                >
+                  <span>Print (.html)</span>
+                  <IconDownload size={13} />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  triggerDownload(
+                    `${safeSlug}.atlas.json`,
+                    JSON.stringify({ title: scene.title, atlas: atlasState }, null, 2),
+                    'application/json;charset=utf-8'
+                  );
+                  showToast('Downloaded Atlas JSON backup');
+                }}
+                className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+              >
+                <span>Download JSON Backup</span>
+                <IconDownload size={14} />
+              </button>
+
+              <div className="pt-3 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-2">
+                <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
+                  Import Markdown Outline or Obsidian .Canvas JSON
+                </div>
+                <textarea
+                  rows={3}
+                  value={importTextDraft}
+                  onChange={(e) => setImportTextDraft(e.target.value)}
+                  placeholder="- Strategy Pillar&#10;  - Sub-initiative A&#10;  - Sub-initiative B&#10;OR paste Obsidian .canvas JSON"
+                  className="w-full p-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11.5px]"
+                />
+                <button
+                  type="button"
+                  onClick={handleImportOutlineOrCanvas}
+                  disabled={!importTextDraft.trim()}
+                  className="w-full h-9 rounded-[8px] border border-[#000000] dark:border-[#ffffff] font-semibold text-[12px] disabled:opacity-40 cursor-pointer"
+                >
+                  Import &amp; Replace Map
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

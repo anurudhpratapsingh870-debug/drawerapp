@@ -9,7 +9,10 @@ import {
   IconFlowGraph,
   IconShield,
   IconSpark,
+  VelumStudioEmblem,
 } from '../icons/VelumIcons';
+import { RealAppIcon } from '../icons/TrustEcosystemIcons';
+import { EditorialShowcaseMedia } from '../illustrations/EditorialShowcaseMedia';
 
 interface ArchitectProductLandingProps {
   onNavigate: (view: ActiveAppView, options?: { workspaceLens?: WorkspaceProductLens }) => void;
@@ -56,30 +59,35 @@ const ARCHITECT_TEMPLATES: {
   title: string;
   subtitle: string;
   meta: string;
+  swatch: string;
 }[] = [
   {
     id: 'architecture',
     title: 'Distributed Cloud Topology',
     subtitle: 'Edge gateway, regional VPC subnets, event queues, and primary/standby data stores.',
-    meta: 'Cloud · Infrastructure',
+    meta: 'CLOUD · INFRASTRUCTURE',
+    swatch: '#f3c9b6',
   },
   {
     id: 'finance',
     title: 'FinTech Ledger Architecture',
     subtitle: 'Idempotent payment rail, compliance audit logs, and settlement workers.',
-    meta: 'Finance · Compliance',
+    meta: 'FINANCE · COMPLIANCE',
+    swatch: '#dceeb1',
   },
   {
     id: 'clinical',
     title: 'Clinical Data Pipeline',
     subtitle: 'HIPAA-segmented intake, de-identification vault, and analytics lakehouse.',
-    meta: 'Healthcare · Data',
+    meta: 'HEALTHCARE · DATA',
+    swatch: '#c8e6cd',
   },
   {
     id: 'legal',
     title: 'Enterprise Governance Review',
     subtitle: 'Approval gates, system boundaries, and security architecture review checklist.',
-    meta: 'Security · RFC',
+    meta: 'SECURITY · RFC',
+    swatch: '#f4ecd6',
   },
 ];
 
@@ -91,41 +99,71 @@ export function ArchitectProductLanding({
   const [demoTab, setDemoTab] = useState<ArchitectDemoTab>('cloud');
 
   return (
-    <main className="bg-[var(--velum-bg)] text-[var(--velum-ink)]">
+    <main className="bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff]">
       {/* ---------------------------------------------------------------------
-       * 1. HERO (Eraser-inspired razor-sharp technical architecture hero)
+       * 1. HERO (Monochrome Editorial White Canvas + Diagram-as-Code Stage)
        * --------------------------------------------------------------------- */}
-      <section className="bg-white dark:bg-[#0e1014] border-b border-[var(--velum-border)] pt-14 pb-16 lg:pt-20 lg:pb-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
-          <div className="max-w-3xl mx-auto text-center space-y-5">
-            <p className="text-[13px] font-medium text-[#1d4ed8] dark:text-[#60a5fa]">
-              Velum Architect · Technical Diagramming &amp; Diagram-as-Code
-            </p>
-            <h1 className="font-display font-bold tracking-[-0.035em] text-[var(--velum-ink)] text-[clamp(2.4rem,4.5vw,3.95rem)] leading-[1.06]">
+      <section className="pt-14 pb-20 lg:pt-20 lg:pb-24">
+        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 space-y-14">
+          <div className="max-w-4xl space-y-6">
+            <div className="inline-flex items-center gap-2.5">
+              <VelumStudioEmblem app="architect" size={24} />
+              <p className="figma-eyebrow">
+                Calque Schema · Technical Diagramming &amp; Diagram-as-Code
+              </p>
+            </div>
+            <h1 className="figma-display-xl text-[#000000] dark:text-[#ffffff]">
               Technical diagrams grounded in code and architecture.
             </h1>
-            <p className="text-[16px] leading-[1.6] text-[var(--velum-ink-secondary)] max-w-2xl mx-auto">
+            <p className="text-[18px] sm:text-[20px] font-light leading-[1.4] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-2xl">
               Architecture models, cloud maps, Mermaid flows, and SQL ERDs—built on a precision snap-to-port blueprint canvas with AI engineering reviews.
             </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 type="button"
                 data-testid="architect-hero-start-btn"
                 onClick={() => onLaunchArchitect('default')}
-                className="h-11 px-6 rounded-[10px] bg-[#111827] hover:bg-[#1f2937] dark:bg-[#2563eb] dark:hover:bg-[#1d4ed8] text-white text-[14px] font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="figma-btn figma-btn-primary figma-cta-responsive"
               >
-                <span>Open Architect Studio</span>
-                <IconArrowRight size={15} />
+                <span>Open Schema Studio</span>
+                <IconArrowRight size={16} />
               </button>
               <button
                 type="button"
                 data-testid="architect-hero-mermaid-btn"
                 onClick={() => onLaunchArchitect('mermaid')}
-                className="h-11 px-5 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[14px] font-semibold text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="figma-btn figma-btn-secondary figma-cta-responsive"
               >
                 Open Mermaid &amp; SQL Studio
               </button>
+            </div>
+
+            <div
+              data-testid="architect-real-app-strip"
+              className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-mono uppercase tracking-[0.06em] text-[#666666] dark:text-[#a1a1aa]"
+            >
+              <span className="opacity-70">Diagram-as-code for</span>
+              <span className="inline-flex items-center gap-1.5 text-[#000000] dark:text-[#ffffff] font-medium">
+                <RealAppIcon app="github" size={14} />
+                GitHub
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[#000000] dark:text-[#ffffff] font-medium">
+                <RealAppIcon app="postgres" size={14} />
+                PostgreSQL
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[#000000] dark:text-[#ffffff] font-medium">
+                <RealAppIcon app="kubernetes" size={14} />
+                Kubernetes
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[#000000] dark:text-[#ffffff] font-medium">
+                <RealAppIcon app="aws" size={14} />
+                AWS
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[#000000] dark:text-[#ffffff] font-medium">
+                <RealAppIcon app="vscode" size={14} />
+                VS Code
+              </span>
             </div>
           </div>
 
@@ -133,13 +171,13 @@ export function ArchitectProductLanding({
           <div
             id="architect-playground"
             data-testid="architect-interactive-stage"
-            className="rounded-[18px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--velum-shadow-lg)] overflow-hidden scroll-mt-20"
+            className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden scroll-mt-20"
           >
-            <div className="px-5 py-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-wrap items-center justify-between gap-3">
+            <div className="px-6 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] flex flex-wrap items-center justify-between gap-3">
               <div
                 role="tablist"
                 aria-label="Architect Diagram Modes"
-                className="inline-flex items-center gap-1 p-1 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border)]"
+                className="inline-flex items-center gap-1.5 flex-wrap"
               >
                 {(
                   [
@@ -155,10 +193,10 @@ export function ArchitectProductLanding({
                     aria-selected={demoTab === tab.id}
                     data-testid={`architect-demo-tab-${tab.id}`}
                     onClick={() => setDemoTab(tab.id)}
-                    className={`h-8 px-3.5 rounded-[7px] text-[12.5px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`min-h-[36px] px-4 rounded-[50px] text-[13.5px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       demoTab === tab.id
-                        ? 'bg-[#111827] dark:bg-[#2563eb] text-white'
-                        : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                        ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                        : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f1f1f1] dark:hover:bg-[#26262b]'
                     }`}
                   >
                     {tab.label}
@@ -170,24 +208,24 @@ export function ArchitectProductLanding({
                 type="button"
                 data-testid="architect-stage-open-btn"
                 onClick={() => onLaunchArchitect(demoTab === 'cloud' ? 'default' : 'mermaid')}
-                className="text-[12.5px] font-semibold text-[#1d4ed8] dark:text-[#60a5fa] hover:underline inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                className="text-[14px] font-medium text-[#000000] dark:text-[#ffffff] hover:opacity-70 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-opacity"
               >
-                <span>Edit in Velum Architect</span>
-                <IconArrowRight size={13} />
+                <span>Edit in Calque Schema</span>
+                <IconArrowRight size={14} />
               </button>
             </div>
 
             {demoTab === 'cloud' && (
               <div
                 data-testid="architect-demo-cloud"
-                className="velum-paper-blueprint p-6 sm:p-8 space-y-5"
+                className="p-6 sm:p-8 space-y-5 bg-[#ffffff] dark:bg-[#141416]"
               >
                 {/* Edge Row */}
-                <div className="rounded-[12px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)]/80 p-4">
-                  <div className="text-[11px] font-mono-tabular font-semibold text-[var(--velum-ink-muted)] mb-3">
+                <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-5">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-70 mb-3">
                     Cloud Edge · Global Ingress
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                     {[
                       { name: 'Edge CDN', sub: 'TLS 1.3 · Anycast' },
                       { name: 'WAF Firewall', sub: 'Rate limit & OWASP' },
@@ -195,12 +233,12 @@ export function ArchitectProductLanding({
                     ].map((node) => (
                       <div
                         key={node.name}
-                        className="rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-3.5 py-2.5"
+                        className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-4 py-3"
                       >
-                        <div className="text-[13px] font-semibold text-[var(--velum-ink)]">
+                        <div className="text-[14px] font-semibold">
                           {node.name}
                         </div>
-                        <div className="text-[11.5px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                        <div className="font-mono text-[11px] opacity-70 mt-0.5">
                           {node.sub}
                         </div>
                       </div>
@@ -210,12 +248,10 @@ export function ArchitectProductLanding({
 
                 {/* Regional VPC Split */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                  <div className="lg:col-span-8 rounded-[12px] border border-dashed border-[#0d9488]/60 bg-[#0d9488]/5 p-4 space-y-3">
-                    <div className="flex items-center justify-between text-[11.5px] font-mono-tabular">
-                      <span className="font-semibold text-[#0f766e] dark:text-[#5eead4]">
-                        us-east-1 · Primary Production VPC
-                      </span>
-                      <span className="text-[var(--velum-ink-muted)]">10.20.0.0/16</span>
+                  <div className="lg:col-span-8 rounded-[16px] bg-[#c8e6cd] text-[#000000] p-5 space-y-3.5">
+                    <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.06em]">
+                      <span className="font-medium">us-east-1 · Primary Production VPC</span>
+                      <span className="opacity-75">10.20.0.0/16</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       {[
@@ -225,15 +261,15 @@ export function ArchitectProductLanding({
                       ].map((svc) => (
                         <div
                           key={svc.title}
-                          className="rounded-[9px] border border-[#1d4ed8]/35 bg-[var(--velum-surface)] p-3"
+                          className="rounded-[8px] bg-[#ffffff] text-[#000000] border border-[#e6e6e6] p-3.5"
                         >
-                          <div className="text-[10.5px] font-mono-tabular text-[#1d4ed8] dark:text-[#60a5fa]">
+                          <div className="font-mono text-[10.5px] opacity-70">
                             {svc.subnet}
                           </div>
-                          <div className="text-[13px] font-semibold text-[var(--velum-ink)] mt-0.5">
+                          <div className="text-[14px] font-semibold mt-1">
                             {svc.title}
                           </div>
-                          <div className="text-[11.5px] text-[var(--velum-ink-secondary)] mt-1">
+                          <div className="text-[12.5px] font-light mt-1">
                             {svc.desc}
                           </div>
                         </div>
@@ -241,19 +277,19 @@ export function ArchitectProductLanding({
                     </div>
                   </div>
 
-                  <div className="lg:col-span-4 rounded-[12px] border border-dashed border-[#1d4ed8]/50 bg-[#1d4ed8]/5 p-4 flex flex-col justify-between gap-3">
-                    <div className="text-[11.5px] font-mono-tabular font-semibold text-[#1d4ed8] dark:text-[#60a5fa]">
+                  <div className="lg:col-span-4 rounded-[16px] bg-[#f4ecd6] text-[#000000] p-5 flex flex-col justify-between gap-3">
+                    <div className="font-mono text-[11px] uppercase tracking-[0.06em] font-medium">
                       us-west-2 · Warm Standby
                     </div>
-                    <div className="rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-3 space-y-1">
-                      <div className="text-[13px] font-semibold text-[var(--velum-ink)]">
+                    <div className="rounded-[8px] border border-[#e6e6e6] bg-[#ffffff] text-[#000000] p-3.5 space-y-1">
+                      <div className="text-[14px] font-semibold">
                         PostgreSQL 16 Replica
                       </div>
-                      <div className="text-[11.5px] text-[var(--velum-ink-secondary)]">
+                      <div className="text-[12.5px] font-light">
                         Private subnet only · Cross-region WAL replication · RPO &lt; 5s
                       </div>
                     </div>
-                    <div className="text-[11.5px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                    <div className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
                       Automated failover verified
                     </div>
                   </div>
@@ -264,50 +300,50 @@ export function ArchitectProductLanding({
             {demoTab === 'mermaid' && (
               <div
                 data-testid="architect-demo-mermaid"
-                className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--velum-border)]"
+                className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#e6e6e6] dark:divide-[#2a2a2e]"
               >
-                <div className="lg:col-span-5 bg-[#0f172a] text-[#e2e8f0] p-5 flex flex-col justify-between gap-4">
-                  <div className="flex items-center justify-between text-[11.5px] font-mono-tabular text-[#94a3b8]">
+                <div className="lg:col-span-5 bg-[#1f1d3d] text-[#ffffff] p-6 flex flex-col justify-between gap-4">
+                  <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.06em] text-white/70">
                     <span>payout-flow.mmd</span>
                     <span>Mermaid Sequence</span>
                   </div>
-                  <pre className="text-[12px] font-mono-tabular leading-relaxed overflow-x-auto">
+                  <pre className="text-[12px] font-mono leading-relaxed overflow-x-auto">
                     {MERMAID_SNIPPET}
                   </pre>
                 </div>
-                <div className="lg:col-span-7 velum-paper-blueprint p-6 flex flex-col justify-center gap-4">
-                  <div className="grid grid-cols-4 gap-3 text-center">
+                <div className="lg:col-span-7 bg-[#ffffff] dark:bg-[#141416] p-6 flex flex-col justify-center gap-5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
                     {['Web App', 'API Gateway', 'Ledger Service', 'PostgreSQL 16'].map((actor) => (
                       <div
                         key={actor}
-                        className="rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] py-2 px-2 text-[12px] font-semibold text-[var(--velum-ink)]"
+                        className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] py-2.5 px-2 text-[12.5px] font-semibold"
                       >
                         {actor}
                       </div>
                     ))}
                   </div>
-                  <div className="space-y-3 pt-2 font-mono-tabular text-[11.5px]">
-                    <div className="flex items-center gap-3 text-[var(--velum-ink)]">
-                      <span className="w-1/4 text-right text-[var(--velum-ink-muted)]">1.</span>
-                      <span className="flex-1 border-b border-[#1d4ed8] pb-1 text-[#1d4ed8] dark:text-[#60a5fa]">
+                  <div className="space-y-3 pt-2 font-mono text-[12px]">
+                    <div className="flex items-center gap-3">
+                      <span className="w-1/4 text-right opacity-65">1.</span>
+                      <span className="flex-1 border-b border-[#000000] dark:border-[#ffffff] pb-1 font-medium">
                         POST /v1/payouts (Idempotency-Key) →
                       </span>
                     </div>
-                    <div className="flex items-center gap-3 text-[var(--velum-ink)]">
-                      <span className="w-1/3 text-right text-[var(--velum-ink-muted)]">2.</span>
-                      <span className="flex-1 border-b border-[var(--velum-ink-secondary)] pb-1">
+                    <div className="flex items-center gap-3">
+                      <span className="w-1/3 text-right opacity-65">2.</span>
+                      <span className="flex-1 border-b border-[#e6e6e6] dark:border-[#2a2a2e] pb-1">
                         Validate &amp; reserve balance →
                       </span>
                     </div>
-                    <div className="flex items-center gap-3 text-[var(--velum-ink)]">
-                      <span className="w-1/2 text-right text-[var(--velum-ink-muted)]">3.</span>
-                      <span className="flex-1 border-b border-[#059669] pb-1 text-[#059669] dark:text-[#34d399]">
+                    <div className="flex items-center gap-3">
+                      <span className="w-1/2 text-right opacity-65">3.</span>
+                      <span className="flex-1 border-b border-[#1ea64a] pb-1 text-[#1ea64a]">
                         INSERT ledger_entries (SERIALIZABLE) →
                       </span>
                     </div>
-                    <div className="flex items-center gap-3 text-[var(--velum-ink)]">
-                      <span className="w-1/4 text-right text-[var(--velum-ink-muted)]">4.</span>
-                      <span className="flex-1 border-b border-dashed border-[var(--velum-border-strong)] pb-1 text-[var(--velum-ink-secondary)]">
+                    <div className="flex items-center gap-3">
+                      <span className="w-1/4 text-right opacity-65">4.</span>
+                      <span className="flex-1 border-b border-dashed border-[#e6e6e6] dark:border-[#2a2a2e] pb-1 opacity-75">
                         ← 201 Created {'{ status: "queued" }'}
                       </span>
                     </div>
@@ -319,18 +355,18 @@ export function ArchitectProductLanding({
             {demoTab === 'erd' && (
               <div
                 data-testid="architect-demo-erd"
-                className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--velum-border)]"
+                className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#e6e6e6] dark:divide-[#2a2a2e]"
               >
-                <div className="lg:col-span-5 bg-[#0f172a] text-[#e2e8f0] p-5 flex flex-col justify-between gap-4">
-                  <div className="flex items-center justify-between text-[11.5px] font-mono-tabular text-[#94a3b8]">
+                <div className="lg:col-span-5 bg-[#1f1d3d] text-[#ffffff] p-6 flex flex-col justify-between gap-4">
+                  <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.06em] text-white/70">
                     <span>ledger_schema.sql</span>
                     <span>PostgreSQL DDL</span>
                   </div>
-                  <pre className="text-[11.5px] font-mono-tabular leading-relaxed overflow-x-auto">
+                  <pre className="text-[11.5px] font-mono leading-relaxed overflow-x-auto">
                     {SQL_DDL_SNIPPET}
                   </pre>
                 </div>
-                <div className="lg:col-span-7 velum-paper-blueprint p-6 grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
+                <div className="lg:col-span-7 bg-[#ffffff] dark:bg-[#141416] p-6 grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
                   {[
                     {
                       table: 'organizations',
@@ -361,16 +397,16 @@ export function ArchitectProductLanding({
                   ].map((entity) => (
                     <div
                       key={entity.table}
-                      className="rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] overflow-hidden"
+                      className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] overflow-hidden"
                     >
-                      <div className="px-3 py-2 bg-[#1d4ed8]/10 border-b border-[var(--velum-border)] font-mono-tabular text-[12px] font-semibold text-[#1d4ed8] dark:text-[#60a5fa]">
+                      <div className="px-3.5 py-2.5 bg-[#f7f7f5] dark:bg-[#26262b] border-b border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[12px] font-semibold">
                         {entity.table}
                       </div>
-                      <div className="p-3 space-y-1.5 font-mono-tabular text-[11px]">
+                      <div className="p-3.5 space-y-2 font-mono text-[11.5px]">
                         {entity.cols.map(([col, type]) => (
                           <div key={col} className="flex items-center justify-between gap-2">
-                            <span className="text-[var(--velum-ink)]">{col}</span>
-                            <span className="text-[var(--velum-ink-muted)]">{type}</span>
+                            <span>{col}</span>
+                            <span className="opacity-65">{type}</span>
                           </div>
                         ))}
                       </div>
@@ -384,74 +420,72 @@ export function ArchitectProductLanding({
       </section>
 
       {/* ---------------------------------------------------------------------
-       * 2. DEEP ENGINEERING CAPABILITIES
+       * 2. DEEP ENGINEERING CAPABILITIES — Deep Navy & Coral Color Blocks
        * --------------------------------------------------------------------- */}
-      <section id="architect-features" className="max-w-7xl mx-auto px-4 sm:px-6 py-20 space-y-10 scroll-mt-20">
-        <div className="max-w-2xl space-y-2.5">
-          <p className="text-[13px] font-medium text-[#1d4ed8] dark:text-[#60a5fa]">
-            Precision without friction
-          </p>
-          <h2 className="font-display font-bold text-[clamp(1.7rem,2.7vw,2.5rem)] leading-[1.12] tracking-[-0.025em] text-[var(--velum-ink)]">
-            Engineered for systems architects and staff engineers.
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-7 space-y-4">
-            <div className="flex items-center gap-2 text-[12.5px] font-semibold text-[#1d4ed8] dark:text-[#60a5fa]">
+      <section id="architect-features" className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pb-20 lg:pb-24 space-y-20 scroll-mt-20">
+        {/* Deep Navy Color Block (only dark surface above footer) */}
+        <div className="figma-color-block figma-color-block-bleed figma-block-navy grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-6 space-y-4">
+            <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] text-white/75">
               <IconCode size={15} />
-              <span>01. Bi-Directional Diagram-as-Code</span>
+              <span>01 — Bi-Directional Diagram-as-Code</span>
             </div>
-            <h3 className="font-display text-[21px] font-bold text-[var(--velum-ink)]">
+            <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.12] tracking-[-0.025em] text-[#ffffff]">
               Paste Mermaid syntax or SQL DDL and edit directly on a live vector blueprint.
-            </h3>
-            <p className="text-[14.5px] leading-relaxed text-[var(--velum-ink-secondary)]">
+            </h2>
+            <p className="text-[17px] font-light leading-[1.45] tracking-[-0.14px] text-white/90">
               Stop redrawing database tables and sequence flows by hand. Parse SQL schemas and Mermaid definitions into editable nodes with preserved bindings, orthogonal connectors, and clean exports.
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-[13.5px] text-[var(--velum-ink)]">
-              <div className="flex items-center gap-2">
-                <IconCheck size={14} className="text-[#1d4ed8] dark:text-[#60a5fa] shrink-0" />
-                <span>Mermaid flowcharts &amp; sequence diagrams</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <IconCheck size={14} className="text-[#1d4ed8] dark:text-[#60a5fa] shrink-0" />
-                <span>PostgreSQL / MySQL DDL → visual ERD</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <IconCheck size={14} className="text-[#1d4ed8] dark:text-[#60a5fa] shrink-0" />
-                <span>Snap-to-port orthogonal connector routing</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <IconCheck size={14} className="text-[#1d4ed8] dark:text-[#60a5fa] shrink-0" />
-                <span>Curated AWS, GCP, Kubernetes &amp; C4 packs</span>
-              </div>
-            </div>
           </div>
 
-          <div className="lg:col-span-5 flex flex-col gap-6">
-            <div className="rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-6 space-y-2.5 flex-1">
-              <div className="flex items-center gap-2 text-[12.5px] font-semibold text-[#1d4ed8] dark:text-[#60a5fa]">
-                <IconSpark size={14} />
-                <span>02. AI Architecture Copilot</span>
+          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {[
+              'Mermaid flowcharts & sequence diagrams',
+              'PostgreSQL / MySQL DDL → visual ERD',
+              'Snap-to-port orthogonal connector routing',
+              'Curated AWS, GCP, Kubernetes & C4 packs',
+            ].map((item) => (
+              <div
+                key={item}
+                className="rounded-[16px] bg-white/10 border border-white/15 p-5 flex items-start gap-3 text-[#ffffff]"
+              >
+                <IconCheck size={16} className="shrink-0 mt-0.5 text-[#dceeb1]" />
+                <span className="text-[15px] font-light leading-[1.45]">{item}</span>
               </div>
-              <h3 className="font-display text-[18px] font-bold text-[var(--velum-ink)]">
+            ))}
+          </div>
+        </div>
+
+        {/* Coral Color Block: Editorial Architect Showcase + AI Copilot & Reviews */}
+        <div className="figma-color-block figma-color-block-bleed figma-block-coral grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-6">
+            <EditorialShowcaseMedia variant="architect" />
+          </div>
+
+          <div className="lg:col-span-6 space-y-5">
+            <div className="rounded-[24px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
+              <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
+                <IconSpark size={14} />
+                <span>02 — AI Architecture Copilot</span>
+              </div>
+              <h3 className="font-sans text-[22px] sm:text-[24px] font-semibold leading-[1.28] tracking-[-0.02em]">
                 Draft topologies from plain specs and catch single points of failure.
               </h3>
-              <p className="text-[14px] text-[var(--velum-ink-secondary)] leading-relaxed">
+              <p className="text-[15.5px] font-light leading-[1.45] tracking-[-0.14px]">
                 Generate multi-tier system diagrams from natural language and run structured review checks directly inside Architect Studio.
               </p>
             </div>
 
-            <div className="rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-6 space-y-2.5 flex-1">
-              <div className="flex items-center gap-2 text-[12.5px] font-semibold text-[#1d4ed8] dark:text-[#60a5fa]">
+            <div className="rounded-[24px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
+              <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
                 <IconShield size={14} />
-                <span>03. Versioned Blueprints &amp; Reviews</span>
+                <span>03 — Versioned Blueprints &amp; Reviews</span>
               </div>
-              <h3 className="font-display text-[18px] font-bold text-[var(--velum-ink)]">
+              <h3 className="font-sans text-[22px] sm:text-[24px] font-semibold leading-[1.28] tracking-[-0.02em]">
                 Snapshot milestones and share read-only review links cleanly.
               </h3>
-              <p className="text-[14px] text-[var(--velum-ink-secondary)] leading-relaxed">
-                Save named cloud checkpoints, export crisp SVG/PNG specs for RFCs, and store every blueprint in your unified Velum Workspace.
+              <p className="text-[15.5px] font-light leading-[1.45] tracking-[-0.14px]">
+                Save named cloud checkpoints, export crisp SVG/PNG specs for RFCs, and store every blueprint in your unified Calque Workspace.
               </p>
             </div>
           </div>
@@ -459,53 +493,59 @@ export function ArchitectProductLanding({
       </section>
 
       {/* ---------------------------------------------------------------------
-       * 3. ARCHITECT BLUEPRINT TEMPLATES
+       * 3. ARCHITECT BLUEPRINT TEMPLATES (White Canvas + #f7f7f5 Cards)
        * --------------------------------------------------------------------- */}
       <section
         id="architect-templates"
-        className="border-t border-[var(--velum-border)] bg-[var(--velum-surface)] py-20 scroll-mt-20"
+        className="border-t border-[#e6e6e6] dark:border-[#2a2a2e] py-20 lg:py-24 scroll-mt-20"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 space-y-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="space-y-2 max-w-xl">
-              <p className="text-[13px] font-medium text-[#1d4ed8] dark:text-[#60a5fa]">
-                Engineering blueprints
-              </p>
-              <h2 className="font-display font-bold text-[clamp(1.65rem,2.5vw,2.3rem)] tracking-[-0.024em] text-[var(--velum-ink)]">
+            <div className="space-y-3 max-w-xl">
+              <p className="figma-eyebrow">Engineering blueprints</p>
+              <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
                 Start from a production architecture template.
               </h2>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('workspace', { workspaceLens: 'architect' })}
-              className="text-[13.5px] font-semibold text-[#1d4ed8] dark:text-[#60a5fa] hover:underline inline-flex items-center gap-1.5 cursor-pointer"
+              className="figma-btn figma-btn-secondary"
             >
-              <span>Browse all Architect blueprints</span>
-              <IconArrowRight size={14} />
+              <span>Browse all Schema blueprints</span>
+              <IconArrowRight size={15} />
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {ARCHITECT_TEMPLATES.map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"
                 data-testid={`architect-template-card-${tpl.id}`}
                 onClick={() => onLaunchArchitectTemplate(tpl.id, tpl.title)}
-                className="text-left rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-bg)] hover:border-[#1d4ed8]/60 p-5 flex flex-col justify-between gap-5 transition-colors cursor-pointer group"
+                className="figma-template-card text-left flex flex-col justify-between gap-5 cursor-pointer group"
               >
-                <div className="space-y-2">
-                  <div className="text-[12px] text-[var(--velum-ink-muted)]">{tpl.meta}</div>
-                  <div className="font-display text-[16.5px] font-bold text-[var(--velum-ink)] group-hover:text-[#1d4ed8] dark:group-hover:text-[#60a5fa] transition-colors">
+                <div className="space-y-3">
+                  <div
+                    className="h-24 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-end justify-between"
+                    style={{ backgroundColor: tpl.swatch }}
+                  >
+                    <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
+                      {tpl.meta}
+                    </span>
+                    <IconFlowGraph size={14} className="text-[#000000]" />
+                  </div>
+                  <div className="font-sans text-[18px] font-semibold tracking-[-0.015em]">
                     {tpl.title}
                   </div>
-                  <p className="text-[13.5px] leading-relaxed text-[var(--velum-ink-secondary)]">
+                  <p className="text-[14.5px] font-light leading-[1.45] opacity-85">
                     {tpl.subtitle}
                   </p>
                 </div>
-                <div className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1d4ed8] dark:text-[#60a5fa]">
-                  <IconFlowGraph size={13} />
-                  <span>Open in Architect</span>
+                <div className="inline-flex items-center gap-1.5 text-[14px] font-medium">
+                  <span>Open in Schema</span>
+                  <IconArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
                 </div>
               </button>
             ))}

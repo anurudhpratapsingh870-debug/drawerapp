@@ -1,0 +1,206 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  parseBulkStickies,
+  magicSortStickies,
+  classifyStickyIn2x2Quadrant,
+  compute2x2QuadrantCounts,
+  createCursorChatBubble,
+  pruneExpiredCursorChats,
+  canUserUnlockElement,
+  setFacilitatorLock,
+  createWorkshopDocElement,
+  createAlignmentScaleElement,
+  drawIcebreakerCard,
+} from './huddleEngine';
+
+describe('huddleEngine - Bulk Sticky Parser', () => {
+  it('parses multi-line text into a grid of sticky elements', () => {
+    const input = `Idea One\nIdea Two\nIdea Three\nIdea Four\nIdea Five`;
+    const stickies = parseBulkStickies(input, {
+      originX: 100,
+      originY: 200,
+      columns: 3,
+      author: 'Alex',
+    });
+
+    assert.equal(stickies.length, 5);
+    assert.equal(stickies[0].text, 'Idea One');
+    assert.equal(stickies[0].author, 'Alex');
+    assert.equal(stickies[0].shapeVariant, 'sticky');
+    assert.equal(stickies[0].x, 100);
+    assert.equal(stickies[0].y, 200);
+
+    // 4th item wraps to row 1
+    assert.equal(stickies[3].text, 'Idea Four');
+    assert.equal(stickies[3].x, 100);
+    assert.ok(stickies[3].y > 200);
+  });
+
+  it('handles CSV and TSV formatted rows', () => {
+    const tsv = `First Column\tExtra Data\nSecond Row\tMore Data`;
+    const stickies = parseBulkStickies(tsv);
+    assert.equal(stickies.length, 2);
+    assert.equal(stickies[0].text, 'First Column');
+    assert.equal(stickies[1].text, 'Second Row');
+  });
+});
+
+describe('huddleEngine - Magic Sort & Cluster', () => {
+  it('sorts stickies by color and creates group headers', () => {
+    const stickies: any[] = [
+      { id: '1', backgroundColor: '#fef08a', text: 'Yellow 1', width: 180, height: 180, version: 1 },
+      { id: '2', backgroundColor: '#bbf7d0', text: 'Green 1', width: 180, height: 180, version: 1 },
+      { id: '3', backgroundColor: '#fef08a', text: 'Yellow 2', width: 180, height: 180, version: 1 },
+    ];
+
+    const { updatedStickies, headers } = magicSortStickies(stickies, 'color');
+
+    assert.equal(headers.length, 2); // 2 color groups
+    assert.equal(updatedStickies.length, 3);
+    assert.ok(headers[0].text?.includes('('));
+    assert.equal(updatedStickies[0].angle, 0); // straightened
+  });
+
+  it('sorts stickies by author and tags', () => {
+    const stickies: any[] = [
+      { id: '1', author: 'Sarah', text: '#frontend Redesign checkout', width: 180, height: 180 },
+      { id: '2', author: 'Liam', text: '#backend Cache invalidation', width: 180, height: 180 },
+      { id: '3', author: 'Sarah', text: '#frontend Polish mobile dock', width: 180, height: 180 },
+    ];
+
+    const byAuthor = magicSortStickies(stickies, 'author');
+    assert.equal(byAuthor.headers.length, 2); // Sarah & Liam
+
+    const byTag = magicSortStickies(stickies, 'tag');
+    assert.equal(byTag.headers.length, 2); // #frontend & #backend
+  });
+});
+
+describe('huddleEngine - Smart 2x2 Matrix & Affinity Quadrants', () => {
+  const matrix = {
+    x: 100,
+    y: 100,
+    width: 600,
+    height: 600,
+    type: 'impact-effort' as const,
+  };
+
+  it('correctly classifies items into Quick Win, Major Bet, Fill-In, Avoid', () => {
+    // Top-Left: High Impact, Low Effort -> Quick Win
+    const itemTL = { x: 150, y: 150, width: 100, height: 100 };
+    const resTL = classifyStickyIn2x2Quadrant(itemTL, matrix);
+    assert.equal(resTL.quadrantKey, 'quick-win');
+    assert.equal(resTL.quadrantLabel, 'Quick Win');
+
+    // Top-Right: High Impact, High Effort -> Major Bet
+    const itemTR = { x: 500, y: 150, width: 100, height: 100 };
+    const resTR = classifyStickyIn2x2Quadrant(itemTR, matrix);
+    assert.equal(resTR.quadrantKey, 'major-bet');
+
+    // Bottom-Left: Low Impact, Low Effort -> Fill-In
+    const itemBL = { x: 150, y: 500, width: 100, height: 100 };
+    const resBL = classifyStickyIn2x2Quadrant(itemBL, matrix);
+    assert.equal(resBL.quadrantKey, 'fill-in');
+
+    // Bottom-Right: Low Impact, High Effort -> Avoid
+    const itemBR = { x: 500, y: 500, width: 100, height: 100 };
+    const resBR = classifyStickyIn2x2Quadrant(itemBR, matrix);
+    assert.equal(resBR.quadrantKey, 'avoid');
+  });
+
+  it('computes 2x2 quadrant item counts', () => {
+    const stickies: any[] = [
+      { id: '1', x: 150, y: 150, width: 100, height: 100, isDeleted: false },
+      { id: '2', x: 200, y: 200, width: 100, height: 100, isDeleted: false },
+      { id: '3', x: 500, y: 150, width: 100, height: 100, isDeleted: false },
+    ];
+
+    const counts = compute2x2QuadrantCounts(stickies, matrix);
+    assert.equal(counts['quick-win'], 2);
+    assert.equal(counts['major-bet'], 1);
+  });
+});
+
+describe('huddleEngine - Cursor Chat Ephemeral Bubbles', () => {
+  it('creates chat bubble with expiry timestamp', () => {
+    const bubble = createCursorChatBubble(
+      { id: 'u1', name: 'Jordan', color: '#38bdf8' },
+      'Great idea!',
+      250,
+      300,
+      5000
+    );
+
+    assert.equal(bubble.userName, 'Jordan');
+    assert.equal(bubble.message, 'Great idea!');
+    assert.equal(bubble.x, 250);
+    assert.equal(bubble.y, 300);
+    assert.ok(bubble.expiresAt > bubble.createdAt);
+  });
+
+  it('prunes expired bubbles cleanly', () => {
+    const now = 10000;
+    const bubbles = [
+      { id: '1', userId: 'u1', userName: 'A', userColor: '#fff', message: 'Old', x: 0, y: 0, createdAt: 1000, expiresAt: 6000 },
+      { id: '2', userId: 'u2', userName: 'B', userColor: '#fff', message: 'New', x: 0, y: 0, createdAt: 9000, expiresAt: 15000 },
+    ];
+
+    const active = pruneExpiredCursorChats(bubbles, now);
+    assert.equal(active.length, 1);
+    assert.equal(active[0].id, '2');
+  });
+});
+
+describe('huddleEngine - Facilitator Protected Lock', () => {
+  it('prevents regular collaborators from unlocking facilitator-locked elements', () => {
+    const element: any = { id: 'el1', isLocked: true, facilitatorLocked: true };
+
+    const regularUser = { id: 'u1', name: 'Member', isFacilitator: false, isOwner: false };
+    const facilitator = { id: 'u2', name: 'Facilitator', isFacilitator: true };
+    const owner = { id: 'u3', name: 'Owner', isOwner: true };
+
+    assert.equal(canUserUnlockElement(element, regularUser), false);
+    assert.equal(canUserUnlockElement(element, facilitator), true);
+    assert.equal(canUserUnlockElement(element, owner), true);
+  });
+
+  it('allows setting facilitator lock only for authorized users', () => {
+    const element: any = { id: 'el1', isLocked: false };
+    const regularUser = { id: 'u1', name: 'Member', isFacilitator: false };
+    const facilitator = { id: 'u2', name: 'Facilitator', isFacilitator: true };
+
+    assert.equal(setFacilitatorLock(element, true, regularUser), null);
+
+    const locked = setFacilitatorLock(element, true, facilitator);
+    assert.ok(locked);
+    assert.equal(locked.isLocked, true);
+    assert.equal((locked as any).facilitatorLocked, true);
+  });
+});
+
+describe('huddleEngine - Workshop Widgets', () => {
+  it('creates long-form workshop doc card element', () => {
+    const doc = createWorkshopDocElement({ x: 400, y: 300 }, 'Sprint Goals');
+    assert.ok(doc.id.startsWith('doc_'));
+    assert.equal(doc.name, 'Sprint Goals');
+    assert.ok(doc.text?.includes('# Sprint Goals'));
+    assert.equal(doc.width, 380);
+    assert.equal(doc.height, 440);
+  });
+
+  it('creates alignment scale spectrum widget elements', () => {
+    const elements = createAlignmentScaleElement({ x: 500, y: 400 }, 'How clear is the goal?');
+    assert.equal(elements.length, 4); // title, line, minLabel, maxLabel
+    assert.equal(elements[0].text, 'How clear is the goal?');
+    assert.equal(elements[1].type, 'line');
+  });
+
+  it('draws icebreaker cards consistently', () => {
+    const card0 = drawIcebreakerCard(0);
+    const card1 = drawIcebreakerCard(1);
+    assert.ok(card0.length > 10);
+    assert.ok(card1.length > 10);
+    assert.notEqual(card0, card1);
+  });
+});

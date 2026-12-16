@@ -1,4 +1,24 @@
-import { ExcalidrawElement, Point, RemoteCollaborator } from '../types/excalidraw';
+import * as Y from 'yjs';
+import {
+  BreakoutAnnouncement,
+  BreakoutSessionState,
+  CommentThread,
+  ExcalidrawElement,
+  HuddleCaptionEntry,
+  Point,
+  RemoteCollaborator,
+  ScenePage,
+} from '../types/excalidraw';
+import {
+  applyCommentsToYDoc,
+  applyElementsToYDoc,
+  applyYUpdateBase64,
+  encodeStateVectorBase64,
+  extractCommentsFromYDoc,
+  extractElementsFromYDoc,
+  uint8ToBase64,
+} from '../utils/yjsCollabEngine';
+import { getClientAuthToken } from './clientAuth';
 
 export interface RemoteTimerState {
   running: boolean;
@@ -23,12 +43,30 @@ export interface RemoteRtcSignal {
   screenSharing?: boolean;
 }
 
+export interface RemoteSummonPayload {
+  fromClientId: string;
+  fromName: string;
+  x: number;
+  y: number;
+  zoom: number;
+  pageId?: string;
+}
+
 interface CollabHandlers {
   onPeersChange: (peers: RemoteCollaborator[]) => void;
   onRemoteElements: (elements: ExcalidrawElement[]) => void;
+  onRemoteComments?: (comments: CommentThread[]) => void;
   onConnectionChange?: (connected: boolean) => void;
   onTimerState?: (state: RemoteTimerState) => void;
-  onSpotlightChange?: (spotlightPeerId: string | null) => void;
+  onSpotlightChange?: (
+    spotlightPeerId: string | null,
+    meta?: { followerCount?: number; leaderName?: string; takenOver?: boolean }
+  ) => void;
+  onFollowerCountChange?: (followerCount: number) => void;
+  onSummon?: (payload: RemoteSummonPayload) => void;
+  onBreakoutState?: (session: BreakoutSessionState | null, pages?: ScenePage[]) => void;
+  onBreakoutBroadcast?: (announcement: BreakoutAnnouncement) => void;
+  onHuddleCaption?: (entry: HuddleCaptionEntry) => void;
   onRaisedHandsChange?: (hands: RaisedHandPeer[]) => void;
   onEmote?: (payload: { clientId: string; name: string; emoji: string }) => void;
   onCursorChat?: (payload: { clientId: string; name: string; text: string }) => void;
@@ -48,6 +86,9 @@ export class CollabRoomClient {
   private closedManually = false;
   private reconnectTimer: number | null = null;
   private lastCursorEmit = 0;
+  private forceTokenRefresh = false;
+  private ydoc: Y.Doc;
+  private hydratedFromRoom = false;
 
   constructor(roomId: string, userName: string, handlers: CollabHandlers) {
     this.roomId = roomId;
@@ -55,22 +96,39 @@ export class CollabRoomClient {
     this.userName = userName || 'Guest';
     this.userColor = PEER_COLORS[Math.floor(Math.random() * PEER_COLORS.length)];
     this.handlers = handlers;
-    this.connect();
+    this.ydoc = new Y.Doc();
+
+    this.ydoc.on('update', (update: Uint8Array, origin: unknown) => {
+      if (origin !== 'local') return;
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+      this.sendRaw({
+        type: 'yjs:update',
+        update: uint8ToBase64(update),
+      });
+    });
+
+    void this.connect();
   }
 
   public getClientId(): string {
     return this.clientId;
   }
 
-  private connect() {
+  private async connect() {
     if (this.closedManually || typeof window === 'undefined') return;
     try {
+      const token = await getClientAuthToken(this.forceTokenRefresh);
+      this.forceTokenRefresh = false;
+      if (this.closedManually) return;
+
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${protocol}//${window.location.host}/ws/collab`;
+      const tokenQuery = token ? `?token=${encodeURIComponent(token)}` : '';
+      const url = `${protocol}//${window.location.host}/ws/collab${tokenQuery}`;
       const ws = new WebSocket(url);
       this.ws = ws;
 
       ws.onopen = () => {
+        this.hydratedFromRoom = false;
         this.handlers.onConnectionChange?.(true);
         ws.send(
           JSON.stringify({
@@ -94,17 +152,70 @@ export class CollabRoomClient {
               }
             }
             this.emitPeers();
-            if (Array.isArray(msg.elements) && msg.elements.length > 0) {
-              this.handlers.onRemoteElements(msg.elements);
+
+            if (typeof msg.yjsUpdate === 'string' && msg.yjsUpdate.length > 0) {
+              applyYUpdateBase64(this.ydoc, msg.yjsUpdate, 'remote');
+              const mergedEls = extractElementsFromYDoc(this.ydoc);
+              if (mergedEls.length > 0) {
+                this.handlers.onRemoteElements(mergedEls);
+              }
+              const mergedComments = extractCommentsFromYDoc(this.ydoc);
+              if (mergedComments.length > 0) {
+                this.handlers.onRemoteComments?.(mergedComments);
+              }
+            } else {
+              if (Array.isArray(msg.elements) && msg.elements.length > 0) {
+                applyElementsToYDoc(this.ydoc, msg.elements, 'remote');
+                this.handlers.onRemoteElements(msg.elements);
+              }
+              if (Array.isArray(msg.comments) && msg.comments.length > 0) {
+                applyCommentsToYDoc(this.ydoc, msg.comments, 'remote');
+                this.handlers.onRemoteComments?.(msg.comments);
+              }
+            }
+
+            // Perform Yjs state-vector sync handshake to reconcile any local offline edits
+            ws.send(
+              JSON.stringify({
+                type: 'yjs:sync-step1',
+                stateVector: encodeStateVectorBase64(this.ydoc),
+              })
+            );
+            this.hydratedFromRoom = true;
+
+            if (msg.breakoutState) {
+              this.handlers.onBreakoutState?.(msg.breakoutState, msg.breakoutPages || undefined);
             }
             if (msg.timerState) {
               this.handlers.onTimerState?.(msg.timerState);
             }
             if ('spotlightPeerId' in msg) {
-              this.handlers.onSpotlightChange?.(msg.spotlightPeerId || null);
+              this.handlers.onSpotlightChange?.(msg.spotlightPeerId || null, {
+                followerCount: Number(msg.followerCount) || 0,
+              });
+            }
+            if (typeof msg.followerCount === 'number') {
+              this.handlers.onFollowerCountChange?.(msg.followerCount);
             }
             if (Array.isArray(msg.raisedHands)) {
               this.handlers.onRaisedHandsChange?.(msg.raisedHands);
+            }
+          } else if (
+            (msg.type === 'yjs:sync-step2' || msg.type === 'yjs:update') &&
+            typeof msg.update === 'string'
+          ) {
+            const beforeEls = extractElementsFromYDoc(this.ydoc);
+            const beforeComments = extractCommentsFromYDoc(this.ydoc);
+            applyYUpdateBase64(this.ydoc, msg.update, 'remote');
+            const afterEls = extractElementsFromYDoc(this.ydoc);
+            const afterComments = extractCommentsFromYDoc(this.ydoc);
+            if (JSON.stringify(afterEls) !== JSON.stringify(beforeEls) && afterEls.length >= 0) {
+              if (afterEls.length > 0 || beforeEls.length > 0) {
+                this.handlers.onRemoteElements(afterEls);
+              }
+            }
+            if (JSON.stringify(afterComments) !== JSON.stringify(beforeComments)) {
+              this.handlers.onRemoteComments?.(afterComments);
             }
           } else if (msg.type === 'user:joined' && msg.peer) {
             this.peers.set(msg.peer.clientId, { ...msg.peer, lastSeen: Date.now() });
@@ -128,11 +239,36 @@ export class CollabRoomClient {
             });
             this.emitPeers();
           } else if (msg.type === 'scene:update' && Array.isArray(msg.elements)) {
+            applyElementsToYDoc(this.ydoc, msg.elements, 'remote');
             this.handlers.onRemoteElements(msg.elements);
+          } else if (msg.type === 'comment:sync' && Array.isArray(msg.comments)) {
+            applyCommentsToYDoc(this.ydoc, msg.comments, 'remote');
+            this.handlers.onRemoteComments?.(msg.comments);
           } else if (msg.type === 'facilitation:timer' && msg.timerState) {
             this.handlers.onTimerState?.(msg.timerState);
           } else if (msg.type === 'facilitation:spotlight') {
-            this.handlers.onSpotlightChange?.(msg.spotlightPeerId || null);
+            this.handlers.onSpotlightChange?.(msg.spotlightPeerId || null, {
+              followerCount: typeof msg.followerCount === 'number' ? msg.followerCount : undefined,
+              leaderName: typeof msg.leaderName === 'string' ? msg.leaderName : undefined,
+              takenOver: Boolean(msg.takenOver),
+            });
+          } else if (msg.type === 'facilitation:follower-count') {
+            this.handlers.onFollowerCountChange?.(Number(msg.followerCount) || 0);
+          } else if (msg.type === 'facilitation:summon') {
+            this.handlers.onSummon?.({
+              fromClientId: msg.fromClientId,
+              fromName: msg.fromName || 'Facilitator',
+              x: Number(msg.x) || 0,
+              y: Number(msg.y) || 0,
+              zoom: Number(msg.zoom) || 1,
+              pageId: typeof msg.pageId === 'string' ? msg.pageId : undefined,
+            });
+          } else if (msg.type === 'breakout:state') {
+            this.handlers.onBreakoutState?.(msg.breakoutState || null, msg.breakoutPages || undefined);
+          } else if (msg.type === 'breakout:broadcast' && msg.announcement) {
+            this.handlers.onBreakoutBroadcast?.(msg.announcement);
+          } else if (msg.type === 'rtc:caption' && msg.caption) {
+            this.handlers.onHuddleCaption?.(msg.caption);
           } else if (msg.type === 'facilitation:raise-hand' && Array.isArray(msg.raisedHands)) {
             this.handlers.onRaisedHandsChange?.(msg.raisedHands);
           } else if (msg.type === 'facilitation:emote' && msg.emoji) {
@@ -160,10 +296,15 @@ export class CollabRoomClient {
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
         this.handlers.onConnectionChange?.(false);
+        if (ev.code === 4401) {
+          this.forceTokenRefresh = true;
+        }
         if (!this.closedManually) {
-          this.reconnectTimer = window.setTimeout(() => this.connect(), 2500);
+          this.reconnectTimer = window.setTimeout(() => {
+            void this.connect();
+          }, 2500);
         }
       };
 
@@ -199,10 +340,12 @@ export class CollabRoomClient {
   }
 
   public sendElements(elements: ExcalidrawElement[]) {
-    this.sendRaw({
-      type: 'scene:update',
-      elements,
-    });
+    if (!this.hydratedFromRoom && elements.length === 0) return;
+    applyElementsToYDoc(this.ydoc, elements, 'local');
+  }
+
+  public sendCommentsSync(comments: CommentThread[]) {
+    applyCommentsToYDoc(this.ydoc, comments, 'local');
   }
 
   public sendTimerState(timerState: RemoteTimerState) {
@@ -216,6 +359,51 @@ export class CollabRoomClient {
     this.sendRaw({
       type: 'facilitation:spotlight',
       active,
+    });
+  }
+
+  public sendFollowState(following: boolean) {
+    this.sendRaw({
+      type: 'facilitation:follow-state',
+      following,
+    });
+  }
+
+  public sendSummonAll(x: number, y: number, zoom: number, pageId?: string) {
+    this.sendRaw({
+      type: 'facilitation:summon',
+      x,
+      y,
+      zoom,
+      pageId,
+    });
+  }
+
+  public sendTakeLead() {
+    this.sendRaw({
+      type: 'facilitation:take-lead',
+    });
+  }
+
+  public sendBreakoutState(breakoutState: BreakoutSessionState | null, breakoutPages?: ScenePage[]) {
+    this.sendRaw({
+      type: 'breakout:state',
+      breakoutState,
+      breakoutPages,
+    });
+  }
+
+  public sendBreakoutBroadcast(announcement: BreakoutAnnouncement) {
+    this.sendRaw({
+      type: 'breakout:broadcast',
+      announcement,
+    });
+  }
+
+  public sendHuddleCaption(caption: HuddleCaptionEntry) {
+    this.sendRaw({
+      type: 'rtc:caption',
+      caption,
     });
   }
 
@@ -255,5 +443,6 @@ export class CollabRoomClient {
     }
     this.ws?.close();
     this.ws = null;
+    this.ydoc.destroy();
   }
 }

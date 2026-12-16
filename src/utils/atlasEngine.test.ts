@@ -1,0 +1,371 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  addChildNode,
+  addDecisionCriterion,
+  addFloatingTopic,
+  addRelationArc,
+  addSiblingNode,
+  applyAiExpandedNodes,
+  buildAtlasFromExtractedDoc,
+  buildKnowledgeGraph,
+  buildPitchSequence,
+  computeFishboneLayout,
+  computeNodeRollupStats,
+  computeRadialMindMapLayout,
+  computeTimelineLayout,
+  computeTopDownTreeLayout,
+  computeTreeMatrixRows,
+  createDefaultAtlasState,
+  deleteAtlasNode,
+  dockFloatingNode,
+  evaluateDecisionMatrix,
+  evaluateDecisionMatrixSensitivity,
+  expandBranchWithSuggestions,
+  exportAtlasToMarkdown,
+  exportAtlasToObsidianCanvas,
+  exportAtlasToOpml,
+  exportAtlasToSvg,
+  exportDecisionRationaleMarkdown,
+  exportFlashcardsToAnkiCsv,
+  extractFlashcardsFromAtlas,
+  extractWikiLinksFromMarkdown,
+  getFocusBranchVisibleIds,
+  hydrateAtlasState,
+  importObsidianCanvasToAtlas,
+  indentNode,
+  insertParentNode,
+  outdentNode,
+  parseMarkdownOutlineToAtlas,
+  reorderSiblingNode,
+  setExpandDepth,
+  spawnChildInsightFromExcerpt,
+  syncAtlasToPreviewElements,
+  synthesizeSubtreeBrief,
+  toggleCollapseNode,
+  toggleSubtreeBoundary,
+  updateCriterionWeight,
+  updateOptionScore,
+} from './atlasEngine';
+
+function rectsOverlap(
+  a: { x: number; y: number; w: number; h: number },
+  b: { x: number; y: number; w: number; h: number }
+): boolean {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function assertNoOverlaps(rects: Array<{ nodeId: string; x: number; y: number; w: number; h: number }>, label: string) {
+  for (let i = 0; i < rects.length; i++) {
+    for (let j = i + 1; j < rects.length; j++) {
+      assert.equal(
+        rectsOverlap(rects[i], rects[j]),
+        false,
+        `${label}: nodes ${rects[i].nodeId} and ${rects[j].nodeId} overlapped`
+      );
+    }
+  }
+}
+
+test('default Atlas state seeds strategy map, hydrates cleanly, and supports keyboard child/sibling/parent/reorder/indent/delete mutations', () => {
+  const state = createDefaultAtlasState();
+  assert.equal(state.rootId, 'an_root');
+  assert.ok(state.nodes.length >= 10);
+  assert.equal(state.criteria.length, 4);
+
+  // Add child to option 1
+  const childRes = addChildNode(state, 'an_opt_1', 'Referral Loop');
+  assert.equal(childRes.state.nodes.length, state.nodes.length + 1);
+  assert.ok(childRes.state.nodes.some((n) => n.id === childRes.newNodeId && n.parentId === 'an_opt_1'));
+
+  // Add sibling next to option 1
+  const sibRes = addSiblingNode(childRes.state, 'an_opt_1', 'Partner Marketplace');
+  assert.equal(sibRes.state.nodes.length, childRes.state.nodes.length + 1);
+  assert.ok(
+    sibRes.state.nodes.some((n) => n.id === sibRes.newNodeId && n.parentId === 'an_root')
+  );
+
+  // Shift+Enter: insert parent above target branch
+  const parentRes = insertParentNode(sibRes.state, 'an_opt_2', 'Enterprise Group');
+  assert.ok(parentRes.newNodeId);
+  const opt2AfterParent = parentRes.state.nodes.find((n) => n.id === 'an_opt_2');
+  assert.equal(opt2AfterParent?.parentId, parentRes.newNodeId);
+
+  // Alt+Up / Alt+Down sibling reorder
+  const beforeTopSibs = state.nodes.filter((n) => n.parentId === 'an_root').map((n) => n.id);
+  const reordered = reorderSiblingNode(state, beforeTopSibs[1], -1);
+  const afterTopSibs = reordered.nodes.filter((n) => n.parentId === 'an_root').map((n) => n.id);
+  assert.equal(afterTopSibs[0], beforeTopSibs[1]);
+  assert.equal(afterTopSibs[1], beforeTopSibs[0]);
+
+  // Indent & Outdent round-trip
+  const indented = indentNode(state, 'an_opt_2');
+  assert.equal(indented.nodes.find((n) => n.id === 'an_opt_2')?.parentId, 'an_opt_1');
+  const outdented = outdentNode(indented, 'an_opt_2');
+  assert.equal(outdented.nodes.find((n) => n.id === 'an_opt_2')?.parentId, 'an_root');
+
+  // Floating Parking Lot dock round-trip
+  const flt = addFloatingTopic(state, 'Unassigned Idea');
+  assert.equal(flt.state.nodes.find((n) => n.id === flt.newNodeId)?.floating, true);
+  const docked = dockFloatingNode(flt.state, flt.newNodeId, 'an_opt_1');
+  assert.equal(docked.nodes.find((n) => n.id === flt.newNodeId)?.floating, false);
+  assert.equal(docked.nodes.find((n) => n.id === flt.newNodeId)?.parentId, 'an_opt_1');
+
+  // Deleting root is prevented; deleting a branch cascades to its descendants
+  const keptRoot = deleteAtlasNode(sibRes.state, 'an_root');
+  assert.equal(keptRoot.nodes.length, sibRes.state.nodes.length);
+
+  const deletedOpt2 = deleteAtlasNode(sibRes.state, 'an_opt_2');
+  assert.ok(!deletedOpt2.nodes.some((n) => n.id === 'an_opt_2' || n.parentId === 'an_opt_2'));
+
+  // Hydration preserves stored studioData.atlas including extended fields
+  const hydrated = hydrateAtlasState({
+    id: 'scene_atlas_test',
+    title: 'Strategy Atlas',
+    folderId: 'folder_arch',
+    tags: [],
+    updatedAt: 'now',
+    isFavorite: false,
+    author: 'Tester',
+    collaboratorsCount: 1,
+    comments: [],
+    elements: [],
+    appType: 'atlas',
+    studioData: { atlas: { ...deletedOpt2, viewMode: 'fishbone' } },
+    appState: {
+      viewBackgroundColor: '#ffffff',
+      zoom: 1,
+      scrollX: 0,
+      scrollY: 0,
+      gridSize: 20,
+      theme: 'light',
+      zenModeEnabled: false,
+      viewModeEnabled: false,
+      roughBowing: 0,
+      hachureGap: 5,
+    },
+  });
+  assert.equal(hydrated.nodes.length, deletedOpt2.nodes.length);
+  assert.equal(hydrated.viewMode, 'fishbone');
+});
+
+test('Radial Mind Map, Top-Down Org Tree, Fishbone, and Timeline layouts place all visible nodes with zero overlap', () => {
+  const state = createDefaultAtlasState();
+
+  const mindLayout = computeRadialMindMapLayout(state);
+  assert.equal(mindLayout.rects.length, state.nodes.length);
+  assertNoOverlaps(mindLayout.rects, 'RadialMindMap');
+
+  const treeLayout = computeTopDownTreeLayout(state);
+  assert.equal(treeLayout.rects.length, state.nodes.length);
+  assertNoOverlaps(treeLayout.rects, 'OrgTree');
+
+  const fishboneState = createDefaultAtlasState('atlas-fishbone-rca');
+  const fishLayout = computeFishboneLayout(fishboneState);
+  assert.equal(fishLayout.rects.length, fishboneState.nodes.length);
+  assert.ok(fishLayout.spine);
+  assertNoOverlaps(fishLayout.rects, 'FishboneRCA');
+
+  const timelineState = createDefaultAtlasState('atlas-timeline-roadmap');
+  const timelineLayout = computeTimelineLayout(timelineState);
+  assert.equal(timelineLayout.rects.length, timelineState.nodes.length);
+  assert.ok(timelineLayout.spine);
+  assertNoOverlaps(timelineLayout.rects, 'TimelineRoadmap');
+
+  // 2D Tree-Matrix projection returns structured rows for every descendant pillar/item
+  const treeMatrix = computeTreeMatrixRows(state);
+  assert.equal(treeMatrix.length, state.nodes.length - 1);
+
+  // Collapse hides descendants and depth=1 collapses level-1 branches
+  const collapsed = toggleCollapseNode(state, 'an_opt_1');
+  const collapsedLayout = computeRadialMindMapLayout(collapsed);
+  assert.equal(collapsedLayout.rects.length, state.nodes.length - 2);
+
+  const depth1 = setExpandDepth(state, 1);
+  const depth1Layout = computeTopDownTreeLayout(depth1);
+  assert.equal(depth1Layout.rects.length, 5); // root + 4 top-level options
+
+  // Focus branch includes target, ancestors, and descendants only
+  const focused = getFocusBranchVisibleIds({ ...state, focusBranchId: 'an_opt_2' });
+  assert.ok(focused);
+  assert.ok(focused!.has('an_root'));
+  assert.ok(focused!.has('an_opt_2'));
+  assert.ok(focused!.has('an_opt_2_a'));
+  assert.equal(focused!.has('an_opt_1'), false);
+});
+
+test('Checklist progress roll-ups, Org headcount roll-ups, WikiLink Knowledge Graph, and Excerpt spawning work accurately', () => {
+  const orgState = createDefaultAtlasState('atlas-org-topology');
+  const orgRollups = computeNodeRollupStats(orgState);
+  assert.equal(orgRollups['an_root'].teamHeadcount, 6);
+  assert.equal(orgRollups['an_root'].openHiringCount, 1);
+  assert.equal(orgRollups['an_root'].progressPct, 50); // 2 done out of 4 checks total in org tree
+
+  const stratState = createDefaultAtlasState();
+  const withBoundary = toggleSubtreeBoundary(stratState, 'an_opt_2', 'Security Scope');
+  assert.equal(withBoundary.boundaries?.length, 2);
+
+  const withArc = addRelationArc(withBoundary, 'an_opt_1', 'an_opt_2', 'Shared auth');
+  assert.equal(withArc.relations?.length, 2);
+
+  // Spawn child insight from excerpt
+  const excerpt = stratState.nodes[1].excerpts![0];
+  const spawned = spawnChildInsightFromExcerpt(withArc, 'an_opt_1', excerpt);
+  assert.ok(spawned.newNodeId);
+  assert.ok(
+    spawned.state.nodes
+      .find((n) => n.id === spawned.newNodeId)
+      ?.notesMarkdown.includes(excerpt.sourceTitle)
+  );
+
+  // Extract [[WikiLinks]] & build cross-board Knowledge Graph
+  const parsedLinks = extractWikiLinksFromMarkdown(
+    'Links to [[Self-Serve Team Onboarding]] and [[Zero-Trust Enterprise Vault]].'
+  );
+  assert.deepEqual(parsedLinks, ['Self-Serve Team Onboarding', 'Zero-Trust Enterprise Vault']);
+
+  const kg = buildKnowledgeGraph('scene_curr', 'Q3 Expansion', stratState, [
+    {
+      id: 'scene_other',
+      title: 'Design System Atlas',
+      folderId: 'folder_arch',
+      tags: [],
+      updatedAt: 'now',
+      isFavorite: false,
+      author: 'Tester',
+      collaboratorsCount: 1,
+      comments: [],
+      elements: [],
+      appType: 'atlas',
+      studioData: {
+        atlas: {
+          ...orgState,
+          nodes: orgState.nodes.map((n, idx) =>
+            idx === 0 ? { ...n, notesMarkdown: 'Depends on [[Self-Serve Team Onboarding]].' } : n
+          ),
+        },
+      },
+      appState: {
+        viewBackgroundColor: '#ffffff',
+        zoom: 1,
+        scrollX: 0,
+        scrollY: 0,
+        gridSize: 20,
+        theme: 'light',
+        zenModeEnabled: false,
+        viewModeEnabled: false,
+        roughBowing: 0,
+        hachureGap: 5,
+      },
+    },
+  ]);
+
+  assert.ok((kg.backlinksByNodeId['an_opt_1'] || []).length >= 2); // Root wikilink + external board wikilink
+  assert.ok(kg.nodes.some((n) => n.kind === 'workspace_board' && n.sceneId === 'scene_other'));
+});
+
+test('Weighted Decision Matrix, sensitivity sweep, and rationale export evaluate accurately', () => {
+  const state = createDefaultAtlasState();
+  const initial = evaluateDecisionMatrix(state);
+
+  assert.equal(initial.totalWeight, 100);
+  assert.equal(initial.rows.length, 4);
+  assert.equal(initial.winnerNodeId, 'an_opt_1'); // 5*35 + 5*25 + 4*25 + 5*15 = 475 / 100 = 4.75
+  assert.equal(initial.rows[0].weightedAverage, 4.75);
+  assert.equal(initial.rows[0].weightedPct, 95);
+
+  // Sensitivity test: zeroing velocity & cranking revenue weight flips or shifts rankings cleanly
+  const sensRevenue = evaluateDecisionMatrixSensitivity(state, 'crit_revenue', 3);
+  assert.equal(sensRevenue.criterionId, 'crit_revenue');
+  assert.ok(sensRevenue.rows.length === 4);
+
+  const rationale = exportDecisionRationaleMarkdown('Q3 Strategy', state);
+  assert.ok(rationale.includes('Decision Rationale'));
+  assert.ok(rationale.includes('Self-Serve Team Onboarding'));
+
+  // Boost an_opt_2 scores to 5 across all criteria -> becomes #1 winner
+  let boosted = state;
+  for (const crit of state.criteria) {
+    boosted = updateOptionScore(boosted, 'an_opt_2', crit.id, 5);
+  }
+  const afterBoost = evaluateDecisionMatrix(boosted);
+  assert.equal(afterBoost.winnerNodeId, 'an_opt_2');
+  assert.equal(afterBoost.rows[0].weightedAverage, 5);
+
+  // Add criterion & adjust weight
+  const withCrit = addDecisionCriterion(afterBoost ? boosted : state, 'Strategic Moat', 30);
+  assert.equal(withCrit.criteria.length, 5);
+  const adjusted = updateCriterionWeight(withCrit, 'crit_risk', 10);
+  assert.equal(
+    adjusted.criteria.find((c) => c.id === 'crit_risk')?.weight,
+    10
+  );
+});
+
+test('Pitch sequence, Flashcard Anki export, Obsidian Canvas round-trip, SVG, Markdown, OPML, and AI payload builders work end-to-end', () => {
+  const state = createDefaultAtlasState();
+  const expanded = expandBranchWithSuggestions(state, 'an_opt_3');
+  assert.equal(expanded.addedCount, 3);
+  assert.equal(expanded.state.nodes.length, state.nodes.length + 3);
+
+  const aiApplied = applyAiExpandedNodes(expanded.state, 'an_opt_2', {
+    children: [{ title: 'Audit Log Export API', priority: 'P1', notes: 'SIEM streaming' }],
+    parentPros: ['SOC2 compliant'],
+  });
+  assert.equal(aiApplied.addedCount, 1);
+
+  const fromDoc = buildAtlasFromExtractedDoc({
+    rootTitle: 'Extracted Architecture PRD',
+    summary: 'Key themes extracted from PRD',
+    branches: [
+      {
+        title: 'Offline Vault',
+        priority: 'P1',
+        quote: 'Must persist snapshots cleanly in IndexedDB.',
+        children: [{ title: 'Compaction Worker', priority: 'P2' }],
+      },
+    ],
+  });
+  assert.equal(fromDoc.nodes.length, 3);
+
+  const pitchSteps = buildPitchSequence(state);
+  assert.equal(pitchSteps.length, state.nodes.length);
+  assert.equal(pitchSteps[0].nodeId, state.rootId);
+
+  const cards = extractFlashcardsFromAtlas(state);
+  assert.ok(cards.length >= 6);
+  const ankiCsv = exportFlashcardsToAnkiCsv('Q3 Strategy', state);
+  assert.ok(ankiCsv.startsWith('Front,Back,Tags'));
+
+  const obsidianJson = exportAtlasToObsidianCanvas('Q3 Strategy', state);
+  const reimported = importObsidianCanvasToAtlas(obsidianJson, 'Reimported');
+  assert.equal(reimported.nodes.length, state.nodes.length);
+
+  const svg = exportAtlasToSvg('Q3 Strategy', state);
+  assert.ok(svg.includes('<svg'));
+  assert.ok(svg.includes('Self-Serve Team Onboarding'));
+
+  const brief = synthesizeSubtreeBrief('Q3 Strategy', expanded.state, 'an_root');
+  assert.ok(brief.includes('Executive Synthesis'));
+  assert.ok(brief.includes('Weighted Decision Recommendation'));
+
+  const md = exportAtlasToMarkdown('Q3 Strategy', state);
+  assert.ok(md.includes('# Q3 Strategy'));
+  assert.ok(md.includes('Self-Serve Team Onboarding'));
+  assert.ok(md.includes('## Decision Matrix Ranking'));
+
+  const opml = exportAtlasToOpml('Q3 Strategy', state);
+  assert.ok(opml.includes('<opml version="2.0">'));
+  assert.ok(opml.includes('Q3 Enterprise Expansion Strategy'));
+  assert.ok(opml.includes('</opml>'));
+
+  const parsed = parseMarkdownOutlineToAtlas(
+    '- Growth Engine\n  - Referral Program\n  - Templates\n- Enterprise Vault\n  - SAML SSO',
+    'Parsed Strategy'
+  );
+  assert.equal(parsed.nodes.length, 6); // root + 2 branches + 3 leaves
+  assert.equal(parsed.nodes[0].title, 'Parsed Strategy');
+
+  const preview = syncAtlasToPreviewElements('Q3 Strategy', state);
+  assert.ok(preview.length >= 6);
+});

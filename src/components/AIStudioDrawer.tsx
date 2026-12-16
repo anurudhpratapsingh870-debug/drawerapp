@@ -37,6 +37,7 @@ import {
   applyWorkshopSynthesis,
   buildElementsFromPhotoAnalysis,
 } from '../utils/aiCanvasBuilders';
+import { authorizedFetch } from '../services/clientAuth';
 import {
   IconSpark,
   IconCode,
@@ -460,7 +461,7 @@ export function AIStudioDrawer({
           return;
         }
 
-        const res = await fetch('/api/ai/wireframe-code', {
+        const res = await authorizedFetch('/api/ai/wireframe-code', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -475,10 +476,10 @@ export function AIStudioDrawer({
           if (data.htmlPreview) setLiveHtmlPreview(data.htmlPreview);
           setCodeNotice(`Compiled with Cloud AI (${data.languageLabel || activeLang}).`);
         } else {
-          setCodeNotice(`Compiled offline via deterministic Velum ${activeLang} AST engine.`);
+          setCodeNotice(`Compiled offline via deterministic Calque ${activeLang} AST engine.`);
         }
       } catch {
-        setCodeNotice(`Compiled offline via deterministic Velum ${activeLang} AST engine.`);
+        setCodeNotice(`Compiled offline via deterministic Calque ${activeLang} AST engine.`);
       } finally {
         setIsGeneratingCode(false);
       }
@@ -579,7 +580,7 @@ export function AIStudioDrawer({
 
     try {
       const { nodes, edges } = extractGraphSummary();
-      const res = await fetch('/api/ai/generate', {
+      const res = await authorizedFetch('/api/ai/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -647,7 +648,7 @@ export function AIStudioDrawer({
     setDiagramNotice('');
 
     try {
-      const res = await fetch('/api/ai/photo-to-canvas', {
+      const res = await authorizedFetch('/api/ai/photo-to-canvas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -693,7 +694,7 @@ export function AIStudioDrawer({
 
     try {
       const { nodes, edges, stickies } = extractGraphSummary();
-      const res = await fetch('/api/ai/analyze', {
+      const res = await authorizedFetch('/api/ai/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -937,7 +938,7 @@ export function AIStudioDrawer({
               <VelumPencilLoader
                 size={20}
                 durationSec={isGeneratingDiagram || isGeneratingCode || isExtractingPhoto || isAnalyzing ? 1.8 : 3}
-                label="Velum Drafting Synthesis"
+                label="Calque Drafting Synthesis"
               />
             </div>
             <div className="min-w-0">
@@ -1164,7 +1165,7 @@ export function AIStudioDrawer({
                 value={diagramColorScheme}
                 onChange={(v) => setDiagramColorScheme(v as 'pastel' | 'vibrant' | 'monochrome')}
                 options={[
-                  { value: 'pastel', label: 'Velum mineral' },
+                  { value: 'pastel', label: 'Calque mineral' },
                   { value: 'vibrant', label: 'High contrast' },
                   { value: 'monochrome', label: 'Graphite mono' },
                 ]}
@@ -1368,7 +1369,7 @@ export function AIStudioDrawer({
                     Drop whiteboard photo, notebook sketch, or screenshot
                   </div>
                   <p className="text-[11px] text-[var(--velum-ink-muted)]">
-                    PNG, JPG, or WebP · Gemini Vision converts boxes &amp; arrows into editable Velum shapes
+                    PNG, JPG, or WebP · Gemini Vision converts boxes &amp; arrows into editable Calque shapes
                   </p>
                 </div>
 

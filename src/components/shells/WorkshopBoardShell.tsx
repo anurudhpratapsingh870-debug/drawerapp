@@ -31,7 +31,22 @@ import {
   createWashiTapeElement,
   parseTextOutlineToMindMap,
 } from '../../utils/workshopProEngine';
+import {
+  createEmpathyMapElements,
+  createIcebreakerPromptElement,
+} from '../../utils/workshopPhase1Engine';
+import {
+  createInteractiveKanbanBoard,
+  createInteractiveTimelineElement,
+} from '../../utils/workshopPhase2Engine';
 import { CANVAS_TEMPLATES, CanvasTemplateId } from '../../utils/canvasTemplates';
+import { BulkStickyModal } from '../workshop/BulkStickyModal';
+import { MagicSortPopover } from '../workshop/MagicSortPopover';
+import {
+  createWorkshopDocElement,
+  createAlignmentScaleElement,
+  createIcebreakerCardElement,
+} from '../../utils/huddleEngine';
 import {
   IconArrow,
   IconCheck,
@@ -56,8 +71,21 @@ import {
   IconText,
   IconTidyGrid,
   IconTrash,
+  EditorialStampId,
+  VelumEditorialStampSVG,
 } from '../icons/VelumIcons';
 import { WorkshopWidgetGlyph } from './ShellAssetGlyphs';
+
+const WORKSHOP_EDITORIAL_STAMPS: Record<
+  (typeof WORKSHOP_REACTION_STAMPS)[number],
+  { id: EditorialStampId; label: string }
+> = {
+  '🔥': { id: 'ship-it', label: 'Ship It' },
+  '💡': { id: 'spark', label: 'Idea Spark' },
+  '❤️': { id: 'review', label: 'Highlight' },
+  '👍': { id: 'approved', label: 'Approved' },
+  '🎯': { id: 'pin', label: 'Target Pin' },
+};
 
 type WorkshopFlyoutId =
   | 'templates'
@@ -88,6 +116,9 @@ export interface WorkshopBoardShellProps {
   onInsertElement: (el: ExcalidrawElement, label?: string) => void;
   onInsertElements: (els: ExcalidrawElement[], label?: string) => void;
   onInsertRichTable?: () => void;
+  onConvertStickiesToTable?: () => void;
+  onConvertTableToStickies?: () => void;
+  onOpenEstimationModal?: (tab?: 'poker' | 'rice') => void;
   onOpenWorkshopAiAssist?: (preset?: string) => void;
   onApplyTemplate: (templateId: CanvasTemplateId) => void;
   onLoadSampleBoard: () => void;
@@ -117,6 +148,8 @@ export interface WorkshopBoardShellProps {
   cursorChatActive?: boolean;
   onInsertStickyPaletteItem?: (colorId: typeof WORKSHOP_STICKY_PALETTE[number]['id']) => void;
   onSummarizeBoard?: () => void;
+  allPageElements?: ExcalidrawElement[];
+  onApplyMagicSort?: (updatedStickies: ExcalidrawElement[], headers: ExcalidrawElement[]) => void;
   externalStickersFlyoutTick?: number;
   zenMode?: boolean;
   children: React.ReactNode;
@@ -212,6 +245,9 @@ export function WorkshopBoardShell({
   onInsertElement,
   onInsertElements,
   onInsertRichTable,
+  onConvertStickiesToTable,
+  onConvertTableToStickies,
+  onOpenEstimationModal,
   onOpenWorkshopAiAssist,
   onApplyTemplate,
   onLoadSampleBoard,
@@ -240,11 +276,15 @@ export function WorkshopBoardShell({
   cursorChatActive = false,
   onInsertStickyPaletteItem,
   onSummarizeBoard,
+  allPageElements = [],
+  onApplyMagicSort,
   externalStickersFlyoutTick = 0,
   zenMode = false,
   children,
 }: WorkshopBoardShellProps) {
   const [activeFlyout, setActiveFlyout] = useState<WorkshopFlyoutId>(null);
+  const [bulkStickyModalOpen, setBulkStickyModalOpen] = useState(false);
+  const [magicSortPopoverOpen, setMagicSortPopoverOpen] = useState(false);
   const [shapeCategory, setShapeCategory] = useState<WorkshopShapeCategory>('Basic');
   const [shapeSearch, setShapeSearch] = useState('');
   const [outlineModalOpen, setOutlineModalOpen] = useState(false);
@@ -638,6 +678,31 @@ export function WorkshopBoardShell({
             <div className="pt-1.5 border-t border-[var(--velum-border)] grid grid-cols-2 gap-1.5">
               <button
                 type="button"
+                data-testid="workshop-bulk-sticky-btn"
+                onClick={() => {
+                  setBulkStickyModalOpen(true);
+                  setActiveFlyout(null);
+                }}
+                className="h-7 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer inline-flex items-center justify-center gap-1"
+              >
+                <IconPlus className="w-3 h-3" />
+                <span>Bulk Add</span>
+              </button>
+              <button
+                type="button"
+                data-testid="workshop-magic-sort-btn"
+                onClick={() => {
+                  setMagicSortPopoverOpen(true);
+                  setActiveFlyout(null);
+                }}
+                className="h-7 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer inline-flex items-center justify-center gap-1"
+              >
+                <IconSpark className="w-3 h-3" />
+                <span>Magic Sort</span>
+              </button>
+              <button
+                type="button"
+                data-testid="workshop-cluster-color-btn"
                 onClick={() => {
                   onAutoClusterByColor();
                   setActiveFlyout(null);
@@ -648,6 +713,7 @@ export function WorkshopBoardShell({
               </button>
               <button
                 type="button"
+                data-testid="workshop-summarize-btn"
                 onClick={() => {
                   if (onSummarizeBoard) {
                     onSummarizeBoard();
@@ -658,7 +724,7 @@ export function WorkshopBoardShell({
                 }}
                 className="h-7 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer inline-flex items-center justify-center gap-1"
               >
-                <IconSpark size={12} />
+                <IconSpark className="w-3 h-3" />
                 <span>{onSummarizeBoard ? 'Summarize' : 'Tidy Grid'}</span>
               </button>
             </div>
@@ -862,6 +928,38 @@ export function WorkshopBoardShell({
             <div className="grid grid-cols-2 gap-2">
               {[
                 {
+                  id: 'doc-card',
+                  label: 'Doc Card',
+                  run: () =>
+                    onInsertElement(
+                      createWorkshopDocElement(viewportCenter, theme),
+                      'Insert Workshop Doc Card'
+                    ),
+                },
+                {
+                  id: 'alignment-scale',
+                  label: 'Alignment Scale',
+                  run: () =>
+                    onInsertElements(
+                      createAlignmentScaleElement(viewportCenter, theme),
+                      'Insert Alignment Scale'
+                    ),
+                },
+                {
+                  id: 'bulk-stickies',
+                  label: 'Bulk Stickies',
+                  run: () => setBulkStickyModalOpen(true),
+                },
+                {
+                  id: 'icebreaker-prompt-card',
+                  label: 'Icebreaker Card',
+                  run: () =>
+                    onInsertElement(
+                      createIcebreakerCardElement(viewportCenter, theme),
+                      'Insert Icebreaker Prompt'
+                    ),
+                },
+                {
                   id: 'mind-map',
                   label: 'Mind Map',
                   run: () =>
@@ -940,13 +1038,31 @@ export function WorkshopBoardShell({
                 },
                 {
                   id: 'kanban-3',
-                  label: 'Retro Kanban',
+                  label: 'Kanban Board',
                   run: () =>
                     onInsertElements(
-                      createKanbanBoard3Col(viewportCenter, theme),
-                      'Insert Retro Kanban Board'
+                      createInteractiveKanbanBoard(viewportCenter, theme),
+                      'Insert Interactive Kanban Board'
                     ),
                 },
+                {
+                  id: 'timeline-roadmap',
+                  label: 'Roadmap Bars',
+                  run: () =>
+                    onInsertElement(
+                      createInteractiveTimelineElement(viewportCenter, theme),
+                      'Insert Interactive Roadmap'
+                    ),
+                },
+                ...(onOpenEstimationModal
+                  ? [
+                      {
+                        id: 'estimation-poker',
+                        label: 'Poker / RICE',
+                        run: () => onOpenEstimationModal('poker'),
+                      },
+                    ]
+                  : []),
                 {
                   id: 'journey',
                   label: 'Journey Card',
@@ -974,6 +1090,42 @@ export function WorkshopBoardShell({
                       'Insert Action Item Card'
                     ),
                 },
+                {
+                  id: 'empathy-map',
+                  label: 'Empathy Map',
+                  run: () =>
+                    onInsertElements(
+                      createEmpathyMapElements(viewportCenter, theme),
+                      'Insert 4-Quadrant Empathy Map'
+                    ),
+                },
+                {
+                  id: 'icebreaker',
+                  label: 'Icebreaker',
+                  run: () =>
+                    onInsertElement(
+                      createIcebreakerPromptElement(viewportCenter, theme),
+                      'Insert Icebreaker Check-In'
+                    ),
+                },
+                ...(onConvertStickiesToTable
+                  ? [
+                      {
+                        id: 'stickies-to-table',
+                        label: 'Stickies → Table',
+                        run: () => onConvertStickiesToTable(),
+                      },
+                    ]
+                  : []),
+                ...(onConvertTableToStickies
+                  ? [
+                      {
+                        id: 'table-to-stickies',
+                        label: 'Table → Stickies',
+                        run: () => onConvertTableToStickies(),
+                      },
+                    ]
+                  : []),
                 {
                   id: 'section-banner',
                   label: 'Section Banner',
@@ -1189,24 +1341,29 @@ export function WorkshopBoardShell({
 
             <div className="pt-1 border-t border-[var(--velum-border)]">
               <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
-                Drop Sticker on Board
+                Drop Editorial Sticker on Board
               </div>
               <div className="grid grid-cols-5 gap-1.5">
-                {WORKSHOP_REACTION_STAMPS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    data-testid={`workshop-sticker-${emoji}`}
-                    onClick={() => {
-                      const sticker = createReactionStickerElement(viewportCenter, emoji);
-                      onInsertElement(sticker, `Drop ${emoji} Sticker`);
-                      setActiveFlyout(null);
-                    }}
-                    className="h-9 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] text-[17px] flex items-center justify-center cursor-pointer transition-transform hover:scale-105"
-                  >
-                    {emoji}
-                  </button>
-                ))}
+                {WORKSHOP_REACTION_STAMPS.map((emoji) => {
+                  const spec = WORKSHOP_EDITORIAL_STAMPS[emoji];
+                  return (
+                    <button
+                      key={emoji}
+                      type="button"
+                      data-testid={`workshop-sticker-${emoji}`}
+                      title={`Drop ${spec.label} sticker`}
+                      aria-label={`Drop ${spec.label} sticker`}
+                      onClick={() => {
+                        const sticker = createReactionStickerElement(viewportCenter, emoji);
+                        onInsertElement(sticker, `Drop ${spec.label} Sticker`);
+                        setActiveFlyout(null);
+                      }}
+                      className="h-9 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[#000000] dark:hover:border-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#242429] text-[#000000] dark:text-[#ffffff] flex items-center justify-center cursor-pointer transition-transform hover:scale-105"
+                    >
+                      <VelumEditorialStampSVG stamp={spec.id} size={22} />
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -1215,24 +1372,29 @@ export function WorkshopBoardShell({
                 Arm Stamp to Tag Cards
               </div>
               <div className="flex items-center gap-1">
-                {WORKSHOP_REACTION_STAMPS.map((emoji) => (
-                  <button
-                    key={`arm-${emoji}`}
-                    type="button"
-                    data-testid={`workshop-arm-stamp-${emoji}`}
-                    onClick={() => {
-                      onSelectStamp(armedStamp === emoji ? null : emoji);
-                      setActiveFlyout(null);
-                    }}
-                    className={`flex-1 h-7 rounded-[7px] border text-[13px] cursor-pointer ${
-                      armedStamp === emoji
-                        ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)]'
-                        : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)]'
-                    }`}
-                  >
-                    {emoji}
-                  </button>
-                ))}
+                {WORKSHOP_REACTION_STAMPS.map((emoji) => {
+                  const spec = WORKSHOP_EDITORIAL_STAMPS[emoji];
+                  return (
+                    <button
+                      key={`arm-${emoji}`}
+                      type="button"
+                      data-testid={`workshop-arm-stamp-${emoji}`}
+                      title={`Arm ${spec.label} stamp`}
+                      aria-label={`Arm ${spec.label} stamp`}
+                      onClick={() => {
+                        onSelectStamp(armedStamp === emoji ? null : emoji);
+                        setActiveFlyout(null);
+                      }}
+                      className={`flex-1 h-8 rounded-[7px] border flex items-center justify-center cursor-pointer transition-colors ${
+                        armedStamp === emoji
+                          ? 'border-[#000000] dark:border-[#ffffff] bg-[#dceeb1] text-[#000000]'
+                          : 'border-[var(--velum-border)] text-[#000000] dark:text-[#ffffff] hover:bg-[var(--velum-surface-muted)]'
+                      }`}
+                    >
+                      <VelumEditorialStampSVG stamp={spec.id} size={18} />
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -1530,25 +1692,26 @@ export function WorkshopBoardShell({
             data-testid="workshop-outline-mindmap-modal"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => setOutlineModalOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] p-5 shadow-2xl space-y-3"
+              className="w-full max-w-md rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] p-6 shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[#000000] dark:text-[#ffffff] space-y-3.5"
             >
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[var(--velum-ink)]">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-[16px] font-semibold tracking-[-0.015em] text-[#000000] dark:text-[#ffffff]">
                   Text Outline → Mind Map
                 </h3>
                 <button
                   type="button"
+                  aria-label="Close outline modal"
                   onClick={() => setOutlineModalOpen(false)}
-                  className="w-7 h-7 rounded-[7px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                  className="w-9 h-9 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] transition-colors cursor-pointer"
                 >
                   <IconClose className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-[11.5px] text-[var(--velum-ink-secondary)]">
+              <p className="text-[13px] leading-[1.5] text-[#666666] dark:text-[#a1a1aa]">
                 Use indentation (2 spaces per level) or bullet points to build an editable Mind Map hierarchy.
               </p>
               <textarea
@@ -1556,13 +1719,13 @@ export function WorkshopBoardShell({
                 data-testid="workshop-outline-textarea"
                 value={outlineText}
                 onChange={(e) => setOutlineText(e.target.value)}
-                className="w-full p-2.5 rounded-[9px] bg-[var(--velum-bg)] border border-[var(--velum-border)] font-mono-tabular text-[12px] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)]"
+                className="w-full p-3 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono-tabular text-[12px] text-[#000000] dark:text-[#ffffff] outline-none focus:border-[#000000] dark:focus:border-[#ffffff] focus:ring-2 focus:ring-black/8 dark:focus:ring-white/15 transition-colors"
               />
-              <div className="flex justify-end gap-2">
+              <div className="flex justify-end gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => setOutlineModalOpen(false)}
-                  className="h-8 px-3 rounded-[8px] border border-[var(--velum-border)] text-xs font-medium text-[var(--velum-ink-secondary)] cursor-pointer"
+                  className="h-9 px-4 rounded-[50px] border border-[#000000] dark:border-[#ffffff] text-[13px] font-medium text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1576,7 +1739,7 @@ export function WorkshopBoardShell({
                     }
                     setOutlineModalOpen(false);
                   }}
-                  className="h-8 px-3.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="h-9 px-5 rounded-[50px] bg-[#000000] hover:opacity-85 text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-opacity cursor-pointer"
                 >
                   <IconCheck className="w-3.5 h-3.5" />
                   Generate Mind Map
@@ -1585,6 +1748,32 @@ export function WorkshopBoardShell({
             </div>
           </div>
         )}
+
+        <BulkStickyModal
+          isOpen={bulkStickyModalOpen}
+          onClose={() => setBulkStickyModalOpen(false)}
+          onInsertStickies={(stickies, label) => {
+            onInsertElements(stickies, label || 'Bulk Add Stickies');
+            setBulkStickyModalOpen(false);
+          }}
+          viewportCenter={viewportCenter}
+          currentUserName={currentUserName}
+        />
+
+        <MagicSortPopover
+          isOpen={magicSortPopoverOpen}
+          onClose={() => setMagicSortPopoverOpen(false)}
+          stickies={allPageElements || []}
+          onApplySort={(updatedStickies, headers) => {
+            if (onApplyMagicSort) {
+              onApplyMagicSort(updatedStickies, headers);
+            } else {
+              onInsertElements(headers, 'Magic Sort Headers');
+            }
+            setMagicSortPopoverOpen(false);
+          }}
+          viewportCenter={viewportCenter}
+        />
       </div>
     </div>
   );

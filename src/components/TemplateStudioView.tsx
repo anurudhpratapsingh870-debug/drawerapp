@@ -732,7 +732,7 @@ export function TemplateStudioView({
                     Diagram-as-Code Builder
                   </h3>
                   <p className="text-[12px] text-[var(--velum-ink-muted)]">
-                    Paste or tweak Mermaid flowchart syntax to generate editable Velum shapes and bound arrows.
+                    Paste or tweak Mermaid flowchart syntax to generate editable Calque shapes and bound arrows.
                   </p>
                 </div>
                 <button
@@ -1131,7 +1131,7 @@ export function TemplateStudioView({
                         : category === 'favorites'
                         ? 'Star any blueprint card to keep your go-to templates one click away.'
                         : category === 'custom'
-                        ? 'Save any active Velum canvas as a reusable team template from the editor or Template Studio.'
+                        ? 'Save any active Calque canvas as a reusable team template from the editor or Template Studio.'
                         : 'Templates you create or insert will appear here automatically.'}
                     </p>
                     <div className="flex flex-wrap items-center justify-center gap-2 pt-1">

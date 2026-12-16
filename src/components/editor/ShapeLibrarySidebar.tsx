@@ -615,7 +615,7 @@ export function ShapeLibrarySidebar({
           data-testid="sidebar-kit-title"
           className="text-[12.5px] font-semibold tracking-[-0.01em] truncate"
         >
-          {isSketch ? 'Sketch Assets' : isWorkshop ? 'Workshop Kit' : 'Architecture Library'}
+          {isSketch ? 'Trace Assets' : isWorkshop ? 'Huddle Kit' : 'Schema Library'}
         </span>
         <button
           type="button"

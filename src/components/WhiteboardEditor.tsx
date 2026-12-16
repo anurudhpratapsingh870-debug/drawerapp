@@ -37,6 +37,11 @@ import {
   ArchitectCustomRule,
   ArchitectFlowDefinition,
   ArchitectLayoutMode,
+  BreakoutAnnouncement,
+  BreakoutSessionState,
+  HuddleCaptionEntry,
+  TalktrackChapter,
+  TalktrackRecording,
 } from '../types/excalidraw';
 import {
   createExcalidrawElement,
@@ -89,6 +94,9 @@ import {
 } from '../utils/excalidrawGeometry';
 import { GeometryInspectorSection } from './GeometryInspectorSection';
 import { CollabRoomClient } from '../services/collabClient';
+import { authorizedFetch } from '../services/clientAuth';
+import { uploadBlobToServer } from '../services/workspaceApi';
+import { CanvasSpatialIndex } from '../utils/spatialIndex';
 import { AIStudioDrawer, AIStudioTabId, ScopedAISubMode } from './AIStudioDrawer';
 import { AuditFinding, applyAuditSuggestedFix } from '../utils/aiCanvasBuilders';
 import { importAnyDeveloperFile } from '../utils/interoperabilityImporters';
@@ -105,12 +113,21 @@ import { RichCanvasTextEditor } from './editor/RichCanvasTextEditor';
 import { FloatingTextToolbar } from './editor/FloatingTextToolbar';
 import { ErdTableEditorModal } from './editor/ErdTableEditorModal';
 import { SketchWebEmbedModal } from './editor/SketchWebEmbedModal';
+import { TraceReferenceModal } from './sketch/TraceReferenceModal';
+import { IssueSyncModal } from './modals/IssueSyncModal';
+import { PresentationRemoteModal } from './modals/PresentationRemoteModal';
+import { WireframeCodeExportModal } from './modals/WireframeCodeExportModal';
+import { compileWireframeElementsToReactTailwind, CompiledReactComponent } from '../utils/wireframeCodeCompiler';
 import { SketchWebEmbedOverlay } from './editor/SketchWebEmbedOverlay';
+import { CanvasAriaMirror } from './editor/CanvasAriaMirror';
+import { formatSelectionLiveAnnouncement } from '../utils/canvasAriaEngine';
+import { buildMultiPagePrintHtml, PrintTilingConfig } from '../utils/printTilingEngine';
 import {
   ParsedWebEmbed,
   SketchFramePreset,
   autoWrapBoardIntoSlideFrame,
   buildRealPdfBytes,
+  buildMultiPageProjectPdfBytes,
   buildRealPptxBytes,
   createPresetFrameElement,
   createWebEmbedElement,
@@ -149,11 +166,14 @@ import {
   drawWorkshopVoteOverlay,
 } from '../utils/signatureCanvasRenderer';
 import { drawWorkshopWidgetVariant } from '../utils/workshopCanvasRenderer';
+import { useCanvasViewportCuller } from '../hooks/useCanvasViewportCuller';
 import {
   WorkshopAiAssistAction,
   WorkshopAiPreviewProposal,
+  WorkshopAiTargetLang,
   castPollVote,
   computeTableColumnWidths,
+  createWorkshopTableElement,
   cycleTrackerItemStatus,
   exportTableDataToCsv,
   generateWorkshopAiAssistPreview,
@@ -165,18 +185,73 @@ import {
   sortTableDataByColumn,
   toggleMindMapCollapse,
 } from '../utils/workshopProEngine';
+import {
+  BreakoutGroup,
+  StopwatchLap,
+  buildBreakoutGroupCanvasElements,
+  canModifyElementLock,
+  convertStickiesToTableElement,
+  convertTableToStickyElements,
+  createStopwatchLap,
+  formatClockMMSS,
+  isElementMaskedByCollapsedSection,
+} from '../utils/workshopPhase1Engine';
+import {
+  RiceItemInput,
+  addCardToKanbanColumn,
+  addTimelineBar,
+  applyPokerEstimateToElements,
+  applyRiceScoreToElement,
+  computeTableColumnSummaries,
+  createRicePrioritizationTable,
+  cycleTimelineBarStatus,
+  getKanbanColumnsStatus,
+  getVisibleTableRowIndices,
+  hitTestTableColumnDivider,
+  hitTestTimelineWidget,
+  isKanbanColumnElement,
+  parseSpreadsheetClipboardToTableData,
+  resizeTableColumnWidths,
+  setKanbanColumnWipLimit,
+  shiftTimelineBar,
+  snapDraggedCardsToKanbanColumns,
+  toggleTimelineScale,
+} from '../utils/workshopPhase2Engine';
+import {
+  COMMENT_REACTION_EMOJIS,
+  buildBreakoutRoomBoards,
+  collectBreakoutRoomElementsToMain,
+  createBreakoutAnnouncement,
+  extractWorkshopNotifications,
+  formatHuddleTranscriptExport,
+  toggleCommentThreadReaction,
+} from '../utils/workshopPhase3Engine';
+import { WorkshopRandomizerPopover } from './workshop/WorkshopRandomizerPopover';
+import { WorkshopEstimationModal } from './workshop/WorkshopEstimationModal';
+import { TalktrackModal } from './workshop/TalktrackModal';
+import { WorkshopBreakoutOverlays } from './workshop/WorkshopBreakoutOverlays';
+import { WorkshopCommentsDrawer } from './workshop/WorkshopCommentsDrawer';
+import { WorkshopAiAssistModal } from './workshop/WorkshopAiAssistModal';
+import { CanvasLayersPanel } from './editor/CanvasLayersPanel';
+import { CanvasContextMenu } from './editor/CanvasContextMenu';
+import { SceneHistoryDrawer } from './editor/SceneHistoryDrawer';
+import { CanvasShareReviewModal } from './editor/CanvasShareReviewModal';
+import { TableCsvModal } from './editor/TableCsvModal';
 import type { RaisedHandPeer, RemoteRtcSignal, RemoteTimerState } from '../services/collabClient';
 import {
   InlineFormatKind,
+  RichBlockKind,
   RichTextRun,
   computeCaretOffsetFromPoint,
   computeRichTextContentSize,
   computeStickySmartFontSize,
+  getBlockHeadingScale,
   getEffectiveFontSize,
   getShapeSafeTextBox,
   isDefaultPlaceholderText,
   resolveFontStack,
   toggleBlockPrefixForSelection,
+  toggleHeadingPrefixInText,
   toggleInlineMarkerInText,
 } from '../utils/richTextEngine';
 import {
@@ -281,21 +356,20 @@ import {
 } from '../utils/canvasTemplates';
 import {
   MagneticPort,
-  RecognizedShapeResult,
   STENCIL_SHAPE_CATALOG,
   findNearestMagneticPort,
   getElementPorts,
   computeConnectorGeometry,
+  reconcileNewArrowBinding,
   controlPointFromCurveMidpoint,
   computePointOnConnector,
   projectPointToConnectorT,
   getSpecializedShapeSVGPath,
-  computeCalligraphicOutline,
   sliceFreedrawElementByEraser,
-  recognizeHandDrawnShape,
   spawnMindmapBranch,
   createTableElement,
   hitTestTableCell,
+  getTableCellRect,
   mutateTableData,
   flipElements,
   computeDistanceRedlines,
@@ -303,7 +377,48 @@ import {
   stepInertialVelocity,
   interpolateViewport,
   createHistoryCheckpoint,
+  selectSimilarElements,
+  matchSelectedElementSizes,
+  applyUniformGapSpacing,
 } from '../utils/canvasProEngine';
+import {
+  exportElementsToDrawioXml,
+  exportElementsToMermaid,
+} from '../utils/interopExportEngine';
+import {
+  EnhancedRecognizedShape,
+  beautifySketchSelection,
+  computeChiselInkOutline,
+  recognizeHandDrawnShapeEnhanced,
+  stabilizeStrokePoints,
+} from '../utils/traceEngine';
+import {
+  WORKSHOP_PLAYBOOK_PHASES,
+  FacilitationPhasePreset,
+  exportVotingResultsToCsv,
+  exportWorkshopFacilitationMarkdown,
+} from '../utils/workshopFacilitationEngine';
+import { computeNextTableCellLocation, TableNavDirection } from '../utils/tableKeyboardEngine';
+import { offsetElementsToPreventStacking } from '../utils/widgetPlacementEngine';
+import { canvasAudio } from '../utils/canvasAudioEngine';
+import { canUserUnlockElement, classifyStickyIn2x2Quadrant } from '../utils/huddleEngine';
+import {
+  shouldTriggerHighFive,
+  generateHighFiveBurst,
+  formatCursorChatBubble,
+} from '../utils/highFiveEngine';
+import {
+  getElbowSegmentHandles,
+  hitTestElbowSegmentHandle,
+  findPolylineCrossings,
+  buildJumpArcPolylineSVGPath,
+} from '../utils/connectorRoutingEngine';
+import {
+  morphElementShape,
+  isPolygonClosure,
+  closePolygonPoints,
+  isElementInLassoPolygon,
+} from '../utils/shapeMorphingEngine';
 import {
   loadRecentColors,
   recordRecentColor,
@@ -520,11 +635,19 @@ type InteractionMode =
       startAngle: number;
     }
   | { type: 'marquee'; startWorld: Point; currentWorld: Point }
+  | { type: 'lasso'; points: Point[] }
   | { type: 'laser' }
   | { type: 'bending'; elementId: string }
   | { type: 'dragging-label'; elementId: string }
   | { type: 'erasing-stroke' }
-  | { type: 'drawing-multipoint'; elementId: string; confirmedCount: number };
+  | { type: 'drawing-multipoint'; elementId: string; confirmedCount: number }
+  | {
+      type: 'resizing-table-col';
+      elementId: string;
+      dividerIdx: number;
+      startX: number;
+      initialTableData: NonNullable<ExcalidrawElement['tableData']>;
+    };
 
 interface ContextMenuState {
   x: number;
@@ -549,6 +672,7 @@ export function WhiteboardEditor({
   onSetAppTheme,
   onOpenStyleStudio,
   customLibraries = [],
+  onImportLibraries,
   vaultSizeLabel = 'Local Vault',
   onDownloadFullVaultBackup,
   onImportFullVaultBackup,
@@ -760,7 +884,7 @@ export function WhiteboardEditor({
   const [altHoveredElementId, setAltHoveredElementId] = useState<string | null>(null);
   const [recognizedShape, setRecognizedShape] = useState<{
     sourceId: string;
-    result: RecognizedShapeResult;
+    result: EnhancedRecognizedShape;
   } | null>(null);
   const [editingTableCell, setEditingTableCell] = useState<{
     elementId: string;
@@ -849,9 +973,13 @@ export function WhiteboardEditor({
   const [showSlideOverview, setShowSlideOverview] = useState(false);
   const [showSpeakerNotes, setShowSpeakerNotes] = useState(false);
 
-  // Layer 2: Sketch Web Embed Modal state
+  // Layer 2: Sketch Web Embed & Trace Reference Modal state
   const [showWebEmbedModal, setShowWebEmbedModal] = useState(false);
+  const [showTraceRefModal, setShowTraceRefModal] = useState(false);
   const [editingEmbedElement, setEditingEmbedElement] = useState<ExcalidrawElement | null>(null);
+  const [showIssueSyncModal, setShowIssueSyncModal] = useState<boolean>(false);
+  const [showPresentationRemoteModal, setShowPresentationRemoteModal] = useState<boolean>(false);
+  const [compiledWireframeCode, setCompiledWireframeCode] = useState<CompiledReactComponent | null>(null);
 
   // Comments
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
@@ -864,16 +992,23 @@ export function WhiteboardEditor({
   const [remotePeers, setRemotePeers] = useState<RemoteCollaborator[]>([]);
   const [wsConnected, setWsConnected] = useState(false);
 
-  // Focus & Workshop Countdown Timer + Spatial Radar Minimap + Table/List Generator
+  // Focus & Workshop Countdown Timer + Stopwatch + Spatial Radar Minimap + Table/List Generator
   const [workshopTimerPresetMin, setWorkshopTimerPresetMin] = useState(3);
   const [timerSeconds, setTimerSeconds] = useState(3 * 60);
   const [timerRunning, setTimerRunning] = useState(false);
+  const [workshopClockMode, setWorkshopClockMode] = useState<'countdown' | 'stopwatch'>('countdown');
+  const [stopwatchSeconds, setStopwatchSeconds] = useState(0);
+  const [stopwatchRunning, setStopwatchRunning] = useState(false);
+  const [stopwatchLaps, setStopwatchLaps] = useState<StopwatchLap[]>([]);
+  const [facilitatorMode, setFacilitatorMode] = useState<boolean>(true);
   const [showTimerPopover, setShowTimerPopover] = useState(false);
   const [showFacilitateMenu, setShowFacilitateMenu] = useState(false);
   const [showMinimap, setShowMinimap] = useState<boolean>(false);
   const [showThemeGridPopover, setShowThemeGridPopover] = useState<boolean>(false);
   const [showCommentsDrawer, setShowCommentsDrawer] = useState<boolean>(false);
-  const [commentsFilter, setCommentsFilter] = useState<'all' | 'open' | 'resolved'>('all');
+  const [commentsFilter, setCommentsFilter] = useState<'all' | 'open' | 'resolved' | 'inbox'>('all');
+  const [drawerReplyDrafts, setDrawerReplyDrafts] = useState<Record<string, string>>({});
+  const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
   const [customerReviewMode, setCustomerReviewMode] = useState<boolean>(false);
   const [rightSplitWidth, setRightSplitWidth] = useState<number>(360);
   // Dedicated 3-Shell Layout State (Sketch 3-col, Workshop open board, Architect split workbench)
@@ -896,7 +1031,8 @@ export function WhiteboardEditor({
   const [archDrillTrail, setArchDrillTrail] = useState<string[]>([]);
   const [workshopStickyFlyoutTick, setWorkshopStickyFlyoutTick] = useState<number>(0);
   const [workshopStickersFlyoutTick, setWorkshopStickersFlyoutTick] = useState<number>(0);
-  const [workshopHeaderPopover, setWorkshopHeaderPopover] = useState<'timer' | 'voting' | null>(null);
+  const [workshopHeaderPopover, setWorkshopHeaderPopover] = useState<'timer' | 'voting' | 'playbook' | 'randomizer' | null>(null);
+  const [activePlaybookPhaseId, setActivePlaybookPhaseId] = useState<string | null>(null);
   const [showVotingResultsModal, setShowVotingResultsModal] = useState<boolean>(false);
   const [timerChimeEnabled, setTimerChimeEnabled] = useState<boolean>(true);
   const [emoteBursts, setEmoteBursts] = useState<
@@ -905,6 +1041,25 @@ export function WhiteboardEditor({
   const [cursorChatOpen, setCursorChatOpen] = useState<boolean>(false);
   const [cursorChatText, setCursorChatText] = useState<string>('');
   const [cursorChatPos, setCursorChatPos] = useState<{ x: number; y: number }>({ x: 360, y: 240 });
+  const [lofiActive, setLofiActive] = useState<boolean>(false);
+  const [focusSoundMode, setFocusSoundMode] = useState<'off' | 'lofi' | 'rain' | 'chimes'>('off');
+  const [focusSoundVolume, setFocusSoundVolume] = useState<number>(0.7);
+  const [remoteCursorChats, setRemoteCursorChats] = useState<Record<string, { text: string; expiresAt: number }>>({});
+  const highFiveHistoryRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    if (!stopwatchRunning) return;
+    const id = window.setInterval(() => {
+      setStopwatchSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [stopwatchRunning]);
+
+  useEffect(() => {
+    return () => {
+      canvasAudio.stopLoFi();
+    };
+  }, []);
   const [workshopSummaryCard, setWorkshopSummaryCard] = useState<{
     title: string;
     stickyCount: number;
@@ -914,6 +1069,8 @@ export function WhiteboardEditor({
     summaryText: string;
   } | null>(null);
   const [spotlightPeerId, setSpotlightPeerId] = useState<string | null>(null);
+  const [spotlightFollowerCount, setSpotlightFollowerCount] = useState<number>(0);
+  const [spotlightLeaderName, setSpotlightLeaderName] = useState<string>('');
   const [followSpotlight, setFollowSpotlight] = useState<boolean>(true);
   const [raisedHands, setRaisedHands] = useState<RaisedHandPeer[]>([]);
   const [showAudioHuddlePopover, setShowAudioHuddlePopover] = useState<boolean>(false);
@@ -922,17 +1079,33 @@ export function WhiteboardEditor({
   const [screenSharing, setScreenSharing] = useState<boolean>(false);
   const [rtcMediaStatus, setRtcMediaStatus] = useState<string>('Ready to join live WebRTC room');
   const [rtcPeerCount, setRtcPeerCount] = useState<number>(0);
+  const [rtcTurnConfigured, setRtcTurnConfigured] = useState<boolean>(false);
+  const [captionsEnabled, setCaptionsEnabled] = useState<boolean>(false);
+  const [huddleCaptions, setHuddleCaptions] = useState<HuddleCaptionEntry[]>([]);
+  const [captionDraft, setCaptionDraft] = useState<string>('');
+  const [showTalktrackModal, setShowTalktrackModal] = useState<boolean>(false);
+  const [broadcastText, setBroadcastText] = useState<string>('');
+  const [activeBreakoutAnnouncement, setActiveBreakoutAnnouncement] = useState<BreakoutAnnouncement | null>(null);
   const rtcConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const rtcIceServersRef = useRef<RTCIceServer[]>([{ urls: 'stun:stun.l.google.com:19302' }]);
+  const speechRecRef = useRef<{ stop: () => void } | null>(null);
+  const broadcastChannelRef = useRef<BroadcastChannel | null>(null);
   const localAudioStreamRef = useRef<MediaStream | null>(null);
   const localScreenStreamRef = useRef<MediaStream | null>(null);
 
   const [showWorkshopAiModal, setShowWorkshopAiModal] = useState<boolean>(false);
   const [workshopAiAction, setWorkshopAiAction] = useState<WorkshopAiAssistAction>('extract-actions');
   const [workshopAiPrompt, setWorkshopAiPrompt] = useState<string>('');
-  const [workshopAiTargetLang, setWorkshopAiTargetLang] = useState<'ES' | 'FR' | 'DE'>('ES');
+  const [workshopAiTargetLang, setWorkshopAiTargetLang] = useState<WorkshopAiTargetLang>('ES');
   const [workshopAiProposal, setWorkshopAiProposal] = useState<WorkshopAiPreviewProposal | null>(null);
   const [workshopAiBusy, setWorkshopAiBusy] = useState<boolean>(false);
-  const [workshopAiProviderLabel, setWorkshopAiProviderLabel] = useState<string>('Local Deterministic Engine');
+  const [workshopAiProviderLabel, setWorkshopAiProviderLabel] = useState<string>('Gemini Workshop Assist');
+  const [workshopAiWarning, setWorkshopAiWarning] = useState<string | null>(null);
+  const [estimationModalState, setEstimationModalState] = useState<{
+    open: boolean;
+    tab: 'poker' | 'rice';
+  }>({ open: false, tab: 'poker' });
+  const [hoveredTableDivider, setHoveredTableDivider] = useState<boolean>(false);
 
   const [personalizationPrefs, setPersonalizationPrefs] = useState<WorkspacePersonalizationPrefs>(() =>
     loadWorkspacePersonalization()
@@ -970,6 +1143,7 @@ export function WhiteboardEditor({
     setShowFindReplace(false);
     setShowTimerPopover(false);
     setShowFacilitateMenu(false);
+    setShowAudioHuddlePopover(false);
     setWorkshopHeaderPopover(null);
     setWorkshopSummaryCard(null);
     setColorStudioMode(null);
@@ -1129,6 +1303,7 @@ export function WhiteboardEditor({
   const zenFocusActive = Boolean(scene.appState.zenFocusActive);
   const sketchBrushStyle: SketchBrushStyle =
     tool === 'highlighter' ? 'highlighter' : scene.appState.sketchBrushStyle || 'fineliner';
+  const inkSmoothing = scene.appState.inkSmoothing ?? 45;
   const sketchPaletteId: SketchPaletteId =
     scene.appState.sketchPaletteId || (appTheme === 'dark' ? 'chalk-dark' : 'ink-paper');
   const sketchHeadingFont: SketchHeadingFont = scene.appState.sketchHeadingFont || 'editorial';
@@ -1213,6 +1388,15 @@ export function WhiteboardEditor({
     window.setTimeout(() => setToastMsg((curr) => (curr === msg ? null : curr)), 2600);
   }, []);
 
+  useEffect(() => {
+    const visible = scene.elements.filter((e) => !e.isDeleted);
+    const selSet = new Set(selectedIds);
+    const selEls = visible.filter((e) => selSet.has(e.id));
+    if (selEls.length > 0) {
+      setLiveAnnouncement(formatSelectionLiveAnnouncement(selEls, visible.length));
+    }
+  }, [selectedIds, scene.elements]);
+
   // Sync live workspace personalization (toolbar position, density, high-contrast, handedness, hidden tools, feel)
   useEffect(() => {
     applyWorkspacePersonalizationToDOM(personalizationPrefs);
@@ -1263,31 +1447,7 @@ export function WhiteboardEditor({
           setTimerRunning(false);
           triggerToast('Focus & Sprint Timer completed');
           if (timerChimeEnabled) {
-            try {
-              const AudioCtx =
-                window.AudioContext ||
-                (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-              if (AudioCtx) {
-                const actx = new AudioCtx();
-                const playNote = (freq: number, delaySec: number, durSec: number) => {
-                  const osc = actx.createOscillator();
-                  const gain = actx.createGain();
-                  osc.type = 'sine';
-                  osc.frequency.value = freq;
-                  gain.gain.setValueAtTime(0.001, actx.currentTime + delaySec);
-                  gain.gain.exponentialRampToValueAtTime(0.11, actx.currentTime + delaySec + 0.02);
-                  gain.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + delaySec + durSec);
-                  osc.connect(gain);
-                  gain.connect(actx.destination);
-                  osc.start(actx.currentTime + delaySec);
-                  osc.stop(actx.currentTime + delaySec + durSec);
-                };
-                playNote(523.25, 0, 0.28);
-                playNote(783.99, 0.16, 0.42);
-              }
-            } catch {
-              // ignore blocked Web Audio in headless or muted browsers
-            }
+            canvasAudio.play('bell');
           }
           return 0;
         }
@@ -1336,8 +1496,83 @@ export function WhiteboardEditor({
   const triggerEmoteBurstLocalRef = useRef<(emoji: string) => void>(() => {});
   const handleIncomingRtcSignalRef = useRef<(signal: RemoteRtcSignal) => void>(() => {});
 
-  // Connect real WebSocket collaboration room for this scene
+  // Connect real WebSocket collaboration room + same-browser BroadcastChannel fallback
   useEffect(() => {
+    const applySummonNavigation = (payload: {
+      fromName: string;
+      x: number;
+      y: number;
+      zoom: number;
+      pageId?: string;
+    }) => {
+      const latest = sceneRef.current;
+      const targetZoom = Math.max(0.25, Math.min(3, Number(payload.zoom) || latest.appState.zoom || 1));
+      const cw = containerRef.current?.clientWidth || window.innerWidth || 1200;
+      const ch = containerRef.current?.clientHeight || window.innerHeight || 760;
+      const targetScrollX = Math.round(cw / 2 - payload.x * targetZoom);
+      const targetScrollY = Math.round(ch / 2 - payload.y * targetZoom);
+      const targetPage =
+        payload.pageId && latest.pages?.find((p) => p.id === payload.pageId && !p.isDivider);
+
+      onUpdateSceneRef.current({
+        ...latest,
+        ...(targetPage
+          ? {
+              activePageId: targetPage.id,
+              elements: targetPage.elements,
+              guides: targetPage.guides || [],
+            }
+          : {}),
+        appState: {
+          ...latest.appState,
+          zoom: targetZoom,
+          scrollX: targetScrollX,
+          scrollY: targetScrollY,
+        },
+      });
+      setToastMsg(`${payload.fromName} summoned everyone here`);
+    };
+
+    const channel =
+      typeof BroadcastChannel !== 'undefined'
+        ? new BroadcastChannel(`velum_workshop_sync_${scene.id}`)
+        : null;
+    broadcastChannelRef.current = channel;
+    if (channel) {
+      channel.onmessage = (ev) => {
+        const msg = ev.data as Record<string, unknown> | null;
+        if (!msg || typeof msg.type !== 'string') return;
+        if (msg.type === 'comment:sync' && Array.isArray(msg.comments)) {
+          onUpdateSceneRef.current({
+            ...sceneRef.current,
+            comments: msg.comments as CommentThread[],
+          });
+        } else if (msg.type === 'breakout:state') {
+          const nextPages = Array.isArray(msg.breakoutPages) ? (msg.breakoutPages as ScenePage[]) : undefined;
+          onUpdateSceneRef.current({
+            ...sceneRef.current,
+            breakoutSession: (msg.breakoutState as BreakoutSessionState | undefined) || undefined,
+            ...(nextPages ? { pages: nextPages } : {}),
+          });
+        } else if (msg.type === 'breakout:broadcast' && msg.announcement) {
+          setActiveBreakoutAnnouncement(msg.announcement as BreakoutAnnouncement);
+        } else if (msg.type === 'rtc:caption' && msg.caption) {
+          const cap = msg.caption as HuddleCaptionEntry;
+          setHuddleCaptions((prev) =>
+            prev.some((c) => c.id === cap.id) ? prev : [...prev.slice(-79), cap]
+          );
+        } else if (msg.type === 'facilitation:summon') {
+          applySummonNavigation({
+            fromName: String(msg.fromName || 'Facilitator'),
+            x: Number(msg.x) || 0,
+            y: Number(msg.y) || 0,
+            zoom: Number(msg.zoom) || 1,
+            pageId: typeof msg.pageId === 'string' ? msg.pageId : undefined,
+          });
+        }
+      };
+    }
+
     const client = new CollabRoomClient(scene.id, currentUserName, {
       onPeersChange: (peers) => setRemotePeers(peers),
       onConnectionChange: (connected) => setWsConnected(connected),
@@ -1352,14 +1587,59 @@ export function WhiteboardEditor({
           isRemoteSyncRef.current = false;
         }, 100);
       },
+      onRemoteComments: (remoteComments) => {
+        onUpdateSceneRef.current({
+          ...sceneRef.current,
+          comments: remoteComments,
+        });
+      },
       onTimerState: (remoteTimer: RemoteTimerState) => {
         setTimerRunning(Boolean(remoteTimer.running));
         if (Number.isFinite(remoteTimer.secondsRemaining)) {
           setTimerSeconds(Math.max(0, Math.round(remoteTimer.secondsRemaining)));
         }
       },
-      onSpotlightChange: (peerId) => {
+      onSpotlightChange: (peerId, meta) => {
         setSpotlightPeerId(peerId || null);
+        if (typeof meta?.followerCount === 'number') {
+          setSpotlightFollowerCount(meta.followerCount);
+        } else if (!peerId) {
+          setSpotlightFollowerCount(0);
+        }
+        if (meta?.leaderName) {
+          setSpotlightLeaderName(meta.leaderName);
+        } else if (!peerId) {
+          setSpotlightLeaderName('');
+        }
+        if (meta?.takenOver && meta.leaderName) {
+          setToastMsg(`${meta.leaderName} took the lead in Spotlight`);
+        }
+      },
+      onFollowerCountChange: (count) => {
+        setSpotlightFollowerCount(count);
+      },
+      onSummon: (payload) => {
+        if (payload.fromClientId !== client.getClientId()) {
+          applySummonNavigation(payload);
+        }
+      },
+      onBreakoutState: (breakoutState, breakoutPages) => {
+        const latest = sceneRef.current;
+        onUpdateSceneRef.current({
+          ...latest,
+          breakoutSession: breakoutState || undefined,
+          ...(Array.isArray(breakoutPages) && breakoutPages.length > 0
+            ? { pages: breakoutPages }
+            : {}),
+        });
+      },
+      onBreakoutBroadcast: (announcement) => {
+        setActiveBreakoutAnnouncement(announcement);
+      },
+      onHuddleCaption: (entry) => {
+        setHuddleCaptions((prev) =>
+          prev.some((c) => c.id === entry.id) ? prev : [...prev.slice(-79), entry]
+        );
       },
       onRaisedHandsChange: (hands) => {
         setRaisedHands(hands);
@@ -1372,6 +1652,11 @@ export function WhiteboardEditor({
       onCursorChat: ({ clientId: senderId, name, text }) => {
         if (senderId !== client.getClientId()) {
           setToastMsg(`${name}: "${text}"`);
+          const formatted = formatCursorChatBubble(text);
+          setRemoteCursorChats((prev) => ({
+            ...prev,
+            [senderId]: { text: formatted, expiresAt: Date.now() + 6500 },
+          }));
         }
       },
       onRtcSignal: (signal) => {
@@ -1384,6 +1669,10 @@ export function WhiteboardEditor({
       rtcConnectionsRef.current.clear();
       localAudioStreamRef.current?.getTracks().forEach((t) => t.stop());
       localScreenStreamRef.current?.getTracks().forEach((t) => t.stop());
+      speechRecRef.current?.stop();
+      speechRecRef.current = null;
+      channel?.close();
+      broadcastChannelRef.current = null;
       client.disconnect();
       collabRef.current = null;
     };
@@ -1691,9 +1980,11 @@ export function WhiteboardEditor({
   const handleRenamePage = useCallback(
     (pageId: string, name: string) => {
       const nextPages = boardPages.map((p) => (p.id === pageId ? { ...p, name } : p));
-      onUpdateScene({ ...scene, pages: nextPages });
+      const nextAppState = pageId === activePageId ? { ...scene.appState, name } : scene.appState;
+      onUpdateScene({ ...scene, pages: nextPages, appState: nextAppState });
+      triggerToast(`Renamed page to "${name}"`);
     },
-    [boardPages, scene, onUpdateScene]
+    [boardPages, scene, activePageId, onUpdateScene, triggerToast]
   );
 
   const handleDeletePage = useCallback(
@@ -1971,6 +2262,62 @@ export function WhiteboardEditor({
       triggerToast(`Loaded "${inst.defaultTitle}"`);
     },
     [commitElements, effectiveTheme, onUpdateScene, triggerToast, viewportSize.height, viewportSize.width]
+  );
+
+  const handleBeautifySketch = useCallback(() => {
+    const res = beautifySketchSelection(
+      sceneRef.current.elements,
+      selectedIds.length > 0 ? selectedIds : undefined
+    );
+    if (res.convertedCount === 0 && res.smoothedCount === 0) {
+      triggerToast('No freehand strokes found to clean up');
+      return;
+    }
+    commitElements(res.elements, true, 'Clean Up Sketch');
+    setRecognizedShape(null);
+    triggerToast(
+      `Cleaned sketch: ${res.convertedCount} shape${res.convertedCount === 1 ? '' : 's'}, ${res.smoothedCount} stabilized stroke${res.smoothedCount === 1 ? '' : 's'}`
+    );
+  }, [commitElements, selectedIds, triggerToast]);
+
+  const handleInsertLibraryKit = useCallback(
+    (kit: LibraryComponent) => {
+      if (!kit.elements.length) return;
+      const xs = kit.elements.map((e) => e.x);
+      const ys = kit.elements.map((e) => e.y);
+      const minX = Math.min(...xs);
+      const minY = Math.min(...ys);
+      const maxX = Math.max(...kit.elements.map((e) => e.x + e.width));
+      const maxY = Math.max(...kit.elements.map((e) => e.y + e.height));
+      const st = sceneRef.current.appState;
+      const cw = containerRef.current?.clientWidth || viewportSize.width;
+      const ch = containerRef.current?.clientHeight || viewportSize.height;
+      const centerX = (cw / 2 - st.scrollX) / st.zoom;
+      const centerY = (ch / 2 - st.scrollY) / st.zoom;
+      const dx = Math.round(centerX - (maxX - minX) / 2 - minX);
+      const dy = Math.round(centerY - (maxY - minY) / 2 - minY);
+      const idMap = new Map<string, string>();
+      const stamp = Date.now().toString(36);
+      kit.elements.forEach((e, idx) => idMap.set(e.id, `kit_${stamp}_${idx}`));
+      const cloned = kit.elements.map((e) => ({
+        ...e,
+        id: idMap.get(e.id) || e.id,
+        x: e.x + dx,
+        y: e.y + dy,
+        startBinding: e.startBinding
+          ? { ...e.startBinding, elementId: idMap.get(e.startBinding.elementId) || e.startBinding.elementId }
+          : null,
+        endBinding: e.endBinding
+          ? { ...e.endBinding, elementId: idMap.get(e.endBinding.elementId) || e.endBinding.elementId }
+          : null,
+      }));
+      const staggered = offsetElementsToPreventStacking(cloned, sceneRef.current.elements);
+      commitElements([...sceneRef.current.elements, ...staggered], true, `Insert ${kit.name}`);
+      setSelectedIds(staggered.map((e) => e.id));
+      setTool('selection');
+      triggerToast(`Inserted kit: ${kit.name}`);
+    },
+    [commitElements, triggerToast, viewportSize.height, viewportSize.width]
   );
 
   // Non-destructive 1-click "Load Sample Board" per mode — creates a fresh page tab so user work is never lost
@@ -2402,6 +2749,23 @@ export function WhiteboardEditor({
     [scene.elements, hiddenSectionIds]
   );
 
+  const spatialIndex = useMemo(() => {
+    const idx = new CanvasSpatialIndex();
+    idx.rebuild(visibleElements);
+    return idx;
+  }, [visibleElements]);
+
+  const { inViewportElements } = useCanvasViewportCuller({
+    elements: visibleElements,
+    scrollX: scene.appState.scrollX,
+    scrollY: scene.appState.scrollY,
+    zoom: scene.appState.zoom,
+    viewportWidth: viewportSize.width,
+    viewportHeight: viewportSize.height,
+    selectedElementIds: selectedIds,
+    spatialIndex,
+  });
+
   const handleToggleElementHidden = useCallback(
     (elementId: string) => {
       const next = sceneRef.current.elements.map((item) =>
@@ -2549,6 +2913,36 @@ export function WhiteboardEditor({
   }, [scene.id, activePageId, boardPages, handleSelectPage, updateAppState, triggerToast]);
 
   // Real-time WebRTC Audio & Screen Share Signaling + Media Manager
+  useEffect(() => {
+    if (!spotlightPeerId) return;
+    const myId = collabRef.current?.getClientId();
+    if (spotlightPeerId === myId) return;
+    collabRef.current?.sendFollowState(followSpotlight);
+  }, [spotlightPeerId, followSpotlight]);
+
+  const fetchRtcIceConfig = useCallback(async () => {
+    try {
+      const resp = await fetch('/api/rtc/ice-servers');
+      if (!resp.ok) return;
+      const data = (await resp.json()) as {
+        iceServers?: RTCIceServer[];
+        turnConfigured?: boolean;
+      };
+      if (Array.isArray(data.iceServers) && data.iceServers.length > 0) {
+        rtcIceServersRef.current = data.iceServers;
+      }
+      setRtcTurnConfigured(Boolean(data.turnConfigured));
+    } catch {
+      // fall back to default public STUN server
+    }
+  }, []);
+
+  useEffect(() => {
+    if (showAudioHuddlePopover) {
+      void fetchRtcIceConfig();
+    }
+  }, [showAudioHuddlePopover, fetchRtcIceConfig]);
+
   const closeAllRtcPeers = useCallback(() => {
     rtcConnectionsRef.current.forEach((pc) => pc.close());
     rtcConnectionsRef.current.clear();
@@ -2561,7 +2955,7 @@ export function WhiteboardEditor({
       const existing = rtcConnectionsRef.current.get(peerId);
       if (existing) return existing;
       const pc = new RTCPeerConnection({
-        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+        iceServers: rtcIceServersRef.current,
       });
       localAudioStreamRef.current?.getTracks().forEach((track) => {
         pc.addTrack(track, localAudioStreamRef.current!);
@@ -2673,9 +3067,13 @@ export function WhiteboardEditor({
       }
       triggerToast('Joined live WebRTC audio huddle');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Microphone permission denied';
+      const isNotFound = err instanceof Error && (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError');
+      const isDenied = err instanceof Error && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
+      const msg = isNotFound ? 'No microphone hardware detected' : isDenied ? 'Microphone permission declined' : 'Audio input unavailable';
       setRtcMediaStatus(`Audio fallback: ${msg}`);
-      triggerToast(`Audio permission blocked: ${msg}`);
+      if (!isNotFound) {
+        triggerToast(`Huddle audio: ${msg}`);
+      }
     }
   }, [localMediaActive, audioMuted, screenSharing, remotePeers, createRtcPeerConnection, triggerToast]);
 
@@ -2736,9 +3134,419 @@ export function WhiteboardEditor({
     const myId = collabRef.current?.getClientId() || 'local_facilitator';
     const nextSpotlight = spotlightPeerId === myId ? null : myId;
     setSpotlightPeerId(nextSpotlight);
+    setSpotlightLeaderName(nextSpotlight ? currentUserName || 'Facilitator' : '');
+    if (!nextSpotlight) {
+      setSpotlightFollowerCount(0);
+    }
     collabRef.current?.sendSpotlight(Boolean(nextSpotlight));
     triggerToast(nextSpotlight ? 'Spotlight ON — participants follow your viewport' : 'Spotlight turned OFF');
-  }, [spotlightPeerId, triggerToast]);
+  }, [spotlightPeerId, currentUserName, triggerToast]);
+
+  const handleSummonAll = useCallback(() => {
+    const center = canvasCenterWorld;
+    collabRef.current?.sendSummonAll(center.x, center.y, sceneRef.current.appState.zoom, activePageId);
+    try {
+      broadcastChannelRef.current?.postMessage({
+        type: 'facilitation:summon',
+        fromName: currentUserName || 'Facilitator',
+        x: center.x,
+        y: center.y,
+        zoom: sceneRef.current.appState.zoom,
+        pageId: activePageId,
+      });
+    } catch {
+      // ignore broadcast fallback errors
+    }
+    triggerToast('Summoned all participants to your viewport');
+  }, [canvasCenterWorld, activePageId, currentUserName, triggerToast]);
+
+  const handleTakeLead = useCallback(() => {
+    const myId = collabRef.current?.getClientId() || 'local_facilitator';
+    setSpotlightPeerId(myId);
+    setSpotlightLeaderName(currentUserName || 'You');
+    collabRef.current?.sendTakeLead();
+    triggerToast('You took the lead in Spotlight');
+  }, [currentUserName, triggerToast]);
+
+  const pushCaptionEntry = useCallback(
+    (text: string) => {
+      const clean = text.trim();
+      if (!clean) return;
+      const now = new Date();
+      const timestamp = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+      const entry: HuddleCaptionEntry = {
+        id: `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        speaker: currentUserName || 'Facilitator',
+        text: clean.slice(0, 240),
+        timestamp,
+        createdAt: Date.now(),
+      };
+      setHuddleCaptions((prev) => [...prev.slice(-79), entry]);
+      collabRef.current?.sendHuddleCaption(entry);
+      try {
+        broadcastChannelRef.current?.postMessage({ type: 'rtc:caption', caption: entry });
+      } catch {
+        // ignore
+      }
+    },
+    [currentUserName]
+  );
+
+  const handleToggleCaptions = useCallback(() => {
+    if (captionsEnabled) {
+      speechRecRef.current?.stop();
+      speechRecRef.current = null;
+      setCaptionsEnabled(false);
+      setRtcMediaStatus('Live captions paused');
+      return;
+    }
+    setCaptionsEnabled(true);
+    const SpeechRecognitionCtor =
+      typeof window !== 'undefined'
+        ? (
+            window as unknown as {
+              SpeechRecognition?: new () => {
+                continuous: boolean;
+                interimResults: boolean;
+                lang: string;
+                onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }> }) => void) | null;
+                onerror: (() => void) | null;
+                onend: (() => void) | null;
+                start: () => void;
+                stop: () => void;
+              };
+              webkitSpeechRecognition?: new () => {
+                continuous: boolean;
+                interimResults: boolean;
+                lang: string;
+                onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }> }) => void) | null;
+                onerror: (() => void) | null;
+                onend: (() => void) | null;
+                start: () => void;
+                stop: () => void;
+              };
+            }
+          ).SpeechRecognition ||
+          (window as unknown as { webkitSpeechRecognition?: new () => {
+            continuous: boolean;
+            interimResults: boolean;
+            lang: string;
+            onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }> }) => void) | null;
+            onerror: (() => void) | null;
+            onend: (() => void) | null;
+            start: () => void;
+            stop: () => void;
+          } }).webkitSpeechRecognition
+        : undefined;
+
+    if (SpeechRecognitionCtor) {
+      try {
+        const rec = new SpeechRecognitionCtor();
+        rec.continuous = true;
+        rec.interimResults = false;
+        rec.lang = 'en-US';
+        rec.onresult = (ev) => {
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const res = ev.results[i];
+            if (res && (res.isFinal === undefined || res.isFinal)) {
+              const transcript = res[0]?.transcript || '';
+              if (transcript.trim()) pushCaptionEntry(transcript);
+            }
+          }
+        };
+        rec.onerror = () => {
+          setRtcMediaStatus('Live captions active (type notes or connect mic)');
+        };
+        rec.start();
+        speechRecRef.current = rec;
+        setRtcMediaStatus('Live speech-to-text captions active');
+        return;
+      } catch {
+        // gracefully fall back to manual live caption log
+      }
+    }
+    setRtcMediaStatus('Live captions active — type quick notes below');
+  }, [captionsEnabled, pushCaptionEntry]);
+
+  const handleSubmitManualCaption = useCallback(() => {
+    if (!captionDraft.trim()) return;
+    if (!captionsEnabled) setCaptionsEnabled(true);
+    pushCaptionEntry(captionDraft);
+    setCaptionDraft('');
+  }, [captionDraft, captionsEnabled, pushCaptionEntry]);
+
+  const handleAddTranscriptSticky = useCallback(() => {
+    const formatted = formatHuddleTranscriptExport(scene.title, huddleCaptions);
+    const sticky = {
+      ...createSmartStickyElement(canvasCenterWorld, effectiveTheme, {
+        text: formatted.slice(0, 650),
+        authorName: 'Huddle Transcript',
+        colorId: 'sky',
+      }),
+      width: 310,
+      height: 230,
+      x: Math.round(canvasCenterWorld.x - 155),
+      y: Math.round(canvasCenterWorld.y - 115),
+    };
+    commitElements([...sceneRef.current.elements, sticky], true, 'Add Huddle Transcript Sticky');
+    setSelectedIds([sticky.id]);
+    triggerToast('Added Huddle transcript card to board');
+  }, [scene.title, huddleCaptions, canvasCenterWorld, effectiveTheme, commitElements, triggerToast]);
+
+  const handleDownloadTranscriptTxt = useCallback(() => {
+    const content = formatHuddleTranscriptExport(scene.title, huddleCaptions);
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(scene.title || 'workshop').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-transcript.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    triggerToast('Downloaded Huddle transcript (.txt)');
+  }, [scene.title, huddleCaptions, triggerToast]);
+
+  const handleLaunchBreakoutRooms = useCallback(
+    (groups: BreakoutGroup[], promptTitle: string, durationMin: number) => {
+      if (groups.length === 0) return;
+      const syncedCurrentPages = boardPages.map((p) =>
+        p.id === activePageId ? { ...p, elements: sceneRef.current.elements, guides: activeGuides } : p
+      );
+      const { pages: roomPages, session } = buildBreakoutRoomBoards(
+        groups,
+        activePageId,
+        promptTitle,
+        canvasCenterWorld,
+        effectiveTheme,
+        durationMin * 60
+      );
+      const nextPages = [...syncedCurrentPages, ...roomPages];
+      const firstRoomPage = roomPages[0];
+      const cw = containerRef.current?.clientWidth || viewportSize.width || 1440;
+      const ch = containerRef.current?.clientHeight || viewportSize.height || 856;
+      const roomZoom = 0.92;
+      const nextScrollX = Math.round(cw / 2 - canvasCenterWorld.x * roomZoom + 24);
+      const nextScrollY = Math.round(ch / 2 - canvasCenterWorld.y * roomZoom + 28);
+      setSelectedIds([]);
+      setTimerSeconds(durationMin * 60);
+      setTimerRunning(true);
+      onUpdateScene({
+        ...sceneRef.current,
+        pages: nextPages,
+        activePageId: firstRoomPage.id,
+        elements: firstRoomPage.elements,
+        guides: firstRoomPage.guides || [],
+        appState: {
+          ...sceneRef.current.appState,
+          zoom: roomZoom,
+          scrollX: nextScrollX,
+          scrollY: nextScrollY,
+        },
+        breakoutSession: session,
+        updatedAt: 'Just now',
+      });
+      collabRef.current?.sendTimerState({
+        running: true,
+        secondsRemaining: durationMin * 60,
+        updatedBy: currentUserName,
+      });
+      collabRef.current?.sendBreakoutState(session, nextPages);
+      try {
+        broadcastChannelRef.current?.postMessage({
+          type: 'breakout:state',
+          breakoutState: session,
+          breakoutPages: nextPages,
+        });
+      } catch {
+        // ignore
+      }
+      triggerToast(`Launched ${roomPages.length} breakout rooms (${durationMin}m timer started)`);
+    },
+    [
+      boardPages,
+      activePageId,
+      activeGuides,
+      canvasCenterWorld,
+      viewportSize.width,
+      viewportSize.height,
+      effectiveTheme,
+      currentUserName,
+      onUpdateScene,
+      triggerToast,
+    ]
+  );
+
+  const handleBroadcastBreakoutMessage = useCallback(
+    (rawText?: string) => {
+      const msgText = (rawText ?? broadcastText).trim();
+      if (!msgText) return;
+      const announcement = createBreakoutAnnouncement(msgText, currentUserName || 'Facilitator');
+      setActiveBreakoutAnnouncement(announcement);
+      if (sceneRef.current.breakoutSession) {
+        const nextSession: BreakoutSessionState = {
+          ...sceneRef.current.breakoutSession,
+          lastAnnouncement: announcement,
+        };
+        onUpdateScene({
+          ...sceneRef.current,
+          breakoutSession: nextSession,
+        });
+      }
+      collabRef.current?.sendBreakoutBroadcast(announcement);
+      try {
+        broadcastChannelRef.current?.postMessage({
+          type: 'breakout:broadcast',
+          announcement,
+        });
+      } catch {
+        // ignore
+      }
+      if (!rawText) setBroadcastText('');
+      triggerToast(`Broadcast sent: "${announcement.text}"`);
+    },
+    [broadcastText, currentUserName, onUpdateScene, triggerToast]
+  );
+
+  const handleRecallBreakoutRooms = useCallback(() => {
+    const activeSession = sceneRef.current.breakoutSession;
+    if (!activeSession) return;
+    const syncedPages = boardPages.map((p) =>
+      p.id === activePageId ? { ...p, elements: sceneRef.current.elements, guides: activeGuides } : p
+    );
+    const mainPage =
+      syncedPages.find((p) => p.id === activeSession.mainPageId) || syncedPages[0];
+    const collected = collectBreakoutRoomElementsToMain(
+      mainPage.elements,
+      syncedPages,
+      activeSession,
+      { x: 180, y: 180 },
+      effectiveTheme
+    );
+    const updatedPages = syncedPages.map((p) =>
+      p.id === mainPage.id ? { ...p, elements: collected.nextMainElements } : p
+    );
+    const collectedFrames = collected.nextMainElements.filter(
+      (el) => !el.isDeleted && el.type === 'frame'
+    );
+    const lastFrame = collectedFrames[collectedFrames.length - 1];
+    const cw = containerRef.current?.clientWidth || viewportSize.width || 1440;
+    const ch = containerRef.current?.clientHeight || viewportSize.height || 856;
+    let nextZoom = sceneRef.current.appState.zoom;
+    let nextScrollX = sceneRef.current.appState.scrollX;
+    let nextScrollY = sceneRef.current.appState.scrollY;
+    if (lastFrame) {
+      const targetBounds = getNormalizedBounds(lastFrame);
+      nextZoom = 0.85;
+      nextScrollX = Math.round(cw / 2 - targetBounds.centerX * nextZoom);
+      nextScrollY = Math.round(ch / 2 - targetBounds.centerY * nextZoom);
+    }
+    setTimerRunning(false);
+    setSelectedIds([]);
+    onUpdateScene({
+      ...sceneRef.current,
+      pages: updatedPages,
+      activePageId: mainPage.id,
+      elements: collected.nextMainElements,
+      guides: mainPage.guides || [],
+      appState: {
+        ...sceneRef.current.appState,
+        zoom: nextZoom,
+        scrollX: nextScrollX,
+        scrollY: nextScrollY,
+      },
+      breakoutSession: collected.updatedSession,
+      updatedAt: 'Just now',
+    });
+    collabRef.current?.sendTimerState({
+      running: false,
+      secondsRemaining: timerSeconds,
+      updatedBy: currentUserName,
+    });
+    collabRef.current?.sendBreakoutState(collected.updatedSession, updatedPages);
+    try {
+      broadcastChannelRef.current?.postMessage({
+        type: 'breakout:state',
+        breakoutState: collected.updatedSession,
+        breakoutPages: updatedPages,
+      });
+    } catch {
+      // ignore
+    }
+    triggerToast(
+      `Recalled everyone to ${mainPage.name} · Collected ${collected.collectedCount} breakout cards`
+    );
+  }, [
+    boardPages,
+    activePageId,
+    activeGuides,
+    effectiveTheme,
+    timerSeconds,
+    currentUserName,
+    viewportSize.width,
+    viewportSize.height,
+    onUpdateScene,
+    triggerToast,
+  ]);
+
+  const handleSaveTalktrack = useCallback(
+    (recording: TalktrackRecording) => {
+      const existing = sceneRef.current.talktracks || [];
+      onUpdateScene({
+        ...sceneRef.current,
+        talktracks: [recording, ...existing],
+        updatedAt: 'Just now',
+      });
+      triggerToast(`Saved Talktrack "${recording.title}"`);
+    },
+    [onUpdateScene, triggerToast]
+  );
+
+  const handleDeleteTalktrack = useCallback(
+    (talktrackId: string) => {
+      const existing = sceneRef.current.talktracks || [];
+      onUpdateScene({
+        ...sceneRef.current,
+        talktracks: existing.filter((t) => t.id !== talktrackId),
+        updatedAt: 'Just now',
+      });
+      triggerToast('Deleted Talktrack walkthrough');
+    },
+    [onUpdateScene, triggerToast]
+  );
+
+  const handleNavigateTalktrackChapter = useCallback(
+    (chapter: TalktrackChapter) => {
+      const latest = sceneRef.current;
+      const targetPage =
+        chapter.pageId &&
+        chapter.pageId !== activePageId &&
+        latest.pages?.find((p) => p.id === chapter.pageId && !p.isDivider);
+      if (targetPage) {
+        const syncedPages = boardPages.map((p) =>
+          p.id === activePageId ? { ...p, elements: latest.elements, guides: activeGuides } : p
+        );
+        onUpdateScene({
+          ...latest,
+          pages: syncedPages,
+          activePageId: targetPage.id,
+          elements: targetPage.elements,
+          guides: targetPage.guides || [],
+          appState: {
+            ...latest.appState,
+            scrollX: chapter.scrollX,
+            scrollY: chapter.scrollY,
+            zoom: chapter.zoom,
+          },
+        });
+      } else {
+        updateAppState({
+          scrollX: chapter.scrollX,
+          scrollY: chapter.scrollY,
+          zoom: chapter.zoom,
+        });
+      }
+    },
+    [activePageId, boardPages, activeGuides, onUpdateScene, updateAppState]
+  );
 
   const handleToggleRaiseHand = useCallback(() => {
     const myId = collabRef.current?.getClientId();
@@ -2829,36 +3637,177 @@ export function WhiteboardEditor({
     [selectedIds, scene.title, effectiveTheme, commitElements, triggerToast]
   );
 
+  const handleUpdateTableFilter = useCallback(
+    (
+      elementId: string,
+      patch: { filterText?: string; filterColumn?: number; filterValue?: string; showSummary?: boolean }
+    ) => {
+      const next = sceneRef.current.elements.map((el) => {
+        if (el.id !== elementId || el.type !== 'table' || !el.tableData) return el;
+        return {
+          ...el,
+          tableData: {
+            ...el.tableData,
+            ...patch,
+          },
+          version: el.version + 1,
+        };
+      });
+      commitElements(next, true, 'Update Table Filter');
+    },
+    [commitElements]
+  );
+
+  const handleAddKanbanCard = useCallback(
+    (columnId: string) => {
+      const next = addCardToKanbanColumn(
+        sceneRef.current.elements,
+        columnId,
+        'New action card',
+        effectiveTheme,
+        currentUserName
+      );
+      commitElements(next, true, 'Add Kanban Card');
+      const statuses = getKanbanColumnsStatus(next);
+      const colStatus = statuses.find((s) => s.columnId === columnId);
+      if (colStatus?.overWip && colStatus.wipLimit) {
+        triggerToast(`WIP limit exceeded in ${colStatus.title} (${colStatus.cardCount}/${colStatus.wipLimit})`);
+      } else {
+        triggerToast(`Added card to ${colStatus?.title || 'Kanban column'}`);
+      }
+    },
+    [commitElements, currentUserName, effectiveTheme, triggerToast]
+  );
+
+  const handleSetKanbanWipLimit = useCallback(
+    (columnId: string, limit: number | undefined) => {
+      const next = setKanbanColumnWipLimit(sceneRef.current.elements, columnId, limit);
+      commitElements(next, true, limit ? `Set WIP Limit ${limit}` : 'Clear WIP Limit');
+      triggerToast(limit ? `WIP limit set to ${limit}` : 'WIP limit cleared');
+    },
+    [commitElements, triggerToast]
+  );
+
+  const handleTimelineAction = useCallback(
+    (timelineId: string, action: 'add-milestone' | 'toggle-scale') => {
+      const next =
+        action === 'toggle-scale'
+          ? toggleTimelineScale(sceneRef.current.elements, timelineId)
+          : addTimelineBar(sceneRef.current.elements, timelineId, 'Milestone Release', currentUserName || 'Team', 1, 2);
+      commitElements(next, true, action === 'toggle-scale' ? 'Toggle Roadmap Scale' : 'Add Roadmap Milestone');
+      triggerToast(action === 'toggle-scale' ? 'Switched roadmap scale' : 'Added roadmap milestone');
+    },
+    [commitElements, currentUserName, triggerToast]
+  );
+
+  const handleApplyPokerEstimate = useCallback(
+    (points: string) => {
+      const targetIds = selectedElements
+        .filter(
+          (e) =>
+            e.type === 'sticky' ||
+            (e.type === 'rectangle' &&
+              e.shapeVariant !== 'timeline-roadmap' &&
+              e.shapeVariant !== 'live-poll' &&
+              e.shapeVariant !== 'project-tracker')
+        )
+        .map((e) => e.id);
+      if (targetIds.length > 0) {
+        const next = applyPokerEstimateToElements(sceneRef.current.elements, targetIds, points);
+        commitElements(next, true, `Estimate ${points} pts`);
+        triggerToast(`Applied ${points} pts estimate to ${targetIds.length} card${targetIds.length > 1 ? 's' : ''}`);
+      } else {
+        const sticky = createSmartStickyElement(canvasCenterWorld, effectiveTheme, {
+          colorId: 'butter',
+          text: `Estimated story (${points} pts)`,
+          authorName: currentUserName,
+        });
+        sticky.estimationPoints = points;
+        const [staggered] = offsetElementsToPreventStacking([sticky], sceneRef.current.elements);
+        commitElements([...sceneRef.current.elements, staggered], true, `Create ${points} pt Card`);
+        setSelectedIds([staggered.id]);
+        triggerToast(`Created ${points} pts sticky note`);
+      }
+    },
+    [canvasCenterWorld, commitElements, currentUserName, effectiveTheme, selectedElements, triggerToast]
+  );
+
+  const handleInsertRiceTable = useCallback(
+    (items: RiceItemInput[]) => {
+      const tbl = createRicePrioritizationTable(canvasCenterWorld, items, effectiveTheme);
+      const [staggered] = offsetElementsToPreventStacking([tbl], sceneRef.current.elements);
+      commitElements([...sceneRef.current.elements, staggered], true, 'Insert RICE Table');
+      setSelectedIds([staggered.id]);
+      setTool('selection');
+      triggerToast('Inserted ranked RICE prioritization table');
+    },
+    [canvasCenterWorld, commitElements, effectiveTheme, triggerToast]
+  );
+
+  const handleApplyRiceScoreToSelection = useCallback(
+    (riceScore: number) => {
+      const targetIds = selectedElements
+        .filter(
+          (e) =>
+            e.type === 'sticky' ||
+            (e.type === 'rectangle' &&
+              e.shapeVariant !== 'timeline-roadmap' &&
+              e.shapeVariant !== 'live-poll' &&
+              e.shapeVariant !== 'project-tracker')
+        )
+        .map((e) => e.id);
+      if (targetIds.length === 0) return;
+      const next = applyRiceScoreToElement(sceneRef.current.elements, targetIds, riceScore);
+      commitElements(next, true, `Tag RICE ${riceScore}`);
+      triggerToast(`Tagged ${targetIds.length} card${targetIds.length > 1 ? 's' : ''} with RICE ${riceScore}`);
+    },
+    [commitElements, selectedElements, triggerToast]
+  );
+
   const handleRequestWorkshopAiPreview = useCallback(
-    async (actionOverride?: WorkshopAiAssistAction) => {
+    async (actionOverride?: WorkshopAiAssistAction, langOverride?: WorkshopAiTargetLang) => {
       const activeAction = actionOverride || workshopAiAction;
+      const activeLang = langOverride || workshopAiTargetLang;
       if (actionOverride) setWorkshopAiAction(actionOverride);
+      if (langOverride) setWorkshopAiTargetLang(langOverride);
       setWorkshopAiBusy(true);
+      setWorkshopAiWarning(null);
       try {
-        const res = await fetch('/api/ai/assist', {
+        const res = await authorizedFetch('/api/ai/assist', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: activeAction,
-            elements: visibleElements.slice(0, 60),
+            elements: visibleElements.slice(0, 120),
             selectedIds,
             viewportCenter: canvasCenterWorld,
             theme: effectiveTheme,
+            prompt: workshopAiPrompt,
             promptText: workshopAiPrompt,
-            targetLang: workshopAiTargetLang,
+            targetLang: activeLang,
           }),
         });
         if (res.ok) {
           const data = await res.json();
-          if (data.proposal) {
-            setWorkshopAiProposal(data.proposal);
-            setWorkshopAiProviderLabel(data.provider || 'Workspace AI Assist');
+          const resolvedProposal: WorkshopAiPreviewProposal | null =
+            data.proposal || (data.action ? (data as WorkshopAiPreviewProposal) : null);
+          if (resolvedProposal) {
+            setWorkshopAiProposal(resolvedProposal);
+            setWorkshopAiProviderLabel(
+              data.provider || resolvedProposal.providerLabel || 'Workspace AI Assist'
+            );
+            setWorkshopAiWarning(typeof data.warning === 'string' ? data.warning : null);
             setWorkshopAiBusy(false);
             return;
           }
+        } else {
+          const errBody = await res.json().catch(() => ({}));
+          if (errBody?.error) {
+            setWorkshopAiWarning(String(errBody.error));
+          }
         }
       } catch {
-        // fallback cleanly to deterministic local preview engine
+        setWorkshopAiWarning('Network unreachable; showing offline local preview.');
       }
       const localProposal = generateWorkshopAiAssistPreview({
         action: activeAction,
@@ -2867,10 +3816,10 @@ export function WhiteboardEditor({
         viewportCenter: canvasCenterWorld,
         theme: effectiveTheme,
         promptText: workshopAiPrompt,
-        targetLang: workshopAiTargetLang,
+        targetLang: activeLang,
       });
       setWorkshopAiProposal(localProposal);
-      setWorkshopAiProviderLabel('Deterministic Preview Engine');
+      setWorkshopAiProviderLabel('Offline Preview (Local)');
       setWorkshopAiBusy(false);
     },
     [workshopAiAction, visibleElements, selectedIds, canvasCenterWorld, effectiveTheme, workshopAiPrompt, workshopAiTargetLang]
@@ -2894,6 +3843,89 @@ export function WhiteboardEditor({
     setShowWorkshopAiModal(false);
     setWorkshopAiProposal(null);
   }, [workshopAiProposal, commitElements, triggerToast]);
+
+  const handleConvertStickiesToTable = useCallback(() => {
+    const result = convertStickiesToTableElement(
+      visibleElements,
+      selectedIds,
+      canvasCenterWorld,
+      effectiveTheme
+    );
+    if (!result) {
+      triggerToast('Add or select sticky notes first to convert into a table.');
+      return;
+    }
+    const [staggered] = offsetElementsToPreventStacking([result.table], sceneRef.current.elements);
+    commitElements([...sceneRef.current.elements, staggered], true, `Stickies → Table (${result.convertedCount})`);
+    setSelectedIds([staggered.id]);
+    setTool('selection');
+    triggerToast(`Converted ${result.convertedCount} sticky note${result.convertedCount === 1 ? '' : 's'} into an editable table`);
+  }, [visibleElements, selectedIds, canvasCenterWorld, effectiveTheme, commitElements, triggerToast]);
+
+  const handleConvertTableToStickies = useCallback(() => {
+    const targetTable =
+      selectedElements.find((e) => e.type === 'table') ||
+      visibleElements.find((e) => e.type === 'table');
+    if (!targetTable) {
+      triggerToast('Select or add a Rich Table first to convert rows into stickies.');
+      return;
+    }
+    const stickies = convertTableToStickyElements(targetTable, effectiveTheme, currentUserName);
+    if (stickies.length === 0) {
+      triggerToast('Table has no data rows to convert.');
+      return;
+    }
+    const staggered = offsetElementsToPreventStacking(stickies, sceneRef.current.elements);
+    commitElements([...sceneRef.current.elements, ...staggered], true, `Table → ${staggered.length} Stickies`);
+    setSelectedIds(staggered.map((s) => s.id));
+    setTool('selection');
+    triggerToast(`Created ${staggered.length} color-coded sticky notes from table rows`);
+  }, [selectedElements, visibleElements, effectiveTheme, currentUserName, commitElements, triggerToast]);
+
+  const handleFocusWorkshopElement = useCallback(
+    (targetEl: ExcalidrawElement) => {
+      const cw = containerRef.current?.clientWidth || viewportSize.width;
+      const ch = containerRef.current?.clientHeight || viewportSize.height;
+      const b = getNormalizedBounds(targetEl);
+      const z = Math.max(0.85, Math.min(1.25, sceneRef.current.appState.zoom));
+      setSelectedIds([targetEl.id]);
+      updateAppState({
+        zoom: z,
+        scrollX: Math.round(cw / 2 - b.centerX * z),
+        scrollY: Math.round(ch / 2 - b.centerY * z),
+      });
+      triggerToast(`Spotlighted "${(targetEl.text || targetEl.frameName || 'Card').split('\n')[0].slice(0, 32)}"`);
+    },
+    [viewportSize.width, viewportSize.height, updateAppState, triggerToast]
+  );
+
+  const handleSpawnBreakoutGroups = useCallback(
+    (groups: BreakoutGroup[], promptTitle: string) => {
+      if (groups.length === 0) return;
+      const created = buildBreakoutGroupCanvasElements(
+        groups,
+        canvasCenterWorld,
+        effectiveTheme,
+        promptTitle
+      );
+      const staggered = offsetElementsToPreventStacking(created, sceneRef.current.elements);
+      commitElements([...sceneRef.current.elements, ...staggered], true, `Spawn ${groups.length} Breakout Groups`);
+      setSelectedIds(staggered.filter((e) => e.type === 'frame').map((e) => e.id));
+      setTool('selection');
+      triggerToast(`Spawned ${groups.length} breakout group sections on board`);
+    },
+    [canvasCenterWorld, effectiveTheme, commitElements, triggerToast]
+  );
+
+  const handleCaptureStopwatchLap = useCallback(() => {
+    setStopwatchLaps((prev) => [createStopwatchLap(stopwatchSeconds, prev), ...prev]);
+  }, [stopwatchSeconds]);
+
+  const handleResetStopwatch = useCallback(() => {
+    setStopwatchRunning(false);
+    setStopwatchSeconds(0);
+    setStopwatchLaps([]);
+  }, []);
 
   // Restore per-board viewport memory OR center on Workspace deep-search match
   const didApplyInitialFocusRef = useRef<string | null>(null);
@@ -3057,12 +4089,14 @@ export function WhiteboardEditor({
       const fStack = resolveFontStack(el.fontFamily);
       const baseBold = el.fontWeight === 'bold';
       const baseItalic = el.fontStyle === 'italic';
-      return (txt: string, run: RichTextRun) => {
-        if (!ctx) return txt.length * Math.max(5.5, fSize * 0.56);
-        const w = baseBold || run.bold ? '700' : '500';
+      return (txt: string, run: RichTextRun, blockKind?: RichBlockKind) => {
+        const hScale = blockKind ? getBlockHeadingScale(blockKind) : 1;
+        const effSize = fSize * hScale;
+        if (!ctx) return txt.length * Math.max(5.5, effSize * 0.56);
+        const w = baseBold || run.bold || hScale > 1 ? '700' : '500';
         const st = baseItalic || run.italic ? 'italic ' : '';
         const fam = run.code ? '"JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace' : fStack;
-        const sz = run.code ? Math.max(10, Math.round(fSize * 0.9 * 10) / 10) : fSize;
+        const sz = run.code ? Math.max(10, Math.round(effSize * 0.9 * 10) / 10) : effSize;
         ctx.font = `${st}${w} ${sz}px ${fam}`;
         return ctx.measureText(txt).width + (run.code && txt.length > 0 ? 8 : 0);
       };
@@ -3290,6 +4324,41 @@ export function WhiteboardEditor({
     ]
   );
 
+  const handleToggleHeading = useCallback(
+    (level: 0 | 1 | 2 | 3) => {
+      if (editingElementId) {
+        const ta = textAreaRef.current;
+        const start = ta?.selectionStart ?? selectionSnapshotRef.current.start ?? editingText.length;
+        const end = ta?.selectionEnd ?? selectionSnapshotRef.current.end ?? start;
+        const res = toggleHeadingPrefixInText(editingText, start, end, level);
+        handleLiveInlineTextChange(res.nextText);
+        selectionSnapshotRef.current = { start: res.nextStart, end: res.nextEnd };
+        window.requestAnimationFrame(() => {
+          const cur = textAreaRef.current;
+          if (cur) {
+            cur.focus();
+            cur.setSelectionRange(res.nextStart, res.nextEnd);
+          }
+        });
+        return;
+      }
+
+      if (selectedElements.length === 1 && !selectedElements[0].locked) {
+        const el = selectedElements[0];
+        const curText = el.text || '';
+        const res = toggleHeadingPrefixInText(curText, 0, curText.length, level);
+        applyPropertyToSelected({ text: res.nextText });
+      }
+    },
+    [
+      applyPropertyToSelected,
+      editingElementId,
+      editingText,
+      handleLiveInlineTextChange,
+      selectedElements,
+    ]
+  );
+
   const handleCommitSingleGeometry = useCallback(
     (nextEl: ExcalidrawElement) => {
       const changedIds = new Set([nextEl.id]);
@@ -3447,6 +4516,7 @@ export function WhiteboardEditor({
     const next = cleanDanglingBindings(surviving);
     setSelectedIds([]);
     commitElements(next);
+    canvasAudio.play('crumple');
   }, [commitElements, scene.elements, selectedIds]);
 
   const handleDuplicateSelected = useCallback(() => {
@@ -3454,6 +4524,7 @@ export function WhiteboardEditor({
     const clones = cloneElementsWithRemappedBindings(selectedElements, 28, 28, 'dup');
     commitElements([...scene.elements, ...clones]);
     setSelectedIds(clones.map((c) => c.id));
+    canvasAudio.play('snap');
     triggerToast(`Duplicated ${clones.length} element${clones.length > 1 ? 's' : ''}`);
   }, [commitElements, scene.elements, selectedElements, selectedIds.length, triggerToast]);
 
@@ -3554,13 +4625,45 @@ export function WhiteboardEditor({
 
   const handleToggleLockSelected = useCallback(() => {
     if (selectedIds.length === 0) return;
+    const blocked = selectedElements.filter((el) => !canModifyElementLock(el, facilitatorMode));
+    if (blocked.length > 0) {
+      triggerToast('Protected by Facilitator Lock — switch to Facilitator Mode to unlock.');
+      return;
+    }
     const allLocked = selectedElements.every((el) => el.locked);
     const next = scene.elements.map((el) =>
-      selectedIds.includes(el.id) ? { ...el, locked: !allLocked } : el
+      selectedIds.includes(el.id)
+        ? {
+            ...el,
+            locked: !allLocked,
+            facilitatorLocked: allLocked ? false : el.facilitatorLocked,
+          }
+        : el
     );
     commitElements(next);
     triggerToast(allLocked ? 'Unlocked selection' : 'Locked selection');
-  }, [commitElements, scene.elements, selectedElements, selectedIds, triggerToast]);
+  }, [commitElements, facilitatorMode, scene.elements, selectedElements, selectedIds, triggerToast]);
+
+  const handleToggleFacilitatorLockSelected = useCallback(() => {
+    if (selectedIds.length === 0 || !facilitatorMode) return;
+    const allFacLocked = selectedElements.every((el) => el.facilitatorLocked);
+    const next = scene.elements.map((el) =>
+      selectedIds.includes(el.id)
+        ? {
+            ...el,
+            facilitatorLocked: !allFacLocked,
+            locked: !allFacLocked,
+            version: el.version + 1,
+          }
+        : el
+    );
+    commitElements(next, true, allFacLocked ? 'Remove Facilitator Lock' : 'Apply Facilitator Lock');
+    triggerToast(
+      allFacLocked
+        ? 'Removed Facilitator Lock'
+        : 'Facilitator Lock active — participants cannot unlock or move'
+    );
+  }, [commitElements, facilitatorMode, scene.elements, selectedElements, selectedIds, triggerToast]);
 
   const handleReorderLayer = useCallback(
     (direction: 'front' | 'back' | 'forward' | 'backward') => {
@@ -3623,6 +4726,50 @@ export function WhiteboardEditor({
     commitElements(next);
     triggerToast(`Tidied ${selectedIds.length} elements into clean grid`);
   }, [commitElements, scene.elements, selectedIds, triggerToast]);
+
+  const handleSelectSimilar = useCallback(
+    (criterion: 'type' | 'color' | 'fill') => {
+      if (selectedIds.length === 0) {
+        triggerToast('Select an element first to find similar shapes');
+        return;
+      }
+      const matched = selectSimilarElements(allPageElements, selectedIds[0], criterion);
+      if (matched.length > 0) {
+        setSelectedIds(matched);
+        const label =
+          criterion === 'type' ? 'same type' : criterion === 'color' ? 'same color' : 'same fill';
+        triggerToast(`Selected ${matched.length} element${matched.length === 1 ? '' : 's'} with ${label}`);
+      }
+    },
+    [allPageElements, selectedIds, triggerToast]
+  );
+
+  const handleMatchSize = useCallback(
+    (axis: 'width' | 'height' | 'both') => {
+      if (selectedIds.length < 2) {
+        triggerToast('Select at least 2 elements to match size');
+        return;
+      }
+      const next = matchSelectedElementSizes(scene.elements, selectedIds, axis);
+      commitElements(next, true, `Match ${axis}`);
+      const axisLabel = axis === 'both' ? 'width & height' : axis;
+      triggerToast(`Matched ${axisLabel} across ${selectedIds.length} elements`);
+    },
+    [commitElements, scene.elements, selectedIds, triggerToast]
+  );
+
+  const handleUniformSpacing = useCallback(
+    (axis: 'horizontal' | 'vertical', gapPx = 24) => {
+      if (selectedIds.length < 2) {
+        triggerToast('Select at least 2 elements to apply uniform spacing');
+        return;
+      }
+      const next = applyUniformGapSpacing(scene.elements, selectedIds, axis, gapPx);
+      commitElements(next, true, `Uniform ${gapPx}px ${axis} gap`);
+      triggerToast(`Applied uniform ${gapPx}px ${axis} spacing`);
+    },
+    [commitElements, scene.elements, selectedIds, triggerToast]
+  );
 
   const handleCycleGridStyle = useCallback(() => {
     const idx = GRID_CYCLE.indexOf(activeGridStyle);
@@ -3725,12 +4872,38 @@ export function WhiteboardEditor({
           setSelectedIds([imageEl.id]);
           setTool('selection');
           triggerToast(`Inserted image (${file.name})`);
+
+          // Upload binary image to content-addressed server blob store so board snapshots stay lightweight
+          void uploadBlobToServer({
+            dataUrl,
+            mimeType: file.type || 'image/png',
+            fileName: file.name,
+          }).then((blob) => {
+            if (!blob?.url) return;
+            imageCacheRef.current.set(blob.url, img);
+            const currentEls = sceneRef.current.elements;
+            if (!currentEls.some((el) => el.id === imageEl.id && !el.isDeleted)) return;
+            const next = currentEls.map((el) =>
+              el.id === imageEl.id ? { ...el, imageDataUrl: blob.url, version: el.version + 1 } : el
+            );
+            applyLiveScenePatch({ elements: next });
+            flushLiveSceneToParent();
+          });
         };
         img.src = dataUrl;
       };
       reader.readAsDataURL(file);
     },
-    [commitElements, scene.appState.scrollX, scene.appState.scrollY, scene.appState.zoom, scene.elements, triggerToast]
+    [
+      applyLiveScenePatch,
+      commitElements,
+      flushLiveSceneToParent,
+      scene.appState.scrollX,
+      scene.appState.scrollY,
+      scene.appState.zoom,
+      scene.elements,
+      triggerToast,
+    ]
   );
 
   const startInlineTextEditing = useCallback(
@@ -4395,6 +5568,21 @@ export function WhiteboardEditor({
           handleSpawnMindmap('child');
           return;
         }
+        const hasMorphable = selectedElements.some(
+          (el) =>
+            (el.type === 'rectangle' || el.type === 'ellipse' || el.type === 'diamond' || el.type === 'sticky') &&
+            !el.mindmapParentId
+        );
+        if (hasMorphable && selectedIds.length > 0) {
+          const morphed = sceneRef.current.elements.map((el) => {
+            if (!selectedIds.includes(el.id) || el.locked) return el;
+            return morphElementShape(el, e.shiftKey);
+          });
+          commitElements(morphed, true, 'Morph Shape');
+          canvasAudio.play('pop');
+          triggerToast(`Morphed shape${selectedIds.length > 1 ? 's' : ''}`);
+          return;
+        }
         const currentFocus = selectedIds.length === 1 ? selectedIds[0] : null;
         const nextEl = getNextKeyboardFocusElementId(visibleElements, currentFocus, e.shiftKey);
         if (nextEl) {
@@ -4624,6 +5812,12 @@ export function WhiteboardEditor({
         return;
       }
 
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !editingElementId) {
+        e.preventDefault();
+        setCursorChatOpen(true);
+        return;
+      }
+
       const keyMap: Record<string, ElementType> = {
         '1': 'selection',
         v: 'selection',
@@ -4787,6 +5981,22 @@ export function WhiteboardEditor({
             triggerToast(`Parsed JSON into ${jsonEls.length} connected diagram nodes`);
             return;
           }
+        }
+        const parsedSheet =
+          workspaceMode === 'workshop' || plainText.includes('\t')
+            ? parseSpreadsheetClipboardToTableData(plainText)
+            : null;
+        if (parsedSheet) {
+          e.preventDefault();
+          const pastedTable = createWorkshopTableElement(centerWorld, parsedSheet.rows, effectiveTheme);
+          const [staggeredTbl] = offsetElementsToPreventStacking([pastedTable], sceneRef.current.elements);
+          commitElements([...sceneRef.current.elements, staggeredTbl], true, 'Paste Spreadsheet Table');
+          setSelectedIds([staggeredTbl.id]);
+          setGhostStartersDismissed(true);
+          triggerToast(
+            `Pasted ${parsedSheet.rows.length}×${parsedSheet.rows[0]?.length || 0} spreadsheet table`
+          );
+          return;
         }
         const classified = classifyClipboardText(plainText);
         e.preventDefault();
@@ -5765,6 +6975,7 @@ export function WhiteboardEditor({
       }
     }
     const renderList = baseList;
+    const collapsedSections = renderList.filter((e) => e.type === 'frame' && e.sectionCollapsed);
     const cullZoom = Math.max(scene.appState.zoom, 0.1);
     const cullPad = 220 / cullZoom;
     const viewMinX = -scene.appState.scrollX / cullZoom - cullPad;
@@ -5773,6 +6984,9 @@ export function WhiteboardEditor({
     const viewMaxY = (height - scene.appState.scrollY) / cullZoom + cullPad;
 
     for (const el of renderList) {
+      if (collapsedSections.length > 0 && isElementMaskedByCollapsedSection(el, collapsedSections)) {
+        continue;
+      }
       const b = getNormalizedBounds(el);
       if (b.maxX < viewMinX || b.minX > viewMaxX || b.maxY < viewMinY || b.minY > viewMaxY) {
         continue;
@@ -5924,22 +7138,54 @@ export function WhiteboardEditor({
           ctx.lineWidth = el.strokeWidth || 1.5;
           ctx.stroke();
 
-          // Top-left FigJam-style Section Header Pill Tab
+          // Top-left FigJam-style Section Header Pill Tab (plus Kanban WIP Limit Badge)
           const secTitle = el.frameName || 'Untitled Section';
-          const badgeLabel = el.sectionCollapsed ? `${secTitle} · Hidden` : secTitle;
+          const isKanbanCol = isKanbanColumnElement(el);
+          let kanbanCount = 0;
+          if (isKanbanCol) {
+            for (const cand of visibleElements) {
+              if (cand.type === 'sticky' || (cand.type === 'rectangle' && cand.shapeVariant !== 'timeline-roadmap' && cand.shapeVariant !== 'live-poll' && cand.shapeVariant !== 'project-tracker')) {
+                const cb = getNormalizedBounds(cand);
+                if (cb.centerX >= b.minX && cb.centerX <= b.maxX && cb.centerY >= b.minY && cb.centerY <= b.maxY) {
+                  kanbanCount += 1;
+                }
+              }
+            }
+          }
+          const wipLimit = isKanbanCol && typeof el.kanbanWipLimit === 'number' && el.kanbanWipLimit > 0 ? el.kanbanWipLimit : undefined;
+          const overWip = wipLimit !== undefined && kanbanCount > wipLimit;
+          const kanbanTag = isKanbanCol
+            ? wipLimit !== undefined
+              ? `${kanbanCount}/${wipLimit} WIP${overWip ? ' !' : ''}`
+              : `${kanbanCount}`
+            : null;
+          const badgeLabel = [
+            secTitle,
+            kanbanTag,
+            el.sectionCollapsed ? 'Hidden' : null,
+            el.facilitatorLocked ? 'Host Locked' : null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
           ctx.font = '700 13px "Plus Jakarta Sans", "DM Sans", sans-serif';
           const pillW = Math.min(b.width - 28, Math.max(88, ctx.measureText(badgeLabel).width + 26));
           const pillX = b.minX + 12;
           const pillY = b.minY + 10;
-          ctx.fillStyle = theme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.92)';
-          ctx.strokeStyle = secStroke;
-          ctx.lineWidth = 1;
+          ctx.fillStyle = overWip
+            ? theme === 'dark'
+              ? 'rgba(127, 29, 29, 0.85)'
+              : '#FEF2F2'
+            : theme === 'dark'
+            ? 'rgba(255,255,255,0.08)'
+            : 'rgba(255,255,255,0.92)';
+          ctx.strokeStyle = overWip ? (theme === 'dark' ? '#F87171' : '#DC2626') : secStroke;
+          ctx.lineWidth = overWip ? 1.5 : 1;
           ctx.beginPath();
           ctx.roundRect(pillX, pillY, pillW, 28, 9);
           ctx.fill();
           ctx.stroke();
 
-          ctx.fillStyle = titleCol;
+          ctx.fillStyle = overWip ? (theme === 'dark' ? '#FCA5A5' : '#B91C1C') : titleCol;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
           ctx.fillText(badgeLabel, pillX + 12, pillY + 14.5, Math.max(30, pillW - 22));
@@ -5976,6 +7222,9 @@ export function WhiteboardEditor({
         let img = imageCacheRef.current.get(el.imageDataUrl);
         if (!img) {
           img = new Image();
+          img.onload = () => {
+            renderStudioCanvasRef.current?.();
+          };
           img.src = el.imageDataUrl;
           imageCacheRef.current.set(el.imageDataUrl, img);
         }
@@ -6026,15 +7275,28 @@ export function WhiteboardEditor({
         });
         if (!erdHandled) {
           const rows = el.tableData.rows;
-          const rCount = Math.max(1, rows.length);
+          const visibleRowIndices = getVisibleTableRowIndices(el.tableData);
+          const hasFilterActive = Boolean(
+            (el.tableData.filterText && el.tableData.filterText.trim()) ||
+              (el.tableData.filterValue && el.tableData.filterValue.trim())
+          );
+          const hasSummary = Boolean(el.tableData.showSummary);
+          const showEmptyFilterRow =
+            hasFilterActive && visibleRowIndices.length <= (el.tableData.headerRow !== false ? 1 : 0);
+          const renderedCount = Math.max(
+            1,
+            visibleRowIndices.length + (showEmptyFilterRow ? 1 : 0) + (hasSummary ? 1 : 0)
+          );
           const cCount = Math.max(1, rows[0]?.length || 1);
           const colWidths = computeTableColumnWidths(el.tableData, b.width);
-          const cellH = b.height / rCount;
+          const cellH = b.height / renderedCount;
           const mergedCovered = new Set<string>();
-          for (const m of el.tableData.mergedCells || []) {
-            for (let mr = m.r; mr < m.r + m.rowSpan; mr++) {
-              for (let mc = m.c; mc < m.c + m.colSpan; mc++) {
-                if (mr !== m.r || mc !== m.c) mergedCovered.add(`${mr}:${mc}`);
+          if (!hasFilterActive) {
+            for (const m of el.tableData.mergedCells || []) {
+              for (let mr = m.r; mr < m.r + m.rowSpan; mr++) {
+                for (let mc = m.c; mc < m.c + m.colSpan; mc++) {
+                  if (mr !== m.r || mc !== m.c) mergedCovered.add(`${mr}:${mc}`);
+                }
               }
             }
           }
@@ -6042,19 +7304,22 @@ export function WhiteboardEditor({
           ctx.beginPath();
           ctx.roundRect(b.minX, b.minY, b.width, b.height, Math.min(12, cornerRad));
           ctx.clip();
-          rows.forEach((row, rIdx) => {
+          visibleRowIndices.forEach((rIdx, vIdx) => {
+            const row = rows[rIdx] || [];
             let accX = b.minX;
             row.forEach((val, cIdx) => {
               const cw = colWidths[cIdx] || b.width / cCount;
               const cx = accX;
               accX += cw;
               if (mergedCovered.has(`${rIdx}:${cIdx}`)) return;
-              const mergeAnchor = el.tableData?.mergedCells?.find((m) => m.r === rIdx && m.c === cIdx);
+              const mergeAnchor = !hasFilterActive
+                ? el.tableData?.mergedCells?.find((m) => m.r === rIdx && m.c === cIdx)
+                : undefined;
               const spanW = mergeAnchor
                 ? colWidths.slice(cIdx, cIdx + mergeAnchor.colSpan).reduce((s, w) => s + w, 0)
                 : cw;
               const spanH = mergeAnchor ? cellH * mergeAnchor.rowSpan : cellH;
-              const cy = b.minY + rIdx * cellH;
+              const cy = b.minY + vIdx * cellH;
               const isHeader = rIdx === 0 && el.tableData?.headerRow;
               const style = el.tableData?.cellStyles?.[`${rIdx}:${cIdx}`];
               ctx.fillStyle = style?.bg
@@ -6063,7 +7328,7 @@ export function WhiteboardEditor({
                 ? theme === 'dark'
                   ? '#1e273d'
                   : '#eef2ff'
-                : rIdx % 2 === 1
+                : vIdx % 2 === 1
                 ? theme === 'dark'
                   ? '#151820'
                   : '#ffffff'
@@ -6089,6 +7354,40 @@ export function WhiteboardEditor({
               ctx.fillText(display, tx, cy + spanH / 2, Math.max(16, spanW - 12));
             });
           });
+          if (showEmptyFilterRow) {
+            const emptyY = b.minY + visibleRowIndices.length * cellH;
+            ctx.fillStyle = theme === 'dark' ? '#151820' : '#ffffff';
+            ctx.fillRect(b.minX, emptyY, b.width, cellH);
+            ctx.fillStyle = theme === 'dark' ? '#94A3B8' : '#64748B';
+            ctx.font = `500 12px ${resolveCanvasFontFamily(el.fontFamily ?? 2)}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('No matching rows', b.centerX, emptyY + cellH / 2, Math.max(40, b.width - 20));
+          }
+          if (hasSummary) {
+            const sumY = b.minY + (renderedCount - 1) * cellH;
+            const summaries = computeTableColumnSummaries(el.tableData, visibleRowIndices);
+            let accX = b.minX;
+            summaries.forEach((sm, cIdx) => {
+              const cw = colWidths[cIdx] || b.width / cCount;
+              ctx.fillStyle = theme === 'dark' ? '#172033' : '#F1F5F9';
+              ctx.fillRect(accX, sumY, cw, cellH);
+              ctx.strokeStyle = theme === 'dark' ? 'rgba(99,102,241,0.28)' : 'rgba(79,70,229,0.2)';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(accX, sumY, cw, cellH);
+              ctx.fillStyle = theme === 'dark' ? '#A5B4FC' : '#4338CA';
+              ctx.font = `700 11.5px "JetBrains Mono", ${resolveCanvasFontFamily(el.fontFamily ?? 2)}`;
+              ctx.textAlign = cIdx === 0 ? 'left' : 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(
+                sm.label,
+                cIdx === 0 ? accX + 8 : accX + cw / 2,
+                sumY + cellH / 2,
+                Math.max(16, cw - 12)
+              );
+              accX += cw;
+            });
+          }
           ctx.restore();
           ctx.save();
           ctx.strokeStyle = stroke;
@@ -6096,6 +7395,22 @@ export function WhiteboardEditor({
           ctx.beginPath();
           ctx.roundRect(b.minX, b.minY, b.width, b.height, Math.min(12, cornerRad));
           ctx.stroke();
+          if (
+            selectedIds.length === 1 &&
+            selectedIds[0] === el.id &&
+            !el.locked &&
+            cCount > 1 &&
+            !editingTableCell
+          ) {
+            let accX = b.minX;
+            for (let c = 0; c < cCount - 1; c++) {
+              accX += colWidths[c] || b.width / cCount;
+              ctx.fillStyle = accentHex;
+              ctx.beginPath();
+              ctx.roundRect(accX - 2, b.minY + 6, 4, Math.min(18, b.height - 12), 2);
+              ctx.fill();
+            }
+          }
           ctx.restore();
         }
       } else if (el.shapeVariant && (el.type === 'rectangle' || el.type === 'ellipse' || el.type === 'diamond')) {
@@ -6375,7 +7690,22 @@ export function WhiteboardEditor({
             startFromX = geom.control.x;
             startFromY = geom.control.y;
           } else if (routing === 'elbow') {
-            if (el.roundness !== false && geom.elbowPoints.length > 2) {
+            const otherConnPolylines: Point[][] = [];
+            for (const other of visibleElements) {
+              if (other.id !== el.id && (other.type === 'arrow' || other.type === 'line') && !other.isDeleted) {
+                const otherGeom = computeConnectorGeometry(other);
+                if (other.arrowRouting === 'elbow' && otherGeom.elbowPoints.length >= 2) {
+                  otherConnPolylines.push(otherGeom.elbowPoints);
+                } else if (otherGeom.start && otherGeom.end) {
+                  otherConnPolylines.push([otherGeom.start, otherGeom.end]);
+                }
+              }
+            }
+            const crossings = findPolylineCrossings(geom.elbowPoints, otherConnPolylines);
+            if (crossings.length > 0) {
+              const jumpPathD = buildJumpArcPolylineSVGPath(geom.elbowPoints, crossings, 7);
+              ctx.stroke(new Path2D(jumpPathD));
+            } else if (el.roundness !== false && geom.elbowPoints.length > 2) {
               ctx.stroke(new Path2D(buildRoundedElbowPath(geom.elbowPoints, 16)));
             } else {
               ctx.beginPath();
@@ -6578,9 +7908,22 @@ export function WhiteboardEditor({
           ctx.beginPath();
           ctx.moveTo(el.x + el.points[0].x, el.y + el.points[0].y);
           for (let i = 1; i < el.points.length - 1; i++) {
-            const mx = (el.points[i].x + el.points[i + 1].x) / 2;
-            const my = (el.points[i].y + el.points[i + 1].y) / 2;
-            ctx.quadraticCurveTo(el.x + el.points[i].x, el.y + el.points[i].y, el.x + mx, el.y + my);
+            const prev = el.points[i - 1];
+            const curr = el.points[i];
+            const next = el.points[i + 1];
+            const l1 = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+            const l2 = Math.hypot(next.x - curr.x, next.y - curr.y);
+            const cos =
+              l1 > 0.01 && l2 > 0.01
+                ? ((curr.x - prev.x) * (next.x - curr.x) + (curr.y - prev.y) * (next.y - curr.y)) / (l1 * l2)
+                : 1;
+            if (cos < 0.35) {
+              ctx.lineTo(el.x + curr.x, el.y + curr.y);
+            } else {
+              const mx = (curr.x + next.x) / 2;
+              const my = (curr.y + next.y) / 2;
+              ctx.quadraticCurveTo(el.x + curr.x, el.y + curr.y, el.x + mx, el.y + my);
+            }
           }
           const lastM = el.points[el.points.length - 1];
           ctx.lineTo(el.x + lastM.x, el.y + lastM.y);
@@ -6593,15 +7936,33 @@ export function WhiteboardEditor({
           ctx.beginPath();
           ctx.moveTo(el.x + el.points[0].x, el.y + el.points[0].y);
           for (let i = 1; i < el.points.length - 1; i++) {
-            const mx = (el.points[i].x + el.points[i + 1].x) / 2;
-            const my = (el.points[i].y + el.points[i + 1].y) / 2;
-            ctx.quadraticCurveTo(el.x + el.points[i].x, el.y + el.points[i].y, el.x + mx, el.y + my);
+            const prev = el.points[i - 1];
+            const curr = el.points[i];
+            const next = el.points[i + 1];
+            const l1 = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+            const l2 = Math.hypot(next.x - curr.x, next.y - curr.y);
+            const cos =
+              l1 > 0.01 && l2 > 0.01
+                ? ((curr.x - prev.x) * (next.x - curr.x) + (curr.y - prev.y) * (next.y - curr.y)) / (l1 * l2)
+                : 1;
+            if (cos < 0.35) {
+              ctx.lineTo(el.x + curr.x, el.y + curr.y);
+            } else {
+              const mx = (curr.x + next.x) / 2;
+              const my = (curr.y + next.y) / 2;
+              ctx.quadraticCurveTo(el.x + curr.x, el.y + curr.y, el.x + mx, el.y + my);
+            }
           }
           const last = el.points[el.points.length - 1];
           ctx.lineTo(el.x + last.x, el.y + last.y);
           ctx.stroke();
         } else {
-          const outline = computeCalligraphicOutline(el.points, el.strokeWidth * 1.15, el.pointPressures);
+          const outline = computeChiselInkOutline(
+            el.points,
+            el.strokeWidth * 1.15,
+            el.pointPressures,
+            'calligraphy'
+          );
           if (outline.length >= 4) {
             ctx.fillStyle = stroke;
             ctx.beginPath();
@@ -6904,6 +8265,24 @@ export function WhiteboardEditor({
       ctx.restore();
     }
 
+    // Freeform lasso selection loop
+    if (interaction.type === 'lasso' && interaction.points.length >= 2) {
+      ctx.save();
+      ctx.fillStyle = theme === 'dark' ? 'rgba(77, 130, 255, 0.12)' : 'rgba(29, 91, 255, 0.08)';
+      ctx.strokeStyle = accentHex;
+      ctx.lineWidth = 1.3 / scene.appState.zoom;
+      ctx.setLineDash([4 / scene.appState.zoom, 3 / scene.appState.zoom]);
+      ctx.beginPath();
+      ctx.moveTo(interaction.points[0].x, interaction.points[0].y);
+      for (let i = 1; i < interaction.points.length; i++) {
+        ctx.lineTo(interaction.points[i].x, interaction.points[i].y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Smart alignment snap guides (Studio Pink #EC4899)
     if (snapGuides.length > 0) {
       ctx.save();
@@ -6925,7 +8304,10 @@ export function WhiteboardEditor({
     }
 
     // Hover-only magnetic connector ports offset +10px cleanly outside the node edge
-    const portHostId = hoveredBindTargetId || (!customerReviewMode && hoveredElementId ? hoveredElementId : null);
+    const portHostId =
+      hoveredPort?.elementId ||
+      hoveredBindTargetId ||
+      (!customerReviewMode && hoveredElementId ? hoveredElementId : null);
     if (portHostId && !scene.appState.viewModeEnabled) {
       const bindEl = visibleElements.find((e) => e.id === portHostId);
       if (bindEl && bindEl.type !== 'arrow' && bindEl.type !== 'line' && bindEl.type !== 'freedraw' && bindEl.type !== 'frame') {
@@ -6938,11 +8320,25 @@ export function WhiteboardEditor({
             hoveredPort.side === port.side;
           const dx = port.side === 'left' ? -offsetPx : port.side === 'right' ? offsetPx : 0;
           const dy = port.side === 'top' ? -offsetPx : port.side === 'bottom' ? offsetPx : 0;
+
+          if (isSnapped) {
+            ctx.beginPath();
+            ctx.arc(
+              port.point.x + dx,
+              port.point.y + dy,
+              9.5 / scene.appState.zoom,
+              0,
+              Math.PI * 2
+            );
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.28)';
+            ctx.fill();
+          }
+
           ctx.beginPath();
           ctx.arc(
             port.point.x + dx,
             port.point.y + dy,
-            (isSnapped ? 5.5 : 3.8) / scene.appState.zoom,
+            (isSnapped ? 5.8 : 3.8) / scene.appState.zoom,
             0,
             Math.PI * 2
           );
@@ -6956,7 +8352,7 @@ export function WhiteboardEditor({
       }
     }
 
-    // Quick-Spawn '+' handles around single selected shape + Arrow Bend Handle diamond
+    // Quick-Spawn '+' handles around single selected shape + Arrow Bend Handle diamond + Elbow segment handles
     if (selectedElements.length === 1 && !scene.appState.viewModeEnabled && interaction.type === 'idle') {
       const sel = selectedElements[0];
       if ((sel.type === 'arrow' || sel.type === 'line') && !sel.locked) {
@@ -6971,6 +8367,24 @@ export function WhiteboardEditor({
         ctx.fillRect(-r, -r, r * 2, r * 2);
         ctx.strokeRect(-r, -r, r * 2, r * 2);
         ctx.restore();
+
+        if (sel.arrowRouting === 'elbow') {
+          const handles = getElbowSegmentHandles(geom.elbowPoints);
+          for (const h of handles) {
+            ctx.save();
+            ctx.translate(h.midpoint.x, h.midpoint.y);
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = accentHex;
+            ctx.lineWidth = 1.8 / scene.appState.zoom;
+            const hw = h.orientation === 'horizontal' ? 8 / scene.appState.zoom : 4.5 / scene.appState.zoom;
+            const hh = h.orientation === 'horizontal' ? 4.5 / scene.appState.zoom : 8 / scene.appState.zoom;
+            ctx.beginPath();
+            ctx.roundRect(-hw, -hh, hw * 2, hh * 2, 2 / scene.appState.zoom);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
       }
     }
 
@@ -7421,10 +8835,60 @@ export function WhiteboardEditor({
     setEditingTableCell(null);
   }, [editingTableCell, commitElements]);
 
+  const advanceTableCellEdit = useCallback(
+    (direction: TableNavDirection) => {
+      if (!editingTableCell) return;
+      const { elementId, row, col, value } = editingTableCell;
+      const targetEl = sceneRef.current.elements.find((el) => el.id === elementId);
+      if (!targetEl || targetEl.type !== 'table' || !targetEl.tableData) {
+        commitTableCellEdit();
+        return;
+      }
+
+      let currentData = mutateTableData(targetEl.tableData, { kind: 'setCell', row, col, value });
+      let updatedEl = { ...targetEl, tableData: currentData, version: targetEl.version + 1 };
+
+      const rowCount = currentData.rows.length;
+      const colCount = currentData.rows[0]?.length || 1;
+      const nextTarget = computeNextTableCellLocation({ row, col }, rowCount, colCount, direction);
+
+      if (nextTarget.autoAddedRow) {
+        currentData = mutateTableData(currentData, { kind: 'addRow' });
+        updatedEl = { ...updatedEl, tableData: currentData, height: updatedEl.height + 44 };
+      }
+
+      const nextElements = sceneRef.current.elements.map((el) => (el.id === elementId ? updatedEl : el));
+      commitElements(nextElements, true, 'Navigate Table Cell');
+
+      const nextRect = getTableCellRect(updatedEl, nextTarget.row, nextTarget.col);
+      if (nextRect) {
+        const cellVal = updatedEl.tableData?.rows[nextTarget.row]?.[nextTarget.col] || '';
+        setEditingTableCell({
+          elementId,
+          row: nextTarget.row,
+          col: nextTarget.col,
+          value: cellVal,
+          rect: nextRect,
+        });
+      } else {
+        setEditingTableCell(null);
+      }
+    },
+    [editingTableCell, commitTableCellEdit, commitElements]
+  );
+
   // Pointer handlers
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button === 2) return; // handled by onContextMenu
-    closeAllTransientPopovers();
+    if (tool === 'comment') {
+      setShowMainMenu(false);
+      setShowThemeGridPopover(false);
+      setShowShapeMenu(false);
+      setShowZoomMenu(false);
+      setWorkshopHeaderPopover(null);
+    } else {
+      closeAllTransientPopovers();
+    }
     if (holdKeyRef.current) {
       holdKeyRef.current.usedPointer = true;
     }
@@ -7539,13 +9003,14 @@ export function WhiteboardEditor({
     }
 
     if (tool === 'comment') {
-      // Pin cleanly to top-left corner of hit or nearby node, or exact click point on empty canvas
+      // Pin cleanly to top-left corner of hit or nearby node using R-tree spatial query
       let anchoredEl: ExcalidrawElement | null = null;
-      for (let i = visibleElements.length - 1; i >= 0; i--) {
-        const candidate = visibleElements[i];
+      const pad = 20 / Math.max(scene.appState.zoom, 0.4);
+      const commentCandidates = spatialIndex.queryPointTopDown(worldPt, pad);
+      for (let i = 0; i < commentCandidates.length; i++) {
+        const candidate = commentCandidates[i];
         if (candidate.type === 'arrow' || candidate.type === 'line' || candidate.type === 'freedraw') continue;
         const b = getNormalizedBounds(candidate);
-        const pad = 20 / Math.max(scene.appState.zoom, 0.4);
         if (
           worldPt.x >= b.minX - pad &&
           worldPt.x <= b.maxX + pad &&
@@ -7583,7 +9048,14 @@ export function WhiteboardEditor({
           },
         ],
       };
-      onUpdateScene({ ...scene, comments: [...scene.comments, newThread] });
+      const nextComments = [...scene.comments, newThread];
+      onUpdateScene({ ...scene, comments: nextComments });
+      collabRef.current?.sendCommentsSync(nextComments);
+      try {
+        broadcastChannelRef.current?.postMessage({ type: 'comment:sync', comments: nextComments });
+      } catch {
+        // ignore
+      }
       void onSaveCloudComment?.(scene.id, newThread, true);
       setActiveCommentId(newThread.id);
       if (!toolLocked) setTool('selection');
@@ -7701,10 +9173,31 @@ export function WhiteboardEditor({
     }
 
     if (tool === 'selection') {
-      // 0. Check single-selection pro handles: connector bend diamond, movable label, quick-spawn '+'
+      // 0. Check single-selection pro handles: table column divider resize, connector bend diamond, movable label
       if (selectedElements.length === 1 && !selectedElements[0].locked) {
         const single = selectedElements[0];
         const z = Math.max(scene.appState.zoom, 0.35);
+
+        if (single.type === 'table' && single.tableData) {
+          const dividerIdx = hitTestTableColumnDivider(single, worldPt, 8 / z);
+          if (dividerIdx !== null) {
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+            preTransformElementsRef.current = scene.elements;
+            didTransformMoveRef.current = false;
+            setInteraction({
+              type: 'resizing-table-col',
+              elementId: single.id,
+              dividerIdx,
+              startX: worldPt.x,
+              initialTableData: { ...single.tableData },
+            });
+            return;
+          }
+        }
 
         if (single.type === 'arrow' || single.type === 'line') {
           const ep = hitTestConnectorEndpoint(single, worldPt, scene.appState.zoom);
@@ -7726,7 +9219,9 @@ export function WhiteboardEditor({
             return;
           }
           const geom = computeConnectorGeometry(single, visibleElements);
-          if (Math.hypot(worldPt.x - geom.midOnCurve.x, worldPt.y - geom.midOnCurve.y) <= 13 / z) {
+          const elbowHandles = single.arrowRouting === 'elbow' ? getElbowSegmentHandles(geom.elbowPoints) : [];
+          const hitElbow = hitTestElbowSegmentHandle(elbowHandles, worldPt, 14 / z);
+          if (hitElbow || Math.hypot(worldPt.x - geom.midOnCurve.x, worldPt.y - geom.midOnCurve.y) <= 14 / z) {
             try {
               e.currentTarget.setPointerCapture(e.pointerId);
             } catch {
@@ -7801,12 +9296,12 @@ export function WhiteboardEditor({
         }
       }
 
-      // 2. Hit test elements (topmost first, prioritizing non-frames over background frames)
-      const nonFrames = [...visibleElements].filter((el) => el.type !== 'frame').reverse();
-      const frameList = [...visibleElements].filter((el) => el.type === 'frame').reverse();
+      // 2. Hit test elements via R-tree spatial index (topmost first, prioritizing non-frames over background frames)
+      const hitTol = 8 / scene.appState.zoom;
+      const hitCandidates = spatialIndex.queryPointTopDown(worldPt, hitTol);
       const hit =
-        nonFrames.find((el) => hitTestElement(el, worldPt, 8 / scene.appState.zoom)) ||
-        frameList.find((el) => hitTestElement(el, worldPt, 8 / scene.appState.zoom));
+        hitCandidates.find((el) => el.type !== 'frame' && hitTestElement(el, worldPt, hitTol)) ||
+        hitCandidates.find((el) => el.type === 'frame' && hitTestElement(el, worldPt, hitTol));
 
       if (hit) {
         // Architect Interactive Present Mode: click any box to open Model Record Drawer (no edit/drag)
@@ -7911,6 +9406,35 @@ export function WhiteboardEditor({
               setSelectedIds([hit.id]);
               return;
             }
+          }
+        }
+
+        // Interactive Timeline / Roadmap Bars Widget Clicks (Scale, + Milestone, Status Cycle, Shift Left/Right)
+        if (hit.shapeVariant === 'timeline-roadmap' && hit.timelineData && !hit.locked) {
+          const tlAction = hitTestTimelineWidget(hit, worldPt);
+          if (tlAction) {
+            let nextEls = scene.elements;
+            let actionMsg = 'Updated roadmap';
+            if (tlAction.kind === 'toggle-scale') {
+              nextEls = toggleTimelineScale(scene.elements, hit.id);
+              actionMsg = 'Switched roadmap scale';
+            } else if (tlAction.kind === 'add-milestone') {
+              nextEls = addTimelineBar(scene.elements, hit.id, 'Milestone Release', currentUserName || 'Team', 1, 2);
+              actionMsg = 'Added roadmap milestone';
+            } else if (tlAction.kind === 'shift-left') {
+              nextEls = shiftTimelineBar(scene.elements, hit.id, tlAction.barId, -1);
+              actionMsg = 'Shifted milestone earlier';
+            } else if (tlAction.kind === 'shift-right') {
+              nextEls = shiftTimelineBar(scene.elements, hit.id, tlAction.barId, 1);
+              actionMsg = 'Shifted milestone later';
+            } else if (tlAction.kind === 'cycle-status') {
+              nextEls = cycleTimelineBarStatus(scene.elements, hit.id, tlAction.barId);
+              actionMsg = 'Updated milestone status';
+            }
+            commitElements(nextEls, true, actionMsg);
+            setSelectedIds([hit.id]);
+            triggerToast(actionMsg);
+            return;
           }
         }
 
@@ -8105,11 +9629,18 @@ export function WhiteboardEditor({
         }
         if (!e.shiftKey) setSelectedIds([]);
         setRecognizedShape(null);
-        setInteraction({
-          type: 'marquee',
-          startWorld: worldPt,
-          currentWorld: worldPt,
-        });
+        if (e.altKey) {
+          setInteraction({
+            type: 'lasso',
+            points: [worldPt],
+          });
+        } else {
+          setInteraction({
+            type: 'marquee',
+            startWorld: worldPt,
+            currentWorld: worldPt,
+          });
+        }
       }
       return;
     }
@@ -8123,18 +9654,19 @@ export function WhiteboardEditor({
 
     const isHighlighterTool = tool === 'highlighter';
     const allowConnectorSnap = (tool === 'arrow' || tool === 'line') && !e.altKey && snapToPort;
+    const snapRadius = 28 / Math.max(scene.appState.zoom, 0.35);
     const magPort = allowConnectorSnap
       ? findNearestMagneticPort(
           worldPt,
           visibleElements,
           new Set(),
-          12 / Math.max(scene.appState.zoom, 0.4)
+          snapRadius
         )
       : null;
     const startOrigin = magPort ? magPort.point : worldPt;
     const startBind =
       !magPort && allowConnectorSnap
-        ? findNearestBindableShape(worldPt, visibleElements, [], 8)
+        ? findNearestBindableShape(worldPt, visibleElements, [], snapRadius)
         : null;
 
     const isCylinderTool = tool === 'cylinder';
@@ -8246,13 +9778,30 @@ export function WhiteboardEditor({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const worldPt = screenToWorld(e.clientX, e.clientY);
-    if (workspaceMode === 'workshop') {
-      const rect = canvasRef.current?.getBoundingClientRect();
-      if (rect) {
-        setCursorChatPos({
-          x: Math.round(e.clientX - rect.left),
-          y: Math.round(e.clientY - rect.top),
-        });
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (rect && !cursorChatOpen) {
+      setCursorChatPos({
+        x: Math.round(e.clientX - rect.left),
+        y: Math.round(e.clientY - rect.top),
+      });
+    }
+
+    if (remotePeers.length > 0) {
+      for (const peer of remotePeers) {
+        if (peer.name === currentUserName || peer.clientId === collabRef.current?.getClientId()) continue;
+        if (shouldTriggerHighFive(peer.clientId, worldPt, { x: peer.x, y: peer.y }, highFiveHistoryRef.current)) {
+          highFiveHistoryRef.current[peer.clientId] = Date.now();
+          canvasAudio.play('clap');
+          const screenPos = worldToScreen({ x: (peer.x + worldPt.x) / 2, y: (peer.y + worldPt.y) / 2 });
+          const leftPct = Math.max(8, Math.min(92, (screenPos.x / (viewportSize.width || window.innerWidth)) * 100));
+          const burst = generateHighFiveBurst(`hf-${Date.now()}`, leftPct);
+          setEmoteBursts((prev) => [...prev, ...burst]);
+          triggerToast(`High Five with ${peer.name}! 🙏💥`);
+          collabRef.current?.sendCursorChat('🙏 High Five!');
+          window.setTimeout(() => {
+            setEmoteBursts((prev) => prev.filter((b) => !burst.some((nb) => nb.id === b.id)));
+          }, 2400);
+        }
       }
     }
 
@@ -8272,10 +9821,18 @@ export function WhiteboardEditor({
     if (interaction.type === 'idle') {
       if (tool === 'selection' && selectedIds.length > 0 && !scene.appState.viewModeEnabled) {
         let nextHovered: ResizeHandle | ConnectorEndpointHandle | null = null;
+        let onTableDiv = false;
         if (selectedElements.length === 1 && !selectedElements[0].locked) {
-          nextHovered = hitTestConnectorEndpoint(selectedElements[0], worldPt, scene.appState.zoom);
+          const singleSel = selectedElements[0];
+          if (singleSel.type === 'table') {
+            onTableDiv = hitTestTableColumnDivider(singleSel, worldPt, 8 / Math.max(scene.appState.zoom, 0.35)) !== null;
+          }
+          if (!onTableDiv) {
+            nextHovered = hitTestConnectorEndpoint(singleSel, worldPt, scene.appState.zoom);
+          }
         }
-        if (!nextHovered) {
+        setHoveredTableDivider(onTableDiv);
+        if (!nextHovered && !onTableDiv) {
           const selBounds = getSelectionBounds(visibleElements, selectedIds);
           if (selBounds) {
             const singleAngle = selectedElements.length === 1 ? selectedElements[0].angle || 0 : 0;
@@ -8283,35 +9840,35 @@ export function WhiteboardEditor({
           }
         }
         setHoveredHandle(nextHovered);
-        if (!nextHovered) {
-          const nonFrameHover = [...visibleElements]
-            .filter((el) => el.type !== 'frame')
-            .reverse()
-            .find((el) => hitTestElement(el, worldPt, 8 / Math.max(scene.appState.zoom, 0.4)));
+        if (!nextHovered && !onTableDiv) {
+          const hoverTol = 8 / Math.max(scene.appState.zoom, 0.4);
+          const hoverCandidates = spatialIndex.queryPointTopDown(worldPt, hoverTol);
+          const nonFrameHover = hoverCandidates.find(
+            (el) => el.type !== 'frame' && hitTestElement(el, worldPt, hoverTol)
+          );
           const frameHover =
             nonFrameHover ||
-            [...visibleElements]
-              .filter((el) => el.type === 'frame')
-              .reverse()
-              .find((el) => hitTestElement(el, worldPt, 8 / Math.max(scene.appState.zoom, 0.4)));
+            hoverCandidates.find((el) => el.type === 'frame' && hitTestElement(el, worldPt, hoverTol));
           setHoveredElementId(frameHover?.id || null);
         } else {
           setHoveredElementId(null);
         }
       } else {
+        setHoveredTableDivider(false);
         setHoveredHandle(null);
         if (hoveredElementId) setHoveredElementId(null);
       }
 
       // Alt-hover Figma-style pixel distance redlines
       if (altPressed && selectedElements.length === 1) {
-        const hovered = [...visibleElements]
-          .reverse()
+        const altTol = 8 / Math.max(scene.appState.zoom, 0.4);
+        const hovered = spatialIndex
+          .queryPointTopDown(worldPt, altTol)
           .find(
             (el) =>
               el.id !== selectedElements[0].id &&
               el.type !== 'frame' &&
-              hitTestElement(el, worldPt, 8 / Math.max(scene.appState.zoom, 0.4))
+              hitTestElement(el, worldPt, altTol)
           );
         setAltHoveredElementId(hovered?.id || null);
       } else if (altHoveredElementId) {
@@ -8319,9 +9876,10 @@ export function WhiteboardEditor({
       }
 
       if (formatPainterStyle && !scene.appState.viewModeEnabled) {
-        const paintHit = [...visibleElements]
-          .reverse()
-          .find((el) => !el.locked && hitTestElement(el, worldPt, 10 / scene.appState.zoom));
+        const paintTol = 10 / scene.appState.zoom;
+        const paintHit = spatialIndex
+          .queryPointTopDown(worldPt, paintTol)
+          .find((el) => !el.locked && hitTestElement(el, worldPt, paintTol));
         setFormatPainterHoverId(paintHit?.id || null);
       } else if (formatPainterHoverId) {
         setFormatPainterHoverId(null);
@@ -8377,7 +9935,8 @@ export function WhiteboardEditor({
       eraserPointsRef.current.push(worldPt);
       const radius = 14 / Math.max(scene.appState.zoom, 0.3);
       let addedAny = false;
-      for (const el of scene.elements) {
+      const eraseCandidates = spatialIndex.queryPointTopDown(worldPt, radius);
+      for (const el of eraseCandidates) {
         if (el.isDeleted || el.locked || pendingEraseIdsRef.current.has(el.id)) continue;
         if (hitTestElement(el, worldPt, radius)) {
           pendingEraseIdsRef.current.add(el.id);
@@ -8402,12 +9961,14 @@ export function WhiteboardEditor({
         y: draftElement.y + lastConfirmed.y + snapped.y,
       };
       const relHover = { x: hoverWorld.x - draftElement.x, y: hoverWorld.y - draftElement.y };
+      const snapRadius = 28 / Math.max(scene.appState.zoom, 0.35);
       const magPort = !e.altKey && snapToPort
         ? findNearestMagneticPort(
             hoverWorld,
             visibleElements,
             new Set(draftElement.startBinding?.elementId ? [draftElement.startBinding.elementId] : []),
-            12 / Math.max(scene.appState.zoom, 0.4)
+            snapRadius,
+            { x: draftElement.x + lastConfirmed.x, y: draftElement.y + lastConfirmed.y }
           )
         : null;
       setHoveredPort(magPort);
@@ -8452,7 +10013,23 @@ export function WhiteboardEditor({
 
     if (interaction.type === 'marquee') {
       setInteraction({ ...interaction, currentWorld: worldPt });
-      setSelectedIds(getMarqueeSelectedIds(visibleElements, interaction.startWorld, worldPt));
+      const marqueeCandidates = spatialIndex.queryRect({
+        minX: Math.min(interaction.startWorld.x, worldPt.x),
+        minY: Math.min(interaction.startWorld.y, worldPt.y),
+        maxX: Math.max(interaction.startWorld.x, worldPt.x),
+        maxY: Math.max(interaction.startWorld.y, worldPt.y),
+      });
+      setSelectedIds(getMarqueeSelectedIds(marqueeCandidates, interaction.startWorld, worldPt));
+      return;
+    }
+
+    if (interaction.type === 'lasso') {
+      const nextPts = [...interaction.points, worldPt];
+      setInteraction({ type: 'lasso', points: nextPts });
+      const picked = visibleElements
+        .filter((el) => !el.locked && isElementInLassoPolygon(el, nextPts))
+        .map((el) => el.id);
+      setSelectedIds(picked);
       return;
     }
 
@@ -8708,6 +10285,28 @@ export function WhiteboardEditor({
       return;
     }
 
+    if (interaction.type === 'resizing-table-col') {
+      const deltaX = worldPt.x - interaction.startX;
+      if (Math.abs(deltaX) > 0.5) {
+        didTransformMoveRef.current = true;
+      }
+      const next = scene.elements.map((el) => {
+        if (el.id !== interaction.elementId) return el;
+        return {
+          ...el,
+          tableData: resizeTableColumnWidths(
+            interaction.initialTableData,
+            interaction.dividerIdx,
+            deltaX,
+            Math.abs(el.width)
+          ),
+          version: el.version + 1,
+        };
+      });
+      applyLiveScenePatch({ elements: next });
+      return;
+    }
+
     if (interaction.type === 'rotating') {
       const currentAngle = computeRotationAngle(interaction.center, worldPt, e.shiftKey);
       const deltaAngle = currentAngle - interaction.startAngle;
@@ -8762,12 +10361,15 @@ export function WhiteboardEditor({
           x: interaction.startWorld.x + snapped.x,
           y: interaction.startWorld.y + snapped.y,
         };
+        const snapRadius = 28 / Math.max(scene.appState.zoom, 0.35);
+        const startId = draftElement.startBinding?.elementId;
         const magPort = !e.altKey && snapToPort
           ? findNearestMagneticPort(
               candidateEnd,
               visibleElements,
-              new Set(draftElement.startBinding?.elementId ? [draftElement.startBinding.elementId] : []),
-              12 / Math.max(scene.appState.zoom, 0.4)
+              new Set(startId ? [startId] : []),
+              snapRadius,
+              interaction.startWorld
             )
           : null;
         setHoveredPort(magPort);
@@ -8781,18 +10383,40 @@ export function WhiteboardEditor({
             : findNearestBindableShape(
                 { x: interaction.startWorld.x + dx, y: interaction.startWorld.y + dy },
                 visibleElements,
-                [draftElement.startBinding?.elementId || ''],
-                8
+                [startId || ''],
+                snapRadius
               );
         setHoveredBindTargetId(magPort?.elementId || endBind?.id || null);
+
+        let previewPoints: Point[] = [
+          { x: 0, y: 0 },
+          { x: dx, y: dy },
+        ];
+
+        if (draftElement.arrowRouting === 'elbow') {
+          const tempEl: ExcalidrawElement = {
+            ...draftElement,
+            width: dx,
+            height: dy,
+            points: previewPoints,
+            endBinding: magPort
+              ? { elementId: magPort.elementId, focus: 0, gap: 4, port: magPort.side }
+              : endBind
+              ? { elementId: endBind.id, focus: 0, gap: 6 }
+              : null,
+          };
+          const geom = computeConnectorGeometry(tempEl, visibleElements);
+          previewPoints = geom.elbowPoints.map((p) => ({
+            x: p.x - interaction.startWorld.x,
+            y: p.y - interaction.startWorld.y,
+          }));
+        }
+
         setDraftElement({
           ...draftElement,
           width: dx,
           height: dy,
-          points: [
-            { x: 0, y: 0 },
-            { x: dx, y: dy },
-          ],
+          points: previewPoints,
           endBinding: magPort
             ? { elementId: magPort.elementId, focus: 0, gap: 4, port: magPort.side }
             : endBind
@@ -8941,7 +10565,32 @@ export function WhiteboardEditor({
           return;
         }
         if (!finalized.isHighlighter) {
-          const recognized = recognizeHandDrawnShape(finalized);
+          if (finalized.points && inkSmoothing > 0) {
+            const stabilized = stabilizeStrokePoints(
+              finalized.points,
+              finalized.pointPressures,
+              inkSmoothing
+            );
+            finalized = {
+              ...finalized,
+              points: stabilized.points,
+              pointPressures: stabilized.pressures,
+            };
+          }
+          if (finalized.points && isPolygonClosure(finalized.points, 16)) {
+            const closedPts = closePolygonPoints(finalized.points);
+            finalized = {
+              ...finalized,
+              points: closedPts,
+              backgroundColor:
+                finalized.backgroundColor && finalized.backgroundColor !== 'transparent'
+                  ? finalized.backgroundColor
+                  : 'rgba(99, 102, 241, 0.14)',
+              fillStyle: 'solid',
+            };
+            triggerToast('Auto-closed polygon');
+          }
+          const recognized = recognizeHandDrawnShapeEnhanced(finalized);
           if (recognized && smartShapeAssist) {
             commitElements([...scene.elements, recognized.element], true, `Smart ${recognized.label}`);
             setSelectedIds([recognized.element.id]);
@@ -8951,7 +10600,7 @@ export function WhiteboardEditor({
             commitElements([...scene.elements, finalized], true, 'Draw Freehand Stroke');
             if (workspaceMode === 'sketch') {
               setSelectedIds([]);
-              setRecognizedShape(null);
+              setRecognizedShape(recognized ? { sourceId: finalized.id, result: recognized } : null);
             } else {
               setSelectedIds([finalized.id]);
               setRecognizedShape(recognized ? { sourceId: finalized.id, result: recognized } : null);
@@ -8967,7 +10616,11 @@ export function WhiteboardEditor({
           setRecognizedShape(null);
         }
       } else {
+        if (finalized.type === 'arrow' || finalized.type === 'line') {
+          finalized = reconcileNewArrowBinding(finalized, scene.elements);
+        }
         commitElements([...scene.elements, finalized], true, `Add ${finalized.type}`);
+        canvasAudio.play('pop');
         setSelectedIds([finalized.id]);
         setRecognizedShape(null);
         if (finalized.type === 'sticky') {
@@ -9017,6 +10670,7 @@ export function WhiteboardEditor({
     } else if (
       interaction.type === 'dragging' ||
       interaction.type === 'resizing' ||
+      interaction.type === 'resizing-table-col' ||
       interaction.type === 'dragging-endpoint' ||
       interaction.type === 'rotating' ||
       interaction.type === 'bending' ||
@@ -9032,6 +10686,8 @@ export function WhiteboardEditor({
             ? 'Adjust Connector'
             : interaction.type === 'dragging-label'
             ? 'Move Label'
+            : interaction.type === 'resizing-table-col'
+            ? 'Resize Table Column'
             : interaction.type === 'resizing'
             ? 'Resize'
             : interaction.type === 'rotating'
@@ -9121,6 +10777,45 @@ export function WhiteboardEditor({
               }
             }
           }
+          if (workspaceMode === 'workshop') {
+            const snapRes = snapDraggedCardsToKanbanColumns(finalElements, movedIds);
+            if (snapRes.snapped) {
+              finalElements = snapRes.elements;
+              if (snapRes.wipExceeded) {
+                triggerToast(
+                  `WIP limit exceeded in ${snapRes.wipExceeded.title} (${snapRes.wipExceeded.count}/${snapRes.wipExceeded.limit})`
+                );
+              } else if (snapRes.targetColumnTitle) {
+                triggerToast(`Snapped to ${snapRes.targetColumnTitle}`);
+              }
+            } else if (movedIds.size === 1) {
+              const movedId = Array.from(movedIds)[0];
+              const movedSticky = finalElements.find(
+                (el) => el.id === movedId && (el.shapeVariant === 'sticky' || el.type === 'rectangle')
+              );
+              if (movedSticky) {
+                const sMidX = movedSticky.x + movedSticky.width / 2;
+                const sMidY = movedSticky.y + movedSticky.height / 2;
+                const matrixQuad = finalElements.find(
+                  (el) =>
+                    !el.isDeleted &&
+                    el.shapeVariant === 'matrix-2x2' &&
+                    sMidX >= el.x &&
+                    sMidX <= el.x + el.width &&
+                    sMidY >= el.y &&
+                    sMidY <= el.y + el.height
+                );
+                if (matrixQuad) {
+                  triggerToast(`Classified sticky into ${matrixQuad.text || 'matrix quadrant'}`);
+                  canvasAudio.play('snap');
+                }
+              }
+            }
+          }
+        }
+
+        if (interaction.type === 'dragging') {
+          canvasAudio.play('thud');
         }
 
         setUndoStack((prev) => [...prev.slice(-40), preSnapshot]);
@@ -9174,11 +10869,11 @@ export function WhiteboardEditor({
     }
     e.preventDefault();
     const worldPt = screenToWorld(e.clientX, e.clientY);
-    const nonFrames = [...visibleElements].filter((el) => el.type !== 'frame').reverse();
-    const frameList = [...visibleElements].filter((el) => el.type === 'frame').reverse();
+    const dblTol = 10 / scene.appState.zoom;
+    const dblCandidates = spatialIndex.queryPointTopDown(worldPt, dblTol);
     const hit =
-      nonFrames.find((el) => hitTestElement(el, worldPt, 10 / scene.appState.zoom)) ||
-      frameList.find((el) => hitTestElement(el, worldPt, 10 / scene.appState.zoom));
+      dblCandidates.find((el) => el.type !== 'frame' && hitTestElement(el, worldPt, dblTol)) ||
+      dblCandidates.find((el) => el.type === 'frame' && hitTestElement(el, worldPt, dblTol));
 
     if (hit && hit.shapeVariant === 'erd-table' && !hit.locked) {
       setSelectedIds([hit.id]);
@@ -9187,15 +10882,35 @@ export function WhiteboardEditor({
     }
 
     if (hit && hit.type === 'table' && !hit.locked && hit.tableData) {
+      const visibleRowIndices = getVisibleTableRowIndices(hit.tableData);
+      const hasSummary = Boolean(hit.tableData.showSummary);
+      const renderedRowsCount = Math.max(1, visibleRowIndices.length + (hasSummary ? 1 : 0));
+      const b = getNormalizedBounds(hit);
+      const renderedRowH = b.height / renderedRowsCount;
+      const clickedVisualRow = Math.min(
+        renderedRowsCount - 1,
+        Math.max(0, Math.floor((worldPt.y - b.minY) / renderedRowH))
+      );
+      if (hasSummary && clickedVisualRow === renderedRowsCount - 1) {
+        setSelectedIds([hit.id]);
+        triggerToast('Summary row updates automatically');
+        return;
+      }
+      const mappedRowIdx = visibleRowIndices[clickedVisualRow];
       const cell = hitTestTableCell(hit, worldPt);
-      if (cell) {
+      if (cell && mappedRowIdx !== undefined) {
         setSelectedIds([hit.id]);
         setEditingTableCell({
           elementId: hit.id,
-          row: cell.row,
+          row: mappedRowIdx,
           col: cell.col,
-          rect: cell.rect,
-          value: hit.tableData.rows[cell.row]?.[cell.col] ?? '',
+          rect: {
+            x: cell.rect.x,
+            y: b.minY + clickedVisualRow * renderedRowH,
+            width: cell.rect.width,
+            height: renderedRowH,
+          },
+          value: hit.tableData.rows[mappedRowIdx]?.[cell.col] ?? '',
         });
         return;
       }
@@ -9397,7 +11112,9 @@ export function WhiteboardEditor({
     e.preventDefault();
     if (scene.appState.viewModeEnabled) return;
     const worldPt = screenToWorld(e.clientX, e.clientY);
-    const hit = [...visibleElements].reverse().find((el) => hitTestElement(el, worldPt, 8));
+    const hit = spatialIndex
+      .queryPointTopDown(worldPt, 8)
+      .find((el) => hitTestElement(el, worldPt, 8));
     if (hit && !selectedIds.includes(hit.id)) {
       setSelectedIds([hit.id]);
     }
@@ -9540,6 +11257,85 @@ export function WhiteboardEditor({
     triggerToast('Downloaded .excalidraw (v2 JSON)');
   };
 
+  const handleExportDrawioXml = () => {
+    const xml = exportElementsToDrawioXml(visibleElements, scene.title);
+    const slug = (scene.title || 'velum-diagram').replace(/\s+/g, '_').toLowerCase();
+    triggerDownload(`${slug}.drawio`, xml, 'application/xml;charset=utf-8');
+    triggerToast('Downloaded .drawio XML (compatible with diagrams.net)');
+  };
+
+  const handleExportMermaid = () => {
+    const { code, diagramType } = exportElementsToMermaid(visibleElements, 'LR');
+    const slug = (scene.title || 'velum-diagram').replace(/\s+/g, '_').toLowerCase();
+    triggerDownload(`${slug}.mmd`, code, 'text/plain;charset=utf-8');
+    triggerToast(`Downloaded Mermaid ${diagramType} (.mmd)`);
+  };
+
+  const handleCopyMermaid = async () => {
+    const { code, diagramType } = exportElementsToMermaid(visibleElements, 'LR');
+    try {
+      await navigator.clipboard.writeText(code);
+      triggerToast(`Copied Mermaid ${diagramType} to clipboard`);
+    } catch {
+      const slug = (scene.title || 'velum-diagram').replace(/\s+/g, '_').toLowerCase();
+      triggerDownload(`${slug}.mmd`, code, 'text/plain;charset=utf-8');
+      triggerToast(`Clipboard unavailable — downloaded Mermaid ${diagramType}`);
+    }
+  };
+
+  const handleExportVotingCsv = () => {
+    const csv = exportVotingResultsToCsv(allPageElements, votingSession.prompt);
+    const slug = (scene.title || 'workshop').replace(/\s+/g, '_').toLowerCase();
+    triggerDownload(`${slug}-voting-matrix.csv`, csv, 'text/csv;charset=utf-8');
+    triggerToast('Downloaded Workshop Voting Matrix (.csv)');
+  };
+
+  const handleExportWorkshopReportMd = () => {
+    const md = exportWorkshopFacilitationMarkdown(allPageElements, {
+      boardTitle: scene.title,
+      votingPrompt: votingSession.prompt,
+    });
+    const slug = (scene.title || 'workshop').replace(/\s+/g, '_').toLowerCase();
+    triggerDownload(`${slug}-facilitation-report.md`, md, 'text/markdown;charset=utf-8');
+    triggerToast('Downloaded Workshop Action Report (.md)');
+  };
+
+  const handleCopyWorkshopReportMd = async () => {
+    const md = exportWorkshopFacilitationMarkdown(allPageElements, {
+      boardTitle: scene.title,
+      votingPrompt: votingSession.prompt,
+    });
+    try {
+      await navigator.clipboard.writeText(md);
+      triggerToast('Copied Workshop Action Report (Markdown) to clipboard');
+    } catch {
+      handleExportWorkshopReportMd();
+    }
+  };
+
+  const handleRunWorkshopPlaybookPhase = (phase: FacilitationPhasePreset) => {
+    const mins = Math.max(1, Math.round(phase.durationSeconds / 60));
+    setActivePlaybookPhaseId(phase.id);
+    setWorkshopTimerPresetMin(mins);
+    setTimerSeconds(phase.durationSeconds);
+    setTimerRunning(true);
+    collabRef.current?.sendTimerState({ running: true, secondsRemaining: phase.durationSeconds });
+    updateAppState({
+      workshopStage: phase.stage,
+      privateBrainstormActive: phase.privateBrainstorm,
+      votingSession: {
+        ...votingSession,
+        active: phase.votingActive,
+        blindMode: phase.blindVoting,
+      },
+    });
+    if (phase.id === 'decide-actions') {
+      setShowVotingResultsModal(true);
+    }
+    setWorkshopHeaderPopover(null);
+    triggerToast(`Playbook → ${phase.shortLabel} (${mins}m${phase.privateBrainstorm ? ' · Private ON' : ''})`);
+  };
+
   const handleSmartExportSVG = (cfg: SmartExportConfig) => {
     const subset = resolveExportSubset(cfg);
     const svg = exportElementsToSVGString(subset, scene.appState.viewBackgroundColor, {
@@ -9592,6 +11388,113 @@ export function WhiteboardEditor({
     triggerToast('Downloaded high-DPI PNG');
   };
 
+  const renderSvgToJpegBlob = async (svg: string, scale: number, bgHex: string): Promise<Blob | null> => {
+    return new Promise((resolve) => {
+      const widthMatch = svg.match(/width="([\d.]+)"/);
+      const heightMatch = svg.match(/height="([\d.]+)"/);
+      const w = Math.max(120, Math.round(Number(widthMatch?.[1] || 960)));
+      const h = Math.max(120, Math.round(Number(heightMatch?.[1] || 640)));
+      const img = new Image();
+      const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+      img.onload = () => {
+        const off = document.createElement('canvas');
+        off.width = Math.min(8192, Math.round(w * scale));
+        off.height = Math.min(8192, Math.round(h * scale));
+        const ctx = off.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = bgHex && bgHex !== 'transparent' ? bgHex : '#FFFFFF';
+          ctx.fillRect(0, 0, off.width, off.height);
+          ctx.scale(off.width / w, off.height / h);
+          ctx.drawImage(img, 0, 0, w, h);
+        }
+        URL.revokeObjectURL(url);
+        off.toBlob((blob) => resolve(blob), 'image/jpeg', 0.92);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(null);
+      };
+      img.src = url;
+    });
+  };
+
+  const handleSmartExportJPG = async (cfg: SmartExportConfig) => {
+    const subset = resolveExportSubset(cfg);
+    const bgHex = scene.appState.viewBackgroundColor || (isDark ? '#0D1017' : '#FFFFFF');
+    const svg = exportElementsToSVGString(subset, bgHex, {
+      padding: cfg.padding,
+      transparent: false,
+    });
+    const blob = await renderSvgToJpegBlob(svg, cfg.scale, bgHex);
+    if (blob) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${scene.title.replace(/\s+/g, '_').toLowerCase()}_${cfg.scale}x.jpg`;
+      a.click();
+      URL.revokeObjectURL(url);
+      triggerToast(`Downloaded crisp ${cfg.scale}× JPG`);
+    }
+  };
+
+  const handlePrintTiledPoster = (cfg: SmartExportConfig, tiling: PrintTilingConfig) => {
+    const subset = resolveExportSubset(cfg);
+    const bgHex = cfg.transparent ? '#FFFFFF' : scene.appState.viewBackgroundColor || '#FFFFFF';
+    const svg = exportElementsToSVGString(subset, bgHex, {
+      padding: cfg.padding,
+      transparent: cfg.transparent,
+    });
+    const html = buildMultiPagePrintHtml({
+      title: scene.title || 'Calque Board',
+      svgMarkup: svg,
+      config: tiling,
+      backgroundColor: bgHex,
+    });
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.srcdoc = html;
+    iframe.onload = () => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } catch {
+        // Fallback to downloadable printable sheets if host iframe disables print()
+        triggerDownload(`${(scene.title || 'calque').replace(/\s+/g, '_').toLowerCase()}_poster_${tiling.cols}x${tiling.rows}.html`, html, 'text/html');
+      }
+      window.setTimeout(() => iframe.remove(), 4000);
+    };
+    document.body.appendChild(iframe);
+    triggerToast(`Prepared ${tiling.cols}×${tiling.rows} poster print tiling (${tiling.cols * tiling.rows} ${tiling.paperSize} sheets)`);
+  };
+
+  const handleDownloadTiledHtml = (cfg: SmartExportConfig, tiling: PrintTilingConfig) => {
+    const subset = resolveExportSubset(cfg);
+    const bgHex = cfg.transparent ? '#FFFFFF' : scene.appState.viewBackgroundColor || '#FFFFFF';
+    const svg = exportElementsToSVGString(subset, bgHex, {
+      padding: cfg.padding,
+      transparent: cfg.transparent,
+    });
+    const html = buildMultiPagePrintHtml({
+      title: scene.title || 'Calque Board',
+      svgMarkup: svg,
+      config: tiling,
+      backgroundColor: bgHex,
+    });
+    triggerDownload(
+      `${(scene.title || 'calque').replace(/\s+/g, '_').toLowerCase()}_poster_${tiling.cols}x${tiling.rows}.html`,
+      html,
+      'text/html'
+    );
+    triggerToast(`Saved ${tiling.cols}×${tiling.rows} multi-page poster sheets (.html)`);
+  };
+
   const handleCopyPNG = async (cfg: SmartExportConfig) => {
     const subset = resolveExportSubset(cfg);
     const svg = exportElementsToSVGString(subset, scene.appState.viewBackgroundColor, {
@@ -9635,10 +11538,10 @@ export function WhiteboardEditor({
     if (!opened) return;
     const parsed = parseExcalidrawJSON(opened.text);
     if (!parsed) {
-      triggerToast('Could not parse file — expected .excalidraw or Velum JSON');
+      triggerToast('Could not parse file — expected .excalidraw or Calque JSON');
       return;
     }
-    const cleanTitle = opened.fileName.replace(/\.(excalidraw|velum\.json|json)$/i, '');
+    const cleanTitle = opened.fileName.replace(/\.(excalidraw|calque\.json|velum\.json|json)$/i, '');
     commitElements(parsed.elements, true, `Opened ${opened.fileName}`);
     if (parsed.appState) {
       updateAppState(parsed.appState);
@@ -9763,7 +11666,13 @@ export function WhiteboardEditor({
   };
 
   const handleExportPDF = () => {
-    const pdfBytes = buildRealPdfBytes(scene.title, scene.elements, {
+    const pagesInput = (boardPages && boardPages.length > 0 ? boardPages : [{ id: 'active', name: scene.title || 'Page 1', elements: scene.elements }]).map((p) => ({
+      id: p.id,
+      name: p.name,
+      elements: p.id === activePageId ? scene.elements : (p.elements || []),
+    }));
+
+    const pdfBytes = buildMultiPageProjectPdfBytes(scene.title || 'velum-slides', pagesInput, {
       backgroundColor: scene.appState.viewBackgroundColor || '#FFFFFF',
       includeSpeakerNotes: true,
     });
@@ -9771,10 +11680,10 @@ export function WhiteboardEditor({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${(scene.title || 'velum-slides').replace(/[^a-z0-9]+/gi, '_').toLowerCase()}.pdf`;
+    a.download = `${(scene.title || 'velum-presentation').replace(/[^a-z0-9]+/gi, '_').toLowerCase()}.pdf`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    triggerToast(`Downloaded vector PDF (${Math.max(1, frames.length)} slide${frames.length > 1 ? 's' : ''})`);
+    triggerToast(`Downloaded project PDF presentation across all pages`);
   };
 
   const handleExportPPTX = () => {
@@ -10043,6 +11952,26 @@ export function WhiteboardEditor({
     }
   };
 
+  const emitCommentsSync = (nextComments: CommentThread[]) => {
+    collabRef.current?.sendCommentsSync(nextComments);
+    try {
+      broadcastChannelRef.current?.postMessage({ type: 'comment:sync', comments: nextComments });
+    } catch {
+      // ignore
+    }
+  };
+
+  const workshopNotifications = useMemo(
+    () =>
+      extractWorkshopNotifications(
+        scene.comments,
+        visibleElements,
+        currentUserName,
+        readNotificationIds
+      ),
+    [scene.comments, visibleElements, currentUserName, readNotificationIds]
+  );
+
   const handleAddReply = (threadId: string) => {
     if (!newCommentReply.trim()) return;
     let updatedThread: CommentThread | null = null;
@@ -10064,6 +11993,7 @@ export function WhiteboardEditor({
       return updatedThread;
     });
     onUpdateScene({ ...scene, comments: nextComments });
+    emitCommentsSync(nextComments);
     if (updatedThread) {
       void onSaveCloudComment?.(scene.id, updatedThread, false);
     }
@@ -10092,6 +12022,21 @@ export function WhiteboardEditor({
       return updatedThread;
     });
     onUpdateScene({ ...scene, comments: nextComments });
+    emitCommentsSync(nextComments);
+    if (updatedThread) {
+      void onSaveCloudComment?.(scene.id, updatedThread, false);
+    }
+  };
+
+  const handleToggleCommentReaction = (threadId: string, emoji: string) => {
+    let updatedThread: CommentThread | null = null;
+    const nextComments = scene.comments.map((c) => {
+      if (c.id !== threadId) return c;
+      updatedThread = toggleCommentThreadReaction(c, emoji, currentUserName);
+      return updatedThread;
+    });
+    onUpdateScene({ ...scene, comments: nextComments });
+    emitCommentsSync(nextComments);
     if (updatedThread) {
       void onSaveCloudComment?.(scene.id, updatedThread, false);
     }
@@ -10136,6 +12081,7 @@ export function WhiteboardEditor({
       return updatedThread;
     });
     onUpdateScene({ ...scene, comments: nextComments });
+    emitCommentsSync(nextComments);
     if (updatedThread) {
       void onSaveCloudComment?.(scene.id, updatedThread, false);
     }
@@ -10144,6 +12090,7 @@ export function WhiteboardEditor({
   const handleDeleteComment = (threadId: string) => {
     const nextComments = scene.comments.filter((c) => c.id !== threadId);
     onUpdateScene({ ...scene, comments: nextComments });
+    emitCommentsSync(nextComments);
     if (activeCommentId === threadId) setActiveCommentId(null);
     void onDeleteCloudComment?.(scene.id, threadId);
   };
@@ -10151,6 +12098,7 @@ export function WhiteboardEditor({
   // Cursor computation (rotation-aware resize handles, hover feedback & tool feedback)
   const canvasCursor = useMemo(() => {
     if (interaction.type === 'panning') return 'grabbing';
+    if (interaction.type === 'resizing-table-col' || hoveredTableDivider) return 'col-resize';
     if (tool === 'hand' || spacePanning) return 'grab';
     if (interaction.type === 'rotating') return 'grabbing';
     if (hoveredHandle) {
@@ -10162,7 +12110,7 @@ export function WhiteboardEditor({
     if (tool === 'text') return 'text';
     if (tool === 'eyedropper') return 'copy';
     return 'crosshair';
-  }, [eraserHoverPt, hoveredElementId, hoveredHandle, interaction.type, selectedElements, spacePanning, tool]);
+  }, [eraserHoverPt, hoveredElementId, hoveredHandle, hoveredTableDivider, interaction.type, selectedElements, spacePanning, tool]);
 
   // Show contextual left inspector when drawing a shape OR when elements are selected
   const isDrawingTool =
@@ -10259,11 +12207,18 @@ export function WhiteboardEditor({
       },
       {
         id: 'switch-subapp-overview',
-        label: 'Switch App in Overview (Sketch / Workshop / Architect)',
+        label: 'Switch App in Overview (Trace / Huddle / Schema)',
         category: 'Navigation',
         shortcut: 'Overview',
-        keywords: 'overview switch sub-app sketch workshop architect home',
+        keywords: 'overview switch sub-app trace huddle schema sketch workshop architect home',
         run: onBackToWorkspace,
+      },
+      {
+        id: 'open-issue-sync',
+        label: 'Two-Way Issue Sync (GitHub, Linear, Jira)',
+        category: 'Export',
+        keywords: 'issue sync github linear jira oauth pull push tracker',
+        run: () => setShowIssueSyncModal(true),
       },
       {
         id: 'add-sticky-note',
@@ -10484,6 +12439,41 @@ export function WhiteboardEditor({
       { id: 'layout-h', label: 'Auto-Layout: Horizontal Flow Pipeline', category: 'Polish', shortcut: 'Flow H', run: () => handleAutoLayoutPattern('horizontal') },
       { id: 'layout-v', label: 'Auto-Layout: Vertical Hierarchy Tree', category: 'Polish', shortcut: 'Tree V', run: () => handleAutoLayoutPattern('vertical') },
       { id: 'layout-radial', label: 'Auto-Layout: Radial Mind-Map Hub', category: 'Polish', shortcut: 'Radial', run: () => handleAutoLayoutPattern('radial') },
+      ...(workspaceMode === 'workshop'
+        ? [
+            {
+              id: 'workshop-summon-all',
+              label: 'Workshop: Summon Everyone to My Viewport',
+              category: 'Workflow' as const,
+              keywords: 'summon bring everyone follow spotlight facilitate',
+              run: handleSummonAll,
+            },
+            {
+              id: 'workshop-take-lead',
+              label: 'Workshop: Take the Lead in Spotlight',
+              category: 'Workflow' as const,
+              keywords: 'take lead spotlight presenter handoff',
+              run: handleTakeLead,
+            },
+            {
+              id: 'workshop-open-talktrack',
+              label: 'Workshop: Open Async Talktrack Walkthroughs',
+              category: 'Workflow' as const,
+              keywords: 'talktrack async video audio walkthrough chapters',
+              run: () => setShowTalktrackModal(true),
+            },
+            {
+              id: 'workshop-open-inbox',
+              label: 'Workshop: Open Notification Inbox & @Mentions',
+              category: 'Workflow' as const,
+              keywords: 'inbox mentions notifications replies comments',
+              run: () => {
+                setCommentsFilter('inbox');
+                setShowCommentsDrawer(true);
+              },
+            },
+          ]
+        : []),
       { id: 'layout-grid', label: 'Auto-Layout: Bento Matrix Grid', category: 'Polish', shortcut: 'Grid', run: () => handleAutoLayoutPattern('grid') },
       { id: 'stamp-approved', label: 'Executive Stamp: APPROVED', category: 'Workflow', shortcut: 'Stamp', run: () => handleInsertExecutiveStamp('approved') },
       { id: 'stamp-p0', label: 'Executive Stamp: P0 CRITICAL', category: 'Workflow', shortcut: 'Stamp', run: () => handleInsertExecutiveStamp('p0') },
@@ -10496,13 +12486,21 @@ export function WhiteboardEditor({
       { id: 'sketch-zen-focus', label: 'Toggle Zen Focus (Auto-Fade UI)', category: 'Navigation', shortcut: 'Z', run: () => { const nextZen = !scene.appState.zenFocusActive; updateAppState({ zenFocusActive: nextZen, zenModeEnabled: false }); triggerToast(nextZen ? 'Zen Focus ON' : 'Zen Focus OFF'); } },
       { id: 'zen', label: 'Toggle Zen Mode', category: 'Navigation', shortcut: '⌥Z', run: () => updateAppState({ zenModeEnabled: !scene.appState.zenModeEnabled }) },
       { id: 'shortcuts', label: 'Keyboard & Mouse Shortcuts Atlas', category: 'Navigation', shortcut: '? / ⌘/', run: () => setShowShortcutsModal(true) },
+      { id: 'select-similar-type', label: 'Select Similar: Same Shape Type', category: 'Polish', shortcut: 'Type', run: () => handleSelectSimilar('type') },
+      { id: 'select-similar-color', label: 'Select Similar: Same Color', category: 'Polish', shortcut: 'Color', run: () => handleSelectSimilar('color') },
+      { id: 'match-size-both', label: 'Match Selection Size (Width & Height)', category: 'Polish', shortcut: 'Size', run: () => handleMatchSize('both') },
+      { id: 'uniform-gap-h', label: 'Apply Uniform 24px Horizontal Gap', category: 'Polish', shortcut: 'Gap', run: () => handleUniformSpacing('horizontal', 24) },
+      { id: 'export-drawio', label: 'Export Draw.io XML (.drawio)', category: 'Export', shortcut: 'XML', run: handleExportDrawioXml },
+      { id: 'export-mermaid', label: 'Export Mermaid Diagram (.mmd)', category: 'Export', shortcut: 'MMD', run: handleExportMermaid },
+      { id: 'copy-mermaid', label: 'Copy Diagram as Mermaid', category: 'Export', shortcut: 'Copy', run: () => { void handleCopyMermaid(); } },
+      { id: 'export-workshop-report', label: 'Export Workshop Action Report (.md)', category: 'Export', shortcut: 'Report', run: handleExportWorkshopReportMd },
       { id: 'export-md', label: 'Export Executive Specification (.md)', category: 'Export', shortcut: 'MD', run: handleExportMarkdownSpec },
       { id: 'export-json', label: 'Export Compatible JSON v2 (.excalidraw)', category: 'Export', shortcut: 'JSON', run: handleExportJSON },
       { id: 'export-svg', label: 'Export Vector SVG', category: 'Export', shortcut: 'SVG', run: handleExportSVG },
       { id: 'export-deck', label: 'Export Slide Deck (PDF / Slides)', category: 'Export', shortcut: 'PDF', run: handleExportDeck },
       { id: 'history', label: 'Open Version History & Visual Diff', category: 'Workflow', shortcut: 'History', run: () => setShowHistoryDrawer(true) },
       { id: 'share', label: 'Share & Zero-Server Link', category: 'Export', shortcut: 'Share', run: () => setShowShareModal(true) },
-      { id: 'workspace', label: 'Back to Velum Workspace', category: 'Navigation', shortcut: '⌥2', run: onBackToWorkspace },
+      { id: 'workspace', label: 'Back to Calque Workspace', category: 'Navigation', shortcut: '⌥2', run: onBackToWorkspace },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [linkedFile, historyCheckpoints, scene.appState.zenModeEnabled, effectiveTheme, selectedIds]
@@ -10796,6 +12794,19 @@ export function WhiteboardEditor({
             scene.appState.viewBackgroundColor ||
             (effectiveTheme === 'dark' ? '#0D1017' : '#F7F8FA')
           }
+          mentionCandidates={[
+            ...(currentUserName ? [{ name: currentUserName, color: '#4F46E5' }] : []),
+            ...remotePeers.map((p) => ({ name: p.name, color: p.color })),
+            { name: 'Maya Chen', role: 'Product Lead', color: '#059669' },
+            { name: 'Alex Rivera', role: 'Design Lead', color: '#D97706' },
+            { name: 'Priya Nair', role: 'Engineering', color: '#0284C7' },
+            { name: 'Devon Brooks', role: 'Research', color: '#DB2777' },
+          ].filter(
+            (cand, idx, arr) =>
+              cand.name &&
+              cand.name !== 'Local Creator' &&
+              arr.findIndex((o) => o.name.toLowerCase() === cand.name.toLowerCase()) === idx
+          )}
           textAreaRef={textAreaRef}
           selectionSnapshotRef={selectionSnapshotRef}
           editingJustStartedRef={editingJustStartedRef}
@@ -10863,6 +12874,7 @@ export function WhiteboardEditor({
           <FloatingTextToolbar
             element={editingTarget}
             isEditing
+            activeTextValue={editingText}
             anchorBoundsScreen={{
               minX: Math.min(tlScreen.x, brScreen.x),
               minY: Math.min(tlScreen.y, brScreen.y),
@@ -10878,6 +12890,7 @@ export function WhiteboardEditor({
             onPatchElement={(patch) => applyPropertyToSelected(patch)}
             onApplyInlineFormat={handleApplyInlineFormat}
             onToggleListPrefix={handleToggleListPrefix}
+            onToggleHeading={handleToggleHeading}
             onSaveSelectionSnapshot={() => {
               const ta = textAreaRef.current;
               if (ta) {
@@ -11052,6 +13065,9 @@ export function WhiteboardEditor({
           const pos = worldToScreen(worldPin);
           const firstAuthor = cmt.messages[0]?.author || 'Y';
           const initial = firstAuthor.trim().charAt(0).toUpperCase() || String(idx + 1);
+          const rightReserved = showCommentsDrawer ? 372 : 24;
+          const openLeft = pos.x + 312 > viewportSize.width - rightReserved;
+          const openUp = pos.y + 300 > viewportSize.height - 28;
           return (
             <div
               key={cmt.id}
@@ -11077,7 +13093,9 @@ export function WhiteboardEditor({
               {activeCommentId === cmt.id && (
                 <div
                   data-testid="canvas-comment-popover"
-                  className="mt-2 w-[min(18.5rem,calc(100vw-2rem))] rounded-[12px] velum-menu-surface p-3 text-left"
+                  className={`absolute z-30 ${openUp ? 'bottom-full mb-2' : 'top-full mt-2'} ${
+                    openLeft ? 'right-0' : 'left-0'
+                  } w-[min(18.5rem,calc(100vw-2rem))] rounded-[12px] velum-menu-surface p-3 text-left shadow-xl`}
                 >
                   <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--velum-border)]">
                     <div className="min-w-0">
@@ -11115,7 +13133,7 @@ export function WhiteboardEditor({
                       </button>
                     </div>
                   </div>
-                  <div className="space-y-2 max-h-44 overflow-y-auto velum-thin-scroll pr-0.5">
+                  <div className="space-y-2 max-h-32 overflow-y-auto velum-thin-scroll pr-0.5">
                     {cmt.messages.map((m) => (
                       <div key={m.id} className="text-[12px]">
                         <div className="flex items-center justify-between">
@@ -11125,6 +13143,30 @@ export function WhiteboardEditor({
                         <p className="text-[var(--velum-ink-secondary)] mt-0.5 leading-relaxed">{m.text}</p>
                       </div>
                     ))}
+                  </div>
+                  <div className="mt-2 pt-2 border-t border-[var(--velum-border)] flex items-center gap-1 flex-wrap">
+                    {COMMENT_REACTION_EMOJIS.map((emoji) => {
+                      const users = cmt.reactions?.[emoji] || [];
+                      const reacted = users.includes(currentUserName);
+                      return (
+                        <button
+                          key={emoji}
+                          type="button"
+                          data-testid={`comment-popover-react-${emoji}`}
+                          onClick={() => handleToggleCommentReaction(cmt.id, emoji)}
+                          className={`h-6 px-1.5 rounded-[6px] text-[11px] inline-flex items-center gap-1 border cursor-pointer transition-colors ${
+                            reacted
+                              ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                              : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:border-[var(--velum-border-strong)]'
+                          }`}
+                        >
+                          <span>{emoji}</span>
+                          {users.length > 0 && (
+                            <span className="font-mono-tabular text-[10px]">{users.length}</span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                   <form
                     onSubmit={(e) => {
@@ -11184,6 +13226,14 @@ export function WhiteboardEditor({
             >
               {peer.name}
             </span>
+            {remoteCursorChats[peer.clientId]?.text && Date.now() < remoteCursorChats[peer.clientId].expiresAt && (
+              <div
+                data-testid={`remote-cursor-chat-${peer.clientId}`}
+                className="absolute bottom-6 left-2 px-2.5 py-1 rounded-2xl bg-slate-900 border border-slate-700/80 text-white text-[11px] font-medium shadow-lg max-w-[220px] break-words whitespace-normal pointer-events-none animate-in fade-in zoom-in-95 duration-150"
+              >
+                {remoteCursorChats[peer.clientId].text}
+              </div>
+            )}
           </div>
         );
       })}
@@ -11249,6 +13299,20 @@ export function WhiteboardEditor({
               }}
               onRichTableAction={handleRichTableAction}
               onTidyGrid={handleTidyGrid}
+              onSyncToIssueTracker={() => setShowIssueSyncModal(true)}
+              facilitatorMode={facilitatorMode}
+              onToggleFacilitatorLock={handleToggleFacilitatorLockSelected}
+              onConvertStickiesToTable={handleConvertStickiesToTable}
+              onConvertTableToStickies={handleConvertTableToStickies}
+              onAddKanbanCard={handleAddKanbanCard}
+              onSetKanbanWipLimit={handleSetKanbanWipLimit}
+              onOpenEstimationModal={(tab) => setEstimationModalState({ open: true, tab: tab || 'poker' })}
+              onTimelineAction={handleTimelineAction}
+              onUpdateTableFilter={handleUpdateTableFilter}
+              onExportWireframeCode={() => {
+                const compiled = compileWireframeElementsToReactTailwind(selectedElements, scene.title);
+                setCompiledWireframeCode(compiled);
+              }}
               recognizedShapeLabel={
                 recognizedShape && selectedIds.length === 1 && selectedIds[0] === recognizedShape.sourceId
                   ? recognizedShape.result.label
@@ -11318,6 +13382,9 @@ export function WhiteboardEditor({
               onToggleGroup={handleGroupToggle}
               onAlign={handleAlign}
               onDistribute={handleDistribute}
+              onMatchSize={handleMatchSize}
+              onUniformSpacing={handleUniformSpacing}
+              onSelectSimilar={handleSelectSimilar}
               onToggleBold={() => {
                 const nextW = selectedElements[0]?.fontWeight === 'bold' ? 'normal' : 'bold';
                 applyPropertyToSelected({ fontWeight: nextW });
@@ -11459,7 +13526,7 @@ export function WhiteboardEditor({
       {/* Direct On-Canvas Overlays (Spawn +, Corner Radius, Spacing Bars, Compass, Smart Paste, Radial Menu) */}
       <CanvasDirectOverlays
         selectedElements={selectedElements}
-        allVisibleElements={visibleElements}
+        allVisibleElements={inViewportElements}
         allVisibleCount={visibleElements.length}
         scrollX={scene.appState.scrollX}
         scrollY={scene.appState.scrollY}
@@ -11641,8 +13708,8 @@ export function WhiteboardEditor({
           </div>
         )}
 
-      {/* Workshop Ephemeral Rising Emote Burst Overlay */}
-      {workspaceMode === 'workshop' && emoteBursts.length > 0 && (
+      {/* Rising Emote Burst Overlay (Universal across modes) */}
+      {emoteBursts.length > 0 && (
         <div
           aria-hidden="true"
           data-testid="workshop-emote-burst-layer"
@@ -11664,8 +13731,8 @@ export function WhiteboardEditor({
         </div>
       )}
 
-      {/* Workshop Cursor Chat Floating Pill (`/` shortcut or Stickers tray) */}
-      {workspaceMode === 'workshop' && cursorChatOpen && (
+      {/* Cursor Chat Floating Pill (`/` shortcut or Stickers tray) */}
+      {cursorChatOpen && (
         <div
           data-testid="workshop-cursor-chat-pill"
           style={{
@@ -11682,7 +13749,10 @@ export function WhiteboardEditor({
             type="text"
             autoFocus
             value={cursorChatText}
-            onChange={(e) => setCursorChatText(e.target.value)}
+            onChange={(e) => {
+              setCursorChatText(e.target.value);
+              collabRef.current?.sendCursorChat(e.target.value);
+            }}
             onKeyDown={(e) => {
               e.stopPropagation();
               if (e.key === 'Escape') {
@@ -11795,22 +13865,50 @@ export function WhiteboardEditor({
               </div>
             )}
 
-            <div className="flex items-center gap-1.5 pt-1 border-t border-[var(--velum-border)]">
-              <button
-                type="button"
-                data-testid="voting-results-group-winners-btn"
-                onClick={handleHighlightTopVoted}
-                className="flex-1 h-8 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold cursor-pointer"
-              >
-                Group Winners
-              </button>
-              <button
-                type="button"
-                onClick={handleResetWorkshopVotes}
-                className="h-8 px-3 rounded-[8px] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-danger)] text-[11.5px] font-medium cursor-pointer"
-              >
-                Clear Votes
-              </button>
+            <div className="space-y-1.5 pt-1.5 border-t border-[var(--velum-border)]">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="voting-results-group-winners-btn"
+                  onClick={handleHighlightTopVoted}
+                  className="flex-1 h-8 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold cursor-pointer"
+                >
+                  Group Winners
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetWorkshopVotes}
+                  className="h-8 px-3 rounded-[8px] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-danger)] text-[11.5px] font-medium cursor-pointer"
+                >
+                  Clear Votes
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                <button
+                  type="button"
+                  data-testid="voting-export-csv-btn"
+                  onClick={handleExportVotingCsv}
+                  className="h-7 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                >
+                  Export CSV
+                </button>
+                <button
+                  type="button"
+                  data-testid="voting-export-md-btn"
+                  onClick={handleExportWorkshopReportMd}
+                  className="h-7 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                >
+                  Report .md
+                </button>
+                <button
+                  type="button"
+                  data-testid="voting-copy-md-btn"
+                  onClick={() => void handleCopyWorkshopReportMd()}
+                  className="h-7 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                >
+                  Copy MD
+                </button>
+              </div>
             </div>
           </div>
         );
@@ -11930,9 +14028,12 @@ export function WhiteboardEditor({
             onChange={(e) => setEditingTableCell({ ...editingTableCell, value: e.target.value })}
             onBlur={commitTableCellEdit}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === 'Tab') {
+              if (e.key === 'Tab') {
                 e.preventDefault();
-                commitTableCellEdit();
+                advanceTableCellEdit(e.shiftKey ? 'prev' : 'next');
+              } else if (e.key === 'Enter') {
+                e.preventDefault();
+                advanceTableCellEdit(e.shiftKey ? 'up' : 'down');
               } else if (e.key === 'Escape') {
                 e.preventDefault();
                 setEditingTableCell(null);
@@ -11954,6 +14055,33 @@ export function WhiteboardEditor({
           />
         );
       })()}
+
+      {/* Phase 3 Workshop Floating Facilitation Overlays: Breakout Bar, Announcement, Spotlight Banner */}
+      {workspaceMode === 'workshop' && !isPresenting && !scene.appState.zenModeEnabled && (
+        <WorkshopBreakoutOverlays
+          breakoutSession={scene.breakoutSession}
+          activePageId={activePageId}
+          timerSeconds={timerSeconds}
+          broadcastText={broadcastText}
+          onChangeBroadcastText={setBroadcastText}
+          onBroadcastBreakoutMessage={handleBroadcastBreakoutMessage}
+          onRecallBreakoutRooms={handleRecallBreakoutRooms}
+          onSelectPage={handleSelectPage}
+          activeBreakoutAnnouncement={activeBreakoutAnnouncement}
+          onDismissAnnouncement={() => setActiveBreakoutAnnouncement(null)}
+          spotlightPeerId={spotlightPeerId}
+          myClientId={collabRef.current?.getClientId()}
+          currentUserName={currentUserName}
+          spotlightLeaderName={spotlightLeaderName}
+          remotePeers={remotePeers}
+          spotlightFollowerCount={spotlightFollowerCount}
+          followSpotlight={followSpotlight}
+          onToggleFollowSpotlight={() => setFollowSpotlight((v) => !v)}
+          onSummonAll={handleSummonAll}
+          onToggleSpotlight={handleToggleSpotlight}
+          onTakeLead={handleTakeLead}
+        />
+      )}
 
       {/* Quiet Non-Blocking Empty Board Guidance (DOM only, never exported) */}
       {visibleElements.length === 0 && !isPresenting && !ghostPreview && !scene.appState.zenModeEnabled && !editingElementId && (
@@ -12023,17 +14151,22 @@ export function WhiteboardEditor({
           handleImageFile(file, dropWorld);
           return;
         }
+        const isArchive = /\.(rtb|lucid|jam|zip)$/i.test(file.name);
         const reader = new FileReader();
         reader.onload = () => {
           try {
-            const text = String(reader.result || '');
+            const payload =
+              isArchive && reader.result instanceof ArrayBuffer
+                ? new Uint8Array(reader.result)
+                : String(reader.result || '');
             let importedEls: ExcalidrawElement[] = [];
             let summaryMsg = '';
             try {
-              const res = importAnyDeveloperFile(file.name, text, dropWorld, effectiveTheme);
+              const res = importAnyDeveloperFile(file.name, payload, dropWorld, effectiveTheme);
               importedEls = res.elements;
               summaryMsg = res.summary;
             } catch {
+              const text = typeof payload === 'string' ? payload : new TextDecoder().decode(payload);
               const fallback = parseImportedFileToElements(
                 file.name,
                 text,
@@ -12054,7 +14187,11 @@ export function WhiteboardEditor({
             triggerToast(`Could not parse ${file.name}`);
           }
         };
-        reader.readAsText(file);
+        if (isArchive) {
+          reader.readAsArrayBuffer(file);
+        } else {
+          reader.readAsText(file);
+        }
       }}
       data-workspace-mode={workspaceMode}
       data-sketch-heading={sketchHeadingFont}
@@ -12080,10 +14217,35 @@ export function WhiteboardEditor({
         }}
       />
 
-      {/* Accessible Screen-Reader Live Region */}
+      {/* Accessible Screen-Reader Live Region & Canvas ARIA DOM Mirror */}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {liveAnnouncement}
       </div>
+      <CanvasAriaMirror
+        elements={visibleElements}
+        selectedIds={selectedIds}
+        comments={scene.comments}
+        sceneTitle={scene.title}
+        onSelectElement={(elementId) => {
+          const target = visibleElements.find((e) => e.id === elementId);
+          if (target) {
+            setSelectedIds([target.id]);
+            focusElementInViewport(target);
+            setLiveAnnouncement(formatSelectionLiveAnnouncement([target], visibleElements.length));
+          }
+        }}
+        onEditElementText={(elementId) => {
+          const target = visibleElements.find((e) => e.id === elementId);
+          if (target) {
+            setSelectedIds([target.id]);
+            startInlineTextEditing(
+              target.id,
+              target.type === 'frame' ? target.frameName || '' : target.text || '',
+              'main'
+            );
+          }
+        }}
+      />
 
       {/* ===================================================================== */}
       {/* DEDICATED MOBILE-FIRST STUDIO SHELL (< 640px)                         */}
@@ -12131,6 +14293,14 @@ export function WhiteboardEditor({
           zenMode={Boolean(scene.appState.zenModeEnabled)}
           onExitZen={() => updateAppState({ zenModeEnabled: false })}
           viewMode={Boolean(scene.appState.viewModeEnabled)}
+          onOpenTraceReference={
+            workspaceMode === 'sketch'
+              ? () => {
+                  closeAllTransientPopovers();
+                  setShowTraceRefModal(true);
+                }
+              : undefined
+          }
         />
       )}
 
@@ -12284,7 +14454,7 @@ export function WhiteboardEditor({
           >
             <span className="flex items-center gap-2 font-medium text-[var(--velum-ink-secondary)]">
               <VelumBrandMark className="w-3.5 h-3.5" />
-              Velum Overview
+              Calque Overview
             </span>
           </button>
 
@@ -12524,7 +14694,7 @@ export function WhiteboardEditor({
               className="h-7 px-2 rounded-[6px] flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 transition-colors"
             >
               <VelumBrandMark className="w-4 h-4 shrink-0" />
-              <span className="hidden lg:inline">Overview</span>
+              <span className="hidden 2xl:inline">Overview</span>
             </button>
 
             <button
@@ -12552,7 +14722,7 @@ export function WhiteboardEditor({
                   title={scene.title}
                   value={scene.title}
                   onChange={(e) => onUpdateScene({ ...scene, title: e.target.value })}
-                  className="bg-transparent font-semibold text-[13px] text-[var(--velum-ink)] w-32 md:w-40 lg:w-44 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 h-7 transition-colors"
+                  className="bg-transparent font-semibold text-[12.5px] text-[var(--velum-ink)] w-24 md:w-28 xl:w-32 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 h-7 transition-colors"
                 />
                 <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
                 <div className="flex items-center gap-0.5 shrink-0">
@@ -12582,7 +14752,7 @@ export function WhiteboardEditor({
           </div>
 
           {!scene.appState.zenModeEnabled && (
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               <div
                 role="tablist"
                 aria-label="Workshop Phases"
@@ -12601,7 +14771,7 @@ export function WhiteboardEditor({
                         updateAppState({ workshopStage: stage });
                         triggerToast(`Workshop phase → ${stage[0].toUpperCase() + stage.slice(1)}`);
                       }}
-                      className={`h-6.5 px-3 rounded-[6px] text-[11.5px] capitalize cursor-pointer transition-all ${
+                      className={`h-6.5 px-2.5 rounded-[6px] text-[11px] capitalize cursor-pointer transition-all ${
                         active
                           ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
                           : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'
@@ -12619,12 +14789,12 @@ export function WhiteboardEditor({
             <div className="relative flex items-center gap-1 shrink-0">
               <div
                 data-testid="workshop-header-collab-cluster"
-                className="relative flex items-center gap-1 mr-1 pr-1.5 border-r border-[var(--velum-border)] shrink-0"
+                className="relative flex items-center gap-0.5 mr-0.5 pr-1 border-r border-[var(--velum-border)] shrink-0"
               >
                 {timerRunning && (
                   <div
                     data-testid="workshop-running-timer-pill"
-                    className="flex items-center h-7 px-2 gap-1.5 rounded-[6px] bg-[var(--velum-accent-soft)] border border-[var(--velum-accent)]/35 mr-0.5"
+                    className="flex items-center h-7 px-1.5 gap-1 rounded-[6px] bg-[var(--velum-accent-soft)] border border-[var(--velum-accent)]/35 mr-0.5"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-accent)]" />
                     <span
@@ -12654,19 +14824,49 @@ export function WhiteboardEditor({
                   </div>
                 )}
 
+                {stopwatchRunning && !timerRunning && (
+                  <div
+                    data-testid="workshop-running-stopwatch-pill"
+                    className="flex items-center h-7 px-2 gap-1.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border-strong)] mr-0.5"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <span
+                      data-testid="workshop-running-stopwatch-readout"
+                      className="font-mono-tabular text-[12px] font-semibold text-[var(--velum-ink)]"
+                    >
+                      {formatClockMMSS(stopwatchSeconds)}
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="workshop-running-stopwatch-lap"
+                      onClick={handleCaptureStopwatchLap}
+                      className="text-[10.5px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
+                    >
+                      Lap
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStopwatchRunning(false)}
+                      className="text-[10.5px] font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                    >
+                      Pause
+                    </button>
+                  </div>
+                )}
+
                 <div className="relative">
                   <button
                     type="button"
                     data-testid="workshop-header-timer-btn"
-                    data-active={workshopHeaderPopover === 'timer' || timerRunning ? 'true' : 'false'}
-                    title="Workshop Countdown Timer"
+                    data-active={workshopHeaderPopover === 'timer' || timerRunning || stopwatchRunning ? 'true' : 'false'}
+                    title="Workshop Countdown Timer & Stopwatch"
                     onClick={() => {
                       const next = workshopHeaderPopover === 'timer' ? null : 'timer';
                       closeAllTransientPopovers();
                       setWorkshopHeaderPopover(next);
                     }}
-                    className={`h-7 px-2 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
-                      workshopHeaderPopover === 'timer' || timerRunning
+                    className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                      workshopHeaderPopover === 'timer' || timerRunning || stopwatchRunning
                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                         : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                     }`}
@@ -12675,18 +14875,18 @@ export function WhiteboardEditor({
                       <circle cx="9" cy="10" r="6" />
                       <path d="M9 7v3.2l2.1 1.3M7 2.5h4" />
                     </svg>
-                    <span className="hidden md:inline">Timer</span>
+                    <span className="hidden 2xl:inline">Timer</span>
                   </button>
 
                   {workshopHeaderPopover === 'timer' && (
                     <div
                       data-testid="workshop-header-timer-popover"
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="fixed top-[48px] right-[180px] z-50 w-64 rounded-[10px] velum-menu-surface p-3 space-y-2.5 text-[12px]"
+                      className="fixed top-[48px] right-[180px] z-50 w-72 rounded-[10px] velum-menu-surface p-3 space-y-2.5 text-[12px]"
                     >
                       <div className="flex items-center justify-between pb-1.5 border-b border-[var(--velum-border)]">
                         <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                          Workshop Timer
+                          Workshop Clock
                         </span>
                         <button
                           type="button"
@@ -12697,64 +14897,208 @@ export function WhiteboardEditor({
                           <IconClose className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <div className="flex items-center justify-center gap-2 py-1">
-                        <span className="font-mono-tabular text-[22px] font-bold text-[var(--velum-ink)]">
-                          {String(Math.floor(timerSeconds / 60)).padStart(2, '0')}:
-                          {String(timerSeconds % 60).padStart(2, '0')}
-                        </span>
+
+                      {/* Countdown | Stopwatch Segmented Tabs */}
+                      <div className="grid grid-cols-2 gap-1 p-0.5 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
                         <button
                           type="button"
-                          data-testid="workshop-timer-add1m-btn"
-                          onClick={handleAddOneMinuteTimer}
-                          className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-accent)] cursor-pointer"
+                          data-testid="workshop-clock-tab-countdown"
+                          onClick={() => setWorkshopClockMode('countdown')}
+                          className={`h-7 rounded-[6px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                            workshopClockMode === 'countdown'
+                              ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs'
+                              : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                          }`}
                         >
-                          +1m
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-4 gap-1">
-                        {[1, 3, 5, 10].map((min) => (
-                          <button
-                            key={min}
-                            type="button"
-                            data-testid={`workshop-timer-preset-${min}`}
-                            onClick={() => handleSelectWorkshopTimerPreset(min)}
-                            className={`h-7 rounded-[6px] border text-[11px] font-semibold cursor-pointer transition-colors ${
-                              workshopTimerPresetMin === min && !timerRunning
-                                ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                                : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
-                            }`}
-                          >
-                            {min}m
-                          </button>
-                        ))}
-                      </div>
-                      <label className="flex items-center justify-between text-[11.5px] text-[var(--velum-ink-secondary)] pt-0.5 cursor-pointer">
-                        <span>Completion chime</span>
-                        <input
-                          type="checkbox"
-                          checked={timerChimeEnabled}
-                          onChange={(e) => setTimerChimeEnabled(e.target.checked)}
-                          className="accent-[var(--velum-accent)] cursor-pointer"
-                        />
-                      </label>
-                      <div className="flex items-center gap-1.5 pt-0.5">
-                        <button
-                          type="button"
-                          data-testid="workshop-timer-toggle-btn"
-                          onClick={handleToggleWorkshopTimer}
-                          className="flex-1 h-8 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-semibold cursor-pointer"
-                        >
-                          {timerRunning ? 'Pause' : 'Start Timer'}
+                          Countdown
                         </button>
                         <button
                           type="button"
-                          data-testid="workshop-timer-reset-btn"
-                          onClick={handleResetWorkshopTimer}
-                          className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium cursor-pointer"
+                          data-testid="workshop-clock-tab-stopwatch"
+                          onClick={() => setWorkshopClockMode('stopwatch')}
+                          className={`h-7 rounded-[6px] text-[11px] font-semibold transition-colors cursor-pointer ${
+                            workshopClockMode === 'stopwatch'
+                              ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs'
+                              : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                          }`}
                         >
-                          Reset
+                          Stopwatch
                         </button>
                       </div>
+
+                      {workshopClockMode === 'countdown' ? (
+                        <>
+                          <div className="flex items-center justify-center gap-2 py-1">
+                            <span className="font-mono-tabular text-[22px] font-bold text-[var(--velum-ink)]">
+                              {formatClockMMSS(timerSeconds)}
+                            </span>
+                            <button
+                              type="button"
+                              data-testid="workshop-timer-add1m-btn"
+                              onClick={handleAddOneMinuteTimer}
+                              className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-accent)] cursor-pointer"
+                            >
+                              +1m
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-4 gap-1">
+                            {[1, 3, 5, 10].map((min) => (
+                              <button
+                                key={min}
+                                type="button"
+                                data-testid={`workshop-timer-preset-${min}`}
+                                onClick={() => handleSelectWorkshopTimerPreset(min)}
+                                className={`h-7 rounded-[6px] border text-[11px] font-semibold cursor-pointer transition-colors ${
+                                  workshopTimerPresetMin === min && !timerRunning
+                                    ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                                    : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                                }`}
+                              >
+                                {min}m
+                              </button>
+                            ))}
+                          </div>
+                          <label className="flex items-center justify-between text-[11.5px] text-[var(--velum-ink-secondary)] pt-0.5 cursor-pointer">
+                            <span>Completion chime</span>
+                            <input
+                              type="checkbox"
+                              checked={timerChimeEnabled}
+                              onChange={(e) => setTimerChimeEnabled(e.target.checked)}
+                              className="accent-[var(--velum-accent)] cursor-pointer"
+                            />
+                          </label>
+                          <div className="space-y-1.5 pt-1 border-t border-[var(--velum-border)]">
+                            <div className="flex items-center justify-between text-[11px] text-[var(--velum-ink-secondary)]">
+                              <span className="font-medium">Focus Soundscape</span>
+                              {focusSoundMode !== 'off' && (
+                                <span className="inline-flex items-center gap-1 text-[10px] text-emerald-500 font-medium">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                                  playing
+                                </span>
+                              )}
+                            </div>
+                            <div className="grid grid-cols-4 gap-1">
+                              {(['off', 'lofi', 'rain', 'chimes'] as const).map((mode) => (
+                                <button
+                                  key={mode}
+                                  type="button"
+                                  data-testid={`workshop-soundscape-${mode}`}
+                                  onClick={() => {
+                                    setFocusSoundMode(mode);
+                                    if (mode === 'off') {
+                                      canvasAudio.stopFocusSound();
+                                      setLofiActive(false);
+                                    } else {
+                                      canvasAudio.startFocusSound(mode);
+                                      setLofiActive(mode === 'lofi');
+                                    }
+                                  }}
+                                  className={`h-6 rounded-[5px] text-[10.5px] font-semibold border capitalize cursor-pointer transition-colors ${
+                                    focusSoundMode === mode
+                                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border-[var(--velum-accent)]'
+                                      : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] border-[var(--velum-border)] hover:text-[var(--velum-ink)]'
+                                  }`}
+                                >
+                                  {mode === 'off' ? 'Mute' : mode === 'lofi' ? 'Lo-Fi' : mode}
+                                </button>
+                              ))}
+                            </div>
+                            {focusSoundMode !== 'off' && (
+                              <div className="flex items-center gap-2 pt-0.5 text-[11px] text-[var(--velum-ink-muted)]">
+                                <span>Vol</span>
+                                <input
+                                  type="range"
+                                  min="0.1"
+                                  max="1"
+                                  step="0.05"
+                                  value={focusSoundVolume}
+                                  data-testid="workshop-soundscape-volume-slider"
+                                  onChange={(e) => {
+                                    const val = parseFloat(e.target.value);
+                                    setFocusSoundVolume(val);
+                                    canvasAudio.setMasterVolume(val);
+                                  }}
+                                  className="flex-1 h-1 bg-[var(--velum-border)] rounded appearance-none cursor-pointer accent-[var(--velum-accent)]"
+                                />
+                                <span className="tabular-nums text-[10px] w-6">{Math.round(focusSoundVolume * 100)}%</span>
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 pt-0.5">
+                            <button
+                              type="button"
+                              data-testid="workshop-timer-toggle-btn"
+                              onClick={handleToggleWorkshopTimer}
+                              className="flex-1 h-8 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-semibold cursor-pointer"
+                            >
+                              {timerRunning ? 'Pause' : 'Start Timer'}
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="workshop-timer-reset-btn"
+                              onClick={handleResetWorkshopTimer}
+                              className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium cursor-pointer"
+                            >
+                              Reset
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-center py-1.5">
+                            <span
+                              data-testid="workshop-stopwatch-readout"
+                              className="font-mono-tabular text-[26px] font-bold text-[var(--velum-ink)] tracking-tight"
+                            >
+                              {formatClockMMSS(stopwatchSeconds)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              data-testid="workshop-stopwatch-toggle-btn"
+                              onClick={() => setStopwatchRunning((r) => !r)}
+                              className="flex-1 h-8 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-semibold cursor-pointer"
+                            >
+                              {stopwatchRunning ? 'Pause' : stopwatchSeconds > 0 ? 'Resume' : 'Start'}
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="workshop-stopwatch-lap-btn"
+                              onClick={handleCaptureStopwatchLap}
+                              className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border-strong)] text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-semibold cursor-pointer"
+                            >
+                              Lap
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="workshop-stopwatch-reset-btn"
+                              onClick={handleResetStopwatch}
+                              className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium cursor-pointer"
+                            >
+                              Reset
+                            </button>
+                          </div>
+                          {stopwatchLaps.length > 0 && (
+                            <div
+                              data-testid="workshop-stopwatch-laps"
+                              className="pt-2 border-t border-[var(--velum-border)] space-y-1 max-h-32 overflow-y-auto velum-thin-scroll"
+                            >
+                              {stopwatchLaps.map((lap) => (
+                                <div
+                                  key={lap.id}
+                                  className="flex items-center justify-between text-[11px] px-2 py-1 rounded-[6px] bg-[var(--velum-surface-muted)]"
+                                >
+                                  <span className="font-medium text-[var(--velum-ink)]">{lap.label}</span>
+                                  <span className="font-mono-tabular text-[var(--velum-ink-secondary)]">
+                                    +{formatClockMMSS(lap.splitSeconds)} · {formatClockMMSS(lap.elapsedSeconds)}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
@@ -12913,20 +15257,193 @@ export function WhiteboardEditor({
                   )}
                 </div>
 
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-testid="workshop-playbook-btn"
+                    data-active={workshopHeaderPopover === 'playbook' || Boolean(activePlaybookPhaseId) ? 'true' : 'false'}
+                    title="Guided Facilitation Playbook (Silent Ideate → Cluster → Blind Vote → Decide)"
+                    onClick={() => {
+                      const next = workshopHeaderPopover === 'playbook' ? null : 'playbook';
+                      closeAllTransientPopovers();
+                      setWorkshopHeaderPopover(next);
+                    }}
+                    className={`h-7 px-1.5 rounded-[6px] text-[11.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                      workshopHeaderPopover === 'playbook' || activePlaybookPhaseId
+                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                        : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                    }`}
+                  >
+                    <IconSpark className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden 2xl:inline">Playbook</span>
+                  </button>
+                  {workshopHeaderPopover === 'playbook' && (
+                    <div
+                      data-testid="workshop-playbook-popover"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className="fixed top-[48px] right-[180px] z-50 w-76 rounded-[12px] velum-menu-surface p-3 space-y-2.5 text-[12px]"
+                    >
+                      <div className="flex items-center justify-between pb-1.5 border-b border-[var(--velum-border)]">
+                        <div>
+                          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                            Guided Playbook
+                          </div>
+                          <div className="text-[11px] text-[var(--velum-ink-secondary)]">
+                            One-click timer, privacy &amp; voting presets
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          aria-label="Close Guided Playbook"
+                          onClick={() => setWorkshopHeaderPopover(null)}
+                          className="w-6 h-6 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                        >
+                          <IconClose className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {WORKSHOP_PLAYBOOK_PHASES.map((phase) => {
+                          const isActive = activePlaybookPhaseId === phase.id;
+                          const mins = Math.max(1, Math.round(phase.durationSeconds / 60));
+                          return (
+                            <button
+                              key={phase.id}
+                              type="button"
+                              data-testid={`workshop-phase-${phase.id}`}
+                              onClick={() => handleRunWorkshopPlaybookPhase(phase)}
+                              className={`w-full text-left p-2 rounded-[8px] border transition-colors cursor-pointer space-y-0.5 ${
+                                isActive
+                                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)]/70'
+                                  : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 hover:border-[var(--velum-accent)]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-semibold text-[12px] text-[var(--velum-ink)]">
+                                  {phase.label}
+                                </span>
+                                <span className="font-mono text-[10px] text-[var(--velum-accent)] font-semibold">
+                                  {mins}m
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-[var(--velum-ink-secondary)] leading-snug">
+                                {phase.description}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="pt-1.5 border-t border-[var(--velum-border)] flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="playbook-export-report-btn"
+                          onClick={() => {
+                            handleExportWorkshopReportMd();
+                            setWorkshopHeaderPopover(null);
+                          }}
+                          className="flex-1 h-7.5 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold cursor-pointer"
+                        >
+                          Export Action Report (.md)
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="playbook-open-results-btn"
+                          onClick={() => {
+                            setShowVotingResultsModal(true);
+                            setWorkshopHeaderPopover(null);
+                          }}
+                          className="h-7.5 px-2.5 rounded-[7px] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink)] hover:border-[var(--velum-accent)] cursor-pointer"
+                        >
+                          Results
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-testid="workshop-header-randomizer-btn"
+                    data-active={workshopHeaderPopover === 'randomizer' ? 'true' : 'false'}
+                    title="Random Idea Picker & Breakout Group Generator"
+                    onClick={() => {
+                      const next = workshopHeaderPopover === 'randomizer' ? null : 'randomizer';
+                      closeAllTransientPopovers();
+                      setWorkshopHeaderPopover(next);
+                    }}
+                    className={`h-7 px-1.5 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                      workshopHeaderPopover === 'randomizer'
+                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                        : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                    }`}
+                  >
+                    <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="3" width="12" height="12" rx="2.5" />
+                      <circle cx="6.5" cy="6.5" r="0.9" fill="currentColor" />
+                      <circle cx="11.5" cy="6.5" r="0.9" fill="currentColor" />
+                      <circle cx="9" cy="9" r="0.9" fill="currentColor" />
+                      <circle cx="6.5" cy="11.5" r="0.9" fill="currentColor" />
+                      <circle cx="11.5" cy="11.5" r="0.9" fill="currentColor" />
+                    </svg>
+                    <span className="hidden 2xl:inline">Randomize</span>
+                  </button>
+                  {workshopHeaderPopover === 'randomizer' && (
+                    <WorkshopRandomizerPopover
+                      theme={effectiveTheme}
+                      elements={visibleElements}
+                      activePeerNames={[currentUserName, ...remotePeers.map((p) => p.name)].filter(Boolean)}
+                      onFocusElement={handleFocusWorkshopElement}
+                      onSpawnBreakoutGroups={handleSpawnBreakoutGroups}
+                      onLaunchBreakoutRooms={handleLaunchBreakoutRooms}
+                      onClose={() => setWorkshopHeaderPopover(null)}
+                    />
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="workshop-header-facilitator-btn"
+                  data-active={facilitatorMode ? 'true' : 'false'}
+                  title={
+                    facilitatorMode
+                      ? 'Facilitator Mode Active (can apply/unlock Host Locks) — Click to preview Participant View'
+                      : 'Participant View (Host-locked templates are protected) — Click to enable Facilitator Mode'
+                  }
+                  onClick={() => {
+                    const next = !facilitatorMode;
+                    setFacilitatorMode(next);
+                    triggerToast(
+                      next
+                        ? 'Facilitator Mode enabled — Host Lock controls unlocked'
+                        : 'Participant View active — Host-locked frames are protected'
+                    );
+                  }}
+                  className={`h-7 px-1.5 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                    facilitatorMode
+                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                      : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  }`}
+                >
+                  <IconLock className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden 2xl:inline">{facilitatorMode ? 'Host' : 'Guest'}</span>
+                </button>
+
                 <button
                   type="button"
                   data-testid="workshop-header-blind-btn"
                   data-active={privateBrainstormActive ? 'true' : 'false'}
                   title={privateBrainstormActive ? 'Reveal Private Brainstorm' : 'Blind / Private Brainstorm (blur stickies)'}
                   onClick={handleTogglePrivateBrainstorm}
-                  className={`h-7 px-2 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`h-7 px-1.5 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                     privateBrainstormActive
                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                       : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                   }`}
                 >
                   <IconEye className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden lg:inline">{privateBrainstormActive ? 'Reveal' : 'Private'}</span>
+                  <span className="hidden 2xl:inline">{privateBrainstormActive ? 'Reveal' : 'Private'}</span>
                 </button>
 
                 <button
@@ -12935,13 +15452,49 @@ export function WhiteboardEditor({
                   data-active={spotlightPeerId ? 'true' : 'false'}
                   title="Spotlight / Follow Me"
                   onClick={handleToggleSpotlight}
-                  className={`h-7 px-2 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                     spotlightPeerId
                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                       : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                   }`}
                 >
-                  <span>{spotlightPeerId ? 'Spotlight On' : 'Spotlight'}</span>
+                  <span>
+                    {spotlightPeerId
+                      ? `Spotlight${spotlightFollowerCount > 0 ? ` · ${spotlightFollowerCount}` : ' On'}`
+                      : 'Spotlight'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="workshop-header-summon-btn"
+                  title="Summon Everyone to Your Viewport"
+                  onClick={handleSummonAll}
+                  className="h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]"
+                >
+                  <span>Summon</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="workshop-header-talktrack-btn"
+                  title="Record & Play Async Talktrack Walkthroughs"
+                  onClick={() => {
+                    closeAllTransientPopovers();
+                    setShowTalktrackModal(true);
+                  }}
+                  className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                    showTalktrackModal || (scene.talktracks && scene.talktracks.length > 0)
+                      ? 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                      : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  }`}
+                >
+                  <span>
+                    Talktrack
+                    {scene.talktracks && scene.talktracks.length > 0
+                      ? ` (${scene.talktracks.length})`
+                      : ''}
+                  </span>
                 </button>
 
                 <button
@@ -12949,7 +15502,7 @@ export function WhiteboardEditor({
                   data-testid="workshop-header-raisehand-btn"
                   title="Raise Hand in Facilitator Queue"
                   onClick={handleToggleRaiseHand}
-                  className={`h-7 px-2 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                     raisedHands.some((h) => h.clientId === collabRef.current?.getClientId())
                       ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                       : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -12963,14 +15516,14 @@ export function WhiteboardEditor({
                     type="button"
                     data-testid="workshop-header-audio-btn"
                     data-active={localMediaActive || screenSharing || showAudioHuddlePopover ? 'true' : 'false'}
-                    title="Live Audio & Screen Huddle (WebRTC)"
+                    title="Live Audio, Screen & Captions Huddle (WebRTC)"
                     onClick={() => {
                       const next = !showAudioHuddlePopover;
                       closeAllTransientPopovers();
                       setShowAudioHuddlePopover(next);
                     }}
-                    className={`h-7 px-2 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
-                      localMediaActive || screenSharing
+                    className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                      localMediaActive || screenSharing || captionsEnabled
                         ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                         : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                     }`}
@@ -12981,12 +15534,17 @@ export function WhiteboardEditor({
                     <div
                       data-testid="workshop-header-audio-popover"
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="fixed top-[48px] right-[160px] z-50 w-72 rounded-[10px] velum-menu-surface p-3 space-y-2.5 text-[12px]"
+                      className="fixed top-[48px] right-[120px] z-50 w-80 rounded-[12px] velum-menu-surface p-3 space-y-2.5 text-[12px]"
                     >
                       <div className="flex items-center justify-between pb-1.5 border-b border-[var(--velum-border)]">
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                          Live WebRTC Huddle
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                            Live WebRTC Huddle
+                          </span>
+                          <span className="text-[10px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                            {rtcTurnConfigured ? 'TURN Ready' : 'STUN Direct'}
+                          </span>
+                        </div>
                         <button
                           type="button"
                           onClick={() => setShowAudioHuddlePopover(false)}
@@ -13021,24 +15579,111 @@ export function WhiteboardEditor({
                           ))}
                         </div>
                       )}
-                      <div className="grid grid-cols-2 gap-1.5">
+                      <div className="grid grid-cols-3 gap-1.5">
                         <button
                           type="button"
                           data-testid="workshop-rtc-mic-btn"
                           onClick={() => void handleToggleHuddleAudio()}
-                          className="h-8 px-2 rounded-[7px] bg-[var(--velum-accent)] text-white text-[11.5px] font-semibold cursor-pointer"
+                          className="h-8 px-2 rounded-[7px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                         >
-                          {localMediaActive ? (audioMuted ? 'Unmute Mic' : 'Mute Mic') : 'Join Audio'}
+                          {localMediaActive ? (audioMuted ? 'Unmute' : 'Mute') : 'Join Mic'}
                         </button>
                         <button
                           type="button"
                           data-testid="workshop-rtc-screen-btn"
                           onClick={() => void handleToggleHuddleScreen()}
-                          className="h-8 px-2 rounded-[7px] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                          className="h-8 px-2 rounded-[7px] border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
                         >
-                          {screenSharing ? 'Stop Share' : 'Share Screen'}
+                          {screenSharing ? 'Stop Share' : 'Share'}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="workshop-huddle-captions-btn"
+                          onClick={handleToggleCaptions}
+                          className={`h-8 px-2 rounded-[7px] border text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
+                            captionsEnabled
+                              ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                              : 'border-[var(--velum-border)] text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                          }`}
+                        >
+                          {captionsEnabled ? 'CC On' : 'CC Off'}
                         </button>
                       </div>
+
+                      {/* Live Captions & Transcript Feed */}
+                      <div className="pt-2 border-t border-[var(--velum-border)] space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                            Live Transcript ({huddleCaptions.length})
+                          </span>
+                          {huddleCaptions.length > 0 && (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                data-testid="workshop-huddle-to-sticky-btn"
+                                onClick={handleAddTranscriptSticky}
+                                className="text-[10.5px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
+                              >
+                                To Sticky
+                              </button>
+                              <button
+                                type="button"
+                                data-testid="workshop-huddle-download-btn"
+                                onClick={handleDownloadTranscriptTxt}
+                                className="text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                              >
+                                .txt
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        <div
+                          data-testid="workshop-huddle-transcript"
+                          className="max-h-28 overflow-y-auto velum-thin-scroll rounded-[8px] bg-[var(--velum-surface-muted)]/70 p-2 space-y-1 text-[11px]"
+                        >
+                          {huddleCaptions.length === 0 ? (
+                            <div className="text-[var(--velum-ink-muted)]">
+                              Enable CC or log spoken decisions below.
+                            </div>
+                          ) : (
+                            huddleCaptions.map((cap) => (
+                              <div key={cap.id} className="leading-snug text-[var(--velum-ink-secondary)]">
+                                <span className="font-mono-tabular text-[10px] text-[var(--velum-ink-muted)] mr-1">
+                                  {cap.timestamp}
+                                </span>
+                                <span className="font-semibold text-[var(--velum-ink)]">
+                                  {cap.speaker}:{' '}
+                                </span>
+                                <span>{cap.text}</span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            handleSubmitManualCaption();
+                          }}
+                          className="flex items-center gap-1.5"
+                        >
+                          <input
+                            type="text"
+                            data-testid="workshop-huddle-caption-input"
+                            value={captionDraft}
+                            onChange={(e) => setCaptionDraft(e.target.value)}
+                            placeholder="Add live caption / decision..."
+                            className="flex-1 h-7 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)]"
+                          />
+                          <button
+                            type="submit"
+                            data-testid="workshop-huddle-caption-submit"
+                            className="h-7 px-2 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                          >
+                            Log
+                          </button>
+                        </form>
+                      </div>
+
                       {(localMediaActive || screenSharing) && (
                         <button
                           type="button"
@@ -13072,8 +15717,8 @@ export function WhiteboardEditor({
                 type="button"
                 data-testid="top-comment-btn"
                 data-active={tool === 'comment' || showCommentsDrawer ? 'true' : 'false'}
-                title="Comments & Pinned Review Threads (C)"
-                aria-label="Comments"
+                title={`Comments & Notification Inbox (${workshopNotifications.unreadCount} unread) (C)`}
+                aria-label="Comments and Inbox"
                 onClick={() => toggleCommentsDrawer()}
                 className={`h-7 px-2 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   tool === 'comment' || showCommentsDrawer
@@ -13082,9 +15727,9 @@ export function WhiteboardEditor({
                 }`}
               >
                 <IconComment className="w-4 h-4" />
-                {scene.comments.filter((c) => !c.resolved).length > 0 && (
-                  <span className="font-mono-tabular text-[10.5px] font-semibold px-1 rounded bg-[var(--velum-accent)] text-white">
-                    {scene.comments.filter((c) => !c.resolved).length}
+                {(scene.comments.filter((c) => !c.resolved).length > 0 || workshopNotifications.unreadCount > 0) && (
+                  <span className="font-mono-tabular text-[10.5px] font-semibold px-1 rounded bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c]">
+                    {scene.comments.filter((c) => !c.resolved).length || workshopNotifications.unreadCount}
                   </span>
                 )}
               </button>
@@ -13549,6 +16194,9 @@ export function WhiteboardEditor({
             selectedElements={selectedElements}
             onAlign={handleAlign}
             onDistribute={handleDistribute}
+            onMatchSize={handleMatchSize}
+            onUniformSpacing={handleUniformSpacing}
+            onSelectSimilar={handleSelectSimilar}
             onPatchSelected={(patch) => applyPropertyToSelected(patch)}
             onReorderLayer={handleReorderLayer}
             onFlip={handleFlipSelected}
@@ -13613,6 +16261,26 @@ export function WhiteboardEditor({
             onUpdateFrameMeta={handleUpdateFrameMeta}
             onExportPDF={handleExportPDF}
             onExportPPTX={handleExportPPTX}
+            inkSmoothing={inkSmoothing}
+            onChangeInkSmoothing={(pct) => updateAppState({ inkSmoothing: pct })}
+            eraserMode={eraserMode}
+            onChangeEraserMode={(nextMode) => {
+              setEraserMode(nextMode);
+              updateAppState({ eraserMode: nextMode });
+              triggerToast(nextMode === 'stroke' ? 'Eraser: Slice ink paths' : 'Eraser: Remove whole shapes');
+            }}
+            onOpenTraceReference={() => {
+              closeAllTransientPopovers();
+              setShowTraceRefModal(true);
+            }}
+            onBeautifySelection={handleBeautifySketch}
+            lastRecognizedLabel={recognizedShape ? recognizedShape.result.label : null}
+            onConvertLastStrokeToShape={handleConvertRecognizedShape}
+            onDismissRecognizedShape={() => setRecognizedShape(null)}
+            customLibraries={customLibraries}
+            onInsertLibraryKit={handleInsertLibraryKit}
+            onSaveSelectionToLibrary={onSaveSelectionToLibrary}
+            onImportLibraries={onImportLibraries}
           >
             {canvasViewportNode}
           </SketchDesignShell>
@@ -13639,13 +16307,15 @@ export function WhiteboardEditor({
             viewportCenter={canvasCenterWorld}
             currentUserName={currentUserName}
             onInsertElement={(el, label) => {
-              commitElements([...sceneRef.current.elements, el], true, label || 'Insert Workshop Item');
-              setSelectedIds([el.id]);
+              const [staggeredEl] = offsetElementsToPreventStacking([el], sceneRef.current.elements);
+              commitElements([...sceneRef.current.elements, staggeredEl], true, label || 'Insert Workshop Item');
+              setSelectedIds([staggeredEl.id]);
               setTool('selection');
             }}
             onInsertElements={(els, label) => {
-              commitElements([...sceneRef.current.elements, ...els], true, label || 'Insert Workshop Board');
-              setSelectedIds(els.map((e) => e.id));
+              const staggeredEls = offsetElementsToPreventStacking(els, sceneRef.current.elements);
+              commitElements([...sceneRef.current.elements, ...staggeredEls], true, label || 'Insert Workshop Board');
+              setSelectedIds(staggeredEls.map((e) => e.id));
               setTool('selection');
             }}
             onInsertRichTable={() => {
@@ -13653,6 +16323,9 @@ export function WhiteboardEditor({
               setTableInputText('Workstream,Owner,Priority,Status\nCheckout Flow,Maya,P0,In Progress\nSSO & 2FA,Alex,P0,Done\nTelemetry API,Priya,P1,Todo');
               setShowTableModal(true);
             }}
+            onConvertStickiesToTable={handleConvertStickiesToTable}
+            onConvertTableToStickies={handleConvertTableToStickies}
+            onOpenEstimationModal={(tab) => setEstimationModalState({ open: true, tab: tab || 'poker' })}
             onOpenWorkshopAiAssist={() => {
               setShowWorkshopAiModal(true);
               void handleRequestWorkshopAiPreview();
@@ -13684,6 +16357,16 @@ export function WhiteboardEditor({
             cursorChatActive={cursorChatOpen}
             onInsertStickyPaletteItem={handleInsertStickyPaletteItem}
             onSummarizeBoard={handleSummarizeWorkshop}
+            allPageElements={allPageElements}
+            onApplyMagicSort={(updatedStickies, headers) => {
+              const updatedMap = new Map(updatedStickies.map((s) => [s.id, s]));
+              const nextElements = [
+                ...sceneRef.current.elements.map((el) => updatedMap.get(el.id) || el),
+                ...headers,
+              ];
+              commitElements(nextElements, true, 'Magic Sort Stickies');
+              triggerToast(`Clustered ${updatedStickies.length} stickies into organized columns`);
+            }}
             externalStickersFlyoutTick={workshopStickersFlyoutTick}
             zenMode={Boolean(scene.appState.zenModeEnabled) || customerReviewMode}
           >
@@ -13691,8 +16374,13 @@ export function WhiteboardEditor({
           </WorkshopBoardShell>
         ) : architectView === 'models' ? (
           <ArchitectModelsView
+            boardTitle={scene.title}
             elements={allPageElements}
             onPatchElement={handlePatchElementById}
+            onApplyDataLinkElements={(nextEls, summary) => {
+              commitElements(nextEls, true, 'Bind Telemetry Data');
+              triggerToast(summary);
+            }}
             onJumpToMap={handleJumpToMapElement}
             onLoadSample={() => {
               setArchitectView('maps');
@@ -13992,107 +16680,38 @@ export function WhiteboardEditor({
           </ArchitectWorkbenchShell>
         )}
 
-        {/* Comments Review Drawer (Workshop & Architect Maps — Sketch owns its floating Excalidraw comments drawer) */}
+        {/* Comments Review & Notification Inbox Drawer (Workshop & Architect Maps) */}
         {showCommentsDrawer && !isPresenting && workspaceMode !== 'sketch' && (
-          <aside
-            data-testid="canvas-comments-drawer"
-            onPointerDown={(e) => e.stopPropagation()}
-            className="fixed top-[46px] right-0 bottom-0 z-40 w-[min(20rem,calc(100vw-1rem))] bg-[var(--velum-surface)] border-l border-[var(--velum-border)] shadow-xl flex flex-col"
-          >
-            <div className="h-11 px-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2 text-[12.5px] font-semibold">
-                <IconComment className="w-4 h-4 text-[var(--velum-accent)]" />
-                <span>Comments</span>
-                <span className="font-mono-tabular text-[10.5px] px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]">
-                  {scene.comments.length}
-                </span>
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTool('comment');
-                    triggerToast('Click anywhere on the canvas to pin a review comment');
-                  }}
-                  className={`px-2 py-1 rounded-[6px] text-[11px] font-medium cursor-pointer ${
-                    tool === 'comment'
-                      ? 'bg-[var(--velum-accent)] text-white'
-                      : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                  }`}
-                >
-                  + Pin
-                </button>
-                <button
-                  type="button"
-                  data-testid="close-comments-drawer-btn"
-                  aria-label="Close Comments Drawer"
-                  onClick={() => setShowCommentsDrawer(false)}
-                  className="w-7 h-7 rounded-[7px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
-                >
-                  <IconClose className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-            <div className="flex-1 overflow-y-auto velum-thin-scroll p-3 space-y-2.5">
-              {scene.comments.length === 0 ? (
-                <div className="text-center py-8 px-3 space-y-2">
-                  <p className="text-[12px] text-[var(--velum-ink-muted)]">
-                    No review comments yet. Click <strong>+ Pin</strong> or press <kbd className="font-mono">C</kbd> then click on the canvas.
-                  </p>
-                </div>
-              ) : (
-                scene.comments.map((cmt, idx) => (
-                  <div
-                    key={cmt.id}
-                    className={`p-2.5 rounded-[10px] border text-[12px] space-y-1.5 ${
-                      cmt.resolved
-                        ? 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 opacity-75'
-                        : 'border-[var(--velum-border)] bg-[var(--velum-surface)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveCommentId(cmt.id);
-                          animateViewportTo(
-                            (containerRef.current?.clientWidth || viewportSize.width) / 2 - cmt.x * scene.appState.zoom,
-                            (containerRef.current?.clientHeight || viewportSize.height) / 2 - cmt.y * scene.appState.zoom,
-                            scene.appState.zoom
-                          );
-                        }}
-                        className="font-semibold text-[var(--velum-ink)] hover:text-[var(--velum-accent)] truncate text-left cursor-pointer"
-                      >
-                        {cmt.anchoredLabel || `Thread #${idx + 1}`}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleResolveComment(cmt.id)}
-                        className="text-[10.5px] font-medium px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] text-[var(--velum-ink-secondary)] cursor-pointer shrink-0"
-                      >
-                        {cmt.resolved ? 'Reopen' : 'Resolve'}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Delete comment thread"
-                        title="Delete comment thread"
-                        onClick={() => handleDeleteComment(cmt.id)}
-                        className="p-1 rounded hover:bg-rose-500/10 text-[var(--velum-ink-muted)] hover:text-rose-500 cursor-pointer shrink-0"
-                      >
-                        <IconTrash className="w-3 h-3" />
-                      </button>
-                    </div>
-                    {cmt.messages.slice(-2).map((m) => (
-                      <div key={m.id} className="text-[11.5px] text-[var(--velum-ink-secondary)]">
-                        <span className="font-medium text-[var(--velum-ink)]">{m.author}: </span>
-                        {m.text}
-                      </div>
-                    ))}
-                  </div>
-                ))
-              )}
-            </div>
-          </aside>
+          <WorkshopCommentsDrawer
+            comments={scene.comments}
+            visibleElements={visibleElements}
+            currentUserName={currentUserName}
+            isCommentToolActive={tool === 'comment'}
+            commentsFilter={commentsFilter}
+            onChangeFilter={setCommentsFilter}
+            workshopNotifications={workshopNotifications}
+            drawerReplyDrafts={drawerReplyDrafts}
+            onChangeReplyDraft={(commentId, value) =>
+              setDrawerReplyDrafts((prev) => ({ ...prev, [commentId]: value }))
+            }
+            onActivatePinTool={() => {
+              setTool('comment');
+              triggerToast('Click anywhere on the canvas to pin a review comment');
+            }}
+            onClose={() => setShowCommentsDrawer(false)}
+            onMarkNotificationsRead={(ids) =>
+              setReadNotificationIds((prev) => Array.from(new Set([...prev, ...ids])))
+            }
+            onSelectElementAndFocus={(el) => {
+              setSelectedIds([el.id]);
+              focusElementInViewport(el);
+            }}
+            onSelectAndFocusComment={handleSelectAndFocusComment}
+            onToggleResolveComment={handleToggleResolveComment}
+            onDeleteComment={handleDeleteComment}
+            onToggleCommentReaction={handleToggleCommentReaction}
+            onAddReplyToThread={handleAddReplyToThread}
+          />
         )}
       </div>
 
@@ -14146,7 +16765,7 @@ export function WhiteboardEditor({
               className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[10px] hover:bg-[var(--velum-accent-soft)] font-semibold text-[var(--velum-accent)] cursor-pointer"
             >
               <IconFolder className="w-4 h-4" />
-              <span>Back to Velum Workspace</span>
+              <span>Back to Calque Workspace</span>
             </button>
             <button
               type="button"
@@ -14157,7 +16776,7 @@ export function WhiteboardEditor({
               className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[10px] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer"
             >
               <VelumBrandMark className="w-4 h-4" />
-              <span>Velum Overview</span>
+              <span>Calque Overview</span>
             </button>
             <button
               type="button"
@@ -14200,221 +16819,66 @@ export function WhiteboardEditor({
 
 
 
-      {/* ===================================================================== */}
-      {/* LAYERS & SCENE OUTLINE PANEL (Right Slide-Over)                       */}
-      {/* ===================================================================== */}
+      {/* LAYERS & SCENE OUTLINE PANEL (Right Slide-Over) */}
       {showLayersPanel && !isPresenting && (
-        <aside
-          aria-label="Layers and Outline"
-          onPointerDown={(e) => e.stopPropagation()}
-          className="velum-instrument-rail !rounded-[14px] fixed top-18 sm:top-20 right-2.5 sm:right-3.5 z-40 w-[min(19rem,calc(100vw-1.25rem))] max-h-[calc(100dvh-140px)] flex flex-col overflow-hidden velum-animate-in shadow-2xl border border-[var(--velum-border-strong)]"
-        >
-          <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--velum-border)]/80">
-            <div className="flex items-center gap-2 text-xs font-semibold">
-              <IconLayers className="w-4 h-4 text-[var(--velum-accent)]" />
-              <span>Layers &amp; outline</span>
-              <span className="font-mono-tabular text-[10px] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]">
-                {visibleElements.length}
-              </span>
-            </div>
-            <button
-              type="button"
-              aria-label="Close Layers Panel"
-              onClick={() => setShowLayersPanel(false)}
-              className="w-7 h-7 rounded-[8px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
-            >
-              <IconClose className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <div className="p-2 overflow-y-auto velum-thin-scroll flex-1 space-y-0.5">
-            {visibleElements.length === 0 ? (
-              <div className="text-center py-8 px-4 text-xs text-[var(--velum-ink-muted)]">
-                Draw a shape or launch Velum AI to populate scene layers.
-              </div>
-            ) : (
-              [...visibleElements].reverse().map((el) => {
-                const isSelected = selectedIds.includes(el.id);
-                const layerLabel =
-                  el.frameName ||
-                  (el.text ? el.text.split('\n')[0].slice(0, 28) : `${el.type.charAt(0).toUpperCase()}${el.type.slice(1)}`);
-                return (
-                  <div
-                    key={el.id}
-                    className={`group flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
-                      isSelected
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                        : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        if (e.shiftKey) {
-                          setSelectedIds((prev) =>
-                            prev.includes(el.id) ? prev.filter((id) => id !== el.id) : [...prev, el.id]
-                          );
-                        } else {
-                          setSelectedIds([el.id]);
-                        }
-                      }}
-                      onDoubleClick={() => focusElementInViewport(el)}
-                      className="flex-1 flex items-center gap-2 min-w-0 text-left cursor-pointer"
-                    >
-                      <span className="shrink-0 opacity-80">{renderLayerIcon(el.type)}</span>
-                      <span className="truncate font-medium">{layerLabel}</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={el.locked ? `Unlock ${layerLabel}` : `Lock ${layerLabel}`}
-                      onClick={() => {
-                        commitElements(
-                          scene.elements.map((item) =>
-                            item.id === el.id ? { ...item, locked: !item.locked } : item
-                          )
-                        );
-                      }}
-                      className={`p-1 rounded transition-opacity cursor-pointer ${
-                        el.locked
-                          ? 'text-[var(--velum-brass)] opacity-100'
-                          : 'opacity-0 group-hover:opacity-70 hover:opacity-100'
-                      }`}
-                    >
-                      {el.locked ? <IconLock className="w-3 h-3" /> : <IconUnlock className="w-3 h-3" />}
-                    </button>
-                  </div>
-                );
-              })
-            )}
-          </div>
-          {selectedIds.length >= 2 && (
-            <div className="p-2.5 border-t border-[var(--velum-border)] flex items-center gap-1.5 bg-[var(--velum-surface-muted)]/60">
-              <button
-                type="button"
-                onClick={handleTidyGrid}
-                className="flex-1 py-1.5 rounded-lg bg-[var(--velum-surface)] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <IconTidyGrid className="w-3.5 h-3.5 text-[var(--velum-accent)]" />
-                Auto-Tidy ({selectedIds.length})
-              </button>
-              <button
-                type="button"
-                onClick={handleGroupToggle}
-                className="px-2.5 py-1.5 rounded-lg bg-[var(--velum-surface)] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-semibold cursor-pointer"
-              >
-                Group
-              </button>
-            </div>
-          )}
-        </aside>
+        <CanvasLayersPanel
+          visibleElements={visibleElements}
+          selectedIds={selectedIds}
+          renderLayerIcon={renderLayerIcon}
+          onClose={() => setShowLayersPanel(false)}
+          onSelectElement={(elId, shiftKey) => {
+            if (shiftKey) {
+              setSelectedIds((prev) =>
+                prev.includes(elId) ? prev.filter((id) => id !== elId) : [...prev, elId]
+              );
+            } else {
+              setSelectedIds([elId]);
+            }
+          }}
+          onFocusElement={focusElementInViewport}
+          onToggleElementLock={(elId) => {
+            commitElements(
+              scene.elements.map((item) =>
+                item.id === elId ? { ...item, locked: !item.locked } : item
+              )
+            );
+          }}
+          onTidyGrid={handleTidyGrid}
+          onGroupToggle={handleGroupToggle}
+        />
       )}
 
-      {/* ===================================================================== */}
-      {/* RIGHT-CLICK CANVAS CONTEXT MENU                                       */}
-      {/* ===================================================================== */}
+      {/* RIGHT-CLICK CANVAS CONTEXT MENU */}
       {contextMenu && (
-        <div
-          style={clampPopoverPosition(
-            contextMenu.x,
-            contextMenu.y,
-            212,
-            selectedIds.length > 0 ? 340 : 190,
-            viewportSize.width,
-            viewportSize.height
-          )}
-          className="fixed z-50 w-52 max-h-[calc(100dvh-24px)] overflow-y-auto velum-thin-scroll rounded-[13px] velum-menu-surface p-1.5 text-[12px]"
-        >
-          {selectedIds.length > 0 ? (
-            <>
-              <button type="button" onClick={() => { handleCutSelected(); setContextMenu(null); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-                <span>Cut</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘X</span>
-              </button>
-              <button type="button" onClick={() => { handleCopySelected(); setContextMenu(null); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-                <span>Copy</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘C</span>
-              </button>
-              <button type="button" onClick={() => { handleDuplicateSelected(); setContextMenu(null); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-                <span>Duplicate</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘D</span>
-              </button>
-              <div className="my-1 border-t border-[var(--velum-border)]" />
-              <button type="button" onClick={() => { handleCopyStyles(); setContextMenu(null); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-                <span>Copy styles</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌥⌘C</span>
-              </button>
-              {copiedStyle && (
-                <button type="button" onClick={() => { handlePasteStyles(); setContextMenu(null); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-                  <span>Paste styles</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌥⌘V</span>
-                </button>
-              )}
-              <div className="my-1 border-t border-[var(--velum-border)]" />
-              <button type="button" onClick={() => { handleReorderLayer('front'); setContextMenu(null); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-                <span>Bring to front</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">]</span>
-              </button>
-              <button type="button" onClick={() => { handleReorderLayer('back'); setContextMenu(null); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-                <span>Send to back</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">[</span>
-              </button>
-              <button type="button" onClick={() => { handleGroupToggle(); setContextMenu(null); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-                <span>{selectedElements.some((e) => e.groupIds?.length) ? 'Ungroup' : 'Group selection'}</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘G</span>
-              </button>
-              {selectedIds.length >= 2 && (
-                <button type="button" onClick={() => { handleTidyGrid(); setContextMenu(null); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-                  <span>Auto-tidy into grid</span>
-                </button>
-              )}
-              <button type="button" onClick={() => { handleToggleLockSelected(); setContextMenu(null); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-                <span>{selectedElements.every((e) => e.locked) ? 'Unlock' : 'Lock'}</span>
-              </button>
-              <button type="button" onClick={() => { handleWrapInFrame(); setContextMenu(null); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-                <span>Wrap in slide frame</span>
-              </button>
-              <div className="my-1 border-t border-[var(--velum-border)]" />
-              <button type="button" onClick={() => { handleDeleteSelected(); setContextMenu(null); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 cursor-pointer">
-                <span>Delete</span><span className="text-[10px] font-mono">⌫</span>
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                disabled={clipboardElements.length === 0}
-                onClick={() => {
-                  handlePasteClipboard(contextMenu.worldPoint);
-                  setContextMenu(null);
-                }}
-                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] disabled:opacity-40 cursor-pointer"
-              >
-                <span>Paste here</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘V</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedIds(visibleElements.filter((e) => !e.locked).map((e) => e.id));
-                  setContextMenu(null);
-                }}
-                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer"
-              >
-                <span>Select all</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘A</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  handleCycleGridStyle();
-                  setContextMenu(null);
-                }}
-                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer"
-              >
-                <span>Cycle grid ({gridBadgeLabel[activeGridStyle]})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  updateAppState({ zoom: 1, scrollX: 140, scrollY: 40 });
-                  setContextMenu(null);
-                }}
-                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer"
-              >
-                <span>Reset viewport</span>
-              </button>
-            </>
-          )}
-        </div>
+        <CanvasContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          worldPoint={contextMenu.worldPoint}
+          viewportWidth={viewportSize.width}
+          viewportHeight={viewportSize.height}
+          selectedIds={selectedIds}
+          selectedElements={selectedElements}
+          hasCopiedStyle={Boolean(copiedStyle)}
+          clipboardCount={clipboardElements.length}
+          activeGridLabel={gridBadgeLabel[activeGridStyle]}
+          onClose={() => setContextMenu(null)}
+          onCut={handleCutSelected}
+          onCopy={handleCopySelected}
+          onDuplicate={handleDuplicateSelected}
+          onCopyStyles={handleCopyStyles}
+          onPasteStyles={handlePasteStyles}
+          onBringToFront={() => handleReorderLayer('front')}
+          onSendToBack={() => handleReorderLayer('back')}
+          onGroupToggle={handleGroupToggle}
+          onTidyGrid={handleTidyGrid}
+          onToggleLockSelected={handleToggleLockSelected}
+          onWrapInFrame={handleWrapInFrame}
+          onDeleteSelected={handleDeleteSelected}
+          onPasteHere={handlePasteClipboard}
+          onSelectAll={() => setSelectedIds(visibleElements.filter((e) => !e.locked).map((e) => e.id))}
+          onCycleGridStyle={handleCycleGridStyle}
+          onResetViewport={() => updateAppState({ zoom: 1, scrollX: 140, scrollY: 40 })}
+        />
       )}
 
 
@@ -14605,12 +17069,12 @@ export function WhiteboardEditor({
             </button>
             <button
               type="button"
-              data-testid="presentation-export-pdf-btn"
-              onClick={handleExportPDF}
-              title="Export Slides to PDF"
-              className="px-2 py-1 rounded-[8px] bg-white/10 hover:bg-white/20 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              data-testid="presentation-remote-btn"
+              onClick={() => setShowPresentationRemoteModal(true)}
+              title="Open Phone Presentation QR Remote"
+              className="px-2.5 py-1 rounded-[8px] bg-white/10 hover:bg-white/20 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
-              PDF
+              📱 Phone Remote
             </button>
             <button
               type="button"
@@ -14629,7 +17093,7 @@ export function WhiteboardEditor({
                 setSpotlightEnabled(false);
                 setIsPresenting(false);
               }}
-              className="px-3 py-1 rounded-[8px] bg-[#4F46E5] hover:bg-[#4338CA] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 py-1 rounded-[50px] bg-[#ffffff] hover:bg-[#e6e6e6] text-[#000000] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               Exit
             </button>
@@ -14637,77 +17101,19 @@ export function WhiteboardEditor({
         </>
       )}
 
-      {/* ===================================================================== */}
-      {/* SCENE VERSION HISTORY DRAWER                                          */}
-      {/* ===================================================================== */}
+      {/* SCENE VERSION HISTORY DRAWER */}
       {showHistoryDrawer && (
-        <div
-          onPointerDown={(e) => e.stopPropagation()}
-          className="fixed top-18 sm:top-20 right-2.5 sm:right-3.5 z-40 w-[min(20rem,calc(100vw-1.25rem))] max-h-[calc(100dvh-140px)] flex flex-col rounded-[16px] velum-glass-surface overflow-hidden velum-animate-in shadow-2xl border border-[var(--velum-border-strong)]"
-        >
-          <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--velum-border)]/80">
-            <div className="flex items-center gap-2 text-xs font-semibold">
-              <IconHistory className="w-4 h-4 text-[var(--velum-accent)]" />
-              Version history
-            </div>
-            <button
-              type="button"
-              aria-label="Close Version History"
-              onClick={() => setShowHistoryDrawer(false)}
-              className="w-7 h-7 rounded-[8px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
-            >
-              <IconClose className="w-3.5 h-3.5" />
-            </button>
-          </div>
-          <div className="p-3.5 border-b border-[var(--velum-border)]/80 flex gap-2">
-            <input
-              type="text"
-              value={snapshotLabel}
-              onChange={(e) => setSnapshotLabel(e.target.value)}
-              placeholder="Checkpoint label (e.g. v2 Arch)"
-              className="flex-1 min-w-0 text-xs px-2.5 py-1.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
-            />
-            <button
-              type="button"
-              onClick={handleSaveSnapshot}
-              className="px-3 py-1.5 rounded-[9px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
-            >
-              Save
-            </button>
-          </div>
-          <div className="p-3 space-y-2 overflow-y-auto velum-thin-scroll flex-1">
-            {!scene.versions || scene.versions.length === 0 ? (
-              <p className="text-xs text-[var(--velum-ink-muted)] text-center py-6">
-                Save a named checkpoint above to revert your canvas anytime.
-              </p>
-            ) : (
-              scene.versions.map((ver) => (
-                <div
-                  key={ver.id}
-                  className="p-3 rounded-xl border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] flex items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold truncate">{ver.label}</div>
-                    <div className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5 font-mono-tabular">
-                      {ver.timestamp} · {ver.elementCount} elements
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      commitElements(ver.elements);
-                      triggerToast(`Reverted to "${ver.label}"`);
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] font-semibold hover:border-[var(--velum-accent)] flex items-center gap-1 shrink-0 cursor-pointer"
-                  >
-                    <IconRotateCcw className="w-3 h-3" />
-                    Restore
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+        <SceneHistoryDrawer
+          versions={scene.versions}
+          snapshotLabel={snapshotLabel}
+          onChangeSnapshotLabel={setSnapshotLabel}
+          onSaveSnapshot={handleSaveSnapshot}
+          onRestoreVersion={(ver) => {
+            commitElements(ver.elements);
+            triggerToast(`Reverted to "${ver.label}"`);
+          }}
+          onClose={() => setShowHistoryDrawer(false)}
+        />
       )}
 
       {/* Phase 3 (P2.1): Floating Non-Destructive Ghost Preview Accept / Discard Banner */}
@@ -14803,224 +17209,44 @@ export function WhiteboardEditor({
         />
       )}
 
-      {/* ===================================================================== */}
-      {/* SHARE, CUSTOMER REVIEW & EXPORT MODAL                                 */}
-      {/* ===================================================================== */}
+      {/* SHARE, CUSTOMER REVIEW & EXPORT MODAL */}
       {showShareModal && (
-        <div
-          data-testid="share-review-modal-backdrop"
-          onClick={() => setShowShareModal(false)}
-          className="fixed inset-0 z-50 bg-[#0c0e12]/45 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
-        >
-          <div
-            data-testid="share-review-modal"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[90dvh] overflow-y-auto velum-thin-scroll rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-2xl p-5 space-y-4 velum-animate-in text-[var(--velum-ink)]"
-          >
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--velum-border)]">
-              <div className="flex items-center gap-2">
-                <IconShare className="w-4 h-4 text-[var(--velum-accent)]" />
-                <h2 className="text-[15px] font-semibold tracking-[-0.01em]">
-                  Share, Customer Review &amp; Export
-                </h2>
-              </div>
-              <button
-                type="button"
-                data-testid="close-share-modal-btn"
-                aria-label="Close Share Modal"
-                onClick={() => setShowShareModal(false)}
-                className="w-7 h-7 rounded-[7px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
-              >
-                <IconClose className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* 1. Customer Review Mode Toggle */}
-            <div className="p-3.5 rounded-[10px] border border-[var(--velum-accent)]/35 bg-[var(--velum-accent-soft)]/35 flex items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <div className="text-[13px] font-semibold text-[var(--velum-ink)]">
-                  Distraction-Free Customer Review Mode
-                </div>
-                <p className="text-[11.5px] text-[var(--velum-ink-secondary)]">
-                  Hides editing sidebars and docks while keeping Canvas Comments and Pan/Zoom active for stakeholders.
-                </p>
-              </div>
-              <button
-                type="button"
-                data-testid="enter-customer-review-btn"
-                onClick={() => {
-                  setShowShareModal(false);
-                  closeAllTransientPopovers();
-                  setShowStencilDrawer(false);
-                  setShowInspectorDrawer(false);
-                  setShowAIDrawer(false);
-                  setCustomerReviewMode(true);
-                  triggerToast('Customer Review Mode active — Comments & Pan/Zoom enabled');
-                }}
-                className="px-3 h-8 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                Launch Review
-              </button>
-            </div>
-
-            {/* 2. High-Res PNG (1x/2x/3x) & Vector SVG Export */}
-            <div className="space-y-2">
-              <div className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                High-Res Image &amp; Vector Export (100% Free)
-              </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {([1, 2, 3] as const).map((scale) => (
-                  <button
-                    key={scale}
-                    type="button"
-                    data-testid={`share-export-png-${scale}x`}
-                    onClick={() => {
-                      void handleSmartExportPNG({
-                        region: 'all',
-                        scale,
-                        padding: 32,
-                        transparent: false,
-                      });
-                    }}
-                    className="h-9 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-[12px] font-medium cursor-pointer transition-colors"
-                  >
-                    PNG {scale}×
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  data-testid="share-export-svg"
-                  onClick={() =>
-                    handleSmartExportSVG({
-                      region: 'all',
-                      scale: 2,
-                      padding: 32,
-                      transparent: false,
-                    })
-                  }
-                  className="h-9 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-[12px] font-medium cursor-pointer transition-colors"
-                >
-                  Vector SVG
-                </button>
-              </div>
-            </div>
-
-            {/* 3. Markdown RFC, Slide Deck & JSON Save/Load */}
-            <div className="space-y-2">
-              <div className="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                Docs, Slides &amp; Portable JSON
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                <button
-                  type="button"
-                  data-testid="share-export-md"
-                  onClick={() => {
-                    handleExportMarkdownSpec();
-                  }}
-                  className="h-9 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer transition-colors"
-                >
-                  Markdown RFC
-                </button>
-                <button
-                  type="button"
-                  data-testid="share-export-deck"
-                  onClick={() => {
-                    handleExportDeck();
-                  }}
-                  className="h-9 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer transition-colors"
-                >
-                  Slide Deck
-                </button>
-                <button
-                  type="button"
-                  data-testid="share-save-json"
-                  onClick={() => {
-                    handleExportJSON();
-                  }}
-                  className="h-9 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer transition-colors"
-                >
-                  Save JSON
-                </button>
-                <button
-                  type="button"
-                  data-testid="share-load-json"
-                  onClick={() => {
-                    setShowShareModal(false);
-                    void handleOpenLocalFile();
-                  }}
-                  className="h-9 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer transition-colors"
-                >
-                  Load JSON
-                </button>
-              </div>
-            </div>
-
-            {/* 4. Share Link & Zero-Backend Offline Link */}
-            <div className="pt-3 border-t border-[var(--velum-border)] space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-[var(--velum-ink)]">
-                  Shareable Link
-                </span>
-                <div className="inline-flex p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => setShareAccess('view')}
-                    className={`px-2 py-0.5 rounded-[5px] cursor-pointer ${
-                      shareAccess === 'view'
-                        ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold'
-                        : 'text-[var(--velum-ink-secondary)]'
-                    }`}
-                  >
-                    View-only
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShareAccess('edit')}
-                    className={`px-2 py-0.5 rounded-[5px] cursor-pointer ${
-                      shareAccess === 'edit'
-                        ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold'
-                        : 'text-[var(--velum-ink-secondary)]'
-                    }`}
-                  >
-                    Can edit
-                  </button>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  disabled={shareBusy}
-                  onClick={handlePublishShare}
-                  className="h-9 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-medium cursor-pointer disabled:opacity-50"
-                >
-                  {shareBusy ? 'Publishing...' : 'Copy Live Link'}
-                </button>
-                <button
-                  type="button"
-                  data-testid="copy-offline-link-btn"
-                  disabled={offlineShareBusy}
-                  onClick={() => void handleGenerateOfflineShareLink()}
-                  className="h-9 rounded-[8px] border border-[var(--velum-border-strong)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[12px] font-medium cursor-pointer disabled:opacity-50"
-                >
-                  {offlineShareBusy ? 'Compressing...' : 'Copy Offline URL'}
-                </button>
-              </div>
-              {shareUrl && (
-                <div className="p-2 rounded-[8px] bg-[var(--velum-surface-muted)] font-mono text-[10.5px] break-all">
-                  {shareUrl}
-                </div>
-              )}
-              {offlineShareUrl && (
-                <div
-                  data-testid="offline-share-url-preview"
-                  className="p-2 rounded-[8px] bg-[var(--velum-surface-muted)] font-mono text-[10.5px] text-[var(--velum-ink-secondary)] break-all max-h-16 overflow-y-auto velum-thin-scroll"
-                >
-                  {offlineShareUrl}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <CanvasShareReviewModal
+          shareAccess={shareAccess}
+          shareBusy={shareBusy}
+          offlineShareBusy={offlineShareBusy}
+          shareUrl={shareUrl}
+          offlineShareUrl={offlineShareUrl}
+          onChangeShareAccess={setShareAccess}
+          onLaunchCustomerReview={() => {
+            setShowShareModal(false);
+            closeAllTransientPopovers();
+            setShowStencilDrawer(false);
+            setShowInspectorDrawer(false);
+            setShowAIDrawer(false);
+            setCustomerReviewMode(true);
+            triggerToast('Customer Review Mode active — Comments & Pan/Zoom enabled');
+          }}
+          onExportPNG={(cfg) => {
+            void handleSmartExportPNG(cfg);
+          }}
+          onExportJPG={(cfg) => {
+            void handleSmartExportJPG(cfg);
+          }}
+          onExportSVG={(cfg) => handleSmartExportSVG(cfg)}
+          onExportMarkdownSpec={handleExportMarkdownSpec}
+          onExportDeck={handleExportDeck}
+          onExportJSON={handleExportJSON}
+          onLoadJSON={() => {
+            setShowShareModal(false);
+            void handleOpenLocalFile();
+          }}
+          onPublishShare={handlePublishShare}
+          onGenerateOfflineShareLink={() => {
+            void handleGenerateOfflineShareLink();
+          }}
+          onClose={() => setShowShareModal(false)}
+        />
       )}
 
       {/* ===================================================================== */}
@@ -15040,6 +17266,10 @@ export function WhiteboardEditor({
           void handleSmartExportPNG(cfg);
           setShowExportModal(false);
         }}
+        onExportJPG={(cfg) => {
+          void handleSmartExportJPG(cfg);
+          setShowExportModal(false);
+        }}
         onCopyPNG={(cfg) => {
           void handleCopyPNG(cfg);
         }}
@@ -15049,6 +17279,12 @@ export function WhiteboardEditor({
         }}
         onCopySVG={(cfg) => {
           void handleCopySVG(cfg);
+        }}
+        onPrintTiledPoster={(cfg, tiling) => {
+          handlePrintTiledPoster(cfg, tiling);
+        }}
+        onDownloadTiledHtml={(cfg, tiling) => {
+          handleDownloadTiledHtml(cfg, tiling);
         }}
         onExportCanvasJSON={() => {
           const payload = {
@@ -15077,6 +17313,17 @@ export function WhiteboardEditor({
         onExportJSON={() => {
           handleExportJSON();
           setShowExportModal(false);
+        }}
+        onExportDrawioXml={() => {
+          handleExportDrawioXml();
+          setShowExportModal(false);
+        }}
+        onExportMermaid={() => {
+          handleExportMermaid();
+          setShowExportModal(false);
+        }}
+        onCopyMermaid={() => {
+          void handleCopyMermaid();
         }}
         onExportMarkdown={() => {
           handleExportMarkdownSpec();
@@ -15173,6 +17420,35 @@ export function WhiteboardEditor({
         onSubmit={handleSubmitWebEmbed}
       />
 
+      <TraceReferenceModal
+        isOpen={showTraceRefModal}
+        viewportCenter={canvasCenterWorld}
+        strokeColor={strokeColor}
+        strokeWidth={strokeWidth}
+        onClose={() => setShowTraceRefModal(false)}
+        onInsertUnderlay={(underlay) => {
+          commitElements([underlay, ...sceneRef.current.elements], true, 'Insert Tracing Sheet');
+          setSelectedIds([]);
+          setTool('freedraw');
+          triggerToast('Tracing sheet locked underneath — draw right on top!');
+        }}
+        onInsertVectorStrokes={(strokes) => {
+          const gid = strokes.length > 1 ? `trace_grp_${Date.now().toString(36)}` : null;
+          const grouped = gid
+            ? strokes.map((s) => ({ ...s, groupIds: [...(s.groupIds || []), gid] }))
+            : strokes;
+          commitElements([...sceneRef.current.elements, ...grouped], true, 'Vectorize Trace Strokes');
+          setSelectedIds(grouped.map((s) => s.id));
+          setTool('selection');
+          triggerToast(`Inserted ${grouped.length} editable vector ink strokes`);
+        }}
+        onOpenAiPhotoToCanvas={() => {
+          setAiTab('diagram');
+          setAiSubMode('photo');
+          setShowAIDrawer(true);
+        }}
+      />
+
       <FindReplacePanel
         isOpen={showFindReplace}
         elements={visibleElements}
@@ -15233,229 +17509,51 @@ export function WhiteboardEditor({
         );
       })()}
 
-      {/* ===================================================================== */}
-      {/* TABLE / CSV / MARKDOWN LIST TO CANVAS GENERATOR MODAL                 */}
-      {/* ===================================================================== */}
+      {/* TABLE / CSV / MARKDOWN LIST TO CANVAS GENERATOR MODAL */}
       {showTableModal && (
-        <div
-          data-testid="table-csv-modal"
-          onClick={() => setShowTableModal(false)}
-          className="fixed inset-0 z-50 bg-[#0c0e12]/40 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[90dvh] overflow-y-auto velum-thin-scroll rounded-[18px] velum-glass-surface p-5 sm:p-6 space-y-4 velum-animate-in"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="font-display text-[16px] font-bold tracking-[-0.02em]">
-                  {tableModalMode === 'csv-table' ? 'Import Rich CSV Table' : 'Table & list to spatial canvas'}
-                </h2>
-                <p className="text-xs text-[var(--velum-ink-muted)] mt-0.5">
-                  {tableModalMode === 'csv-table'
-                    ? 'Paste comma-separated or tab-separated rows to create or update an interactive table widget.'
-                    : 'Paste pipe-separated rows, CSV data, or bullet items to generate aligned canvas cards.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close Table Modal"
-                onClick={() => setShowTableModal(false)}
-                className="w-7.5 h-7.5 rounded-[8px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer shrink-0"
-              >
-                <IconClose className="w-4 h-4" />
-              </button>
-            </div>
-            <textarea
-              data-testid="table-csv-textarea"
-              rows={5}
-              value={tableInputText}
-              onChange={(e) => setTableInputText(e.target.value)}
-              className="w-full rounded-[11px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 p-3 font-mono text-xs text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
-              placeholder="Header 1,Header 2,Header 3..."
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowTableModal(false)}
-                className="px-4 py-2 rounded-[10px] hover:bg-[var(--velum-surface-muted)] text-xs font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                data-testid="table-csv-insert-btn"
-                onClick={handleInsertTableFromText}
-                className="px-4 py-2 rounded-[10px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer"
-              >
-                {tableModalMode === 'csv-table' ? 'Insert Rich Table' : 'Insert on canvas'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <TableCsvModal
+          mode={tableModalMode}
+          value={tableInputText}
+          onChangeValue={setTableInputText}
+          onInsert={handleInsertTableFromText}
+          onClose={() => setShowTableModal(false)}
+        />
       )}
 
       {/* ===================================================================== */}
       {/* WORKSHOP AI ASSIST — PREVIEW BEFORE APPLY MODAL                        */}
       {/* ===================================================================== */}
+      {estimationModalState.open && (
+        <WorkshopEstimationModal
+          initialTab={estimationModalState.tab}
+          selectedElements={selectedElements}
+          activePeerNames={[currentUserName, ...remotePeers.map((p) => p.name)].filter(Boolean)}
+          onApplyPokerEstimate={handleApplyPokerEstimate}
+          onInsertRiceTable={handleInsertRiceTable}
+          onApplyRiceToSelection={handleApplyRiceScoreToSelection}
+          onClose={() => setEstimationModalState((s) => ({ ...s, open: false }))}
+        />
+      )}
+
       {showWorkshopAiModal && (
-        <div
-          data-testid="workshop-ai-assist-modal"
-          onClick={() => setShowWorkshopAiModal(false)}
-          className="fixed inset-0 z-50 bg-[#0c0e12]/40 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl max-h-[90dvh] overflow-y-auto velum-thin-scroll rounded-[18px] velum-glass-surface p-5 sm:p-6 space-y-4 velum-animate-in"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="font-display text-[16px] font-bold tracking-[-0.02em]">
-                  Workshop AI Assist (Preview Before Apply)
-                </h2>
-                <p className="text-xs text-[var(--velum-ink-muted)] mt-0.5">
-                  Review proposed board additions or text edits before mutating your canvas.
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close AI Assist Modal"
-                onClick={() => setShowWorkshopAiModal(false)}
-                className="w-7.5 h-7.5 rounded-[8px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
-              >
-                <IconClose className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-              {(
-                [
-                  { id: 'extract-actions', label: 'Action Items' },
-                  { id: 'expand-mindmap', label: 'Expand Mind Map' },
-                  { id: 'generate-table', label: 'Build Table' },
-                  { id: 'generate-timeline', label: 'Timeline' },
-                  { id: 'shorten-text', label: 'Shorten' },
-                  { id: 'executive-tone', label: 'Exec Tone' },
-                  { id: 'translate-text', label: 'Translate' },
-                  { id: 'explain-selection', label: 'Explain' },
-                ] as Array<{ id: WorkshopAiAssistAction; label: string }>
-              ).map((act) => (
-                <button
-                  key={act.id}
-                  type="button"
-                  data-testid={`workshop-ai-action-${act.id}`}
-                  onClick={() => void handleRequestWorkshopAiPreview(act.id)}
-                  className={`h-8 px-2 rounded-[8px] text-[11.5px] font-medium border cursor-pointer transition-colors ${
-                    workshopAiAction === act.id
-                      ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                      : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
-                  }`}
-                >
-                  {act.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                data-testid="workshop-ai-prompt-input"
-                value={workshopAiPrompt}
-                onChange={(e) => setWorkshopAiPrompt(e.target.value)}
-                placeholder="Optional topic or context (e.g. Q3 Billing Launch)..."
-                className="flex-1 h-9 px-3 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/75 text-xs text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
-              />
-              {workshopAiAction === 'translate-text' && (
-                <select
-                  value={workshopAiTargetLang}
-                  onChange={(e) => setWorkshopAiTargetLang(e.target.value as 'ES' | 'FR' | 'DE')}
-                  className="h-9 px-2 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-xs"
-                >
-                  <option value="ES">Spanish</option>
-                  <option value="FR">French</option>
-                  <option value="DE">German</option>
-                </select>
-              )}
-              <button
-                type="button"
-                data-testid="workshop-ai-preview-btn"
-                onClick={() => void handleRequestWorkshopAiPreview()}
-                disabled={workshopAiBusy}
-                className="h-9 px-3 rounded-[9px] border border-[var(--velum-border-strong)] text-xs font-semibold hover:bg-[var(--velum-surface-muted)] cursor-pointer"
-              >
-                {workshopAiBusy ? 'Generating…' : 'Preview'}
-              </button>
-            </div>
-
-            {workshopAiProposal && (
-              <div
-                data-testid="workshop-ai-proposal-preview"
-                className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-3.5 space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-semibold text-[var(--velum-ink)]">
-                    {workshopAiProposal.title}
-                  </span>
-                  <span className="text-[10.5px] font-mono text-[var(--velum-accent)]">
-                    {workshopAiProviderLabel}
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--velum-ink-secondary)]">{workshopAiProposal.summary}</p>
-                {workshopAiProposal.proposedElements && workshopAiProposal.proposedElements.length > 0 && (
-                  <div className="space-y-1 max-h-36 overflow-y-auto velum-thin-scroll">
-                    {workshopAiProposal.proposedElements.map((el) => (
-                      <div key={el.id} className="px-2.5 py-1.5 rounded-[7px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink)]">
-                        <span className="font-semibold uppercase text-[10px] text-[var(--velum-ink-muted)] mr-1.5">
-                          {el.shapeVariant || el.type}
-                        </span>
-                        {(el.text || el.frameName || 'Canvas item').split('\n')[0]}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {workshopAiProposal.patchedTexts && workshopAiProposal.patchedTexts.length > 0 && (
-                  <div className="space-y-1 max-h-36 overflow-y-auto velum-thin-scroll">
-                    {workshopAiProposal.patchedTexts.map((p) => (
-                      <div key={p.id} className="px-2.5 py-1.5 rounded-[7px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11.5px]">
-                        <div className="line-through text-[var(--velum-ink-muted)]">{p.before}</div>
-                        <div className="font-medium text-[var(--velum-ink)]">{p.after}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {workshopAiProposal.insightText && (
-                  <pre className="whitespace-pre-wrap text-[11.5px] font-sans text-[var(--velum-ink)] bg-[var(--velum-surface)] p-2.5 rounded-[8px] border border-[var(--velum-border)]">
-                    {workshopAiProposal.insightText}
-                  </pre>
-                )}
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                data-testid="workshop-ai-discard-btn"
-                onClick={() => {
-                  setShowWorkshopAiModal(false);
-                  setWorkshopAiProposal(null);
-                }}
-                className="px-4 py-2 rounded-[10px] hover:bg-[var(--velum-surface-muted)] text-xs font-medium text-[var(--velum-ink-secondary)] cursor-pointer"
-              >
-                Discard
-              </button>
-              {workshopAiProposal && workshopAiProposal.mode !== 'read-only-insight' && (
-                <button
-                  type="button"
-                  data-testid="workshop-ai-apply-btn"
-                  onClick={handleApplyWorkshopAiProposal}
-                  className="px-4 py-2 rounded-[10px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-xs font-semibold cursor-pointer"
-                >
-                  Apply to Board
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+        <WorkshopAiAssistModal
+          action={workshopAiAction}
+          prompt={workshopAiPrompt}
+          targetLang={workshopAiTargetLang}
+          busy={workshopAiBusy}
+          warning={workshopAiWarning}
+          proposal={workshopAiProposal}
+          providerLabel={workshopAiProviderLabel}
+          onChangePrompt={setWorkshopAiPrompt}
+          onRequestPreview={(act, lang) => {
+            void handleRequestWorkshopAiPreview(act, lang);
+          }}
+          onApply={handleApplyWorkshopAiProposal}
+          onClose={() => {
+            setShowWorkshopAiModal(false);
+            setWorkshopAiProposal(null);
+          }}
+        />
       )}
 
       {/* ===================================================================== */}
@@ -15482,6 +17580,67 @@ export function WhiteboardEditor({
         }}
         onSelectPage={handleSelectPage}
         onJumpBookmark={handleJumpBookmark}
+      />
+
+      {/* Task Tracker Issue Sync Modal (Two-Way GitHub, Linear & Jira) */}
+      {showIssueSyncModal && (
+        <IssueSyncModal
+          elements={selectedElements}
+          allElements={visibleElements}
+          onClose={() => setShowIssueSyncModal(false)}
+          onIssuesCreated={(nextEls, results) => {
+            commitElements(nextEls, true, 'Sync to Tracker');
+            triggerToast(
+              `Synced ${results.length} issue${results.length === 1 ? '' : 's'}: ${results
+                .map((r) => r.identifier)
+                .join(', ')}`
+            );
+          }}
+          onStatusesPulled={(nextEls, updatedCount) => {
+            commitElements(nextEls, true, 'Pull Tracker Statuses');
+            triggerToast(
+              `Refreshed ${updatedCount} linked tracker card${updatedCount === 1 ? '' : 's'}.`
+            );
+          }}
+        />
+      )}
+
+      {/* Phone Presentation QR Remote Modal */}
+      {showPresentationRemoteModal && (
+        <PresentationRemoteModal
+          sceneId={scene.id}
+          activeSlide={activeSlideIndex}
+          totalSlides={frames.length}
+          onClose={() => setShowPresentationRemoteModal(false)}
+          onNextSlide={() => setActiveSlideIndex((i) => Math.min(frames.length - 1, i + 1))}
+          onPrevSlide={() => setActiveSlideIndex((i) => Math.max(0, i - 1))}
+          onToggleSpotlight={() => setSpotlightEnabled((v) => !v)}
+        />
+      )}
+
+      {/* Wireframe-to-Tailwind React Code Export Modal */}
+      {compiledWireframeCode && (
+        <WireframeCodeExportModal
+          compiled={compiledWireframeCode}
+          onClose={() => setCompiledWireframeCode(null)}
+        />
+      )}
+
+      {/* Async Workshop Talktrack Walkthroughs Modal */}
+      <TalktrackModal
+        isOpen={showTalktrackModal}
+        onClose={() => setShowTalktrackModal(false)}
+        talktracks={scene.talktracks || []}
+        currentUserName={currentUserName}
+        currentViewport={{
+          scrollX: scene.appState.scrollX,
+          scrollY: scene.appState.scrollY,
+          zoom: scene.appState.zoom,
+          pageId: activePageId,
+        }}
+        onSaveTalktrack={handleSaveTalktrack}
+        onDeleteTalktrack={handleDeleteTalktrack}
+        onNavigateChapter={handleNavigateTalktrackChapter}
       />
 
       {/* ===================================================================== */}

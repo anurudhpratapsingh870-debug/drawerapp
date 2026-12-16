@@ -25,6 +25,9 @@ export type ElementType =
   | 'eyedropper';
 
 export type ShapeVariant =
+  | 'sticky'
+  | 'workshop-doc'
+  | 'alignment-scale'
   | 'cylinder'
   | 'cloud'
   | 'parallelogram'
@@ -83,7 +86,9 @@ export type ShapeVariant =
   | 'project-tracker'
   | 'media-card'
   | 'face-stamp'
-  | 'washi-tape';
+  | 'washi-tape'
+  | 'kanban-column'
+  | 'timeline-roadmap';
 
 export type SketchBrushStyle = 'fineliner' | 'calligraphy' | 'highlighter' | 'marker' | 'washi';
 export type SketchPaletteId = 'ink-paper' | 'earth-terracotta' | 'chalk-dark';
@@ -166,6 +171,26 @@ export interface TableData {
   sortCol?: number;
   sortDir?: 'asc' | 'desc';
   filterText?: string;
+  filterColumn?: number;
+  filterValue?: string;
+  showSummary?: boolean;
+}
+
+export interface TimelineRoadmapBar {
+  id: string;
+  title: string;
+  owner: string;
+  startCol: number;
+  spanCols: number;
+  status: 'Planned' | 'In Progress' | 'Shipped';
+  color: string;
+}
+
+export interface TimelineRoadmapData {
+  title: string;
+  scale: 'Quarters' | 'Weeks';
+  periods: string[];
+  bars: TimelineRoadmapBar[];
 }
 
 export interface ImageCropRect {
@@ -247,6 +272,7 @@ export interface ExcalidrawElement {
   controlPoint?: Point | null;
   labelPosition?: number;
   animatedFlow?: boolean;
+  link?: string | null;
   gradientEndColor?: string;
   gradientAngle?: number;
   shadow?: ElementShadow;
@@ -265,6 +291,9 @@ export interface ExcalidrawElement {
   arrowRouting?: ArrowRouting;
   groupIds?: string[];
   locked?: boolean;
+  isLocked?: boolean;
+  facilitatorLocked?: boolean;
+  author?: string;
   name?: string;
   frameName?: string;
   slideOrder?: number;
@@ -290,6 +319,9 @@ export interface ExcalidrawElement {
   calloutNumber?: number;
   leaderOffset?: Point;
   description?: string;
+  c4Title?: string;
+  c4Technology?: string;
+  c4Description?: string;
   roleLayer?: string;
   docsUrl?: string;
   healthStatus?: 'healthy' | 'degraded' | 'staging' | 'production';
@@ -332,6 +364,12 @@ export interface ExcalidrawElement {
   mediaKind?: 'audio' | 'video' | 'gif' | 'link';
   stampAvatarInitials?: string;
   stampAvatarColor?: string;
+  dataMetrics?: Record<string, string | number>;
+  kanbanWipLimit?: number;
+  estimationPoints?: string;
+  riceScore?: number;
+  timelineData?: TimelineRoadmapData;
+  headingLevel?: 1 | 2 | 3;
 }
 
 export interface CommentMessage {
@@ -340,6 +378,7 @@ export interface CommentMessage {
   avatarColor: string;
   text: string;
   timestamp: string;
+  reactions?: Record<string, string[]>;
 }
 
 export interface CommentThread {
@@ -351,6 +390,7 @@ export interface CommentThread {
   resolved: boolean;
   createdAt: string;
   messages: CommentMessage[];
+  reactions?: Record<string, string[]>;
 }
 
 export interface SceneVersionSnapshot {
@@ -363,7 +403,15 @@ export interface SceneVersionSnapshot {
   nativeElements?: unknown[];
 }
 
-export type SubAppId = 'sketch' | 'workshop' | 'architect';
+export type SubAppId =
+  | 'sketch'
+  | 'workshop'
+  | 'architect'
+  | 'plan'
+  | 'frame'
+  | 'flow'
+  | 'atlas'
+  | 'deck';
 export type ArchitectWorkspaceView = 'maps' | 'models' | 'proposals' | 'reviews';
 
 export type ArchitectLayoutMode = 'doc' | 'split' | 'canvas';
@@ -465,6 +513,71 @@ export interface ExcalidrawAppState {
   sketchBrushStyle?: SketchBrushStyle;
   sketchPaletteId?: SketchPaletteId;
   sketchHeadingFont?: SketchHeadingFont;
+  inkSmoothing?: number;
+}
+
+export interface BreakoutRoomConfig {
+  id: string;
+  pageId: string;
+  name: string;
+  members: string[];
+  prompt: string;
+}
+
+export interface BreakoutAnnouncement {
+  id: string;
+  text: string;
+  from: string;
+  sentAt: number;
+}
+
+export interface BreakoutSessionState {
+  active: boolean;
+  mainPageId: string;
+  title: string;
+  rooms: BreakoutRoomConfig[];
+  durationSeconds: number;
+  startedAt: number;
+  lastAnnouncement?: BreakoutAnnouncement | null;
+}
+
+export interface HuddleCaptionEntry {
+  id: string;
+  speaker: string;
+  text: string;
+  timestamp: string;
+  createdAt: number;
+}
+
+export interface TalktrackChapter {
+  id: string;
+  label: string;
+  timeSec: number;
+  scrollX: number;
+  scrollY: number;
+  zoom: number;
+  pageId?: string;
+}
+
+export interface TalktrackRecording {
+  id: string;
+  title: string;
+  author: string;
+  createdAt: string;
+  durationSec: number;
+  audioDataUrl?: string;
+  chapters: TalktrackChapter[];
+}
+
+export interface MentionNotificationItem {
+  id: string;
+  kind: 'comment-mention' | 'comment-reply' | 'board-mention';
+  targetId: string;
+  title: string;
+  preview: string;
+  author: string;
+  timestamp: string;
+  read: boolean;
 }
 
 export interface SceneDocument {
@@ -501,6 +614,9 @@ export interface SceneDocument {
   architectFlows?: ArchitectFlowDefinition[];
   architectCustomRules?: ArchitectCustomRule[];
   dismissedRuleIds?: string[];
+  breakoutSession?: BreakoutSessionState;
+  talktracks?: TalktrackRecording[];
+  studioData?: Record<string, unknown>;
   appState: ExcalidrawAppState;
 }
 

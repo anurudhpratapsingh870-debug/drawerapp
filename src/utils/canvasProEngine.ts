@@ -1,13 +1,45 @@
-import {
+import type {
   ExcalidrawElement,
   Point,
   PortSide,
   ShapeVariant,
   HistoryCheckpoint,
   TableData,
-} from '../types/excalidraw';
-import { createExcalidrawElement, getNormalizedBounds } from './excalidrawEngine';
-import { recomputeBoundArrows } from './excalidrawGeometry';
+} from '../types/excalidraw.ts';
+import { createExcalidrawElement, getNormalizedBounds } from './excalidrawEngine.ts';
+import { recomputeBoundArrows } from './excalidrawGeometry.ts';
+import type {
+  MagneticPort,
+  ObstacleRect,
+  ConnectorCurveGeometry,
+} from './connectorRouting.ts';
+import {
+  getElementPorts,
+  findNearestMagneticPort,
+  computeOrthogonalRouteWithClearance,
+  computeConnectorGeometry,
+  computeParallelLaneOffset,
+  reconcileNewArrowBinding,
+} from './connectorRouting.ts';
+
+export type {
+  MagneticPort,
+  ObstacleRect,
+  ConnectorCurveGeometry,
+};
+export {
+  segmentIntersectsRect,
+  polylineIntersectsAny,
+  polylineLength,
+  simplifyOrthogonalPoints,
+  stubPointForPort,
+  getElementPorts,
+  findNearestMagneticPort,
+  computeOrthogonalRouteWithClearance,
+  computeConnectorGeometry,
+  computeParallelLaneOffset,
+  reconcileNewArrowBinding,
+} from './connectorRouting.ts';
 
 // =============================================================================
 // 1. EXPANDED CURATED PALETTES (24+ Architectural, Ink, & Vibrant Swatches)
@@ -129,55 +161,7 @@ export function normalizeHexInput(value: string): string | null {
 // =============================================================================
 // 2. MAGNETIC PORTS, QUICK-SPAWN HANDLES & INTERACTIVE CONNECTOR BENDING
 // =============================================================================
-
-export interface MagneticPort {
-  elementId: string;
-  side: PortSide;
-  point: Point;
-}
-
-export function getElementPorts(el: ExcalidrawElement): MagneticPort[] {
-  const b = getNormalizedBounds(el);
-  return [
-    { elementId: el.id, side: 'top', point: { x: b.centerX, y: b.minY } },
-    { elementId: el.id, side: 'right', point: { x: b.maxX, y: b.centerY } },
-    { elementId: el.id, side: 'bottom', point: { x: b.centerX, y: b.maxY } },
-    { elementId: el.id, side: 'left', point: { x: b.minX, y: b.centerY } },
-    { elementId: el.id, side: 'center', point: { x: b.centerX, y: b.centerY } },
-  ];
-}
-
-export function findNearestMagneticPort(
-  worldPoint: Point,
-  elements: ExcalidrawElement[],
-  excludeIds: Set<string> = new Set(),
-  snapRadius = 26
-): MagneticPort | null {
-  let best: MagneticPort | null = null;
-  let bestDist = snapRadius;
-
-  for (const el of elements) {
-    if (
-      el.isDeleted ||
-      excludeIds.has(el.id) ||
-      el.type === 'arrow' ||
-      el.type === 'line' ||
-      el.type === 'freedraw' ||
-      el.type === 'frame'
-    ) {
-      continue;
-    }
-    const ports = getElementPorts(el);
-    for (const port of ports) {
-      const dist = Math.hypot(worldPoint.x - port.point.x, worldPoint.y - port.point.y);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = port;
-      }
-    }
-  }
-  return best;
-}
+// Ports and routing utilities are imported and re-exported from ./connectorRouting
 
 export interface QuickSpawnHandle {
   side: Exclude<PortSide, 'center'>;
@@ -288,392 +272,8 @@ export function createQuickSpawnNodeAndArrow(
   return { node, arrow };
 }
 
-export interface ConnectorCurveGeometry {
-  start: Point;
-  end: Point;
-  control: Point; // world coordinates for quadratic curve or elbow bend pivot
-  midOnCurve: Point; // exact point at t = 0.5 on the curve (where bend handle sits)
-  elbowPoints: Point[]; // polyline for elbow routing
-}
-
-interface ObstacleRect {
-  id: string;
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
-}
-
-function segmentIntersectsRect(a: Point, b: Point, r: ObstacleRect): boolean {
-  const minX = Math.min(a.x, b.x);
-  const maxX = Math.max(a.x, b.x);
-  const minY = Math.min(a.y, b.y);
-  const maxY = Math.max(a.y, b.y);
-  if (maxX < r.minX || minX > r.maxX || maxY < r.minY || minY > r.maxY) {
-    return false;
-  }
-  // Axis-aligned segments (orthogonal routing)
-  if (Math.abs(a.x - b.x) < 0.5) {
-    return a.x > r.minX && a.x < r.maxX && maxY > r.minY && minY < r.maxY;
-  }
-  if (Math.abs(a.y - b.y) < 0.5) {
-    return a.y > r.minY && a.y < r.maxY && maxX > r.minX && minX < r.maxX;
-  }
-  return true;
-}
-
-function polylineIntersectsAny(pts: Point[], rects: ObstacleRect[]): boolean {
-  for (let i = 0; i < pts.length - 1; i++) {
-    for (const r of rects) {
-      if (segmentIntersectsRect(pts[i], pts[i + 1], r)) return true;
-    }
-  }
-  return false;
-}
-
-function polylineLength(pts: Point[]): number {
-  let len = 0;
-  for (let i = 0; i < pts.length - 1; i++) {
-    len += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-  }
-  return len;
-}
-
-function simplifyOrthogonalPoints(pts: Point[]): Point[] {
-  const out: Point[] = [];
-  for (const p of pts) {
-    const prev = out[out.length - 1];
-    if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) < 1) continue;
-    if (out.length >= 2) {
-      const a = out[out.length - 2];
-      const b = out[out.length - 1];
-      const sameX = Math.abs(a.x - b.x) < 1 && Math.abs(b.x - p.x) < 1;
-      const sameY = Math.abs(a.y - b.y) < 1 && Math.abs(b.y - p.y) < 1;
-      if (sameX || sameY) {
-        out[out.length - 1] = p;
-        continue;
-      }
-    }
-    out.push(p);
-  }
-  return out;
-}
-
-function stubPointForPort(pt: Point, port: PortSide | undefined, stub = 20): Point {
-  if (port === 'right') return { x: pt.x + stub, y: pt.y };
-  if (port === 'left') return { x: pt.x - stub, y: pt.y };
-  if (port === 'top') return { x: pt.x, y: pt.y - stub };
-  if (port === 'bottom') return { x: pt.x, y: pt.y + stub };
-  return pt;
-}
-
-/**
- * Computes a clean orthogonal (90-degree) polyline between start and end that respects
- * bound port exit directions and detours around node bounding boxes (+margin clearance)
- * so connectors never cut through C4 or Cloud architecture boxes.
- */
-export function computeOrthogonalRouteWithClearance(
-  start: Point,
-  end: Point,
-  options?: {
-    startPort?: PortSide;
-    endPort?: PortSide;
-    manualControl?: Point | null;
-    startElementId?: string;
-    endElementId?: string;
-    obstacles?: ExcalidrawElement[];
-    margin?: number;
-  }
-): Point[] {
-  const margin = options?.margin ?? 18;
-  const stub = Math.max(16, margin + 2);
-  const sPort = options?.startPort;
-  const ePort = options?.endPort;
-
-  // Manual bend handle override preserves direct engineer adjustment
-  if (options?.manualControl) {
-    const elbowX = options.manualControl.x;
-    return simplifyOrthogonalPoints([
-      start,
-      { x: elbowX, y: start.y },
-      { x: elbowX, y: end.y },
-      end,
-    ]);
-  }
-
-  const obstacleRects: ObstacleRect[] = [];
-  const endpointRects: ObstacleRect[] = [];
-  if (options?.obstacles && options.obstacles.length > 0) {
-    for (const obs of options.obstacles) {
-      if (
-        obs.isDeleted ||
-        obs.type === 'arrow' ||
-        obs.type === 'line' ||
-        obs.type === 'freedraw' ||
-        obs.type === 'frame' ||
-        obs.type === 'text' ||
-        obs.shapeVariant === 'vpc-boundary' ||
-        obs.shapeVariant === 'swimlane' ||
-        obs.shapeVariant === 'matrix-2x2' ||
-        obs.shapeVariant === 'legend-card'
-      ) {
-        continue;
-      }
-      const b = getNormalizedBounds(obs);
-      const isEndpoint =
-        obs.id === options.startElementId || obs.id === options.endElementId;
-      // Keep a tighter inner rect for endpoint nodes so stubs exiting their edge don't falsely collide
-      const pad = isEndpoint ? 2 : margin;
-      const rect: ObstacleRect = {
-        id: obs.id,
-        minX: b.minX - pad,
-        minY: b.minY - pad,
-        maxX: b.maxX + pad,
-        maxY: b.maxY + pad,
-      };
-      if (isEndpoint) {
-        endpointRects.push(rect);
-      } else {
-        obstacleRects.push(rect);
-      }
-    }
-  }
-
-  // Fast-path: directly aligned facing ports (e.g. Event Stream -> Primary Store SQL connector)
-  // Route straight across without detouring upward whenever no intermediate obstacle blocks the line.
-  const isFacingHoriz =
-    (sPort === 'right' && ePort === 'left' && end.x >= start.x + 2 && Math.abs(start.y - end.y) <= 4) ||
-    (sPort === 'left' && ePort === 'right' && start.x >= end.x + 2 && Math.abs(start.y - end.y) <= 4);
-  const isFacingVert =
-    (sPort === 'bottom' && ePort === 'top' && end.y >= start.y + 2 && Math.abs(start.x - end.x) <= 4) ||
-    (sPort === 'top' && ePort === 'bottom' && start.y >= end.y + 2 && Math.abs(start.x - end.x) <= 4);
-
-  if (isFacingHoriz || isFacingVert) {
-    const directLine: Point[] = [start, end];
-    if (!polylineIntersectsAny(directLine, obstacleRects)) {
-      return directLine;
-    }
-  }
-
-  // Clamp exit/entry stub length when facing ports have a tight gap so stubs never cross over each other
-  const isStartVert = sPort === 'top' || sPort === 'bottom';
-  const isEndVert = ePort === 'top' || ePort === 'bottom';
-  let effectiveStub = stub;
-  if (!isStartVert && !isEndVert) {
-    const horizGap = Math.abs(end.x - start.x);
-    if (
-      (sPort === 'right' && ePort === 'left' && end.x > start.x) ||
-      (sPort === 'left' && ePort === 'right' && start.x > end.x)
-    ) {
-      effectiveStub = Math.max(4, Math.min(stub, horizGap / 2 - 2));
-    }
-  } else if (isStartVert && isEndVert) {
-    const vertGap = Math.abs(end.y - start.y);
-    if (
-      (sPort === 'bottom' && ePort === 'top' && end.y > start.y) ||
-      (sPort === 'top' && ePort === 'bottom' && start.y > end.y)
-    ) {
-      effectiveStub = Math.max(4, Math.min(stub, vertGap / 2 - 2));
-    }
-  }
-
-  const allCollisionRects = [...obstacleRects, ...endpointRects];
-  const sExit = stubPointForPort(start, sPort, effectiveStub);
-  const eEntry = stubPointForPort(end, ePort, effectiveStub);
-  const midX = (sExit.x + eEntry.x) / 2;
-  const midY = (sExit.y + eEntry.y) / 2;
-
-  const candidates: Point[][] = [];
-
-  if (isStartVert && isEndVert) {
-    candidates.push([start, sExit, { x: sExit.x, y: midY }, { x: eEntry.x, y: midY }, eEntry, end]);
-    candidates.push([start, sExit, { x: midX, y: sExit.y }, { x: midX, y: eEntry.y }, eEntry, end]);
-  } else if (isStartVert && !isEndVert) {
-    candidates.push([start, sExit, { x: sExit.x, y: eEntry.y }, eEntry, end]);
-    candidates.push([start, sExit, { x: eEntry.x, y: sExit.y }, eEntry, end]);
-  } else if (!isStartVert && isEndVert) {
-    candidates.push([start, sExit, { x: eEntry.x, y: sExit.y }, eEntry, end]);
-    candidates.push([start, sExit, { x: sExit.x, y: eEntry.y }, eEntry, end]);
-  } else {
-    candidates.push([start, sExit, { x: midX, y: sExit.y }, { x: midX, y: eEntry.y }, eEntry, end]);
-    candidates.push([start, sExit, { x: sExit.x, y: midY }, { x: eEntry.x, y: midY }, eEntry, end]);
-  }
-
-  // Build bounding detour corridors around any obstructing boxes
-  const blocking = allCollisionRects.filter((r) => {
-    const segMinX = Math.min(sExit.x, eEntry.x) - margin;
-    const segMaxX = Math.max(sExit.x, eEntry.x) + margin;
-    const segMinY = Math.min(sExit.y, eEntry.y) - margin;
-    const segMaxY = Math.max(sExit.y, eEntry.y) + margin;
-    return !(r.maxX < segMinX || r.minX > segMaxX || r.maxY < segMinY || r.minY > segMaxY);
-  });
-
-  if (blocking.length > 0) {
-    const topCorridor = Math.min(...blocking.map((r) => r.minY)) - margin;
-    const bottomCorridor = Math.max(...blocking.map((r) => r.maxY)) + margin;
-    const leftCorridor = Math.min(...blocking.map((r) => r.minX)) - margin;
-    const rightCorridor = Math.max(...blocking.map((r) => r.maxX)) + margin;
-
-    candidates.push([
-      start,
-      sExit,
-      { x: sExit.x, y: topCorridor },
-      { x: eEntry.x, y: topCorridor },
-      eEntry,
-      end,
-    ]);
-    candidates.push([
-      start,
-      sExit,
-      { x: sExit.x, y: bottomCorridor },
-      { x: eEntry.x, y: bottomCorridor },
-      eEntry,
-      end,
-    ]);
-    candidates.push([
-      start,
-      sExit,
-      { x: leftCorridor, y: sExit.y },
-      { x: leftCorridor, y: eEntry.y },
-      eEntry,
-      end,
-    ]);
-    candidates.push([
-      start,
-      sExit,
-      { x: rightCorridor, y: sExit.y },
-      { x: rightCorridor, y: eEntry.y },
-      eEntry,
-      end,
-    ]);
-  }
-
-  // Pick shortest collision-free candidate (checking intermediate segments outside the endpoint touch)
-  const simplifiedCandidates = candidates.map((c) => simplifyOrthogonalPoints(c));
-  const interiorOnly = (pts: Point[]) => {
-    if (pts.length > 2) return pts.slice(1, -1);
-    // For a 2-point straight segment, inset both ends slightly so touching endpoint ports never self-collide
-    if (pts.length === 2) {
-      const dx = pts[1].x - pts[0].x;
-      const dy = pts[1].y - pts[0].y;
-      const dist = Math.hypot(dx, dy);
-      if (dist <= 10) return [];
-      const inset = Math.min(6, dist * 0.2);
-      const ux = dx / dist;
-      const uy = dy / dist;
-      return [
-        { x: pts[0].x + ux * inset, y: pts[0].y + uy * inset },
-        { x: pts[1].x - ux * inset, y: pts[1].y - uy * inset },
-      ];
-    }
-    return pts;
-  };
-
-  let bestClean: Point[] | null = null;
-  let bestCleanLen = Infinity;
-  for (const cand of simplifiedCandidates) {
-    const hitsObstacle = polylineIntersectsAny(cand, obstacleRects);
-    const hitsEndpoint = polylineIntersectsAny(interiorOnly(cand), endpointRects);
-    if (!hitsObstacle && !hitsEndpoint) {
-      const len = polylineLength(cand);
-      if (len < bestCleanLen) {
-        bestCleanLen = len;
-        bestClean = cand;
-      }
-    }
-  }
-
-  if (bestClean) return bestClean;
-
-  // Fallback: pick candidate that avoids intermediate obstacles at minimum length
-  let bestFallback = simplifiedCandidates[0];
-  let bestFallbackLen = Infinity;
-  for (const cand of simplifiedCandidates) {
-    if (!polylineIntersectsAny(cand, obstacleRects)) {
-      const len = polylineLength(cand);
-      if (len < bestFallbackLen) {
-        bestFallbackLen = len;
-        bestFallback = cand;
-      }
-    }
-  }
-  return bestFallback;
-}
-
-export function computeConnectorGeometry(
-  el: ExcalidrawElement,
-  obstacles?: ExcalidrawElement[]
-): ConnectorCurveGeometry {
-  const pts =
-    el.points && el.points.length >= 2
-      ? el.points
-      : [
-          { x: 0, y: 0 },
-          { x: el.width, y: el.height },
-        ];
-  const start = { x: el.x + pts[0].x, y: el.y + pts[0].y };
-  const end = { x: el.x + pts[pts.length - 1].x, y: el.y + pts[pts.length - 1].y };
-
-  let control: Point;
-  if (el.controlPoint) {
-    control = { x: el.x + el.controlPoint.x, y: el.y + el.controlPoint.y };
-  } else if (el.arrowRouting === 'curved') {
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-    const dist = Math.hypot(dx, dy) || 1;
-    const offset = Math.min(72, Math.max(20, dist * 0.22));
-    control = {
-      x: (start.x + end.x) / 2 - (dy / dist) * offset,
-      y: (start.y + end.y) / 2 + (dx / dist) * offset,
-    };
-  } else {
-    control = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
-  }
-
-  const elbowPoints = computeOrthogonalRouteWithClearance(start, end, {
-    startPort: el.startBinding?.port,
-    endPort: el.endBinding?.port,
-    manualControl: el.controlPoint ? control : null,
-    startElementId: el.startBinding?.elementId,
-    endElementId: el.endBinding?.elementId,
-    obstacles,
-  });
-
-  // Compute exact geometric midpoint on the orthogonal polyline
-  let elbowMid: Point = { x: control.x, y: (start.y + end.y) / 2 };
-  if (elbowPoints.length >= 2) {
-    const totalLen = polylineLength(elbowPoints);
-    let half = totalLen / 2;
-    for (let i = 0; i < elbowPoints.length - 1; i++) {
-      const segLen = Math.hypot(
-        elbowPoints[i + 1].x - elbowPoints[i].x,
-        elbowPoints[i + 1].y - elbowPoints[i].y
-      );
-      if (half <= segLen || i === elbowPoints.length - 2) {
-        const ratio = segLen > 0 ? half / segLen : 0;
-        elbowMid = {
-          x: elbowPoints[i].x + (elbowPoints[i + 1].x - elbowPoints[i].x) * ratio,
-          y: elbowPoints[i].y + (elbowPoints[i + 1].y - elbowPoints[i].y) * ratio,
-        };
-        break;
-      }
-      half -= segLen;
-    }
-  }
-
-  // Quadratic bezier midpoint at t = 0.5: 0.25*P0 + 0.5*C + 0.25*P1
-  const midOnCurve =
-    el.arrowRouting === 'curved'
-      ? {
-          x: 0.25 * start.x + 0.5 * control.x + 0.25 * end.x,
-          y: 0.25 * start.y + 0.5 * control.y + 0.25 * end.y,
-        }
-      : el.arrowRouting === 'elbow'
-      ? elbowMid
-      : { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
-
-  return { start, end, control, midOnCurve, elbowPoints };
-}
+// ConnectorCurveGeometry, computeOrthogonalRouteWithClearance, and computeConnectorGeometry
+// are imported and re-exported from ./connectorRouting at the top of this module.
 
 /**
  * Given a desired world point that the curve should pass through at t=0.5,
@@ -1559,31 +1159,77 @@ export function hitTestTableCell(
   };
 }
 
+export function getTableCellRect(
+  el: ExcalidrawElement,
+  row: number,
+  col: number
+): { x: number; y: number; width: number; height: number } | null {
+  if (el.type !== 'table' || !el.tableData || !Array.isArray(el.tableData.rows) || el.tableData.rows.length === 0) {
+    return null;
+  }
+  const b = getNormalizedBounds(el);
+  const rowCount = Math.max(1, el.tableData.rows.length);
+  const colCount = Math.max(1, el.tableData.rows[0]?.length || 1);
+  const customWidths = el.tableData.colWidths && el.tableData.colWidths.length === colCount
+    ? (() => {
+        const sum = el.tableData.colWidths.reduce((a, c) => a + c, 0) || 1;
+        return el.tableData.colWidths.map((w) => (w / sum) * b.width);
+      })()
+    : Array.from({ length: colCount }, () => b.width / colCount);
+  const cellH = b.height / rowCount;
+
+  const validRow = Math.max(0, Math.min(rowCount - 1, row));
+  const validCol = Math.max(0, Math.min(colCount - 1, col));
+
+  let accX = 0;
+  for (let c = 0; c < validCol; c++) {
+    accX += customWidths[c] || (b.width / colCount);
+  }
+  const cellW = customWidths[validCol] || (b.width / colCount);
+
+  return {
+    x: b.minX + accX,
+    y: b.minY + validRow * cellH,
+    width: cellW,
+    height: cellH,
+  };
+}
+
 export function mutateTableData(
-  tableData: TableData,
+  tableData: TableData | undefined | null,
   action:
+    | { kind?: string; type?: string; row?: number; col?: number; value?: string }
     | { kind: 'setCell'; row: number; col: number; value: string }
     | { kind: 'addRow' }
     | { kind: 'removeRow' }
     | { kind: 'addCol' }
     | { kind: 'removeCol' }
 ): TableData {
-  const rows = tableData.rows.map((r) => [...r]);
+  const safeData: TableData = tableData && Array.isArray(tableData.rows) && tableData.rows.length > 0
+    ? tableData
+    : { rows: [['Header 1', 'Header 2'], ['Cell 1.1', 'Cell 1.2']], headerRow: true };
+
+  const rows = safeData.rows.map((r) => [...r]);
   const colCount = rows[0]?.length || 1;
-  if (action.kind === 'setCell') {
-    if (rows[action.row] && action.col < rows[action.row].length) {
-      rows[action.row][action.col] = action.value;
+  const actionType = ((action as any).kind || (action as any).type || '') as string;
+
+  if (actionType === 'setCell') {
+    const r = (action as any).row ?? 0;
+    const c = (action as any).col ?? 0;
+    const val = (action as any).value ?? '';
+    if (rows[r] && c < rows[r].length) {
+      rows[r][c] = val;
     }
-  } else if (action.kind === 'addRow') {
+  } else if (actionType === 'addRow') {
     rows.push(Array.from({ length: colCount }, (_, i) => `Cell ${rows.length}.${i + 1}`));
-  } else if (action.kind === 'removeRow' && rows.length > 2) {
+  } else if (actionType === 'removeRow' && rows.length > 2) {
     rows.pop();
-  } else if (action.kind === 'addCol') {
+  } else if (actionType === 'addCol') {
     rows.forEach((r, idx) => r.push(idx === 0 ? `Header ${r.length + 1}` : `Cell ${idx}.${r.length + 1}`));
-  } else if (action.kind === 'removeCol' && colCount > 2) {
+  } else if (actionType === 'removeCol' && colCount > 2) {
     rows.forEach((r) => r.pop());
   }
-  return { ...tableData, rows };
+  return { ...safeData, rows };
 }
 
 // =============================================================================
@@ -1878,3 +1524,143 @@ export function createHistoryCheckpoint(
     elements: elements.map((e) => ({ ...e })),
   };
 }
+
+// =============================================================================
+// 11. PRECISION MULTI-SELECT: SELECT SIMILAR, MATCH SIZE & UNIFORM SPACING
+//     (tldraw / Figma / Excalidraw+ Power Canvas Ergonomics)
+// =============================================================================
+
+export type SelectSimilarCriterion = 'type' | 'color' | 'fill';
+
+/**
+ * Selects all unlocked, visible elements on the page matching the primary element's
+ * shape type, stroke color, or fill color.
+ */
+export function selectSimilarElements(
+  elements: ExcalidrawElement[],
+  referenceElementId: string,
+  criterion: SelectSimilarCriterion
+): string[] {
+  const ref = elements.find((e) => e.id === referenceElementId && !e.isDeleted && !e.isHidden);
+  if (!ref) return [];
+
+  return elements
+    .filter((el) => {
+      if (el.isDeleted || el.isHidden || el.locked) return false;
+      if (criterion === 'type') {
+        return el.type === ref.type && (el.shapeVariant || '') === (ref.shapeVariant || '');
+      }
+      if (criterion === 'color') {
+        return (el.strokeColor || '').toLowerCase() === (ref.strokeColor || '').toLowerCase();
+      }
+      return (el.backgroundColor || '').toLowerCase() === (ref.backgroundColor || '').toLowerCase();
+    })
+    .map((el) => el.id);
+}
+
+/**
+ * Resizes all selected elements to match the primary selected element's width, height, or both,
+ * keeping each element anchored around its center and recomputing bound arrows cleanly.
+ */
+export function matchSelectedElementSizes(
+  elements: ExcalidrawElement[],
+  selectedIds: string[],
+  axis: 'width' | 'height' | 'both'
+): ExcalidrawElement[] {
+  if (selectedIds.length < 2) return elements;
+  const primary = elements.find((e) => e.id === selectedIds[0] && !e.isDeleted);
+  if (!primary) return elements;
+
+  const targetBounds = getNormalizedBounds(primary);
+  const selectedSet = new Set(selectedIds);
+  const movedIds = new Set<string>();
+
+  const resized = elements.map((el) => {
+    if (!selectedSet.has(el.id) || el.id === primary.id || el.locked || el.type === 'arrow' || el.type === 'line') {
+      return el;
+    }
+    const b = getNormalizedBounds(el);
+    const nextW = axis === 'width' || axis === 'both' ? Math.max(24, targetBounds.width) : b.width;
+    const nextH = axis === 'height' || axis === 'both' ? Math.max(24, targetBounds.height) : b.height;
+    const nextX = Math.round(b.centerX - nextW / 2);
+    const nextY = Math.round(b.centerY - nextH / 2);
+    movedIds.add(el.id);
+    return {
+      ...el,
+      x: nextX,
+      y: nextY,
+      width: Math.round(nextW),
+      height: Math.round(nextH),
+      version: el.version + 1,
+    };
+  });
+
+  if (movedIds.size === 0) return elements;
+  return recomputeBoundArrows(resized, movedIds);
+}
+
+/**
+ * Spaces 2+ selected elements with an exact uniform pixel gap horizontally or vertically
+ * while preserving sort order and recomputing bound connectors.
+ */
+export function applyUniformGapSpacing(
+  elements: ExcalidrawElement[],
+  selectedIds: string[],
+  axis: 'horizontal' | 'vertical',
+  gapPx = 28
+): ExcalidrawElement[] {
+  if (selectedIds.length < 2) return elements;
+  const selectedSet = new Set(selectedIds);
+  const movable = elements
+    .filter(
+      (e) =>
+        selectedSet.has(e.id) &&
+        !e.isDeleted &&
+        !e.locked &&
+        e.type !== 'arrow' &&
+        e.type !== 'line'
+    )
+    .map((el) => ({ el, bounds: getNormalizedBounds(el) }));
+
+  if (movable.length < 2) return elements;
+
+  movable.sort((a, b) =>
+    axis === 'horizontal' ? a.bounds.minX - b.bounds.minX : a.bounds.minY - b.bounds.minY
+  );
+
+  const posMap = new Map<string, { x: number; y: number }>();
+  const movedIds = new Set<string>();
+  let cursor = axis === 'horizontal' ? movable[0].bounds.minX : movable[0].bounds.minY;
+
+  for (let i = 0; i < movable.length; i++) {
+    const { el, bounds } = movable[i];
+    if (i === 0) {
+      cursor += (axis === 'horizontal' ? bounds.width : bounds.height) + gapPx;
+      continue;
+    }
+    if (axis === 'horizontal') {
+      const dx = Math.round(cursor - bounds.minX);
+      posMap.set(el.id, { x: el.x + dx, y: el.y });
+      cursor += bounds.width + gapPx;
+    } else {
+      const dy = Math.round(cursor - bounds.minY);
+      posMap.set(el.id, { x: el.x, y: el.y + dy });
+      cursor += bounds.height + gapPx;
+    }
+    movedIds.add(el.id);
+  }
+
+  const next = elements.map((el) => {
+    const target = posMap.get(el.id);
+    if (!target) return el;
+    return {
+      ...el,
+      x: target.x,
+      y: target.y,
+      version: el.version + 1,
+    };
+  });
+
+  return recomputeBoundArrows(next, movedIds);
+}
+

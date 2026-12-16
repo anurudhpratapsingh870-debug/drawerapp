@@ -1,7 +1,7 @@
 import React from 'react';
 import { IconSun, IconMoon } from '../icons/VelumIcons';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'subtle' | 'danger';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'subtle' | 'danger' | 'magenta' | 'inverse';
 type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 
 interface VelumButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -11,22 +11,26 @@ interface VelumButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white border border-[var(--velum-accent-hover)] shadow-[0_2px_8px_rgba(27,67,198,0.22)]',
+    'bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] border border-[#000000] dark:bg-[#ffffff] dark:hover:bg-[#ededed] dark:text-[#000000] dark:border-[#ffffff]',
   secondary:
-    'bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border border-[var(--velum-border-strong)] shadow-[var(--velum-shadow-xs)]',
+    'bg-[#ffffff] hover:bg-[#f7f7f5] text-[#000000] border border-[#e6e6e6] dark:bg-[#141416] dark:hover:bg-[#1e1e22] dark:text-[#ffffff] dark:border-[#2a2a2e]',
+  magenta:
+    'bg-[#ff3d8b] hover:bg-[#e82c78] text-[#ffffff] border border-transparent',
+  inverse:
+    'bg-[#ffffff] hover:bg-[#f7f7f5] text-[#000000] border border-transparent',
   subtle:
-    'bg-[var(--velum-accent-soft)] hover:bg-[var(--velum-accent)]/18 text-[var(--velum-accent)] border border-[var(--velum-accent)]/25',
+    'bg-[#f7f7f5] hover:bg-[#ebebea] text-[#000000] border border-[#e6e6e6] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] dark:text-[#ffffff] dark:border-[#2a2a2e]',
   ghost:
-    'bg-transparent hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] border border-transparent',
+    'bg-transparent hover:bg-[#f7f7f5] text-[#000000] border border-transparent dark:hover:bg-[#1e1e22] dark:text-[#ffffff]',
   danger:
-    'bg-[var(--velum-danger)]/10 hover:bg-[var(--velum-danger)]/18 text-[var(--velum-danger)] border border-[var(--velum-danger)]/28',
+    'bg-[#dc2626]/10 hover:bg-[#dc2626]/16 text-[#dc2626] dark:text-[#f87171] border border-[#dc2626]/30',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  xs: 'h-7 px-2.5 text-[11px] rounded-[7px] gap-1.5',
-  sm: 'h-8 px-3 text-xs rounded-[8px] gap-1.5',
-  md: 'h-9 px-4 text-[12.5px] font-semibold rounded-[9px] gap-2',
-  lg: 'h-11 px-5 text-[13.5px] font-semibold rounded-[10px] gap-2',
+  xs: 'min-h-[32px] px-3.5 text-[12px] font-medium tracking-[-0.01em] rounded-[50px] gap-1.5',
+  sm: 'min-h-[36px] px-4 text-[13.5px] font-medium tracking-[-0.01em] rounded-[50px] gap-1.5',
+  md: 'min-h-[40px] px-5 text-[15px] font-medium tracking-[-0.01em] rounded-[50px] gap-2',
+  lg: 'min-h-[44px] px-[22px] py-2.5 text-[16px] font-medium tracking-[-0.10px] rounded-[50px] gap-2',
 };
 
 export function VelumButton({
@@ -39,7 +43,7 @@ export function VelumButton({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center font-medium whitespace-nowrap shrink-0 transition-[background-color,border-color,color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:translate-y-[1px] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--velum-bg)] disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--velum-bg)] disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       {...props}
     />
   );
@@ -48,24 +52,28 @@ export function VelumButton({
 interface VelumIconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   active?: boolean;
   size?: 'sm' | 'md';
+  inverse?: boolean;
 }
 
 export function VelumIconButton({
   active = false,
   size = 'md',
+  inverse = false,
   className = '',
   type = 'button',
   ...props
 }: VelumIconButtonProps) {
-  const dims = size === 'sm' ? 'w-7 h-7 rounded-[7px]' : 'w-8 h-8 rounded-[8px]';
+  const dims = size === 'sm' ? 'w-8 h-8 rounded-full' : 'w-10 h-10 sm:w-9 sm:h-9 rounded-full';
   return (
     <button
       type={type}
       data-active={active ? 'true' : 'false'}
-      className={`velum-instrument-btn inline-flex items-center justify-center shrink-0 transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer ${dims} ${
-        active
-          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-          : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+      className={`velum-instrument-btn inline-flex items-center justify-center shrink-0 transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 disabled:opacity-35 disabled:pointer-events-none cursor-pointer ${dims} ${
+        inverse
+          ? 'bg-white/16 hover:bg-white/24 text-white'
+          : active
+          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+          : 'bg-transparent text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22]'
       } ${className}`}
       {...props}
     />
@@ -87,16 +95,16 @@ export function VelumThemeToggle({
       onClick={onToggle}
       aria-label={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
       title={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
-      className={`inline-flex items-center justify-center w-9 h-9 rounded-[9px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] shadow-[var(--velum-shadow-xs)] transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] cursor-pointer shrink-0 ${className}`}
+      className={`inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-[#f7f7f5] hover:bg-[#ebebea] text-[#000000] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] dark:text-[#ffffff] transition-[background-color,color,transform] duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 cursor-pointer shrink-0 ${className}`}
     >
-      {theme === 'dark' ? <IconSun size={16} /> : <IconMoon size={16} />}
+      {theme === 'dark' ? <IconSun size={17} /> : <IconMoon size={17} />}
     </button>
   );
 }
 
 export function VelumKbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5 text-[10px] font-mono-tabular font-medium rounded-[5px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] text-[var(--velum-ink-secondary)] leading-none shadow-[var(--velum-shadow-xs)]">
+    <kbd className="inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5 text-[10px] font-mono-tabular font-medium rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[#000000] dark:text-[#ffffff] leading-none">
       {children}
     </kbd>
   );
@@ -132,11 +140,11 @@ export function getVelumPaperClass(surface: VelumPaperSurface): string {
 export type VelumPlateVariant = 'satin' | 'chamfer' | 'layered' | 'asymmetric' | 'obsidian';
 
 const PLATE_VARIANT_CLASSES: Record<VelumPlateVariant, string> = {
-  satin: 'velum-drafting-plate',
-  chamfer: 'velum-folio-chamfer',
-  layered: 'velum-sheet-stack',
-  asymmetric: 'velum-gallery-frame',
-  obsidian: 'velum-obsidian-stage',
+  satin: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden',
+  chamfer: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden relative',
+  layered: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden',
+  asymmetric: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden',
+  obsidian: 'rounded-[24px] bg-[#1f1d3d] text-[#ffffff] border border-white/10 overflow-hidden',
 };
 
 interface VelumDraftingPlateProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -150,9 +158,8 @@ interface VelumDraftingPlateProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * Signature Architectural Container System:
- * Five sculpted surface geometries (satin, chamfer bevel, layered sheet stack,
- * asymmetric sweep frame, and obsidian console) without harsh outer corner brackets.
+ * Editorial Hairline Container System:
+ * Clean 24px rounded hairline frames aligned with the Figma monochrome + color-block system.
  */
 export function VelumDraftingPlate({
   fig,
@@ -172,73 +179,38 @@ export function VelumDraftingPlate({
   return (
     <div
       className={`${baseClass} ${
-        interactive ? 'velum-drafting-plate-interactive' : ''
+        interactive ? 'transition-[border-color,transform] duration-150 hover:border-[#000000] dark:hover:border-white/50' : ''
       } ${className}`}
       {...rest}
     >
-      {variant === 'chamfer' && (
-        <svg
-          aria-hidden="true"
-          width="26"
-          height="26"
-          viewBox="0 0 26 26"
-          fill="none"
-          className="pointer-events-none absolute top-0 right-0 z-20"
-        >
-          <path
-            d="M0 0L26 26H0V0Z"
-            fill="var(--velum-surface-muted)"
-            fillOpacity="0.68"
-          />
-          <path
-            d="M0 0.5L25.5 26"
-            stroke="var(--velum-border-strong)"
-            strokeWidth="1"
-          />
-          <path
-            d="M0.5 0V25.5H26"
-            stroke="var(--velum-border)"
-            strokeWidth="1"
-          />
-        </svg>
-      )}
-
       {hasHeader && (
         <div
           className={
             isObsidian
-              ? 'flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/10 bg-white/[0.03] font-mono-tabular text-[10.5px] tracking-[0.09em] uppercase text-white/65'
-              : 'velum-drafting-header'
+              ? 'flex items-center justify-between gap-3 px-5 py-3 border-b border-white/12 bg-white/[0.04] font-mono text-[11px] tracking-[0.06em] uppercase text-white/80'
+              : 'flex items-center justify-between gap-3 px-5 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tracking-[0.06em] uppercase text-[#000000] dark:text-[#ffffff]'
           }
         >
           <div className="flex items-center gap-2 min-w-0">
             {fig && (
-              <span
-                className={`font-semibold shrink-0 ${
-                  isObsidian ? 'text-[#84a6ff]' : 'text-[var(--velum-accent)]'
-                }`}
-              >
+              <span className="font-medium shrink-0">
                 {fig}
               </span>
             )}
             {fig && title && (
-              <span className={isObsidian ? 'text-white/25' : 'text-[var(--velum-border-strong)]'}>
+              <span className={isObsidian ? 'text-white/35' : 'text-[#000000]/35 dark:text-white/35'}>
                 ·
               </span>
             )}
             {title && (
-              <span
-                className={`truncate font-medium ${
-                  isObsidian ? 'text-white/85' : 'text-[var(--velum-ink-secondary)]'
-                }`}
-              >
+              <span className="truncate font-medium opacity-80">
                 {title}
               </span>
             )}
           </div>
           <div className="flex items-center gap-2.5 shrink-0">
             {meta && (
-              <span className={`hidden sm:inline ${isObsidian ? 'text-white/50' : 'text-[var(--velum-ink-muted)]'}`}>
+              <span className={`hidden sm:inline ${isObsidian ? 'text-white/65' : 'text-[#000000]/65 dark:text-white/65'}`}>
                 {meta}
               </span>
             )}

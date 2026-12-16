@@ -10,7 +10,10 @@ import { adaptColorForTheme, rotatePoint } from '../../utils/excalidrawGeometry'
 import {
   UNIFIED_TEXT_LINE_HEIGHT,
   applyAutoListTrigger,
+  applyMentionSuggestion,
   computeStickySmartFontSize,
+  detectActiveMentionQuery,
+  getBlockHeadingScale,
   getEffectiveFontSize,
   getShapeSafeTextBox,
   handleEnterInListText,
@@ -21,6 +24,12 @@ import {
 } from '../../utils/richTextEngine';
 import { EditableTextSlot } from '../../utils/signatureCanvasRenderer';
 
+export interface MentionCandidate {
+  name: string;
+  role?: string;
+  color?: string;
+}
+
 export interface RichCanvasTextEditorProps {
   element: ExcalidrawElement;
   slot: EditableTextSlot;
@@ -30,6 +39,7 @@ export interface RichCanvasTextEditorProps {
   scrollY: number;
   theme: 'light' | 'dark';
   canvasSurfaceBg: string;
+  mentionCandidates?: MentionCandidate[];
   textAreaRef: React.MutableRefObject<HTMLTextAreaElement | null>;
   selectionSnapshotRef: React.MutableRefObject<{ start: number; end: number }>;
   editingJustStartedRef: React.MutableRefObject<boolean>;
@@ -62,6 +72,7 @@ export function RichCanvasTextEditor({
   scrollY,
   theme,
   canvasSurfaceBg,
+  mentionCandidates = [],
   textAreaRef,
   selectionSnapshotRef,
   editingJustStartedRef,
@@ -74,6 +85,8 @@ export function RichCanvasTextEditor({
   onTriggerSpawnRight,
   onTriggerSiblingSticky,
 }: RichCanvasTextEditorProps) {
+  const [cursorPos, setCursorPos] = React.useState<number>(value.length);
+  const [mentionIdx, setMentionIdx] = React.useState<number>(0);
   const geometry = useMemo(() => {
     const b = getNormalizedBounds(element);
     const angle = element.angle || 0;
@@ -264,11 +277,13 @@ export function RichCanvasTextEditor({
       blocks,
       safeBox.width,
       fontSize,
-      (txt, run) => {
-        if (!measureCtx) return txt.length * fontSize * 0.56;
-        const w = element.fontWeight === 'bold' || run.bold ? '700' : '500';
+      (txt, run, blockKind) => {
+        const hScale = blockKind ? getBlockHeadingScale(blockKind) : 1;
+        const effSize = fontSize * hScale;
+        if (!measureCtx) return txt.length * effSize * 0.56;
+        const w = element.fontWeight === 'bold' || run.bold || hScale > 1 ? '700' : '500';
         const st = element.fontStyle === 'italic' || run.italic ? 'italic ' : '';
-        measureCtx.font = `${st}${w} ${fontSize}px ${fontStack}`;
+        measureCtx.font = `${st}${w} ${effSize}px ${fontStack}`;
         return measureCtx.measureText(txt).width;
       },
       { autoWidth: isAutoWidthText }
@@ -315,14 +330,55 @@ export function RichCanvasTextEditor({
   const screenLeft = rotatedTopLeftWorld.x * zoom + scrollX;
   const screenTop = rotatedTopLeftWorld.y * zoom + scrollY;
 
-  const syncSelectionSnapshot = (el: HTMLTextAreaElement) => {
-    selectionSnapshotRef.current = {
-      start: el.selectionStart ?? el.value.length,
-      end: el.selectionEnd ?? el.value.length,
-    };
+  const activeMention = useMemo(() => {
+    if (slot !== 'main' || element.type === 'frame' || mentionCandidates.length === 0) return null;
+    return detectActiveMentionQuery(value, cursorPos);
+  }, [slot, element.type, mentionCandidates.length, value, cursorPos]);
+
+  const filteredMentions = useMemo(() => {
+    if (!activeMention) return [];
+    const q = activeMention.query.toLowerCase();
+    return mentionCandidates
+      .filter(
+        (m) =>
+          m.name.toLowerCase().includes(q) ||
+          (m.role && m.role.toLowerCase().includes(q))
+      )
+      .slice(0, 6);
+  }, [activeMention, mentionCandidates]);
+
+  React.useEffect(() => {
+    setMentionIdx(0);
+  }, [activeMention?.query, activeMention?.atIndex]);
+
+  const insertSelectedMention = (candidate: MentionCandidate) => {
+    if (!activeMention) return;
+    const res = applyMentionSuggestion(value, activeMention.atIndex, cursorPos, candidate.name);
+    onChangeValue(res.nextText);
+    setCursorPos(res.nextCursor);
+    selectionSnapshotRef.current = { start: res.nextCursor, end: res.nextCursor };
+    window.requestAnimationFrame(() => {
+      const cur = textAreaRef.current;
+      if (cur) {
+        cur.focus();
+        cur.setSelectionRange(res.nextCursor, res.nextCursor);
+      }
+    });
   };
 
+  const syncSelectionSnapshot = (el: HTMLTextAreaElement) => {
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    selectionSnapshotRef.current = { start, end };
+    setCursorPos(end);
+  };
+
+  const firstBlock = parseRichTextBlocks(value)[0];
+  const activeHeadingScale = firstBlock ? getBlockHeadingScale(firstBlock.kind) : 1;
+  const effectiveDisplayFontSize = Math.round(geometry.fontSize * activeHeadingScale * 10) / 10;
+
   return (
+    <>
     <textarea
       ref={textAreaRef}
       data-testid="canvas-inline-text-editor"
@@ -377,6 +433,7 @@ export function RichCanvasTextEditor({
           const next = ta.value.slice(0, start) + sanitized + ta.value.slice(end);
           onChangeValue(next);
           const nextPos = start + sanitized.length;
+          setCursorPos(nextPos);
           selectionSnapshotRef.current = { start: nextPos, end: nextPos };
           window.requestAnimationFrame(() => {
             if (textAreaRef.current) {
@@ -400,6 +457,25 @@ export function RichCanvasTextEditor({
         const start = ta.selectionStart ?? ta.value.length;
         const end = ta.selectionEnd ?? start;
         selectionSnapshotRef.current = { start, end };
+
+        // Active @mention autocomplete navigation
+        if (activeMention && filteredMentions.length > 0) {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setMentionIdx((i) => (i + 1) % filteredMentions.length);
+            return;
+          }
+          if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setMentionIdx((i) => (i - 1 + filteredMentions.length) % filteredMentions.length);
+            return;
+          }
+          if ((e.key === 'Enter' || e.key === 'Tab') && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+            e.preventDefault();
+            insertSelectedMention(filteredMentions[mentionIdx] || filteredMentions[0]);
+            return;
+          }
+        }
 
         // Escape commits non-empty text (or auto-prunes empty T) cleanly and returns to selected state
         if (e.key === 'Escape') {
@@ -532,9 +608,9 @@ export function RichCanvasTextEditor({
         height: `${geometry.boxH}px`,
         transformOrigin: '0 0',
         transform: `scale(${zoom}) rotate(${geometry.angle}rad)`,
-        fontSize: `${geometry.fontSize}px`,
+        fontSize: `${effectiveDisplayFontSize}px`,
         fontFamily: geometry.fontStack,
-        fontWeight: geometry.fontWeight,
+        fontWeight: activeHeadingScale > 1 ? '700' : geometry.fontWeight,
         fontStyle: geometry.fontStyle,
         lineHeight: String(UNIFIED_TEXT_LINE_HEIGHT),
         textAlign: geometry.textAlign,
@@ -583,5 +659,60 @@ export function RichCanvasTextEditor({
           : 'Type label...'
       }
     />
+    {activeMention && filteredMentions.length > 0 && (
+      <div
+        data-testid="mention-autocomplete-menu"
+        data-mention-menu="true"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        onPointerDown={(e) => e.stopPropagation()}
+        style={{
+          left: `${Math.max(12, screenLeft)}px`,
+          top: `${Math.max(12, screenTop + geometry.boxH * zoom + 6)}px`,
+        }}
+        className="absolute z-50 w-56 rounded-[11px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+      >
+        <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+          Mention teammate
+        </div>
+        {filteredMentions.map((cand, idx) => {
+          const active = idx === mentionIdx;
+          const handleLabel = cand.name.trim().replace(/\s+/g, '.');
+          return (
+            <button
+              key={cand.name}
+              type="button"
+              data-testid={`mention-option-${handleLabel.toLowerCase()}`}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                insertSelectedMention(cand);
+              }}
+              className={`w-full px-2 py-1.5 rounded-[7px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors ${
+                active
+                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                  : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+              }`}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <span
+                  className="w-4 h-4 rounded-full text-[9.5px] font-bold text-white flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: cand.color || '#4F46E5' }}
+                >
+                  {cand.name.trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="text-[12px] font-medium truncate">{cand.name}</span>
+              </span>
+              <span className="text-[10px] font-mono text-[var(--velum-ink-muted)] shrink-0">
+                @{handleLabel}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    )}
+    </>
   );
 }

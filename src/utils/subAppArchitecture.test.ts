@@ -6,6 +6,7 @@ import {
   subAppToComplexityMode,
   complexityModeToSubApp,
   SUB_APP_ORDER,
+  CORE_SUB_APP_ORDER,
 } from './subAppEngine';
 import {
   extractArchitectureModels,
@@ -15,7 +16,17 @@ import {
 } from './architectGovernanceEngine';
 
 test('Sub-App routing resolves explicit appType and legacy scenes cleanly', () => {
-  assert.deepEqual(SUB_APP_ORDER, ['sketch', 'workshop', 'architect']);
+  assert.deepEqual(CORE_SUB_APP_ORDER, ['sketch', 'workshop', 'architect']);
+  assert.deepEqual(SUB_APP_ORDER, [
+    'sketch',
+    'workshop',
+    'architect',
+    'plan',
+    'frame',
+    'flow',
+    'atlas',
+    'deck',
+  ]);
   assert.equal(subAppToComplexityMode('architect'), 'pro');
   assert.equal(complexityModeToSubApp('pro'), 'architect');
   assert.equal(complexityModeToSubApp('simple'), 'sketch');

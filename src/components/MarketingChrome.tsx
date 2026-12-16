@@ -6,18 +6,18 @@ import {
   WorkspaceProductLens,
   productViewToSubApp,
 } from '../utils/suiteRouting';
+import { SUB_APP_ORDER } from '../utils/subAppEngine';
 import {
   VelumBrandMark,
+  VelumStudioEmblem,
   IconShield,
   IconMenu,
   IconClose,
   IconChevronDown,
-  IconPen,
-  IconUsers,
-  IconFlowGraph,
   IconArrowRight,
   IconLayers,
 } from './icons/VelumIcons';
+import { TrustCredentialIcon } from './icons/TrustEcosystemIcons';
 import { VelumButton, VelumThemeToggle } from './ui/VelumPrimitives';
 import { VelumSelect } from './VelumSelect';
 
@@ -25,7 +25,10 @@ export type ActiveAppView = SuiteAppView;
 
 interface NavbarProps {
   activeView: ActiveAppView;
-  onNavigate: (view: ActiveAppView, options?: { workspaceLens?: WorkspaceProductLens }) => void;
+  onNavigate: (
+    view: ActiveAppView,
+    options?: { workspaceLens?: WorkspaceProductLens; subApp?: SubAppId; hash?: string }
+  ) => void;
   onLaunchSubApp?: (app: SubAppId) => void;
   activeSubApp?: SubAppId | null;
   onOpenAIStudio: () => void;
@@ -42,8 +45,7 @@ interface ProductNavSpec {
   name: string;
   view: ActiveAppView;
   tagline: string;
-  accentHex: string;
-  ctaClass: string;
+  blockBg: string;
   ctaLabel: string;
   workspaceLabel: string;
   links: { id: string; label: string; anchor?: string; action?: 'workspace' | 'pricing' }[];
@@ -52,61 +54,134 @@ interface ProductNavSpec {
 const PRODUCT_NAV_SPECS: Record<SubAppId, ProductNavSpec> = {
   sketch: {
     app: 'sketch',
-    name: 'Velum Sketch',
+    name: 'Calque Trace',
     view: 'product-sketch',
     tagline: 'Hand-drawn whiteboard, wireframes & rough-ink flows',
-    accentHex: '#6965db',
-    ctaClass:
-      'bg-[#6965db] hover:bg-[#5854c7] text-white shadow-[0_1px_2px_rgba(105,101,219,0.28)]',
-    ctaLabel: 'Launch Sketch',
-    workspaceLabel: 'Sketch Files',
+    blockBg: '#dceeb1',
+    ctaLabel: 'Launch Trace',
+    workspaceLabel: 'Trace Files',
     links: [
       { id: 'playground', label: 'Canvas', anchor: '#sketch-playground' },
       { id: 'features', label: 'Features', anchor: '#sketch-features' },
       { id: 'templates', label: 'Templates', anchor: '#sketch-templates' },
-      { id: 'workspace', label: 'Sketch Files', action: 'workspace' },
+      { id: 'workspace', label: 'Trace Files', action: 'workspace' },
     ],
   },
   workshop: {
     app: 'workshop',
-    name: 'Velum Workshop',
+    name: 'Calque Huddle',
     view: 'product-workshop',
     tagline: 'Sticky notes, dot voting, live timers & team rituals',
-    accentHex: '#7c3aed',
-    ctaClass:
-      'bg-[#7c3aed] hover:bg-[#6d28d9] text-white shadow-[0_1px_2px_rgba(124,58,237,0.28)]',
-    ctaLabel: 'Launch Workshop',
-    workspaceLabel: 'Workshop Boards',
+    blockBg: '#f4ecd6',
+    ctaLabel: 'Launch Huddle',
+    workspaceLabel: 'Huddle Boards',
     links: [
       { id: 'playground', label: 'Live Board', anchor: '#workshop-playground' },
       { id: 'features', label: 'Facilitation', anchor: '#workshop-features' },
       { id: 'templates', label: 'Rituals', anchor: '#workshop-templates' },
-      { id: 'workspace', label: 'Workshop Boards', action: 'workspace' },
+      { id: 'workspace', label: 'Huddle Boards', action: 'workspace' },
     ],
   },
   architect: {
     app: 'architect',
-    name: 'Velum Architect',
+    name: 'Calque Schema',
     view: 'product-architect',
     tagline: 'System architecture, Mermaid, SQL ERDs & cloud maps',
-    accentHex: '#1d4ed8',
-    ctaClass:
-      'bg-[#111827] hover:bg-[#1f2937] dark:bg-[#2563eb] dark:hover:bg-[#1d4ed8] text-white shadow-[0_1px_2px_rgba(15,23,42,0.28)]',
-    ctaLabel: 'Launch Architect',
-    workspaceLabel: 'Blueprints',
+    blockBg: '#f3c9b6',
+    ctaLabel: 'Launch Schema',
+    workspaceLabel: 'Schema Blueprints',
     links: [
       { id: 'playground', label: 'Diagram-as-Code', anchor: '#architect-playground' },
       { id: 'features', label: 'Capabilities', anchor: '#architect-features' },
       { id: 'templates', label: 'Blueprints', anchor: '#architect-templates' },
-      { id: 'workspace', label: 'Architect Files', action: 'workspace' },
+      { id: 'workspace', label: 'Schema Blueprints', action: 'workspace' },
+    ],
+  },
+  plan: {
+    app: 'plan',
+    name: 'Calque Plan',
+    view: 'product-plan',
+    tagline: 'Gantt roadmaps, WIP Kanban & PI dependency grids',
+    blockBg: '#c8e6cd',
+    ctaLabel: 'Launch Plan',
+    workspaceLabel: 'Plan Roadmaps',
+    links: [
+      { id: 'playground', label: 'Modes', anchor: '#plan-playground' },
+      { id: 'features', label: 'Capabilities', anchor: '#plan-features' },
+      { id: 'templates', label: 'Templates', anchor: '#plan-templates' },
+      { id: 'workspace', label: 'Plan Roadmaps', action: 'workspace' },
+    ],
+  },
+  frame: {
+    app: 'frame',
+    name: 'Calque Frame',
+    view: 'product-frame',
+    tagline: 'UI artboards, clickable prototypes & Dev Inspect',
+    blockBg: '#e4dcf7',
+    ctaLabel: 'Launch Frame',
+    workspaceLabel: 'Frame Designs',
+    links: [
+      { id: 'playground', label: 'Modes', anchor: '#frame-playground' },
+      { id: 'features', label: 'Capabilities', anchor: '#frame-features' },
+      { id: 'templates', label: 'Templates', anchor: '#frame-templates' },
+      { id: 'workspace', label: 'Frame Designs', action: 'workspace' },
+    ],
+  },
+  flow: {
+    app: 'flow',
+    name: 'Calque Flow',
+    view: 'product-flow',
+    tagline: 'BPMN 2.0 swimlanes, linting & cycle simulation',
+    blockBg: '#d8e6f8',
+    ctaLabel: 'Launch Flow',
+    workspaceLabel: 'Flow Processes',
+    links: [
+      { id: 'playground', label: 'Modes', anchor: '#flow-playground' },
+      { id: 'features', label: 'Capabilities', anchor: '#flow-features' },
+      { id: 'templates', label: 'Templates', anchor: '#flow-templates' },
+      { id: 'workspace', label: 'Flow Processes', action: 'workspace' },
+    ],
+  },
+  atlas: {
+    app: 'atlas',
+    name: 'Calque Atlas',
+    view: 'product-atlas',
+    tagline: 'Mind maps, org trees, outlines & decision scoring',
+    blockBg: '#f4ecd6',
+    ctaLabel: 'Launch Atlas',
+    workspaceLabel: 'Atlas Maps',
+    links: [
+      { id: 'playground', label: 'Modes', anchor: '#atlas-playground' },
+      { id: 'features', label: 'Capabilities', anchor: '#atlas-features' },
+      { id: 'templates', label: 'Templates', anchor: '#atlas-templates' },
+      { id: 'workspace', label: 'Atlas Maps', action: 'workspace' },
+    ],
+  },
+  deck: {
+    app: 'deck',
+    name: 'Calque Deck',
+    view: 'product-deck',
+    tagline: 'Live board portal slides, presenter mode & walkthroughs',
+    blockBg: '#f3c9b6',
+    ctaLabel: 'Launch Deck',
+    workspaceLabel: 'Deck Slides',
+    links: [
+      { id: 'playground', label: 'Modes', anchor: '#deck-playground' },
+      { id: 'features', label: 'Capabilities', anchor: '#deck-features' },
+      { id: 'templates', label: 'Templates', anchor: '#deck-templates' },
+      { id: 'workspace', label: 'Deck Slides', action: 'workspace' },
     ],
   },
 };
 
-function ProductGlyph({ app, className = 'w-4 h-4' }: { app: SubAppId; className?: string }) {
-  if (app === 'sketch') return <IconPen className={className} />;
-  if (app === 'workshop') return <IconUsers className={className} />;
-  return <IconFlowGraph className={className} />;
+const PRODUCT_NAV_GROUPS: { label: string; apps: SubAppId[] }[] = [
+  { label: 'Create & Design', apps: ['sketch', 'frame', 'atlas'] },
+  { label: 'Align & Plan', apps: ['workshop', 'plan', 'deck'] },
+  { label: 'Engineer & Operate', apps: ['architect', 'flow'] },
+];
+
+function ProductGlyph({ app, className = 'w-[18px] h-[18px]' }: { app: SubAppId; className?: string }) {
+  return <VelumStudioEmblem app={app} size={18} className={className} />;
 }
 
 function scrollToSection(anchor: string) {
@@ -121,7 +196,7 @@ export function MarketingNavbar({
   activeView,
   onNavigate,
   onLaunchSubApp,
-  onOpenAIStudio,
+  activeSubApp,
   lang,
   theme,
   onToggleTheme,
@@ -164,26 +239,26 @@ export function MarketingNavbar({
     return (
       <header
         data-testid={`product-navbar-${productSpec.app}`}
-        className="sticky top-0 z-40 bg-[var(--velum-surface-elevated)] backdrop-blur-md border-b border-[var(--velum-border)] transition-colors"
+        className="sticky top-0 z-40 bg-[#ffffff] dark:bg-[#0a0a0b] border-b border-[#e6e6e6] dark:border-[#2a2a2e] transition-colors"
       >
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-6 lg:gap-8 px-4 sm:px-6 h-16">
+        <div className="max-w-[1440px] mx-auto flex min-[960px]:grid min-[960px]:grid-cols-[1fr_auto_1fr] items-center justify-between gap-3 sm:gap-6 px-5 sm:px-8 lg:px-12 h-16">
           {/* Zone 1: Product Brand Lockup + Suite Switcher */}
-          <div className="relative shrink-0 min-w-0" ref={dropdownRef}>
+          <div className="relative shrink-0 min-w-0 justify-self-start" ref={dropdownRef}>
             <button
               type="button"
               data-testid="product-suite-switcher-btn"
               aria-expanded={productsMenuOpen}
               aria-haspopup="menu"
               onClick={() => setProductsMenuOpen((v) => !v)}
-              className="inline-flex items-center gap-2 sm:gap-2.5 h-9 px-1.5 sm:px-2 -ml-1.5 sm:-ml-2 rounded-[9px] hover:bg-[var(--velum-surface-muted)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2.5 h-10 px-2.5 -ml-2.5 rounded-[50px] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <VelumBrandMark size={24} />
-              <span className="font-display text-[15.5px] sm:text-[17.5px] font-bold tracking-[-0.025em] text-[var(--velum-ink)]">
+              <span className="font-sans text-[16px] sm:text-[18px] font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#ffffff]">
                 {productSpec.name}
               </span>
               <IconChevronDown
                 size={14}
-                className={`text-[var(--velum-ink-muted)] transition-transform duration-150 ${
+                className={`text-[#000000] dark:text-[#ffffff] opacity-70 transition-transform duration-150 ${
                   productsMenuOpen ? 'rotate-180' : ''
                 }`}
               />
@@ -193,7 +268,7 @@ export function MarketingNavbar({
               <div
                 role="menu"
                 data-testid="suite-switcher-menu"
-                className="velum-menu-surface absolute left-0 top-12 w-[310px] rounded-[14px] p-2 z-50"
+                className="absolute left-0 top-12 w-[560px] max-w-[calc(100vw-2rem)] rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)] p-3 z-50"
               >
                 <button
                   type="button"
@@ -203,66 +278,68 @@ export function MarketingNavbar({
                     setProductsMenuOpen(false);
                     onNavigate('home');
                   }}
-                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-[10px] text-left hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-[10px] text-left hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22] transition-colors cursor-pointer"
                 >
                   <div>
-                    <div className="text-[13px] font-semibold text-[var(--velum-ink)]">
-                      Velum Suite Home
+                    <div className="text-[14px] font-medium text-[#000000] dark:text-[#ffffff]">
+                      Calque Suite Home
                     </div>
-                    <div className="text-[11.5px] text-[var(--velum-ink-secondary)]">
-                      Overview of all three studios
+                    <div className="text-[12px] font-light text-[#000000]/75 dark:text-[#ffffff]/70">
+                      Overview of all 8 flagship visual studios
                     </div>
                   </div>
-                  <IconArrowRight size={14} className="text-[var(--velum-ink-muted)]" />
+                  <IconArrowRight size={14} className="text-[#000000] dark:text-[#ffffff] opacity-65" />
                 </button>
 
-                <div className="my-1.5 border-t border-[var(--velum-border)]" />
+                <div className="my-2 border-t border-[#f1f1f1] dark:border-[#2a2a2e]" />
 
-                {(['sketch', 'workshop', 'architect'] as SubAppId[]).map((appId) => {
-                  const spec = PRODUCT_NAV_SPECS[appId];
-                  const isCurrent = appId === productSpec.app;
-                  return (
-                    <button
-                      key={appId}
-                      type="button"
-                      role="menuitem"
-                      data-testid={`switcher-product-${appId}`}
-                      onClick={() => {
-                        setProductsMenuOpen(false);
-                        onNavigate(spec.view);
-                      }}
-                      className={`w-full flex items-start gap-3 px-3 py-2.5 rounded-[10px] text-left transition-colors cursor-pointer ${
-                        isCurrent
-                          ? 'bg-[var(--velum-surface-muted)]'
-                          : 'hover:bg-[var(--velum-surface-muted)]'
-                      }`}
-                    >
-                      <span
-                        className="mt-0.5 w-7 h-7 rounded-[8px] flex items-center justify-center shrink-0 text-white"
-                        style={{ backgroundColor: spec.accentHex }}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {SUB_APP_ORDER.map((appId) => {
+                    const spec = PRODUCT_NAV_SPECS[appId];
+                    const isCurrent = appId === productSpec.app;
+                    return (
+                      <button
+                        key={appId}
+                        type="button"
+                        role="menuitem"
+                        data-testid={`switcher-product-${appId}`}
+                        onClick={() => {
+                          setProductsMenuOpen(false);
+                          onNavigate(spec.view);
+                        }}
+                        className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-[10px] text-left transition-colors cursor-pointer ${
+                          isCurrent
+                            ? 'bg-[#f7f7f5] dark:bg-[#1e1e22]'
+                            : 'hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22]'
+                        }`}
                       >
-                        <ProductGlyph app={appId} className="w-3.5 h-3.5" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[13px] font-semibold text-[var(--velum-ink)]">
-                            {spec.name}
-                          </span>
-                          {isCurrent && (
-                            <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
-                              Viewing
+                        <span
+                          className="mt-0.5 w-7 h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[#000000]"
+                          style={{ backgroundColor: spec.blockBg }}
+                        >
+                          <ProductGlyph app={appId} className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[13.5px] font-medium text-[#000000] dark:text-[#ffffff] truncate">
+                              {spec.name}
                             </span>
-                          )}
+                            {isCurrent && (
+                              <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-[#000000] dark:text-[#ffffff] opacity-70 shrink-0">
+                                Viewing
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11.5px] font-light text-[#000000]/75 dark:text-[#ffffff]/70 leading-snug mt-0.5 line-clamp-1">
+                            {spec.tagline}
+                          </div>
                         </div>
-                        <div className="text-[11.5px] text-[var(--velum-ink-secondary)] leading-snug mt-0.5">
-                          {spec.tagline}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
 
-                <div className="my-1.5 border-t border-[var(--velum-border)]" />
+                <div className="my-2 border-t border-[#f1f1f1] dark:border-[#2a2a2e]" />
 
                 <button
                   type="button"
@@ -272,19 +349,19 @@ export function MarketingNavbar({
                     setProductsMenuOpen(false);
                     onNavigate('workspace', { workspaceLens: 'all' });
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-[12.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-[13px] font-medium text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22] transition-colors cursor-pointer"
                 >
                   <IconLayers size={14} />
-                  <span>Unified Workspace (All Files)</span>
+                  <span>Unified Workspace (All 8 Studios)</span>
                 </button>
               </div>
             )}
           </div>
 
-          {/* Zone 2: Dedicated Product Navigation Links (4 single-line links) */}
+          {/* Zone 2: Dedicated Product Navigation Links (centered) */}
           <nav
             aria-label={`${productSpec.name} Navigation`}
-            className="hidden md:flex items-center gap-7 min-w-0"
+            className="hidden min-[960px]:flex items-center justify-self-center gap-7 min-w-0"
           >
             {productSpec.links.map((item) => (
               <button
@@ -298,20 +375,19 @@ export function MarketingNavbar({
                     scrollToSection(item.anchor);
                   }
                 }}
-                className="relative py-2 text-[13.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer group"
+                className="relative py-2 px-1 text-[16px] font-normal tracking-[-0.01em] text-[#000000] dark:text-[#ffffff] transition-opacity hover:opacity-70 whitespace-nowrap shrink-0 cursor-pointer group"
               >
                 {item.label}
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-0 -bottom-[1px] h-[2px] scale-x-0 group-hover:scale-x-100 transition-transform duration-150 origin-left"
-                  style={{ backgroundColor: productSpec.accentHex }}
+                  className="absolute inset-x-1 -bottom-[1px] h-[1.5px] bg-[#000000] dark:bg-[#ffffff] scale-x-0 group-hover:scale-x-100 transition-transform duration-150 origin-left"
                 />
               </button>
             ))}
           </nav>
 
-          {/* Zone 3: Theme Toggle + 1 Primary Product Launch CTA */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Zone 3: Theme Toggle + Monochrome Pill Launch CTA */}
+          <div className="flex items-center justify-self-end gap-2 sm:gap-2.5 shrink-0">
             <VelumThemeToggle theme={theme} onToggle={onToggleTheme} />
             <button
               type="button"
@@ -324,7 +400,7 @@ export function MarketingNavbar({
                   onNavigate('editor');
                 }
               }}
-              className={`h-9 px-3 sm:px-4 rounded-[9px] text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${productSpec.ctaClass}`}
+              className="min-h-[40px] sm:min-h-[44px] px-4 sm:px-5 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] dark:bg-[#ffffff] dark:hover:bg-[#ededed] dark:text-[#000000] text-[14px] sm:text-[15px] font-medium tracking-[-0.10px] inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.97]"
             >
               <span className="sm:hidden">Launch</span>
               <span className="hidden sm:inline">{productSpec.ctaLabel}</span>
@@ -336,18 +412,18 @@ export function MarketingNavbar({
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
-              className="md:hidden w-9 h-9 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+              className="min-[960px]:hidden w-11 h-11 rounded-full bg-[#f7f7f5] hover:bg-[#ebebea] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center transition-colors cursor-pointer active:scale-[0.96]"
             >
-              {mobileMenuOpen ? <IconClose size={17} /> : <IconMenu size={17} />}
+              {mobileMenuOpen ? <IconClose size={18} /> : <IconMenu size={18} />}
             </button>
           </div>
         </div>
 
-        {/* Mobile Product Navigation Drawer */}
+        {/* Mobile Product Navigation Overlay Drawer */}
         {mobileMenuOpen && (
           <nav
             aria-label={`${productSpec.name} Mobile Navigation`}
-            className="md:hidden border-t border-[var(--velum-border)] bg-[var(--velum-surface)] px-4 py-3 space-y-1 shadow-[var(--velum-shadow-md)]"
+            className="min-[960px]:hidden border-t border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#0a0a0b] px-5 py-5 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.12)]"
           >
             {productSpec.links.map((item) => (
               <button
@@ -361,14 +437,14 @@ export function MarketingNavbar({
                     scrollToSection(item.anchor);
                   }
                 }}
-                className="w-full text-left px-3 py-2.5 rounded-[8px] text-sm font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                className="w-full text-left px-3 py-3 rounded-[8px] text-[16px] font-normal text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] cursor-pointer"
               >
                 {item.label}
               </button>
             ))}
-            <div className="pt-2 mt-2 border-t border-[var(--velum-border)] space-y-1">
-              <div className="px-3 py-1 text-[11px] font-semibold text-[var(--velum-ink-muted)]">
-                Switch Velum Product
+            <div className="pt-3 mt-3 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-1.5">
+              <div className="px-3 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] dark:text-[#ffffff] opacity-65">
+                Switch Calque Studio
               </div>
               <button
                 type="button"
@@ -376,11 +452,11 @@ export function MarketingNavbar({
                   setMobileMenuOpen(false);
                   onNavigate('home');
                 }}
-                className="w-full text-left px-3 py-2 rounded-[8px] text-sm font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                className="w-full text-left px-3 py-2.5 rounded-[8px] text-[15px] font-normal text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] cursor-pointer"
               >
-                Velum Suite Home
+                Calque Suite Home
               </button>
-              {(['sketch', 'workshop', 'architect'] as SubAppId[]).map((appId) => (
+              {SUB_APP_ORDER.map((appId) => (
                 <button
                   key={appId}
                   type="button"
@@ -388,10 +464,10 @@ export function MarketingNavbar({
                     setMobileMenuOpen(false);
                     onNavigate(PRODUCT_NAV_SPECS[appId].view);
                   }}
-                  className={`w-full text-left px-3 py-2 rounded-[8px] text-sm font-medium cursor-pointer ${
+                  className={`w-full text-left px-3 py-2 rounded-[8px] text-[15px] cursor-pointer ${
                     appId === productSpec.app
-                      ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-semibold'
-                      : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-medium'
+                      : 'text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f]'
                   }`}
                 >
                   {PRODUCT_NAV_SPECS[appId].name}
@@ -440,10 +516,10 @@ export function MarketingNavbar({
   return (
     <header
       data-testid="suite-top-navbar"
-      className="sticky top-0 z-40 bg-[var(--velum-surface-elevated)] backdrop-blur-md border-b border-[var(--velum-border)] transition-colors"
+      className="sticky top-0 z-40 bg-[#ffffff] dark:bg-[#0a0a0b] border-b border-[#e6e6e6] dark:border-[#2a2a2e] transition-colors"
     >
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 lg:gap-8 px-4 sm:px-6 h-16">
-        {/* Zone 1: Single-line Velum Brand Wordmark */}
+      <div className="max-w-[1440px] mx-auto flex min-[960px]:grid min-[960px]:grid-cols-[1fr_auto_1fr] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12 h-16">
+        {/* Zone 1: Single-line Calque Brand Wordmark */}
         <button
           type="button"
           data-testid="navbar-brand-btn"
@@ -452,19 +528,22 @@ export function MarketingNavbar({
             setProductsMenuOpen(false);
             onNavigate('home');
           }}
-          className="inline-flex items-center gap-2.5 group whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] rounded-lg"
+          className="inline-flex items-center gap-2.5 justify-self-start group whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 rounded-[50px] py-1 pr-2"
         >
           <VelumBrandMark
-            size={28}
-            className="transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
+            size={26}
+            className="transition-transform duration-150 group-hover:scale-[1.04]"
           />
-          <span className="font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--velum-ink)]">
-            Velum
+          <span className="font-sans text-[19px] font-semibold tracking-[-0.025em] text-[#000000] dark:text-[#ffffff]">
+            Calque
           </span>
         </button>
 
-        {/* Zone 2: Clean single-line suite links (Products menu + Workspace + Pricing + Releases) */}
-        <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-7 min-w-0">
+        {/* Zone 2: Clean centered suite links (Products menu + Workspace + Pricing + Releases) */}
+        <nav
+          aria-label="Primary Navigation"
+          className="hidden min-[960px]:flex items-center justify-self-center gap-7 min-w-0"
+        >
           <div className="relative" ref={dropdownRef}>
             <button
               type="button"
@@ -472,11 +551,7 @@ export function MarketingNavbar({
               aria-expanded={productsMenuOpen}
               aria-haspopup="menu"
               onClick={() => setProductsMenuOpen((v) => !v)}
-              className={`relative py-2 inline-flex items-center gap-1.5 text-[13.5px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer group ${
-                productsMenuOpen
-                  ? 'text-[var(--velum-ink)] font-semibold'
-                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-              }`}
+              className="relative py-2 inline-flex items-center gap-1.5 text-[16px] font-normal tracking-[-0.01em] text-[#000000] dark:text-[#ffffff] hover:opacity-70 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>Products</span>
               <IconChevronDown
@@ -491,39 +566,53 @@ export function MarketingNavbar({
               <div
                 role="menu"
                 data-testid="suite-products-menu"
-                className="velum-menu-surface absolute left-0 top-12 w-[340px] rounded-[14px] p-2 z-50"
+                className="absolute left-1/2 -translate-x-1/2 top-12 w-[620px] max-w-[calc(100vw-2rem)] rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)] p-4 z-50 space-y-3"
               >
-                {(['sketch', 'workshop', 'architect'] as SubAppId[]).map((appId) => {
-                  const spec = PRODUCT_NAV_SPECS[appId];
-                  return (
-                    <button
-                      key={appId}
-                      type="button"
-                      role="menuitem"
-                      data-testid={`menu-product-${appId}`}
-                      onClick={() => {
-                        setProductsMenuOpen(false);
-                        onNavigate(spec.view);
-                      }}
-                      className="w-full flex items-start gap-3 px-3 py-2.5 rounded-[10px] text-left hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {PRODUCT_NAV_GROUPS.map((group) => (
+                    <div
+                      key={group.label}
+                      className={group.apps.length === 2 ? 'sm:col-span-2 pt-2 border-t border-[#f1f1f1] dark:border-[#2a2a2e]' : ''}
                     >
-                      <span
-                        className="mt-0.5 w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 text-white"
-                        style={{ backgroundColor: spec.accentHex }}
-                      >
-                        <ProductGlyph app={appId} className="w-4 h-4" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
-                          {spec.name}
-                        </div>
-                        <div className="text-[12px] text-[var(--velum-ink-secondary)] leading-snug mt-0.5">
-                          {spec.tagline}
-                        </div>
+                      <div className="px-2.5 pb-1.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#000000]/55 dark:text-[#ffffff]/55">
+                        {group.label}
                       </div>
-                    </button>
-                  );
-                })}
+                      <div className={group.apps.length === 2 ? 'grid grid-cols-1 sm:grid-cols-2 gap-1.5' : 'space-y-1'}>
+                        {group.apps.map((appId) => {
+                          const spec = PRODUCT_NAV_SPECS[appId];
+                          return (
+                            <button
+                              key={appId}
+                              type="button"
+                              role="menuitem"
+                              data-testid={`menu-product-${appId}`}
+                              onClick={() => {
+                                setProductsMenuOpen(false);
+                                onNavigate(spec.view);
+                              }}
+                              className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-[10px] text-left hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22] transition-colors cursor-pointer"
+                            >
+                              <span
+                                className="mt-0.5 w-7 h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[#000000]"
+                                style={{ backgroundColor: spec.blockBg }}
+                              >
+                                <ProductGlyph app={appId} className="w-4 h-4" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="text-[13.5px] font-medium text-[#000000] dark:text-[#ffffff]">
+                                  {spec.name}
+                                </div>
+                                <div className="text-[11.5px] font-light text-[#000000]/75 dark:text-[#ffffff]/70 leading-snug mt-0.5">
+                                  {spec.tagline}
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -534,25 +623,23 @@ export function MarketingNavbar({
               type="button"
               data-testid={item.testId}
               onClick={item.onClick}
-              className={`relative py-2 text-[13.5px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer group ${
-                item.isActive
-                  ? 'text-[var(--velum-ink)] font-semibold'
-                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+              className={`relative py-2 text-[16px] tracking-[-0.01em] text-[#000000] dark:text-[#ffffff] hover:opacity-70 transition-opacity whitespace-nowrap shrink-0 cursor-pointer group ${
+                item.isActive ? 'font-medium' : 'font-normal'
               }`}
             >
               {item.label}
               <span
                 aria-hidden="true"
-                className={`absolute inset-x-0 -bottom-[1px] h-[2px] bg-[var(--velum-accent)] transition-transform duration-150 origin-left ${
-                  item.isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-50'
+                className={`absolute inset-x-0 -bottom-[1px] h-[1.5px] bg-[#000000] dark:bg-[#ffffff] transition-transform duration-150 origin-left ${
+                  item.isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
                 }`}
               />
             </button>
           ))}
         </nav>
 
-        {/* Zone 3: Theme Toggle + 1 Primary Action */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Zone 3: Theme Toggle + Right-Anchored Pill CTAs */}
+        <div className="flex items-center justify-self-end gap-2 sm:gap-2.5 shrink-0">
           <VelumThemeToggle theme={theme} onToggle={onToggleTheme} />
 
           {activeView === 'workspace' ? (
@@ -561,9 +648,13 @@ export function MarketingNavbar({
               data-testid="navbar-open-studio-btn"
               onClick={() => {
                 setMobileMenuOpen(false);
-                onNavigate('editor');
+                if (onLaunchSubApp && activeSubApp) {
+                  onLaunchSubApp(activeSubApp);
+                } else {
+                  onNavigate('editor', { subApp: activeSubApp || 'sketch' });
+                }
               }}
-              className="h-9 px-3.5 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="min-h-[40px] sm:min-h-[44px] px-4 sm:px-5 rounded-[50px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] hover:bg-[#f7f7f5] dark:bg-[#141416] dark:hover:bg-[#1e1e22] text-[#000000] dark:text-[#ffffff] text-[14px] sm:text-[15px] font-medium tracking-[-0.10px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.97]"
             >
               <span>Open Studio</span>
             </button>
@@ -575,7 +666,7 @@ export function MarketingNavbar({
                 setMobileMenuOpen(false);
                 onNavigate('workspace', { workspaceLens: 'all' });
               }}
-              className="h-9 px-4 rounded-[9px] bg-[#111827] hover:bg-[#1f2937] dark:bg-[#2563eb] dark:hover:bg-[#1d4ed8] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="min-h-[40px] sm:min-h-[44px] px-4 sm:px-5 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] dark:bg-[#ffffff] dark:hover:bg-[#ededed] dark:text-[#000000] text-[14px] sm:text-[15px] font-medium tracking-[-0.10px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.97]"
             >
               <span>{user ? 'Open Workspace' : 'Enter Workspace'}</span>
             </button>
@@ -586,40 +677,42 @@ export function MarketingNavbar({
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
-            className="md:hidden w-9 h-9 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+            className="min-[960px]:hidden w-11 h-11 rounded-full bg-[#f7f7f5] hover:bg-[#ebebea] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center transition-colors cursor-pointer active:scale-[0.96]"
           >
-            {mobileMenuOpen ? <IconClose size={17} /> : <IconMenu size={17} />}
+            {mobileMenuOpen ? <IconClose size={18} /> : <IconMenu size={18} />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Collapsible Navigation Drawer */}
+      {/* Mobile Collapsible Navigation Drawer (< 960px) */}
       {mobileMenuOpen && (
         <nav
           aria-label="Mobile Navigation"
-          className="md:hidden border-t border-[var(--velum-border)] bg-[var(--velum-surface)] px-4 py-3 space-y-1 shadow-[var(--velum-shadow-md)]"
+          className="min-[960px]:hidden border-t border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#0a0a0b] px-5 py-5 space-y-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.12)]"
         >
-          <div className="px-3 py-1 text-[11px] font-semibold text-[var(--velum-ink-muted)]">
-            Products
+          <div className="px-3 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] dark:text-[#ffffff] opacity-65">
+            8 Flagship Studios
           </div>
-          {(['sketch', 'workshop', 'architect'] as SubAppId[]).map((appId) => {
-            const spec = PRODUCT_NAV_SPECS[appId];
-            return (
-              <button
-                key={appId}
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onNavigate(spec.view);
-                }}
-                className="w-full flex items-center justify-between px-3 py-2.5 rounded-[8px] text-sm font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
-              >
-                <span>{spec.name}</span>
-                <IconArrowRight size={14} className="text-[var(--velum-ink-muted)]" />
-              </button>
-            );
-          })}
-          <div className="my-2 border-t border-[var(--velum-border)]" />
+          <div className="grid grid-cols-2 gap-1">
+            {SUB_APP_ORDER.map((appId) => {
+              const spec = PRODUCT_NAV_SPECS[appId];
+              return (
+                <button
+                  key={appId}
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onNavigate(spec.view);
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-[8px] text-[14.5px] font-normal text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] cursor-pointer"
+                >
+                  <span className="truncate">{spec.name}</span>
+                  <IconArrowRight size={13} className="opacity-65 shrink-0" />
+                </button>
+              );
+            })}
+          </div>
+          <div className="my-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
           {suiteLinks.map((item) => (
             <button
               key={item.id}
@@ -628,10 +721,10 @@ export function MarketingNavbar({
                 setMobileMenuOpen(false);
                 item.onClick();
               }}
-              className={`w-full text-left px-3 py-2.5 rounded-[8px] text-sm font-medium transition-colors cursor-pointer ${
+              className={`w-full text-left px-3 py-3 rounded-[8px] text-[16px] transition-colors cursor-pointer ${
                 item.isActive
-                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-medium'
+                  : 'text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f]'
               }`}
             >
               {item.label}
@@ -644,17 +737,17 @@ export function MarketingNavbar({
                 setMobileMenuOpen(false);
                 onOpenShortcuts();
               }}
-              className="w-full flex items-center justify-between px-3 py-2.5 rounded-[8px] text-sm font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+              className="w-full flex items-center justify-between px-3 py-3 rounded-[8px] text-[15px] text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] cursor-pointer"
             >
               <span>Keyboard &amp; Mouse Shortcuts</span>
               <span className="font-mono text-xs opacity-70">?</span>
             </button>
           )}
           {!user && onSignInGoogle && (
-            <div className="pt-2 mt-2 border-t border-[var(--velum-border)]">
+            <div className="pt-3 mt-3 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
               <VelumButton
                 variant="secondary"
-                size="md"
+                size="lg"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   void onSignInGoogle();
@@ -672,7 +765,10 @@ export function MarketingNavbar({
 }
 
 interface FooterProps {
-  onNavigate: (view: ActiveAppView, options?: { workspaceLens?: WorkspaceProductLens }) => void;
+  onNavigate: (
+    view: ActiveAppView,
+    options?: { workspaceLens?: WorkspaceProductLens; subApp?: SubAppId; hash?: string }
+  ) => void;
   lang: UILanguageCode;
   onChangeLang: (lang: UILanguageCode) => void;
 }
@@ -688,41 +784,57 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
   ];
 
   return (
-    <footer className="velum-footer-surface text-[#b4bcc8] border-t border-[#232732] pt-16 pb-12">
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-12 pb-12 border-b border-[#232732]">
+    <footer className="bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff] border-t border-[#e6e6e6] dark:border-[#2a2a2e] py-16 sm:py-20 px-5 sm:px-8 lg:px-12">
+      <div className="max-w-[1280px] mx-auto">
+        <div className="grid grid-cols-1 min-[560px]:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-12 pb-14 border-b border-[#f1f1f1] dark:border-[#2a2a2e]">
           {/* Brand & Security Column */}
-          <div className="md:col-span-5 flex flex-col justify-between space-y-6">
+          <div className="min-[560px]:col-span-2 lg:col-span-5 flex flex-col justify-between space-y-6">
             <div>
-              <div className="flex items-center gap-2.5 text-white">
-                <VelumBrandMark size={28} />
-                <span className="font-display text-xl font-bold tracking-[-0.025em]">
-                  Velum Suite
+              <div className="flex items-center gap-2.5 text-[#000000] dark:text-[#ffffff]">
+                <VelumBrandMark size={30} />
+                <span className="font-sans text-[24px] font-semibold tracking-[-0.03em]">
+                  Calque Suite
                 </span>
               </div>
-              <p className="text-sm text-[#8d96a6] mt-3 max-w-sm leading-relaxed">
-                Three dedicated visual studios—Sketch, Workshop, and Architect—connected by one cloud-synced workspace.
+              <p className="text-[16px] font-light leading-[1.45] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] opacity-85 mt-4 max-w-sm">
+                Eight dedicated visual studios—Trace, Huddle, Schema, Plan, Frame, Flow, Atlas, and Deck—connected by one cloud-synced workspace.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-[10px] bg-[#13161D] border border-[#242934]">
-                <IconShield size={18} className="text-[#5882FF]" />
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => onNavigate('pricing', { hash: '#security' })}
+                className="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-[10px] bg-[#f7f7f5] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] transition-colors cursor-pointer"
+              >
+                <TrustCredentialIcon credential="soc2" size={20} className="text-[#000000] dark:text-[#ffffff]" />
                 <div className="text-left">
-                  <div className="text-[11px] font-semibold text-white leading-tight">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[#000000] dark:text-[#ffffff] leading-tight">
                     SOC 2 Type II
                   </div>
-                  <div className="text-[10px] text-[#8E96A4] leading-tight">
-                    Encrypted Cloud Sync
+                  <div className="text-[12px] font-light text-[#000000]/75 dark:text-[#ffffff]/70 leading-tight mt-0.5">
+                    AES-256 · TLS 1.3
+                  </div>
+                </div>
+              </button>
+
+              <div className="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-[10px] bg-[#f7f7f5] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+                <TrustCredentialIcon credential="local-first" size={20} className="text-[#000000] dark:text-[#ffffff]" />
+                <div className="text-left">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[#000000] dark:text-[#ffffff] leading-tight">
+                    Offline Vault
+                  </div>
+                  <div className="text-[12px] font-light text-[#000000]/75 dark:text-[#ffffff]/70 leading-tight mt-0.5">
+                    IndexedDB + Cloud
                   </div>
                 </div>
               </div>
 
-              <div className="min-w-[144px]">
+              <div className="min-w-[152px]">
                 <VelumSelect
                   ariaLabel="Interface Language"
                   value={lang}
-                  tone="dark"
+                  tone="auto"
                   preferUp
                   onChange={(val) => onChangeLang(val as UILanguageCode)}
                   options={languages.map((l) => ({
@@ -734,98 +846,72 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
             </div>
           </div>
 
-          <div className="md:col-span-2 space-y-3">
-            <h3 className="text-white text-xs font-semibold tracking-[0.04em]">Products</h3>
-            <ul className="space-y-2.5 text-xs text-[#8d96a6]">
+          <div className="lg:col-span-2 space-y-4">
+            <h3 className="font-mono text-[12px] font-medium uppercase tracking-[0.60px] text-[#000000] dark:text-[#ffffff]">
+              Studios
+            </h3>
+            <ul className="space-y-2.5 text-[14.5px] font-light tracking-[-0.14px]">
               <li>
                 <button
                   type="button"
                   onClick={() => onNavigate('home')}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="hover:opacity-65 transition-opacity cursor-pointer"
                 >
-                  Velum Suite
+                  Calque Suite
                 </button>
               </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('product-sketch')}
-                  className="hover:text-white transition-colors cursor-pointer"
-                >
-                  Velum Sketch
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('product-workshop')}
-                  className="hover:text-white transition-colors cursor-pointer"
-                >
-                  Velum Workshop
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('product-architect')}
-                  className="hover:text-white transition-colors cursor-pointer"
-                >
-                  Velum Architect
-                </button>
-              </li>
+              {SUB_APP_ORDER.map((appId) => (
+                <li key={appId}>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(PRODUCT_NAV_SPECS[appId].view)}
+                    className="hover:opacity-65 transition-opacity cursor-pointer"
+                  >
+                    {PRODUCT_NAV_SPECS[appId].name}
+                  </button>
+                </li>
+              ))}
             </ul>
           </div>
 
-          <div className="md:col-span-2 space-y-3">
-            <h3 className="text-white text-xs font-semibold tracking-[0.04em]">Workspace</h3>
-            <ul className="space-y-2.5 text-xs text-[#8d96a6]">
+          <div className="lg:col-span-2 space-y-4">
+            <h3 className="font-mono text-[12px] font-medium uppercase tracking-[0.60px] text-[#000000] dark:text-[#ffffff]">
+              Workspace
+            </h3>
+            <ul className="space-y-2.5 text-[14.5px] font-light tracking-[-0.14px]">
               <li>
                 <button
                   type="button"
                   onClick={() => onNavigate('workspace', { workspaceLens: 'all' })}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="hover:opacity-65 transition-opacity cursor-pointer"
                 >
                   All Files
                 </button>
               </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('workspace', { workspaceLens: 'sketch' })}
-                  className="hover:text-white transition-colors cursor-pointer"
-                >
-                  Sketch Files
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('workspace', { workspaceLens: 'workshop' })}
-                  className="hover:text-white transition-colors cursor-pointer"
-                >
-                  Workshop Boards
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('workspace', { workspaceLens: 'architect' })}
-                  className="hover:text-white transition-colors cursor-pointer"
-                >
-                  Architect Blueprints
-                </button>
-              </li>
+              {SUB_APP_ORDER.map((appId) => (
+                <li key={appId}>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('workspace', { workspaceLens: appId })}
+                    className="hover:opacity-65 transition-opacity cursor-pointer"
+                  >
+                    {PRODUCT_NAV_SPECS[appId].workspaceLabel}
+                  </button>
+                </li>
+              ))}
             </ul>
           </div>
 
-          <div className="md:col-span-3 space-y-3">
-            <h3 className="text-white text-xs font-semibold tracking-[0.04em]">Suite &amp; Contact</h3>
-            <ul className="space-y-2.5 text-xs text-[#8d96a6] mb-3">
+          <div className="lg:col-span-3 space-y-4">
+            <h3 className="font-mono text-[12px] font-medium uppercase tracking-[0.60px] text-[#000000] dark:text-[#ffffff]">
+              Suite &amp; Contact
+            </h3>
+            <ul className="space-y-3 text-[15px] font-light tracking-[-0.14px] mb-4">
               <li>
                 <button
                   type="button"
                   onClick={() => onNavigate('pricing')}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="hover:opacity-65 transition-opacity cursor-pointer"
                 >
                   Pricing
                 </button>
@@ -834,37 +920,40 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
                 <button
                   type="button"
                   onClick={() => onNavigate('roadmap')}
-                  className="hover:text-white transition-colors cursor-pointer"
+                  className="hover:opacity-65 transition-opacity cursor-pointer"
                 >
                   Releases &amp; Roadmap
                 </button>
               </li>
             </ul>
-            <p className="text-xs font-mono-tabular text-[#d0d6e0]">studio@velum.design</p>
+            <p className="font-mono text-[12px] tracking-[0.04em] text-[#000000] dark:text-[#ffffff]">
+              studio@calque.design
+            </p>
           </div>
         </div>
 
-        <div className="pt-7 flex flex-col sm:flex-row items-center justify-between text-xs text-[#707988] gap-4">
-          <p>© {new Date().getFullYear()} Velum Studio. Crafted for spatial clarity.</p>
-          <div className="flex items-center gap-6">
+        <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between font-mono text-[12px] uppercase tracking-[0.60px] text-[#000000]/70 dark:text-[#ffffff]/70 gap-4">
+          <p>© {new Date().getFullYear()} Calque Studio · Crafted for spatial clarity</p>
+          <div className="flex flex-wrap items-center gap-6">
             <button
               type="button"
-              onClick={() => onNavigate('pricing')}
-              className="hover:text-[#b4bcc8] transition-colors cursor-pointer"
+              data-testid="footer-security-link"
+              onClick={() => onNavigate('pricing', { hash: '#security' })}
+              className="hover:text-[#000000] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
             >
               Security
             </button>
             <button
               type="button"
               onClick={() => onNavigate('roadmap')}
-              className="hover:text-[#b4bcc8] transition-colors cursor-pointer"
+              className="hover:text-[#000000] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
             >
               Releases
             </button>
             <button
               type="button"
               onClick={() => onNavigate('workspace', { workspaceLens: 'all' })}
-              className="hover:text-[#b4bcc8] transition-colors cursor-pointer"
+              className="hover:text-[#000000] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
             >
               Workspace
             </button>

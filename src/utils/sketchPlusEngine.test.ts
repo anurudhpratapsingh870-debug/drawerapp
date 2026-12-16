@@ -8,6 +8,7 @@ import {
   reorderSlideFrames,
   getOrderedSlideFrames,
   buildRealPdfBytes,
+  buildMultiPageProjectPdfBytes,
   buildRealPptxBytes,
 } from './sketchPlusEngine';
 import { createExcalidrawElement } from './excalidrawEngine';
@@ -164,4 +165,47 @@ test('buildRealPptxBytes produces a valid ZIP/OOXML .pptx archive with slides an
   assert.ok(rawText.includes('ppt/notesSlides/notesSlide1.xml'));
   assert.ok(rawText.includes('Valid Token?'));
   assert.ok(rawText.includes('Explain idempotent billing guarantees'));
+});
+
+test('buildMultiPageProjectPdfBytes produces a unified multi-page PDF aggregating across all project pages', () => {
+  const page1 = {
+    id: 'p1',
+    name: 'Architecture',
+    elements: [
+      createExcalidrawElement({
+        type: 'rectangle',
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 100,
+        text: 'API Gateway',
+      }),
+    ],
+  };
+
+  const page2 = {
+    id: 'p2',
+    name: 'Data Pipeline',
+    elements: [
+      createExcalidrawElement({
+        type: 'ellipse',
+        x: 200,
+        y: 200,
+        width: 150,
+        height: 80,
+        text: 'PubSub Queue',
+      }),
+    ],
+  };
+
+  const pdfBytes = buildMultiPageProjectPdfBytes('Unified System Deck', [page1, page2]);
+  const pdfText = new TextDecoder().decode(pdfBytes);
+
+  assert.ok(pdfText.startsWith('%PDF-1.4'));
+  assert.ok(pdfText.includes('/Count 2'));
+  assert.ok(pdfText.includes('Architecture'));
+  assert.ok(pdfText.includes('Data Pipeline'));
+  assert.ok(pdfText.includes('API Gateway'));
+  assert.ok(pdfText.includes('PubSub Queue'));
+  assert.ok(pdfText.trimEnd().endsWith('%%EOF'));
 });

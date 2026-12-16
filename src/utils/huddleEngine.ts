@@ -1,0 +1,653 @@
+/**
+ * Calque Huddle Domain Engine (Workshop & Facilitation Parity)
+ *
+ * Core pure functions supporting:
+ * - Bulk Sticky CSV / multi-line parser & auto-grid layout
+ * - Magic Sort & cluster engine (by color, author, tag, vote count)
+ * - Smart 2×2 snap & affinity quadrant classifier (Impact/Effort, Eisenhower, SWOT)
+ * - Cursor Chat ephemeral message lifecycle & pruning
+ * - Facilitator-only protected locking rules
+ * - Long-form workshop doc card element generator
+ * - Alignment Scale spectrum widget generator
+ * - Icebreaker question card generator
+ */
+
+import { ExcalidrawElement, ShapeVariant } from '../types/excalidraw';
+
+export interface BulkStickyOptions {
+  originX?: number;
+  originY?: number;
+  columns?: number;
+  cardWidth?: number;
+  cardHeight?: number;
+  gapX?: number;
+  gapY?: number;
+  defaultColor?: string;
+  author?: string;
+  addJitter?: boolean;
+}
+
+export const HUDDLE_STICKY_COLORS = [
+  '#fef08a', // classic yellow
+  '#bbf7d0', // mint green
+  '#bfdbfe', // sky blue
+  '#fbcfe8', // pink
+  '#fed7aa', // orange
+  '#e9d5ff', // lavender
+];
+
+/**
+ * Parses multi-line text or spreadsheet TSV/CSV rows into an organized wall of sticky note elements
+ */
+export function parseBulkStickies(
+  rawInput: string,
+  options?: BulkStickyOptions
+): ExcalidrawElement[] {
+  const originX = options?.originX ?? 100;
+  const originY = options?.originY ?? 100;
+  const columns = options?.columns ?? 4;
+  const cardWidth = options?.cardWidth ?? 180;
+  const cardHeight = options?.cardHeight ?? 180;
+  const gapX = options?.gapX ?? 24;
+  const gapY = options?.gapY ?? 24;
+  const defaultColor = options?.defaultColor ?? '#fef08a';
+  const author = options?.author || 'Facilitator';
+  const addJitter = options?.addJitter ?? true;
+
+  // Split lines and clean
+  const lines = rawInput
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  const elements: ExcalidrawElement[] = [];
+
+  lines.forEach((line, index) => {
+    // If line has tab or comma separation, pick main cell
+    const text = line.includes('\t')
+      ? line.split('\t')[0].trim()
+      : line.startsWith('"') && line.includes('","')
+      ? line.split('","')[0].replace(/^"/, '').trim()
+      : line;
+
+    const col = index % columns;
+    const row = Math.floor(index / columns);
+
+    const x = originX + col * (cardWidth + gapX);
+    const y = originY + row * (cardHeight + gapY);
+
+    // Subtle organic angle between -1.5 and +1.5 degrees
+    const angle = addJitter ? ((index % 5) - 2) * 0.015 : 0;
+    const color = HUDDLE_STICKY_COLORS[index % HUDDLE_STICKY_COLORS.length] || defaultColor;
+    const id = `sticky_bulk_${Date.now()}_${index}`;
+
+    elements.push({
+      id,
+      type: 'rectangle',
+      x,
+      y,
+      width: cardWidth,
+      height: cardHeight,
+      angle,
+      strokeColor: color,
+      backgroundColor: color,
+      fillStyle: 'solid',
+      strokeWidth: 1,
+      strokeStyle: 'solid',
+      roughness: 0,
+      opacity: 100,
+      roundness: false,
+      seed: 1000 + index,
+      version: 1,
+      isDeleted: false,
+      shapeVariant: 'sticky',
+      text,
+      fontSize: 16,
+      fontFamily: 2,
+      textAlign: 'center',
+      verticalAlign: 'middle',
+      textColor: '#0f172a',
+      author,
+      shadow: 'subtle',
+      votes: 0,
+    });
+  });
+
+  return elements;
+}
+
+/**
+ * Sorts and clusters sticky notes cleanly into grouped columns by color, author, tag, or vote count
+ */
+export function magicSortStickies(
+  stickies: ExcalidrawElement[],
+  criterion: 'color' | 'author' | 'tag' | 'votes',
+  options?: { originX?: number; originY?: number; colWidth?: number; gapX?: number; gapY?: number }
+): { updatedStickies: ExcalidrawElement[]; headers: ExcalidrawElement[] } {
+  const originX = options?.originX ?? 100;
+  const originY = options?.originY ?? 100;
+  const colWidth = options?.colWidth ?? 200;
+  const gapX = options?.gapX ?? 40;
+  const gapY = options?.gapY ?? 20;
+
+  // Group items by criterion
+  const groups = new Map<string, ExcalidrawElement[]>();
+
+  for (const item of stickies) {
+    let key = 'Other';
+    if (criterion === 'color') {
+      key = item.backgroundColor || '#fef08a';
+    } else if (criterion === 'author') {
+      key = item.author || item.authorName || 'Anonymous';
+    } else if (criterion === 'votes') {
+      const count = typeof item.votes === 'number' ? item.votes : (item.votes as any)?.length || item.voteDots?.length || 0;
+      key = count >= 3 ? 'Top Voted (3+)' : count > 0 ? `${count} Vote${count === 1 ? '' : 's'}` : 'Unvoted';
+    } else if (criterion === 'tag') {
+      const match = (item.text || '').match(/#([a-zA-Z0-9_-]+)/);
+      key = match ? `#${match[1]}` : 'Untagged';
+    }
+
+    if (!groups.has(key)) {
+      groups.set(key, []);
+    }
+    groups.get(key)!.push(item);
+  }
+
+  const updatedStickies: ExcalidrawElement[] = [];
+  const headers: ExcalidrawElement[] = [];
+
+  let colIdx = 0;
+  for (const [groupName, groupItems] of groups.entries()) {
+    const colX = originX + colIdx * (colWidth + gapX);
+    let curY = originY;
+
+    // Create a group header banner element
+    const headerId = `magic_hdr_${Date.now()}_${colIdx}`;
+    headers.push({
+      id: headerId,
+      type: 'text',
+      x: colX,
+      y: curY,
+      width: colWidth,
+      height: 32,
+      angle: 0,
+      strokeColor: '#0f172a',
+      backgroundColor: 'transparent',
+      fillStyle: 'solid',
+      strokeWidth: 1,
+      strokeStyle: 'solid',
+      roughness: 0,
+      opacity: 100,
+      roundness: false,
+      seed: 2000 + colIdx,
+      version: 1,
+      isDeleted: false,
+      text: `${groupName.toUpperCase()} (${groupItems.length})`,
+      fontSize: 13,
+      fontFamily: 2,
+      fontWeight: 'bold',
+      textAlign: 'left',
+      verticalAlign: 'middle',
+      textColor: '#475569',
+    });
+
+    curY += 44;
+
+    for (const item of groupItems) {
+      updatedStickies.push({
+        ...item,
+        x: colX,
+        y: curY,
+        angle: 0, // straighten when sorted
+        version: (item.version || 1) + 1,
+      });
+      curY += (item.height || 180) + gapY;
+    }
+
+    colIdx++;
+  }
+
+  return { updatedStickies, headers };
+}
+
+// ==========================================
+// 3. SMART 2X2 SNAP & AFFINITY QUADRANT ENGINE
+// ==========================================
+
+export type MatrixType = 'impact-effort' | 'urgent-important' | 'swot';
+
+export interface MatrixQuadrantResult {
+  quadrantKey: string;
+  quadrantLabel: string;
+  badgeColor: string;
+  snapX: number;
+  snapY: number;
+}
+
+export function classifyStickyIn2x2Quadrant(
+  sticky: { x: number; y: number; width: number; height: number },
+  matrix: { x: number; y: number; width: number; height: number; type: MatrixType }
+): MatrixQuadrantResult {
+  const centerX = sticky.x + sticky.width / 2;
+  const centerY = sticky.y + sticky.height / 2;
+  const matrixMidX = matrix.x + matrix.width / 2;
+  const matrixMidY = matrix.y + matrix.height / 2;
+
+  const isLeft = centerX < matrixMidX;
+  const isTop = centerY < matrixMidY;
+
+  let quadrantKey = '';
+  let quadrantLabel = '';
+  let badgeColor = '#16a34a';
+
+  if (matrix.type === 'impact-effort') {
+    // Top-Left: High Impact, Low Effort -> Quick Win
+    // Top-Right: High Impact, High Effort -> Major Bet
+    // Bottom-Left: Low Impact, Low Effort -> Fill-In
+    // Bottom-Right: Low Impact, High Effort -> Avoid / Thankless
+    if (isTop && isLeft) {
+      quadrantKey = 'quick-win';
+      quadrantLabel = 'Quick Win';
+      badgeColor = '#16a34a'; // green
+    } else if (isTop && !isLeft) {
+      quadrantKey = 'major-bet';
+      quadrantLabel = 'Major Bet';
+      badgeColor = '#2563eb'; // blue
+    } else if (!isTop && isLeft) {
+      quadrantKey = 'fill-in';
+      quadrantLabel = 'Fill-In';
+      badgeColor = '#d97706'; // amber
+    } else {
+      quadrantKey = 'avoid';
+      quadrantLabel = 'Avoid';
+      badgeColor = '#dc2626'; // red
+    }
+  } else if (matrix.type === 'urgent-important') {
+    // Eisenhower Matrix: Top-Left: Urgent & Important (Do First), Top-Right: Not Urgent & Important (Schedule)
+    // Bottom-Left: Urgent & Not Important (Delegate), Bottom-Right: Not Urgent & Not Important (Don't Do)
+    if (isTop && isLeft) {
+      quadrantKey = 'do-first';
+      quadrantLabel = 'Do First';
+      badgeColor = '#dc2626';
+    } else if (isTop && !isLeft) {
+      quadrantKey = 'schedule';
+      quadrantLabel = 'Schedule';
+      badgeColor = '#2563eb';
+    } else if (!isTop && isLeft) {
+      quadrantKey = 'delegate';
+      quadrantLabel = 'Delegate';
+      badgeColor = '#d97706';
+    } else {
+      quadrantKey = 'dont-do';
+      quadrantLabel = "Don't Do";
+      badgeColor = '#64748b';
+    }
+  } else {
+    // SWOT
+    if (isTop && isLeft) {
+      quadrantKey = 'strengths';
+      quadrantLabel = 'Strengths';
+      badgeColor = '#16a34a';
+    } else if (isTop && !isLeft) {
+      quadrantKey = 'weaknesses';
+      quadrantLabel = 'Weaknesses';
+      badgeColor = '#dc2626';
+    } else if (!isTop && isLeft) {
+      quadrantKey = 'opportunities';
+      quadrantLabel = 'Opportunities';
+      badgeColor = '#2563eb';
+    } else {
+      quadrantKey = 'threats';
+      quadrantLabel = 'Threats';
+      badgeColor = '#d97706';
+    }
+  }
+
+  // Calculate snap target (center of quadrant)
+  const targetX = isLeft
+    ? matrix.x + matrix.width / 4 - sticky.width / 2
+    : matrix.x + (3 * matrix.width) / 4 - sticky.width / 2;
+  const targetY = isTop
+    ? matrix.y + matrix.height / 4 - sticky.height / 2
+    : matrix.y + (3 * matrix.height) / 4 - sticky.height / 2;
+
+  return {
+    quadrantKey,
+    quadrantLabel,
+    badgeColor,
+    snapX: Math.round(targetX),
+    snapY: Math.round(targetY),
+  };
+}
+
+export function compute2x2QuadrantCounts(
+  stickies: ExcalidrawElement[],
+  matrix: { x: number; y: number; width: number; height: number; type: MatrixType }
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+
+  for (const s of stickies) {
+    if (s.isDeleted) continue;
+    // Check if within matrix bounds
+    if (
+      s.x >= matrix.x - 20 &&
+      s.x + s.width <= matrix.x + matrix.width + 20 &&
+      s.y >= matrix.y - 20 &&
+      s.y + s.height <= matrix.y + matrix.height + 20
+    ) {
+      const res = classifyStickyIn2x2Quadrant(s, matrix);
+      counts[res.quadrantKey] = (counts[res.quadrantKey] || 0) + 1;
+    }
+  }
+
+  return counts;
+}
+
+// ==========================================
+// 4. CURSOR CHAT EPHEMERAL MESSAGES
+// ==========================================
+
+export interface CursorChatBubble {
+  id: string;
+  userId: string;
+  userName: string;
+  userColor: string;
+  message: string;
+  x: number;
+  y: number;
+  createdAt: number;
+  expiresAt: number;
+}
+
+export function createCursorChatBubble(
+  sender: { id: string; name: string; color: string },
+  message: string,
+  x: number,
+  y: number,
+  durationMs = 6000
+): CursorChatBubble {
+  const now = Date.now();
+  return {
+    id: `chat_${sender.id}_${now}`,
+    userId: sender.id,
+    userName: sender.name,
+    userColor: sender.color,
+    message,
+    x,
+    y,
+    createdAt: now,
+    expiresAt: now + durationMs,
+  };
+}
+
+export function pruneExpiredCursorChats(
+  bubbles: CursorChatBubble[],
+  now = Date.now()
+): CursorChatBubble[] {
+  return bubbles.filter((b) => b.expiresAt > now);
+}
+
+// ==========================================
+// 5. FACILITATOR PROTECTED LOCKING
+// ==========================================
+
+export interface HuddleUserRole {
+  id: string;
+  name: string;
+  isFacilitator?: boolean;
+  isOwner?: boolean;
+}
+
+export function canUserUnlockElement(
+  element: ExcalidrawElement,
+  user: HuddleUserRole
+): boolean {
+  if (!element.isLocked && !element.locked) return true;
+  // If facilitator-locked, only a facilitator or owner can unlock
+  if ((element as any).facilitatorLocked) {
+    return Boolean(user.isFacilitator || user.isOwner);
+  }
+  // Standard lock can be unlocked by any participant
+  return true;
+}
+
+export function setFacilitatorLock(
+  element: ExcalidrawElement,
+  locked: boolean,
+  user: HuddleUserRole
+): ExcalidrawElement | null {
+  if (!user.isFacilitator && !user.isOwner) {
+    return null; // unauthorized
+  }
+  return {
+    ...element,
+    isLocked: locked,
+    facilitatorLocked: locked,
+  } as any;
+}
+
+// ==========================================
+// 6. WORKSHOP DOC & ALIGNMENT WIDGETS
+// ==========================================
+
+export function createWorkshopDocElement(
+  center: { x: number; y: number },
+  title = 'Workshop Brief',
+  initialMarkdown?: string
+): ExcalidrawElement {
+  const width = 380;
+  const height = 440;
+  const defaultMd =
+    initialMarkdown ||
+    `# ${title}\n\n## Objective\nDocument problem statement and goals for this workshop.\n\n- Key Stakeholders\n- Primary Constraints\n- Next Actions\n`;
+
+  return {
+    id: `doc_${Date.now()}`,
+    type: 'rectangle',
+    x: Math.round(center.x - width / 2),
+    y: Math.round(center.y - height / 2),
+    width,
+    height,
+    angle: 0,
+    strokeColor: '#cbd5e1',
+    backgroundColor: '#ffffff',
+    fillStyle: 'solid',
+    strokeWidth: 1.5,
+    strokeStyle: 'solid',
+    roughness: 0,
+    opacity: 100,
+    roundness: true,
+    borderRadius: 8,
+    seed: 3000,
+    version: 1,
+    isDeleted: false,
+    shapeVariant: 'callout' as ShapeVariant, // rendered as doc card
+    name: title,
+    text: defaultMd,
+    fontSize: 13,
+    fontFamily: 2,
+    textAlign: 'left',
+    verticalAlign: 'top',
+    textColor: '#0f172a',
+    shadow: 'subtle',
+  };
+}
+
+export function createAlignmentScaleElement(
+  center: { x: number; y: number },
+  prompt = 'How confident are you in this release scope?',
+  minLabel = 'Strongly Disagree (1)',
+  maxLabel = 'Strongly Agree (10)'
+): ExcalidrawElement[] {
+  const width = 560;
+  const startX = Math.round(center.x - width / 2);
+  const startY = Math.round(center.y);
+
+  const elements: ExcalidrawElement[] = [];
+
+  // Title text
+  elements.push({
+    id: `align_title_${Date.now()}`,
+    type: 'text',
+    x: startX,
+    y: startY - 48,
+    width,
+    height: 28,
+    angle: 0,
+    strokeColor: '#0f172a',
+    backgroundColor: 'transparent',
+    fillStyle: 'solid',
+    strokeWidth: 1,
+    strokeStyle: 'solid',
+    roughness: 0,
+    opacity: 100,
+    roundness: false,
+    seed: 4001,
+    version: 1,
+    isDeleted: false,
+    text: prompt,
+    fontSize: 15,
+    fontFamily: 2,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    verticalAlign: 'middle',
+    textColor: '#0f172a',
+  });
+
+  // Main spectrum horizontal line
+  elements.push({
+    id: `align_line_${Date.now()}`,
+    type: 'line',
+    x: startX,
+    y: startY,
+    width,
+    height: 0,
+    angle: 0,
+    strokeColor: '#64748b',
+    backgroundColor: 'transparent',
+    fillStyle: 'solid',
+    strokeWidth: 3,
+    strokeStyle: 'solid',
+    roughness: 0,
+    opacity: 100,
+    roundness: false,
+    seed: 4002,
+    version: 1,
+    isDeleted: false,
+    points: [
+      { x: 0, y: 0 },
+      { x: width, y: 0 },
+    ],
+  });
+
+  // Labels: Min and Max
+  elements.push({
+    id: `align_min_${Date.now()}`,
+    type: 'text',
+    x: startX,
+    y: startY + 14,
+    width: 180,
+    height: 20,
+    angle: 0,
+    strokeColor: '#64748b',
+    backgroundColor: 'transparent',
+    fillStyle: 'solid',
+    strokeWidth: 1,
+    strokeStyle: 'solid',
+    roughness: 0,
+    opacity: 100,
+    roundness: false,
+    seed: 4003,
+    version: 1,
+    isDeleted: false,
+    text: minLabel,
+    fontSize: 11.5,
+    fontFamily: 2,
+    textAlign: 'left',
+    verticalAlign: 'middle',
+    textColor: '#64748b',
+  });
+
+  elements.push({
+    id: `align_max_${Date.now()}`,
+    type: 'text',
+    x: startX + width - 180,
+    y: startY + 14,
+    width: 180,
+    height: 20,
+    angle: 0,
+    strokeColor: '#64748b',
+    backgroundColor: 'transparent',
+    fillStyle: 'solid',
+    strokeWidth: 1,
+    strokeStyle: 'solid',
+    roughness: 0,
+    opacity: 100,
+    roundness: false,
+    seed: 4004,
+    version: 1,
+    isDeleted: false,
+    text: maxLabel,
+    fontSize: 11.5,
+    fontFamily: 2,
+    textAlign: 'right',
+    verticalAlign: 'middle',
+    textColor: '#64748b',
+  });
+
+  return elements;
+}
+
+const ICEBREAKER_PROMPTS = [
+  'If you had an unlimited cloud budget for 24 hours, what would you build?',
+  'What is one technical decision from last quarter you are proudest of?',
+  'What was your very first programming language or computer?',
+  'What is the most underrated open source library in your toolchain?',
+  'If our architecture could talk, what would be its catchphrase?',
+  'What is one workflow habit that saves you 30 minutes every day?',
+  'What is your favorite dark-mode theme or font pairing?',
+  'What is one thing that exceeded your expectations this sprint?',
+];
+
+export function drawIcebreakerCard(index?: number): string {
+  if (index !== undefined && index >= 0) {
+    return ICEBREAKER_PROMPTS[index % ICEBREAKER_PROMPTS.length];
+  }
+  const randIdx = Math.floor(Math.random() * ICEBREAKER_PROMPTS.length);
+  return ICEBREAKER_PROMPTS[randIdx];
+}
+
+export function createIcebreakerCardElement(
+  center: { x: number; y: number },
+  theme: 'light' | 'dark' = 'light',
+  index?: number
+): ExcalidrawElement {
+  const prompt = drawIcebreakerCard(index);
+  return {
+    id: `icebreaker_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    type: 'rectangle',
+    x: center.x - 160,
+    y: center.y - 90,
+    width: 320,
+    height: 180,
+    angle: 0,
+    strokeColor: theme === 'dark' ? '#38bdf8' : '#0284c7',
+    backgroundColor: theme === 'dark' ? '#1e293b' : '#f0f9ff',
+    fillStyle: 'solid',
+    strokeWidth: 1.5,
+    strokeStyle: 'solid',
+    roughness: 0,
+    opacity: 100,
+    roundness: false,
+    seed: 5001,
+    version: 1,
+    isDeleted: false,
+    shapeVariant: 'index-card',
+    text: `🧊 Check-In Prompt\n\n${prompt}`,
+    fontSize: 14,
+    fontFamily: 2,
+    textAlign: 'center',
+    verticalAlign: 'middle',
+    textColor: theme === 'dark' ? '#f8fafc' : '#0f172a',
+  };
+}

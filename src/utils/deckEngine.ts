@@ -1,0 +1,2630 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { ExcalidrawElement, SceneDocument } from '../types/excalidraw';
+import { createExcalidrawElement } from './excalidrawEngine';
+import { resolveSceneSubApp, SUB_APP_DEFINITIONS } from './subAppEngine';
+
+export type DeckStudioMode = 'edit' | 'grid' | 'notes' | 'analytics';
+export type DeckViewFormat = 'slides' | 'fluid';
+export type DeckSlideLayout =
+  | 'title'
+  | 'split'
+  | 'metrics'
+  | 'portal'
+  | 'comparison'
+  | 'chart'
+  | 'word-cloud'
+  | 'code-quote'
+  | 'closing';
+export type DeckSlideTransition = 'fade' | 'slide' | 'scale';
+export type DeckSlideSurface = 'paper' | 'cream' | 'ink';
+export type DeckSlideStatus = 'draft' | 'review' | 'approved';
+export type DeckChartType = 'bar' | 'stacked_bar' | 'line' | 'donut' | 'funnel';
+
+export interface DeckMetricCard {
+  id: string;
+  label: string;
+  value: string;
+  delta: string;
+}
+
+export interface DeckPollOption {
+  id: string;
+  label: string;
+  votes: number;
+}
+
+export interface DeckPollWidget {
+  enabled: boolean;
+  kind?: 'multiple' | 'rating' | 'quiz';
+  question: string;
+  options: DeckPollOption[];
+  correctOptionId?: string;
+  revealed?: boolean;
+  ratingScores?: number[]; // counts for 1..5
+}
+
+export interface DeckChartRow {
+  label: string;
+  values: number[];
+}
+
+export interface DeckChartData {
+  chartType: DeckChartType;
+  unit?: string;
+  seriesNames: string[];
+  rows: DeckChartRow[];
+}
+
+export interface DeckWordCloudEntry {
+  word: string;
+  count: number;
+  hidden?: boolean;
+}
+
+export interface DeckSlideNarration {
+  mode: 'audio' | 'video';
+  mediaUrl: string;
+  durationSec: number;
+  recordedAt: string;
+}
+
+export interface DeckLivePortal {
+  sceneId: string;
+  caption: string;
+  zoomPct: number; // 75..150
+}
+
+export interface DeckBrandKit {
+  locked: boolean;
+  footerText: string;
+  logoLabel: string;
+  accentColor: string;
+  headingFont: 'geometric' | 'editorial' | 'mono';
+}
+
+export interface DeckReviewRoomConfig {
+  roomId: string;
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+  linkedBoardIds: string[];
+  disableDownloads?: boolean;
+}
+
+export interface DeckSlide {
+  id: string;
+  layout: DeckSlideLayout;
+  surface: DeckSlideSurface;
+  transition: DeckSlideTransition;
+  status?: DeckSlideStatus;
+  owner?: string;
+  sectionTitle?: string;
+  kicker: string;
+  title: string;
+  subtitle: string;
+  bullets: string[];
+  metrics: DeckMetricCard[];
+  leftColumnTitle?: string;
+  leftColumnBullets?: string[];
+  rightColumnTitle?: string;
+  rightColumnBullets?: string[];
+  portal?: DeckLivePortal | null;
+  poll?: DeckPollWidget | null;
+  chartData?: DeckChartData | null;
+  wordCloudPrompt?: string;
+  wordCloudEntries?: DeckWordCloudEntry[];
+  codeBlock?: { language: string; code: string } | null;
+  quoteCallout?: { quote: string; author: string } | null;
+  mediaUrl?: string;
+  narration?: DeckSlideNarration | null;
+  speakerNotes: string;
+  stepBuildEnabled: boolean;
+  hidden?: boolean;
+}
+
+export interface DeckWalkthroughChapter {
+  id: string;
+  slideId: string;
+  slideTitle: string;
+  timestampSec: number;
+  note: string;
+}
+
+export interface DeckState {
+  version: number;
+  mode: DeckStudioMode;
+  viewFormat: DeckViewFormat;
+  brandKit: DeckBrandKit;
+  reviewRoom: DeckReviewRoomConfig;
+  slides: DeckSlide[];
+  walkthroughChapters: DeckWalkthroughChapter[];
+  aspectRatio: '16:9';
+}
+
+export interface TeamMasterSlide {
+  id: string;
+  name: string;
+  category: string;
+  savedAt: string;
+  slide: DeckSlide;
+}
+
+export interface LivePortalSummary {
+  sceneId: string;
+  title: string;
+  appName: string;
+  appId: string;
+  updatedAt: string;
+  headlineStats: string[];
+  previewItems: { label: string; meta: string; color: string }[];
+  elementCount: number;
+}
+
+export interface DeckReadabilityIssue {
+  id: string;
+  slideId: string;
+  slideIndex: number;
+  slideTitle: string;
+  severity: 'warning' | 'info';
+  message: string;
+}
+
+export interface DeckLiveQaQuestion {
+  id: string;
+  author: string;
+  text: string;
+  upvotes: number;
+  pinned?: boolean;
+  answered?: boolean;
+  createdAt: string;
+}
+
+export interface DeckLiveReactionEvent {
+  id: string;
+  emoji: string;
+  author: string;
+  createdAt: number;
+}
+
+export interface DeckLiveSessionState {
+  sessionId: string;
+  deckSceneId: string;
+  deckTitle: string;
+  activeSlideIndex: number;
+  slides: DeckSlide[];
+  qaQuestions: DeckLiveQaQuestion[];
+  reactions: DeckLiveReactionEvent[];
+  participantCount: number;
+  updatedAt: string;
+}
+
+export interface DeckViewerAnalyticsSummary {
+  deckId: string;
+  totalViews: number;
+  uniqueViewers: number;
+  completionRatePct: number;
+  avgTotalDwellSec: number;
+  perSlide: {
+    slideId: string;
+    slideTitle: string;
+    views: number;
+    avgDwellSec: number;
+    dropoffPct: number;
+  }[];
+  recentSessions: {
+    viewerLabel: string;
+    source: 'Presenter' | 'Review Room' | 'Audience Live';
+    startedAt: string;
+    slidesViewed: number;
+    dwellSec: number;
+  }[];
+}
+
+export const DECK_LAYOUT_META: {
+  id: DeckSlideLayout;
+  label: string;
+  description: string;
+}[] = [
+  { id: 'title', label: 'Title Cover', description: 'Editorial cover with kicker and key theme' },
+  { id: 'split', label: 'Split Narrative', description: 'Key points paired with live visual or bullets' },
+  { id: 'metrics', label: 'Metric Grid', description: 'Three tabular KPI cards with summary narrative' },
+  { id: 'chart', label: 'Data Chart', description: 'SVG Bar, Line, Donut, or Funnel chart from CSV/table' },
+  { id: 'portal', label: 'Live Portal Stage', description: 'Full live zoomable frame from any Calque board' },
+  { id: 'comparison', label: 'Comparison & Poll', description: 'Side-by-side trade-offs with Poll, Rating, or Quiz' },
+  { id: 'word-cloud', label: 'Word Cloud', description: 'Live audience-fed word cloud with frequency scaling' },
+  { id: 'code-quote', label: 'Quote / Code & Media', description: 'Executive pull-quote, syntax block, or uploaded visual' },
+  { id: 'closing', label: 'Closing CTA', description: 'Decisions, owners, and immediate next steps' },
+];
+
+export const DEFAULT_BRAND_KIT: DeckBrandKit = {
+  locked: false,
+  footerText: 'Calque Deck · Live Workspace Presentation',
+  logoLabel: 'CALQUE',
+  accentColor: '#000000',
+  headingFont: 'geometric',
+};
+
+export const DECK_STARTER_TEMPLATES: {
+  id: string;
+  label: string;
+  description: string;
+}[] = [
+  {
+    id: 'executive-review',
+    label: 'Q3 Executive Review (Default)',
+    description: 'Cover, metrics, live portal, comparison poll, and decisions closing',
+  },
+  {
+    id: 'growth-metrics-charts',
+    label: 'Growth & Revenue Data Deck',
+    description: 'Includes live Bar/Line/Funnel charts, KPI cards, and pull-quotes',
+  },
+  {
+    id: 'live-all-hands',
+    label: 'Interactive All-Hands & Mentimeter',
+    description: 'Includes Live Word Cloud, 1–5 Rating Scale, Quiz & Q&A starter',
+  },
+  {
+    id: 'deck-design-critique',
+    label: 'Design Critique & Prototype Deck',
+    description: 'Tailored for Calque Frame & Trace walkthrough reviews',
+  },
+];
+
+export function createDefaultDeckState(templateId?: string): DeckState {
+  const defaultBrandKit: DeckBrandKit = { ...DEFAULT_BRAND_KIT };
+  const defaultRoom: DeckReviewRoomConfig = {
+    roomId: 'room_q3_exec_review',
+    title: 'Q3 Architecture & Product Review Room',
+    subtitle: 'Interactive executive deck + live linked workspace boards',
+    ctaLabel: 'Open Calque Workspace',
+    linkedBoardIds: [],
+    disableDownloads: false,
+  };
+
+  if (templateId === 'growth-metrics-charts') {
+    const slides: DeckSlide[] = [
+      {
+        id: 'ds_c1',
+        layout: 'title',
+        surface: 'paper',
+        transition: 'fade',
+        status: 'approved',
+        owner: 'Maya Lin',
+        sectionTitle: 'Opening',
+        kicker: 'Q3 Revenue & Product Analytics',
+        title: 'Net Dollar Retention & Activation Funnel Report',
+        subtitle: 'Live telemetry charts compiled straight from workspace revenue and onboarding tables.',
+        bullets: ['124% Net Retention', '$4.8M ARR Pipeline', '4.1× Trial Conversion'],
+        metrics: [],
+        speakerNotes: 'Open with the topline NDR trend before drilling into channel conversion.',
+        stepBuildEnabled: false,
+      },
+      {
+        id: 'ds_c2',
+        layout: 'chart',
+        surface: 'cream',
+        transition: 'slide',
+        status: 'approved',
+        owner: 'Devon Patel',
+        sectionTitle: 'Performance',
+        kicker: '01 · Quarterly ARR Trend',
+        title: 'Enterprise ARR Expanded +38% Over 4 Quarters',
+        subtitle: 'Edit rows inline or paste CSV to update every bar and KPI.',
+        bullets: [],
+        metrics: [],
+        chartData: {
+          chartType: 'bar',
+          unit: '$K',
+          seriesNames: ['Self-Serve', 'Enterprise'],
+          rows: [
+            { label: 'Q4', values: [420, 680] },
+            { label: 'Q1', values: [510, 840] },
+            { label: 'Q2', values: [630, 1090] },
+            { label: 'Q3', values: [740, 1380] },
+          ],
+        },
+        speakerNotes: 'Enterprise ACV crossed $1.38M in Q3 driven by SSO + Governance seats.',
+        stepBuildEnabled: false,
+      },
+      {
+        id: 'ds_c3',
+        layout: 'chart',
+        surface: 'paper',
+        transition: 'slide',
+        status: 'review',
+        owner: 'Elena Rostova',
+        kicker: '02 · Activation Funnel',
+        title: 'Workspace Onboarding Funnel Health',
+        subtitle: 'Conversion from landing sign-up to shared multi-user board.',
+        bullets: [],
+        metrics: [],
+        chartData: {
+          chartType: 'funnel',
+          unit: 'Teams',
+          seriesNames: ['Active Teams'],
+          rows: [
+            { label: 'Signups', values: [4800] },
+            { label: 'First Board', values: [3120] },
+            { label: 'Invited Team', values: [1640] },
+            { label: 'Paid Workspace', values: [690] },
+          ],
+        },
+        speakerNotes: 'Notice the sharp drop between First Board and Invited Team—our Q4 priority.',
+        stepBuildEnabled: false,
+      },
+      {
+        id: 'ds_c4',
+        layout: 'code-quote',
+        surface: 'cream',
+        transition: 'fade',
+        status: 'approved',
+        owner: 'Maya Lin',
+        kicker: '03 · Customer Signal',
+        title: 'Why Regulated Teams Consolidate Into Calque',
+        subtitle: 'Direct executive interview quote from Series-C Fintech CTO.',
+        bullets: [],
+        metrics: [],
+        quoteCallout: {
+          quote:
+            'Replacing five disconnected diagramming, roadmap, and slide tools cut our quarterly architecture review prep from two days to 45 minutes.',
+          author: 'Rachel Vance · CTO, Meridian Clearing',
+        },
+        speakerNotes: 'Anchor the quantitative funnel with direct buyer proof.',
+        stepBuildEnabled: false,
+      },
+      {
+        id: 'ds_c5',
+        layout: 'closing',
+        surface: 'ink',
+        transition: 'fade',
+        status: 'draft',
+        owner: 'Maya Lin',
+        kicker: '04 · Q4 Focus',
+        title: 'Target: Double Team Invite Rate by December',
+        subtitle: 'Syncing pricing experiments directly in Calque Plan.',
+        bullets: [
+          'Ship 1-click Slack/Teams Review Room link sharing',
+          'Launch self-serve SOC 2 & Governance trial pack',
+          'Track weekly funnel velocity in live board',
+        ],
+        metrics: [],
+        speakerNotes: 'Close with explicit owner check-in.',
+        stepBuildEnabled: true,
+      },
+    ];
+    return {
+      version: 1,
+      mode: 'edit',
+      viewFormat: 'slides',
+      brandKit: defaultBrandKit,
+      reviewRoom: { ...defaultRoom, title: 'Growth & Revenue Data Room' },
+      slides,
+      walkthroughChapters: [],
+      aspectRatio: '16:9',
+    };
+  }
+
+  if (templateId === 'live-all-hands') {
+    const slides: DeckSlide[] = [
+      {
+        id: 'ds_ah1',
+        layout: 'title',
+        surface: 'paper',
+        transition: 'fade',
+        status: 'approved',
+        owner: 'Samir Rao',
+        kicker: 'Monthly Company All-Hands · Live Session',
+        title: 'Shipping Together: Q4 Pulse & Live Q&A',
+        subtitle: 'Scan the QR code in Presenter View to vote, submit words, and upvote Q&A live.',
+        bullets: ['Live Word Cloud', 'Team Confidence Rating', 'Upvoted Q&A'],
+        metrics: [],
+        speakerNotes: 'Give everyone 30 seconds to scan the QR code before advancing.',
+        stepBuildEnabled: false,
+      },
+      {
+        id: 'ds_ah2',
+        layout: 'word-cloud',
+        surface: 'cream',
+        transition: 'scale',
+        status: 'approved',
+        owner: 'Samir Rao',
+        kicker: '01 · Live Word Cloud',
+        title: 'In one or two words, what shipped best this sprint?',
+        subtitle: 'Audience submissions scale dynamically by frequency in real time.',
+        bullets: [],
+        metrics: [],
+        wordCloudPrompt: 'Submit 1–2 words describing our biggest sprint win',
+        wordCloudEntries: [
+          { word: 'Zero-Downtime Deploy', count: 9 },
+          { word: 'Fishbone Atlas', count: 7 },
+          { word: 'Faster Reviews', count: 6 },
+          { word: 'Mobile UX', count: 5 },
+          { word: 'WCAG Contrast', count: 4 },
+          { word: 'Customer Trust', count: 4 },
+          { word: 'Telemetry', count: 3 },
+        ],
+        speakerNotes: 'Call out the top cluster themes and thank engineering leads.',
+        stepBuildEnabled: false,
+      },
+      {
+        id: 'ds_ah3',
+        layout: 'comparison',
+        surface: 'paper',
+        transition: 'slide',
+        status: 'approved',
+        owner: 'Maya Lin',
+        kicker: '02 · Confidence Pulse & Quiz',
+        title: 'Q4 Launch Readiness Pulse (1–5 Rating Scale)',
+        subtitle: 'Use your phone or click below to score launch readiness.',
+        bullets: [],
+        metrics: [],
+        leftColumnTitle: 'Green Lights',
+        leftColumnBullets: ['Core reliability SLOs at 99.96%', 'Enterprise SSO pilot signed off'],
+        rightColumnTitle: 'Watch Items',
+        rightColumnBullets: ['Mobile performance profiling', 'Docs localization batch'],
+        poll: {
+          enabled: true,
+          kind: 'rating',
+          question: 'How confident are you in hitting our Q4 launch target (1 = Low, 5 = High)?',
+          options: [
+            { id: 'r1', label: '1 · Blocked', votes: 1 },
+            { id: 'r2', label: '2 · Concerned', votes: 2 },
+            { id: 'r3', label: '3 · Cautious', votes: 5 },
+            { id: 'r4', label: '4 · Confident', votes: 14 },
+            { id: 'r5', label: '5 · Ready', votes: 8 },
+          ],
+          ratingScores: [1, 2, 5, 14, 8],
+        },
+        speakerNotes: 'Discuss any concerns raised by scores 1–3 openly.',
+        stepBuildEnabled: false,
+      },
+      {
+        id: 'ds_ah4',
+        layout: 'metrics',
+        surface: 'cream',
+        transition: 'fade',
+        status: 'review',
+        owner: 'Kira Sato',
+        kicker: '03 · Engineering Health',
+        title: 'Core Velocity & Reliability Snapshot',
+        subtitle: 'Real delivery metrics across all 8 product pillars.',
+        bullets: ['P0 triage SLA held under 3.5h average'],
+        metrics: [
+          { id: 'ah_m1', label: 'Release Cadence', value: '18 / wk', delta: '+4 vs last mo' },
+          { id: 'ah_m2', label: 'Uptime SLA', value: '99.96%', delta: 'Zero SEV-1' },
+          { id: 'ah_m3', label: 'NPS Pulse', value: '64', delta: '+9 pts QoQ' },
+        ],
+        speakerNotes: 'Keep metrics slide crisp.',
+        stepBuildEnabled: true,
+      },
+      {
+        id: 'ds_ah5',
+        layout: 'closing',
+        surface: 'ink',
+        transition: 'fade',
+        status: 'approved',
+        owner: 'Samir Rao',
+        kicker: '04 · Live Q&A Stage',
+        title: 'Open Floor Q&A',
+        subtitle: 'Upvote questions in the Live Audience tab to bring them to the top.',
+        bullets: [
+          'Ask anonymously or with your name',
+          'Presenter pins active question directly on stage',
+        ],
+        metrics: [],
+        speakerNotes: 'Open the Q&A drawer in Presenter View.',
+        stepBuildEnabled: false,
+      },
+    ];
+    return {
+      version: 1,
+      mode: 'edit',
+      viewFormat: 'slides',
+      brandKit: defaultBrandKit,
+      reviewRoom: { ...defaultRoom, title: 'All-Hands Live Pulse & Q&A Room' },
+      slides,
+      walkthroughChapters: [],
+      aspectRatio: '16:9',
+    };
+  }
+
+  const slides: DeckSlide[] = [
+    {
+      id: 'ds_1',
+      layout: 'title',
+      surface: 'paper',
+      transition: 'fade',
+      status: 'approved',
+      owner: 'Maya Lin',
+      sectionTitle: 'Executive Context',
+      kicker: 'Calque Suite · Q3 Executive Review',
+      title: 'From Strategy to Shipped Architecture in One Workspace',
+      subtitle:
+        'Live roadmaps, validated workflows, and interactive prototypes—presented directly from source boards with zero stale screenshots.',
+      bullets: ['8 connected visual studios', 'Local-first + cloud synced', 'Live interactive portals'],
+      metrics: [],
+      speakerNotes:
+        'Welcome everyone. Instead of static slide screenshots that go stale by Monday, every diagram and roadmap in this deck is a live Calque portal.',
+      stepBuildEnabled: false,
+    },
+    {
+      id: 'ds_2',
+      layout: 'metrics',
+      surface: 'cream',
+      transition: 'slide',
+      status: 'approved',
+      owner: 'Devon Patel',
+      sectionTitle: 'Impact',
+      kicker: '01 · Delivery Velocity',
+      title: 'Unified Suite Impact Across Engineering & Product',
+      subtitle: 'Measured across 14 product teams over the past 90 days.',
+      bullets: [
+        'Design-to-engineering handoff review cycles dropped by 42%.',
+        'Process linting eliminated broken approval handoffs prior to rollout.',
+      ],
+      metrics: [
+        { id: 'dm_1', label: 'Cycle Time Reduction', value: '−42%', delta: 'Trace → Frame → Plan' },
+        { id: 'dm_2', label: 'Active Weekly Portals', value: '1,280', delta: '+34% QoQ' },
+        { id: 'dm_3', label: 'SOP Audit Compliance', value: '99.4%', delta: 'Zero dead-end flows' },
+      ],
+      speakerNotes:
+        'Highlight the 42% cycle-time reduction first, then walk through how teams link Trace wireframes directly into Plan milestones.',
+      stepBuildEnabled: true,
+    },
+    {
+      id: 'ds_3',
+      layout: 'portal',
+      surface: 'paper',
+      transition: 'scale',
+      status: 'review',
+      owner: 'Elena Rostova',
+      sectionTitle: 'Live Systems',
+      kicker: '02 · Live Calque Portal',
+      title: 'Live Board Walkthrough — Always Up To Date',
+      subtitle:
+        'Embedded directly from your workspace. Updates made in the source studio reflect here automatically.',
+      bullets: ['Click any linked board to inspect live state', 'Zoom portal cleanly during executive Q&A'],
+      metrics: [],
+      portal: {
+        sceneId: '',
+        caption: 'Live workspace portal — select any Trace, Plan, Frame, Flow, Schema, or Atlas board',
+        zoomPct: 100,
+      },
+      speakerNotes:
+        'Pause here to walk through the embedded board live. If leadership asks a detail question, jump straight into the live studio with one click.',
+      stepBuildEnabled: false,
+    },
+    {
+      id: 'ds_4',
+      layout: 'comparison',
+      surface: 'paper',
+      transition: 'slide',
+      status: 'review',
+      owner: 'Maya Lin',
+      sectionTitle: 'Alignment Vote',
+      kicker: '03 · Strategic Trade-Offs',
+      title: 'Q3 Investment Focus: Self-Serve Growth vs. Enterprise Vault',
+      subtitle: 'Vote directly on this slide during the leadership review.',
+      bullets: [],
+      metrics: [],
+      leftColumnTitle: 'Option A · Self-Serve Growth',
+      leftColumnBullets: [
+        'Fastest activation lift (< 90s time to first shared board)',
+        '24h frictionless guest voting & workshop links',
+        'Weighted Atlas fit: 4.75 / 5.0',
+      ],
+      rightColumnTitle: 'Option B · Enterprise Trust Vault',
+      rightColumnBullets: [
+        'Unlocks $100k+ regulated annual contracts',
+        'SAML SSO, SCIM provisioning & BYOK AI governance',
+        'Immutable workspace audit trail',
+      ],
+      poll: {
+        enabled: true,
+        kind: 'multiple',
+        question: 'Which Q3 track should receive the first dedicated squad?',
+        options: [
+          { id: 'po_1', label: 'Self-Serve Team Onboarding', votes: 6 },
+          { id: 'po_2', label: 'Enterprise Trust Vault (SSO + BYOK)', votes: 4 },
+          { id: 'po_3', label: 'Split 50/50 Across Both Tracks', votes: 2 },
+        ],
+      },
+      speakerNotes:
+        'Use the live embedded poll to capture executive alignment in real time before locking Q3 sprint allocations in Calque Plan.',
+      stepBuildEnabled: true,
+    },
+    {
+      id: 'ds_5',
+      layout: 'closing',
+      surface: 'ink',
+      transition: 'fade',
+      status: 'draft',
+      owner: 'Maya Lin',
+      sectionTitle: 'Decisions',
+      kicker: '04 · Decisions & Next Steps',
+      title: 'Ready to Lock Q3 Commitments',
+      subtitle: 'Approved initiatives sync directly into Calque Plan and Flow SOPs this afternoon.',
+      bullets: [
+        'Finalize Q3 squad capacity in Calque Plan by Friday 4 PM',
+        'Publish updated Customer Onboarding SOP from Calque Flow',
+        'Share interactive Deck walkthrough link with all department leads',
+      ],
+      metrics: [],
+      speakerNotes:
+        'Wrap up by confirming owners for each action item and sharing the standalone HTML/PDF export with stakeholders.',
+      stepBuildEnabled: true,
+    },
+  ];
+
+  if (templateId === 'deck-design-critique') {
+    slides[0].title = 'Product Design Critique & Prototype Walkthrough';
+    slides[0].kicker = 'Calque Frame × Deck · Live Critique';
+  }
+
+  return {
+    version: 1,
+    mode: 'edit',
+    viewFormat: 'slides',
+    brandKit: defaultBrandKit,
+    reviewRoom: defaultRoom,
+    slides,
+    walkthroughChapters: [
+      {
+        id: 'wc_1',
+        slideId: 'ds_1',
+        slideTitle: slides[0].title,
+        timestampSec: 0,
+        note: 'Opening context and why live portals replace stale screenshots.',
+      },
+      {
+        id: 'wc_2',
+        slideId: 'ds_2',
+        slideTitle: slides[1].title,
+        timestampSec: 35,
+        note: '90-day velocity metrics across product and engineering squads.',
+      },
+    ],
+    aspectRatio: '16:9',
+  };
+}
+
+export function hydrateDeckState(scene: SceneDocument): DeckState {
+  const raw = scene.studioData?.deck as Partial<DeckState> | undefined;
+  if (raw && Array.isArray(raw.slides) && raw.slides.length > 0) {
+    const validModes: DeckStudioMode[] = ['edit', 'grid', 'notes', 'analytics'];
+    return {
+      version: 1,
+      mode: validModes.includes(raw.mode as DeckStudioMode)
+        ? (raw.mode as DeckStudioMode)
+        : 'edit',
+      viewFormat: raw.viewFormat === 'fluid' ? 'fluid' : 'slides',
+      brandKit: {
+        ...DEFAULT_BRAND_KIT,
+        ...(raw.brandKit || {}),
+      },
+      reviewRoom: {
+        roomId: raw.reviewRoom?.roomId || `room_${scene.id.replace(/[^a-z0-9_-]/gi, '').slice(0, 28)}`,
+        title: raw.reviewRoom?.title || `${scene.title} Review Room`,
+        subtitle: raw.reviewRoom?.subtitle || 'Interactive executive deck & linked workspace boards',
+        ctaLabel: raw.reviewRoom?.ctaLabel || 'Open Calque Workspace',
+        linkedBoardIds: Array.isArray(raw.reviewRoom?.linkedBoardIds) ? raw.reviewRoom!.linkedBoardIds : [],
+        disableDownloads: Boolean(raw.reviewRoom?.disableDownloads),
+      },
+      slides: raw.slides.map((s) => ({
+        ...s,
+        bullets: Array.isArray(s.bullets) ? s.bullets : [],
+        metrics: Array.isArray(s.metrics) ? s.metrics : [],
+        wordCloudEntries: Array.isArray(s.wordCloudEntries) ? s.wordCloudEntries : undefined,
+        speakerNotes: typeof s.speakerNotes === 'string' ? s.speakerNotes : '',
+        stepBuildEnabled: Boolean(s.stepBuildEnabled),
+        surface: s.surface || 'paper',
+        transition: s.transition || 'fade',
+        layout: s.layout || 'split',
+        status: s.status || 'draft',
+        owner: typeof s.owner === 'string' ? s.owner : 'Team',
+      })),
+      walkthroughChapters: Array.isArray(raw.walkthroughChapters)
+        ? raw.walkthroughChapters
+        : [],
+      aspectRatio: '16:9',
+    };
+  }
+  return createDefaultDeckState();
+}
+
+export function buildSlideTemplateDefaults(layout: DeckSlideLayout, indexNum: number): DeckSlide {
+  const id = `ds_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+  return {
+    id,
+    layout,
+    surface: layout === 'closing' ? 'ink' : layout === 'metrics' || layout === 'chart' ? 'cream' : 'paper',
+    transition: 'fade',
+    status: 'draft',
+    owner: 'Team',
+    kicker: `${String(indexNum).padStart(2, '0')} · ${
+      DECK_LAYOUT_META.find((m) => m.id === layout)?.label || 'New Slide'
+    }`,
+    title:
+      layout === 'portal'
+        ? 'Live Calque Board Portal'
+        : layout === 'metrics'
+        ? 'Key Outcomes & Targets'
+        : layout === 'chart'
+        ? 'Quarterly Performance Breakdown'
+        : layout === 'word-cloud'
+        ? 'Live Audience Word Cloud'
+        : layout === 'code-quote'
+        ? 'Executive Principle & Architecture Note'
+        : layout === 'comparison'
+        ? 'Option A vs. Option B'
+        : layout === 'closing'
+        ? 'Decisions & Next Steps'
+        : 'Key Narrative Point',
+    subtitle: 'Add supporting context or link a live board from your Calque workspace.',
+    bullets:
+      layout === 'chart' || layout === 'word-cloud' || layout === 'code-quote'
+        ? []
+        : ['Primary insight or takeaway', 'Supporting evidence or milestone'],
+    metrics:
+      layout === 'metrics'
+        ? [
+            { id: `${id}_m1`, label: 'Metric 01', value: '98%', delta: '+12% MoM' },
+            { id: `${id}_m2`, label: 'Metric 02', value: '4.8×', delta: 'Throughput' },
+            { id: `${id}_m3`, label: 'Metric 03', value: '14d', delta: 'Lead time' },
+          ]
+        : [],
+    leftColumnTitle: layout === 'comparison' ? 'Approach A' : undefined,
+    leftColumnBullets: layout === 'comparison' ? ['Fast initial rollout', 'Lower upfront cost'] : undefined,
+    rightColumnTitle: layout === 'comparison' ? 'Approach B' : undefined,
+    rightColumnBullets: layout === 'comparison' ? ['Higher long-term scale', 'Enterprise ready'] : undefined,
+    portal:
+      layout === 'portal'
+        ? { sceneId: '', caption: 'Select a workspace board in the inspector', zoomPct: 100 }
+        : null,
+    poll: null,
+    chartData:
+      layout === 'chart'
+        ? {
+            chartType: 'bar',
+            unit: 'K',
+            seriesNames: ['Target', 'Actual'],
+            rows: [
+              { label: 'Q1', values: [40, 44] },
+              { label: 'Q2', values: [55, 62] },
+              { label: 'Q3', values: [70, 81] },
+              { label: 'Q4', values: [90, 96] },
+            ],
+          }
+        : null,
+    wordCloudPrompt:
+      layout === 'word-cloud' ? 'What single theme matters most for next quarter?' : undefined,
+    wordCloudEntries:
+      layout === 'word-cloud'
+        ? [
+            { word: 'Reliability', count: 8 },
+            { word: 'Speed', count: 6 },
+            { word: 'Simplicity', count: 5 },
+            { word: 'Multiplayer', count: 4 },
+            { word: 'Trust', count: 3 },
+          ]
+        : undefined,
+    codeBlock:
+      layout === 'code-quote'
+        ? {
+            language: 'ts',
+            code: `export async function publishRelease(tag: string) {\n  await verifySlos(tag);\n  return { status: 'shipped', tag };\n}`,
+          }
+        : null,
+    quoteCallout:
+      layout === 'code-quote'
+        ? {
+            quote: 'Clarity at the review table turns multi-week debates into same-day execution.',
+            author: 'Principal Product Lead',
+          }
+        : null,
+    speakerNotes: '',
+    stepBuildEnabled: layout !== 'chart' && layout !== 'word-cloud',
+  };
+}
+
+export function addDeckSlide(
+  state: DeckState,
+  layout: DeckSlideLayout = 'split',
+  insertAfterId?: string
+): { state: DeckState; newSlideId: string } {
+  const newSlide = buildSlideTemplateDefaults(layout, state.slides.length + 1);
+  const slides = [...state.slides];
+  const afterIdx = insertAfterId ? slides.findIndex((s) => s.id === insertAfterId) : -1;
+  if (afterIdx >= 0) {
+    slides.splice(afterIdx + 1, 0, newSlide);
+  } else {
+    slides.push(newSlide);
+  }
+  return { state: { ...state, slides }, newSlideId: newSlide.id };
+}
+
+export function duplicateDeckSlide(
+  state: DeckState,
+  slideId: string
+): { state: DeckState; newSlideId: string } {
+  const index = state.slides.findIndex((s) => s.id === slideId);
+  if (index < 0) return { state, newSlideId: slideId };
+  const source = state.slides[index];
+  const newSlideId = `ds_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+  const copy: DeckSlide = {
+    ...source,
+    id: newSlideId,
+    title: `${source.title} (Copy)`,
+    bullets: [...source.bullets],
+    metrics: source.metrics.map((m, i) => ({ ...m, id: `${newSlideId}_m${i}` })),
+    portal: source.portal ? { ...source.portal } : null,
+    poll: source.poll
+      ? {
+          ...source.poll,
+          options: source.poll.options.map((o) => ({ ...o })),
+          ratingScores: source.poll.ratingScores ? [...source.poll.ratingScores] : undefined,
+        }
+      : null,
+    chartData: source.chartData
+      ? {
+          ...source.chartData,
+          seriesNames: [...source.chartData.seriesNames],
+          rows: source.chartData.rows.map((r) => ({ label: r.label, values: [...r.values] })),
+        }
+      : null,
+    wordCloudEntries: source.wordCloudEntries
+      ? source.wordCloudEntries.map((e) => ({ ...e }))
+      : undefined,
+    codeBlock: source.codeBlock ? { ...source.codeBlock } : null,
+    quoteCallout: source.quoteCallout ? { ...source.quoteCallout } : null,
+  };
+  const slides = [...state.slides];
+  slides.splice(index + 1, 0, copy);
+  return { state: { ...state, slides }, newSlideId };
+}
+
+export function deleteDeckSlide(state: DeckState, slideId: string): DeckState {
+  if (state.slides.length <= 1) return state;
+  return {
+    ...state,
+    slides: state.slides.filter((s) => s.id !== slideId),
+  };
+}
+
+export function reorderDeckSlide(
+  state: DeckState,
+  slideId: string,
+  direction: 'up' | 'down'
+): DeckState {
+  const idx = state.slides.findIndex((s) => s.id === slideId);
+  if (idx < 0) return state;
+  const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+  if (targetIdx < 0 || targetIdx >= state.slides.length) return state;
+  const slides = [...state.slides];
+  const [moved] = slides.splice(idx, 1);
+  slides.splice(targetIdx, 0, moved);
+  return { ...state, slides };
+}
+
+export function moveDeckSlideToIndex(
+  state: DeckState,
+  slideId: string,
+  targetIndex: number
+): DeckState {
+  const fromIdx = state.slides.findIndex((s) => s.id === slideId);
+  if (fromIdx < 0) return state;
+  const boundedTarget = Math.max(0, Math.min(state.slides.length - 1, targetIndex));
+  if (fromIdx === boundedTarget) return state;
+  const slides = [...state.slides];
+  const [moved] = slides.splice(fromIdx, 1);
+  slides.splice(boundedTarget, 0, moved);
+  return { ...state, slides };
+}
+
+export function updateDeckSlide(
+  state: DeckState,
+  slideId: string,
+  patch: Partial<DeckSlide>
+): DeckState {
+  return {
+    ...state,
+    slides: state.slides.map((s) => (s.id === slideId ? { ...s, ...patch } : s)),
+  };
+}
+
+export function toggleSlideHidden(state: DeckState, slideId: string): DeckState {
+  return {
+    ...state,
+    slides: state.slides.map((s) => (s.id === slideId ? { ...s, hidden: !s.hidden } : s)),
+  };
+}
+
+export function attachPortalToSlide(
+  state: DeckState,
+  slideId: string,
+  sceneId: string,
+  caption?: string
+): DeckState {
+  return {
+    ...state,
+    slides: state.slides.map((s) =>
+      s.id === slideId
+        ? {
+            ...s,
+            layout: s.layout === 'title' ? 'portal' : s.layout,
+            portal: {
+              sceneId,
+              caption: caption || s.portal?.caption || 'Live Calque Board Portal',
+              zoomPct: s.portal?.zoomPct || 100,
+            },
+          }
+        : s
+    ),
+  };
+}
+
+export function voteDeckSlidePoll(
+  state: DeckState,
+  slideId: string,
+  optionId: string
+): DeckState {
+  return {
+    ...state,
+    slides: state.slides.map((s) => {
+      if (s.id !== slideId || !s.poll) return s;
+      const optIdx = s.poll.options.findIndex((o) => o.id === optionId);
+      const nextRatingScores = s.poll.ratingScores
+        ? s.poll.ratingScores.map((count, i) => (i === optIdx ? count + 1 : count))
+        : undefined;
+      return {
+        ...s,
+        poll: {
+          ...s.poll,
+          ratingScores: nextRatingScores,
+          options: s.poll.options.map((opt) =>
+            opt.id === optionId ? { ...opt, votes: opt.votes + 1 } : opt
+          ),
+        },
+      };
+    }),
+  };
+}
+
+export function submitWordCloudEntry(
+  state: DeckState,
+  slideId: string,
+  rawWord: string
+): DeckState {
+  const clean = rawWord.trim().replace(/\s+/g, ' ').slice(0, 32);
+  if (!clean) return state;
+  return {
+    ...state,
+    slides: state.slides.map((s) => {
+      if (s.id !== slideId) return s;
+      const existing = s.wordCloudEntries || [];
+      const idx = existing.findIndex(
+        (item) => item.word.toLowerCase() === clean.toLowerCase()
+      );
+      const next =
+        idx >= 0
+          ? existing.map((item, i) =>
+              i === idx ? { ...item, count: item.count + 1, hidden: false } : item
+            )
+          : [...existing, { word: clean, count: 1, hidden: false }];
+      return { ...s, wordCloudEntries: next };
+    }),
+  };
+}
+
+export function toggleWordCloudHidden(
+  state: DeckState,
+  slideId: string,
+  word: string
+): DeckState {
+  return {
+    ...state,
+    slides: state.slides.map((s) => {
+      if (s.id !== slideId || !s.wordCloudEntries) return s;
+      return {
+        ...s,
+        wordCloudEntries: s.wordCloudEntries.map((entry) =>
+          entry.word.toLowerCase() === word.toLowerCase()
+            ? { ...entry, hidden: !entry.hidden }
+            : entry
+        ),
+      };
+    }),
+  };
+}
+
+// ============================================================================
+// SLASH COMMAND QUICK-INSERT MENU (/metric, /chart, /portal, /poll, /wordcloud...)
+// ============================================================================
+
+export type DeckSlashCommandId =
+  | '/metric'
+  | '/chart'
+  | '/portal'
+  | '/poll'
+  | '/wordcloud'
+  | '/rating'
+  | '/quote'
+  | '/code'
+  | '/2col';
+
+export const DECK_SLASH_COMMANDS: {
+  command: DeckSlashCommandId;
+  label: string;
+  description: string;
+}[] = [
+  { command: '/metric', label: 'Metric KPI Grid', description: 'Insert 3 tabular KPI metric cards' },
+  { command: '/chart', label: 'Live Data Chart', description: 'Bar, Line, Donut, or Funnel SVG chart' },
+  { command: '/portal', label: 'Live Calque Portal', description: 'Embed a live Plan, Frame, Flow, or Atlas board' },
+  { command: '/poll', label: 'Interactive Poll / Quiz', description: 'Add multi-option audience vote or quiz' },
+  { command: '/wordcloud', label: 'Live Word Cloud', description: 'Audience word cloud with live moderation' },
+  { command: '/rating', label: '1–5 Rating Scale', description: 'Add a 1–5 pulse confidence scale slide' },
+  { command: '/quote', label: 'Executive Pull-Quote', description: 'Editorial customer or leader quote card' },
+  { command: '/code', label: 'Syntax Code Block', description: 'Clean technical snippet & narrative slide' },
+  { command: '/2col', label: '2-Column Comparison', description: 'Side-by-side Option A vs. Option B' },
+];
+
+export function applySlashCommand(
+  state: DeckState,
+  command: DeckSlashCommandId,
+  insertAfterId?: string
+): { state: DeckState; newSlideId: string } {
+  const layoutMap: Record<DeckSlashCommandId, DeckSlideLayout> = {
+    '/metric': 'metrics',
+    '/chart': 'chart',
+    '/portal': 'portal',
+    '/poll': 'comparison',
+    '/wordcloud': 'word-cloud',
+    '/rating': 'comparison',
+    '/quote': 'code-quote',
+    '/code': 'code-quote',
+    '/2col': 'comparison',
+  };
+  const added = addDeckSlide(state, layoutMap[command], insertAfterId);
+  let nextState = added.state;
+  const sid = added.newSlideId;
+
+  if (command === '/poll') {
+    nextState = updateDeckSlide(nextState, sid, {
+      title: 'Live Audience Poll',
+      poll: {
+        enabled: true,
+        kind: 'multiple',
+        question: 'Which initiative should we prioritize first?',
+        options: [
+          { id: `${sid}_p1`, label: 'Option A · Velocity', votes: 3 },
+          { id: `${sid}_p2`, label: 'Option B · Reliability', votes: 5 },
+          { id: `${sid}_p3`, label: 'Option C · Ecosystem', votes: 2 },
+        ],
+      },
+    });
+  } else if (command === '/rating') {
+    nextState = updateDeckSlide(nextState, sid, {
+      title: 'Team Confidence Rating (1–5)',
+      poll: {
+        enabled: true,
+        kind: 'rating',
+        question: 'Rate your confidence in our Q4 shipping plan (1–5)',
+        options: [
+          { id: `${sid}_r1`, label: '1 · Low', votes: 0 },
+          { id: `${sid}_r2`, label: '2 · Fair', votes: 1 },
+          { id: `${sid}_r3`, label: '3 · Solid', votes: 3 },
+          { id: `${sid}_r4`, label: '4 · High', votes: 6 },
+          { id: `${sid}_r5`, label: '5 · Peak', votes: 4 },
+        ],
+        ratingScores: [0, 1, 3, 6, 4],
+      },
+    });
+  } else if (command === '/quote') {
+    nextState = updateDeckSlide(nextState, sid, {
+      title: 'Customer Voice & Signal',
+      codeBlock: null,
+      quoteCallout: {
+        quote: 'Every board in our deck updates automatically before our Monday review begins.',
+        author: 'VP of Product Engineering',
+      },
+    });
+  } else if (command === '/code') {
+    nextState = updateDeckSlide(nextState, sid, {
+      title: 'Architecture Contract & SDK Surface',
+      quoteCallout: null,
+      codeBlock: {
+        language: 'ts',
+        code: `const room = await collab.connect({ boardId, mode: 'live-deck' });\nroom.broadcastSlideStep(slideIdx);`,
+      },
+    });
+  }
+
+  return { state: nextState, newSlideId: sid };
+}
+
+// ============================================================================
+// CHART CSV PARSER + WORD CLOUD LAYOUT
+// ============================================================================
+
+export function parseChartCsv(csvText: string, chartType: DeckChartType = 'bar'): DeckChartData {
+  const lines = csvText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 2) {
+    return {
+      chartType,
+      seriesNames: ['Value'],
+      rows: [{ label: 'Item 1', values: [10] }],
+    };
+  }
+  const splitRow = (line: string) =>
+    line
+      .split(/[\t,;]/)
+      .map((cell) => cell.trim().replace(/^"|"$/g, ''));
+
+  const headers = splitRow(lines[0]);
+  const seriesNames =
+    headers.slice(1).filter(Boolean).length > 0 ? headers.slice(1).filter(Boolean) : ['Value'];
+  const rows: DeckChartRow[] = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const cells = splitRow(lines[i]);
+    if (!cells[0]) continue;
+    const vals = seriesNames.map((_, idx) => {
+      const raw = (cells[idx + 1] || '0').replace(/[$%,\s]/g, '');
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) ? parsed : 0;
+    });
+    rows.push({ label: cells[0].slice(0, 24), values: vals });
+  }
+
+  return {
+    chartType,
+    seriesNames,
+    rows: rows.length > 0 ? rows : [{ label: 'Item 1', values: [0] }],
+  };
+}
+
+export function serializeChartCsv(chartData: DeckChartData): string {
+  const header = ['Label', ...chartData.seriesNames].join(', ');
+  const lines = chartData.rows.map((r) => [r.label, ...r.values.map((v) => String(v))].join(', '));
+  return [header, ...lines].join('\n');
+}
+
+export interface WordCloudToken {
+  word: string;
+  count: number;
+  fontSizePx: number;
+  weight: number;
+  opacity: number;
+}
+
+export function computeWordCloudLayout(entries: DeckWordCloudEntry[]): WordCloudToken[] {
+  const visible = entries.filter((e) => !e.hidden && e.count > 0);
+  if (visible.length === 0) return [];
+  const sorted = [...visible].sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
+  const maxCount = Math.max(...sorted.map((e) => e.count));
+  const minCount = Math.min(...sorted.map((e) => e.count));
+  const span = Math.max(1, maxCount - minCount);
+
+  return sorted.slice(0, 28).map((entry) => {
+    const norm = (entry.count - minCount) / span;
+    return {
+      word: entry.word,
+      count: entry.count,
+      fontSizePx: Math.round(14 + norm * 22), // 14px..36px
+      weight: norm > 0.6 ? 700 : norm > 0.25 ? 600 : 500,
+      opacity: Number((0.68 + norm * 0.32).toFixed(2)),
+    };
+  });
+}
+
+// ============================================================================
+// TEAM MASTER SLIDES LIBRARY & BRAND KIT
+// ============================================================================
+
+const TEAM_MASTER_STORAGE_KEY = 'calque_team_master_slides_v1';
+
+export const TEAM_MASTER_STARTERS: TeamMasterSlide[] = [
+  {
+    id: 'tm_company_overview',
+    name: 'Company Overview & Footprint',
+    category: 'Executive',
+    savedAt: 'Built-in Master',
+    slide: {
+      id: 'master_co_1',
+      layout: 'metrics',
+      surface: 'paper',
+      transition: 'fade',
+      status: 'approved',
+      owner: 'Leadership',
+      kicker: 'Company Snapshot · Team Master',
+      title: 'One Spatial Operating System for Engineering & Product',
+      subtitle: 'Trusted by 1,200+ product engineering orgs worldwide.',
+      bullets: ['Zero-lock-in open standards', 'Real-time multiplayer + local-first speed'],
+      metrics: [
+        { id: 'tm_m1', label: 'Active Workspaces', value: '1,240', delta: '+41% YoY' },
+        { id: 'tm_m2', label: 'Enterprise Retention', value: '128%', delta: 'NDR' },
+        { id: 'tm_m3', label: 'Uptime SLA', value: '99.96%', delta: 'Multi-region' },
+      ],
+      speakerNotes: 'Reusable company overview master slide.',
+      stepBuildEnabled: true,
+    },
+  },
+  {
+    id: 'tm_security_trust',
+    name: 'Security, SOC 2 & Governance',
+    category: 'Enterprise Trust',
+    savedAt: 'Built-in Master',
+    slide: {
+      id: 'master_sec_1',
+      layout: 'split',
+      surface: 'ink',
+      transition: 'fade',
+      status: 'approved',
+      owner: 'Security Team',
+      kicker: 'Trust & Compliance · Team Master',
+      title: 'Enterprise-Grade Security Without Workflow Friction',
+      subtitle: 'Built for regulated engineering, finance, and healthcare squads.',
+      bullets: [
+        'TOTP 2FA enforcement, granular RBAC & immutable audit trails',
+        'Server-side AI isolation (store: false, zero browser keys)',
+        'Zero-lock-in JSON, BPMN 2.0 XML, OOXML PPTX & W3C Tokens',
+      ],
+      metrics: [],
+      speakerNotes: 'Cover compliance guarantees quickly for procurement stakeholders.',
+      stepBuildEnabled: true,
+    },
+  },
+  {
+    id: 'tm_pricing_tiers',
+    name: 'Quarterly Packaging & Plans',
+    category: 'Commercial',
+    savedAt: 'Built-in Master',
+    slide: {
+      id: 'master_price_1',
+      layout: 'comparison',
+      surface: 'cream',
+      transition: 'slide',
+      status: 'approved',
+      owner: 'RevOps',
+      kicker: 'Commercial Plans · Team Master',
+      title: 'Transparent Seat Licensing Across All 8 Studios',
+      subtitle: 'Every seat unlocks Trace, Huddle, Schema, Plan, Frame, Flow, Atlas & Deck.',
+      bullets: [],
+      metrics: [],
+      leftColumnTitle: 'Growth Team · $18 / editor / mo',
+      leftColumnBullets: ['Unlimited boards across all 8 apps', 'Live multiplayer & Review Rooms', 'Free unlimited read-only viewers'],
+      rightColumnTitle: 'Enterprise Vault · Custom Annual',
+      rightColumnBullets: ['SAML SSO, SCIM & TOTP enforcement', 'Audit logs, custom retention & BYOK AI', 'Dedicated SLA & onboarding engineer'],
+      speakerNotes: 'Walk through the two commercial tiers.',
+      stepBuildEnabled: true,
+    },
+  },
+];
+
+export function loadTeamMasterSlides(): TeamMasterSlide[] {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return [...TEAM_MASTER_STARTERS];
+  }
+  try {
+    const raw = window.localStorage.getItem(TEAM_MASTER_STORAGE_KEY);
+    if (!raw) return [...TEAM_MASTER_STARTERS];
+    const parsed = JSON.parse(raw) as TeamMasterSlide[];
+    if (!Array.isArray(parsed) || parsed.length === 0) return [...TEAM_MASTER_STARTERS];
+    return parsed;
+  } catch {
+    return [...TEAM_MASTER_STARTERS];
+  }
+}
+
+export function saveTeamMasterSlide(
+  slide: DeckSlide,
+  name?: string,
+  category = 'Custom Team'
+): TeamMasterSlide[] {
+  const existing = loadTeamMasterSlides();
+  const entry: TeamMasterSlide = {
+    id: `tm_${Date.now().toString(36)}`,
+    name: (name || slide.title || 'Master Slide').trim().slice(0, 60),
+    category,
+    savedAt: new Date().toISOString().slice(0, 10),
+    slide: {
+      ...slide,
+      id: `master_${Date.now().toString(36)}`,
+      status: 'approved',
+    },
+  };
+  const next = [entry, ...existing].slice(0, 24);
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(TEAM_MASTER_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+export function deleteTeamMasterSlide(masterId: string): TeamMasterSlide[] {
+  const next = loadTeamMasterSlides().filter((m) => m.id !== masterId);
+  const resolved = next.length > 0 ? next : [...TEAM_MASTER_STARTERS];
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(TEAM_MASTER_STORAGE_KEY, JSON.stringify(resolved));
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return resolved;
+}
+
+export function insertMasterSlideIntoDeck(
+  state: DeckState,
+  master: TeamMasterSlide,
+  insertAfterId?: string
+): { state: DeckState; newSlideId: string } {
+  const newSlideId = `ds_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+  const cloned: DeckSlide = {
+    ...master.slide,
+    id: newSlideId,
+    bullets: [...master.slide.bullets],
+    metrics: master.slide.metrics.map((m, i) => ({ ...m, id: `${newSlideId}_m${i}` })),
+    portal: master.slide.portal ? { ...master.slide.portal } : null,
+    poll: master.slide.poll
+      ? { ...master.slide.poll, options: master.slide.poll.options.map((o) => ({ ...o })) }
+      : null,
+    chartData: master.slide.chartData
+      ? {
+          ...master.slide.chartData,
+          seriesNames: [...master.slide.chartData.seriesNames],
+          rows: master.slide.chartData.rows.map((r) => ({ label: r.label, values: [...r.values] })),
+        }
+      : null,
+  };
+  const slides = [...state.slides];
+  const afterIdx = insertAfterId ? slides.findIndex((s) => s.id === insertAfterId) : -1;
+  if (afterIdx >= 0) {
+    slides.splice(afterIdx + 1, 0, cloned);
+  } else {
+    slides.push(cloned);
+  }
+  return { state: { ...state, slides }, newSlideId };
+}
+
+// ============================================================================
+// READABILITY & BACK-ROW LEGIBILITY AUDITOR
+// ============================================================================
+
+export function auditDeckReadability(state: DeckState): DeckReadabilityIssue[] {
+  const issues: DeckReadabilityIssue[] = [];
+  state.slides.forEach((slide, idx) => {
+    const wordsText = [
+      slide.title,
+      slide.subtitle,
+      ...slide.bullets,
+      ...(slide.leftColumnBullets || []),
+      ...(slide.rightColumnBullets || []),
+      slide.quoteCallout?.quote || '',
+    ].join(' ');
+    const wordCount = wordsText.trim() ? wordsText.trim().split(/\s+/).length : 0;
+
+    if (wordCount > 70) {
+      issues.push({
+        id: `ri_words_${slide.id}`,
+        slideId: slide.id,
+        slideIndex: idx,
+        slideTitle: slide.title,
+        severity: 'warning',
+        message: `Dense slide (${wordCount} words — target ≤70 words for back-row legibility).`,
+      });
+    }
+    if (slide.title.trim().length > 85) {
+      issues.push({
+        id: `ri_title_${slide.id}`,
+        slideId: slide.id,
+        slideIndex: idx,
+        slideTitle: slide.title,
+        severity: 'warning',
+        message: 'Headline exceeds 85 characters; consider tightening to one scannable line.',
+      });
+    }
+    if (!slide.speakerNotes.trim()) {
+      issues.push({
+        id: `ri_notes_${slide.id}`,
+        slideId: slide.id,
+        slideIndex: idx,
+        slideTitle: slide.title,
+        severity: 'info',
+        message: 'Missing speaker notes for presenter handoff.',
+      });
+    }
+    if (slide.layout === 'portal' && !slide.portal?.sceneId) {
+      issues.push({
+        id: `ri_portal_${slide.id}`,
+        slideId: slide.id,
+        slideIndex: idx,
+        slideTitle: slide.title,
+        severity: 'info',
+        message: 'Live portal uses fallback auto-link; pick an explicit workspace board.',
+      });
+    }
+    if ((slide.status || 'draft') === 'draft') {
+      issues.push({
+        id: `ri_status_${slide.id}`,
+        slideId: slide.id,
+        slideIndex: idx,
+        slideTitle: slide.title,
+        severity: 'info',
+        message: 'Slide workflow status is still Draft.',
+      });
+    }
+  });
+  return issues;
+}
+
+// ============================================================================
+// PRESENTER STEP-BUILD SEQUENCER
+// ============================================================================
+
+export function getPresentableSlides(slides: DeckSlide[]): DeckSlide[] {
+  const visible = slides.filter((s) => !s.hidden);
+  return visible.length > 0 ? visible : slides;
+}
+
+export function getSlideBuildStepCount(slide: DeckSlide): number {
+  if (!slide.stepBuildEnabled) return 1;
+  if (slide.layout === 'metrics') return Math.max(1, slide.metrics.length);
+  if (slide.layout === 'comparison') return slide.poll?.enabled ? 3 : 2;
+  if (slide.bullets.length > 0) return Math.max(1, slide.bullets.length);
+  return 1;
+}
+
+export function advancePresenterStep(
+  slides: DeckSlide[],
+  currentSlideIdx: number,
+  currentBuildStep: number,
+  delta: 1 | -1
+): { slideIdx: number; buildStep: number } {
+  const deck = getPresentableSlides(slides);
+  if (deck.length === 0) return { slideIdx: 0, buildStep: 1 };
+  const clampedIdx = Math.max(0, Math.min(deck.length - 1, currentSlideIdx));
+  const currentSlide = deck[clampedIdx];
+  const maxSteps = getSlideBuildStepCount(currentSlide);
+
+  if (delta === 1) {
+    if (currentBuildStep < maxSteps) {
+      return { slideIdx: clampedIdx, buildStep: currentBuildStep + 1 };
+    }
+    if (clampedIdx < deck.length - 1) {
+      return { slideIdx: clampedIdx + 1, buildStep: 1 };
+    }
+    return { slideIdx: clampedIdx, buildStep: maxSteps };
+  }
+
+  if (currentBuildStep > 1) {
+    return { slideIdx: clampedIdx, buildStep: currentBuildStep - 1 };
+  }
+  if (clampedIdx > 0) {
+    const prevIdx = clampedIdx - 1;
+    return { slideIdx: prevIdx, buildStep: getSlideBuildStepCount(deck[prevIdx]) };
+  }
+  return { slideIdx: 0, buildStep: 1 };
+}
+
+// ============================================================================
+// LIVE CALQUE PORTAL RESOLVER (PULLS LIVE DATA FROM ANY OF THE 8 STUDIOS)
+// ============================================================================
+
+export function resolveLivePortalSummary(scene: SceneDocument | undefined): LivePortalSummary | null {
+  if (!scene) return null;
+  const appId = resolveSceneSubApp(scene);
+  const appName = SUB_APP_DEFINITIONS[appId]?.name || 'Calque';
+  const headlineStats: string[] = [];
+  const previewItems: { label: string; meta: string; color: string }[] = [];
+
+  const sd = scene.studioData as Record<string, any> | undefined;
+
+  if (appId === 'plan' && sd?.plan?.items) {
+    const items = sd.plan.items as any[];
+    const done = items.filter((i) => i.status === 'shipped').length;
+    const pts = items.reduce((s, i) => s + (Number(i.effortPoints) || 0), 0);
+    headlineStats.push(`${items.length} work items`, `${done} shipped`, `${pts} pts`);
+    for (const item of items.slice(0, 5)) {
+      previewItems.push({
+        label: item.title,
+        meta: `${item.owner} · W${item.startWeek}–W${item.endWeek}`,
+        color: '#d8e6f8',
+      });
+    }
+  } else if (appId === 'frame' && sd?.frame?.artboards) {
+    const boards = sd.frame.artboards as any[];
+    const edges = (sd.frame.edges as any[]) || [];
+    headlineStats.push(`${boards.length} artboards`, `${edges.length} prototype links`);
+    for (const ab of boards.slice(0, 4)) {
+      previewItems.push({
+        label: ab.name,
+        meta: `${ab.width}×${ab.height} · ${(ab.nodes || []).length} layers`,
+        color: '#e4dcf7',
+      });
+    }
+  } else if (appId === 'flow' && sd?.flow?.nodes) {
+    const lanes = (sd.flow.lanes as any[]) || [];
+    const nodes = sd.flow.nodes as any[];
+    const totalMins = nodes.reduce((s, n) => s + (Number(n.durationMinutes) || 0), 0);
+    headlineStats.push(`${lanes.length} swimlanes`, `${nodes.length} BPMN steps`, `${totalMins}m total`);
+    for (const n of nodes.slice(0, 5)) {
+      previewItems.push({
+        label: n.label,
+        meta: `${n.durationMinutes}m · ${n.automated ? 'Auto' : 'Manual'}`,
+        color: '#c8e6cd',
+      });
+    }
+  } else if (appId === 'atlas' && sd?.atlas?.nodes) {
+    const nodes = sd.atlas.nodes as any[];
+    const criteria = (sd.atlas.criteria as any[]) || [];
+    headlineStats.push(`${nodes.length} map nodes`, `${criteria.length} decision criteria`);
+    for (const n of nodes.slice(0, 5)) {
+      previewItems.push({
+        label: n.title,
+        meta: `${n.owner} · ${n.status}`,
+        color: n.color || '#f4ecd6',
+      });
+    }
+  } else {
+    const shapes = (scene.elements || []).filter((e) => !e.isDeleted);
+    headlineStats.push(`${shapes.length} live canvas objects`, `Updated ${scene.updatedAt}`);
+    for (const el of shapes.filter((e) => e.text?.trim()).slice(0, 5)) {
+      previewItems.push({
+        label: el.text!.split('\n')[0].slice(0, 42),
+        meta: el.type,
+        color:
+          el.backgroundColor && el.backgroundColor !== 'transparent'
+            ? el.backgroundColor
+            : '#f4ecd6',
+      });
+    }
+  }
+
+  return {
+    sceneId: scene.id,
+    title: scene.title,
+    appName,
+    appId,
+    updatedAt: scene.updatedAt,
+    headlineStats,
+    previewItems,
+    elementCount: (scene.elements || []).filter((e) => !e.isDeleted).length,
+  };
+}
+
+// ============================================================================
+// AI STORYTELLER & MERGERS (LIVE WORKSPACE + GEMINI INTERACTIONS API)
+// ============================================================================
+
+export function generateDeckFromWorkspaceScenes(
+  deckTitle: string,
+  allScenes: SceneDocument[],
+  currentSceneId: string
+): DeckState {
+  const candidates = allScenes.filter(
+    (s) => !s.isTrashed && s.id !== currentSceneId
+  );
+  const slides: DeckSlide[] = [
+    {
+      id: `ds_ai_cover_${Date.now().toString(36)}`,
+      layout: 'title',
+      surface: 'paper',
+      transition: 'fade',
+      status: 'review',
+      owner: 'Workspace Lead',
+      kicker: 'AI Storyteller · Auto-Compiled From Live Workspace',
+      title: deckTitle,
+      subtitle: `Connected directly to ${Math.min(4, candidates.length)} live Calque boards across your workspace.`,
+      bullets: candidates.slice(0, 3).map((s) => `${SUB_APP_DEFINITIONS[resolveSceneSubApp(s)].name}: ${s.title}`),
+      metrics: [],
+      speakerNotes: 'Auto-generated executive narrative pulling live snapshots from active workspace boards.',
+      stepBuildEnabled: false,
+    },
+  ];
+
+  candidates.slice(0, 3).forEach((board, idx) => {
+    const appName = SUB_APP_DEFINITIONS[resolveSceneSubApp(board)].name;
+    slides.push({
+      id: `ds_ai_p_${idx + 1}_${Date.now().toString(36)}`,
+      layout: 'portal',
+      surface: idx % 2 === 0 ? 'cream' : 'paper',
+      transition: 'scale',
+      status: 'review',
+      owner: 'Workspace Lead',
+      kicker: `0${idx + 1} · Live ${appName} Portal`,
+      title: board.title,
+      subtitle: `Live workspace portal synced with ${appName} · Updated ${board.updatedAt}.`,
+      bullets: [],
+      metrics: [],
+      portal: {
+        sceneId: board.id,
+        caption: `${appName} — ${board.title}`,
+        zoomPct: 100,
+      },
+      speakerNotes: `Walk stakeholders through the live ${appName} board "${board.title}".`,
+      stepBuildEnabled: false,
+    });
+  });
+
+  slides.push({
+    id: `ds_ai_close_${Date.now().toString(36)}`,
+    layout: 'closing',
+    surface: 'ink',
+    transition: 'fade',
+    status: 'draft',
+    owner: 'Workspace Lead',
+    kicker: 'Decisions & Alignment',
+    title: 'Next Steps & Owners',
+    subtitle: 'All updates made in linked boards remain automatically reflected in this deck.',
+    bullets: [
+      'Confirm owners and sprint milestones in Calque Plan',
+      'Share branded Review Room link with executive stakeholders',
+    ],
+    metrics: [],
+    speakerNotes: 'Confirm next steps and wrap up.',
+    stepBuildEnabled: true,
+  });
+
+  return {
+    version: 1,
+    mode: 'edit',
+    viewFormat: 'slides',
+    brandKit: { ...DEFAULT_BRAND_KIT },
+    reviewRoom: {
+      roomId: `room_${Date.now().toString(36)}`,
+      title: `${deckTitle} Review Room`,
+      subtitle: 'Live workspace presentation & connected boards',
+      ctaLabel: 'Open Workspace',
+      linkedBoardIds: candidates.slice(0, 3).map((b) => b.id),
+    },
+    slides,
+    walkthroughChapters: [],
+    aspectRatio: '16:9',
+  };
+}
+
+export interface AiDeckStorytellerPayload {
+  deckTitle?: string;
+  slides: {
+    layout: DeckSlideLayout;
+    surface?: DeckSlideSurface;
+    kicker?: string;
+    title: string;
+    subtitle?: string;
+    bullets?: string[];
+    metrics?: { label: string; value: string; delta: string }[];
+    portalSceneId?: string;
+    chartTitle?: string;
+    chartCsv?: string;
+    speakerNotes?: string;
+  }[];
+}
+
+export function applyAiDeckStorytellerResult(
+  prevState: DeckState,
+  payload: AiDeckStorytellerPayload
+): DeckState {
+  if (!payload || !Array.isArray(payload.slides) || payload.slides.length === 0) {
+    return prevState;
+  }
+  const allowedLayouts: DeckSlideLayout[] = [
+    'title',
+    'split',
+    'metrics',
+    'portal',
+    'comparison',
+    'chart',
+    'word-cloud',
+    'code-quote',
+    'closing',
+  ];
+  const stamp = Date.now().toString(36);
+  const slides: DeckSlide[] = payload.slides.slice(0, 12).map((item, idx) => {
+    const layout = allowedLayouts.includes(item.layout) ? item.layout : 'split';
+    const id = `ds_ai_${stamp}_${idx}`;
+    const base = buildSlideTemplateDefaults(layout, idx + 1);
+    return {
+      ...base,
+      id,
+      layout,
+      surface:
+        item.surface === 'ink' || item.surface === 'cream' || item.surface === 'paper'
+          ? item.surface
+          : layout === 'closing'
+          ? 'ink'
+          : idx % 2 === 1
+          ? 'cream'
+          : 'paper',
+      status: 'review',
+      kicker: item.kicker || `${String(idx + 1).padStart(2, '0')} · AI Storyteller`,
+      title: item.title || base.title,
+      subtitle: item.subtitle || '',
+      bullets: Array.isArray(item.bullets) ? item.bullets.slice(0, 5) : base.bullets,
+      metrics:
+        layout === 'metrics' && Array.isArray(item.metrics) && item.metrics.length > 0
+          ? item.metrics.slice(0, 3).map((m, mi) => ({
+              id: `${id}_m${mi}`,
+              label: m.label || `KPI ${mi + 1}`,
+              value: m.value || '—',
+              delta: m.delta || '',
+            }))
+          : base.metrics,
+      portal:
+        layout === 'portal' && item.portalSceneId
+          ? { sceneId: item.portalSceneId, caption: item.title, zoomPct: 100 }
+          : base.portal,
+      chartData:
+        layout === 'chart' && item.chartCsv
+          ? parseChartCsv(item.chartCsv, 'bar')
+          : base.chartData,
+      speakerNotes: item.speakerNotes || '',
+    };
+  });
+
+  return {
+    ...prevState,
+    slides,
+  };
+}
+
+// ============================================================================
+// OOXML POWERPOINT (.PPTX) REAL BINARY CODEC (EXPORT & IMPORT VIA FFLATE)
+// ============================================================================
+
+function escapeXml(value: string): string {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function unescapeXml(value: string): string {
+  return value
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+function buildPptxTextParagraphs(lines: string[], fontSizeHalfPts: number, colorHex: string, bold = false): string {
+  const safeLines = lines.length > 0 ? lines : [' '];
+  return safeLines
+    .map(
+      (line) => `<a:p><a:r><a:rPr lang="en-US" sz="${fontSizeHalfPts}" ${
+        bold ? 'b="1"' : ''
+      } dirty="0"><a:solidFill><a:srgbClr val="${colorHex}"/></a:solidFill></a:rPr><a:t>${escapeXml(
+        line
+      )}</a:t></a:r></a:p>`
+    )
+    .join('');
+}
+
+function buildPptxShapeXml(
+  shapeId: number,
+  name: string,
+  x: number,
+  y: number,
+  cx: number,
+  cy: number,
+  paragraphsXml: string,
+  fillHex?: string,
+  borderHex?: string
+): string {
+  const fillXml = fillHex
+    ? `<a:solidFill><a:srgbClr val="${fillHex}"/></a:solidFill>`
+    : '<a:noFill/>';
+  const lnXml = borderHex
+    ? `<a:ln w="12700"><a:solidFill><a:srgbClr val="${borderHex}"/></a:solidFill></a:ln>`
+    : '<a:ln><a:noFill/></a:ln>';
+  return `<p:sp>
+  <p:nvSpPr><p:cNvPr id="${shapeId}" name="${escapeXml(name)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+  <p:spPr>
+    <a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>
+    <a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 4000"/></a:avLst></a:prstGeom>
+    ${fillXml}
+    ${lnXml}
+  </p:spPr>
+  <p:txBody>
+    <a:bodyPr wrap="square" lIns="137160" tIns="91440" rIns="137160" bIns="91440"/>
+    <a:lstStyle/>
+    ${paragraphsXml}
+  </p:txBody>
+</p:sp>`;
+}
+
+function summarizeSlideBodyLinesForPptx(
+  slide: DeckSlide,
+  sceneById: Map<string, SceneDocument>
+): string[] {
+  const lines: string[] = [];
+  if (slide.subtitle) lines.push(slide.subtitle);
+  if (slide.metrics.length > 0) {
+    slide.metrics.forEach((m) => lines.push(`${m.label}: ${m.value} (${m.delta})`));
+  }
+  if (slide.chartData && slide.chartData.rows.length > 0) {
+    lines.push(
+      `Chart (${slide.chartData.chartType}): ${slide.chartData.seriesNames.join(' / ')}`
+    );
+    slide.chartData.rows.forEach((r) => {
+      lines.push(`• ${r.label}: ${r.values.join(' | ')}${slide.chartData?.unit ? ` ${slide.chartData.unit}` : ''}`);
+    });
+  }
+  if (slide.wordCloudEntries && slide.wordCloudEntries.length > 0) {
+    lines.push(
+      'Top Word Cloud Themes: ' +
+        slide.wordCloudEntries
+          .filter((e) => !e.hidden)
+          .sort((a, b) => b.count - a.count)
+          .slice(0, 8)
+          .map((e) => `${e.word} (${e.count})`)
+          .join(', ')
+    );
+  }
+  if (slide.portal?.sceneId) {
+    const portal = resolveLivePortalSummary(sceneById.get(slide.portal.sceneId));
+    if (portal) {
+      lines.push(`Live ${portal.appName} Portal: ${portal.title} — ${portal.headlineStats.join(' · ')}`);
+    }
+  }
+  if (slide.leftColumnTitle || slide.rightColumnTitle) {
+    if (slide.leftColumnTitle) {
+      lines.push(slide.leftColumnTitle);
+      (slide.leftColumnBullets || []).forEach((b) => lines.push(`• ${b}`));
+    }
+    if (slide.rightColumnTitle) {
+      lines.push(slide.rightColumnTitle);
+      (slide.rightColumnBullets || []).forEach((b) => lines.push(`• ${b}`));
+    }
+  }
+  if (slide.poll?.enabled) {
+    lines.push(`Poll: ${slide.poll.question}`);
+    slide.poll.options.forEach((o) => lines.push(`• ${o.label}: ${o.votes} votes`));
+  }
+  if (slide.quoteCallout?.quote) {
+    lines.push(`"${slide.quoteCallout.quote}" — ${slide.quoteCallout.author}`);
+  }
+  if (slide.codeBlock?.code) {
+    lines.push(`[${slide.codeBlock.language}] ${slide.codeBlock.code.replace(/\n/g, ' ')}`);
+  }
+  slide.bullets.forEach((b) => lines.push(`• ${b}`));
+  return lines;
+}
+
+export function exportDeckToPptxBytes(
+  title: string,
+  state: DeckState,
+  allScenes: SceneDocument[] = []
+): Uint8Array {
+  const slides = state.slides.length > 0 ? state.slides : createDefaultDeckState().slides;
+  const sceneById = new Map(allScenes.map((s) => [s.id, s]));
+  const files: Record<string, Uint8Array> = {};
+
+  const slideContentTypes: string[] = [];
+  const notesContentTypes: string[] = [];
+  const presRels: string[] = [
+    `<Relationship Id="rIdMaster1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>`,
+    `<Relationship Id="rIdTheme1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>`,
+  ];
+  const sldIdLst: string[] = [];
+
+  slides.forEach((slide, idx) => {
+    const num = idx + 1;
+    const isInk = slide.surface === 'ink';
+    const bgHex = isInk ? '0A0A0B' : slide.surface === 'cream' ? 'F7F7F5' : 'FFFFFF';
+    const fgHex = isInk ? 'FFFFFF' : '000000';
+    const mutedHex = isInk ? 'A1A1AA' : '52525B';
+    const cardHex = isInk ? '141416' : slide.surface === 'cream' ? 'FFFFFF' : 'F7F7F5';
+    const borderHex = isInk ? '2A2A2E' : 'E6E6E6';
+
+    const shapes: string[] = [];
+    // Kicker
+    shapes.push(
+      buildPptxShapeXml(
+        2,
+        'Kicker',
+        685800,
+        457200,
+        10820400,
+        365760,
+        buildPptxTextParagraphs([slide.kicker || `Slide ${num}`], 1100, mutedHex, true)
+      )
+    );
+    // Title
+    shapes.push(
+      buildPptxShapeXml(
+        3,
+        'Headline',
+        685800,
+        914400,
+        10820400,
+        1097280,
+        buildPptxTextParagraphs([slide.title], 2800, fgHex, true)
+      )
+    );
+
+    const bodyLines = summarizeSlideBodyLinesForPptx(slide, sceneById);
+    if (slide.metrics.length > 0 && slide.layout === 'metrics') {
+      slide.metrics.slice(0, 3).forEach((m, mi) => {
+        const cardX = 685800 + mi * 3657600;
+        const cardParagraphs =
+          buildPptxTextParagraphs([m.label], 1100, mutedHex, true) +
+          buildPptxTextParagraphs([m.value], 2600, fgHex, true) +
+          buildPptxTextParagraphs([m.delta], 1100, mutedHex, false);
+        shapes.push(
+          buildPptxShapeXml(
+            4 + mi,
+            `Metric ${mi + 1}`,
+            cardX,
+            2377440,
+            3429000,
+            1920240,
+            cardParagraphs,
+            cardHex,
+            borderHex
+          )
+        );
+      });
+      if (slide.bullets.length > 0) {
+        shapes.push(
+          buildPptxShapeXml(
+            8,
+            'Bullets',
+            685800,
+            4572000,
+            10820400,
+            1600200,
+            buildPptxTextParagraphs(slide.bullets.map((b) => `• ${b}`), 1400, fgHex)
+          )
+        );
+      }
+    } else {
+      shapes.push(
+        buildPptxShapeXml(
+          4,
+          'Body',
+          685800,
+          2194560,
+          10820400,
+          3931920,
+          buildPptxTextParagraphs(bodyLines, 1500, fgHex),
+          cardHex,
+          borderHex
+        )
+      );
+    }
+
+    // Footer
+    shapes.push(
+      buildPptxShapeXml(
+        10,
+        'Footer',
+        685800,
+        6217920,
+        10820400,
+        320040,
+        buildPptxTextParagraphs(
+          [`${state.brandKit.footerText || 'Calque Deck'} · ${num} / ${slides.length}`],
+          1000,
+          mutedHex
+        )
+      )
+    );
+
+    const slideXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld>
+    <p:bg><p:bgPr><a:solidFill><a:srgbClr val="${bgHex}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>
+    <p:spTree>
+      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+      <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+      ${shapes.join('\n      ')}
+    </p:spTree>
+  </p:cSld>
+  <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
+</p:sld>`;
+
+    const notesText = slide.speakerNotes.trim() || `Slide ${num}: ${slide.title}`;
+    const notesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree>
+    <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+    <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+    ${buildPptxShapeXml(
+      2,
+      'Speaker Notes',
+      685800,
+      914400,
+      5486400,
+      4572000,
+      buildPptxTextParagraphs(notesText.split('\n'), 1200, '000000')
+    )}
+  </p:spTree></p:cSld>
+</p:notes>`;
+
+    files[`ppt/slides/slide${num}.xml`] = strToU8(slideXml);
+    files[`ppt/slides/_rels/slide${num}.xml.rels`] = strToU8(
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide${num}.xml"/>
+</Relationships>`
+    );
+
+    files[`ppt/notesSlides/notesSlide${num}.xml`] = strToU8(notesXml);
+    files[`ppt/notesSlides/_rels/notesSlide${num}.xml.rels`] = strToU8(
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="../slides/slide${num}.xml"/>
+</Relationships>`
+    );
+
+    slideContentTypes.push(
+      `<Override PartName="/ppt/slides/slide${num}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`
+    );
+    notesContentTypes.push(
+      `<Override PartName="/ppt/notesSlides/notesSlide${num}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>`
+    );
+    presRels.push(
+      `<Relationship Id="rIdSlide${num}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${num}.xml"/>`
+    );
+    sldIdLst.push(`<p:sldId id="${256 + idx}" r:id="rIdSlide${num}"/>`);
+  });
+
+  files['[Content_Types].xml'] = strToU8(
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+  <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
+  <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
+  <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
+  ${slideContentTypes.join('\n  ')}
+  ${notesContentTypes.join('\n  ')}
+</Types>`
+  );
+
+  files['_rels/.rels'] = strToU8(
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
+</Relationships>`
+  );
+
+  files['ppt/presentation.xml'] = strToU8(
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rIdMaster1"/></p:sldMasterIdLst>
+  <p:sldIdLst>${sldIdLst.join('')}</p:sldIdLst>
+  <p:sldSz cx="12192000" cy="6858000"/>
+  <p:notesSz cx="6858000" cy="9144000"/>
+</p:presentation>`
+  );
+
+  files['ppt/_rels/presentation.xml.rels'] = strToU8(
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  ${presRels.join('\n  ')}
+</Relationships>`
+  );
+
+  files['ppt/slideMasters/slideMaster1.xml'] = strToU8(
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+  <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+  <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rIdLayout1"/></p:sldLayoutIdLst>
+</p:sldMaster>`
+  );
+
+  files['ppt/slideMasters/_rels/slideMaster1.xml.rels'] = strToU8(
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rIdLayout1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+  <Relationship Id="rIdTheme1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
+</Relationships>`
+  );
+
+  files['ppt/slideLayouts/slideLayout1.xml'] = strToU8(
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank" preserve="1">
+  <p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+</p:sldLayout>`
+  );
+
+  files['ppt/slideLayouts/_rels/slideLayout1.xml.rels'] = strToU8(
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>
+</Relationships>`
+  );
+
+  files['ppt/theme/theme1.xml'] = strToU8(
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="${escapeXml(title || 'Calque Theme')}">
+  <a:themeElements>
+    <a:clrScheme name="Calque">
+      <a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+      <a:dk2><a:srgbClr val="141416"/></a:dk2><a:lt2><a:srgbClr val="F7F7F5"/></a:lt2>
+      <a:accent1><a:srgbClr val="000000"/></a:accent1><a:accent2><a:srgbClr val="16A34A"/></a:accent2>
+      <a:accent3><a:srgbClr val="D97706"/></a:accent3><a:accent4><a:srgbClr val="DC2626"/></a:accent4>
+      <a:accent5><a:srgbClr val="52525B"/></a:accent5><a:accent6><a:srgbClr val="71717A"/></a:accent6>
+      <a:hlink><a:srgbClr val="000000"/></a:hlink><a:folHlink><a:srgbClr val="52525B"/></a:folHlink>
+    </a:clrScheme>
+    <a:fontScheme name="Calque">
+      <a:majorFont><a:latin typeface="Plus Jakarta Sans"/></a:majorFont>
+      <a:minorFont><a:latin typeface="Plus Jakarta Sans"/></a:minorFont>
+    </a:fontScheme>
+    <a:fmtScheme name="Calque"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme>
+  </a:themeElements>
+</a:theme>`
+  );
+
+  return zipSync(files, { level: 6 });
+}
+
+function extractXmlShapeLines(xml: string): string[][] {
+  const shapeBlocks = xml.match(/<p:sp\b[\s\S]*?<\/p:sp>/g) || [];
+  const shapes: string[][] = [];
+  for (const sp of shapeBlocks) {
+    const paragraphs = sp.match(/<a:p\b[\s\S]*?<\/a:p>/g) || [];
+    const lines: string[] = [];
+    for (const p of paragraphs) {
+      const texts = Array.from(p.matchAll(/<a:t\b[^>]*>([\s\S]*?)<\/a:t>/g)).map((m) =>
+        unescapeXml(m[1])
+      );
+      const line = texts.join('').trim();
+      if (line) lines.push(line);
+    }
+    if (lines.length > 0) shapes.push(lines);
+  }
+  if (shapes.length === 0) {
+    const allTexts = Array.from(xml.matchAll(/<a:t\b[^>]*>([\s\S]*?)<\/a:t>/g))
+      .map((m) => unescapeXml(m[1]).trim())
+      .filter(Boolean);
+    if (allTexts.length > 0) shapes.push(allTexts);
+  }
+  return shapes;
+}
+
+export function importPptxBytesToDeck(bytes: Uint8Array, fileName = 'Imported.pptx'): DeckState {
+  const archive = unzipSync(bytes);
+  const slidePaths = Object.keys(archive)
+    .filter((p) => /^ppt\/slides\/slide\d+\.xml$/i.test(p))
+    .sort((a, b) => {
+      const na = Number(/slide(\d+)/i.exec(a)?.[1] || 0);
+      const nb = Number(/slide(\d+)/i.exec(b)?.[1] || 0);
+      return na - nb;
+    });
+
+  if (slidePaths.length === 0) {
+    throw new Error('No slides found inside PPTX archive (expected ppt/slides/slide*.xml).');
+  }
+
+  const stamp = Date.now().toString(36);
+  const importedSlides: DeckSlide[] = slidePaths.map((slidePath, idx) => {
+    const numMatch = /slide(\d+)\.xml$/i.exec(slidePath);
+    const slideNum = numMatch ? numMatch[1] : String(idx + 1);
+    const slideXml = strFromU8(archive[slidePath]);
+    const shapes = extractXmlShapeLines(slideXml);
+    const flatLines = shapes.flat().filter((l) => !/calque deck · \d+ \/ \d+/i.test(l));
+
+    // Check linked notesSlide via .rels or numbering
+    const relPath = `ppt/slides/_rels/slide${slideNum}.xml.rels`;
+    let notesPath = `ppt/notesSlides/notesSlide${slideNum}.xml`;
+    if (archive[relPath]) {
+      const relXml = strFromU8(archive[relPath]);
+      const notesTarget = /Target="([^"]*notesSlide\d+\.xml)"/i.exec(relXml)?.[1];
+      if (notesTarget) {
+        notesPath = notesTarget.replace(/^\.\.\//, 'ppt/');
+      }
+    }
+    const speakerNotes = archive[notesPath]
+      ? extractXmlShapeLines(strFromU8(archive[notesPath]))
+          .flat()
+          .filter((l) => !/^\d+$/.test(l))
+          .join('\n')
+      : '';
+
+    const hasExplicitKicker = flatLines.length >= 3 && flatLines[0].length < 48;
+    const kicker = hasExplicitKicker ? flatLines[0] : `Slide ${idx + 1} · PPTX Import`;
+    const title = (hasExplicitKicker ? flatLines[1] : flatLines[0]) || `Imported Slide ${idx + 1}`;
+    const bodyRaw = hasExplicitKicker ? flatLines.slice(2) : flatLines.slice(1);
+    const cleanedBody = bodyRaw.map((l) => l.replace(/^[•\-–*]\s*/, '').trim()).filter(Boolean);
+
+    const layout: DeckSlideLayout =
+      idx === 0
+        ? 'title'
+        : idx === slidePaths.length - 1 && /next steps|decision|closing|thank/i.test(title)
+        ? 'closing'
+        : 'split';
+
+    return {
+      id: `ds_pptx_${stamp}_${idx}`,
+      layout,
+      surface: layout === 'closing' ? 'ink' : idx % 2 === 1 ? 'cream' : 'paper',
+      transition: 'fade',
+      status: 'review',
+      owner: 'Imported',
+      kicker,
+      title,
+      subtitle: cleanedBody[0] && cleanedBody.length > 1 ? cleanedBody[0] : '',
+      bullets: (cleanedBody.length > 1 ? cleanedBody.slice(1) : cleanedBody).slice(0, 6),
+      metrics: [],
+      speakerNotes,
+      stepBuildEnabled: layout !== 'title',
+    };
+  });
+
+  const cleanTitle = fileName.replace(/\.pptx$/i, '').replace(/[_-]+/g, ' ').trim();
+  return {
+    version: 1,
+    mode: 'edit',
+    viewFormat: 'slides',
+    brandKit: { ...DEFAULT_BRAND_KIT },
+    reviewRoom: {
+      roomId: `room_pptx_${stamp}`,
+      title: cleanTitle || 'Imported Presentation Room',
+      subtitle: 'Imported from PowerPoint (.pptx)',
+      ctaLabel: 'Open Workspace',
+      linkedBoardIds: [],
+    },
+    slides: importedSlides,
+    walkthroughChapters: [],
+    aspectRatio: '16:9',
+  };
+}
+
+export function importMarkdownToDeck(mdText: string): DeckState {
+  const chunks = mdText
+    .split(/^---\s*$/m)
+    .map((c) => c.trim())
+    .filter(Boolean);
+  const stamp = Date.now().toString(36);
+  const slides: DeckSlide[] = (chunks.length > 0 ? chunks : ['# Imported Markdown Deck']).map(
+    (chunk, idx) => {
+      const lines = chunk.split(/\r?\n/);
+      let title = `Slide ${idx + 1}`;
+      let kicker = `${String(idx + 1).padStart(2, '0')} · Markdown Slide`;
+      const bullets: string[] = [];
+      const noteLines: string[] = [];
+      let subtitle = '';
+
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line) continue;
+        if (/^#{1,3}\s+/.test(line)) {
+          title = line.replace(/^#{1,3}\s+/, '').replace(/^Slide\s+\d+:\s*/i, '');
+        } else if (line.startsWith('>')) {
+          noteLines.push(line.replace(/^>\s*(\*\*Speaker Notes:\*\*\s*)?/i, '').trim());
+        } else if (/^[-*•]\s+/.test(line)) {
+          bullets.push(line.replace(/^[-*•]\s+/, '').replace(/\*\*/g, '').trim());
+        } else if (!subtitle) {
+          subtitle = line;
+        } else {
+          bullets.push(line);
+        }
+      }
+
+      const layout: DeckSlideLayout =
+        idx === 0 ? 'title' : idx === chunks.length - 1 ? 'closing' : 'split';
+
+      return {
+        id: `ds_md_${stamp}_${idx}`,
+        layout,
+        surface: layout === 'closing' ? 'ink' : idx % 2 === 1 ? 'cream' : 'paper',
+        transition: 'fade',
+        status: 'draft',
+        owner: 'Author',
+        kicker,
+        title,
+        subtitle,
+        bullets,
+        metrics: [],
+        speakerNotes: noteLines.join('\n'),
+        stepBuildEnabled: layout !== 'title',
+      };
+    }
+  );
+
+  return {
+    version: 1,
+    mode: 'edit',
+    viewFormat: 'slides',
+    brandKit: { ...DEFAULT_BRAND_KIT },
+    reviewRoom: {
+      roomId: `room_md_${stamp}`,
+      title: slides[0]?.title || 'Markdown Deck',
+      subtitle: 'Imported from Markdown',
+      ctaLabel: 'Open Workspace',
+      linkedBoardIds: [],
+    },
+    slides,
+    walkthroughChapters: [],
+    aspectRatio: '16:9',
+  };
+}
+
+// ============================================================================
+// POST-SESSION AUDIENCE ENGAGEMENT EXPORT (CSV & MARKDOWN)
+// ============================================================================
+
+export function exportEngagementToCsv(
+  title: string,
+  slides: DeckSlide[],
+  qaQuestions: DeckLiveQaQuestion[] = []
+): string {
+  const rows: string[][] = [['Section', 'Slide', 'Item', 'Count / Votes', 'Status']];
+  slides.forEach((s, idx) => {
+    const label = `S${idx + 1}: ${s.title}`;
+    if (s.poll?.enabled) {
+      s.poll.options.forEach((o) => {
+        rows.push(['Poll', label, o.label, String(o.votes), s.poll?.question || '']);
+      });
+    }
+    if (s.wordCloudEntries) {
+      s.wordCloudEntries.forEach((w) => {
+        rows.push(['Word Cloud', label, w.word, String(w.count), w.hidden ? 'Hidden' : 'Visible']);
+      });
+    }
+  });
+  qaQuestions.forEach((q) => {
+    rows.push([
+      'Audience Q&A',
+      title,
+      `${q.author}: ${q.text}`,
+      String(q.upvotes),
+      q.answered ? 'Answered' : q.pinned ? 'Pinned' : 'Open',
+    ]);
+  });
+
+  return rows
+    .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+    .join('\n');
+}
+
+export function exportEngagementToMarkdown(
+  title: string,
+  slides: DeckSlide[],
+  qaQuestions: DeckLiveQaQuestion[] = []
+): string {
+  const lines: string[] = [`# ${title} — Audience Engagement Summary`, ''];
+  slides.forEach((s, idx) => {
+    if (s.poll?.enabled) {
+      lines.push(`## Poll (Slide ${idx + 1}): ${s.poll.question}`);
+      const total = s.poll.options.reduce((sum, o) => sum + o.votes, 0);
+      s.poll.options.forEach((o) => {
+        const pct = total > 0 ? Math.round((o.votes / total) * 100) : 0;
+        lines.push(`- **${o.label}**: ${o.votes} votes (${pct}%)`);
+      });
+      lines.push('');
+    }
+    if (s.wordCloudEntries && s.wordCloudEntries.length > 0) {
+      lines.push(`## Word Cloud (Slide ${idx + 1}): ${s.title}`);
+      s.wordCloudEntries
+        .filter((e) => !e.hidden)
+        .sort((a, b) => b.count - a.count)
+        .forEach((e) => lines.push(`- ${e.word} (${e.count})`));
+      lines.push('');
+    }
+  });
+  if (qaQuestions.length > 0) {
+    lines.push('## Audience Q&A Transcript');
+    qaQuestions
+      .slice()
+      .sort((a, b) => b.upvotes - a.upvotes)
+      .forEach((q) => {
+        const tag = q.answered ? ' [Answered]' : q.pinned ? ' [Pinned]' : '';
+        lines.push(`- **${q.upvotes} upvotes** · *${q.author}*${tag}: ${q.text}`);
+      });
+  }
+  return lines.join('\n');
+}
+
+// ============================================================================
+// STANDALONE INTERACTIVE HTML, MARKDOWN HANDOUT & PREVIEW SYNC
+// ============================================================================
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function exportDeckToMarkdownHandout(title: string, state: DeckState): string {
+  const lines: string[] = [`# ${title}`, ''];
+  state.slides.forEach((slide, idx) => {
+    lines.push(`## Slide ${idx + 1}: ${slide.title}${slide.hidden ? ' *(Hidden)*' : ''}`);
+    if (slide.subtitle) lines.push('', slide.subtitle);
+    if (slide.metrics.length > 0) {
+      lines.push('');
+      slide.metrics.forEach((m) => lines.push(`- **${m.label}**: ${m.value} (${m.delta})`));
+    }
+    if (slide.chartData && slide.chartData.rows.length > 0) {
+      lines.push('');
+      slide.chartData.rows.forEach((r) =>
+        lines.push(`- **${r.label}**: ${r.values.join(', ')}`)
+      );
+    }
+    if (slide.bullets.length > 0) {
+      lines.push('');
+      slide.bullets.forEach((b) => lines.push(`- ${b}`));
+    }
+    if (slide.speakerNotes.trim()) {
+      lines.push('', `> **Speaker Notes:** ${slide.speakerNotes.trim()}`);
+    }
+    lines.push('', '---', '');
+  });
+  return lines.join('\n');
+}
+
+export function exportDeckToStandaloneHtml(
+  title: string,
+  state: DeckState,
+  allScenes: SceneDocument[]
+): string {
+  const visible = getPresentableSlides(state.slides);
+  const sceneById = new Map(allScenes.map((s) => [s.id, s]));
+  const sections = visible
+    .map((slide, idx) => {
+      const bg =
+        slide.surface === 'ink'
+          ? '#0a0a0b'
+          : slide.surface === 'cream'
+          ? '#f7f7f5'
+          : '#ffffff';
+      const fg = slide.surface === 'ink' ? '#ffffff' : '#000000';
+      const portalSummary = slide.portal?.sceneId
+        ? resolveLivePortalSummary(sceneById.get(slide.portal.sceneId))
+        : null;
+
+      const metricsHtml =
+        slide.metrics.length > 0
+          ? `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:24px;">${slide.metrics
+              .map(
+                (m) =>
+                  `<div style="border:1px solid rgba(128,128,128,.25);border-radius:10px;padding:16px;"><div style="font-size:12px;opacity:.65;text-transform:uppercase">${escapeHtml(
+                    m.label
+                  )}</div><div style="font-size:32px;font-weight:700;margin-top:6px">${escapeHtml(
+                    m.value
+                  )}</div><div style="font-size:12px;opacity:.7;margin-top:4px">${escapeHtml(
+                    m.delta
+                  )}</div></div>`
+              )
+              .join('')}</div>`
+          : '';
+
+      const portalHtml = portalSummary
+        ? `<div style="margin-top:24px;border:1px solid rgba(128,128,128,.3);border-radius:12px;padding:18px;"><div style="font-size:12px;opacity:.65;text-transform:uppercase">Live Calque Portal · ${escapeHtml(
+            portalSummary.appName
+          )}</div><div style="font-size:18px;font-weight:600;margin-top:4px">${escapeHtml(
+            portalSummary.title
+          )}</div><div style="font-size:13px;opacity:.75;margin-top:4px">${escapeHtml(
+            portalSummary.headlineStats.join(' · ')
+          )}</div></div>`
+        : '';
+
+      const chartHtml =
+        slide.chartData && slide.chartData.rows.length > 0
+          ? `<div style="margin-top:24px;border:1px solid rgba(128,128,128,.3);border-radius:12px;padding:18px;"><div style="font-size:12px;opacity:.65;text-transform:uppercase">Data Chart (${escapeHtml(
+              slide.chartData.chartType
+            )})</div><table style="width:100%;margin-top:8px;border-collapse:collapse;font-size:14px"><thead><tr><th style="text-align:left;padding:6px">Category</th>${slide.chartData.seriesNames
+              .map((s) => `<th style="text-align:right;padding:6px">${escapeHtml(s)}</th>`)
+              .join('')}</tr></thead><tbody>${slide.chartData.rows
+              .map(
+                (r) =>
+                  `<tr><td style="padding:6px;border-top:1px solid rgba(128,128,128,.2)">${escapeHtml(
+                    r.label
+                  )}</td>${r.values
+                    .map(
+                      (v) =>
+                        `<td style="text-align:right;padding:6px;border-top:1px solid rgba(128,128,128,.2)">${v}</td>`
+                    )
+                    .join('')}</tr>`
+              )
+              .join('')}</tbody></table></div>`
+          : '';
+
+      const bulletsHtml =
+        slide.bullets.length > 0
+          ? `<ul style="margin-top:20px;padding-left:20px;line-height:1.7">${slide.bullets
+              .map((b) => `<li>${escapeHtml(b)}</li>`)
+              .join('')}</ul>`
+          : '';
+
+      return `<section class="slide" data-idx="${idx}" style="display:${
+        idx === 0 ? 'flex' : 'none'
+      };background:${bg};color:${fg};flex-direction:column;justify-content:center;padding:64px;height:100vh;box-sizing:border-box;">
+        <div style="font-family:monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.6">${escapeHtml(
+          slide.kicker
+        )}</div>
+        <h1 style="font-size:44px;line-height:1.12;margin:12px 0 0;max-width:960px">${escapeHtml(
+          slide.title
+        )}</h1>
+        ${
+          slide.subtitle
+            ? `<p style="font-size:19px;opacity:.75;max-width:780px;margin-top:14px">${escapeHtml(
+                slide.subtitle
+              )}</p>`
+            : ''
+        }
+        ${metricsHtml}${portalHtml}${chartHtml}${bulletsHtml}
+      </section>`;
+    })
+    .join('\n');
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>${escapeHtml(title)} — Calque Deck</title>
+<style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;overflow:hidden}.nav{position:fixed;bottom:18px;right:24px;display:flex;gap:8px;font-family:monospace;font-size:12px}.nav button{padding:6px 12px;border-radius:8px;border:1px solid #d4d4d8;background:#fff;cursor:pointer}</style>
+</head>
+<body>
+${sections}
+<div class="nav"><button onclick="go(-1)">← Prev</button><span id="ctr" style="align-self:center;padding:0 6px;background:rgba(255,255,255,.85);border-radius:6px">1 / ${visible.length}</span><button onclick="go(1)">Next →</button></div>
+<script>let i=0;const s=document.querySelectorAll('.slide');function go(d){s[i].style.display='none';i=Math.max(0,Math.min(s.length-1,i+d));s[i].style.display='flex';document.getElementById('ctr').textContent=(i+1)+' / '+s.length;}window.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key===' ')go(1);if(e.key==='ArrowLeft')go(-1);});</script>
+</body>
+</html>`;
+}
+
+export function syncDeckToPreviewElements(
+  title: string,
+  state: DeckState
+): ExcalidrawElement[] {
+  const elements: ExcalidrawElement[] = [
+    createExcalidrawElement({
+      id: 'deck_preview_title',
+      type: 'text',
+      x: 40,
+      y: 20,
+      width: 440,
+      height: 28,
+      text: `${title} (${state.slides.length} slides)`,
+      fontSize: 18,
+      strokeColor: '#000000',
+    }),
+  ];
+
+  state.slides.slice(0, 6).forEach((slide, idx) => {
+    const col = idx % 3;
+    const row = Math.floor(idx / 3);
+    elements.push(
+      createExcalidrawElement({
+        id: `deck_prev_${slide.id}`,
+        type: 'rectangle',
+        x: 40 + col * 240,
+        y: 66 + row * 150,
+        width: 220,
+        height: 128,
+        backgroundColor:
+          slide.surface === 'ink'
+            ? '#1b1b1f'
+            : slide.surface === 'cream'
+            ? '#f4ecd6'
+            : '#d8e6f8',
+        strokeColor: '#000000',
+        strokeWidth: 1,
+        text: `${idx + 1}. ${slide.title}`,
+        fontSize: 12,
+        roundness: true,
+      })
+    );
+  });
+
+  return elements;
+}

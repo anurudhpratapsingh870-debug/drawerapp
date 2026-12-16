@@ -8,8 +8,15 @@ import {
   parseSQLDDLToElements,
 } from './structuredParsers';
 
+import {
+  decodeCompressedDrawioPayload,
+  parseJamboardToElements,
+  parseLucidBoardToElements,
+  parseMiroBoardToElements,
+} from './boardMigrationImporters';
+
 export interface InteropImportResult {
-  format: 'excalidraw' | 'drawio' | 'mermaid' | 'sql' | 'prisma' | 'json';
+  format: 'excalidraw' | 'drawio' | 'mermaid' | 'sql' | 'prisma' | 'json' | 'miro' | 'lucid' | 'jamboard';
   title: string;
   elements: ExcalidrawElement[];
   shapeCount: number;
@@ -265,35 +272,16 @@ export function parseDrawioXmlToElements(
   titleFallback = 'Imported draw.io Diagram'
 ): InteropImportResult {
   let workingXml = xmlInput.trim();
-  if (!workingXml.includes('<mxCell') && !workingXml.includes('<mxGraphModel')) {
-    // Attempt decoding URI-encoded or base64 uncompressed <diagram> payload
-    const diagramInner = workingXml.match(/<diagram[^>]*>([\s\S]*?)<\/diagram>/i)?.[1]?.trim();
-    if (diagramInner) {
-      try {
-        const uriDecoded = decodeURIComponent(diagramInner);
-        if (uriDecoded.includes('<mxGraphModel') || uriDecoded.includes('<mxCell')) {
-          workingXml = uriDecoded;
-        }
-      } catch {
-        // Ignore URI decode failure
-      }
-      if (!workingXml.includes('<mxCell') && typeof atob === 'function') {
-        try {
-          const bin = atob(diagramInner);
-          const maybeUri = decodeURIComponent(bin);
-          if (maybeUri.includes('<mxCell') || maybeUri.includes('<mxGraphModel')) {
-            workingXml = maybeUri;
-          }
-        } catch {
-          // Compressed deflate payload not directly plain-text decodable without pako
-        }
-      }
+  if (!workingXml.includes('<mxCell')) {
+    const decoded = decodeCompressedDrawioPayload(workingXml);
+    if (decoded && decoded.includes('<mxCell')) {
+      workingXml = decoded;
     }
   }
 
   if (!workingXml.includes('<mxCell')) {
     throw new Error(
-      'Could not find uncompressed <mxCell> nodes in this .drawio file. Export from draw.io with "Compressed" unchecked (File → Properties / Export XML).'
+      'Could not find <mxCell> nodes in this .drawio file (compressed or uncompressed).'
     );
   }
 
@@ -515,24 +503,44 @@ export function parseDrawioXmlToElements(
  */
 export function importAnyDeveloperFile(
   filename: string,
-  content: string,
+  content: string | Uint8Array,
   anchor: Point = { x: 140, y: 120 },
   theme: 'light' | 'dark' = 'light'
 ): InteropImportResult {
   const cleanTitle = filename.replace(/\.[^/.]+$/, '').trim() || 'Imported Diagram';
   const lower = filename.toLowerCase();
-  const trimmed = content.trim();
+
+  if (lower.endsWith('.rtb') || lower.includes('miro')) {
+    return parseMiroBoardToElements(content, anchor, theme, cleanTitle);
+  }
+  if (lower.endsWith('.lucid') || lower.includes('lucid')) {
+    return parseLucidBoardToElements(content, anchor, theme, cleanTitle);
+  }
+  if (lower.endsWith('.jam') || lower.includes('jamboard')) {
+    return parseJamboardToElements(content, anchor, theme, cleanTitle);
+  }
+
+  const textContent =
+    content instanceof Uint8Array ? new TextDecoder().decode(content) : content;
+  const trimmed = textContent.trim();
 
   if (lower.endsWith('.drawio') || lower.endsWith('.xml') || trimmed.includes('<mxGraphModel') || trimmed.includes('<mxfile')) {
-    return parseDrawioXmlToElements(content, anchor, theme, cleanTitle);
+    return parseDrawioXmlToElements(textContent, anchor, theme, cleanTitle);
   }
 
-  if (lower.endsWith('.excalidraw') || (lower.endsWith('.json') && /"type"\s*:\s*"excalidraw"/.test(content))) {
-    return parseExcalidrawFileEnhanced(content, cleanTitle);
+  if (lower.endsWith('.excalidraw') || (lower.endsWith('.json') && /"type"\s*:\s*"excalidraw"/.test(textContent))) {
+    return parseExcalidrawFileEnhanced(textContent, cleanTitle);
   }
 
-  if (lower.endsWith('.prisma') || looksLikePrismaSchema(content)) {
-    const els = parsePrismaSchemaToElements(content, anchor, theme);
+  if (lower.endsWith('.csv')) {
+    if (/^"?id"?\s*,\s*"?name"?\s*,\s*"?shape library"?/i.test(trimmed) || /line source/i.test(trimmed.split('\n')[0] || '')) {
+      return parseLucidBoardToElements(trimmed, anchor, theme, cleanTitle);
+    }
+    return parseMiroBoardToElements(trimmed, anchor, theme, cleanTitle);
+  }
+
+  if (lower.endsWith('.prisma') || looksLikePrismaSchema(textContent)) {
+    const els = parsePrismaSchemaToElements(textContent, anchor, theme);
     if (els.length === 0) throw new Error('No Prisma models found.');
     const arrowCount = els.filter((e) => e.type === 'arrow' || e.type === 'line').length;
     return {
@@ -545,8 +553,8 @@ export function importAnyDeveloperFile(
     };
   }
 
-  if (lower.endsWith('.sql') || looksLikeSQLDDL(content)) {
-    const els = parseSQLDDLToElements(content, anchor, theme);
+  if (lower.endsWith('.sql') || looksLikeSQLDDL(textContent)) {
+    const els = parseSQLDDLToElements(textContent, anchor, theme);
     if (els.length === 0) throw new Error('No SQL CREATE TABLE statements found.');
     const arrowCount = els.filter((e) => e.type === 'arrow' || e.type === 'line').length;
     return {
@@ -560,7 +568,7 @@ export function importAnyDeveloperFile(
   }
 
   if (lower.endsWith('.mmd') || lower.endsWith('.mermaid') || /^\s*(?:flowchart|graph)\s+/i.test(trimmed)) {
-    const els = parseMermaidToExcalidraw(content, { roughness: 1, fillStyle: 'solid' });
+    const els = parseMermaidToExcalidraw(textContent, { roughness: 1, fillStyle: 'solid' });
     if (els.length === 0) throw new Error('No Mermaid nodes could be parsed.');
     const arrowCount = els.filter((e) => e.type === 'arrow' || e.type === 'line').length;
     return {
@@ -574,7 +582,17 @@ export function importAnyDeveloperFile(
   }
 
   if (lower.endsWith('.json') || trimmed.startsWith('{')) {
-    const els = parseJSONToDiagramElements(content, anchor, theme);
+    if (/"frames"\s*:\s*\[/.test(trimmed) && (/"sticky_notes"/.test(trimmed) || /"objects"/.test(trimmed))) {
+      return parseJamboardToElements(trimmed, anchor, theme, cleanTitle);
+    }
+    if (/"pages"\s*:\s*\[/.test(trimmed) && (/"shapes"/.test(trimmed) || /"boundingBox"/.test(trimmed))) {
+      return parseLucidBoardToElements(trimmed, anchor, theme, cleanTitle);
+    }
+    if ((/"items"\s*:/.test(trimmed) || /"widgets"\s*:/.test(trimmed)) && (/sticky_note/.test(trimmed) || /"startItem"/.test(trimmed))) {
+      return parseMiroBoardToElements(trimmed, anchor, theme, cleanTitle);
+    }
+
+    const els = parseJSONToDiagramElements(textContent, anchor, theme);
     if (els.length === 0) throw new Error('Invalid or empty JSON schema object.');
     const arrowCount = els.filter((e) => e.type === 'arrow' || e.type === 'line').length;
     return {
@@ -587,5 +605,7 @@ export function importAnyDeveloperFile(
     };
   }
 
-  throw new Error(`Unsupported format for "${filename}". Supported: .excalidraw, .drawio, .xml, .mmd, .sql, .prisma, .json.`);
+  throw new Error(
+    `Unsupported format for "${filename}". Supported: .excalidraw, .drawio, .rtb (Miro), .lucid (Lucid), .jam (Jamboard), .csv, .xml, .mmd, .sql, .prisma, .json.`
+  );
 }

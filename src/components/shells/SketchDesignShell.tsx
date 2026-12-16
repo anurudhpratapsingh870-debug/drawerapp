@@ -9,6 +9,7 @@ import {
   ExcalidrawElement,
   FillStyle,
   FontFamilyId,
+  LibraryComponent,
   RoughnessLevel,
   ScenePage,
   SketchBrushStyle,
@@ -43,6 +44,11 @@ import {
 } from '../../utils/workspaceModeEngine';
 import { CANVAS_TEMPLATES, CanvasTemplateId } from '../../utils/canvasTemplates';
 import { SKETCH_FRAME_PRESETS, SketchFramePreset, getOrderedSlideFrames } from '../../utils/sketchPlusEngine';
+import {
+  buildCuratedTechnicalPacks,
+  parseExcalidrawLibJSON,
+  serializeToExcalidrawLibJSON,
+} from '../../utils/excalidrawLib';
 import {
   IconAlignBottom,
   IconAlignCenterH,
@@ -181,6 +187,9 @@ export interface SketchDesignShellProps {
   selectedElements: ExcalidrawElement[];
   onAlign: (axis: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => void;
   onDistribute: (axis: 'horizontal' | 'vertical') => void;
+  onMatchSize?: (axis: 'width' | 'height' | 'both') => void;
+  onUniformSpacing?: (axis: 'horizontal' | 'vertical', gapPx?: number) => void;
+  onSelectSimilar?: (criterion: 'type' | 'color' | 'fill') => void;
   onPatchSelected: (patch: Partial<ExcalidrawElement>, historyLabel?: string) => void;
   onReorderLayer?: (dir: 'front' | 'forward' | 'backward' | 'back') => void;
   onFlip?: (axis: 'horizontal' | 'vertical') => void;
@@ -221,6 +230,20 @@ export interface SketchDesignShellProps {
   onUpdateFrameMeta?: (frameId: string, patch: { frameName?: string; speakerNotes?: string }) => void;
   onExportPDF?: () => void;
   onExportPPTX?: () => void;
+  // Phase F: Calque Trace upgrades (ink stabilizer, eraser mode, trace reference, beautify, .excalidrawlib)
+  inkSmoothing?: number;
+  onChangeInkSmoothing?: (pct: number) => void;
+  eraserMode?: 'object' | 'stroke';
+  onChangeEraserMode?: (mode: 'object' | 'stroke') => void;
+  onOpenTraceReference?: () => void;
+  onBeautifySelection?: () => void;
+  lastRecognizedLabel?: string | null;
+  onConvertLastStrokeToShape?: () => void;
+  onDismissRecognizedShape?: () => void;
+  customLibraries?: LibraryComponent[];
+  onInsertLibraryKit?: (kit: LibraryComponent) => void;
+  onSaveSelectionToLibrary?: (name: string, elements: ExcalidrawElement[]) => void;
+  onImportLibraries?: (libs: LibraryComponent[]) => void;
   children: React.ReactNode;
 }
 
@@ -452,15 +475,6 @@ function IconHelpGlyph({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   );
 }
 
-const DEMO_COLLABORATORS = [
-  { id: '1', name: 'Shogun', color: '#8b5cf6', initial: 'D' },
-  { id: '2', name: 'TheSnake', color: '#0ea5e9', initial: 'S' },
-  { id: '3', name: 'TheChief', color: '#6366f1', initial: 'O' },
-  { id: '4', name: 'Dwelle', color: '#2563eb', initial: 'D' },
-  { id: '5', name: 'Tony', color: '#f59e0b', initial: 'T' },
-  { id: '6', name: 'TheHawk', color: '#ec4899', initial: 'H' },
-];
-
 const CANVAS_FILL_SWATCHES = [
   { hex: '#FAF7F2', label: 'Warm Paper' },
   { hex: '#F5F6F8', label: 'Sketch Air' },
@@ -585,6 +599,9 @@ export function SketchDesignShell({
   selectedElements,
   onAlign,
   onDistribute,
+  onMatchSize,
+  onUniformSpacing,
+  onSelectSimilar,
   onPatchSelected,
   onReorderLayer,
   onFlip,
@@ -622,9 +639,23 @@ export function SketchDesignShell({
   onUpdateFrameMeta,
   onExportPDF,
   onExportPPTX,
+  inkSmoothing = 45,
+  onChangeInkSmoothing,
+  eraserMode = 'stroke',
+  onChangeEraserMode,
+  onOpenTraceReference,
+  onBeautifySelection,
+  lastRecognizedLabel,
+  onConvertLastStrokeToShape,
+  onDismissRecognizedShape,
+  customLibraries = [],
+  onInsertLibraryKit,
+  onSaveSelectionToLibrary,
+  onImportLibraries,
   children,
 }: SketchDesignShellProps) {
   const [showBrushPop, setShowBrushPop] = useState(false);
+  const [showEraserPop, setShowEraserPop] = useState(false);
   const [showMoreShapesPop, setShowMoreShapesPop] = useState(false);
   const [showLibraryDrawer, setShowLibraryDrawer] = useState(false);
   const [showCommentsPanel, setShowCommentsPanel] = useState(false);
@@ -642,11 +673,25 @@ export function SketchDesignShell({
   const [linkEditorOpen, setLinkEditorOpen] = useState(false);
   const [linkUrlDraft, setLinkUrlDraft] = useState('');
   const [expandedNotesFrameId, setExpandedNotesFrameId] = useState<string | null>(null);
+  const [savingKitName, setSavingKitName] = useState('');
+  const [showSaveKitForm, setShowSaveKitForm] = useState(false);
+  const [libStatusMsg, setLibStatusMsg] = useState<string | null>(null);
+
+  const uniqueLibraryKits = useMemo(() => {
+    const byId = new Map<string, LibraryComponent>();
+    for (const kit of [...customLibraries, ...buildCuratedTechnicalPacks()]) {
+      if (!byId.has(kit.id)) {
+        byId.set(kit.id, kit);
+      }
+    }
+    return Array.from(byId.values());
+  }, [customLibraries]);
 
   // Auto-dismiss all non-permanent popovers / drawers when clicking canvas or pressing Escape
   useEffect(() => {
     const closeTransient = () => {
       setShowBrushPop(false);
+      setShowEraserPop(false);
       setShowMoreShapesPop(false);
       setShowLibraryDrawer(false);
       setShowCommentsPanel(false);
@@ -670,9 +715,10 @@ export function SketchDesignShell({
   }, []);
 
   const closeOtherTransient = (
-    keep?: 'brush' | 'more' | 'library' | 'comments' | 'pages' | 'style' | 'themeGrid' | 'collabs' | 'help'
+    keep?: 'brush' | 'eraser' | 'more' | 'library' | 'comments' | 'pages' | 'style' | 'themeGrid' | 'collabs' | 'help'
   ) => {
     if (keep !== 'brush') setShowBrushPop(false);
+    if (keep !== 'eraser') setShowEraserPop(false);
     if (keep !== 'more') setShowMoreShapesPop(false);
     if (keep !== 'library') setShowLibraryDrawer(false);
     if (keep !== 'comments') setShowCommentsPanel(false);
@@ -1157,8 +1203,8 @@ export function SketchDesignShell({
               <button
                 type="button"
                 data-testid="sketch-overview-btn"
-                title="Back to Velum Overview"
-                aria-label="Back to Velum Overview"
+                title="Back to Calque Overview"
+                aria-label="Back to Calque Overview"
                 onClick={onBackToOverview}
                 className="h-8 px-2 rounded-[8px] flex items-center gap-1.5 text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
               >
@@ -1180,7 +1226,7 @@ export function SketchDesignShell({
                 }}
                 className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                   showLibraryDrawer
-                    ? 'bg-[#E0DFFF] text-[#4338CA] dark:bg-indigo-500/25 dark:text-indigo-200'
+                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                     : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -1199,7 +1245,7 @@ export function SketchDesignShell({
                 }}
                 className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                   showMainMenu
-                    ? 'bg-[#E0DFFF] text-[#4338CA] dark:bg-indigo-500/25 dark:text-indigo-200'
+                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                     : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -1228,7 +1274,7 @@ export function SketchDesignShell({
               }}
               className={`h-10 px-3 rounded-[11px] border shadow-[0_2px_10px_rgba(15,23,42,0.06)] text-[12px] font-medium inline-flex items-center gap-2 cursor-pointer transition-colors ${
                 showLeftStylePanel
-                  ? 'bg-[#E0DFFF] border-[#A5B4FC] text-[#4338CA] dark:bg-indigo-500/25 dark:border-indigo-400/50 dark:text-indigo-200'
+                  ? 'bg-[#000000] border-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:border-[#ffffff] dark:text-[#000000]'
                   : 'bg-[var(--velum-surface)] border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
               }`}
             >
@@ -1265,7 +1311,7 @@ export function SketchDesignShell({
               }}
               className={`w-8 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                 toolLocked
-                  ? 'bg-[#E0DFFF] text-[#4338CA] dark:bg-indigo-500/25 dark:text-indigo-200'
+                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -1290,7 +1336,7 @@ export function SketchDesignShell({
                   }}
                   className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                     active
-                      ? 'bg-[#E0DFFF] text-[#4338CA] dark:bg-indigo-500/25 dark:text-indigo-200'
+                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                       : 'text-[var(--velum-ink)]/80 hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                   }`}
                 >
@@ -1318,7 +1364,7 @@ export function SketchDesignShell({
                 }}
                 className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                   tool === 'freedraw' || tool === 'highlighter'
-                    ? 'bg-[#E0DFFF] text-[#4338CA] dark:bg-indigo-500/25 dark:text-indigo-200'
+                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                     : 'text-[var(--velum-ink)]/80 hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -1330,32 +1376,58 @@ export function SketchDesignShell({
               {showBrushPop && (
                 <div
                   data-testid="sketch-brush-popover"
-                  className="absolute top-11 left-1/2 -translate-x-1/2 z-50 flex items-center gap-0.5 p-1 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-xl whitespace-nowrap"
+                  className="absolute top-11 left-1/2 -translate-x-1/2 z-50 p-2 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-xl space-y-2 min-w-[272px]"
                 >
-                  {(
-                    [
-                      { id: 'fineliner' as SketchBrushStyle, label: 'Fineliner' },
-                      { id: 'calligraphy' as SketchBrushStyle, label: 'Calligraphy' },
-                      { id: 'highlighter' as SketchBrushStyle, label: 'Highlighter' },
-                    ] as const
-                  ).map((b) => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      data-testid={`sketch-brush-${b.id}`}
-                      onClick={() => {
-                        onSelectBrushStyle(b.id);
-                        setShowBrushPop(false);
-                      }}
-                      className={`h-7 px-2.5 rounded-[6px] text-[12px] font-medium cursor-pointer transition-colors ${
-                        sketchBrushStyle === b.id
-                          ? 'bg-[#E0DFFF] text-[#4338CA] font-semibold dark:bg-indigo-500/25 dark:text-indigo-200'
-                          : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
-                      }`}
-                    >
-                      {b.label}
-                    </button>
-                  ))}
+                  <div className="grid grid-cols-4 gap-1">
+                    {(
+                      [
+                        { id: 'fineliner' as SketchBrushStyle, label: 'Fineliner' },
+                        { id: 'marker' as SketchBrushStyle, label: 'Marker' },
+                        { id: 'calligraphy' as SketchBrushStyle, label: 'Calligraphy' },
+                        { id: 'highlighter' as SketchBrushStyle, label: 'Highlight' },
+                      ] as const
+                    ).map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        data-testid={`sketch-brush-${b.id}`}
+                        onClick={() => {
+                          onSelectBrushStyle(b.id);
+                          setShowBrushPop(false);
+                        }}
+                        className={`h-7 px-1.5 rounded-[6px] text-[11.5px] font-medium cursor-pointer transition-colors ${
+                          sketchBrushStyle === b.id
+                            ? 'bg-[#000000] text-[#ffffff] font-semibold dark:bg-[#ffffff] dark:text-[#000000]'
+                            : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                        }`}
+                      >
+                        {b.label}
+                      </button>
+                    ))}
+                  </div>
+                  {onChangeInkSmoothing && (
+                    <div className="pt-1.5 border-t border-[var(--velum-border)] space-y-1">
+                      <div className="flex items-center justify-between text-[10.5px]">
+                        <span className="font-semibold uppercase tracking-[0.04em] text-[var(--velum-ink-muted)]">
+                          Ink Stabilizer
+                        </span>
+                        <span className="font-mono-tabular font-semibold text-[var(--velum-ink)]">
+                          {inkSmoothing}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        aria-label="Ink Stabilizer Smoothing"
+                        data-testid="sketch-ink-smoothing-slider"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={inkSmoothing}
+                        onChange={(e) => onChangeInkSmoothing(Number(e.target.value))}
+                        className="w-full accent-[#2563eb] cursor-pointer"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1372,7 +1444,7 @@ export function SketchDesignShell({
               }}
               className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'text'
-                  ? 'bg-[#E0DFFF] text-[#4338CA] dark:bg-indigo-500/25 dark:text-indigo-200'
+                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'text-[var(--velum-ink)]/80 hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -1399,27 +1471,62 @@ export function SketchDesignShell({
               </span>
             </button>
 
-            {/* Eraser (0 / E) */}
-            <button
-              type="button"
-              data-testid="sketch-tool-eraser"
-              data-active={tool === 'eraser' ? 'true' : 'false'}
-              title="Eraser (0 or E)"
-              onClick={() => {
-                closeOtherTransient();
-                onSelectTool('eraser');
-              }}
-              className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
-                tool === 'eraser'
-                  ? 'bg-[#E0DFFF] text-[#4338CA] dark:bg-indigo-500/25 dark:text-indigo-200'
-                  : 'text-[var(--velum-ink)]/80 hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
-              }`}
-            >
-              <IconEraser className="w-[17px] h-[17px] -translate-x-[1px] -translate-y-[1px]" />
-              <span className="absolute bottom-[3px] right-[4px] text-[8px] font-mono opacity-55 leading-none">
-                0
-              </span>
-            </button>
+            {/* Eraser (0 / E) + Mode Popover */}
+            <div className="relative">
+              <button
+                type="button"
+                data-testid="sketch-tool-eraser"
+                data-active={tool === 'eraser' ? 'true' : 'false'}
+                title="Eraser (0 or E)"
+                onClick={() => {
+                  const wasEraser = tool === 'eraser';
+                  const nextPop = wasEraser ? !showEraserPop : true;
+                  closeOtherTransient('eraser');
+                  if (!wasEraser) onSelectTool('eraser');
+                  setShowEraserPop(nextPop);
+                }}
+                className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
+                  tool === 'eraser'
+                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                    : 'text-[var(--velum-ink)]/80 hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                }`}
+              >
+                <IconEraser className="w-[17px] h-[17px] -translate-x-[1px] -translate-y-[1px]" />
+                <span className="absolute bottom-[3px] right-[4px] text-[8px] font-mono opacity-55 leading-none">
+                  0
+                </span>
+              </button>
+              {showEraserPop && onChangeEraserMode && (
+                <div
+                  data-testid="sketch-eraser-popover"
+                  className="absolute top-11 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 p-1 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-xl whitespace-nowrap"
+                >
+                  {(
+                    [
+                      { id: 'stroke' as const, label: 'Slice Ink' },
+                      { id: 'object' as const, label: 'Whole Shape' },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      data-testid={`sketch-eraser-mode-${m.id}`}
+                      onClick={() => {
+                        onChangeEraserMode(m.id);
+                        setShowEraserPop(false);
+                      }}
+                      className={`h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium cursor-pointer transition-colors ${
+                        eraserMode === m.id
+                          ? 'bg-[#000000] text-[#ffffff] font-semibold dark:bg-[#ffffff] dark:text-[#000000]'
+                          : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <div className="w-px h-5 bg-[var(--velum-border)] mx-0.5" />
 
@@ -1438,7 +1545,7 @@ export function SketchDesignShell({
                 }}
                 className={`w-9 h-9 rounded-[8px] inline-flex items-center justify-center text-[11.5px] font-medium cursor-pointer transition-colors ${
                   showMoreShapesPop
-                    ? 'bg-[#E0DFFF] text-[#4338CA] dark:bg-indigo-500/25 dark:text-indigo-200'
+                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                     : 'text-[var(--velum-ink)]/80 hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -1618,6 +1725,40 @@ export function SketchDesignShell({
                   </div>
 
                   <div className="pt-1.5 border-t border-[var(--velum-border)] space-y-1">
+                    {onOpenTraceReference && (
+                      <button
+                        type="button"
+                        data-testid="sketch-tool-trace-image"
+                        onClick={() => {
+                          setShowMoreShapesPop(false);
+                          onOpenTraceReference();
+                        }}
+                        className="w-full h-8 px-2.5 rounded-[8px] text-[11.5px] font-medium flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer transition-colors"
+                      >
+                        <span className="flex items-center gap-2">
+                          <IconImage className="w-3.5 h-3.5" />
+                          <span>Trace Image / Vectorize</span>
+                        </span>
+                        <span className="text-[10px] text-[var(--velum-ink-muted)]">PNG</span>
+                      </button>
+                    )}
+                    {onBeautifySelection && (
+                      <button
+                        type="button"
+                        data-testid="sketch-tool-beautify"
+                        onClick={() => {
+                          setShowMoreShapesPop(false);
+                          onBeautifySelection();
+                        }}
+                        className="w-full h-8 px-2.5 rounded-[8px] text-[11.5px] font-medium flex items-center justify-between text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer transition-colors"
+                      >
+                        <span className="flex items-center gap-2">
+                          <IconSpark className="w-3.5 h-3.5 text-[var(--velum-accent)]" />
+                          <span>Clean Up Sketch</span>
+                        </span>
+                        <span className="text-[10px] text-[var(--velum-ink-muted)]">Shapes</span>
+                      </button>
+                    )}
                     {onOpenFindReplace && (
                       <button
                         type="button"
@@ -1908,7 +2049,7 @@ export function SketchDesignShell({
                 closeOtherTransient();
                 onOpenShare();
               }}
-              className="h-9 px-3 rounded-[10px] bg-[#6965db] hover:bg-[#5b57d1] text-white shadow-sm text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="h-9 px-4 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all active:scale-[0.97]"
             >
               <IconShare className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">Share</span>
@@ -2703,6 +2844,79 @@ export function SketchDesignShell({
                           <IconDistributeVertical className="w-3.5 h-3.5" />
                         </button>
                       </div>
+                      {(onMatchSize || onUniformSpacing) && (
+                        <div className="pt-1.5 space-y-1">
+                          {onMatchSize && (
+                            <div className="grid grid-cols-3 gap-1">
+                              {(
+                                [
+                                  { id: 'width' as const, label: 'Match W' },
+                                  { id: 'height' as const, label: 'Match H' },
+                                  { id: 'both' as const, label: 'Match' },
+                                ] as const
+                              ).map((item) => (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  data-testid={`sketch-match-size-${item.id}`}
+                                  onClick={() => onMatchSize(item.id)}
+                                  className="h-6 rounded-[5px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
+                                >
+                                  {item.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          {onUniformSpacing && (
+                            <div className="grid grid-cols-2 gap-1">
+                              <button
+                                type="button"
+                                data-testid="sketch-uniform-gap-h"
+                                onClick={() => onUniformSpacing('horizontal', 24)}
+                                className="h-6 rounded-[5px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
+                              >
+                                24px Row Gap
+                              </button>
+                              <button
+                                type="button"
+                                data-testid="sketch-uniform-gap-v"
+                                onClick={() => onUniformSpacing('vertical', 24)}
+                                className="h-6 rounded-[5px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
+                              >
+                                24px Col Gap
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Select Similar (Single or Multi-Select) */}
+                  {onSelectSimilar && selectedElements.length > 0 && (
+                    <div className="space-y-1.5 pt-1 border-t border-[var(--velum-border)]">
+                      <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                        Select Similar
+                      </div>
+                      <div className="grid grid-cols-3 gap-1">
+                        {(
+                          [
+                            { id: 'type' as const, label: 'Type' },
+                            { id: 'color' as const, label: 'Stroke' },
+                            { id: 'fill' as const, label: 'Fill' },
+                          ] as const
+                        ).map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            data-testid={`sketch-select-similar-${item.id}`}
+                            onClick={() => onSelectSimilar(item.id)}
+                            className="h-6 rounded-[5px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
 
@@ -2787,7 +3001,7 @@ export function SketchDesignShell({
                           <button
                             type="submit"
                             data-testid="sketch-element-link-save"
-                            className="flex-1 h-6.5 rounded-[5px] bg-[#6965db] hover:bg-[#5b57d1] text-white text-[10.5px] font-semibold cursor-pointer"
+                            className="flex-1 h-7 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-[10.5px] font-semibold cursor-pointer transition-colors"
                           >
                             Save link
                           </button>
@@ -3114,6 +3328,134 @@ export function SketchDesignShell({
                       </div>
                     </section>
                   )}
+
+                  {/* Excalidraw Library Kits (.excalidrawlib) */}
+                  <section className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
+                    <div className="flex items-center justify-between px-0.5">
+                      <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                        Kits (.excalidrawlib)
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <label
+                          data-testid="sketch-import-lib-btn"
+                          className="h-6 px-1.5 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[10px] font-medium cursor-pointer inline-flex items-center"
+                        >
+                          Import
+                          <input
+                            type="file"
+                            accept=".excalidrawlib,.json"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file || !onImportLibraries) return;
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                const parsed = parseExcalidrawLibJSON(String(reader.result || ''));
+                                if (parsed.length > 0) {
+                                  onImportLibraries(parsed);
+                                  setLibStatusMsg(`Imported ${parsed.length} kit${parsed.length > 1 ? 's' : ''}`);
+                                } else {
+                                  setLibStatusMsg('No valid items in .excalidrawlib file');
+                                }
+                              };
+                              reader.readAsText(file);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          data-testid="sketch-export-lib-btn"
+                          onClick={() => {
+                            const json = serializeToExcalidrawLibJSON(uniqueLibraryKits);
+                            const blob = new Blob([json], { type: 'application/json' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = 'calque-trace-kits.excalidrawlib';
+                            a.click();
+                            setTimeout(() => URL.revokeObjectURL(url), 1000);
+                          }}
+                          className="h-6 px-1.5 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[10px] font-medium cursor-pointer"
+                        >
+                          Export
+                        </button>
+                      </div>
+                    </div>
+
+                    {onSaveSelectionToLibrary && selectedElements.length > 0 && (
+                      showSaveKitForm ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const name = savingKitName.trim() || `Sketch Kit ${customLibraries.length + 1}`;
+                            onSaveSelectionToLibrary(name, selectedElements);
+                            setSavingKitName('');
+                            setShowSaveKitForm(false);
+                            setLibStatusMsg(`Saved "${name}"`);
+                          }}
+                          className="flex items-center gap-1"
+                        >
+                          <input
+                            type="text"
+                            value={savingKitName}
+                            onChange={(e) => setSavingKitName(e.target.value)}
+                            placeholder="Kit name..."
+                            className="flex-1 min-w-0 h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11px]"
+                            autoFocus
+                          />
+                          <button
+                            type="submit"
+                            className="h-7 px-2 rounded-[6px] bg-[var(--velum-accent)] text-white text-[10.5px] font-semibold cursor-pointer"
+                          >
+                            Save
+                          </button>
+                        </form>
+                      ) : (
+                        <button
+                          type="button"
+                          data-testid="sketch-save-selection-lib-btn"
+                          onClick={() => setShowSaveKitForm(true)}
+                          className="w-full h-7 rounded-[7px] border border-dashed border-[var(--velum-accent)]/50 bg-[var(--velum-accent-soft)]/35 hover:bg-[var(--velum-accent-soft)] text-[11px] font-semibold text-[var(--velum-accent)] cursor-pointer"
+                        >
+                          + Save Selection ({selectedElements.length}) to Kits
+                        </button>
+                      )
+                    )}
+
+                    {libStatusMsg && (
+                      <div className="text-[10.5px] text-[var(--velum-accent)] font-medium px-0.5">
+                        {libStatusMsg}
+                      </div>
+                    )}
+
+                    <div className="space-y-1">
+                      {uniqueLibraryKits
+                        .filter((kit) =>
+                          !assetQuery.trim() ||
+                          kit.name.toLowerCase().includes(assetQuery.toLowerCase())
+                        )
+                        .map((kit) => (
+                          <button
+                            key={kit.id}
+                            type="button"
+                            data-testid={`sketch-lib-kit-${kit.id}`}
+                            onClick={() => {
+                              onInsertLibraryKit?.(kit);
+                              setShowLibraryDrawer(false);
+                            }}
+                            className="w-full px-2.5 py-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/45 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+                          >
+                            <span className="text-[11px] font-medium text-[var(--velum-ink)] truncate">
+                              {kit.name}
+                            </span>
+                            <span className="font-mono-tabular text-[10px] text-[var(--velum-ink-muted)] shrink-0">
+                              {kit.elements.length} el
+                            </span>
+                          </button>
+                        ))}
+                    </div>
+                  </section>
                 </div>
               </div>
             ) : libraryTab === 'slides' ? (
@@ -3156,7 +3498,7 @@ export function SketchDesignShell({
                           type="button"
                           data-testid="sketch-wrap-board-slide-btn"
                           onClick={onAutoWrapBoardAsSlide}
-                          className="w-full h-8 rounded-[8px] bg-[#6965db] hover:bg-[#5b57d1] text-white text-[11.5px] font-semibold cursor-pointer transition-colors"
+                          className="w-full h-9 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold cursor-pointer transition-all active:scale-[0.97]"
                         >
                           Wrap Board as Slide 1
                         </button>
@@ -3263,7 +3605,7 @@ export function SketchDesignShell({
                       setShowLibraryDrawer(false);
                       onStartPresent();
                     }}
-                    className="w-full h-8 rounded-[8px] bg-[#6965db] hover:bg-[#5b57d1] text-white text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    className="w-full h-9 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.97]"
                   >
                     <IconPlay className="w-3.5 h-3.5" />
                     <span>Present Slides</span>
@@ -3628,6 +3970,36 @@ export function SketchDesignShell({
                 <IconComment className="w-3.5 h-3.5" />
               </button>
             </div>
+          </div>
+        )}
+
+        {/* NON-BLOCKING INK-TO-SHAPE CLEANUP CHIP (WHEN ROUGH STROKE RECOGNIZED) */}
+        {!zenMode && lastRecognizedLabel && onConvertLastStrokeToShape && (
+          <div
+            data-testid="sketch-convert-shape-chip"
+            onPointerDown={(e) => e.stopPropagation()}
+            className="hidden sm:flex absolute bottom-3 left-1/2 -translate-x-1/2 z-30 h-8 px-2.5 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-md items-center gap-2 text-[11.5px] select-none"
+          >
+            <IconSpark className="w-3.5 h-3.5 text-[var(--velum-accent)] shrink-0" />
+            <span className="text-[var(--velum-ink-secondary)]">Recognized stroke:</span>
+            <button
+              type="button"
+              data-testid="sketch-convert-shape-btn"
+              onClick={onConvertLastStrokeToShape}
+              className="h-6 px-2 rounded-[6px] bg-[var(--velum-accent)] hover:opacity-95 text-white text-[11px] font-semibold cursor-pointer"
+            >
+              Clean to {lastRecognizedLabel}
+            </button>
+            {onDismissRecognizedShape && (
+              <button
+                type="button"
+                aria-label="Dismiss shape suggestion"
+                onClick={onDismissRecognizedShape}
+                className="w-5 h-5 rounded-[4px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+              >
+                <IconClose className="w-3 h-3" />
+              </button>
+            )}
           </div>
         )}
 

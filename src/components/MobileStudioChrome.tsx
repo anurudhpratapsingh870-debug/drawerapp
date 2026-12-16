@@ -70,6 +70,7 @@ interface MobileStudioChromeProps {
   zenMode: boolean;
   onExitZen: () => void;
   viewMode: boolean;
+  onOpenTraceReference?: () => void;
 }
 
 const PRIMARY_MOBILE_TOOL_IDS: ElementType[] = [
@@ -117,6 +118,7 @@ export function MobileStudioChrome({
   zenMode,
   onExitZen,
   viewMode,
+  onOpenTraceReference,
 }: MobileStudioChromeProps) {
   const [activeSheet, setActiveSheet] = useState<'tools' | 'actions' | null>(null);
 
@@ -134,7 +136,7 @@ export function MobileStudioChrome({
         <button
           type="button"
           onClick={onOpenMainMenu}
-          aria-label="Open Velum Studio Menu"
+          aria-label="Open Calque Studio Menu"
           className="pointer-events-auto w-11 h-11 rounded-[12px] bg-[var(--velum-surface)]/95 border border-[var(--velum-border-strong)] shadow-[var(--velum-shadow-sm)] flex items-center justify-center text-[var(--velum-ink)] cursor-pointer"
         >
           <IconMenu className="w-4 h-4" />
@@ -346,6 +348,21 @@ export function MobileStudioChrome({
                     <IconImage className="w-4 h-4" />
                     <span>Image</span>
                   </button>
+                  {onOpenTraceReference && (
+                    <button
+                      type="button"
+                      data-testid="mobile-trace-image-btn"
+                      aria-label="Trace Image / Vectorize Ink"
+                      onClick={() => {
+                        setActiveSheet(null);
+                        onOpenTraceReference();
+                      }}
+                      className="min-h-[52px] px-2 py-2.5 rounded-[12px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)]/45 text-[var(--velum-accent)] flex flex-col items-center justify-center gap-1.5 text-[11px] font-semibold cursor-pointer"
+                    >
+                      <IconLayers className="w-4 h-4" />
+                      <span className="truncate max-w-full">Trace / Vectorize</span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">

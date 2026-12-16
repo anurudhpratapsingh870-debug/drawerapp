@@ -1731,7 +1731,7 @@ export function drawWorkshopVoteOverlay(
 
   ctx.save();
   if (isVotingActive) {
-    const label = votes > 0 ? (votingSession?.blindMode ? '+1 Vote · •' : `+1 Vote · ${votes}`) : '+1 Vote';
+    const label = votes > 0 ? (votingSession?.blindMode ? '+1 Vote · 🔒' : `+1 Vote · ${votes}`) : '+1 Vote';
     ctx.font = '700 10.5px "Plus Jakarta Sans", sans-serif';
     const pillW = Math.max(60, ctx.measureText(label).width + 18);
     const pillH = 22;
@@ -1754,6 +1754,14 @@ export function drawWorkshopVoteOverlay(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, px + pillW / 2, py + pillH / 2 + 0.5);
+
+    // Draw secret indicator when blind mode is active
+    if (votes > 0 && votingSession?.blindMode) {
+      ctx.fillStyle = theme === 'dark' ? 'rgba(255, 255, 255, 0.75)' : 'rgba(51, 65, 85, 0.85)';
+      ctx.font = '600 9px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('🔒 Secret Vote', b.maxX - 6, b.minY + 22);
+    }
 
     // Draw vote dots below pill when votes exist and not blind
     if (votes > 0 && !votingSession?.blindMode) {
@@ -1885,6 +1893,31 @@ export function drawSmartStickyExtras(
 
   // 5. Workshop-exclusive Dot-Voting overlay (strictly hidden in Sketch/Architect & when Voting is OFF)
   drawWorkshopVoteOverlay(ctx, el, b, theme, accentHex, votingSession, isWorkshopMode);
+
+  // 6. Planning Poker Estimate / RICE Score compact corner tag (when assigned)
+  if (el.estimationPoints || typeof el.riceScore === 'number') {
+    const label = el.estimationPoints
+      ? `${el.estimationPoints} pt${el.estimationPoints === '1' ? '' : 's'}`
+      : `RICE ${el.riceScore}`;
+    ctx.save();
+    ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
+    const pw = Math.max(34, ctx.measureText(label).width + 12);
+    const hasReactions = Array.isArray(el.reactions) && el.reactions.length > 0;
+    const px = b.maxX - pw - 26;
+    const py = hasReactions ? b.maxY - 48 : b.maxY - 26;
+    ctx.fillStyle = theme === 'dark' ? 'rgba(30,41,59,0.92)' : 'rgba(255,255,255,0.92)';
+    ctx.strokeStyle = theme === 'dark' ? 'rgba(129,140,248,0.45)' : 'rgba(79,70,229,0.32)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(px, py, pw, 18, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = theme === 'dark' ? '#C7D2FE' : '#4338CA';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, px + pw / 2, py + 9.5);
+    ctx.restore();
+  }
 }
 
 /**

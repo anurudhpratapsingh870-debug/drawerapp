@@ -79,6 +79,9 @@ interface SelectionQuickBarProps {
   onStepFontSize?: (delta: number) => void;
   onAlign?: (alignment: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => void;
   onDistribute?: (axis: 'horizontal' | 'vertical') => void;
+  onMatchSize?: (axis: 'width' | 'height' | 'both') => void;
+  onUniformSpacing?: (axis: 'horizontal' | 'vertical', gapPx?: number) => void;
+  onSelectSimilar?: (criterion: 'type' | 'color' | 'fill') => void;
   onSwitchShapeType?: (
     target: 'rectangle' | 'pill' | 'diamond' | 'ellipse' | 'cylinder' | 'cloud' | 'sticky'
   ) => void;
@@ -105,6 +108,20 @@ interface SelectionQuickBarProps {
   onChangeCodeLanguage?: (lang: NonNullable<ExcalidrawElement['codeLanguage']>) => void;
   onRichTableAction?: (
     action: 'sortAsc' | 'sortDesc' | 'exportCsv' | 'importCsv' | 'mergeHeader' | 'highlightCell' | 'boldHeader'
+  ) => void;
+  onSyncToIssueTracker?: () => void;
+  onExportWireframeCode?: () => void;
+  facilitatorMode?: boolean;
+  onToggleFacilitatorLock?: () => void;
+  onConvertStickiesToTable?: () => void;
+  onConvertTableToStickies?: () => void;
+  onAddKanbanCard?: (columnId: string) => void;
+  onSetKanbanWipLimit?: (columnId: string, limit: number | undefined) => void;
+  onOpenEstimationModal?: (tab?: 'poker' | 'rice') => void;
+  onTimelineAction?: (timelineId: string, action: 'add-milestone' | 'toggle-scale') => void;
+  onUpdateTableFilter?: (
+    elementId: string,
+    patch: { filterText?: string; filterColumn?: number; filterValue?: string; showSummary?: boolean }
   ) => void;
 }
 
@@ -177,6 +194,9 @@ export function SelectionQuickBar({
   onStepFontSize,
   onAlign,
   onDistribute,
+  onMatchSize,
+  onUniformSpacing,
+  onSelectSimilar,
   onSwitchShapeType,
   onBringToFront,
   onSendToBack,
@@ -200,6 +220,17 @@ export function SelectionQuickBar({
   hasMindMapChildren,
   onChangeCodeLanguage,
   onRichTableAction,
+  onSyncToIssueTracker,
+  onExportWireframeCode,
+  facilitatorMode = false,
+  onToggleFacilitatorLock,
+  onConvertStickiesToTable,
+  onConvertTableToStickies,
+  onAddKanbanCard,
+  onSetKanbanWipLimit,
+  onOpenEstimationModal,
+  onTimelineAction,
+  onUpdateTableFilter,
 }: SelectionQuickBarProps) {
   const [openMenu, setOpenMenu] = useState<'routing' | 'arrowhead' | 'link' | 'shape' | 'text' | 'align' | 'order' | 'wsColor' | 'wsOrganize' | 'wsTable' | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -272,7 +303,7 @@ export function SelectionQuickBar({
   const showGroupToggle = Boolean(onToggleGroup) && (selectedElements.length >= 2 || isGrouped);
 
   const isMobile = viewportWidth < 640;
-  const minTopY = isMobile ? 108 : viewportWidth < 1280 ? 132 : 104;
+  const minTopY = isMobile ? 16 : 12;
   const maxTopY =
     isMobile && typeof window !== 'undefined'
       ? Math.max(minTopY, window.innerHeight - 196)
@@ -294,12 +325,20 @@ export function SelectionQuickBar({
   if (workspaceMode === 'workshop') {
     const hasSticky = selectedElements.some((e) => e.type === 'sticky');
     const isSingleSection = selectedElements.length === 1 && primary.type === 'frame';
+    const isKanbanColumn = isSingleSection && primary.shapeVariant === 'kanban-column';
+    const isTimelineWidget = selectedElements.length === 1 && primary.shapeVariant === 'timeline-roadmap';
     const showWrapSection = selectedElements.length >= 2 || (selectedElements.length === 1 && !isSingleSection);
     const isWideSticky =
       hasSticky && Math.abs(primary.width) > Math.abs(primary.height) * 1.28;
     const isAuthorHidden = selectedElements.some((e) => e.type === 'sticky' && e.hideAuthor);
     const isMindMapNode = selectedElements.length === 1 && (Boolean(primary.mindmapParentId) || Boolean(hasMindMapChildren));
     const isCodeBlock = selectedElements.length === 1 && primary.shapeVariant === 'code-block';
+    const hasWireframeSelection = selectedElements.some(
+      (el) =>
+        Boolean(el.shapeVariant?.startsWith('wire-')) ||
+        el.frameStyle === 'device' ||
+        el.frameStyle === 'artboard'
+    );
 
     return (
       <div
@@ -311,7 +350,8 @@ export function SelectionQuickBar({
         style={{ left: `${clampedX}px`, top: `${clampedY}px` }}
         onPointerDown={(e) => e.stopPropagation()}
         onMouseDown={(e) => {
-          if ((e.target as HTMLElement)?.tagName !== 'INPUT') {
+          const tag = (e.target as HTMLElement)?.tagName;
+          if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'OPTION') {
             e.preventDefault();
           }
         }}
@@ -592,8 +632,74 @@ export function SelectionQuickBar({
               <span className="hidden sm:inline">Link</span>
             </button>
           )}
+          {isKanbanColumn && onAddKanbanCard && (
+            <button
+              type="button"
+              data-testid="quickbar-kanban-add-card"
+              onClick={() => onAddKanbanCard(primary.id)}
+              title="Add a new card stacked inside this Kanban column"
+              className="h-7 px-2 rounded-[6px] text-[11px] font-semibold bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:brightness-95 cursor-pointer whitespace-nowrap"
+            >
+              + Card
+            </button>
+          )}
+          {isKanbanColumn && onSetKanbanWipLimit && (
+            <label className="inline-flex items-center gap-1 px-1.5 text-[10.5px] font-semibold text-[var(--velum-ink-muted)]">
+              <span>WIP</span>
+              <select
+                data-testid="quickbar-kanban-wip-select"
+                aria-label="Kanban column WIP limit"
+                value={primary.kanbanWipLimit ? String(primary.kanbanWipLimit) : ''}
+                onChange={(e) =>
+                  onSetKanbanWipLimit(
+                    primary.id,
+                    e.target.value ? Number(e.target.value) : undefined
+                  )
+                }
+                className="h-7 px-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] font-mono-tabular text-[var(--velum-ink)] cursor-pointer"
+              >
+                <option value="">Off</option>
+                {[1, 2, 3, 4, 5, 6, 8].map((n) => (
+                  <option key={n} value={String(n)}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {isTimelineWidget && onTimelineAction && (
+            <>
+              <button
+                type="button"
+                data-testid="quickbar-timeline-add-milestone"
+                onClick={() => onTimelineAction(primary.id, 'add-milestone')}
+                className="h-7 px-2 rounded-[6px] text-[11px] font-semibold bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:brightness-95 cursor-pointer whitespace-nowrap"
+              >
+                + Milestone
+              </button>
+              <button
+                type="button"
+                data-testid="quickbar-timeline-scale-btn"
+                onClick={() => onTimelineAction(primary.id, 'toggle-scale')}
+                className="h-7 px-2 rounded-[6px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
+              >
+                {primary.timelineData?.scale === 'Weeks' ? 'Switch: Quarters' : 'Switch: Weeks'}
+              </button>
+            </>
+          )}
 
-          {/* 3a. Native Code Block Language Selector */}
+          {/* Export Wireframe to Tailwind React Code */}
+          {onExportWireframeCode && hasWireframeSelection && (
+            <button
+              type="button"
+              data-testid="quickbar-export-code-btn"
+              onClick={onExportWireframeCode}
+              title="Export UI Wireframe to React + Tailwind Code"
+              className="h-8 px-2 rounded-[6px] text-[11px] font-semibold text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] hover:brightness-95 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <span>Export JSX</span>
+            </button>
+          )}
           {isCodeBlock && onChangeCodeLanguage && (
             <select
               data-testid="quickbar-code-lang-select"
@@ -681,17 +787,117 @@ export function SelectionQuickBar({
                   {openMenu === 'wsTable' && (
                     <div
                       data-testid="quickbar-table-menu"
-                      className="absolute top-10 left-0 z-50 w-44 rounded-[10px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+                      className="absolute top-10 left-0 z-50 w-60 rounded-[11px] velum-menu-surface p-2 space-y-1 text-left"
                     >
-                      <button type="button" data-testid="quickbar-table-sort-asc" onClick={() => { onRichTableAction('sortAsc'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Sort A → Z (Col 1)</button>
-                      <button type="button" data-testid="quickbar-table-sort-desc" onClick={() => { onRichTableAction('sortDesc'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Sort Z → A (Col 1)</button>
-                      <button type="button" data-testid="quickbar-table-highlight" onClick={() => { onRichTableAction('highlightCell'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Highlight Row 2</button>
-                      <button type="button" data-testid="quickbar-table-merge" onClick={() => { onRichTableAction('mergeHeader'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Merge Top Cells</button>
-                      <button type="button" data-testid="quickbar-table-import-csv" onClick={() => { onRichTableAction('importCsv'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Import CSV…</button>
-                      <button type="button" data-testid="quickbar-table-export-csv" onClick={() => { onRichTableAction('exportCsv'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer">Export CSV</button>
+                      <div className="space-y-0.5">
+                        <button type="button" data-testid="quickbar-table-sort-asc" onClick={() => { onRichTableAction('sortAsc'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Sort A → Z (Col 1)</button>
+                        <button type="button" data-testid="quickbar-table-sort-desc" onClick={() => { onRichTableAction('sortDesc'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Sort Z → A (Col 1)</button>
+                        <button type="button" data-testid="quickbar-table-highlight" onClick={() => { onRichTableAction('highlightCell'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Highlight Row 2</button>
+                        <button type="button" data-testid="quickbar-table-merge" onClick={() => { onRichTableAction('mergeHeader'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Merge Top Cells</button>
+                        <button type="button" data-testid="quickbar-table-import-csv" onClick={() => { onRichTableAction('importCsv'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer">Import CSV…</button>
+                        <button type="button" data-testid="quickbar-table-export-csv" onClick={() => { onRichTableAction('exportCsv'); setOpenMenu(null); }} className="w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer">Export CSV</button>
+                      </div>
+                      {onUpdateTableFilter && primary.tableData && (
+                        <div className="pt-1.5 border-t border-[var(--velum-border)] space-y-1.5">
+                          <button
+                            type="button"
+                            data-testid="quickbar-table-toggle-summary"
+                            onClick={() =>
+                              onUpdateTableFilter(primary.id, {
+                                showSummary: !primary.tableData?.showSummary,
+                              })
+                            }
+                            className={`w-full h-7 px-2 rounded-[6px] text-left text-[11.5px] font-semibold flex items-center justify-between cursor-pointer ${
+                              primary.tableData.showSummary
+                                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                                : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+                            }`}
+                          >
+                            <span>Σ Summary Row</span>
+                            <span>{primary.tableData.showSummary ? 'On' : 'Off'}</span>
+                          </button>
+                          <div className="space-y-1">
+                            <div className="text-[10px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] px-0.5">
+                              Filter Rows
+                            </div>
+                            <input
+                              type="text"
+                              data-testid="quickbar-table-filter-text"
+                              value={primary.tableData.filterText || ''}
+                              onChange={(e) =>
+                                onUpdateTableFilter(primary.id, { filterText: e.target.value })
+                              }
+                              placeholder="Search any column..."
+                              className="w-full h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                            />
+                            <div className="flex items-center gap-1">
+                              <select
+                                data-testid="quickbar-table-filter-col"
+                                aria-label="Filter by column"
+                                value={
+                                  typeof primary.tableData.filterColumn === 'number'
+                                    ? String(primary.tableData.filterColumn)
+                                    : ''
+                                }
+                                onChange={(e) =>
+                                  onUpdateTableFilter(primary.id, {
+                                    filterColumn:
+                                      e.target.value === '' ? undefined : Number(e.target.value),
+                                  })
+                                }
+                                className="w-24 h-7 px-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[10.5px] text-[var(--velum-ink)]"
+                              >
+                                <option value="">Column</option>
+                                {(primary.tableData.rows[0] || []).map((hdr, cIdx) => (
+                                  <option key={cIdx} value={String(cIdx)}>
+                                    {hdr || `Col ${cIdx + 1}`}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="text"
+                                data-testid="quickbar-table-filter-val"
+                                value={primary.tableData.filterValue || ''}
+                                onChange={(e) =>
+                                  onUpdateTableFilter(primary.id, { filterValue: e.target.value })
+                                }
+                                placeholder="Match..."
+                                className="flex-1 min-w-0 h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                              />
+                            </div>
+                            {(primary.tableData.filterText || primary.tableData.filterValue) && (
+                              <button
+                                type="button"
+                                data-testid="quickbar-table-clear-filter"
+                                onClick={() =>
+                                  onUpdateTableFilter(primary.id, {
+                                    filterText: '',
+                                    filterColumn: undefined,
+                                    filterValue: '',
+                                  })
+                                }
+                                className="w-full h-6 rounded-[5px] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                              >
+                                Clear Active Filter
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </>
+              )}
+              {onConvertTableToStickies && (
+                <button
+                  type="button"
+                  data-testid="quickbar-table-to-stickies-btn"
+                  onClick={onConvertTableToStickies}
+                  title="Explode table rows into color-coded sticky notes"
+                  className="h-7 px-2 rounded-[5px] text-[11px] font-semibold text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer whitespace-nowrap"
+                >
+                  → Stickies
+                </button>
               )}
             </div>
           )}
@@ -812,16 +1018,84 @@ export function SelectionQuickBar({
             <IconCopy size={15} />
           </button>
 
+          {/* Convert Selected Stickies -> Structured Table */}
+          {hasSticky && onConvertStickiesToTable && (
+            <button
+              type="button"
+              data-testid="quickbar-stickies-to-table-btn"
+              onClick={onConvertStickiesToTable}
+              title="Convert selected sticky notes into an editable table"
+              className="h-8 px-2 rounded-[6px] text-[11px] font-semibold text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <span>→ Table</span>
+            </button>
+          )}
+
+          {/* Sync Stickies to GitHub/Linear */}
+          {hasSticky && onSyncToIssueTracker && (
+            <button
+              type="button"
+              data-testid="quickbar-sync-issue-btn"
+              onClick={onSyncToIssueTracker}
+              title="Sync to GitHub Issues / Linear"
+              className="h-8 px-2 rounded-[6px] text-[11px] font-semibold text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] hover:brightness-95 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <span>Sync Task</span>
+            </button>
+          )}
+          {hasSticky && onOpenEstimationModal && (
+            <button
+              type="button"
+              data-testid="quickbar-estimate-btn"
+              onClick={() => onOpenEstimationModal('poker')}
+              title="Estimate with Planning Poker or RICE Scoring"
+              className="h-8 px-2 rounded-[6px] text-[11px] font-semibold text-[var(--velum-ink)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <span>Estimate</span>
+            </button>
+          )}
+
+          {/* Facilitator Super-Lock (Host-only lock) */}
+          {facilitatorMode && onToggleFacilitatorLock && (
+            <button
+              type="button"
+              data-testid="quickbar-facilitator-lock-btn"
+              onClick={onToggleFacilitatorLock}
+              aria-pressed={Boolean(primary.facilitatorLocked)}
+              title={
+                primary.facilitatorLocked
+                  ? 'Remove Facilitator Lock (protected from participants)'
+                  : 'Facilitator Lock (participants cannot unlock or move)'
+              }
+              className={`h-8 px-2 rounded-[6px] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                primary.facilitatorLocked
+                  ? 'bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c]'
+                  : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              <IconLock size={13} />
+              <span>{primary.facilitatorLocked ? 'Host Locked' : 'Host Lock'}</span>
+            </button>
+          )}
+
           {/* 6. Lock */}
           <button
             type="button"
             data-testid="quickbar-lock-btn"
             onClick={onToggleLock}
-            title={isLocked ? 'Unlock' : 'Lock'}
+            title={
+              primary.facilitatorLocked && !facilitatorMode
+                ? 'Locked by Facilitator'
+                : isLocked
+                ? 'Unlock'
+                : 'Lock'
+            }
             aria-label={isLocked ? 'Unlock' : 'Lock'}
             aria-pressed={isLocked}
             className={`w-8 h-8 rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
-              isLocked
+              primary.facilitatorLocked
+                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                : isLocked
                 ? 'bg-[var(--velum-brass-soft)] text-[var(--velum-brass)]'
                 : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
             }`}
@@ -1096,6 +1370,66 @@ export function SelectionQuickBar({
                       className="py-1 px-2 rounded-[7px] text-[11px] font-medium hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
                     >
                       Vertical
+                    </button>
+                  </div>
+                </>
+              )}
+              {onMatchSize && selectedElements.length >= 2 && (
+                <>
+                  <div className="border-t border-[var(--velum-border)] pt-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
+                    Match Size
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { id: 'width' as const, label: 'Width' },
+                        { id: 'height' as const, label: 'Height' },
+                        { id: 'both' as const, label: 'Both' },
+                      ] as const
+                    ).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        data-testid={`quickbar-match-size-${item.id}`}
+                        onClick={() => {
+                          onMatchSize(item.id);
+                          setOpenMenu(null);
+                        }}
+                        className="py-1 px-1.5 rounded-[7px] text-[11px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {onUniformSpacing && selectedElements.length >= 2 && (
+                <>
+                  <div className="border-t border-[var(--velum-border)] pt-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
+                    Uniform Gap (24px)
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      data-testid="quickbar-uniform-gap-h"
+                      onClick={() => {
+                        onUniformSpacing('horizontal', 24);
+                        setOpenMenu(null);
+                      }}
+                      className="py-1 px-2 rounded-[7px] text-[11px] font-medium hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                    >
+                      Row Gap
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="quickbar-uniform-gap-v"
+                      onClick={() => {
+                        onUniformSpacing('vertical', 24);
+                        setOpenMenu(null);
+                      }}
+                      className="py-1 px-2 rounded-[7px] text-[11px] font-medium hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                    >
+                      Col Gap
                     </button>
                   </div>
                 </>
@@ -1661,6 +1995,33 @@ export function SelectionQuickBar({
                   <span>Send to Back</span>
                   <span className="text-[10px] font-mono opacity-60">[</span>
                 </button>
+              )}
+              {onSelectSimilar && (
+                <>
+                  <div className="border-t border-[var(--velum-border)] my-1 pt-1 px-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    Select Similar
+                  </div>
+                  {(
+                    [
+                      { id: 'type' as const, label: 'Same Type' },
+                      { id: 'color' as const, label: 'Same Color' },
+                      { id: 'fill' as const, label: 'Same Fill' },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-testid={`quickbar-select-similar-${item.id}`}
+                      onClick={() => {
+                        onSelectSimilar(item.id);
+                        setOpenMenu(null);
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-left cursor-pointer"
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </>
               )}
             </div>
           )}

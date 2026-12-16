@@ -4,6 +4,11 @@ import { getNormalizedBounds } from '../utils/excalidrawEngine';
 import { SceneThumbnailSVG } from './SceneThumbnailSVG';
 import { VelumSelect } from './VelumSelect';
 import {
+  PrintPaperSize,
+  PrintOrientation,
+  PrintTilingConfig,
+} from '../utils/printTilingEngine';
+import {
   IconClose,
   IconCode,
   IconCopy,
@@ -13,6 +18,12 @@ import {
   IconVectorCurve,
   VelumPencilLoader,
 } from './icons/VelumIcons';
+import {
+  generateDbml,
+  generatePrismaSchema,
+  generateSqlDdl,
+  serializeElementsToSchemaDocument,
+} from '../utils/schemaEngine';
 
 export interface SmartExportConfig {
   region: 'all' | 'selection' | 'frame';
@@ -33,11 +44,17 @@ interface SmartExportModalProps {
   vaultSizeLabel: string;
   onClose: () => void;
   onExportPNG: (cfg: SmartExportConfig) => void;
+  onExportJPG?: (cfg: SmartExportConfig) => void;
   onCopyPNG: (cfg: SmartExportConfig) => void;
   onExportSVG: (cfg: SmartExportConfig) => void;
   onCopySVG: (cfg: SmartExportConfig) => void;
+  onPrintTiledPoster?: (cfg: SmartExportConfig, tiling: PrintTilingConfig) => void;
+  onDownloadTiledHtml?: (cfg: SmartExportConfig, tiling: PrintTilingConfig) => void;
   onExportJSON: () => void;
   onExportCanvasJSON?: () => void;
+  onExportDrawioXml?: () => void;
+  onExportMermaid?: () => void;
+  onCopyMermaid?: () => void;
   onExportMarkdown: () => void;
   onExportDeck: () => void;
   onExportPDF?: () => void;
@@ -57,11 +74,17 @@ export function SmartExportModal({
   vaultSizeLabel,
   onClose,
   onExportPNG,
+  onExportJPG,
   onCopyPNG,
   onExportSVG,
   onCopySVG,
+  onPrintTiledPoster,
+  onDownloadTiledHtml,
   onExportJSON,
   onExportCanvasJSON,
+  onExportDrawioXml,
+  onExportMermaid,
+  onCopyMermaid,
   onExportMarkdown,
   onExportDeck,
   onExportPDF,
@@ -75,6 +98,10 @@ export function SmartExportModal({
   const [scale, setScale] = useState<1 | 2 | 3>(2);
   const [padding, setPadding] = useState<number>(36);
   const [transparent, setTransparent] = useState<boolean>(false);
+  const [paperSize, setPaperSize] = useState<PrintPaperSize>('A4');
+  const [orientation, setOrientation] = useState<PrintOrientation>('landscape');
+  const [tileCols, setTileCols] = useState<number>(2);
+  const [tileRows, setTileRows] = useState<number>(2);
   const backupFileRef = useRef<HTMLInputElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -139,24 +166,24 @@ export function SmartExportModal({
       role="dialog"
       aria-modal="true"
       aria-label="Export and Vault Backup"
-      className="fixed inset-0 z-50 bg-[#0b0f19]/35 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[492px] max-h-[90dvh] flex flex-col rounded-[18px] velum-glass-surface text-[var(--velum-ink)] overflow-hidden velum-animate-in"
+        className="w-full max-w-[492px] max-h-[90dvh] flex flex-col rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[#000000] dark:text-[#ffffff] overflow-hidden velum-animate-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Clean Editorial Sans Header */}
-        <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3.5 sm:pb-4 border-b border-[var(--velum-border)]/80 flex items-start justify-between gap-3 shrink-0">
+        <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-start justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="w-9 h-9 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] flex items-center justify-center shrink-0">
-              <VelumPencilLoader size={30} label="Export studio pencil loader" />
+            <div className="w-10 h-10 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center shrink-0">
+              <VelumPencilLoader size={28} label="Export studio pencil loader" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="font-sans text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--velum-ink)] leading-snug">
+              <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#ffffff] leading-snug">
                 Export &amp; Vault Backup
               </h2>
-              <p className="text-[12px] text-[var(--velum-ink-muted)] mt-0.5 truncate">
+              <p className="text-[12px] text-[#000000]/65 dark:text-white/65 mt-0.5 truncate">
                 {sceneTitle} · 100% local
               </p>
             </div>
@@ -165,7 +192,7 @@ export function SmartExportModal({
             type="button"
             onClick={onClose}
             aria-label="Close Export Modal"
-            className="w-8 h-8 -mt-0.5 -mr-1 rounded-[9px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors shrink-0 cursor-pointer"
+            className="w-9 h-9 -mt-0.5 -mr-1 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] transition-colors shrink-0 cursor-pointer"
           >
             <IconClose size={16} />
           </button>
@@ -369,25 +396,130 @@ export function SmartExportModal({
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
+              {onExportJPG && (
+                <button
+                  type="button"
+                  data-testid="export-jpg-btn"
+                  onClick={() => onExportJPG(cfg)}
+                  className="h-9 px-2.5 rounded-[9px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <IconDownload size={13} className="opacity-75 shrink-0" />
+                  <span>JPG ({scale}×)</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onExportSVG(cfg)}
-                className="h-9 px-2.5 sm:px-3 rounded-[9px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-9 px-2.5 rounded-[9px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <IconVectorCurve size={14} className="opacity-75 shrink-0" />
-                <span>Download SVG</span>
+                <span>SVG</span>
               </button>
               <button
                 type="button"
                 onClick={() => onCopySVG(cfg)}
-                className="h-9 px-2.5 sm:px-3 rounded-[9px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-9 px-2.5 rounded-[9px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <IconCode size={14} className="opacity-75 shrink-0" />
                 <span>Copy SVG</span>
               </button>
             </div>
           </div>
+
+          {/* Multi-Page Poster Print Tiling */}
+          {(onPrintTiledPoster || onDownloadTiledHtml) && (
+            <div className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11.5px] font-semibold text-[var(--velum-ink)]">
+                  Multi-Page Poster Print Tiling
+                </span>
+                <span className="text-[10.5px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                  {tileCols}×{tileRows} ({tileCols * tileRows} sheets)
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                <select
+                  aria-label="Print paper size"
+                  value={paperSize}
+                  onChange={(e) => setPaperSize(e.target.value as PrintPaperSize)}
+                  className="h-8 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
+                >
+                  <option value="A4">A4</option>
+                  <option value="Letter">Letter</option>
+                </select>
+                <select
+                  aria-label="Print orientation"
+                  value={orientation}
+                  onChange={(e) => setOrientation(e.target.value as PrintOrientation)}
+                  className="h-8 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
+                >
+                  <option value="landscape">Landscape</option>
+                  <option value="portrait">Portrait</option>
+                </select>
+                <select
+                  aria-label="Poster columns"
+                  value={tileCols}
+                  onChange={(e) => setTileCols(Number(e.target.value))}
+                  className="h-8 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
+                >
+                  {[1, 2, 3, 4].map((n) => (
+                    <option key={n} value={n}>{n} Col{n > 1 ? 's' : ''}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Poster rows"
+                  value={tileRows}
+                  onChange={(e) => setTileRows(Number(e.target.value))}
+                  className="h-8 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
+                >
+                  {[1, 2, 3, 4].map((n) => (
+                    <option key={n} value={n}>{n} Row{n > 1 ? 's' : ''}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {onPrintTiledPoster && (
+                  <button
+                    type="button"
+                    data-testid="print-tiled-poster-btn"
+                    onClick={() =>
+                      onPrintTiledPoster(cfg, {
+                        paperSize,
+                        orientation,
+                        cols: tileCols,
+                        rows: tileRows,
+                        overlapMm: 8,
+                        showCropMarks: true,
+                      })
+                    }
+                    className="h-8 rounded-[8px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold cursor-pointer hover:opacity-90 transition-opacity"
+                  >
+                    Print Poster Grid
+                  </button>
+                )}
+                {onDownloadTiledHtml && (
+                  <button
+                    type="button"
+                    data-testid="download-tiled-html-btn"
+                    onClick={() =>
+                      onDownloadTiledHtml(cfg, {
+                        paperSize,
+                        orientation,
+                        cols: tileCols,
+                        rows: tileRows,
+                        overlapMm: 8,
+                        showCropMarks: true,
+                      })
+                    }
+                    className="h-8 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer hover:border-[var(--velum-border-strong)] transition-colors"
+                  >
+                    Save Printable Sheets
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Quiet Document Format Links */}
           <div className="pt-3 border-t border-[var(--velum-border)]/80 flex flex-wrap items-center justify-between gap-1.5">
@@ -411,6 +543,90 @@ export function SmartExportModal({
                 className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
               >
                 .excalidraw
+              </button>
+              {onExportDrawioXml && (
+                <button
+                  type="button"
+                  data-testid="export-drawio-btn"
+                  onClick={onExportDrawioXml}
+                  className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-sky-700 dark:text-sky-300 bg-sky-500/12 hover:bg-sky-500/20 transition-colors cursor-pointer"
+                >
+                  .drawio XML
+                </button>
+              )}
+              {onExportMermaid && (
+                <button
+                  type="button"
+                  data-testid="export-mermaid-btn"
+                  onClick={onExportMermaid}
+                  className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+                >
+                  Mermaid .mmd
+                </button>
+              )}
+              {onCopyMermaid && (
+                <button
+                  type="button"
+                  data-testid="copy-mermaid-btn"
+                  onClick={onCopyMermaid}
+                  className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+                >
+                  Copy Mermaid
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="export-sql-btn"
+                onClick={() => {
+                  const doc = serializeElementsToSchemaDocument(elements);
+                  const sql = generateSqlDdl(doc, 'postgresql');
+                  const blob = new Blob([sql], { type: 'text/sql' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `${sceneTitle || 'schema'}.sql`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-500/12 hover:bg-blue-500/20 transition-colors cursor-pointer"
+              >
+                SQL DDL .sql
+              </button>
+              <button
+                type="button"
+                data-testid="export-prisma-btn"
+                onClick={() => {
+                  const doc = serializeElementsToSchemaDocument(elements);
+                  const prisma = generatePrismaSchema(doc);
+                  const blob = new Blob([prisma], { type: 'text/plain' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `${sceneTitle || 'schema'}.prisma`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-500/12 hover:bg-indigo-500/20 transition-colors cursor-pointer"
+              >
+                Prisma .prisma
+              </button>
+              <button
+                type="button"
+                data-testid="export-dbml-btn"
+                onClick={() => {
+                  const doc = serializeElementsToSchemaDocument(elements);
+                  const dbml = generateDbml(doc);
+                  const blob = new Blob([dbml], { type: 'text/plain' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `${sceneTitle || 'schema'}.dbml`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-violet-700 dark:text-violet-300 bg-violet-500/12 hover:bg-violet-500/20 transition-colors cursor-pointer"
+              >
+                DBML .dbml
               </button>
               <button
                 type="button"
