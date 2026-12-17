@@ -159,3 +159,32 @@ export function buildRoundedElbowPath(
   parts.push(`L ${last.x} ${last.y}`);
   return parts.join(' ');
 }
+
+/**
+ * Generates an SVG superellipse-inspired squircle path matching Canvas 2D, SVG export, and thumbnails.
+ */
+export function buildSquircleSvgPath(
+  x: number,
+  y: number,
+  width: number,
+  height: number
+): string {
+  const w = Math.abs(width);
+  const h = Math.abs(height);
+  if (w <= 0 || h <= 0) return '';
+  const r = Math.min(w, h) * 0.34;
+  const k = r * 0.12;
+  return [
+    `M ${x + r} ${y}`,
+    `L ${x + w - r} ${y}`,
+    `C ${x + w - k} ${y}, ${x + w} ${y + k}, ${x + w} ${y + r}`,
+    `L ${x + w} ${y + h - r}`,
+    `C ${x + w} ${y + h - k}, ${x + w - k} ${y + h}, ${x + w - r} ${y + h}`,
+    `L ${x + r} ${y + h}`,
+    `C ${x + k} ${y + h}, ${x} ${y + h - k}, ${x} ${y + h - r}`,
+    `L ${x} ${y + r}`,
+    `C ${x} ${y + k}, ${x + k} ${y}, ${x + r} ${y}`,
+    'Z',
+  ].join(' ');
+}
+

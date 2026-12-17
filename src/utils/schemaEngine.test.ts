@@ -22,6 +22,7 @@ import {
   convertSqlToEraserDsl,
   convertPrismaToEraserDsl,
   serializeElementsToSchemaDocument,
+  computeSchemaDiffMigration,
   SchemaDocument,
 } from './schemaEngine';
 
@@ -566,5 +567,133 @@ describe('schemaEngine - Prisma/Drizzle Relation Semantics, Drift HCL, Terraform
     assert.equal(fkRow.isForeignKey, true);
     assert.equal(fkRow.referencesTarget, 'users.id');
   });
+
+  it('emits optional Prisma relations on nullable FKs and disambiguates multiple FKs to the same parent', () => {
+    const doc = {
+      dialect: 'postgresql' as const,
+      tables: [
+        { name: 'users', columns: [{ name: 'id', type: 'uuid', isPrimaryKey: true }] },
+        {
+          name: 'api_keys',
+          columns: [
+            { name: 'id', type: 'uuid', isPrimaryKey: true },
+            { name: 'created_by', type: 'uuid', isForeignKey: true, isNullable: false },
+            { name: 'revoked_by', type: 'uuid', isForeignKey: true, isNullable: true },
+          ],
+        },
+      ],
+      relationships: [
+        {
+          id: 'rel_creator',
+          fromTable: 'users',
+          fromColumn: 'id',
+          toTable: 'api_keys',
+          toColumn: 'created_by',
+          cardinality: 'one-to-many' as const,
+          onDelete: 'CASCADE' as const,
+        },
+        {
+          id: 'rel_revoker',
+          fromTable: 'users',
+          fromColumn: 'id',
+          toTable: 'api_keys',
+          toColumn: 'revoked_by',
+          cardinality: 'one-to-many' as const,
+          onDelete: 'SET NULL' as const,
+        },
+      ],
+    };
+
+    const prisma = generatePrismaSchema(doc, 'mysql');
+    assert.ok(prisma.includes('provider = "mysql"'));
+    const apiKeysBlock = prisma.split('model api_keys {')[1]?.split('}')[0] || '';
+    const usersBlock = prisma.split('model users {')[1]?.split('}')[0] || '';
+    // Nullable FK must emit optional relation (`users?`) and onDelete: SetNull
+    assert.ok(apiKeysBlock.includes('users?'));
+    assert.ok(apiKeysBlock.includes('onDelete: Cascade'));
+    assert.ok(apiKeysBlock.includes('onDelete: SetNull'));
+    // Multiple FKs to same model must use distinct named @relation(...) tags on both sides
+    const relNames = apiKeysBlock.match(/@relation\("([^"]+)"/g) || [];
+    assert.equal(relNames.length, 2);
+    assert.notEqual(relNames[0], relNames[1]);
+    assert.ok(usersBlock.includes(relNames[0].replace('@relation("', '').replace('"', '')));
+    assert.ok(usersBlock.includes(relNames[1].replace('@relation("', '').replace('"', '')));
+  });
+
+  it('classifies subnet vpc-boundary zones as aws_subnet referencing enclosing aws_vpc in Terraform HCL', () => {
+    const els = [
+      { id: 'vpc_main', type: 'rectangle', shapeVariant: 'vpc-boundary', text: 'Production VPC', x: 0, y: 0, width: 800, height: 600 },
+      { id: 'sub_pub', type: 'rectangle', shapeVariant: 'vpc-boundary', text: 'Public Subnet 10.0.10.0/24', x: 40, y: 80, width: 320, height: 220 },
+      { id: 'sub_priv', type: 'rectangle', shapeVariant: 'vpc-boundary', text: 'Private Subnet AZ-A', x: 400, y: 80, width: 320, height: 220 },
+      { id: 'alb1', type: 'rectangle', iconKey: 'balancer', text: 'Edge ALB', x: 80, y: 120, width: 160, height: 70 },
+    ];
+
+    const hcl = generateTerraformHcl(els, 'NetworkTopology');
+    const vpcCount = (hcl.match(/resource "aws_vpc"/g) || []).length;
+    assert.equal(vpcCount, 1);
+    assert.ok(hcl.includes('resource "aws_subnet" "public_subnet_10_0_10_0_24"'));
+    assert.ok(hcl.includes('vpc_id                  = aws_vpc.production_vpc.id'));
+    assert.ok(hcl.includes('cidr_block              = "10.0.10.0/24"'));
+    assert.ok(hcl.includes('map_public_ip_on_launch = true'));
+    assert.ok(hcl.includes('resource "aws_subnet" "private_subnet_az_a"'));
+    assert.ok(hcl.includes('map_public_ip_on_launch = false'));
+    assert.ok(hcl.includes('resource "aws_lb" "edge_alb"'));
+  });
+
+  it('parses and emits SQL CREATE INDEX, ON DELETE CASCADE, enums, and ALTER TABLE migration diffs', () => {
+    const baseSql = `
+      CREATE TYPE order_status AS ENUM ('pending', 'paid');
+      CREATE TABLE users (
+        id uuid PRIMARY KEY,
+        email text NOT NULL UNIQUE
+      );
+      CREATE TABLE orders (
+        id uuid PRIMARY KEY,
+        user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        status order_status NOT NULL
+      );
+      CREATE INDEX idx_orders_user ON orders (user_id);
+    `;
+    const baseDoc = parseSqlDdl(baseSql, 'postgresql');
+    assert.equal(baseDoc.enums?.[0]?.name, 'order_status');
+    assert.equal(baseDoc.relationships[0]?.onDelete, 'CASCADE');
+    assert.equal(baseDoc.tables.find((t) => t.name === 'orders')?.indexes?.[0]?.name, 'idx_orders_user');
+
+    const generatedSql = generateSqlDdl(baseDoc, 'postgresql');
+    assert.ok(generatedSql.includes('ON DELETE CASCADE'));
+    assert.ok(generatedSql.includes('CREATE INDEX "idx_orders_user"'));
+
+    const drizzlePg = generateDrizzleSchema(baseDoc, 'postgresql');
+    assert.ok(drizzlePg.includes('pgEnum('));
+    assert.ok(drizzlePg.includes("onDelete: 'cascade'"));
+    assert.ok(drizzlePg.includes('idx_orders_user'));
+
+    const dbml = generateDbml(baseDoc);
+    assert.ok(dbml.includes('Enum order_status'));
+    assert.ok(dbml.includes('delete: cascade'));
+    assert.ok(dbml.includes('Indexes {'));
+
+    const targetSql = `
+      CREATE TABLE users (
+        id uuid PRIMARY KEY,
+        email text NOT NULL UNIQUE,
+        full_name text
+      );
+      CREATE TABLE orders (
+        id uuid PRIMARY KEY,
+        user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        status text NOT NULL
+      );
+      CREATE TABLE audit_logs (
+        id uuid PRIMARY KEY,
+        actor_id uuid
+      );
+    `;
+    const targetDoc = parseSqlDdl(targetSql, 'postgresql');
+    const diff = computeSchemaDiffMigration(baseDoc, targetDoc, 'postgresql');
+    assert.ok(diff.includes('ALTER TABLE "users" ADD COLUMN "full_name"'));
+    assert.ok(diff.includes('CREATE TABLE "audit_logs"'));
+  });
 });
+
 

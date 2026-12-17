@@ -99,10 +99,12 @@ export function computeDirectionalSpawn(
     y += stepY * sign * mag;
   }
 
-  const nodeType =
-    source.type === 'ellipse' || source.type === 'diamond' || source.type === 'sticky'
-      ? source.type
-      : 'rectangle';
+  const isStickySource = source.type === 'sticky' || source.shapeVariant === 'sticky';
+  const nodeType = isStickySource
+    ? 'sticky'
+    : source.type === 'ellipse' || source.type === 'diamond'
+    ? source.type
+    : 'rectangle';
 
   const node = createExcalidrawElement({
     type: nodeType,
@@ -121,7 +123,8 @@ export function computeDirectionalSpawn(
     fontFamily: source.fontFamily,
     fontSize: source.fontSize || 15,
     text: '',
-    shapeVariant: source.shapeVariant,
+    shapeVariant: isStickySource ? undefined : source.shapeVariant,
+    authorName: isStickySource ? source.authorName || source.author : undefined,
     mindmapParentId: source.id,
   });
 
@@ -1052,7 +1055,14 @@ export function classifyClipboardText(rawText: string): ClassifiedClipboard {
   return { kind: 'plain', raw: trimmed, itemCount: 1, summary: 'Text' };
 }
 
-export type SmartPasteMode = 'flowchart' | 'mindmap' | 'checklist' | 'table' | 'linkcard' | 'text';
+export type SmartPasteMode =
+  | 'flowchart'
+  | 'mindmap'
+  | 'checklist'
+  | 'table'
+  | 'stickyMatrix'
+  | 'linkcard'
+  | 'text';
 
 export function buildElementsFromSmartPaste(
   rawText: string,
@@ -1135,6 +1145,105 @@ export function buildElementsFromSmartPaste(
         tableData: { rows: normalizedRows, headerRow: true },
       }),
     ];
+  }
+
+  if (mode === 'stickyMatrix') {
+    const rawRows = rawText
+      .trim()
+      .split(/\r?\n/)
+      .filter((l) => l.trim() && !/^\|?[\s-:|]+\|?$/.test(l));
+    const parsedRows = rawRows.map((row) => {
+      if (row.includes('\t')) return row.split('\t').map((c) => c.trim());
+      if (row.includes('|')) {
+        return row
+          .replace(/^\|/, '')
+          .replace(/\|$/, '')
+          .split('|')
+          .map((c) => c.trim());
+      }
+      if (row.includes(',')) return row.split(',').map((c) => c.trim());
+      return [row.replace(/^([-*•+]|\d+[.)]|\[\s?[xX]?\])\s+/, '').trim()];
+    });
+    const isMultiCol = parsedRows.some((r) => r.length > 1);
+    const palette =
+      theme === 'dark'
+        ? [
+            { bg: '#332512', stroke: '#f59e0b', text: '#fef3c7' },
+            { bg: '#102b23', stroke: '#34d399', text: '#d1fae5' },
+            { bg: '#172240', stroke: '#6e91ff', text: '#dbeafe' },
+            { bg: '#2e1a36', stroke: '#c084fc', text: '#f3e8ff' },
+            { bg: '#381924', stroke: '#fb7185', text: '#ffe4e6' },
+          ]
+        : [
+            { bg: '#fef08a', stroke: '#eab308', text: '#1f2937' },
+            { bg: '#bbf7d0', stroke: '#22c55e', text: '#1f2937' },
+            { bg: '#bfdbfe', stroke: '#3b82f6', text: '#1f2937' },
+            { bg: '#e9d5ff', stroke: '#a855f7', text: '#1f2937' },
+            { bg: '#fed7aa', stroke: '#f97316', text: '#1f2937' },
+          ];
+    const cardW = 180;
+    const cardH = 168;
+    const gap = 22;
+
+    if (isMultiCol) {
+      const cols = Math.min(6, Math.max(2, ...parsedRows.map((r) => r.length)));
+      const rows = parsedRows.slice(0, 8);
+      const totalW = cols * cardW + (cols - 1) * gap;
+      const totalH = rows.length * cardH + (rows.length - 1) * gap;
+      const startX = Math.round(origin.x - totalW / 2);
+      const startY = Math.round(origin.y - totalH / 2);
+      const stickies: ExcalidrawElement[] = [];
+      rows.forEach((rowCells, rIdx) => {
+        rowCells.slice(0, cols).forEach((cellText, cIdx) => {
+          if (!cellText) return;
+          const swatch = palette[cIdx % palette.length];
+          stickies.push(
+            createExcalidrawElement({
+              type: 'sticky',
+              x: startX + cIdx * (cardW + gap),
+              y: startY + rIdx * (cardH + gap),
+              width: cardW,
+              height: cardH,
+              backgroundColor: swatch.bg,
+              strokeColor: swatch.stroke,
+              textColor: swatch.text,
+              fillStyle: 'solid',
+              shadow: 'subtle',
+              fontSize: 15,
+              text: cellText,
+            })
+          );
+        });
+      });
+      return stickies;
+    }
+
+    const items = lines.slice(0, 20);
+    const cols = Math.min(4, Math.max(2, Math.ceil(Math.sqrt(items.length))));
+    const rowCount = Math.ceil(items.length / cols);
+    const totalW = cols * cardW + (cols - 1) * gap;
+    const totalH = rowCount * cardH + (rowCount - 1) * gap;
+    const startX = Math.round(origin.x - totalW / 2);
+    const startY = Math.round(origin.y - totalH / 2);
+    return items.map((itemText, idx) => {
+      const cIdx = idx % cols;
+      const rIdx = Math.floor(idx / cols);
+      const swatch = palette[idx % palette.length];
+      return createExcalidrawElement({
+        type: 'sticky',
+        x: startX + cIdx * (cardW + gap),
+        y: startY + rIdx * (cardH + gap),
+        width: cardW,
+        height: cardH,
+        backgroundColor: swatch.bg,
+        strokeColor: swatch.stroke,
+        textColor: swatch.text,
+        fillStyle: 'solid',
+        shadow: 'subtle',
+        fontSize: 15,
+        text: itemText,
+      });
+    });
   }
 
   if (mode === 'checklist') {

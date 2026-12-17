@@ -14,10 +14,17 @@ import {
   createStoryboardFrameElement,
   createWireframeKitElement,
   formatCircledCalloutNumber,
+  resolveSketchPaletteForTheme,
 } from './workspaceModeEngine';
 import { spawnMindmapBranch } from './canvasProEngine';
-import { createExcalidrawElement } from './excalidrawEngine';
+import {
+  createExcalidrawElement,
+  exportElementsToSVGString,
+  extractSceneFromCalqueSVG,
+} from './excalidrawEngine';
 import { CANVAS_TEMPLATES, instantiateCanvasTemplate } from './canvasTemplates';
+import { freedrawToSvgFragment } from './traceInkGeometry';
+import { buildRoundedElbowPath, buildSquircleSvgPath } from './sketchDefaults';
 
 describe('Sketch Sub-App Visual Identity & Curated Palettes', () => {
   it('defines locked modern Sketch light theme and Pro Dark theme defaults', () => {
@@ -167,5 +174,152 @@ describe('Sketch-First Starter Templates', () => {
     assert.ok(sketchnotes.elements.some((e) => e.shapeVariant === 'curly-brace'));
     assert.ok(sketchnotes.elements.some((e) => e.shapeVariant === 'index-card'));
     assert.ok(sketchnotes.elements.some((e) => e.shapeVariant === 'speech-bubble'));
+  });
+});
+
+describe('Calque Trace Parity: Dark Cobalt Palette, SVG Round-Trip, Brush Taper & Geometry', () => {
+  it('preserves dark architectural canvas when applying Cobalt Architectural in dark mode', () => {
+    const cobalt = SKETCH_CURATED_PALETTES.find((p) => p.id === 'cobalt-architectural')!;
+    const darkCobalt = resolveSketchPaletteForTheme(cobalt, 'dark');
+    assert.equal(darkCobalt.targetTheme, 'dark');
+    assert.equal(darkCobalt.canvasBg, '#0B1220');
+    assert.equal(darkCobalt.defaultInk, '#93C5FD');
+
+    const lightCobalt = resolveSketchPaletteForTheme(cobalt, 'light');
+    assert.equal(lightCobalt.targetTheme, 'light');
+    assert.equal(lightCobalt.canvasBg, '#F4F7FC');
+  });
+
+  it('embeds lossless Calque scene metadata in exported SVG and restores editable attributes cleanly', () => {
+    const washiStroke = createExcalidrawElement({
+      id: 'washi_1',
+      type: 'freedraw',
+      x: 40,
+      y: 50,
+      width: 120,
+      height: 20,
+      strokeColor: '#2563EB',
+      strokeWidth: 4,
+      brushStyle: 'washi',
+      washiPattern: 'botanical',
+      points: [
+        { x: 0, y: 0 },
+        { x: 60, y: 10 },
+        { x: 120, y: 4 },
+      ],
+    });
+    const maskedImage = createExcalidrawElement({
+      id: 'img_1',
+      type: 'image',
+      x: 200,
+      y: 40,
+      width: 160,
+      height: 120,
+      imageDataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      imageMask: 'squircle',
+      imageCrop: { left: 0.1, top: 0.05, right: 0.1, bottom: 0.05 },
+    });
+    const elbowArrow = createExcalidrawElement({
+      id: 'arr_1',
+      type: 'arrow',
+      x: 40,
+      y: 220,
+      width: 180,
+      height: 80,
+      arrowRouting: 'elbow',
+      roundness: true,
+      points: [
+        { x: 0, y: 0 },
+        { x: 180, y: 80 },
+      ],
+    });
+
+    const svg = exportElementsToSVGString([washiStroke, maskedImage, elbowArrow], '#0B1220');
+    assert.ok(svg.includes('data-calque-scene="'));
+    assert.ok(svg.includes('data-washi-pattern="botanical"'));
+    assert.ok(svg.includes('<clipPath id="imgclip_img_1">'));
+
+    const restored = extractSceneFromCalqueSVG(svg);
+    assert.ok(restored);
+    assert.equal(restored!.appState?.viewBackgroundColor, '#0B1220');
+    assert.equal(restored!.elements.length, 3);
+    const rWashi = restored!.elements.find((e) => e.id === 'washi_1')!;
+    const rImg = restored!.elements.find((e) => e.id === 'img_1')!;
+    const rArr = restored!.elements.find((e) => e.id === 'arr_1')!;
+    assert.equal(rWashi.washiPattern, 'botanical');
+    assert.equal(rImg.imageMask, 'squircle');
+    assert.deepEqual(rImg.imageCrop, { left: 0.1, top: 0.05, right: 0.1, bottom: 0.05 });
+    assert.equal(rArr.arrowRouting, 'elbow');
+  });
+
+  it('renders SVG washi tape patterns and tapered marker/fineliner ink outlines', () => {
+    const basePts = [
+      { x: 0, y: 0 },
+      { x: 24, y: 8 },
+      { x: 52, y: 4 },
+      { x: 84, y: 12 },
+    ];
+    const gridWashi = createExcalidrawElement({
+      id: 'w_grid',
+      type: 'freedraw',
+      x: 10,
+      y: 10,
+      brushStyle: 'washi',
+      washiPattern: 'grid',
+      strokeWidth: 4,
+      points: basePts,
+    });
+    const botanicalWashi = createExcalidrawElement({
+      id: 'w_bot',
+      type: 'freedraw',
+      x: 10,
+      y: 10,
+      brushStyle: 'washi',
+      washiPattern: 'botanical',
+      strokeWidth: 4,
+      points: basePts,
+    });
+    const markerInk = createExcalidrawElement({
+      id: 'm_ink',
+      type: 'freedraw',
+      x: 10,
+      y: 10,
+      brushStyle: 'marker',
+      strokeWidth: 4,
+      points: basePts,
+    });
+    const finelinerInk = createExcalidrawElement({
+      id: 'f_ink',
+      type: 'freedraw',
+      x: 10,
+      y: 10,
+      brushStyle: 'fineliner',
+      strokeWidth: 2,
+      points: basePts,
+    });
+
+    assert.ok(freedrawToSvgFragment(gridWashi, 1).includes('data-washi-pattern="grid"'));
+    assert.ok(freedrawToSvgFragment(botanicalWashi, 1).includes('<ellipse'));
+    assert.ok(freedrawToSvgFragment(markerInk, 1).includes('Z" fill='));
+    assert.ok(freedrawToSvgFragment(finelinerInk, 1).includes('Z" fill='));
+  });
+
+  it('builds valid squircle and rounded elbow SVG paths', () => {
+    const squircle = buildSquircleSvgPath(10, 20, 120, 90);
+    assert.ok(squircle.startsWith('M '));
+    assert.ok(squircle.includes('C '));
+    assert.ok(squircle.endsWith('Z'));
+
+    const elbow = buildRoundedElbowPath(
+      [
+        { x: 0, y: 0 },
+        { x: 80, y: 0 },
+        { x: 80, y: 60 },
+      ],
+      16
+    );
+    assert.ok(elbow.startsWith('M 0 0'));
+    assert.ok(elbow.includes('Q 80 0,'));
+    assert.ok(elbow.endsWith('L 80 60'));
   });
 });

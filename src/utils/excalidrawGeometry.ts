@@ -1,7 +1,27 @@
-import type { ExcalidrawElement, Point } from '../types/excalidraw.ts';
+import type { ArrowBinding, ExcalidrawElement, Point } from '../types/excalidraw.ts';
 import { getNormalizedBounds } from './excalidrawEngine.ts';
 import { computeConnectorGeometry, computeParallelLaneOffset } from './connectorRouting.ts';
 export { getNormalizedBounds };
+
+export function computeErdTableMetrics(height: number, bodyRowCount: number): { headerH: number; rowH: number } {
+  const headerH = height >= 90 ? 38 : Math.max(28, height * 0.34);
+  const rowH = bodyRowCount > 0 ? (height - headerH) / bodyRowCount : height - headerH;
+  return { headerH, rowH };
+}
+
+export function getErdTableRowCenterY(
+  el: Pick<ExcalidrawElement, 'y' | 'height' | 'tableData'>,
+  columnName?: string
+): number | null {
+  const rows = el.tableData?.rows;
+  if (!rows || rows.length <= 1 || !columnName) return null;
+  const bodyRows = rows.slice(1);
+  const targetLower = columnName.trim().toLowerCase();
+  const colIdx = bodyRows.findIndex((r) => (r[0] || '').trim().toLowerCase() === targetLower);
+  if (colIdx < 0) return null;
+  const { headerH, rowH } = computeErdTableMetrics(el.height, bodyRows.length);
+  return el.y + headerH + colIdx * rowH + rowH / 2;
+}
 
 export type ResizeHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate';
 export type ConnectorEndpointHandle = 'start' | 'end';
@@ -763,9 +783,31 @@ export function getShapeAnchorPoint(shape: ExcalidrawElement, targetPoint: Point
 function resolveBoundAnchorPoint(
   shape: ExcalidrawElement,
   fallbackTargetPoint: Point,
-  binding?: { gap?: number; port?: 'top' | 'right' | 'bottom' | 'left' | 'center' } | null
+  binding?: ArrowBinding | null,
+  oppositeShape?: ExcalidrawElement | null
 ): Point {
   const gap = binding?.gap ?? 6;
+  const colY =
+    binding?.columnName && (shape.shapeVariant === 'erd-table' || shape.type === 'table')
+      ? getErdTableRowCenterY(shape, binding.columnName)
+      : null;
+
+  if (colY !== null) {
+    const b = getNormalizedBounds(shape);
+    if (oppositeShape) {
+      const ob = getNormalizedBounds(oppositeShape);
+      if (ob.centerX >= b.centerX) {
+        return { x: b.maxX + gap, y: Math.round(colY) };
+      }
+      return { x: b.minX - gap, y: Math.round(colY) };
+    }
+    if (binding?.port === 'left') return { x: b.minX - gap, y: Math.round(colY) };
+    if (binding?.port === 'right') return { x: b.maxX + gap, y: Math.round(colY) };
+    return fallbackTargetPoint.x >= b.centerX
+      ? { x: b.maxX + gap, y: Math.round(colY) }
+      : { x: b.minX - gap, y: Math.round(colY) };
+  }
+
   if (binding?.port && binding.port !== 'center') {
     const b = getNormalizedBounds(shape);
     switch (binding.port) {
@@ -824,11 +866,22 @@ export function recomputeBoundArrows(
       ? { x: getNormalizedBounds(startTarget).centerX, y: getNormalizedBounds(startTarget).centerY }
       : startPt;
 
+    let nextStartBinding = el.startBinding;
+    let nextEndBinding = el.endBinding;
+
     if (startTarget && !startTarget.isDeleted) {
-      startPt = resolveBoundAnchorPoint(startTarget, endCenter, el.startBinding);
+      startPt = resolveBoundAnchorPoint(startTarget, endCenter, el.startBinding, endTarget);
+      if (el.startBinding?.columnName && endTarget) {
+        const nextPort = getNormalizedBounds(endTarget).centerX >= getNormalizedBounds(startTarget).centerX ? 'right' : 'left';
+        nextStartBinding = { ...el.startBinding, port: nextPort };
+      }
     }
     if (endTarget && !endTarget.isDeleted) {
-      endPt = resolveBoundAnchorPoint(endTarget, startCenter, el.endBinding);
+      endPt = resolveBoundAnchorPoint(endTarget, startCenter, el.endBinding, startTarget);
+      if (el.endBinding?.columnName && startTarget) {
+        const nextPort = getNormalizedBounds(startTarget).centerX >= getNormalizedBounds(endTarget).centerX ? 'right' : 'left';
+        nextEndBinding = { ...el.endBinding, port: nextPort };
+      }
     }
 
     const dStartX = startPt.x - oldStart.x;
@@ -905,6 +958,8 @@ export function recomputeBoundArrows(
       height: endPt.y - startPt.y,
       points: nextPoints,
       controlPoint: nextControlPoint,
+      startBinding: nextStartBinding,
+      endBinding: nextEndBinding,
       version: el.version + 1,
     };
   });

@@ -126,6 +126,7 @@ export interface ArchitectWorkbenchShellProps {
   onDrillDownPage: (pageId: string) => void;
   drillBreadcrumbs: Array<{ id: string; name: string }>;
   onNavigateBreadcrumb: (pageId: string) => void;
+  onStepUpDrill?: () => void;
   // Stencils, Pages & Outline
   pages: ScenePage[];
   activePageId: string;
@@ -143,7 +144,9 @@ export interface ArchitectWorkbenchShellProps {
   tool: ElementType;
   onSelectTool: (tool: ElementType) => void;
   onAutoLayout: (dir: 'horizontal' | 'vertical') => void;
+  onAutoArrange?: (dir: 'TB' | 'LR') => void;
   onAutoLegend: () => void;
+  onSyncSchemaToAtlas?: () => void;
   // Zoom & Map
   zoomPct: number;
   onZoomIn: () => void;
@@ -281,6 +284,7 @@ export function ArchitectWorkbenchShell({
   onDrillDownPage,
   drillBreadcrumbs,
   onNavigateBreadcrumb,
+  onStepUpDrill,
   pages,
   activePageId,
   onSelectPage,
@@ -296,7 +300,9 @@ export function ArchitectWorkbenchShell({
   tool,
   onSelectTool,
   onAutoLayout,
+  onAutoArrange,
   onAutoLegend,
+  onSyncSchemaToAtlas,
   zoomPct,
   onZoomIn,
   onZoomOut,
@@ -1114,6 +1120,45 @@ export function ArchitectWorkbenchShell({
           </div>
         )}
 
+        {(drillBreadcrumbs.length > 1 || c4Level !== 'L2') && (
+          <nav
+            aria-label="C4 Drill-Down Breadcrumbs"
+            data-testid="architect-c4-breadcrumb-bar"
+            onPointerDown={(e) => e.stopPropagation()}
+            className={`pointer-events-auto absolute ${presentMode ? 'top-13' : 'top-3'} left-1/2 -translate-x-1/2 z-30 h-8 px-3 rounded-full bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border-strong)] shadow-md flex items-center gap-2 text-[11.5px] text-[var(--velum-ink)] max-w-[calc(100%-32px)]`}
+          >
+            <span className="px-1.5 py-0.5 rounded bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-mono text-[10px] font-bold shrink-0">
+              {c4Level}
+            </span>
+            <div className="flex items-center gap-1 min-w-0 truncate">
+              {drillBreadcrumbs.map((crumb, idx) => (
+                <React.Fragment key={`bar-${crumb.id}_${idx}`}>
+                  {idx > 0 && <span className="text-[var(--velum-ink-muted)]">›</span>}
+                  <button
+                    type="button"
+                    onClick={() => onNavigateBreadcrumb(crumb.id)}
+                    className={`truncate cursor-pointer hover:text-[var(--velum-accent)] ${
+                      idx === drillBreadcrumbs.length - 1 ? 'font-semibold text-[var(--velum-ink)]' : 'text-[var(--velum-ink-secondary)]'
+                    }`}
+                  >
+                    {crumb.name}
+                  </button>
+                </React.Fragment>
+              ))}
+            </div>
+            {onStepUpDrill && (
+              <button
+                type="button"
+                data-testid="architect-drill-up-btn"
+                onClick={onStepUpDrill}
+                className="h-5.5 px-2 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[10.5px] font-semibold shrink-0 cursor-pointer transition-colors"
+              >
+                Up 1 Level
+              </button>
+            )}
+          </nav>
+        )}
+
         {!zenMode && !presentMode && !leftOpen && (
           <button
             type="button"
@@ -1302,12 +1347,22 @@ export function ArchitectWorkbenchShell({
 
               <button
                 type="button"
+                data-testid="architect-auto-arrange-btn"
+                title="Hierarchical Auto-Arrange Graph"
+                onClick={() => (onAutoArrange ? onAutoArrange('LR') : onAutoLayout('horizontal'))}
+                className="h-7 px-1.5 rounded-[6px] inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <IconUntangle className="w-3.5 h-3.5" />
+                <span>Arrange</span>
+              </button>
+
+              <button
+                type="button"
                 data-testid="architect-auto-layout-lr"
                 title="Auto-Layout Left → Right"
                 onClick={() => onAutoLayout('horizontal')}
-                className="h-7 px-1.5 rounded-[6px] inline-flex items-center gap-1 text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-7 px-1.5 rounded-[6px] inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <IconUntangle className="w-3.5 h-3.5" />
                 <span>LR</span>
               </button>
 
@@ -1316,7 +1371,7 @@ export function ArchitectWorkbenchShell({
                 data-testid="architect-auto-layout-td"
                 title="Auto-Layout Top → Down"
                 onClick={() => onAutoLayout('vertical')}
-                className="h-7 px-1.5 rounded-[6px] inline-flex items-center gap-1 text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-7 px-1.5 rounded-[6px] inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>TD</span>
               </button>
@@ -1326,34 +1381,30 @@ export function ArchitectWorkbenchShell({
                 data-testid="architect-auto-legend-btn"
                 title="Generate Architecture Legend"
                 onClick={onAutoLegend}
-                className="h-7 px-2 rounded-[6px] inline-flex items-center gap-1 text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-7 px-1.5 rounded-[6px] inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>Legend</span>
               </button>
 
-              <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
+              {!(rightOpen && rightTab === 'dsl') && (
+                <>
+                  <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
 
-              <button
-                type="button"
-                data-testid="architect-docs-split-toggle"
-                data-active={rightOpen && rightTab === 'dsl' ? 'true' : 'false'}
-                onClick={() => {
-                  if (rightOpen && rightTab === 'dsl') {
-                    onToggleRight();
-                  } else {
-                    onChangeRightTab('dsl');
-                    if (!rightOpen) onToggleRight();
-                  }
-                }}
-                className={`h-7 px-2.5 rounded-[6px] inline-flex items-center gap-1.5 text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  rightOpen && rightTab === 'dsl'
-                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/35'
-                    : 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] hover:bg-[var(--velum-accent-hover)]'
-                }`}
-              >
-                <IconCode className="w-3.5 h-3.5" />
-                <span>Code & Schema</span>
-              </button>
+                  <button
+                    type="button"
+                    data-testid="architect-docs-split-toggle"
+                    data-active="false"
+                    onClick={() => {
+                      onChangeRightTab('dsl');
+                      if (!rightOpen) onToggleRight();
+                    }}
+                    className="h-7 px-2 rounded-[6px] inline-flex items-center gap-1 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors bg-[var(--velum-accent)] text-[var(--velum-on-accent)] hover:bg-[var(--velum-accent-hover)]"
+                  >
+                    <IconCode className="w-3.5 h-3.5" />
+                    <span>Code & Schema</span>
+                  </button>
+                </>
+              )}
             </div>
 
             {/* BOTTOM-RIGHT MINIMAL ZOOM STRIP */}
@@ -1527,6 +1578,7 @@ export function ArchitectWorkbenchShell({
                 onCompileToCanvas={onCompileDslToCanvas}
                 onResetLayoutOverrides={onResetDslOverrides}
                 onHighlightDriftNodes={onHighlightDriftNodes}
+                onSyncSchemaToAtlas={onSyncSchemaToAtlas}
                 onFocusElement={(id) => {
                   onSelectIds([id]);
                   onFocusElement(id);
@@ -1752,39 +1804,119 @@ export function ArchitectWorkbenchShell({
                     </section>
                   )}
 
-                  {/* Connector Routing (Orthogonal / Curved / Straight) */}
+                  {/* Connector Routing & ERD Cardinality */}
                   {isConnector && (
-                    <section className="p-3.5 space-y-2.5">
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                        Connector Routing
+                    <section className="p-3.5 space-y-3">
+                      <div className="space-y-2">
+                        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                          ERD Cardinality
+                        </div>
+                        <div className="grid grid-cols-4 gap-1">
+                          {(
+                            [
+                              { id: '1:1', start: 'one-mandatory', end: 'one-mandatory' },
+                              { id: '1:N', start: 'one-mandatory', end: 'many-mandatory' },
+                              { id: 'N:1', start: 'many-mandatory', end: 'one-mandatory' },
+                              { id: 'N:M', start: 'many-mandatory', end: 'many-mandatory' },
+                            ] as const
+                          ).map((preset) => {
+                            const isActive =
+                              primary.startArrowhead === preset.start &&
+                              (primary.endArrowhead === preset.end ||
+                                (preset.end === 'many-mandatory' && primary.endArrowhead === 'many-optional'));
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                data-testid={`arch-cardinality-${preset.id.replace(':', '-')}`}
+                                onClick={() =>
+                                  onPatchSelected(
+                                    {
+                                      startArrowhead: preset.start,
+                                      endArrowhead: preset.end,
+                                    },
+                                    `Set Cardinality ${preset.id}`
+                                  )
+                                }
+                                className={`h-7 rounded-[6px] font-mono text-[11px] font-semibold cursor-pointer ${
+                                  isActive
+                                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40'
+                                    : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                                }`}
+                              >
+                                {preset.id}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <button
+                          type="button"
+                          data-testid="arch-cardinality-nullable"
+                          onClick={() => {
+                            const currentlyOptional =
+                              primary.endArrowhead === 'many-optional' ||
+                              primary.endArrowhead === 'one-optional' ||
+                              primary.startArrowhead === 'one-optional';
+                            onPatchSelected(
+                              {
+                                endArrowhead:
+                                  primary.endArrowhead === 'many-mandatory' || primary.endArrowhead === 'crowsfoot'
+                                    ? 'many-optional'
+                                    : primary.endArrowhead === 'many-optional'
+                                    ? 'many-mandatory'
+                                    : primary.endArrowhead === 'one-optional'
+                                    ? 'one-mandatory'
+                                    : 'one-optional',
+                              },
+                              currentlyOptional ? 'Set Mandatory FK' : 'Set Nullable FK'
+                            );
+                          }}
+                          className={`w-full h-7 px-2.5 rounded-[6px] border text-[11px] font-medium flex items-center justify-between cursor-pointer ${
+                            primary.endArrowhead === 'many-optional' || primary.endArrowhead === 'one-optional'
+                              ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                              : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
+                          }`}
+                        >
+                          <span>Nullable Relationship (0..N)</span>
+                          <span className="font-mono text-[10px]">
+                            {primary.endArrowhead === 'many-optional' || primary.endArrowhead === 'one-optional' ? 'YES' : 'NO'}
+                          </span>
+                        </button>
                       </div>
-                      <div className="grid grid-cols-3 gap-1">
-                        {(
-                          [
-                            { id: 'elbow' as ArrowRouting, label: 'Orthogonal' },
-                            { id: 'curved' as ArrowRouting, label: 'Curved' },
-                            { id: 'straight' as ArrowRouting, label: 'Straight' },
-                          ] as const
-                        ).map((rt) => (
-                          <button
-                            key={rt.id}
-                            type="button"
-                            data-testid={`arch-routing-${rt.id}`}
-                            onClick={() => onPatchSelected({ arrowRouting: rt.id }, 'Connector Routing')}
-                            className={`h-7.5 rounded-[6px] text-[11px] font-medium cursor-pointer ${
-                              (primary.arrowRouting || 'elbow') === rt.id
-                                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                                : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
-                            }`}
-                          >
-                            {rt.label}
-                          </button>
-                        ))}
+
+                      <div className="space-y-2">
+                        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                          Connector Routing
+                        </div>
+                        <div className="grid grid-cols-3 gap-1">
+                          {(
+                            [
+                              { id: 'elbow' as ArrowRouting, label: 'Orthogonal' },
+                              { id: 'curved' as ArrowRouting, label: 'Curved' },
+                              { id: 'straight' as ArrowRouting, label: 'Straight' },
+                            ] as const
+                          ).map((rt) => (
+                            <button
+                              key={rt.id}
+                              type="button"
+                              data-testid={`arch-routing-${rt.id}`}
+                              onClick={() => onPatchSelected({ arrowRouting: rt.id }, 'Connector Routing')}
+                              className={`h-7.5 rounded-[6px] text-[11px] font-medium cursor-pointer ${
+                                (primary.arrowRouting || 'elbow') === rt.id
+                                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                                  : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
+                              }`}
+                            >
+                              {rt.label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                       <label className="block space-y-1">
                         <span className="text-[11px] text-[var(--velum-ink-secondary)]">Protocol Label</span>
                         <input
                           type="text"
+                          data-testid="arch-connector-label-input"
                           value={primary.text || ''}
                           placeholder="HTTPS · gRPC · SQL · Kafka"
                           onChange={(e) => onPatchSelected({ text: e.target.value }, 'Protocol Label')}

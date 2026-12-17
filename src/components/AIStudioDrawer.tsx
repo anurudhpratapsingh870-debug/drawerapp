@@ -13,6 +13,10 @@ import {
   generateLocalWireframeCode,
 } from '../utils/excalidrawEngine';
 import {
+  WireframePreviewWidthMode,
+  sanitizeOrFallbackWireframeHtmlPreview,
+} from '../utils/wireframeCodeCompiler';
+import {
   serializeElementsToMermaid,
   exportBoardToMarkdownRFC,
   syncMermaidPreservingPositions,
@@ -284,8 +288,11 @@ export function AIStudioDrawer({
   // 4. Wireframe-to-Code state (STRICTLY PRESERVED)
   const [targetLanguage, setTargetLanguage] = useState<TargetCodeLanguage>('react-tailwind');
   const [codeTheme, setCodeTheme] = useState<'light' | 'dark'>(appTheme);
+  const [previewWidthMode, setPreviewWidthMode] = useState<WireframePreviewWidthMode>('desktop');
   const [generatedCode, setGeneratedCode] = useState<string>('');
   const [liveHtmlPreview, setLiveHtmlPreview] = useState<string>('');
+  const [rawHtmlPreview, setRawHtmlPreview] = useState<string | null>(null);
+  const wireframePreviewElementsRef = useRef<ExcalidrawElement[]>([]);
   const [isGeneratingCode, setIsGeneratingCode] = useState(false);
   const [codeNotice, setCodeNotice] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
@@ -430,18 +437,30 @@ export function AIStudioDrawer({
   }, [diagramPrompt, selectedElements, currentElements, folderContext, folderName, aiOpMode]);
 
   const handleCompileWireframeToCode = useCallback(
-    async (langOverride?: TargetCodeLanguage, themeOverride?: 'light' | 'dark') => {
+    async (
+      langOverride?: TargetCodeLanguage,
+      themeOverride?: 'light' | 'dark',
+      widthOverride?: WireframePreviewWidthMode
+    ) => {
       const activeLang = langOverride || targetLanguage;
       const activeTheme = themeOverride || codeTheme;
+      const activeWidth = widthOverride || previewWidthMode;
       const elementsSnapshot = selectedElements.length > 0 ? selectedElements : currentElementsRef.current;
+      wireframePreviewElementsRef.current = elementsSnapshot;
 
       setIsGeneratingCode(true);
       setCodeNotice('');
 
       const localCode = generateLocalWireframeCode(elementsSnapshot, activeLang, activeTheme);
       const localHtml = generateLocalWireframeCode(elementsSnapshot, 'html-tailwind', activeTheme);
+      const safeLocalHtml = sanitizeOrFallbackWireframeHtmlPreview(localHtml, elementsSnapshot, {
+        theme: activeTheme,
+        widthMode: activeWidth,
+        title: scene.title || 'WireframePreview',
+      });
       setGeneratedCode(localCode);
-      setLiveHtmlPreview(localHtml);
+      setRawHtmlPreview(localHtml);
+      setLiveHtmlPreview(safeLocalHtml);
 
       try {
         const elementsSummary = elementsSnapshot
@@ -473,7 +492,15 @@ export function AIStudioDrawer({
         const data = await res.json();
         if (res.ok && data.sourceCode) {
           setGeneratedCode(data.sourceCode);
-          if (data.htmlPreview) setLiveHtmlPreview(data.htmlPreview);
+          const candidateHtml = typeof data.htmlPreview === 'string' ? data.htmlPreview : localHtml;
+          setRawHtmlPreview(candidateHtml);
+          setLiveHtmlPreview(
+            sanitizeOrFallbackWireframeHtmlPreview(candidateHtml, elementsSnapshot, {
+              theme: activeTheme,
+              widthMode: activeWidth,
+              title: scene.title || 'WireframePreview',
+            })
+          );
           setCodeNotice(`Compiled with Cloud AI (${data.languageLabel || activeLang}).`);
         } else {
           setCodeNotice(`Compiled offline via deterministic Calque ${activeLang} AST engine.`);
@@ -484,14 +511,32 @@ export function AIStudioDrawer({
         setIsGeneratingCode(false);
       }
     },
-    [targetLanguage, codeTheme, selectedElements]
+    [targetLanguage, codeTheme, previewWidthMode, selectedElements, scene.title]
   );
 
   useEffect(() => {
     if (isOpen && activeTab === 'wireframe') {
-      void handleCompileWireframeToCode(targetLanguage, codeTheme);
+      void handleCompileWireframeToCode(targetLanguage, codeTheme, previewWidthMode);
     }
-  }, [isOpen, activeTab, targetLanguage, codeTheme, handleCompileWireframeToCode]);
+  }, [isOpen, activeTab, targetLanguage, codeTheme, previewWidthMode, handleCompileWireframeToCode]);
+
+  const sanitizedDrawerPreview = useMemo(
+    () =>
+      sanitizeOrFallbackWireframeHtmlPreview(
+        rawHtmlPreview || liveHtmlPreview,
+        wireframePreviewElementsRef.current.length > 0
+          ? wireframePreviewElementsRef.current
+          : selectedElements.length > 0
+          ? selectedElements
+          : currentElements,
+        {
+          theme: codeTheme,
+          widthMode: previewWidthMode,
+          title: scene.title || 'WireframePreview',
+        }
+      ),
+    [rawHtmlPreview, liveHtmlPreview, selectedElements, currentElements, codeTheme, previewWidthMode, scene.title]
+  );
 
   if (!isOpen) return null;
 
@@ -1895,30 +1940,62 @@ export function AIStudioDrawer({
               </div>
 
               <div className="rounded-[12px] border border-[var(--velum-border-strong)] overflow-hidden bg-[var(--velum-surface)] flex flex-col">
-                <div className="flex items-center justify-between px-3.5 py-2 bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-xs font-semibold text-[var(--velum-ink)]">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] text-xs font-semibold text-[var(--velum-ink)]">
                   <span>Live Interactive Preview</span>
-                  <span className="text-[10.5px] font-normal text-[var(--velum-ink-muted)]">
-                    {selectedElements.length > 0 ? `${selectedElements.length} selected` : 'Full canvas'}
-                  </span>
+                  <div className="flex items-center gap-1">
+                    {(
+                      [
+                        { id: 'mobile' as const, label: '390px' },
+                        { id: 'tablet' as const, label: '768px' },
+                        { id: 'desktop' as const, label: '1280px' },
+                      ] as const
+                    ).map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        data-testid={`drawer-wireframe-width-${preset.id}`}
+                        onClick={() => setPreviewWidthMode(preset.id)}
+                        className={`px-1.5 py-0.5 rounded-[5px] text-[10px] font-mono cursor-pointer transition-colors ${
+                          previewWidthMode === preset.id
+                            ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
+                            : 'bg-[var(--velum-surface)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <iframe
-                  title="Wireframe to Code Live Preview"
-                  srcDoc={liveHtmlPreview}
-                  className="w-full h-64 min-h-[240px] border-0 bg-white block"
-                  sandbox="allow-scripts"
-                />
+                <div className="w-full h-64 min-h-[240px] overflow-auto bg-[var(--velum-canvas-bg)] p-2 flex justify-center">
+                  <iframe
+                    data-testid="drawer-wireframe-preview-iframe"
+                    title="Wireframe to Code Live Preview"
+                    srcDoc={sanitizedDrawerPreview}
+                    style={{
+                      width:
+                        previewWidthMode === 'mobile'
+                          ? '390px'
+                          : previewWidthMode === 'tablet'
+                          ? '768px'
+                          : '100%',
+                      maxWidth: '100%',
+                    }}
+                    className="h-full min-h-[224px] border-0 bg-white block rounded-[6px] shadow-xs transition-all duration-150"
+                    sandbox="allow-scripts"
+                  />
+                </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 5: DEVELOPER FILE IMPORT (.excalidraw, .drawio, .xml, .mmd, .sql, .prisma, .json) */}
+        {/* TAB 5: DEVELOPER FILE IMPORT (.excalidraw, .drawio, .xml, .mmd, .sql, .prisma, .json, .svg) */}
         {activeTab === 'import' && (
           <div data-testid="developer-import-panel" className="space-y-3.5">
             <input
               ref={importFileInputRef}
               type="file"
-              accept=".excalidraw,.drawio,.xml,.mmd,.mermaid,.sql,.prisma,.json"
+              accept=".excalidraw,.drawio,.xml,.mmd,.mermaid,.sql,.prisma,.json,.svg"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];

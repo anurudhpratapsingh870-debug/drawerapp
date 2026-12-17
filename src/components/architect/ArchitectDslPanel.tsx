@@ -22,6 +22,8 @@ import { parseSQLDDLToElements } from '../../utils/structuredParsers';
 import { parseMermaidToExcalidraw } from '../../utils/excalidrawEngine';
 import { authorizedFetch } from '../../services/clientAuth';
 import {
+  SchemaDocument,
+  computeSchemaDiffMigration,
   convertPrismaToEraserDsl,
   convertSqlToEraserDsl,
   detectArchitectureDrift,
@@ -38,6 +40,8 @@ import {
 } from '../../utils/schemaEngine';
 import {
   IconCheck,
+  IconChevronLeft,
+  IconChevronRight,
   IconCode,
   IconCopy,
   IconDatabase,
@@ -186,6 +190,7 @@ export interface ArchitectDslPanelProps {
   onResetLayoutOverrides: () => void;
   onHighlightDriftNodes?: (ids: string[]) => void;
   onFocusElement?: (elementId: string) => void;
+  onSyncSchemaToAtlas?: () => void;
 }
 
 export function ArchitectDslPanel({
@@ -198,19 +203,22 @@ export function ArchitectDslPanel({
   onResetLayoutOverrides,
   onHighlightDriftNodes,
   onFocusElement,
+  onSyncSchemaToAtlas,
 }: ArchitectDslPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
+  const tabStripRef = useRef<HTMLDivElement | null>(null);
   const lastAutoCompiledDslRef = useRef<string>(dslCode);
 
   const [activeTab, setActiveTab] = useState<DslPanelTab>('dsl');
   const [sqlCode, setSqlCode] = useState('');
-  const [sqlDialect, setSqlDialect] = useState<'postgresql' | 'mysql' | 'sqlite'>('postgresql');
+  const [schemaDialect, setSchemaDialect] = useState<'postgresql' | 'mysql' | 'sqlite'>('postgresql');
   const [prismaCode, setPrismaCode] = useState('');
-  const [drizzleDialect, setDrizzleDialect] = useState<'postgresql' | 'mysql' | 'sqlite'>('postgresql');
   const [drizzleOutputFormat, setDrizzleOutputFormat] = useState<'drizzle' | 'dbml'>('drizzle');
   const [dictSearch, setDictSearch] = useState('');
+  const [showMigrationDiff, setShowMigrationDiff] = useState(false);
+  const [baselineSchemaDoc, setBaselineSchemaDoc] = useState<SchemaDocument | null>(null);
 
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -227,11 +235,47 @@ export function ArchitectDslPanel({
     return serializeElementsToSchemaDocument(liveElements);
   }, [liveElements]);
 
+  useEffect(() => {
+    if (!baselineSchemaDoc && currentSchemaDoc.tables.length > 0) {
+      setBaselineSchemaDoc(currentSchemaDoc);
+    }
+  }, [baselineSchemaDoc, currentSchemaDoc]);
+
+  const migrationSql = useMemo(() => {
+    const base = baselineSchemaDoc || { dialect: schemaDialect, tables: [], relationships: [] };
+    return computeSchemaDiffMigration(base, currentSchemaDoc, schemaDialect);
+  }, [baselineSchemaDoc, currentSchemaDoc, schemaDialect]);
+
+  const handleJumpToDslLine = (lineNumber: number) => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const lines = dslCode.split(/\r?\n/);
+    const idx = Math.max(0, Math.min(lines.length - 1, lineNumber - 1));
+    let startOffset = 0;
+    for (let i = 0; i < idx; i++) {
+      startOffset += lines[i].length + 1;
+    }
+    const endOffset = startOffset + (lines[idx]?.length || 0);
+    const scrollTarget = Math.max(0, (idx - 2) * 18.4);
+    ta.scrollTop = scrollTarget;
+    if (gutterRef.current) gutterRef.current.scrollTop = scrollTarget;
+    ta.focus();
+    ta.setSelectionRange(startOffset, endOffset);
+  };
+
+  const handleDialectChange = (d: 'postgresql' | 'mysql' | 'sqlite') => {
+    setSchemaDialect(d);
+    if (currentSchemaDoc.tables.length > 0) {
+      setSqlCode(generateSqlDdl(currentSchemaDoc, d));
+      setPrismaCode(generatePrismaSchema(currentSchemaDoc, d));
+    }
+  };
+
   // Auto-seed SQL & Prisma code when switching tabs if empty
   useEffect(() => {
     if (activeTab === 'sql' && !sqlCode.trim()) {
       if (currentSchemaDoc.tables.length > 0) {
-        setSqlCode(generateSqlDdl(currentSchemaDoc, sqlDialect));
+        setSqlCode(generateSqlDdl(currentSchemaDoc, schemaDialect));
       } else {
         setSqlCode(`-- Write or paste SQL DDL here
 CREATE TABLE users (
@@ -250,11 +294,11 @@ ALTER TABLE users ADD CONSTRAINT fk_user_team FOREIGN KEY (team_id) REFERENCES t
     }
     if (activeTab === 'prisma' && !prismaCode.trim()) {
       if (currentSchemaDoc.tables.length > 0) {
-        setPrismaCode(generatePrismaSchema(currentSchemaDoc));
+        setPrismaCode(generatePrismaSchema(currentSchemaDoc, schemaDialect));
       } else {
         setPrismaCode(`// Write or paste Prisma Schema here
 datasource db {
-  provider = "postgresql"
+  provider = "${schemaDialect}"
   url      = env("DATABASE_URL")
 }
 
@@ -272,7 +316,7 @@ model Team {
 }`);
       }
     }
-  }, [activeTab, currentSchemaDoc, sqlDialect, sqlCode, prismaCode]);
+  }, [activeTab, currentSchemaDoc, schemaDialect, sqlCode, prismaCode]);
 
   const statsSummary = useMemo(() => {
     if (parsed.diagramType === 'erd') {
@@ -311,10 +355,10 @@ model Team {
   // Compile SQL directly to Canvas
   const handleCompileSqlToCanvas = () => {
     try {
-      const generatedDsl = convertSqlToEraserDsl(sqlCode, sqlDialect);
+      const generatedDsl = convertSqlToEraserDsl(sqlCode, schemaDialect);
       onChangeDslCode(generatedDsl);
       compileSource(generatedDsl, true, `Compiled SQL DDL schema to ERD canvas`);
-      setImportStatus(`Successfully compiled ${sqlDialect.toUpperCase()} DDL to visual ERD!`);
+      setImportStatus(`Successfully compiled ${schemaDialect.toUpperCase()} DDL to visual ERD!`);
     } catch (e: any) {
       setImportStatus(`SQL Parse Error: ${e.message || 'Check syntax'}`);
     }
@@ -390,8 +434,8 @@ model Team {
     const serialized = serializeElementsToArchitectDsl(liveElements, boardTitle);
     onChangeDslCode(serialized);
     if (currentSchemaDoc.tables.length > 0) {
-      setSqlCode(generateSqlDdl(currentSchemaDoc, sqlDialect));
-      setPrismaCode(generatePrismaSchema(currentSchemaDoc));
+      setSqlCode(generateSqlDdl(currentSchemaDoc, schemaDialect));
+      setPrismaCode(generatePrismaSchema(currentSchemaDoc, schemaDialect));
     }
     setImportStatus('Synced live canvas topology into Diagram-as-Code and Schemas.');
   };
@@ -558,42 +602,71 @@ model Team {
       data-testid="architect-dsl-panel"
       className="h-full flex flex-col bg-[var(--velum-surface)] text-[var(--velum-ink)]"
     >
-      {/* Tab Switcher: Wrapped cleanly so no tabs overflow off-screen */}
-      <div className="px-3 pt-2.5 pb-2 border-b border-[var(--velum-border)] shrink-0 space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-0.5 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+      {/* Tab Switcher: Single-row horizontally scrollable 8-tab strip with chevrons + tooltips */}
+      <div className="px-2.5 pt-2 pb-2 border-b border-[var(--velum-border)] shrink-0 space-y-1">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label="Scroll schema tabs left"
+            onClick={() => tabStripRef.current?.scrollBy({ left: -120, behavior: 'smooth' })}
+            className="w-5 h-6 rounded-[4px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] shrink-0 cursor-pointer"
+          >
+            <IconChevronLeft className="w-3 h-3" />
+          </button>
+
+          <div
+            ref={tabStripRef}
+            data-testid="schema-tab-strip"
+            className="flex-1 min-w-0 flex items-center gap-0.5 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] overflow-x-auto no-scrollbar"
+          >
             {(
               [
-                { id: 'dsl' as DslPanelTab, label: 'DSL', icon: IconCode },
-                { id: 'sql' as DslPanelTab, label: 'SQL DDL', icon: IconDatabase },
-                { id: 'prisma' as DslPanelTab, label: 'Prisma', icon: IconDatabase },
-                { id: 'drizzle' as DslPanelTab, label: 'Drizzle', icon: IconCode },
-                { id: 'terraform' as DslPanelTab, label: 'Terraform', icon: IconCode },
-                { id: 'drift' as DslPanelTab, label: 'Drift', icon: IconShield },
-                { id: 'cost' as DslPanelTab, label: 'BOM', icon: IconSpark },
-                { id: 'dict' as DslPanelTab, label: 'Dict', icon: IconDatabase },
+                { id: 'dsl' as DslPanelTab, label: 'DSL', title: 'Architecture & ERD Diagram-as-Code', icon: IconCode },
+                { id: 'sql' as DslPanelTab, label: 'SQL DDL', title: 'SQL DDL & ALTER TABLE Migration Diff', icon: IconDatabase },
+                { id: 'prisma' as DslPanelTab, label: 'Prisma', title: 'Prisma schema.prisma generator & compiler', icon: IconDatabase },
+                { id: 'drizzle' as DslPanelTab, label: 'Drizzle', title: 'Drizzle ORM & DBML schema export', icon: IconCode },
+                { id: 'terraform' as DslPanelTab, label: 'Terraform', title: 'AWS Terraform HCL Scaffold', icon: IconCode },
+                { id: 'drift' as DslPanelTab, label: 'Drift', title: 'Infrastructure Drift Detector', icon: IconShield },
+                { id: 'cost' as DslPanelTab, label: 'BOM', title: 'Cloud Cost BOM & Atlas Sync', icon: IconSpark },
+                { id: 'dict' as DslPanelTab, label: 'Dict', title: 'Column Data Dictionary', icon: IconDatabase },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
+                  title={tab.title}
                   data-testid={`schema-tab-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`h-5.5 px-1.5 rounded-[4px] text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
-                    activeTab === tab.id
-                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
-                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                  className={`h-6 px-2 rounded-[4px] text-[10.5px] font-medium inline-flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap transition-colors ${
+                    isActive
+                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/45 font-semibold shadow-xs'
+                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] border border-transparent'
                   }`}
                 >
-                  <Icon className="w-3 h-3" />
+                  <Icon className="w-3 h-3 shrink-0" />
                   <span>{tab.label}</span>
                 </button>
               );
             })}
           </div>
 
+          <button
+            type="button"
+            aria-label="Scroll schema tabs right"
+            onClick={() => tabStripRef.current?.scrollBy({ left: 120, behavior: 'smooth' })}
+            className="w-5 h-6 rounded-[4px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] shrink-0 cursor-pointer"
+          >
+            <IconChevronRight className="w-3 h-3" />
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[10px] font-mono uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            {DIAGRAM_TYPE_LABELS[parsed.diagramType]}
+          </span>
           <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
             {activeTab === 'dsl'
               ? statsSummary
@@ -768,10 +841,23 @@ model Team {
 
           {/* Errors or Notices */}
           {parsed.errors.length > 0 && (
-            <div className="px-3 py-2 border-t border-rose-500/30 bg-rose-500/10 text-[11px] text-rose-700 dark:text-rose-300 space-y-0.5 shrink-0">
+            <div
+              data-testid="dsl-errors-banner"
+              className="px-3 py-2 border-t border-rose-500/35 bg-rose-500/10 text-[11px] text-rose-700 dark:text-rose-200 space-y-1 shrink-0"
+            >
               {parsed.errors.slice(0, 3).map((err, i) => (
-                <div key={i} className="font-mono">
-                  Line {err.line}: {err.message}
+                <div key={i} className="flex items-center justify-between gap-2 font-mono">
+                  <span className="truncate">
+                    Line {err.line}: {err.message}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid={`dsl-jump-line-${err.line}`}
+                    onClick={() => handleJumpToDslLine(err.line)}
+                    className="px-1.5 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-semibold shrink-0 cursor-pointer"
+                  >
+                    Jump to Line {err.line}
+                  </button>
                 </div>
               ))}
             </div>
@@ -826,26 +912,22 @@ model Team {
       {/* TAB 2: SQL DDL */}
       {activeTab === 'sql' && (
         <div className="flex-1 min-h-0 flex flex-col">
-          <div className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/30 flex items-center justify-between gap-2 shrink-0">
+          <div className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/30 flex items-center justify-between gap-1.5 shrink-0 flex-wrap">
             <div className="flex items-center gap-1">
               <span className="text-[11px] text-[var(--velum-ink-muted)]">Dialect:</span>
               {(['postgresql', 'mysql', 'sqlite'] as const).map((d) => (
                 <button
                   key={d}
                   type="button"
-                  onClick={() => {
-                    setSqlDialect(d);
-                    if (currentSchemaDoc.tables.length > 0) {
-                      setSqlCode(generateSqlDdl(currentSchemaDoc, d));
-                    }
-                  }}
+                  data-testid={`schema-dialect-${d}`}
+                  onClick={() => handleDialectChange(d)}
                   className={`h-5 px-1.5 rounded-[4px] text-[10px] uppercase font-semibold cursor-pointer ${
-                    sqlDialect === d
-                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] border border-[var(--velum-border)]'
+                    schemaDialect === d
+                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40'
                       : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                   }`}
                 >
-                  {d}
+                  {d === 'postgresql' ? 'pg' : d}
                 </button>
               ))}
             </div>
@@ -853,16 +935,33 @@ model Team {
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => handleCopy(sqlCode, 'sql')}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                data-testid="sql-migration-diff-toggle"
+                onClick={() => setShowMigrationDiff((v) => !v)}
+                className={`h-5 px-1.5 rounded border text-[10px] font-semibold cursor-pointer ${
+                  showMigrationDiff
+                    ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                    : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                }`}
+              >
+                Diff
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCopy(showMigrationDiff ? migrationSql : sqlCode, 'sql')}
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 {copiedKey === 'sql' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
                 <span>{copiedKey === 'sql' ? 'Copied' : 'Copy'}</span>
               </button>
               <button
                 type="button"
-                onClick={() => handleDownload(sqlCode, `schema-${sqlDialect}.sql`)}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                onClick={() =>
+                  handleDownload(
+                    showMigrationDiff ? migrationSql : sqlCode,
+                    showMigrationDiff ? `migration-${schemaDialect}.sql` : `schema-${schemaDialect}.sql`
+                  )
+                }
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 <IconDownload className="w-3 h-3" />
                 <span>Export</span>
@@ -870,14 +969,41 @@ model Team {
             </div>
           </div>
 
-          <textarea
-            data-testid="schema-sql-textarea"
-            aria-label="SQL DDL Editor"
-            spellCheck={false}
-            value={sqlCode}
-            onChange={(e) => setSqlCode(e.target.value)}
-            className="flex-1 w-full resize-none p-3 bg-[var(--velum-bg)]/55 font-mono text-[11.5px] leading-[1.6] text-[var(--velum-ink)] focus:outline-none velum-thin-scroll whitespace-pre"
-          />
+          {showMigrationDiff ? (
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/20 flex items-center justify-between text-[10.5px] shrink-0">
+                <span className="text-[var(--velum-ink-secondary)]">
+                  ALTER TABLE Migration Diff ({baselineSchemaDoc?.tables.length || 0} → {currentSchemaDoc.tables.length} tables)
+                </span>
+                <button
+                  type="button"
+                  data-testid="sql-set-baseline-btn"
+                  onClick={() => {
+                    setBaselineSchemaDoc(currentSchemaDoc);
+                    setImportStatus('Captured current schema as migration baseline.');
+                  }}
+                  className="h-5 px-2 rounded border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:text-[var(--velum-accent)] text-[10px] font-semibold cursor-pointer"
+                >
+                  Set Baseline
+                </button>
+              </div>
+              <pre
+                data-testid="sql-migration-diff-preview"
+                className="flex-1 w-full p-3 bg-[var(--velum-bg)]/55 font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] overflow-y-auto velum-thin-scroll whitespace-pre-wrap break-words"
+              >
+                {migrationSql}
+              </pre>
+            </div>
+          ) : (
+            <textarea
+              data-testid="schema-sql-textarea"
+              aria-label="SQL DDL Editor"
+              spellCheck={false}
+              value={sqlCode}
+              onChange={(e) => setSqlCode(e.target.value)}
+              className="flex-1 w-full resize-none p-3 bg-[var(--velum-bg)]/55 font-mono text-[11.5px] leading-[1.6] text-[var(--velum-ink)] focus:outline-none velum-thin-scroll whitespace-pre"
+            />
+          )}
 
           <div className="p-2 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center gap-1.5 shrink-0">
             <button
@@ -893,7 +1019,7 @@ model Team {
               type="button"
               onClick={() => {
                 if (currentSchemaDoc.tables.length > 0) {
-                  setSqlCode(generateSqlDdl(currentSchemaDoc, sqlDialect));
+                  setSqlCode(generateSqlDdl(currentSchemaDoc, schemaDialect));
                   setImportStatus('Re-generated SQL from live canvas tables.');
                 }
               }}
@@ -910,13 +1036,31 @@ model Team {
       {activeTab === 'prisma' && (
         <div className="flex-1 min-h-0 flex flex-col">
           <div className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/30 flex items-center justify-between gap-2 shrink-0">
-            <span className="text-[11px] text-[var(--velum-ink-secondary)] font-medium">schema.prisma</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-[var(--velum-ink-secondary)] font-medium">schema.prisma</span>
+              <div className="flex items-center gap-0.5">
+                {(['postgresql', 'mysql', 'sqlite'] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => handleDialectChange(d)}
+                    className={`h-4.5 px-1 rounded text-[9px] uppercase font-semibold cursor-pointer ${
+                      schemaDialect === d
+                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                        : 'text-[var(--velum-ink-muted)]'
+                    }`}
+                  >
+                    {d === 'postgresql' ? 'pg' : d}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => handleCopy(prismaCode, 'prisma')}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 {copiedKey === 'prisma' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
                 <span>{copiedKey === 'prisma' ? 'Copied' : 'Copy'}</span>
@@ -924,7 +1068,7 @@ model Team {
               <button
                 type="button"
                 onClick={() => handleDownload(prismaCode, 'schema.prisma')}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 <IconDownload className="w-3 h-3" />
                 <span>Export</span>
@@ -955,7 +1099,7 @@ model Team {
               type="button"
               onClick={() => {
                 if (currentSchemaDoc.tables.length > 0) {
-                  setPrismaCode(generatePrismaSchema(currentSchemaDoc));
+                  setPrismaCode(generatePrismaSchema(currentSchemaDoc, schemaDialect));
                   setImportStatus('Re-generated Prisma from live canvas tables.');
                 }
               }}
@@ -980,7 +1124,7 @@ model Team {
                   onClick={() => setDrizzleOutputFormat(fmt)}
                   className={`h-5 px-1.5 rounded-[4px] text-[10px] uppercase font-semibold cursor-pointer ${
                     drizzleOutputFormat === fmt
-                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] border border-[var(--velum-border)]'
+                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40'
                       : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                   }`}
                 >
@@ -994,9 +1138,9 @@ model Team {
                     <button
                       key={d}
                       type="button"
-                      onClick={() => setDrizzleDialect(d)}
-                      className={`h-4.5 px-1 rounded text-[9px] uppercase font-medium ${
-                        drizzleDialect === d
+                      onClick={() => handleDialectChange(d)}
+                      className={`h-4.5 px-1 rounded text-[9px] uppercase font-medium cursor-pointer ${
+                        schemaDialect === d
                           ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                           : 'text-[var(--velum-ink-muted)]'
                       }`}
@@ -1014,11 +1158,11 @@ model Team {
                 onClick={() => {
                   const code =
                     drizzleOutputFormat === 'drizzle'
-                      ? generateDrizzleSchema(currentSchemaDoc, drizzleDialect)
+                      ? generateDrizzleSchema(currentSchemaDoc, schemaDialect)
                       : generateDbml(currentSchemaDoc);
                   handleCopy(code, 'drizzle');
                 }}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 {copiedKey === 'drizzle' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
                 <span>{copiedKey === 'drizzle' ? 'Copied' : 'Copy'}</span>
@@ -1028,11 +1172,11 @@ model Team {
                 onClick={() => {
                   const code =
                     drizzleOutputFormat === 'drizzle'
-                      ? generateDrizzleSchema(currentSchemaDoc, drizzleDialect)
+                      ? generateDrizzleSchema(currentSchemaDoc, schemaDialect)
                       : generateDbml(currentSchemaDoc);
                   handleDownload(code, drizzleOutputFormat === 'drizzle' ? 'schema.ts' : 'schema.dbml');
                 }}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]"
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 <IconDownload className="w-3 h-3" />
                 <span>Export</span>
@@ -1041,9 +1185,12 @@ model Team {
           </div>
 
           <div className="flex-1 min-h-0 p-3 bg-[var(--velum-bg)]/55 overflow-y-auto overflow-x-hidden velum-thin-scroll">
-            <pre className="w-full max-w-full font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] whitespace-pre-wrap break-words">
+            <pre
+              data-testid="schema-drizzle-preview"
+              className="w-full max-w-full font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] whitespace-pre-wrap break-words"
+            >
               {drizzleOutputFormat === 'drizzle'
-                ? generateDrizzleSchema(currentSchemaDoc, drizzleDialect)
+                ? generateDrizzleSchema(currentSchemaDoc, schemaDialect)
                 : generateDbml(currentSchemaDoc)}
             </pre>
           </div>
@@ -1306,6 +1453,18 @@ model Team {
               )}
             </div>
           </div>
+
+          {onSyncSchemaToAtlas && (
+            <button
+              type="button"
+              data-testid="bom-sync-atlas-btn"
+              onClick={onSyncSchemaToAtlas}
+              className="w-full h-8 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+            >
+              <IconSpark className="w-3.5 h-3.5" />
+              <span>Sync Topology &amp; Costs to Calque Atlas →</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -1355,8 +1514,15 @@ model Team {
                     onClick={() => onFocusElement?.(row.tableId)}
                     className="w-full text-left px-2.5 py-1.5 grid grid-cols-12 items-center hover:bg-[var(--velum-surface-muted)]/40 cursor-pointer transition-colors"
                   >
-                    <div className="col-span-4 truncate font-mono font-medium text-[var(--velum-ink)]">
-                      {row.columnName}
+                    <div className="col-span-4 min-w-0">
+                      <div className="truncate font-mono font-medium text-[var(--velum-ink)]">
+                        {row.columnName}
+                      </div>
+                      {row.referencesTarget && (
+                        <div className="truncate font-mono text-[9.5px] text-[var(--velum-accent)]">
+                          → {row.referencesTarget}
+                        </div>
+                      )}
                     </div>
                     <div className="col-span-3 truncate text-[var(--velum-ink-secondary)]">
                       {row.tableName}

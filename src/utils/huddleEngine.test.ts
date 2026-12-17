@@ -14,7 +14,10 @@ import {
   drawIcebreakerCard,
   createIcebreakerWithReplySpaces,
   isStickyHiddenByPrivateBrainstorm,
+  getVisibleVoteCount,
+  isElementInBoxCenterOrOverlap,
 } from './huddleEngine';
+import { resolveAlignmentScoreFromX } from './workshopCanvasRenderer';
 
 describe('huddleEngine - Bulk Sticky Parser', () => {
   it('parses multi-line text into a grid of sticky elements', () => {
@@ -69,18 +72,26 @@ describe('huddleEngine - Magic Sort & Cluster', () => {
     assert.equal(updatedStickies[0].angle, 0); // straightened
   });
 
-  it('sorts stickies by author and tags', () => {
+  it('sorts stickies by author and case-insensitive tags with dynamic column spacing', () => {
     const stickies: any[] = [
-      { id: '1', author: 'Sarah', text: '#frontend Redesign checkout', width: 180, height: 180 },
+      { id: '1', author: 'Sarah', text: '#Frontend Redesign checkout', width: 320, height: 180 },
       { id: '2', author: 'Liam', text: '#backend Cache invalidation', width: 180, height: 180 },
       { id: '3', author: 'Sarah', text: '#frontend Polish mobile dock', width: 180, height: 180 },
+      { id: '4', author: 'Maya', text: 'No hashtag idea', width: 180, height: 180 },
     ];
 
     const byAuthor = magicSortStickies(stickies, 'author');
-    assert.equal(byAuthor.headers.length, 2); // Sarah & Liam
+    assert.equal(byAuthor.headers.length, 3); // Sarah, Liam, Maya
 
     const byTag = magicSortStickies(stickies, 'tag');
-    assert.equal(byTag.headers.length, 2); // #frontend & #backend
+    assert.equal(byTag.headers.length, 3); // #frontend (merged), #backend, Untagged
+    const frontendHeader = byTag.headers.find((h) => h.text?.toLowerCase().includes('#frontend'));
+    assert.ok(frontendHeader?.text?.includes('(2)'));
+    assert.ok(byTag.headers.some((h) => h.text?.toLowerCase().includes('untagged (1)')));
+
+    // Column spacing adapts to 320px wide sticky so adjacent columns never overlap
+    const sortedHeaders = [...byTag.headers].sort((a, b) => a.x - b.x);
+    assert.ok(sortedHeaders[1].x - sortedHeaders[0].x >= 320);
   });
 });
 
@@ -94,29 +105,25 @@ describe('huddleEngine - Smart 2x2 Matrix & Affinity Quadrants', () => {
   };
 
   it('correctly classifies items into Quick Win, Major Bet, Fill-In, Avoid', () => {
-    // Top-Left: High Impact, Low Effort -> Quick Win
     const itemTL = { x: 150, y: 150, width: 100, height: 100 };
     const resTL = classifyStickyIn2x2Quadrant(itemTL, matrix);
     assert.equal(resTL.quadrantKey, 'quick-win');
     assert.equal(resTL.quadrantLabel, 'Quick Win');
 
-    // Top-Right: High Impact, High Effort -> Major Bet
     const itemTR = { x: 500, y: 150, width: 100, height: 100 };
     const resTR = classifyStickyIn2x2Quadrant(itemTR, matrix);
     assert.equal(resTR.quadrantKey, 'major-bet');
 
-    // Bottom-Left: Low Impact, Low Effort -> Fill-In
     const itemBL = { x: 150, y: 500, width: 100, height: 100 };
     const resBL = classifyStickyIn2x2Quadrant(itemBL, matrix);
     assert.equal(resBL.quadrantKey, 'fill-in');
 
-    // Bottom-Right: Low Impact, High Effort -> Avoid
     const itemBR = { x: 500, y: 500, width: 100, height: 100 };
     const resBR = classifyStickyIn2x2Quadrant(itemBR, matrix);
     assert.equal(resBR.quadrantKey, 'avoid');
   });
 
-  it('computes 2x2 quadrant item counts', () => {
+  it('computes 2x2 quadrant item counts and handles wide stickies cleanly without double counting', () => {
     const stickies: any[] = [
       { id: '1', x: 150, y: 150, width: 100, height: 100, isDeleted: false },
       { id: '2', x: 200, y: 200, width: 100, height: 100, isDeleted: false },
@@ -126,6 +133,17 @@ describe('huddleEngine - Smart 2x2 Matrix & Affinity Quadrants', () => {
     const counts = compute2x2QuadrantCounts(stickies, matrix);
     assert.equal(counts['quick-win'], 2);
     assert.equal(counts['major-bet'], 1);
+
+    const cells: any[] = [
+      { id: 'q_tl', x: 0, y: 0, width: 320, height: 260 },
+      { id: 'q_tr', x: 320, y: 0, width: 320, height: 260 },
+    ];
+    // Wide 340px sticky mostly in q_tl (>=50% overlap) with edge extending into q_tr
+    const wideSticky: any = { id: 'w1', x: 100, y: 40, width: 340, height: 150, isDeleted: false };
+    assert.equal(isElementInBoxCenterOrOverlap(wideSticky, cells[0], 0.5), true);
+    const cellCounts = compute2x2QuadrantCounts(cells, [wideSticky]);
+    assert.equal(cellCounts.get('q_tl'), 1);
+    assert.equal(cellCounts.get('q_tr'), 0);
   });
 });
 
@@ -186,7 +204,7 @@ describe('huddleEngine - Facilitator Protected Lock', () => {
   });
 });
 
-describe('huddleEngine - Workshop Widgets', () => {
+describe('huddleEngine - Workshop Widgets & Blind Voting Masking', () => {
   it('creates long-form workshop doc card element', () => {
     const doc = createWorkshopDocElement({ x: 400, y: 300 }, 'Sprint Goals');
     assert.ok(doc.id.startsWith('doc_'));
@@ -196,11 +214,20 @@ describe('huddleEngine - Workshop Widgets', () => {
     assert.equal(doc.height, 440);
   });
 
-  it('creates alignment scale spectrum widget elements', () => {
+  it('creates non-overlapping alignment scale widget and snaps pointer X to 1..5 score', () => {
     const elements = createAlignmentScaleElement({ x: 500, y: 400 }, 'How clear is the goal?');
     assert.equal(elements.length, 4); // title, line, minLabel, maxLabel
-    assert.equal(elements[0].text, 'How clear is the goal?');
-    assert.equal(elements[1].type, 'line');
+    const [title, line, minLabel, maxLabel] = elements;
+    assert.equal(title.text, 'How clear is the goal?');
+    assert.equal(line.type, 'line');
+    // Labels must sit cleanly outside the scale track / header without overlapping
+    assert.ok(title.y + title.height < line.y);
+    assert.ok(minLabel.y > line.y + 40);
+    assert.ok(maxLabel.x > minLabel.x + minLabel.width);
+
+    assert.equal(resolveAlignmentScoreFromX(line, line.x), '1');
+    assert.equal(resolveAlignmentScoreFromX(line, line.x + line.width / 2), '3');
+    assert.equal(resolveAlignmentScoreFromX(line, line.x + line.width), '5');
   });
 
   it('draws icebreaker cards consistently and spawns grouped reply spaces', () => {
@@ -224,5 +251,21 @@ describe('huddleEngine - Workshop Widgets', () => {
     assert.equal(isStickyHiddenByPrivateBrainstorm(mySticky, true, 'Alex'), false);
     assert.equal(isStickyHiddenByPrivateBrainstorm(peerSticky, true, 'Alex'), true);
     assert.equal(isStickyHiddenByPrivateBrainstorm(peerSticky, false, 'Alex'), false);
+  });
+
+  it('masks peer votes in Blind Dot-Voting while showing only current user votes', () => {
+    const card = { id: 'card_1', votes: 5, voteDots: ['#a', '#b', '#c', '#d', '#e'] };
+    assert.equal(
+      getVisibleVoteCount(card, { blindMode: true, showWinners: false, myVotesByElement: { card_1: 1 } }),
+      1
+    );
+    assert.equal(
+      getVisibleVoteCount(card, { blindMode: true, showWinners: false, myVotesByElement: {} }),
+      0
+    );
+    assert.equal(
+      getVisibleVoteCount(card, { blindMode: false, showWinners: true, myVotesByElement: { card_1: 1 } }),
+      5
+    );
   });
 });

@@ -88,6 +88,7 @@ export type ShapeVariant =
   | 'media-card'
   | 'face-stamp'
   | 'washi-tape'
+  | 'wire-modal'
   | 'kanban-column'
   | 'timeline-roadmap';
 
@@ -114,7 +115,7 @@ export type ArrowheadType =
   | null;
 export type CanvasGridStyle = 'none' | 'dots' | 'grid' | 'blueprint' | 'isometric';
 export type ElementShadow = 'none' | 'subtle' | 'lifted';
-export type ImageMaskMode = 'rect' | 'rounded' | 'circle' | 'frame';
+export type ImageMaskMode = 'rect' | 'rounded' | 'circle' | 'squircle' | 'frame';
 export type PortSide = 'top' | 'right' | 'bottom' | 'left' | 'center';
 export type ArchitectureIconKey =
   | 'web'
@@ -156,6 +157,7 @@ export interface ArrowBinding {
   focus: number;
   gap: number;
   port?: PortSide;
+  columnName?: string;
 }
 
 export interface TableCellStyle {
@@ -173,6 +175,12 @@ export interface TableMergedCell {
   colSpan: number;
 }
 
+export interface TableIndexDef {
+  name: string;
+  columns: string[];
+  unique?: boolean;
+}
+
 export interface TableData {
   rows: string[][];
   headerRow?: boolean;
@@ -186,6 +194,7 @@ export interface TableData {
   filterColumn?: number;
   filterValue?: string;
   showSummary?: boolean;
+  indexes?: TableIndexDef[];
 }
 
 export interface TimelineRoadmapBar {
@@ -354,7 +363,8 @@ export interface ExcalidrawElement {
   embedTitle?: string;
   embedProvider?: 'youtube' | 'vimeo' | 'figma' | 'loom' | 'codepen' | 'web';
   embedInteractive?: boolean;
-  washiPattern?: 'diagonal' | 'dots' | 'grid' | 'stars';
+  washiPattern?: 'diagonal' | 'dots' | 'grid' | 'stars' | 'botanical';
+  washiSeed?: number;
   codeLanguage?: 'typescript' | 'javascript' | 'python' | 'sql' | 'json' | 'bash' | 'html';
   pollData?: {
     question: string;
@@ -507,6 +517,7 @@ export interface DotVotingSession {
   blindMode: boolean;
   showWinners: boolean;
   winnerIds: string[];
+  myVotesByElement?: Record<string, number>;
 }
 
 export interface CameraBookmark {
@@ -536,6 +547,7 @@ export interface ExcalidrawAppState {
   smartShapeAssist?: boolean;
   complexityMode?: WorkspaceComplexityMode;
   penOnlyMode?: boolean;
+  hideStickyAuthors?: boolean;
   workshopStage?: WorkshopStage;
   votingSession?: DotVotingSession;
   privateBrainstormActive?: boolean;

@@ -79,6 +79,8 @@ interface CanvasDirectOverlaysProps {
   ) => void;
   splitCandidateActive?: boolean;
   onVoteElement?: (elementId: string, delta: number) => void;
+  votingBlindMode?: boolean;
+  myVotesByElement?: Record<string, number>;
   onFollowElementLink?: (link: NonNullable<ExcalidrawElement['linkTarget']>) => void;
 }
 
@@ -119,6 +121,8 @@ export function CanvasDirectOverlays({
   onRadialAction,
   splitCandidateActive = false,
   onVoteElement,
+  votingBlindMode = false,
+  myVotesByElement,
   onFollowElementLink,
 }: CanvasDirectOverlaysProps) {
   const [activeRadiusDrag, setActiveRadiusDrag] = useState<{
@@ -472,23 +476,34 @@ export function CanvasDirectOverlays({
         singleScreen.right > 32 &&
         singleScreen.right < viewportWidth - 16 &&
         singleScreen.bottom > 70 &&
-        singleScreen.bottom < viewportHeight - 50 && (
-          <button
-            type="button"
-            data-testid="canvas-direct-vote-chip"
-            aria-label={`Add dot vote (${single.votes || 0})`}
-            title="Click to +1 vote on this card"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              onVoteElement(single.id, 1);
-            }}
-            style={{ left: `${singleScreen.right - 6}px`, top: `${singleScreen.bottom + 8}px` }}
-            className="pointer-events-auto absolute -translate-x-full px-2 py-0.5 rounded-[8px] velum-menu-surface border border-[var(--velum-brass)]/40 text-[11px] font-mono-tabular font-semibold text-[var(--velum-brass)] hover:bg-[var(--velum-brass)] hover:text-white transition-colors cursor-pointer"
-          >
-            +1 Vote{single.votes ? ` · ${single.votes}` : ''}
-          </button>
-        )}
+        singleScreen.bottom < viewportHeight - 50 && (() => {
+          const myVoteCount = myVotesByElement?.[single.id] ?? 0;
+          const visibleVotes = votingBlindMode ? myVoteCount : (single.voteDots?.length ?? single.votes ?? 0);
+          const chipLabel = votingBlindMode
+            ? myVoteCount > 0
+              ? `My vote: ${myVoteCount} 🔒`
+              : '+1 Vote'
+            : visibleVotes > 0
+            ? `+1 Vote · ${visibleVotes}`
+            : '+1 Vote';
+          return (
+            <button
+              type="button"
+              data-testid="canvas-direct-vote-chip"
+              aria-label={votingBlindMode ? `Cast private dot vote (${myVoteCount})` : `Add dot vote (${visibleVotes})`}
+              title={votingBlindMode ? 'Cast private dot vote (Blind Mode active)' : 'Click to +1 vote on this card'}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onVoteElement(single.id, 1);
+              }}
+              style={{ left: `${singleScreen.right - 6}px`, top: `${singleScreen.bottom + 8}px` }}
+              className="pointer-events-auto absolute -translate-x-full px-2 py-0.5 rounded-[8px] velum-menu-surface border border-[var(--velum-accent)]/40 text-[11px] font-mono-tabular font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] transition-colors cursor-pointer"
+            >
+              {chipLabel}
+            </button>
+          );
+        })()}
 
       {/* Clickable Card-to-Page / Card-to-Bookmark Portal Badges */}
       {!isInteracting &&
@@ -824,27 +839,46 @@ export function CanvasDirectOverlays({
             </button>
           )}
           {smartPaste.kind === 'table' && (
-            <button
-              type="button"
-              onClick={() => onApplySmartPaste('table')}
-              className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
-            >
-              Editable Table
-            </button>
+            <>
+              <button
+                type="button"
+                data-testid="smart-paste-sticky-matrix-btn"
+                onClick={() => onApplySmartPaste('stickyMatrix')}
+                className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+              >
+                Sticky Matrix
+              </button>
+              <button
+                type="button"
+                data-testid="smart-paste-table-btn"
+                onClick={() => onApplySmartPaste('table')}
+                className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] font-semibold transition-colors cursor-pointer"
+              >
+                Editable Table
+              </button>
+            </>
           )}
           {smartPaste.kind === 'outline' && (
             <>
               <button
                 type="button"
-                onClick={() => onApplySmartPaste('flowchart')}
+                data-testid="smart-paste-sticky-matrix-btn"
+                onClick={() => onApplySmartPaste('stickyMatrix')}
                 className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+              >
+                Sticky Matrix
+              </button>
+              <button
+                type="button"
+                onClick={() => onApplySmartPaste('flowchart')}
+                className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] font-semibold transition-colors cursor-pointer"
               >
                 Flowchart
               </button>
               <button
                 type="button"
                 onClick={() => onApplySmartPaste('mindmap')}
-                className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] font-semibold transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-medium transition-colors cursor-pointer"
               >
                 Mindmap
               </button>

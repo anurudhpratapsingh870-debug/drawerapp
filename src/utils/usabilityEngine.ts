@@ -6,6 +6,7 @@ import {
 } from '../types/excalidraw';
 import {
   createExcalidrawElement,
+  extractSceneFromCalqueSVG,
   getNormalizedBounds,
   parseExcalidrawJSON,
   parseMermaidToExcalidraw,
@@ -164,7 +165,13 @@ export type SlashCommandId =
   | 'checklist'
   | 'flow'
   | 'cards'
-  | 'decision';
+  | 'decision'
+  | 'rect'
+  | 'card'
+  | 'callout'
+  | 'wireframe'
+  | 'browser'
+  | 'phone';
 
 export interface SlashCommandDef {
   id: SlashCommandId;
@@ -188,6 +195,48 @@ export const SLASH_COMMANDS: SlashCommandDef[] = [
     label: '3-Step Process Flow',
     hint: 'Connected Input -> Process -> Output cards',
     keywords: 'flow process arrow diagram chain',
+  },
+  {
+    id: 'rect',
+    trigger: '/rect',
+    label: 'Quick Rectangle Block',
+    hint: 'Clean labeled rectangle node ready to edit or connect',
+    keywords: 'rect rectangle box node shape block',
+  },
+  {
+    id: 'card',
+    trigger: '/card',
+    label: 'Structured Feature Card',
+    hint: 'Card block with title & body text',
+    keywords: 'card panel block container summary',
+  },
+  {
+    id: 'callout',
+    trigger: '/callout',
+    label: 'Annotation Callout',
+    hint: 'Speech/callout annotation for design reviews',
+    keywords: 'callout annotation speech note comment bubble',
+  },
+  {
+    id: 'wireframe',
+    trigger: '/wireframe',
+    label: 'Login Wireframe Stack',
+    hint: 'Navbar + Card + Email Input + CTA Button wireframe',
+    keywords: 'wireframe ui screen form login button input',
+  },
+  {
+    id: 'browser',
+    trigger: '/browser',
+    label: 'Browser Frame',
+    hint: 'Desktop browser viewport stencil for UI mockups',
+    keywords: 'browser window web viewport desktop ui',
+  },
+  {
+    id: 'phone',
+    trigger: '/phone',
+    label: 'Mobile Phone Frame',
+    hint: '390px mobile screen stencil for app wireframes',
+    keywords: 'phone mobile ios android viewport app ui',
   },
   {
     id: 'table',
@@ -451,6 +500,151 @@ export function buildSlashCommandElements(
         endArrowhead: 'arrow',
       });
       return recomputeBoundArrows([diamond, yesNode, noNode, a1, a2], new Set([diamond.id, yesNode.id, noNode.id]));
+    }
+
+    case 'rect':
+      return [
+        createExcalidrawElement({
+          type: 'rectangle',
+          x: ox - 95,
+          y: oy - 44,
+          width: 190,
+          height: 88,
+          text: rawArgs || 'New Block',
+          strokeColor,
+          backgroundColor: cardFill,
+          fillStyle: 'solid',
+          fontFamily: 2,
+          fontSize: 15,
+          borderRadius: 10,
+        }),
+      ];
+
+    case 'card':
+      return [
+        createExcalidrawElement({
+          type: 'rectangle',
+          shapeVariant: 'wire-card',
+          x: ox - 130,
+          y: oy - 75,
+          width: 260,
+          height: 150,
+          text: rawArgs || 'Feature Card\nDescribe key workflow details here.',
+          strokeColor,
+          backgroundColor: theme === 'dark' ? '#171c28' : '#ffffff',
+          fillStyle: 'solid',
+          fontFamily: 2,
+          fontSize: 14,
+          textAlign: 'left',
+          borderRadius: 12,
+        }),
+      ];
+
+    case 'callout':
+      return [
+        createExcalidrawElement({
+          type: 'rectangle',
+          shapeVariant: 'speech-bubble',
+          x: ox - 110,
+          y: oy - 56,
+          width: 220,
+          height: 112,
+          text: rawArgs || 'Design review note…',
+          strokeColor: '#4f46e5',
+          backgroundColor: theme === 'dark' ? '#1e1b4b' : '#eef2ff',
+          fillStyle: 'solid',
+          fontFamily: 1,
+          fontSize: 14,
+        }),
+      ];
+
+    case 'browser':
+      return [
+        createExcalidrawElement({
+          type: 'rectangle',
+          shapeVariant: 'browser',
+          x: ox - 190,
+          y: oy - 130,
+          width: 380,
+          height: 260,
+          text: rawArgs || 'app.calque.dev/dashboard',
+          strokeColor,
+          backgroundColor: theme === 'dark' ? '#111827' : '#ffffff',
+          fillStyle: 'solid',
+          fontFamily: 2,
+          fontSize: 13,
+          textAlign: 'left',
+        }),
+      ];
+
+    case 'phone':
+      return [
+        createExcalidrawElement({
+          type: 'rectangle',
+          shapeVariant: 'phone',
+          x: ox - 110,
+          y: oy - 190,
+          width: 220,
+          height: 380,
+          text: rawArgs || 'Mobile Screen',
+          strokeColor,
+          backgroundColor: theme === 'dark' ? '#111827' : '#ffffff',
+          fillStyle: 'solid',
+          fontFamily: 2,
+          fontSize: 14,
+          textAlign: 'left',
+        }),
+      ];
+
+    case 'wireframe': {
+      const card = createExcalidrawElement({
+        type: 'rectangle',
+        shapeVariant: 'wire-card',
+        x: ox - 150,
+        y: oy - 135,
+        width: 300,
+        height: 270,
+        text: rawArgs || 'Workspace Sign In',
+        strokeColor,
+        backgroundColor: theme === 'dark' ? '#171c28' : '#ffffff',
+        fillStyle: 'solid',
+        fontFamily: 2,
+        fontSize: 15,
+        textAlign: 'left',
+        borderRadius: 12,
+      });
+      const input = createExcalidrawElement({
+        type: 'rectangle',
+        shapeVariant: 'wire-input',
+        x: ox - 122,
+        y: oy - 48,
+        width: 244,
+        height: 44,
+        text: 'Work Email',
+        strokeColor: theme === 'dark' ? '#64748b' : '#475569',
+        backgroundColor: theme === 'dark' ? '#0f172a' : '#f8fafc',
+        fillStyle: 'solid',
+        fontFamily: 2,
+        fontSize: 13,
+        textAlign: 'left',
+      });
+      const cta = createExcalidrawElement({
+        type: 'rectangle',
+        shapeVariant: 'wire-button',
+        x: ox - 122,
+        y: oy + 20,
+        width: 244,
+        height: 44,
+        text: 'Continue',
+        strokeColor: '#4f46e5',
+        backgroundColor: '#4f46e5',
+        textColor: '#ffffff',
+        fillStyle: 'solid',
+        fontFamily: 2,
+        fontSize: 14,
+        textAlign: 'center',
+      });
+      return [card, input, cta];
     }
   }
 }
@@ -970,8 +1164,15 @@ export function parseImportedFileToElements(
     }
   }
 
-  // 4. .svg
+  // 4. .svg (restore lossless Calque embedded scene metadata if present, else place vector image)
   if (lower.endsWith('.svg') || content.trim().startsWith('<svg')) {
+    const recovered = extractSceneFromCalqueSVG(content);
+    if (recovered && recovered.elements.length > 0) {
+      return {
+        title: recovered.title || cleanTitle,
+        elements: recovered.elements,
+      };
+    }
     const encoded = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(content)}`;
     return {
       title: cleanTitle,

@@ -77,6 +77,15 @@ export function SketchAssetGlyph({ id, calloutNum }: { id: string; calloutNum?: 
           <path d="M8 20h14M8 23.2h9" strokeOpacity="0.65" />
         </>
       )}
+      {id === 'wire-modal' && (
+        <>
+          <rect x="4" y="6" width="24" height="20" rx="3" />
+          <path d="M4 11.5h24" />
+          <circle cx="24" cy="8.7" r="1" fill="currentColor" stroke="none" />
+          <path d="M8 15.5h14" strokeOpacity="0.65" />
+          <rect x="17" y="19.5" width="8" height="4" rx="1.5" fill="var(--velum-accent-soft)" stroke="var(--velum-accent)" />
+        </>
+      )}
       {id === 'wire-input' && (
         <>
           <path d="M5 10.5h8" strokeOpacity="0.65" />

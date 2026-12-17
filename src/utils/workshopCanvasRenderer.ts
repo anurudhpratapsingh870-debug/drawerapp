@@ -784,6 +784,71 @@ export function drawWorkshopWidgetVariant({
 
 const ALIGNMENT_SCORES = ['1', '2', '3', '4', '5'] as const;
 
+function getAlignmentTokenColor(key: string): string {
+  const palette = ['#6366F1', '#10B981', '#F59E0B', '#EC4899', '#0EA5E9', '#8B5CF6'];
+  const hash = Array.from(key).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  return palette[hash % palette.length];
+}
+
+function getAlignmentInitials(key: string): string {
+  const clean = key.replace(/[^a-zA-Z0-9 ]/g, ' ').trim();
+  if (!clean) return 'ME';
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return clean.slice(0, 2).toUpperCase();
+}
+
+export function resolveAlignmentScoreFromX(
+  el: ExcalidrawElement,
+  worldX: number
+): string {
+  const startX = el.x;
+  const endX =
+    el.points && el.points.length >= 2
+      ? el.x + el.points[el.points.length - 1].x
+      : el.x + Math.max(120, el.width || 560);
+  const trackW = Math.max(120, endX - startX);
+  let closestScore = '3';
+  let closestDist = Infinity;
+  ALIGNMENT_SCORES.forEach((score, idx) => {
+    const tickX = startX + (idx / 4) * trackW;
+    const dist = Math.abs(worldX - tickX);
+    if (dist < closestDist) {
+      closestDist = dist;
+      closestScore = score;
+    }
+  });
+  return closestScore;
+}
+
+export function hitTestAlignmentParticipantToken(
+  el: ExcalidrawElement,
+  worldPt: { x: number; y: number },
+  currentUserKey?: string
+): string | null {
+  if (el.shapeVariant !== 'alignment-scale') return null;
+  const startX = el.x;
+  const endX =
+    el.points && el.points.length >= 2
+      ? el.x + el.points[el.points.length - 1].x
+      : el.x + Math.max(120, el.width || 560);
+  const trackW = Math.max(120, endX - startX);
+  const baseY = el.y;
+  const userVotes = el.alignmentUserVotes || {};
+  const myKey = currentUserKey || 'local-user';
+
+  // Prefer hitting current user's token if near track rail
+  const myScore = userVotes[myKey];
+  if (myScore !== undefined) {
+    const idx = Math.max(0, Math.min(4, Number(myScore) - 1));
+    const tx = startX + (idx / 4) * trackW;
+    if (Math.hypot(worldPt.x - tx, worldPt.y - baseY) <= 18) {
+      return myKey;
+    }
+  }
+  return null;
+}
+
 export function hitTestAlignmentScaleScore(
   el: ExcalidrawElement,
   worldPt: { x: number; y: number }
@@ -796,10 +861,10 @@ export function hitTestAlignmentScaleScore(
       : el.x + Math.max(120, el.width || 560);
   const trackW = Math.max(120, endX - startX);
   const baseY = el.y;
-  if (worldPt.y < baseY - 70 || worldPt.y > baseY + 46) return null;
+  if (worldPt.y < baseY - 68 || worldPt.y > baseY + 46) return null;
 
   let closestScore: string | null = null;
-  let closestDist = 26;
+  let closestDist = 28;
   ALIGNMENT_SCORES.forEach((score, idx) => {
     const tickX = startX + (idx / 4) * trackW;
     const dist = Math.abs(worldPt.x - tickX);
@@ -839,81 +904,131 @@ export function drawAlignmentScaleVariant({
   const trackW = Math.max(120, endX - startX);
   const baseY = el.y;
   const votes = el.alignmentVotes || { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
-  const userVote = currentUserKey && el.alignmentUserVotes ? String(el.alignmentUserVotes[currentUserKey] || '') : '';
+  const userVotesMap = el.alignmentUserVotes || {};
+  const userVote = currentUserKey && userVotesMap[currentUserKey] ? String(userVotesMap[currentUserKey]) : '';
   const totalVotes = ALIGNMENT_SCORES.reduce((acc, k) => acc + (votes[k] || 0), 0);
   const maxBucket = Math.max(1, ...ALIGNMENT_SCORES.map((k) => votes[k] || 0));
   const weightedSum = ALIGNMENT_SCORES.reduce((acc, k) => acc + Number(k) * (votes[k] || 0), 0);
-  const avgScore = totalVotes > 0 ? (weightedSum / totalVotes).toFixed(1) : null;
+  const avgScore = totalVotes > 0 ? weightedSum / totalVotes : null;
+  const avgLabel = avgScore !== null ? avgScore.toFixed(1) : null;
+
+  const isBrightAccent = /^#(dc|dd|de|df|e|f)/i.test(accentHex) || accentHex.toLowerCase() === '#dceeb1';
+  const onAccentInk = isBrightAccent ? '#0A0A0B' : '#FFFFFF';
 
   ctx.save();
 
-  // Track gradient rail
+  // Zone 1 (baseY - 94 .. baseY - 74): Summary badge cleanly below align_title (startY - 126) and above histogram (baseY - 62)
+  const summaryText =
+    totalVotes > 0
+      ? `${totalVotes} vote${totalVotes === 1 ? '' : 's'} · Avg ${avgLabel}/5`
+      : 'Click 1–5 or drag token to align';
+  ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
+  const badgeW = Math.max(120, ctx.measureText(summaryText).width + 18);
+  const badgeY = baseY - 94;
+  ctx.fillStyle = isDark ? 'rgba(30,41,59,0.92)' : 'rgba(248,250,252,0.96)';
+  ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.28)' : '#CBD5E1';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(startX + trackW - badgeW, badgeY, badgeW, 20, 10);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = totalVotes > 0 ? accentHex : isDark ? '#CBD5E1' : '#475569';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(summaryText, startX + trackW - badgeW / 2, badgeY + 10.5);
+
+  // Track gradient rail at baseY
   const grad = ctx.createLinearGradient(startX, baseY, startX + trackW, baseY);
   grad.addColorStop(0, '#EF4444');
   grad.addColorStop(0.5, '#F59E0B');
   grad.addColorStop(1, '#10B981');
   ctx.strokeStyle = grad;
-  ctx.lineWidth = Math.max(3, el.strokeWidth || 3);
+  ctx.lineWidth = Math.max(4, el.strokeWidth || 4);
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(startX, baseY);
   ctx.lineTo(startX + trackW, baseY);
   ctx.stroke();
 
-  // Summary badge top-right above scale
-  const summaryText =
-    totalVotes > 0 ? `${totalVotes} vote${totalVotes === 1 ? '' : 's'} · Avg ${avgScore}/5` : 'Click 1–5 to vote';
-  ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
-  const badgeW = Math.max(96, ctx.measureText(summaryText).width + 16);
-  ctx.fillStyle = isDark ? 'rgba(30,41,59,0.9)' : 'rgba(248,250,252,0.95)';
-  ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.28)' : '#E2E8F0';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(startX + trackW - badgeW, baseY - 68, badgeW, 20, 10);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = totalVotes > 0 ? accentHex : isDark ? '#94A3B8' : '#64748B';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(summaryText, startX + trackW - badgeW / 2, baseY - 58);
+  // Average marker diamond on track rail when votes exist
+  if (avgScore !== null) {
+    const avgX = startX + ((avgScore - 1) / 4) * trackW;
+    ctx.fillStyle = isDark ? '#F8FAFC' : '#0F172A';
+    ctx.beginPath();
+    ctx.moveTo(avgX, baseY - 8);
+    ctx.lineTo(avgX + 6, baseY);
+    ctx.lineTo(avgX, baseY + 8);
+    ctx.lineTo(avgX - 6, baseY);
+    ctx.closePath();
+    ctx.fill();
+  }
 
-  // 1..5 ticks, live vertical histogram bars, and clickable number chips
+  // Group participant tokens per score bucket
+  const tokensByScore: Record<string, string[]> = { '1': [], '2': [], '3': [], '4': [], '5': [] };
+  for (const [uid, val] of Object.entries(userVotesMap)) {
+    const k = String(val);
+    if (tokensByScore[k]) tokensByScore[k].push(uid);
+  }
+
+  // Zone 2 (baseY - 66 .. baseY - 18): Vertical histogram bars & counts; Zone 3 (baseY): tokens; Zone 4 (baseY + 26): chips
   ALIGNMENT_SCORES.forEach((score, idx) => {
     const tx = startX + (idx / 4) * trackW;
     const count = votes[score] || 0;
     const isMine = userVote === score;
 
-    // Live vertical histogram bar above track
     if (count > 0) {
-      const barH = Math.max(10, Math.round((count / maxBucket) * 40));
+      const barH = Math.max(10, Math.round((count / maxBucket) * 34));
+      const barBottom = baseY - 18;
       ctx.fillStyle = isMine
         ? accentHex
         : idx <= 1
-        ? isDark ? 'rgba(239,68,68,0.65)' : 'rgba(239,68,68,0.55)'
+        ? isDark ? 'rgba(239,68,68,0.68)' : 'rgba(239,68,68,0.58)'
         : idx === 2
-        ? isDark ? 'rgba(245,158,11,0.65)' : 'rgba(245,158,11,0.55)'
-        : isDark ? 'rgba(16,185,129,0.7)' : 'rgba(16,185,129,0.6)';
+        ? isDark ? 'rgba(245,158,11,0.68)' : 'rgba(245,158,11,0.58)'
+        : isDark ? 'rgba(16,185,129,0.72)' : 'rgba(16,185,129,0.62)';
       ctx.beginPath();
-      ctx.roundRect(tx - 11, baseY - 8 - barH, 22, barH, [5, 5, 2, 2]);
+      ctx.roundRect(tx - 11, barBottom - barH, 22, barH, [5, 5, 2, 2]);
       ctx.fill();
 
       ctx.fillStyle = isDark ? '#F8FAFC' : '#0F172A';
       ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.fillText(String(count), tx, baseY - 10 - barH);
+      ctx.fillText(String(count), tx, barBottom - barH - 3);
     }
 
     // Tick notch on track
     ctx.strokeStyle = isDark ? '#94A3B8' : stroke || '#475569';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(tx, baseY - 5);
-    ctx.lineTo(tx, baseY + 5);
+    ctx.moveTo(tx, baseY - 6);
+    ctx.lineTo(tx, baseY + 6);
     ctx.stroke();
 
+    // Draggable participant tokens positioned directly on the horizontal track rail
+    const bucketUsers = tokensByScore[score] || [];
+    bucketUsers.slice(0, 3).forEach((uid, uIdx) => {
+      const isLocal = uid === currentUserKey;
+      const offsetX = bucketUsers.length > 1 ? (uIdx - (Math.min(3, bucketUsers.length) - 1) / 2) * 14 : 0;
+      const tokenX = tx + offsetX;
+      const tokenY = baseY;
+      ctx.fillStyle = isLocal ? accentHex : getAlignmentTokenColor(uid);
+      ctx.strokeStyle = isDark ? '#0F172A' : '#FFFFFF';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(tokenX, tokenY, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isLocal ? onAccentInk : '#FFFFFF';
+      ctx.font = `700 8.5px ${fontName}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(isLocal ? score : getAlignmentInitials(uid), tokenX, tokenY + 0.5);
+    });
+
     // Interactive circular 1..5 score chip below track
-    const chipY = baseY + 23;
+    const chipY = baseY + 26;
     ctx.fillStyle = isMine ? accentHex : isDark ? '#1E293B' : '#FFFFFF';
     ctx.strokeStyle = isMine ? accentHex : isDark ? '#475569' : '#CBD5E1';
     ctx.lineWidth = isMine ? 2 : 1.5;
@@ -922,7 +1037,7 @@ export function drawAlignmentScaleVariant({
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = isMine ? '#FFFFFF' : isDark ? '#F1F5F9' : '#0F172A';
+    ctx.fillStyle = isMine ? onAccentInk : isDark ? '#F1F5F9' : '#0F172A';
     ctx.font = `700 11.5px ${fontName}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -931,4 +1046,5 @@ export function drawAlignmentScaleVariant({
 
   ctx.restore();
 }
+
 

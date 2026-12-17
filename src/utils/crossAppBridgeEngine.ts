@@ -44,6 +44,7 @@ import {
   generateDeckFromWorkspaceScenes,
   syncDeckToPreviewElements,
 } from './deckEngine';
+import { estimateCloudCost, extractBillableCloudNodes } from './schemaEngine';
 
 export type CrossAppBridgeId =
   | 'trace-to-frame'
@@ -467,40 +468,45 @@ export function promoteTraceToFrame(
   };
 }
 
-export function promoteHuddleToPlan(
+export function extractHashtagsFromText(text: string): string[] {
+  const matches = text.match(/#[a-zA-Z0-9_-]+/g) || [];
+  return Array.from(new Set(matches.map((m) => m.slice(1).toLowerCase())));
+}
+
+export function sendTopVotedToPlan(
   source: SceneDocument,
+  candidateElements: ExcalidrawElement[],
   theme: 'light' | 'dark' = 'light'
 ): BridgeConversionResult {
   const base = createDefaultPlanState();
-  const active = (source.elements || []).filter((e) => !e.isDeleted);
-
-  const stickiesAndCards = active
-    .filter(
-      (e) =>
-        e.type === 'sticky' ||
-        e.shapeVariant === 'checklist-card' ||
-        (e.type === 'rectangle' && Boolean(e.text && e.text.trim().length > 2))
-    )
-    .sort((a, b) => (b.votes || 0) - (a.votes || 0));
-
-  const extractedItems: PlanItem[] = [];
   const squads = base.squads;
+  const extractedItems: PlanItem[] = [];
 
-  stickiesAndCards.slice(0, 12).forEach((el, idx) => {
-    const votes = typeof el.votes === 'number' ? el.votes : 0;
+  const sorted = [...candidateElements]
+    .filter((e) => !e.isDeleted)
+    .sort((a, b) => (b.voteDots?.length ?? b.votes ?? 0) - (a.voteDots?.length ?? a.votes ?? 0));
+
+  sorted.slice(0, 12).forEach((el, idx) => {
+    const votes = el.voteDots?.length ?? (typeof el.votes === 'number' ? el.votes : 0);
     const priority: PlanPriority =
       votes >= 3 || idx < 2 ? 'p0' : votes >= 1 || idx < 5 ? 'p1' : 'p2';
     const squad = squads[idx % squads.length];
     const startWeek = Math.min(8, Math.floor(idx / 2) * 2);
-    const title = (el.text || el.name || `Workshop Action ${idx + 1}`)
+    const rawText = el.text || el.name || `Workshop Action ${idx + 1}`;
+    const tags = extractHashtagsFromText(rawText);
+    const title = rawText
+      .replace(/#[a-zA-Z0-9_-]+/g, '')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 72);
+      .slice(0, 72) || rawText.replace(/\s+/g, ' ').trim().slice(0, 72);
     const isChecklist = el.shapeVariant === 'checklist-card' || (el.checklistItems?.length || 0) > 0;
+    const author = (el.authorName || el.author || el.ownerName || '').trim();
+    const owner = author || (idx % 2 === 0 ? 'Maya Lin' : 'Devon Park');
+    const tagSummary = tags.length > 0 ? ` · Tags: ${tags.map((t) => `#${t}`).join(', ')}` : '';
     const checklistNote =
       Array.isArray(el.checklistItems) && el.checklistItems.length > 0
-        ? `Checklist: ${el.checklistItems.map((c) => c.text).join('; ')}`
-        : `Promoted from Huddle board "${source.title}"${votes > 0 ? ` (${votes} votes)` : ''}.`;
+        ? `Checklist: ${el.checklistItems.map((c) => c.text).join('; ')}${tagSummary}`
+        : `Promoted from Huddle board "${source.title}"${votes > 0 ? ` (#${idx + 1}, ${votes} votes)` : ''}${tagSummary}.`;
 
     extractedItems.push({
       id: `pi_hud_${idx + 1}`,
@@ -508,15 +514,17 @@ export function promoteHuddleToPlan(
       title,
       description: checklistNote,
       kind: isChecklist ? 'epic' : 'task',
-      status: idx < 2 ? 'in_progress' : idx < 6 ? 'planned' : 'backlog',
+      status: idx < 2 ? 'planned' : 'backlog',
       priority,
       squadId: squad.id,
-      owner: idx % 2 === 0 ? 'Maya Lin' : 'Devon Park',
+      owner,
+      reporter: author || source.author || 'Workshop Participant',
       startWeek,
       durationWeeks: isChecklist ? 3 : 2,
       points: votes >= 3 ? 8 : votes >= 1 ? 5 : 3,
       dependencies: idx >= 2 && idx % 3 === 0 ? [`pi_hud_${idx - 1}`] : [],
       linkedBoardId: source.id,
+      ...(tags.length > 0 ? { tags } : {}),
     });
   });
 
@@ -532,6 +540,7 @@ export function promoteHuddleToPlan(
         priority: 'p0',
         squadId: squads[0].id,
         owner: 'Maya Lin',
+        reporter: source.author || 'Facilitator',
         startWeek: 0,
         durationWeeks: 2,
         points: 5,
@@ -548,6 +557,7 @@ export function promoteHuddleToPlan(
         priority: 'p1',
         squadId: squads[1 % squads.length].id,
         owner: 'Devon Park',
+        reporter: source.author || 'Facilitator',
         startWeek: 2,
         durationWeeks: 1,
         points: 3,
@@ -566,13 +576,14 @@ export function promoteHuddleToPlan(
 
   const title = `${source.title} — Sprint Plan`;
   const previewElements = syncPlanToPreviewElements(title, planState);
+  const tagLabels = Array.from(new Set(extractedItems.flatMap((i) => i.tags || []))).slice(0, 3);
   const newScene = buildBaseSceneShell(
     source,
     'plan',
     title,
     previewElements,
     theme,
-    ['From Huddle', 'Sprint Backlog'],
+    ['From Huddle', 'Sprint Backlog', ...tagLabels],
     { plan: planState }
   );
 
@@ -583,6 +594,24 @@ export function promoteHuddleToPlan(
     summary: `Converted ${extractedItems.length} Huddle stickies & cards into a prioritized Sprint Plan.`,
     convertedCount: extractedItems.length,
   };
+}
+
+export function promoteHuddleToPlan(
+  source: SceneDocument,
+  theme: 'light' | 'dark' = 'light'
+): BridgeConversionResult {
+  const active = (source.elements || []).filter((e) => !e.isDeleted);
+  const stickiesAndCards = active
+    .filter(
+      (e) =>
+        e.type === 'sticky' ||
+        e.shapeVariant === 'sticky' ||
+        e.shapeVariant === 'checklist-card' ||
+        (e.type === 'rectangle' && Boolean(e.text && e.text.trim().length > 2))
+    )
+    .sort((a, b) => (b.voteDots?.length ?? b.votes ?? 0) - (a.voteDots?.length ?? a.votes ?? 0));
+
+  return sendTopVotedToPlan(source, stickiesAndCards, theme);
 }
 
 export function promoteFlowToSchema(
@@ -1341,6 +1370,43 @@ export function promoteBoardToAtlas(
         title: ab.name,
         note: `${ab.preset} artboard · ${ab.nodes.length} UI components`,
         owner: 'Design Lead',
+      });
+    });
+  } else if (sourceApp === 'architect') {
+    const activeEls = (source.elements || []).filter((e) => !e.isDeleted && !e.isHidden);
+    const costBom = estimateCloudCost(extractBillableCloudNodes(activeEls));
+    const costByName = new Map(costBom.items.map((i) => [i.name.toLowerCase(), i]));
+
+    activeEls
+      .filter(
+        (e) =>
+          e.type !== 'arrow' &&
+          e.type !== 'line' &&
+          e.type !== 'freedraw' &&
+          e.type !== 'text' &&
+          e.shapeVariant !== 'legend-card' &&
+          e.shapeVariant !== 'vpc-boundary' &&
+          e.shapeVariant !== 'status-badge'
+      )
+      .slice(0, 10)
+      .forEach((e) => {
+        const title = (e.text || e.name || e.c4Title || 'Service').split('\n')[0].trim();
+        const bomItem = costByName.get(title.toLowerCase());
+        const costNote = bomItem ? ` · Est. $${bomItem.monthlyTotal.toFixed(0)}/mo (${bomItem.tier})` : '';
+        const tags = (e.tags || []).map((t) => `#${t.replace(/^#/, '')}`).join(' ');
+        const sla = e.slaMetric ? ` · SLA ${e.slaMetric}` : '';
+        extractedLabels.push({
+          title,
+          note: `${e.subtitle || e.roleLayer || 'Architecture Component'}${sla}${costNote}${tags ? ` · ${tags}` : ''}`,
+          owner: e.ownerName || source.author || 'Architect',
+        });
+      });
+
+    (source.adrs || []).slice(0, 4).forEach((adr) => {
+      extractedLabels.push({
+        title: `${adr.id}: ${adr.title}`,
+        note: `Status: ${adr.status} — ${adr.decision}`,
+        owner: source.author || 'Architecture Guild',
       });
     });
   } else {

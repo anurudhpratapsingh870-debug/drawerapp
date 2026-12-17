@@ -111,7 +111,7 @@ export function computeChiselInkOutline(
   const { points: smoothPts, pressures: smoothPressures } = stabilizeStrokePoints(
     points,
     pressures,
-    brushStyle === 'calligraphy' ? 50 : 35
+    brushStyle === 'calligraphy' ? 50 : brushStyle === 'fineliner' ? 40 : 35
   );
   if (smoothPts.length < 2) return [];
 
@@ -133,10 +133,21 @@ export function computeChiselInkOutline(
 
     const stepDist =
       i > 0 ? Math.hypot(curr.x - smoothPts[i - 1].x, curr.y - smoothPts[i - 1].y) : 4;
-    const velocityFactor = Math.max(0.45, Math.min(1.22, 1.15 - stepDist * 0.015));
+    const velocityFactor =
+      brushStyle === 'fineliner'
+        ? Math.max(0.55, Math.min(1.16, 1.08 - stepDist * 0.011))
+        : Math.max(0.45, Math.min(1.22, 1.15 - stepDist * 0.015));
     const endTaper =
       brushStyle === 'marker'
         ? i === 0 || i === smoothPts.length - 1
+          ? 0.72
+          : i === 1 || i === smoothPts.length - 2
+          ? 0.9
+          : 1
+        : brushStyle === 'fineliner'
+        ? i === 0 || i === smoothPts.length - 1
+          ? 0.42
+          : i === 1 || i === smoothPts.length - 2
           ? 0.78
           : 1
         : i === 0 || i === smoothPts.length - 1
@@ -150,8 +161,8 @@ export function computeChiselInkOutline(
       brushStyle === 'calligraphy'
         ? 0.68 + 0.52 * Math.abs(Math.sin(Math.atan2(dy, dx) - nibAngleRad))
         : 1;
-    const scale = brushStyle === 'marker' ? 1.55 : 0.78;
-    const halfW = Math.max(0.65, baseWidth * p * endTaper * chiselBias * scale);
+    const scale = brushStyle === 'marker' ? 1.48 : brushStyle === 'fineliner' ? 0.62 : 0.78;
+    const halfW = Math.max(0.55, baseWidth * p * endTaper * chiselBias * scale);
 
     leftEdge.push({
       x: Number((curr.x + nx * halfW).toFixed(2)),
@@ -166,44 +177,10 @@ export function computeChiselInkOutline(
   return [...leftEdge, ...rightEdge.reverse()];
 }
 
-export function freedrawToSvgFragment(el: ExcalidrawElement, opacity: number): string {
-  if (el.type !== 'freedraw' || !el.points || el.points.length < 2) return '';
-  if (!el.brushStyle && !el.isHighlighter) {
-    const d = el.points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${el.x + p.x} ${el.y + p.y}`).join(' ');
-    const strokeW = el.strokeWidth + 1;
-    return `<path d="${d}" fill="none" stroke="${el.strokeColor}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}" />`;
-  }
-
-  const brush = el.isHighlighter || el.brushStyle === 'highlighter'
-    ? 'highlighter'
-    : el.brushStyle || 'fineliner';
-
-  if (brush === 'highlighter') {
-    const d = el.points
-      .map((p, i) => `${i === 0 ? 'M' : 'L'} ${(el.x + p.x).toFixed(2)} ${(el.y + p.y).toFixed(2)}`)
-      .join(' ');
-    const sw = Math.max(16, el.strokeWidth * 5);
-    return `<path d="${d}" fill="none" stroke="${el.strokeColor}" stroke-width="${sw}" stroke-linecap="butt" stroke-linejoin="round" opacity="${(opacity * 0.36).toFixed(3)}" />`;
-  }
-
-  if (brush === 'calligraphy') {
-    const outline = computeChiselInkOutline(
-      el.points,
-      el.strokeWidth * 1.15,
-      el.pointPressures,
-      'calligraphy'
-    );
-    if (outline.length >= 4) {
-      const d =
-        outline
-          .map((p, i) => `${i === 0 ? 'M' : 'L'} ${(el.x + p.x).toFixed(2)} ${(el.y + p.y).toFixed(2)}`)
-          .join(' ') + ' Z';
-      return `<path d="${d}" fill="${el.strokeColor}" stroke="none" opacity="${opacity.toFixed(3)}" />`;
-    }
-  }
-
-  const pts = el.points;
-  const parts: string[] = [`M ${(el.x + pts[0].x).toFixed(2)} ${(el.y + pts[0].y).toFixed(2)}`];
+export function buildSmoothInkSvgPath(pts: Point[], offsetX = 0, offsetY = 0): string {
+  if (pts.length === 0) return '';
+  if (pts.length === 1) return `M ${(offsetX + pts[0].x).toFixed(2)} ${(offsetY + pts[0].y).toFixed(2)}`;
+  const parts: string[] = [`M ${(offsetX + pts[0].x).toFixed(2)} ${(offsetY + pts[0].y).toFixed(2)}`];
   for (let i = 1; i < pts.length - 1; i++) {
     const prev = pts[i - 1];
     const curr = pts[i];
@@ -216,22 +193,103 @@ export function freedrawToSvgFragment(el: ExcalidrawElement, opacity: number): s
     const len2 = Math.hypot(vx2, vy2);
     const cos = len1 > 0.01 && len2 > 0.01 ? (vx1 * vx2 + vy1 * vy2) / (len1 * len2) : 1;
     if (cos < 0.35) {
-      parts.push(`L ${(el.x + curr.x).toFixed(2)} ${(el.y + curr.y).toFixed(2)}`);
+      parts.push(`L ${(offsetX + curr.x).toFixed(2)} ${(offsetY + curr.y).toFixed(2)}`);
     } else {
-      const mx = ((curr.x + next.x) / 2 + el.x).toFixed(2);
-      const my = ((curr.y + next.y) / 2 + el.y).toFixed(2);
-      parts.push(`Q ${(el.x + curr.x).toFixed(2)} ${(el.y + curr.y).toFixed(2)} ${mx} ${my}`);
+      const mx = ((curr.x + next.x) / 2 + offsetX).toFixed(2);
+      const my = ((curr.y + next.y) / 2 + offsetY).toFixed(2);
+      parts.push(`Q ${(offsetX + curr.x).toFixed(2)} ${(offsetY + curr.y).toFixed(2)} ${mx} ${my}`);
     }
   }
   const last = pts[pts.length - 1];
-  parts.push(`L ${(el.x + last.x).toFixed(2)} ${(el.y + last.y).toFixed(2)}`);
+  parts.push(`L ${(offsetX + last.x).toFixed(2)} ${(offsetY + last.y).toFixed(2)}`);
+  return parts.join(' ');
+}
 
+function renderWashiSvgFragment(el: ExcalidrawElement, opacity: number): string {
+  if (!el.points || el.points.length < 2) return '';
+  const bandW = Math.max(18, el.strokeWidth * 6);
+  const pathD = buildSmoothInkSvgPath(el.points, el.x, el.y);
+  const pattern = el.washiPattern || 'diagonal';
+  const baseOpacity = (opacity * 0.56).toFixed(3);
+  const overlayOpacity = (opacity * 0.45).toFixed(3);
+
+  let overlay = '';
+  if (pattern === 'grid') {
+    overlay = `<path d="${pathD}" fill="none" stroke="rgba(255,255,255,0.72)" stroke-width="${(bandW * 0.48).toFixed(1)}" stroke-dasharray="2 7" stroke-linecap="butt" opacity="${overlayOpacity}" />` +
+      `<path d="${pathD}" fill="none" stroke="${el.strokeColor}" stroke-width="1.2" stroke-dasharray="8 4" opacity="${(opacity * 0.5).toFixed(3)}" />`;
+  } else if (pattern === 'botanical') {
+    const dots: string[] = [];
+    let acc = 0;
+    for (let i = 1; i < el.points.length; i++) {
+      const a = el.points[i - 1];
+      const b = el.points[i];
+      const seg = Math.hypot(b.x - a.x, b.y - a.y);
+      acc += seg;
+      if (acc >= 16) {
+        acc = 0;
+        const angle = Math.atan2(b.y - a.y, b.x - a.x);
+        const cx = (el.x + b.x).toFixed(1);
+        const cy = (el.y + b.y).toFixed(1);
+        const deg = ((angle * 180) / Math.PI + (i % 2 === 0 ? 34 : -34)).toFixed(1);
+        dots.push(
+          `<ellipse cx="${cx}" cy="${cy}" rx="4.2" ry="1.9" transform="rotate(${deg} ${cx} ${cy})" fill="rgba(255,255,255,0.78)" opacity="${overlayOpacity}" />`
+        );
+      }
+    }
+    overlay = dots.join('');
+  } else {
+    overlay = `<path d="${pathD}" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="${Math.max(8, el.strokeWidth * 2.5).toFixed(1)}" stroke-dasharray="4 8" stroke-linecap="butt" opacity="${overlayOpacity}" />`;
+  }
+
+  return `<g data-washi-pattern="${pattern}"><path d="${pathD}" fill="none" stroke="${el.strokeColor}" stroke-width="${bandW}" stroke-linecap="butt" stroke-linejoin="round" opacity="${baseOpacity}" />${overlay}</g>`;
+}
+
+export function freedrawToSvgFragment(el: ExcalidrawElement, opacity: number): string {
+  if (el.type !== 'freedraw' || !el.points || el.points.length < 2) return '';
+  if (!el.brushStyle && !el.isHighlighter) {
+    const d = el.points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${el.x + p.x} ${el.y + p.y}`).join(' ');
+    const strokeW = el.strokeWidth + 1;
+    return `<path d="${d}" fill="none" stroke="${el.strokeColor}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}" />`;
+  }
+
+  const brush = el.isHighlighter || el.brushStyle === 'highlighter'
+    ? 'highlighter'
+    : el.brushStyle || 'fineliner';
+
+  if (brush === 'washi') {
+    return renderWashiSvgFragment(el, opacity);
+  }
+
+  if (brush === 'highlighter') {
+    const d = buildSmoothInkSvgPath(el.points, el.x, el.y);
+    const sw = Math.max(16, el.strokeWidth * 5);
+    return `<path d="${d}" fill="none" stroke="${el.strokeColor}" stroke-width="${sw}" stroke-linecap="butt" stroke-linejoin="round" opacity="${(opacity * 0.36).toFixed(3)}" style="mix-blend-mode:multiply" />`;
+  }
+
+  if (brush === 'calligraphy' || brush === 'fineliner' || brush === 'marker') {
+    const outline = computeChiselInkOutline(
+      el.points,
+      brush === 'calligraphy' ? el.strokeWidth * 1.15 : el.strokeWidth,
+      el.pointPressures,
+      brush
+    );
+    if (outline.length >= 4) {
+      const d =
+        outline
+          .map((p, i) => `${i === 0 ? 'M' : 'L'} ${(el.x + p.x).toFixed(2)} ${(el.y + p.y).toFixed(2)}`)
+          .join(' ') + ' Z';
+      const effOp = brush === 'marker' ? opacity * 0.88 : opacity;
+      return `<path d="${d}" fill="${el.strokeColor}" stroke="none" opacity="${effOp.toFixed(3)}" />`;
+    }
+  }
+
+  const d = buildSmoothInkSvgPath(el.points, el.x, el.y);
   const sw =
     brush === 'marker'
       ? Math.max(6, el.strokeWidth * 2.4)
       : Math.max(1, el.strokeWidth);
   const effOp = brush === 'marker' ? opacity * 0.88 : opacity;
-  return `<path d="${parts.join(' ')}" fill="none" stroke="${el.strokeColor}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${effOp.toFixed(3)}" />`;
+  return `<path d="${d}" fill="none" stroke="${el.strokeColor}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${effOp.toFixed(3)}" />`;
 }
 
 function cleanHex6(hex: string | undefined, fallback = '1E293B'): string {

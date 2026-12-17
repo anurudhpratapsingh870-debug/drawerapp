@@ -283,6 +283,92 @@ export function getShapeSafeTextBox(
     };
   }
 
+  if (el.shapeVariant === 'wire-button') {
+    const padX = 12;
+    const padY = 6;
+    return {
+      x: minX + padX,
+      y: minY + padY,
+      width: Math.max(32, width - padX * 2),
+      height: Math.max(20, height - padY * 2),
+      paddingX: padX,
+      paddingY: padY,
+      bottomReserved: 0,
+    };
+  }
+
+  if (el.shapeVariant === 'wire-navbar') {
+    const padLeft = 36;
+    const padRight = 76;
+    const padY = 8;
+    return {
+      x: minX + padLeft,
+      y: minY + padY,
+      width: Math.max(40, width - padLeft - padRight),
+      height: Math.max(20, height - padY * 2),
+      paddingX: padLeft,
+      paddingY: padY,
+      bottomReserved: 0,
+    };
+  }
+
+  if (el.shapeVariant === 'wire-modal') {
+    const padX = 16;
+    const padTop = 14;
+    const padBottom = 42;
+    return {
+      x: minX + padX,
+      y: minY + padTop,
+      width: Math.max(48, width - padX * 2),
+      height: Math.max(28, height - padTop - padBottom),
+      paddingX: padX,
+      paddingY: padTop,
+      bottomReserved: padBottom,
+    };
+  }
+
+  if (el.shapeVariant === 'wire-image') {
+    const padX = 10;
+    const topY = cy + 8;
+    return {
+      x: minX + padX,
+      y: topY,
+      width: Math.max(36, width - padX * 2),
+      height: Math.max(20, minY + height - topY - 8),
+      paddingX: padX,
+      paddingY: 6,
+      bottomReserved: 8,
+    };
+  }
+
+  if (el.shapeVariant === 'phone') {
+    const padX = 14;
+    const padTop = 44;
+    return {
+      x: minX + padX,
+      y: minY + padTop,
+      width: Math.max(40, width - padX * 2),
+      height: Math.max(28, height - padTop - 16),
+      paddingX: padX,
+      paddingY: padTop,
+      bottomReserved: 16,
+    };
+  }
+
+  if (el.shapeVariant === 'browser') {
+    const padX = 14;
+    const padTop = 36;
+    return {
+      x: minX + padX,
+      y: minY + padTop,
+      width: Math.max(40, width - padX * 2),
+      height: Math.max(28, height - padTop - 12),
+      paddingX: padX,
+      paddingY: padTop,
+      bottomReserved: 12,
+    };
+  }
+
   if (el.shapeVariant === 'callout') {
     const padX = 12;
     const padY = 8;

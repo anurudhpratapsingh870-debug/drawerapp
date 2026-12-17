@@ -1,5 +1,6 @@
 import { ExcalidrawElement, Point } from '../types/excalidraw';
 import { createExcalidrawElement } from './excalidrawEngine';
+import { getErdTableRowCenterY } from './excalidrawGeometry';
 import { createTableElement } from './canvasProEngine';
 
 export interface ParsedSQLColumn {
@@ -194,17 +195,14 @@ export function parseSQLDDLToElements(
       const toEl = tableElByName.get(fk.toTable.toLowerCase());
       if (!toEl || toEl.id === fromEl.id) continue;
 
-      const fromCenter = { x: fromEl.x + fromEl.width / 2, y: fromEl.y + fromEl.height / 2 };
-      const toCenter = { x: toEl.x + toEl.width / 2, y: toEl.y + toEl.height / 2 };
-      const dx = toCenter.x - fromCenter.x;
-      const dy = toCenter.y - fromCenter.y;
-      const startPort = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'bottom' : 'top');
-      const endPort = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'left' : 'right') : (dy >= 0 ? 'top' : 'bottom');
+      const startPort = toEl.x + toEl.width / 2 >= fromEl.x + fromEl.width / 2 ? 'right' : 'left';
+      const endPort = startPort === 'right' ? 'left' : 'right';
+      const toPkCol = (toEl.tableData?.rows?.slice(1) || []).find((r) => /PK/i.test(r[2] || ''))?.[0] || 'id';
 
-      const sx = startPort === 'right' ? fromEl.x + fromEl.width : startPort === 'left' ? fromEl.x : fromCenter.x;
-      const sy = startPort === 'bottom' ? fromEl.y + fromEl.height : startPort === 'top' ? fromEl.y : fromCenter.y;
-      const ex = endPort === 'right' ? toEl.x + toEl.width : endPort === 'left' ? toEl.x : toCenter.x;
-      const ey = endPort === 'bottom' ? toEl.y + toEl.height : endPort === 'top' ? toEl.y : toCenter.y;
+      const sx = startPort === 'right' ? fromEl.x + fromEl.width + 4 : fromEl.x - 4;
+      const sy = Math.round(getErdTableRowCenterY(fromEl, fk.fromCol) ?? fromEl.y + fromEl.height / 2);
+      const ex = endPort === 'right' ? toEl.x + toEl.width + 4 : toEl.x - 4;
+      const ey = Math.round(getErdTableRowCenterY(toEl, toPkCol) ?? toEl.y + toEl.height / 2);
       const card = fk.cardinality || '1:N';
 
       elements.push(
@@ -221,8 +219,8 @@ export function parseSQLDDLToElements(
           startArrowhead: card === '1:1' ? 'bar' : 'crowsfoot',
           endArrowhead: 'bar',
           text: `${fk.fromCol} (${card})`,
-          startBinding: { elementId: fromEl.id, focus: 0, gap: 4, port: startPort },
-          endBinding: { elementId: toEl.id, focus: 0, gap: 4, port: endPort },
+          startBinding: { elementId: fromEl.id, focus: 0, gap: 4, port: startPort, columnName: fk.fromCol },
+          endBinding: { elementId: toEl.id, focus: 0, gap: 4, port: endPort, columnName: toPkCol },
         })
       );
     }
@@ -376,17 +374,14 @@ export function parsePrismaSchemaToElements(
       const toEl = tableElByName.get(fk.toTable.toLowerCase());
       if (!toEl || toEl.id === fromEl.id) continue;
 
-      const fromCenter = { x: fromEl.x + fromEl.width / 2, y: fromEl.y + fromEl.height / 2 };
-      const toCenter = { x: toEl.x + toEl.width / 2, y: toEl.y + toEl.height / 2 };
-      const dx = toCenter.x - fromCenter.x;
-      const dy = toCenter.y - fromCenter.y;
-      const startPort = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'bottom' : 'top');
-      const endPort = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'left' : 'right') : (dy >= 0 ? 'top' : 'bottom');
+      const startPort = toEl.x + toEl.width / 2 >= fromEl.x + fromEl.width / 2 ? 'right' : 'left';
+      const endPort = startPort === 'right' ? 'left' : 'right';
+      const toPkCol = (toEl.tableData?.rows?.slice(1) || []).find((r) => /PK/i.test(r[2] || ''))?.[0] || 'id';
 
-      const sx = startPort === 'right' ? fromEl.x + fromEl.width : startPort === 'left' ? fromEl.x : fromCenter.x;
-      const sy = startPort === 'bottom' ? fromEl.y + fromEl.height : startPort === 'top' ? fromEl.y : fromCenter.y;
-      const ex = endPort === 'right' ? toEl.x + toEl.width : endPort === 'left' ? toEl.x : toCenter.x;
-      const ey = endPort === 'bottom' ? toEl.y + toEl.height : endPort === 'top' ? toEl.y : toCenter.y;
+      const sx = startPort === 'right' ? fromEl.x + fromEl.width + 4 : fromEl.x - 4;
+      const sy = Math.round(getErdTableRowCenterY(fromEl, fk.fromCol) ?? fromEl.y + fromEl.height / 2);
+      const ex = endPort === 'right' ? toEl.x + toEl.width + 4 : toEl.x - 4;
+      const ey = Math.round(getErdTableRowCenterY(toEl, toPkCol) ?? toEl.y + toEl.height / 2);
       const card = fk.cardinality || '1:N';
 
       elements.push(
@@ -403,8 +398,8 @@ export function parsePrismaSchemaToElements(
           startArrowhead: card === '1:1' ? 'bar' : 'crowsfoot',
           endArrowhead: 'bar',
           text: `${fk.fromCol} (${card})`,
-          startBinding: { elementId: fromEl.id, focus: 0, gap: 4, port: startPort },
-          endBinding: { elementId: toEl.id, focus: 0, gap: 4, port: endPort },
+          startBinding: { elementId: fromEl.id, focus: 0, gap: 4, port: startPort, columnName: fk.fromCol },
+          endBinding: { elementId: toEl.id, focus: 0, gap: 4, port: endPort, columnName: toPkCol },
         })
       );
     }

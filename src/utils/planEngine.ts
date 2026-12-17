@@ -161,6 +161,8 @@ export interface PlanItem {
   customFields?: Record<string, string | number>;
   sourceChannel?: string;
   targetDateIso?: string;
+  tags?: string[];
+  reporter?: string;
 }
 
 export interface PlanState {

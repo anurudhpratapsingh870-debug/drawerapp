@@ -50,7 +50,7 @@ import { CANVAS_TEMPLATES, CanvasTemplateId } from '../../utils/canvasTemplates'
 import { IconChevronDown, IconClose, IconFlowGraph, IconPlus, IconSearch, IconSpark } from '../icons/VelumIcons';
 
 export interface LibraryDragPayload {
-  kind: 'basic' | 'c4' | 'connector' | 'scratchpad';
+  kind: 'basic' | 'c4' | 'connector' | 'scratchpad' | 'sketch-callout' | 'sketch-wireframe';
   id: string;
 }
 

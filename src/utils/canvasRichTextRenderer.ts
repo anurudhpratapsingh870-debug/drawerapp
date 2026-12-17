@@ -15,18 +15,43 @@ import {
   resolveFontStack,
 } from './richTextEngine';
 
-export function resolveDefaultTextAlign(el: Pick<ExcalidrawElement, 'type' | 'textAlign'>): 'left' | 'center' | 'right' {
+export function resolveDefaultTextAlign(
+  el: Pick<ExcalidrawElement, 'type' | 'textAlign' | 'shapeVariant'>
+): 'left' | 'center' | 'right' {
+  if (el.shapeVariant === 'wire-input' && !el.textAlign) return 'left';
   if (el.textAlign) return el.textAlign;
+  if (
+    el.shapeVariant === 'wire-input' ||
+    el.shapeVariant === 'wire-card' ||
+    el.shapeVariant === 'wire-navbar' ||
+    el.shapeVariant === 'wire-modal' ||
+    el.shapeVariant === 'phone' ||
+    el.shapeVariant === 'browser'
+  ) {
+    return 'left';
+  }
+  if (el.shapeVariant === 'wire-button' || el.shapeVariant === 'wire-avatar' || el.shapeVariant === 'wire-image') {
+    return 'center';
+  }
   if (el.type === 'sticky') return 'left';
   if (el.type === 'text') return 'left';
   return 'center';
 }
 
 export function resolveDefaultVerticalAlign(
-  el: Pick<ExcalidrawElement, 'type' | 'verticalAlign'>
+  el: Pick<ExcalidrawElement, 'type' | 'verticalAlign' | 'shapeVariant'>
 ): 'top' | 'middle' | 'bottom' {
   if (el.verticalAlign) return el.verticalAlign;
-  if (el.type === 'sticky' || el.type === 'text') return 'top';
+  if (
+    el.type === 'sticky' ||
+    el.type === 'text' ||
+    el.shapeVariant === 'wire-card' ||
+    el.shapeVariant === 'wire-modal' ||
+    el.shapeVariant === 'phone' ||
+    el.shapeVariant === 'browser'
+  ) {
+    return 'top';
+  }
   return 'middle';
 }
 

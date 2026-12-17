@@ -3,6 +3,8 @@ import { ExcalidrawElement } from '../types/excalidraw';
 import { getNormalizedBounds } from '../utils/excalidrawEngine';
 import { adaptColorForTheme } from '../utils/excalidrawGeometry';
 import { computeConnectorGeometry } from '../utils/connectorRouting';
+import { buildRoundedElbowPath, buildSquircleSvgPath } from '../utils/sketchDefaults';
+import { freedrawToSvgFragment } from '../utils/traceInkGeometry';
 
 interface SceneThumbnailSVGProps {
   elements: ExcalidrawElement[];
@@ -242,9 +244,12 @@ export function SceneThumbnailSVG({
           let tangentTo = geom.end;
 
           if (el.arrowRouting === 'elbow' && geom.elbowPoints.length >= 2) {
-            pathD = geom.elbowPoints
-              .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
-              .join(' ');
+            pathD =
+              el.roundness !== false && geom.elbowPoints.length >= 3
+                ? buildRoundedElbowPath(geom.elbowPoints, 16)
+                : geom.elbowPoints
+                    .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
+                    .join(' ');
             tangentFrom = geom.elbowPoints[geom.elbowPoints.length - 2];
             tangentTo = geom.elbowPoints[geom.elbowPoints.length - 1];
           } else if (el.arrowRouting === 'curved') {
@@ -336,21 +341,8 @@ export function SceneThumbnailSVG({
         }
 
         if (el.type === 'freedraw' && el.points && el.points.length > 1) {
-          const d = el.points
-            .map((p, i) => `${i === 0 ? 'M' : 'L'} ${el.x + p.x} ${el.y + p.y}`)
-            .join(' ');
-          return (
-            <path
-              key={el.id}
-              d={d}
-              fill="none"
-              stroke={stroke}
-              strokeWidth={Math.max(2.6, el.strokeWidth * 1.25)}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity={opacity}
-            />
-          );
+          const fragment = freedrawToSvgFragment({ ...el, strokeColor: stroke }, opacity);
+          return <g key={el.id} dangerouslySetInnerHTML={{ __html: fragment }} />;
         }
 
         if (el.type === 'text') {
@@ -373,18 +365,62 @@ export function SceneThumbnailSVG({
         }
 
         if (el.type === 'image' && el.imageDataUrl) {
+          const maskMode = el.imageMask || 'rect';
+          const clipId = `img-clip-${uid}-${el.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+          const crop = el.imageCrop || { left: 0, top: 0, right: 0, bottom: 0 };
+          const hasCrop = crop.left > 0 || crop.top > 0 || crop.right > 0 || crop.bottom > 0;
+          const cw = Math.max(0.1, 1 - crop.left - crop.right);
+          const ch = Math.max(0.1, 1 - crop.top - crop.bottom);
+          const imgX = hasCrop ? b.minX - (crop.left / cw) * b.width : b.minX;
+          const imgY = hasCrop ? b.minY - (crop.top / ch) * b.height : b.minY;
+          const imgW = hasCrop ? b.width / cw : b.width;
+          const imgH = hasCrop ? b.height / ch : b.height;
           return (
-            <image
-              key={el.id}
-              href={el.imageDataUrl}
-              x={b.minX}
-              y={b.minY}
-              width={b.width}
-              height={b.height}
-              preserveAspectRatio="xMidYMid slice"
-              opacity={opacity}
-              transform={rotTransform}
-            />
+            <g key={el.id} opacity={opacity} transform={rotTransform}>
+              {maskMode !== 'rect' && (
+                <defs>
+                  <clipPath id={clipId}>
+                    {maskMode === 'circle' ? (
+                      <ellipse cx={b.centerX} cy={b.centerY} rx={b.width / 2} ry={b.height / 2} />
+                    ) : maskMode === 'squircle' ? (
+                      <path d={buildSquircleSvgPath(b.minX, b.minY, b.width, b.height)} />
+                    ) : (
+                      <rect
+                        x={b.minX}
+                        y={b.minY}
+                        width={b.width}
+                        height={b.height}
+                        rx={el.borderRadius ?? 18}
+                        ry={el.borderRadius ?? 18}
+                      />
+                    )}
+                  </clipPath>
+                </defs>
+              )}
+              <g clipPath={maskMode !== 'rect' ? `url(#${clipId})` : undefined}>
+                <image
+                  href={el.imageDataUrl}
+                  x={imgX}
+                  y={imgY}
+                  width={imgW}
+                  height={imgH}
+                  preserveAspectRatio={hasCrop ? 'none' : 'xMidYMid slice'}
+                />
+              </g>
+              {maskMode === 'frame' && (
+                <rect
+                  x={b.minX}
+                  y={b.minY}
+                  width={b.width}
+                  height={b.height}
+                  rx={el.borderRadius ?? 18}
+                  ry={el.borderRadius ?? 18}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={Math.max(2, el.strokeWidth)}
+                />
+              )}
+            </g>
           );
         }
 

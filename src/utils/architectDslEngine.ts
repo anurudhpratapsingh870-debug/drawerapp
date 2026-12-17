@@ -60,6 +60,14 @@ export interface ParsedErdColumn {
   dataType: string;
   keyTag: string; // 'PK' | 'FK' | 'UQ' | 'NN' | ''
   modifiers: string[];
+  isNullable?: boolean;
+  onDelete?: 'CASCADE' | 'SET NULL' | 'RESTRICT' | 'NO ACTION';
+}
+
+export interface ParsedErdEnum {
+  id: string;
+  name: string;
+  values: string[];
 }
 
 export interface ParsedErdEntity {
@@ -68,6 +76,8 @@ export interface ParsedErdEntity {
   color: string;
   iconKey?: ArchitectureIconKey;
   columns: ParsedErdColumn[];
+  indexes?: Array<{ name: string; columns: string[]; unique?: boolean }>;
+  tags?: string[];
 }
 
 export interface ParsedErdRelation {
@@ -79,6 +89,8 @@ export interface ParsedErdRelation {
   operator: '<' | '>' | '-' | '<>';
   label?: string;
   color?: string;
+  nullable?: boolean;
+  onDelete?: 'CASCADE' | 'SET NULL' | 'RESTRICT' | 'NO ACTION';
 }
 
 export interface ParsedSequenceParticipant {
@@ -144,6 +156,7 @@ export interface ParsedArchitectDsl {
   connections: ParsedDslConnection[];
   erdEntities: ParsedErdEntity[];
   erdRelations: ParsedErdRelation[];
+  erdEnums?: ParsedErdEnum[];
   sequenceParticipants: ParsedSequenceParticipant[];
   sequenceMessages: ParsedSequenceMessage[];
   sequenceActivations: ParsedSequenceActivation[];
@@ -742,14 +755,15 @@ export function detectArchitectDiagramType(source: string): ArchitectDiagramType
   }
 
   const hasErdRelation = lines.some((l) =>
-    /^[A-Za-z0-9_]+\.[A-Za-z0-9_]+\s*(<>|<|>|-)\s*[A-Za-z0-9_]+\.[A-Za-z0-9_]+/.test(l)
+    /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+){1,2}\s*(<>|<|>|-)\s*[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+){1,2}/.test(l)
   );
   const hasErdColumnLine = lines.some((l) =>
     /^[a-z_][a-z0-9_]*\s+(uuid|string|varchar|text|int|integer|bigint|float|decimal|boolean|bool|timestamp|date|datetime|json|jsonb|enum|char\(\d+\))(?:\s+(pk|fk|unique|uq|nn|not null|nullable|index))*\b/i.test(
       l
     )
   );
-  if (hasErdRelation || hasErdColumnLine) return 'erd';
+  const hasErdEnum = lines.some((l) => /^enum\s+[A-Za-z_][A-Za-z0-9_]*\s*\{/i.test(l));
+  if (hasErdRelation || hasErdColumnLine || hasErdEnum) return 'erd';
 
   const hasCloudGroup = lines.some((l) => /\[[^\]]*\]\s*\{$/.test(l));
   const hasSequenceSyntax =
@@ -774,6 +788,12 @@ export function detectArchitectDiagramType(source: string): ArchitectDiagramType
 function parseErdDsl(lines: string[], result: ParsedArchitectDsl): ParsedArchitectDsl {
   const entityMap = new Map<string, ParsedErdEntity>();
   let activeEntity: ParsedErdEntity | null = null;
+  let activeEntityOpenLine = 0;
+  let activeEnum: ParsedErdEnum | null = null;
+  let activeEnumOpenLine = 0;
+  let inIndexesBlock = false;
+  let inIndexesOpenLine = 0;
+  if (!result.erdEnums) result.erdEnums = [];
 
   const ensureEntity = (name: string, props: Record<string, string> = {}) => {
     const cleanId = unquote(name).trim();
@@ -783,6 +803,9 @@ function parseErdDsl(lines: string[], result: ParsedArchitectDsl): ParsedArchite
       if (props.label) existing.label = props.label;
       if (props.color) existing.color = props.color;
       if (props.icon) existing.iconKey = resolveIconKey(props.icon);
+      if (props.tags) {
+        existing.tags = props.tags.split(/[\s,]+/).map((t) => t.trim()).filter(Boolean);
+      }
       return existing;
     }
     const entity: ParsedErdEntity = {
@@ -791,6 +814,8 @@ function parseErdDsl(lines: string[], result: ParsedArchitectDsl): ParsedArchite
       color: props.color || 'indigo',
       iconKey: props.icon ? resolveIconKey(props.icon) : 'database',
       columns: [],
+      indexes: [],
+      tags: props.tags ? props.tags.split(/[\s,]+/).map((t) => t.trim()).filter(Boolean) : undefined,
     };
     entityMap.set(cleanId, entity);
     result.erdEntities.push(entity);
@@ -806,62 +831,112 @@ function parseErdDsl(lines: string[], result: ParsedArchitectDsl): ParsedArchite
     return entity;
   };
 
-  lines.forEach((rawLine, idx) => {
+  for (let idx = 0; idx < lines.length; idx++) {
+    const rawLine = lines[idx];
     const lineNum = idx + 1;
     const line = stripInlineComment(rawLine).trim();
-    if (!line) return;
+    if (!line) continue;
 
     if (line === '}') {
-      if (activeEntity) {
+      if (inIndexesBlock) {
+        inIndexesBlock = false;
+      } else if (activeEnum) {
+        activeEnum = null;
+      } else if (activeEntity) {
         activeEntity = null;
       } else {
         result.errors.push({ line: lineNum, message: 'Unexpected closing brace `}` in ERD.' });
       }
-      return;
+      continue;
+    }
+
+    if (activeEnum) {
+      const val = unquote(line.replace(/,$/, '').trim()).split(/\s+/)[0];
+      if (val) activeEnum.values.push(val);
+      continue;
+    }
+
+    if (inIndexesBlock && activeEntity) {
+      const idxMatch = line.match(/^\(?([^)]+)\)?(?:\s*\[([^\]]+)\])?$/);
+      if (idxMatch) {
+        const cols = idxMatch[1].split(',').map((c) => c.trim()).filter(Boolean);
+        const rawMeta = idxMatch[2] || '';
+        const meta = rawMeta.toLowerCase();
+        const nameMatch = rawMeta.match(/name\s*:\s*['"]?([A-Za-z0-9_.-]+)['"]?/i);
+        const customName = nameMatch?.[1]?.trim();
+        if (!activeEntity.indexes) activeEntity.indexes = [];
+        activeEntity.indexes.push({
+          name: customName || `idx_${activeEntity.id.replace(/\./g, '_')}_${cols.join('_')}`,
+          columns: cols,
+          unique: meta.includes('unique') || meta.includes('pk'),
+        });
+        if (meta.includes('pk')) {
+          for (const col of activeEntity.columns) {
+            if (cols.includes(col.name)) col.keyTag = 'PK';
+          }
+        }
+      }
+      continue;
     }
 
     if (!activeEntity) {
-      if (/^type\s+/i.test(line)) return;
+      if (/^type\s+/i.test(line)) continue;
       const titleMatch = line.match(/^title\s+(.+)$/i);
       if (titleMatch) {
         result.title = unquote(titleMatch[1]);
-        return;
+        continue;
       }
       const dirMatch = line.match(/^direction\s+(right|down|left|up)$/i);
       if (dirMatch) {
         result.direction = dirMatch[1].toLowerCase() as ArchitectDslDirection;
-        return;
+        continue;
       }
       const colorModeMatch = line.match(/^colorMode\s+(pastel|bold|outline)$/i);
       if (colorModeMatch) {
         result.colorMode = colorModeMatch[1].toLowerCase() as ArchitectDslColorMode;
-        return;
+        continue;
       }
       const styleModeMatch = line.match(/^styleMode\s+(shadow|plain|watercolor)$/i);
       if (styleModeMatch) {
         result.styleMode = styleModeMatch[1].toLowerCase() as ArchitectDslStyleMode;
-        return;
+        continue;
       }
       const connStyleMatch = line.match(/^connectorStyle\s+(elbow|straight|arc)$/i);
       if (connStyleMatch) {
         result.connectorStyle = connStyleMatch[1].toLowerCase() as ArchitectDslConnectorStyle;
-        return;
+        continue;
+      }
+      const enumOpenMatch = line.match(/^enum\s+([A-Za-z0-9_.-]+)\s*\{$/i);
+      if (enumOpenMatch) {
+        const enumName = enumOpenMatch[1];
+        activeEnum = { id: `enum_${enumName}`, name: enumName, values: [] };
+        activeEnumOpenLine = lineNum;
+        result.erdEnums!.push(activeEnum);
+        continue;
       }
     }
 
-    // Entity block open: `users [icon: user, color: blue] {`
+    // Indexes block inside entity: `Indexes {`
+    if (activeEntity && /^indexes\s*\{$/i.test(line)) {
+      inIndexesBlock = true;
+      inIndexesOpenLine = lineNum;
+      continue;
+    }
+
+    // Entity block open: `users [icon: user, color: blue] {` or `Table public.users {`
     if (!activeEntity && line.endsWith('{')) {
-      const headerRaw = line.slice(0, -1).trim();
+      const headerRaw = line.slice(0, -1).trim().replace(/^table\s+/i, '');
       const { name, props } = parseEntityHeader(headerRaw);
       if (!name) {
         result.errors.push({ line: lineNum, message: 'ERD entity is missing a table name before `{`.' });
-        return;
+        continue;
       }
       activeEntity = ensureEntity(name, props);
-      return;
+      activeEntityOpenLine = lineNum;
+      continue;
     }
 
-    // Inside entity block: parse column `name type [pk|fk|unique|not null]`
+    // Inside entity block: parse column `name type [pk|fk|unique|not null|nullable|delete: cascade]`
     if (activeEntity) {
       const cleaned = line.replace(/,$/, '').trim();
       const bracketIdx = cleaned.indexOf('[');
@@ -873,9 +948,10 @@ function parseErdDsl(lines: string[], result: ParsedArchitectDsl): ParsedArchite
         const dataType = tokens[1] || 'string';
         const modTokens = tokens.slice(2).map((t) => t.toLowerCase());
         if (bracketMeta.includes('pk') || bracketMeta.includes('primary')) modTokens.push('pk');
-        if (bracketMeta.includes('fk') || bracketMeta.includes('foreign')) modTokens.push('fk');
+        if (bracketMeta.includes('fk') || bracketMeta.includes('foreign') || bracketMeta.includes('ref:')) modTokens.push('fk');
         if (bracketMeta.includes('unique')) modTokens.push('unique');
         if (bracketMeta.includes('not null')) modTokens.push('nn');
+        if (bracketMeta.includes('null') && !bracketMeta.includes('not null')) modTokens.push('nullable');
 
         let keyTag = '';
         if (modTokens.includes('pk') || modTokens.includes('primary')) keyTag = 'PK';
@@ -885,42 +961,93 @@ function parseErdDsl(lines: string[], result: ParsedArchitectDsl): ParsedArchite
           keyTag = 'NN';
         }
 
+        const isNullable = modTokens.includes('nullable') || modTokens.includes('null');
+        let onDelete: ParsedErdColumn['onDelete'];
+        if (/delete\s*:\s*cascade/i.test(bracketMeta)) onDelete = 'CASCADE';
+        else if (/delete\s*:\s*set\s*null/i.test(bracketMeta)) onDelete = 'SET NULL';
+        else if (/delete\s*:\s*restrict/i.test(bracketMeta)) onDelete = 'RESTRICT';
+
         activeEntity.columns.push({
           name: colName,
           dataType,
           keyTag,
           modifiers: modTokens,
+          isNullable,
+          onDelete,
         });
       }
-      return;
+      continue;
     }
 
-    // ERD relation: `organizations.id < users.org_id` or `a.id <> b.id: membership`
-    let mainExpr = line;
+    // ERD relation: `organizations.id < users.org_id` or `public.users.id < billing.orders.user_id [nullable, delete: cascade]`
+    let mainExpr = line.replace(/^ref\s*:\s*/i, '');
     let relLabel: string | undefined;
     let relColor: string | undefined;
-    const colonIdx = findConnectionColon(line);
+    let relNullable = false;
+    let relOnDelete: ParsedErdRelation['onDelete'];
+
+    const colonIdxPre = findConnectionColon(mainExpr);
+    const trailingBracketMatch = mainExpr.match(/^(.*?)\s*(\[[^\]]+\])$/);
+    if (trailingBracketMatch && colonIdxPre === -1) {
+      mainExpr = trailingBracketMatch[1].trim();
+      const props = parseBracketProperties(trailingBracketMatch[2]);
+      if (props.color) relColor = props.color;
+      if (props.label) relLabel = props.label;
+      if ('nullable' in props || /\bnullable\b/i.test(trailingBracketMatch[2])) relNullable = true;
+      if (props.delete) {
+        const d = props.delete.toUpperCase();
+        if (d.includes('CASCADE')) relOnDelete = 'CASCADE';
+        else if (d.includes('SET NULL')) relOnDelete = 'SET NULL';
+        else if (d.includes('RESTRICT')) relOnDelete = 'RESTRICT';
+      }
+    }
+
+    const colonIdx = findConnectionColon(mainExpr);
     if (colonIdx !== -1) {
-      mainExpr = line.slice(0, colonIdx).trim();
-      const tail = line.slice(colonIdx + 1).trim();
+      const lhs = mainExpr.slice(0, colonIdx).trim();
+      const tail = mainExpr.slice(colonIdx + 1).trim();
+      mainExpr = lhs;
       const bIdx = tail.indexOf('[');
       if (bIdx !== -1 && tail.endsWith(']')) {
         relLabel = unquote(tail.slice(0, bIdx)).trim() || undefined;
-        relColor = parseBracketProperties(tail.slice(bIdx)).color;
+        const props = parseBracketProperties(tail.slice(bIdx));
+        relColor = props.color;
+        if ('nullable' in props || /\bnullable\b/i.test(tail.slice(bIdx))) relNullable = true;
+        if (props.delete) {
+          const d = props.delete.toUpperCase();
+          if (d.includes('CASCADE')) relOnDelete = 'CASCADE';
+          else if (d.includes('SET NULL')) relOnDelete = 'SET NULL';
+          else if (d.includes('RESTRICT')) relOnDelete = 'RESTRICT';
+        }
       } else {
         relLabel = unquote(tail).trim() || undefined;
       }
     }
 
+    const splitEntityCol = (ref: string): { entity: string; col?: string } => {
+      const clean = unquote(ref).trim();
+      const parts = clean.split('.');
+      if (parts.length >= 3) {
+        return { entity: parts.slice(0, -1).join('.'), col: parts[parts.length - 1] };
+      }
+      if (parts.length === 2) {
+        if (entityMap.has(clean)) return { entity: clean };
+        return { entity: parts[0], col: parts[1] };
+      }
+      return { entity: clean };
+    };
+
     const relMatch = mainExpr.match(
-      /^([A-Za-z0-9_"-]+)(?:\.([A-Za-z0-9_]+))?\s*(<>|<|>|-)\s*([A-Za-z0-9_"-]+)(?:\.([A-Za-z0-9_]+))?$/
+      /^([A-Za-z0-9_."-]+)\s*(<>|<|>|-)\s*([A-Za-z0-9_."-]+)$/
     );
     if (relMatch) {
-      const fromEntity = unquote(relMatch[1]);
-      const fromCol = relMatch[2];
-      const op = relMatch[3] as ParsedErdRelation['operator'];
-      const toEntity = unquote(relMatch[4]);
-      const toCol = relMatch[5];
+      const leftRef = splitEntityCol(relMatch[1]);
+      const op = relMatch[2] as ParsedErdRelation['operator'];
+      const rightRef = splitEntityCol(relMatch[3]);
+      const fromEntity = leftRef.entity;
+      const fromCol = leftRef.col;
+      const toEntity = rightRef.entity;
+      const toCol = rightRef.col;
       ensureEntity(fromEntity);
       ensureEntity(toEntity);
       const relId = `erd_rel:${fromEntity}.${fromCol || ''}|${op}|${toEntity}.${toCol || ''}|${result.erdRelations.length}`;
@@ -933,6 +1060,8 @@ function parseErdDsl(lines: string[], result: ParsedArchitectDsl): ParsedArchite
         operator: op,
         label: relLabel,
         color: relColor,
+        nullable: relNullable,
+        onDelete: relOnDelete,
       });
       result.connections.push({
         id: relId,
@@ -943,7 +1072,17 @@ function parseErdDsl(lines: string[], result: ParsedArchitectDsl): ParsedArchite
         color: relColor,
       });
     }
-  });
+  }
+
+  if (inIndexesBlock) {
+    result.errors.push({ line: inIndexesOpenLine, message: "Unclosed `Indexes {` block — missing closing `}`." });
+  }
+  if (activeEnum) {
+    result.errors.push({ line: activeEnumOpenLine, message: `Unclosed \`{\` block for enum "${activeEnum.name}" — missing closing \`}\`.` });
+  }
+  if (activeEntity) {
+    result.errors.push({ line: activeEntityOpenLine, message: `Unclosed \`{\` block for table "${activeEntity.label}" — missing closing \`}\`.` });
+  }
 
   return result;
 }
@@ -951,7 +1090,7 @@ function parseErdDsl(lines: string[], result: ParsedArchitectDsl): ParsedArchite
 function parseSequenceDsl(lines: string[], result: ParsedArchitectDsl): ParsedArchitectDsl {
   const participantMap = new Map<string, ParsedSequenceParticipant>();
   const activeStacks = new Map<string, number[]>();
-  const openBlocks: ParsedSequenceBlock[] = [];
+  const openBlocks: Array<ParsedSequenceBlock & { openLine?: number }> = [];
   let stepCounter = 0;
 
   const ensureParticipant = (rawName: string, props: Record<string, string> = {}) => {
@@ -1017,7 +1156,7 @@ function parseSequenceDsl(lines: string[], result: ParsedArchitectDsl): ParsedAr
         closing.endStep = Math.max(closing.startStep, stepCounter - 1);
       }
       const props = elseMatch[1] ? parseBracketProperties(elseMatch[1]) : {};
-      const block: ParsedSequenceBlock = {
+      const block: ParsedSequenceBlock & { openLine?: number } = {
         id: `seq_blk_${result.sequenceBlocks.length}`,
         kind: 'else',
         label: props.label || 'Else',
@@ -1025,6 +1164,7 @@ function parseSequenceDsl(lines: string[], result: ParsedArchitectDsl): ParsedAr
         startStep: stepCounter,
         endStep: stepCounter,
         participantIds: [],
+        openLine: lineNum,
       };
       result.sequenceBlocks.push(block);
       openBlocks.push(block);
@@ -1056,7 +1196,7 @@ function parseSequenceDsl(lines: string[], result: ParsedArchitectDsl): ParsedAr
           : kind === 'break'
           ? 'rose'
           : 'blue';
-      const block: ParsedSequenceBlock = {
+      const block: ParsedSequenceBlock & { openLine?: number } = {
         id: `seq_blk_${result.sequenceBlocks.length}`,
         kind,
         label: props.label || kind.toUpperCase(),
@@ -1064,6 +1204,7 @@ function parseSequenceDsl(lines: string[], result: ParsedArchitectDsl): ParsedAr
         startStep: stepCounter,
         endStep: stepCounter,
         participantIds: [],
+        openLine: lineNum,
       };
       result.sequenceBlocks.push(block);
       openBlocks.push(block);
@@ -1198,6 +1339,13 @@ function parseSequenceDsl(lines: string[], result: ParsedArchitectDsl): ParsedAr
     }
   }
 
+  for (const blk of openBlocks) {
+    result.errors.push({
+      line: blk.openLine || lines.length,
+      message: `Unclosed \`{\` block (${blk.kind}) — missing closing \`}\`.`,
+    });
+  }
+
   return result;
 }
 
@@ -1237,7 +1385,9 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
   const nodeMap = new Map<string, ParsedDslNode>();
   const groupMap = new Map<string, ParsedDslGroup>();
   const groupStack: string[] = [];
+  const groupOpenLineStack: number[] = [];
   let inLegend = false;
+  let legendOpenLine = 0;
 
   const ensureNode = (rawName: string, props: Record<string, string> = {}, explicitGroup?: string | null) => {
     const id = unquote(rawName).trim();
@@ -1325,6 +1475,7 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
         inLegend = false;
       } else if (groupStack.length > 0) {
         groupStack.pop();
+        groupOpenLineStack.pop();
       } else {
         result.errors.push({ line: lineNum, message: 'Unexpected closing brace `}`.' });
       }
@@ -1350,6 +1501,7 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
     const legendMatch = line.match(/^legend(?:\s*(\[.*\]))?\s*\{$/i);
     if (legendMatch) {
       inLegend = true;
+      legendOpenLine = lineNum;
       if (legendMatch[1]) {
         const lProps = parseBracketProperties(legendMatch[1]);
         if (lProps.position) result.legendPosition = lProps.position;
@@ -1416,6 +1568,7 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
         }
       }
       groupStack.push(name);
+      groupOpenLineStack.push(lineNum);
       return;
     }
 
@@ -1477,6 +1630,19 @@ export function parseArchitectDsl(source: string): ParsedArchitectDsl {
       ensureNode(name, props);
     }
   });
+
+  if (inLegend) {
+    result.errors.push({
+      line: legendOpenLine || lines.length,
+      message: 'Unclosed `{` block for legend — missing closing `}`.',
+    });
+  }
+  for (let i = 0; i < groupStack.length; i++) {
+    result.errors.push({
+      line: groupOpenLineStack[i] || lines.length,
+      message: `Unclosed \`{\` block for group "${groupStack[i]}" — missing closing \`}\`.`,
+    });
+  }
 
   return result;
 }
@@ -1692,7 +1858,12 @@ function compileErdToElements(
       name: ent.label,
       text: ent.label,
       roleLayer: 'ERD Table',
-      tableData: { rows, headerRow: true },
+      tableData: {
+        rows,
+        headerRow: true,
+        indexes: ent.indexes && ent.indexes.length > 0 ? ent.indexes : undefined,
+      },
+      tags: ent.tags,
       fontSize: 12.5,
       fontWeight: 'bold',
       fontFamily: 2,
@@ -1713,6 +1884,12 @@ function compileErdToElements(
     if (!fromId || !toId || !fromBox || !toBox) continue;
 
     // Anchor Y directly to the exact PK / FK column row inside each ERD table!
+    const fromColObj = rel.fromColumn
+      ? fromEnt?.columns.find((c) => c.name === rel.fromColumn)
+      : undefined;
+    const toColObj = rel.toColumn
+      ? toEnt?.columns.find((c) => c.name === rel.toColumn)
+      : undefined;
     const fromColIdx = rel.fromColumn
       ? (fromEnt?.columns.findIndex((c) => c.name === rel.fromColumn) ?? -1)
       : -1;
@@ -1730,17 +1907,59 @@ function compileErdToElements(
 
     const anchor = computeBoxPortAnchor(fromBox, toBox, 4, prefFromY, prefToY);
 
-    const startArrowhead =
-      rel.operator === '>' || rel.operator === '<>' ? 'crowsfoot' : 'bar';
-    const endArrowhead =
-      rel.operator === '<' || rel.operator === '<>' ? 'crowsfoot' : 'bar';
+    // Enforce PK -> FK Crow's Foot orientation whenever column roles are known
+    const fromIsPkOnly = Boolean(
+      fromColObj && (fromColObj.keyTag === 'PK' || fromColObj.modifiers.includes('pk')) &&
+        fromColObj.keyTag !== 'FK' && !fromColObj.modifiers.includes('fk')
+    );
+    const toIsPkOnly = Boolean(
+      toColObj && (toColObj.keyTag === 'PK' || toColObj.modifiers.includes('pk')) &&
+        toColObj.keyTag !== 'FK' && !toColObj.modifiers.includes('fk')
+    );
+    const fromIsFk = Boolean(
+      fromColObj && (fromColObj.keyTag === 'FK' || fromColObj.modifiers.includes('fk'))
+    );
+    const toIsFk = Boolean(
+      toColObj && (toColObj.keyTag === 'FK' || toColObj.modifiers.includes('fk'))
+    );
+
+    let startMany = false;
+    let endMany = false;
+    if (rel.operator === '<>') {
+      startMany = true;
+      endMany = true;
+    } else if (rel.operator === '-') {
+      startMany = false;
+      endMany = false;
+    } else if (fromIsPkOnly && toIsFk) {
+      startMany = false;
+      endMany = true;
+    } else if (fromIsFk && toIsPkOnly) {
+      startMany = true;
+      endMany = false;
+    } else {
+      startMany = rel.operator === '>';
+      endMany = rel.operator === '<';
+    }
+
+    const isOptionalFk = Boolean(rel.nullable || fromColObj?.isNullable || toColObj?.isNullable);
+    const startArrowhead = startMany
+      ? isOptionalFk
+        ? 'many-optional'
+        : 'crowsfoot'
+      : 'bar';
+    const endArrowhead = endMany
+      ? isOptionalFk
+        ? 'many-optional'
+        : 'crowsfoot'
+      : 'bar';
     const defaultCard =
-      rel.operator === '<'
-        ? '1 : N'
-        : rel.operator === '>'
-        ? 'N : 1'
-        : rel.operator === '<>'
+      startMany && endMany
         ? 'N : M'
+        : endMany
+        ? '1 : N'
+        : startMany
+        ? 'N : 1'
         : '1 : 1';
     const edgeLabel = rel.label || defaultCard;
     const edgeColors = resolveColorSpec(rel.color || 'slate', 'outline', 'slate');
@@ -1770,8 +1989,20 @@ function compileErdToElements(
         { x: 0, y: 0 },
         { x: anchor.endX - anchor.startX, y: anchor.endY - anchor.startY },
       ],
-      startBinding: { elementId: fromId, focus: 0, gap: 4, port: anchor.startPort },
-      endBinding: { elementId: toId, focus: 0, gap: 4, port: anchor.endPort },
+      startBinding: {
+        elementId: fromId,
+        focus: 0,
+        gap: 4,
+        port: anchor.startPort,
+        columnName: rel.fromColumn,
+      },
+      endBinding: {
+        elementId: toId,
+        focus: 0,
+        gap: 4,
+        port: anchor.endPort,
+        columnName: rel.toColumn,
+      },
       startArrowhead,
       endArrowhead,
       arrowRouting: mapConnectorStyleToRouting(parsed.connectorStyle),
@@ -2645,11 +2876,14 @@ export function serializeElementsToArchitectDsl(
     }
     const isManyHead = (h?: string | null) =>
       h === 'crowsfoot' || h === 'many-mandatory' || h === 'many-optional';
-    const connectors = active.filter((e) => e.type === 'arrow');
+    const isOptHead = (h?: string | null) => h === 'many-optional' || h === 'one-optional';
+    const connectors = active.filter((e) => e.type === 'arrow' || e.type === 'line');
     for (const c of connectors) {
       const from = c.startBinding?.elementId ? idToTable.get(c.startBinding.elementId) : null;
       const to = c.endBinding?.elementId ? idToTable.get(c.endBinding.elementId) : null;
       if (!from || !to) continue;
+      const fromCol = c.startBinding?.columnName || 'id';
+      const toCol = c.endBinding?.columnName || 'id';
       const startMany = isManyHead(c.startArrowhead);
       const endMany = isManyHead(c.endArrowhead);
       const op =
@@ -2660,7 +2894,15 @@ export function serializeElementsToArchitectDsl(
           : endMany
           ? '<'
           : '-';
-      lines.push(`${from}.id ${op} ${to}.id`);
+      const defaultCard =
+        op === '<' ? '1 : N' : op === '>' ? 'N : 1' : op === '<>' ? 'N : M' : '1 : 1';
+      const cleanTxt = (c.text || '').trim();
+      const labelSuffix =
+        cleanTxt && cleanTxt !== defaultCard && cleanTxt !== defaultCard.replace(/\s+/g, '')
+          ? `: ${cleanTxt}`
+          : '';
+      const optAttr = isOptHead(c.startArrowhead) || isOptHead(c.endArrowhead) ? ' [nullable]' : '';
+      lines.push(`${from}.${fromCol} ${op} ${to}.${toCol}${labelSuffix}${optAttr}`);
     }
     return lines.join('\n').trim();
   }
@@ -2784,4 +3026,192 @@ export function serializeElementsToArchitectDsl(
   }
 
   return lines.join('\n').trim();
+}
+
+/**
+ * 1-Click Hierarchical Layered Graph Auto-Arrange for ERD and System Architecture topologies.
+ * Arranges standalone nodes & tables into topological dependency ranks with clean spacing and
+ * preserves nested containment inside VPC/Swimlane zones while updating bound connector endpoints.
+ */
+export function hierarchicalAutoArrangeElements(
+  elements: ExcalidrawElement[],
+  direction: 'right' | 'down' = 'right'
+): ExcalidrawElement[] {
+  const activeNodes = elements.filter(
+    (e) =>
+      !e.isDeleted &&
+      e.type !== 'arrow' &&
+      e.type !== 'line' &&
+      e.type !== 'freedraw' &&
+      e.type !== 'text' &&
+      e.type !== 'frame' &&
+      e.shapeVariant !== 'vpc-boundary' &&
+      e.shapeVariant !== 'swimlane' &&
+      e.shapeVariant !== 'legend-card' &&
+      e.shapeVariant !== 'status-badge' &&
+      e.shapeVariant !== 'sla-pill'
+  );
+  if (activeNodes.length === 0) return elements;
+
+  const nodeById = new Map(activeNodes.map((n) => [n.id, n]));
+  const inDegree = new Map<string, number>();
+  const adj = new Map<string, string[]>();
+  for (const n of activeNodes) {
+    inDegree.set(n.id, 0);
+    adj.set(n.id, []);
+  }
+
+  for (const el of elements) {
+    if (el.isDeleted || (el.type !== 'arrow' && el.type !== 'line')) continue;
+    const s = el.startBinding?.elementId;
+    const t = el.endBinding?.elementId;
+    if (s && t && s !== t && nodeById.has(s) && nodeById.has(t)) {
+      adj.get(s)!.push(t);
+      inDegree.set(t, (inDegree.get(t) || 0) + 1);
+    }
+  }
+
+  const rank = new Map<string, number>();
+  const queue: string[] = [];
+  for (const n of activeNodes) {
+    if ((inDegree.get(n.id) || 0) === 0) {
+      rank.set(n.id, 0);
+      queue.push(n.id);
+    }
+  }
+  const visited = new Set<string>();
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    if (visited.has(cur)) continue;
+    visited.add(cur);
+    const r = rank.get(cur) || 0;
+    for (const nxt of adj.get(cur) || []) {
+      rank.set(nxt, Math.max(rank.get(nxt) || 0, r + 1));
+      if (!visited.has(nxt)) queue.push(nxt);
+    }
+  }
+  for (const n of activeNodes) {
+    if (!rank.has(n.id)) rank.set(n.id, 0);
+  }
+
+  const byRank = new Map<number, ExcalidrawElement[]>();
+  for (const n of activeNodes) {
+    const r = rank.get(n.id) || 0;
+    if (!byRank.has(r)) byRank.set(r, []);
+    byRank.get(r)!.push(n);
+  }
+
+  const H_GAP = 104;
+  const V_GAP = 64;
+  const originX = 120;
+  const originY = 120;
+  const maxRank = Math.max(0, ...Array.from(rank.values()));
+  const newPos = new Map<string, { x: number; y: number }>();
+
+  if (direction === 'right') {
+    let cursorX = originX;
+    for (let r = 0; r <= maxRank; r++) {
+      const col = byRank.get(r) || [];
+      col.sort((a, b) => a.y - b.y);
+      let cursorY = originY;
+      let maxW = 0;
+      for (const n of col) {
+        newPos.set(n.id, { x: Math.round(cursorX), y: Math.round(cursorY) });
+        cursorY += n.height + V_GAP;
+        maxW = Math.max(maxW, n.width);
+      }
+      if (col.length > 0) cursorX += maxW + H_GAP;
+    }
+  } else {
+    let cursorY = originY;
+    for (let r = 0; r <= maxRank; r++) {
+      const row = byRank.get(r) || [];
+      row.sort((a, b) => a.x - b.x);
+      let cursorX = originX;
+      let maxH = 0;
+      for (const n of row) {
+        newPos.set(n.id, { x: Math.round(cursorX), y: Math.round(cursorY) });
+        cursorX += n.width + H_GAP;
+        maxH = Math.max(maxH, n.height);
+      }
+      if (row.length > 0) cursorY += maxH + V_GAP;
+    }
+  }
+
+  // First update node positions
+  const movedNodes = elements.map((el) => {
+    const p = newPos.get(el.id);
+    if (!p) return el;
+    return { ...el, x: p.x, y: p.y, version: el.version + 1 };
+  });
+
+  // Resize VPC / Swimlane boundaries to cleanly wrap their enclosed nodes
+  const updatedById = new Map(movedNodes.map((e) => [e.id, e]));
+  const origById = new Map(elements.map((e) => [e.id, e]));
+  const withBoundaries = movedNodes.map((el) => {
+    if (el.isDeleted || (el.shapeVariant !== 'vpc-boundary' && el.shapeVariant !== 'swimlane')) {
+      return el;
+    }
+    const origB = origById.get(el.id)!;
+    const insideChildren = activeNodes.filter((n) => {
+      const cx = n.x + n.width / 2;
+      const cy = n.y + n.height / 2;
+      return cx >= origB.x && cx <= origB.x + origB.width && cy >= origB.y && cy <= origB.y + origB.height;
+    });
+    if (insideChildren.length === 0) return el;
+    const movedChildren = insideChildren.map((c) => updatedById.get(c.id) || c);
+    const minX = Math.min(...movedChildren.map((c) => c.x)) - 28;
+    const minY = Math.min(...movedChildren.map((c) => c.y)) - 44;
+    const maxX = Math.max(...movedChildren.map((c) => c.x + c.width)) + 28;
+    const maxY = Math.max(...movedChildren.map((c) => c.y + c.height)) + 28;
+    return {
+      ...el,
+      x: Math.round(minX),
+      y: Math.round(minY),
+      width: Math.round(maxX - minX),
+      height: Math.round(maxY - minY),
+      version: el.version + 1,
+    };
+  });
+
+  // Update bound arrow coordinates cleanly
+  const finalById = new Map(withBoundaries.map((e) => [e.id, e]));
+  return withBoundaries.map((el) => {
+    if (el.isDeleted || (el.type !== 'arrow' && el.type !== 'line')) return el;
+    const fromEl = el.startBinding?.elementId ? finalById.get(el.startBinding.elementId) : undefined;
+    const toEl = el.endBinding?.elementId ? finalById.get(el.endBinding.elementId) : undefined;
+    if (!fromEl || !toEl) return el;
+    const fromRows = fromEl.tableData?.rows?.slice(1) || [];
+    const toRows = toEl.tableData?.rows?.slice(1) || [];
+    const fromIdx = el.startBinding?.columnName
+      ? fromRows.findIndex((r) => (r[0] || '').trim().toLowerCase() === el.startBinding!.columnName!.toLowerCase())
+      : -1;
+    const toIdx = el.endBinding?.columnName
+      ? toRows.findIndex((r) => (r[0] || '').trim().toLowerCase() === el.endBinding!.columnName!.toLowerCase())
+      : -1;
+    const prefFromY =
+      fromIdx >= 0 && fromRows.length > 0
+        ? fromEl.y + 38 + (fromIdx + 0.5) * ((fromEl.height - 38) / fromRows.length)
+        : undefined;
+    const prefToY =
+      toIdx >= 0 && toRows.length > 0
+        ? toEl.y + 38 + (toIdx + 0.5) * ((toEl.height - 38) / toRows.length)
+        : undefined;
+
+    const anchor = computeBoxPortAnchor(fromEl, toEl, 4, prefFromY, prefToY);
+    return {
+      ...el,
+      x: anchor.startX,
+      y: anchor.startY,
+      width: anchor.endX - anchor.startX,
+      height: anchor.endY - anchor.startY,
+      points: [
+        { x: 0, y: 0 },
+        { x: anchor.endX - anchor.startX, y: anchor.endY - anchor.startY },
+      ],
+      startBinding: { ...el.startBinding!, port: anchor.startPort },
+      endBinding: { ...el.endBinding!, port: anchor.endPort },
+      version: el.version + 1,
+    };
+  });
 }

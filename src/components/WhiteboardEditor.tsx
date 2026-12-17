@@ -43,9 +43,11 @@ import {
   HuddleCaptionEntry,
   TalktrackChapter,
   TalktrackRecording,
+  SubAppId,
 } from '../types/excalidraw';
 import {
   createExcalidrawElement,
+  extractSceneFromCalqueSVG,
   getNormalizedBounds,
   hitTestElement,
   serializeToExcalidrawJSON,
@@ -66,6 +68,7 @@ import {
   computeExcalidrawCornerRadius,
   buildAdaptiveRoundedRectPath,
   buildRoundedElbowPath,
+  buildSquircleSvgPath,
 } from '../utils/sketchDefaults';
 import { STUDIO_PAPER_PRESETS } from '../data/seedWorkspace';
 import {
@@ -144,6 +147,8 @@ import {
   DEFAULT_ARCHITECT_DSL,
   compileArchitectDslToElements,
   extractManualOverridesFromElements,
+  hierarchicalAutoArrangeElements,
+  serializeElementsToArchitectDsl,
 } from '../utils/architectDslEngine';
 import {
   ArchitectMapFilterState,
@@ -161,6 +166,7 @@ import { resolveSceneSubApp, subAppToComplexityMode } from '../utils/subAppEngin
 import { drawArchitectureIconBadge } from '../utils/architectureCardCanvas';
 import {
   EditableTextSlot,
+  computeErdTableMetrics,
   drawC4HealthStatusTag,
   drawElementReactionPills,
   drawErdTableCard,
@@ -171,8 +177,11 @@ import {
 import {
   drawAlignmentScaleVariant,
   drawWorkshopWidgetVariant,
+  hitTestAlignmentParticipantToken,
   hitTestAlignmentScaleScore,
+  resolveAlignmentScoreFromX,
 } from '../utils/workshopCanvasRenderer';
+import { promoteBoardToAtlas, sendTopVotedToPlan } from '../utils/crossAppBridgeEngine';
 import { useCanvasViewportCuller } from '../hooks/useCanvasViewportCuller';
 import {
   WorkshopAiAssistAction,
@@ -273,6 +282,7 @@ import {
   DOT_VOTE_COLORS,
   MODE_AESTHETIC_PRESETS,
   SKETCH_CURATED_PALETTES,
+  SKETCH_WIREFRAME_CATALOG,
   WORKSHOP_REACTION_STAMPS,
   WORKSHOP_STICKY_PALETTE,
   WorkshopClusterCriterion,
@@ -285,14 +295,22 @@ import {
   createArchitectureLegendElement,
   createCalloutPinElement,
   createChecklistCardElement,
+  createDividerLineElement,
+  createHandDrawnBracketElement,
+  createIndexCardElement,
   createPrioritizationMatrix2x2,
   createSiblingStickyElement,
   createSmartStickyElement,
+  createSpeechBubbleElement,
+  createStoryboardFrameElement,
+  createThoughtCloudElement,
+  createWireframeKitElement,
   cycleChecklistPriority,
   cycleStickyColor,
   findHostForAttachedPill,
   getHiddenSectionChildIds,
   rankWorkshopElementsByVotes,
+  resolveSketchPaletteForTheme,
   sortOrClusterStickiesIntoSections,
   summarizeWorkshopStickiesLocally,
   syncAttachedPills,
@@ -413,7 +431,10 @@ import {
   CursorChatBubble,
   canUserUnlockElement,
   classifyStickyIn2x2Quadrant,
+  compute2x2QuadrantCounts,
   createCursorChatBubble,
+  isElementInBoxCenterOrOverlap,
+  isStickyElement,
   isStickyHiddenByPrivateBrainstorm,
   pruneExpiredCursorChats,
 } from '../utils/huddleEngine';
@@ -599,6 +620,10 @@ interface WhiteboardEditorProps {
     category?: CanvasTemplateFilterCategory;
     openSave?: boolean;
   }) => void;
+  onOpenGeneratedScene?: (
+    nextScene: SceneDocument,
+    targetSubApp: SubAppId
+  ) => void;
 }
 
 const STROKE_COLORS = [
@@ -663,6 +688,22 @@ type InteractionMode =
       dividerIdx: number;
       startX: number;
       initialTableData: NonNullable<ExcalidrawElement['tableData']>;
+    }
+  | {
+      type: 'cropping-image';
+      elementId: string;
+      handle: 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
+      startWorld: Point;
+      initialCrop: { left: number; top: number; right: number; bottom: number };
+      elementBounds: BoundsRect;
+    }
+  | {
+      type: 'dragging-alignment-token';
+      elementId: string;
+      voterKey: string;
+      initialScore?: number;
+      lastScore: number;
+      hasDragged: boolean;
     };
 
 interface ContextMenuState {
@@ -700,6 +741,7 @@ export function WhiteboardEditor({
   folderName,
   onOpenNewCanvasModal,
   onOpenTemplateStudio,
+  onOpenGeneratedScene,
 }: WhiteboardEditorProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -898,6 +940,13 @@ export function WhiteboardEditor({
   const sketchModeInitSceneRef = useRef<string | null>(null);
   const justFinishedMultipointAtRef = useRef<number>(0);
   const [sketchFillSoftWash, setSketchFillSoftWash] = useState<boolean>(false);
+  const [sketchWashiPattern, setSketchWashiPattern] = useState<'diagonal' | 'grid' | 'botanical'>('diagonal');
+  const [croppingImageId, setCroppingImageId] = useState<string | null>(null);
+  const [eyedropperLoupe, setEyedropperLoupe] = useState<{
+    screenX: number;
+    screenY: number;
+    hex: string;
+  } | null>(null);
   const flowAnimPhaseRef = useRef(0);
   const recentStampPopRef = useRef<Map<string, number>>(new Map());
   const renderStudioCanvasRef = useRef<() => void>(() => {});
@@ -1002,6 +1051,7 @@ export function WhiteboardEditor({
   const [showIssueSyncModal, setShowIssueSyncModal] = useState<boolean>(false);
   const [showPresentationRemoteModal, setShowPresentationRemoteModal] = useState<boolean>(false);
   const [compiledWireframeCode, setCompiledWireframeCode] = useState<CompiledReactComponent | null>(null);
+  const [wireframeExportElements, setWireframeExportElements] = useState<ExcalidrawElement[]>([]);
 
   // Comments
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
@@ -1054,10 +1104,15 @@ export function WhiteboardEditor({
   const [driftHighlightIds, setDriftHighlightIds] = useState<string[]>([]);
   const [archInspectedRecordId, setArchInspectedRecordId] = useState<string | null>(null);
   const [archDrillTrail, setArchDrillTrail] = useState<string[]>([]);
+  const [archC4DrillStack, setArchC4DrillStack] = useState<
+    Array<{ id: string; name: string; prevLevel: 'L1' | 'L2' | 'L3' }>
+  >([]);
+  const [hoveredErdCell, setHoveredErdCell] = useState<{ tableId: string; columnName: string } | null>(null);
+  const bootFitMetaRef = useRef<{ sceneId: string; cw: number; ch: number; at: number } | null>(null);
   const [workshopStickyFlyoutTick, setWorkshopStickyFlyoutTick] = useState<number>(0);
   const [workshopBulkStickyTick, setWorkshopBulkStickyTick] = useState<number>(0);
   const [workshopStickersFlyoutTick, setWorkshopStickersFlyoutTick] = useState<number>(0);
-  const [workshopHeaderPopover, setWorkshopHeaderPopover] = useState<'timer' | 'voting' | 'playbook' | 'randomizer' | null>(null);
+  const [workshopHeaderPopover, setWorkshopHeaderPopover] = useState<'timer' | 'voting' | 'playbook' | 'randomizer' | 'room-compact' | null>(null);
   const [activePlaybookPhaseId, setActivePlaybookPhaseId] = useState<string | null>(null);
   const [showVotingResultsModal, setShowVotingResultsModal] = useState<boolean>(false);
   const [timerChimeEnabled, setTimerChimeEnabled] = useState<boolean>(true);
@@ -1191,6 +1246,7 @@ export function WhiteboardEditor({
     setShowAudioHuddlePopover(false);
     setWorkshopHeaderPopover(null);
     setWorkshopSummaryCard(null);
+    setShowVotingResultsModal(false);
     setColorStudioMode(null);
     setActiveLinkPreview(null);
     setActiveCommentId(null);
@@ -1362,7 +1418,25 @@ export function WhiteboardEditor({
     if (tool !== 'eraser' && eraserHoverPt) {
       setEraserHoverPt(null);
     }
-  }, [tool, eraserHoverPt]);
+    if (tool !== 'eyedropper' && eyedropperLoupe) {
+      setEyedropperLoupe(null);
+    }
+    if (tool !== 'selection' && croppingImageId) {
+      setCroppingImageId(null);
+    }
+  }, [tool, eraserHoverPt, eyedropperLoupe, croppingImageId]);
+
+  useEffect(() => {
+    const onEnterCrop = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ elementId?: string }>).detail;
+      if (!detail?.elementId) return;
+      setTool('selection');
+      setSelectedIds([detail.elementId]);
+      setCroppingImageId(detail.elementId);
+    };
+    window.addEventListener('velum-enter-image-crop', onEnterCrop);
+    return () => window.removeEventListener('velum-enter-image-crop', onEnterCrop);
+  }, []);
   const penOnlyMode = Boolean(scene.appState.penOnlyMode);
   const [polishPrefs, setPolishPrefs] = useState<BoardPolishPrefs>(() => {
     try {
@@ -1428,11 +1502,38 @@ export function WhiteboardEditor({
 
   // Toast & Screen-Reader Live Announcement feedback
   const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const triggerToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    setLiveAnnouncement(msg);
-    window.setTimeout(() => setToastMsg((curr) => (curr === msg ? null : curr)), 2600);
-  }, []);
+  const [toastAction, setToastAction] = useState<{ label: string; onAction: () => void } | null>(null);
+  const handleUndoRef = useRef<() => void>(() => {});
+  const startInlineTextEditingRef = useRef<
+    (
+      elId: string,
+      initialValue: string,
+      slot?: EditableTextSlot,
+      options?: {
+        clickWorldPt?: Point;
+        isNewEmptyText?: boolean;
+        snapshotElements?: ExcalidrawElement[];
+      }
+    ) => void
+  >(() => {});
+  const layoutAnimRafRef = useRef<number | null>(null);
+  const triggerToast = useCallback(
+    (msg: string, action?: { label: string; onAction: () => void }) => {
+      setToastMsg(msg);
+      setToastAction(action || null);
+      setLiveAnnouncement(msg);
+      window.setTimeout(() => {
+        setToastMsg((curr) => {
+          if (curr === msg) {
+            setToastAction(null);
+            return null;
+          }
+          return curr;
+        });
+      }, action ? 4200 : 2600);
+    },
+    []
+  );
 
   useEffect(() => {
     const visible = scene.elements.filter((e) => !e.isDeleted);
@@ -1988,6 +2089,28 @@ export function WhiteboardEditor({
     [historyCheckpoints]
   );
 
+  const clearTransientCanvasState = useCallback(() => {
+    setSelectedIds([]);
+    setEditingElementId(null);
+    setEditingTableCell(null);
+    setInteraction({ type: 'idle' });
+    setDraftElement(null);
+    setRecognizedShape(null);
+    setCroppingImageId(null);
+    setHoveredPort(null);
+    setHoveredBindTargetId(null);
+    setHoveredHandle(null);
+    setHoveredElementId(null);
+    setDragSwapTargetId(null);
+    setEraserHoverPt(null);
+    setEyedropperLoupe(null);
+    setSnapGuides([]);
+  }, []);
+
+  useEffect(() => {
+    clearTransientCanvasState();
+  }, [scene.id, activePageId, clearTransientCanvasState]);
+
   const handleSelectPage = useCallback(
     (nextPageId: string) => {
       if (nextPageId === activePageId) return;
@@ -1996,9 +2119,7 @@ export function WhiteboardEditor({
       );
       const target = syncedPages.find((p) => p.id === nextPageId);
       if (!target) return;
-      setSelectedIds([]);
-      setEditingElementId(null);
-      setEditingTableCell(null);
+      clearTransientCanvasState();
       onUpdateScene({
         ...scene,
         pages: syncedPages,
@@ -2007,7 +2128,7 @@ export function WhiteboardEditor({
         guides: target.guides || [],
       });
     },
-    [activePageId, boardPages, scene, activeGuides, onUpdateScene]
+    [activePageId, boardPages, scene, activeGuides, onUpdateScene, clearTransientCanvasState]
   );
 
   const handleAddPage = useCallback(() => {
@@ -2020,7 +2141,7 @@ export function WhiteboardEditor({
       elements: [],
       guides: [],
     };
-    setSelectedIds([]);
+    clearTransientCanvasState();
     onUpdateScene({
       ...scene,
       pages: [...syncedPages, newPage],
@@ -2030,7 +2151,7 @@ export function WhiteboardEditor({
       updatedAt: 'Just now',
     });
     triggerToast(`Created ${newPage.name}`);
-  }, [boardPages, activePageId, scene, activeGuides, onUpdateScene, triggerToast]);
+  }, [boardPages, activePageId, scene, activeGuides, onUpdateScene, triggerToast, clearTransientCanvasState]);
 
   const handleRenamePage = useCallback(
     (pageId: string, name: string) => {
@@ -2047,7 +2168,7 @@ export function WhiteboardEditor({
       if (boardPages.length <= 1) return;
       const remaining = boardPages.filter((p) => p.id !== pageId);
       const nextActive = remaining[0];
-      setSelectedIds([]);
+      clearTransientCanvasState();
       onUpdateScene({
         ...scene,
         pages: remaining,
@@ -2057,7 +2178,7 @@ export function WhiteboardEditor({
       });
       triggerToast('Removed board page');
     },
-    [boardPages, scene, onUpdateScene, triggerToast]
+    [boardPages, scene, onUpdateScene, triggerToast, clearTransientCanvasState]
   );
 
   const handleDuplicatePage = useCallback(
@@ -2077,7 +2198,7 @@ export function WhiteboardEditor({
         elements: clonedEls,
         guides: [...(source.guides || [])],
       };
-      setSelectedIds([]);
+      clearTransientCanvasState();
       onUpdateScene({
         ...scene,
         pages: [...syncedPages, newPage],
@@ -2088,7 +2209,7 @@ export function WhiteboardEditor({
       });
       triggerToast(`Duplicated "${source.name}"`);
     },
-    [boardPages, activePageId, scene, activeGuides, onUpdateScene, triggerToast]
+    [boardPages, activePageId, scene, activeGuides, onUpdateScene, triggerToast, clearTransientCanvasState]
   );
 
   const handleReorderPage = useCallback(
@@ -2193,23 +2314,35 @@ export function WhiteboardEditor({
     [selectedIds, scene.elements, commitElements, triggerToast]
   );
 
-  const handleSpawnMindmap = useCallback(
-    (relation: 'child' | 'sibling') => {
-      if (selectedIds.length !== 1) return;
-      const anchor = scene.elements.find((e) => !e.isDeleted && e.id === selectedIds[0]);
+  const handleSpawnMindmapForId = useCallback(
+    (anchorId: string, relation: 'child' | 'sibling') => {
+      const anchor = sceneRef.current.elements.find((e) => !e.isDeleted && e.id === anchorId);
       if (!anchor || anchor.type === 'arrow' || anchor.type === 'line' || anchor.type === 'frame' || anchor.type === 'freedraw' || anchor.type === 'image' || anchor.locked) return;
       const activeMode = subAppToComplexityMode(resolveSceneSubApp(sceneRef.current));
       const activeTheme: 'light' | 'dark' =
         appTheme === 'dark' || sceneRef.current.appState.theme === 'dark' ? 'dark' : 'light';
-      const { node, arrow } = spawnMindmapBranch(scene.elements, anchor, relation, {
+      const { node, arrow } = spawnMindmapBranch(sceneRef.current.elements, anchor, relation, {
         workspaceMode: activeMode,
         theme: activeTheme,
       });
-      commitElements([...scene.elements, arrow, node], true, `Mindmap ${relation}`);
+      const rawNext = [...sceneRef.current.elements, arrow, node];
+      const nextEls = activeMode === 'workshop' ? rebalanceMindMapTree(rawNext, node.id) : rawNext;
+      commitElements(nextEls, true, `Mindmap ${relation}`);
       setSelectedIds([node.id]);
+      if (activeMode === 'workshop') {
+        window.requestAnimationFrame(() => startInlineTextEditingRef.current(node.id, ''));
+      }
       triggerToast(`Added ${relation} branch`);
     },
-    [selectedIds, scene.elements, commitElements, triggerToast, appTheme]
+    [appTheme, commitElements, triggerToast]
+  );
+
+  const handleSpawnMindmap = useCallback(
+    (relation: 'child' | 'sibling') => {
+      if (selectedIds.length !== 1) return;
+      handleSpawnMindmapForId(selectedIds[0], relation);
+    },
+    [handleSpawnMindmapForId, selectedIds]
   );
 
   const handleToggleSketchZenFocus = useCallback(() => {
@@ -2265,8 +2398,9 @@ export function WhiteboardEditor({
 
   const handleApplySketchPalette = useCallback(
     (paletteId: SketchPaletteId) => {
-      const palette = SKETCH_CURATED_PALETTES.find((p) => p.id === paletteId);
-      if (!palette) return;
+      const basePalette = SKETCH_CURATED_PALETTES.find((p) => p.id === paletteId);
+      if (!basePalette) return;
+      const palette = resolveSketchPaletteForTheme(basePalette, effectiveTheme);
       const defaultFill = palette.fillSwatches[1]?.hex || palette.fillSwatches[0]?.hex || 'transparent';
       setStrokeColor(palette.defaultInk);
       setBackgroundColor(defaultFill);
@@ -2313,7 +2447,7 @@ export function WhiteboardEditor({
       );
       triggerToast(`Applied "${palette.label}" palette`);
     },
-    [commitElementsAndAppState, onSetAppTheme, triggerToast]
+    [commitElementsAndAppState, effectiveTheme, onSetAppTheme, triggerToast]
   );
 
   const handleApplySketchTemplate = useCallback(
@@ -2544,7 +2678,139 @@ export function WhiteboardEditor({
     }, 2300);
   }, []);
 
+  const showStickyAuthors = !scene.appState.hideStickyAuthors;
+
+  const handleToggleShowStickyAuthors = useCallback(() => {
+    const nextHide = !sceneRef.current.appState.hideStickyAuthors;
+    updateAppState({ hideStickyAuthors: nextHide });
+    triggerToast(nextHide ? 'Sticky authors hidden' : 'Sticky authors shown');
+  }, [triggerToast, updateAppState]);
+
+  const animateElementsLayoutTransition = useCallback(
+    (
+      prevElements: ExcalidrawElement[],
+      targetElements: ExcalidrawElement[],
+      commitLabel: string,
+      toastMessage: string
+    ) => {
+      if (layoutAnimRafRef.current) {
+        window.cancelAnimationFrame(layoutAnimRafRef.current);
+        layoutAnimRafRef.current = null;
+      }
+      const prevMap = new Map(prevElements.map((e) => [e.id, e]));
+      const movedPairs = targetElements.filter((t) => {
+        const p = prevMap.get(t.id);
+        return p && (Math.abs(p.x - t.x) > 1 || Math.abs(p.y - t.y) > 1);
+      });
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (movedPairs.length === 0 || reducedMotion) {
+        commitElements(targetElements, true, commitLabel);
+        triggerToast(toastMessage, {
+          label: 'Undo',
+          onAction: () => handleUndoRef.current(),
+        });
+        return;
+      }
+      const durationMs = 220;
+      const startTime = performance.now();
+      const step = (now: number) => {
+        const rawT = Math.min(1, (now - startTime) / durationMs);
+        const eased = 1 - Math.pow(1 - rawT, 3);
+        if (rawT < 1) {
+          const interpolated = targetElements.map((t) => {
+            const p = prevMap.get(t.id);
+            if (!p) return t;
+            return {
+              ...t,
+              x: p.x + (t.x - p.x) * eased,
+              y: p.y + (t.y - p.y) * eased,
+            };
+          });
+          applyLiveScenePatch({ elements: interpolated });
+          layoutAnimRafRef.current = window.requestAnimationFrame(step);
+        } else {
+          layoutAnimRafRef.current = null;
+          setLiveSceneOverride(null);
+          commitElements(targetElements, true, commitLabel);
+          triggerToast(toastMessage, {
+            label: 'Undo',
+            onAction: () => handleUndoRef.current(),
+          });
+        }
+      };
+      layoutAnimRafRef.current = window.requestAnimationFrame(step);
+    },
+    [applyLiveScenePatch, commitElements, triggerToast]
+  );
+
+  const handleCastDotVote = useCallback(
+    (elId: string, delta: 1 | -1) => {
+      const currEls = sceneRef.current.elements;
+      const target = currEls.find((el) => el.id === elId && !el.isDeleted);
+      if (!target || target.locked || target.shapeVariant === 'matrix-2x2') return;
+      const session = sceneRef.current.appState.votingSession || DEFAULT_VOTING_SESSION;
+      if (!session.active) return;
+      const myMap = { ...(session.myVotesByElement || {}) };
+      const myCurrentOnCard = myMap[elId] || 0;
+      const totalVotesOnCard = target.voteDots?.length ?? target.votes ?? 0;
+
+      if (delta < 0) {
+        const canRemove = session.blindMode ? myCurrentOnCard > 0 : totalVotesOnCard > 0;
+        if (!canRemove) return;
+        const updated = applyDotVoteToElement(target, -1);
+        if (myCurrentOnCard > 1) {
+          myMap[elId] = myCurrentOnCard - 1;
+        } else {
+          delete myMap[elId];
+        }
+        const nextVotesUsed = Math.max(0, session.votesUsed - 1);
+        commitElementsAndAppState(
+          currEls.map((el) => (el.id === elId ? updated : el)),
+          {
+            votingSession: {
+              ...session,
+              votesUsed: nextVotesUsed,
+              myVotesByElement: myMap,
+            },
+          },
+          'Remove Dot Vote'
+        );
+        return;
+      }
+
+      if (session.votesUsed >= session.budgetPerUser) {
+        triggerToast(
+          `Vote budget reached (${session.budgetPerUser} dots) — Alt+Click to remove`
+        );
+        return;
+      }
+      const dotCol = DOT_VOTE_COLORS[session.votesUsed % DOT_VOTE_COLORS.length];
+      const updated = applyDotVoteToElement(target, 1, dotCol);
+      myMap[elId] = myCurrentOnCard + 1;
+      const nextVotesUsed = session.votesUsed + 1;
+      commitElementsAndAppState(
+        currEls.map((el) => (el.id === elId ? updated : el)),
+        {
+          votingSession: {
+            ...session,
+            votesUsed: nextVotesUsed,
+            myVotesByElement: myMap,
+          },
+        },
+        'Add Dot Vote'
+      );
+      canvasAudio.play('pop');
+    },
+    [commitElementsAndAppState, triggerToast]
+  );
+
   const handleEndVotingAndShowResults = useCallback(() => {
+    if (workspaceMode === 'workshop' && votingSession.blindMode && !facilitatorMode) {
+      triggerToast('Only the Facilitator can end and reveal Blind Voting results');
+      return;
+    }
     const ranked = rankWorkshopElementsByVotes(sceneRef.current.elements);
     updateAppState({
       votingSession: {
@@ -2565,9 +2831,13 @@ export function WhiteboardEditor({
         ? `Voting ended — ${ranked.winnerIds.length} top choice${ranked.winnerIds.length > 1 ? 's' : ''} ranked`
         : 'Voting session ended'
     );
-  }, [triggerToast, triggerVotingConfetti, updateAppState, votingSession]);
+  }, [facilitatorMode, triggerToast, triggerVotingConfetti, updateAppState, votingSession, workspaceMode]);
 
   const handleHighlightTopVoted = useCallback(() => {
+    if (workspaceMode === 'workshop' && votingSession.blindMode && !facilitatorMode) {
+      triggerToast('Only the Facilitator can reveal and highlight Blind Voting winners');
+      return;
+    }
     const ranked = rankWorkshopElementsByVotes(sceneRef.current.elements);
     if (ranked.winnerIds.length === 0) {
       triggerToast('Cast at least 1 vote before highlighting winners');
@@ -2587,7 +2857,7 @@ export function WhiteboardEditor({
     );
     triggerVotingConfetti();
     triggerToast(`Grouped & highlighted ${ranked.winnerIds.length} top voted card${ranked.winnerIds.length > 1 ? 's' : ''}`);
-  }, [commitElementsAndAppState, triggerToast, triggerVotingConfetti, votingSession]);
+  }, [commitElementsAndAppState, facilitatorMode, triggerToast, triggerVotingConfetti, votingSession, workspaceMode]);
 
   const handleResetWorkshopVotes = useCallback(() => {
     const cleared = sceneRef.current.elements.map((el) =>
@@ -2601,15 +2871,38 @@ export function WhiteboardEditor({
         votingSession: {
           ...DEFAULT_VOTING_SESSION,
           active: votingSession.active,
+          blindMode: votingSession.blindMode,
           budgetPerUser: votingSession.budgetPerUser,
           prompt: votingSession.prompt,
+          myVotesByElement: {},
         },
       },
       'Reset Votes'
     );
     setShowVotingResultsModal(false);
-    triggerToast('Reset all dot votes');
+    triggerToast('Reset all dot votes', {
+      label: 'Undo',
+      onAction: () => handleUndoRef.current(),
+    });
   }, [commitElementsAndAppState, triggerToast, votingSession]);
+
+  const handleSendTopVotedToPlan = useCallback(() => {
+    if (votingSession.blindMode && !facilitatorMode) {
+      triggerToast('Wait for Facilitator to reveal votes before promoting to Plan');
+      return;
+    }
+    const candidates = sceneRef.current.elements.filter(
+      (el) => !el.isDeleted && (el.type === 'sticky' || el.type === 'rectangle' || isStickyElement(el))
+    );
+    const res = sendTopVotedToPlan(sceneRef.current, candidates, effectiveTheme);
+    setShowVotingResultsModal(false);
+    if (onOpenGeneratedScene) {
+      onOpenGeneratedScene(res.newScene, 'plan');
+      triggerToast(res.summary);
+    } else {
+      triggerToast('Generated Calque Plan board');
+    }
+  }, [effectiveTheme, facilitatorMode, onOpenGeneratedScene, triggerToast, votingSession.blindMode]);
 
   const handleTogglePrivateBrainstorm = useCallback(() => {
     if (workspaceMode === 'workshop' && privateBrainstormActive && !facilitatorMode) {
@@ -2626,14 +2919,19 @@ export function WhiteboardEditor({
   }, [facilitatorMode, privateBrainstormActive, triggerToast, updateAppState, workspaceMode]);
 
   const handleRevealAllBrainstorm = useCallback(() => {
+    if (workspaceMode === 'workshop' && !facilitatorMode) {
+      triggerToast('Only the Facilitator can reveal Blind Brainstorm cards');
+      return;
+    }
     updateAppState({ privateBrainstormActive: false });
     triggerToast('Revealed all brainstorm stickies');
-  }, [triggerToast, updateAppState]);
+  }, [facilitatorMode, triggerToast, updateAppState, workspaceMode]);
 
   const handleClusterStickiesBy = useCallback(
     (criterion: WorkshopClusterCriterion) => {
+      const prevEls = sceneRef.current.elements;
       const res = sortOrClusterStickiesIntoSections(
-        sceneRef.current.elements,
+        prevEls,
         selectedIds,
         criterion,
         appTheme || sceneRef.current.appState.theme || 'light'
@@ -2647,13 +2945,16 @@ export function WhiteboardEditor({
         votes: 'Votes',
         author: 'Author',
         sentiment: 'Theme',
+        tag: 'Tag',
       };
-      commitElements(res.elements, true, `Cluster Stickies by ${labelMap[criterion]}`);
-      triggerToast(
+      animateElementsLayoutTransition(
+        prevEls,
+        res.elements,
+        `Cluster Stickies by ${labelMap[criterion]}`,
         `Organized ${res.movedCount} stickies into ${res.clusterCount} ${labelMap[criterion].toLowerCase()} section${res.clusterCount > 1 ? 's' : ''}`
       );
     },
-    [appTheme, commitElements, selectedIds, triggerToast]
+    [animateElementsLayoutTransition, appTheme, selectedIds, triggerToast]
   );
 
   const handleAutoClusterStickies = useCallback(() => {
@@ -2779,6 +3080,18 @@ export function WhiteboardEditor({
   }, []);
   triggerEmoteBurstLocalRef.current = (emoji: string) => handleTriggerEmoteBurst(emoji, true);
 
+  const handleTriggerLocalHighFive = useCallback(() => {
+    const burst = generateHighFiveBurst(`hf_${Date.now()}`, 50);
+    setEmoteBursts((prev) => [...prev.slice(-24), ...burst]);
+    canvasAudio.play('clap');
+    collabRef.current?.sendEmote('🙏');
+    triggerToast('High Five! Keep collaborating');
+    window.setTimeout(() => {
+      const ids = new Set(burst.map((p) => p.id));
+      setEmoteBursts((prev) => prev.filter((p) => !ids.has(p.id)));
+    }, 1900);
+  }, [triggerToast]);
+
   const handleCycleSelectedStickyColor = useCallback(() => {
     const idSet = new Set(selectedIds);
     let cycled = 0;
@@ -2815,6 +3128,7 @@ export function WhiteboardEditor({
     onUpdateScene({ ...scene, elements: previous, updatedAt: 'Just now' });
     collabRef.current?.sendElements(previous);
   }, [onUpdateScene, scene, undoStack]);
+  handleUndoRef.current = handleUndo;
 
   const handleRedo = useCallback(() => {
     if (redoStack.length === 0) return;
@@ -3008,13 +3322,110 @@ export function WhiteboardEditor({
 
   const archDrillBreadcrumbs = useMemo(() => {
     const trail = archDrillTrail.length > 0 ? archDrillTrail : [activePageId];
-    return trail
+    const pageCrumbs = trail
       .map((pid) => {
         const p = boardPages.find((page) => page.id === pid);
         return p ? { id: p.id, name: p.name } : null;
       })
       .filter((x): x is { id: string; name: string } => Boolean(x));
-  }, [archDrillTrail, activePageId, boardPages]);
+    const c4Crumbs = archC4DrillStack.map((step) => ({
+      id: `c4:${step.id}`,
+      name: step.name,
+    }));
+    return [...pageCrumbs, ...c4Crumbs];
+  }, [archDrillTrail, archC4DrillStack, activePageId, boardPages]);
+
+  const archHoveredErdLineage = useMemo(() => {
+    if (!hoveredErdCell || workspaceMode !== 'pro') return null;
+    const hoveredTable = allPageElements.find((e) => e.id === hoveredErdCell.tableId);
+    if (!hoveredTable) return null;
+    const hoveredColLower = hoveredErdCell.columnName.trim().toLowerCase();
+    const highlightedColsByTable = new Map<string, Set<string>>();
+    highlightedColsByTable.set(hoveredTable.id, new Set([hoveredColLower]));
+    const connectedArrowIds = new Set<string>();
+    const connectedTableIds = new Set<string>([hoveredTable.id]);
+
+    for (const el of allPageElements) {
+      if (el.isDeleted || (el.type !== 'arrow' && el.type !== 'line')) continue;
+      const sb = el.startBinding;
+      const eb = el.endBinding;
+      if (!sb || !eb) continue;
+      const matchesStart =
+        sb.elementId === hoveredTable.id &&
+        (!sb.columnName || sb.columnName.trim().toLowerCase() === hoveredColLower);
+      const matchesEnd =
+        eb.elementId === hoveredTable.id &&
+        (!eb.columnName || eb.columnName.trim().toLowerCase() === hoveredColLower);
+      if (!matchesStart && !matchesEnd) continue;
+
+      connectedArrowIds.add(el.id);
+      connectedTableIds.add(sb.elementId);
+      connectedTableIds.add(eb.elementId);
+      if (matchesStart) {
+        const targetCol = eb.columnName?.trim().toLowerCase();
+        if (targetCol) {
+          if (!highlightedColsByTable.has(eb.elementId)) highlightedColsByTable.set(eb.elementId, new Set());
+          highlightedColsByTable.get(eb.elementId)!.add(targetCol);
+        }
+      }
+      if (matchesEnd) {
+        const sourceCol = sb.columnName?.trim().toLowerCase();
+        if (sourceCol) {
+          if (!highlightedColsByTable.has(sb.elementId)) highlightedColsByTable.set(sb.elementId, new Set());
+          highlightedColsByTable.get(sb.elementId)!.add(sourceCol);
+        }
+      }
+    }
+
+    return {
+      hoveredTableId: hoveredTable.id,
+      hoveredColLower,
+      highlightedColsByTable,
+      connectedArrowIds,
+      connectedTableIds,
+    };
+  }, [hoveredErdCell, allPageElements, workspaceMode]);
+
+  const handleStepUpArchDrill = useCallback(() => {
+    if (archC4DrillStack.length > 0) {
+      const last = archC4DrillStack[archC4DrillStack.length - 1];
+      setArchC4DrillStack((prev) => prev.slice(0, -1));
+      onUpdateScene({
+        ...sceneRef.current,
+        c4Level: last.prevLevel,
+        updatedAt: 'Just now',
+      });
+      triggerToast(`Stepped up to C4 ${last.prevLevel}`);
+      return;
+    }
+    if (archDrillTrail.length > 1) {
+      const nextTrail = archDrillTrail.slice(0, -1);
+      const targetPageId = nextTrail[nextTrail.length - 1];
+      setArchDrillTrail(nextTrail);
+      setArchInspectedRecordId(null);
+      handleSelectPage(targetPageId);
+      return;
+    }
+    if ((sceneRef.current.c4Level || 'L2') !== 'L2') {
+      const nextLvl = sceneRef.current.c4Level === 'L3' ? 'L2' : 'L2';
+      onUpdateScene({
+        ...sceneRef.current,
+        c4Level: nextLvl,
+        updatedAt: 'Just now',
+      });
+      triggerToast(`Stepped to C4 ${nextLvl}`);
+    }
+  }, [archC4DrillStack, archDrillTrail, handleSelectPage, onUpdateScene, triggerToast]);
+
+  const handleSyncSchemaToAtlas = useCallback(() => {
+    const res = promoteBoardToAtlas(sceneRef.current, effectiveTheme);
+    if (onOpenGeneratedScene) {
+      onOpenGeneratedScene(res.newScene, 'atlas');
+    } else {
+      onUpdateScene(res.newScene);
+    }
+    triggerToast(res.summary);
+  }, [effectiveTheme, onOpenGeneratedScene, onUpdateScene, triggerToast]);
 
   useEffect(() => {
     if (!isFlowAutoPlaying || !showArchFlowPlayer || !activeArchFlow || activeArchFlow.steps.length === 0) {
@@ -4018,7 +4429,10 @@ export function WhiteboardEditor({
     commitElements([...sceneRef.current.elements, staggered], true, `Stickies → Table (${result.convertedCount})`);
     setSelectedIds([staggered.id]);
     setTool('selection');
-    triggerToast(`Converted ${result.convertedCount} sticky note${result.convertedCount === 1 ? '' : 's'} into an editable table`);
+    triggerToast(
+      `Converted ${result.convertedCount} sticky note${result.convertedCount === 1 ? '' : 's'} into an editable table`,
+      { label: 'Undo', onAction: () => handleUndoRef.current() }
+    );
   }, [visibleElements, selectedIds, canvasCenterWorld, effectiveTheme, commitElements, triggerToast]);
 
   const handleConvertTableToStickies = useCallback(() => {
@@ -4038,7 +4452,10 @@ export function WhiteboardEditor({
     commitElements([...sceneRef.current.elements, ...staggered], true, `Table → ${staggered.length} Stickies`);
     setSelectedIds(staggered.map((s) => s.id));
     setTool('selection');
-    triggerToast(`Created ${staggered.length} color-coded sticky notes from table rows`);
+    triggerToast(
+      `Created ${staggered.length} color-coded sticky notes from table rows`,
+      { label: 'Undo', onAction: () => handleUndoRef.current() }
+    );
   }, [selectedElements, visibleElements, effectiveTheme, currentUserName, commitElements, triggerToast]);
 
   const handleFocusWorkshopElement = useCallback(
@@ -4395,17 +4812,43 @@ export function WhiteboardEditor({
         applyLiveScenePatch({ elements: finalEls });
         return;
       }
+      const patchedConnectorInPro =
+        workspaceMode === 'pro' &&
+        sourceEls.some((el) => selectedIds.includes(el.id) && (el.type === 'arrow' || el.type === 'line')) &&
+        (patch.startArrowhead !== undefined ||
+          patch.endArrowhead !== undefined ||
+          patch.arrowRouting !== undefined ||
+          patch.text !== undefined);
+      if (patchedConnectorInPro) {
+        const nextDsl = serializeElementsToArchitectDsl(finalEls, scene.title);
+        const nextPages = scene.pages
+          ? scene.pages.map((p) => (p.id === activePageId ? { ...p, elements: finalEls } : p))
+          : undefined;
+        setUndoStack((prev) => [...prev.slice(-40), scene.elements]);
+        setRedoStack([]);
+        onUpdateScene({
+          ...scene,
+          elements: finalEls,
+          pages: nextPages,
+          architectDslCode: nextDsl,
+          updatedAt: 'Just now',
+        });
+        return;
+      }
       commitElements(finalEls, true, affectsGeometry ? 'Update Geometry' : 'Update Style');
     },
     [
+      activePageId,
       applyLiveScenePatch,
       commitElements,
       editingElementId,
       editingText,
       editingTextSlot,
       measureRichRunWithCanvas,
-      scene.elements,
+      onUpdateScene,
+      scene,
       selectedIds,
+      workspaceMode,
     ]
   );
 
@@ -5028,6 +5471,51 @@ export function WhiteboardEditor({
 
   const handleImageFile = useCallback(
     (file: File, dropWorldPoint?: Point) => {
+      if (file.name.toLowerCase().endsWith('.svg') || file.type === 'image/svg+xml') {
+        const svgReader = new FileReader();
+        svgReader.onload = () => {
+          const svgText = String(svgReader.result || '');
+          const recovered = extractSceneFromCalqueSVG(svgText);
+          if (recovered && recovered.elements.length > 0) {
+            const adapted =
+              effectiveTheme === 'dark' ? adaptElementsToDarkTheme(recovered.elements, true) : recovered.elements;
+            commitElements([...sceneRef.current.elements, ...adapted], true, `Restore SVG (${file.name})`);
+            setSelectedIds(adapted.map((el) => el.id));
+            triggerToast(`Restored ${adapted.length} editable objects from SVG metadata`);
+            return;
+          }
+          const img = new Image();
+          const svgDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
+          img.onload = () => {
+            const maxW = 360;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            const w = Math.max(80, Math.round((img.width || 240) * scale));
+            const h = Math.max(60, Math.round((img.height || 180) * scale));
+            imageCacheRef.current.set(svgDataUrl, img);
+            const pos = dropWorldPoint || canvasCenterWorld;
+            const imageEl = createExcalidrawElement({
+              type: 'image',
+              x: pos.x - w / 2,
+              y: pos.y - h / 2,
+              width: w,
+              height: h,
+              naturalWidth: img.naturalWidth || w,
+              naturalHeight: img.naturalHeight || h,
+              aspectRatioLocked: true,
+              backgroundColor: 'transparent',
+              strokeColor: 'transparent',
+              imageDataUrl: svgDataUrl,
+            });
+            commitElements([...sceneRef.current.elements, imageEl], true, 'Insert SVG Image');
+            setSelectedIds([imageEl.id]);
+            setTool('selection');
+            triggerToast(`Inserted SVG (${file.name})`);
+          };
+          img.src = svgDataUrl;
+        };
+        svgReader.readAsText(file);
+        return;
+      }
       if (!file.type.startsWith('image/')) return;
       const reader = new FileReader();
       reader.onload = () => {
@@ -5174,11 +5662,12 @@ export function WhiteboardEditor({
     },
     []
   );
+  startInlineTextEditingRef.current = startInlineTextEditing;
 
   const handleTriggerSiblingSticky = useCallback(
     (sourceId: string) => {
       const source = sceneRef.current.elements.find((el) => el.id === sourceId);
-      if (!source || source.type !== 'sticky') return;
+      if (!source || !isStickyElement(source)) return;
       const sibling = createSiblingStickyElement(
         source,
         sceneRef.current.elements,
@@ -5470,7 +5959,11 @@ export function WhiteboardEditor({
 
       if (e.altKey && e.key.toLowerCase() === 'l') {
         e.preventDefault();
-        setShowLayersPanel((v) => !v);
+        if (workspaceMode === 'workshop' && selectedIds.length > 0) {
+          handleToggleLockSelected();
+        } else {
+          setShowLayersPanel((v) => !v);
+        }
         return;
       }
 
@@ -5681,6 +6174,8 @@ export function WhiteboardEditor({
           showTimerPopover ||
           workshopHeaderPopover !== null ||
           showFacilitateMenu ||
+          showVotingResultsModal ||
+          workshopSummaryCard !== null ||
           activeCommentId !== null ||
           colorStudioMode !== null ||
           slashMenuOpenPos !== null ||
@@ -5694,6 +6189,12 @@ export function WhiteboardEditor({
           return;
         }
 
+        if (croppingImageId) {
+          e.preventDefault();
+          setCroppingImageId(null);
+          return;
+        }
+
         if (armedStamp) {
           e.preventDefault();
           setArmedStamp(null);
@@ -5703,6 +6204,14 @@ export function WhiteboardEditor({
         if (selectedIds.length > 0) {
           e.preventDefault();
           setSelectedIds([]);
+          return;
+        }
+        if (
+          workspaceMode === 'pro' &&
+          (archC4DrillStack.length > 0 || archDrillTrail.length > 1 || (scene.c4Level && scene.c4Level !== 'L2'))
+        ) {
+          e.preventDefault();
+          handleStepUpArchDrill();
           return;
         }
         if (zenFocusActive || scene.appState.zenModeEnabled) {
@@ -5760,12 +6269,36 @@ export function WhiteboardEditor({
       if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         if (
+          workspaceMode === 'sketch' &&
+          !e.shiftKey &&
+          selectedElements.length === 1 &&
+          !selectedElements[0].locked &&
+          selectedElements[0].type !== 'arrow' &&
+          selectedElements[0].type !== 'line' &&
+          selectedElements[0].type !== 'frame' &&
+          selectedElements[0].type !== 'freedraw' &&
+          !selectedElements[0].mindmapParentId
+        ) {
+          handleDirectionalSpawn(selectedElements[0].id, 'right');
+          return;
+        }
+        if (
           workspaceMode === 'workshop' &&
           selectedElements.length === 1 &&
           (selectedElements[0].mindmapParentId ||
             getMindMapDescendantIds(sceneRef.current.elements, selectedElements[0].id).size > 0)
         ) {
           handleSpawnMindmap('child');
+          return;
+        }
+        if (
+          workspaceMode === 'workshop' &&
+          !e.shiftKey &&
+          selectedElements.length === 1 &&
+          !selectedElements[0].locked &&
+          isStickyElement(selectedElements[0])
+        ) {
+          handleDirectionalSpawn(selectedElements[0].id, 'right');
           return;
         }
         const hasMorphable = selectedElements.some(
@@ -6032,7 +6565,11 @@ export function WhiteboardEditor({
 
       if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'l') {
         e.preventDefault();
-        toggleStencilDrawer();
+        if (subAppToComplexityMode(resolveSceneSubApp(sceneRef.current)) === 'sketch') {
+          window.dispatchEvent(new CustomEvent('velum-toggle-sketch-library'));
+        } else {
+          toggleStencilDrawer();
+        }
         return;
       }
 
@@ -6045,12 +6582,6 @@ export function WhiteboardEditor({
       if (!e.shiftKey && lower === 'z' && subAppToComplexityMode(resolveSceneSubApp(sceneRef.current)) === 'sketch') {
         e.preventDefault();
         handleToggleSketchZenFocus();
-        return;
-      }
-
-      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !editingElementId) {
-        e.preventDefault();
-        setCursorChatOpen(true);
         return;
       }
 
@@ -6080,10 +6611,14 @@ export function WhiteboardEditor({
         k: 'laser',
         '0': 'eraser',
         e: 'eraser',
+        i: 'eyedropper',
       };
-      if (lower === '9' || lower === 'i') {
+      if (lower === '9') {
         e.preventDefault();
         imageInputRef.current?.click();
+      } else if (lower === 'h' && !e.repeat && subAppToComplexityMode(resolveSceneSubApp(sceneRef.current)) === 'workshop') {
+        e.preventDefault();
+        handleTriggerLocalHighFive();
       } else if (lower === 'n' && subAppToComplexityMode(resolveSceneSubApp(sceneRef.current)) === 'workshop') {
         e.preventDefault();
         setTool('sticky');
@@ -6220,7 +6755,7 @@ export function WhiteboardEditor({
           }
         }
         const parsedSheet =
-          workspaceMode === 'workshop' || plainText.includes('\t')
+          workspaceMode !== 'workshop' && plainText.includes('\t')
             ? parseSpreadsheetClipboardToTableData(plainText)
             : null;
         if (parsedSheet) {
@@ -6341,6 +6876,8 @@ export function WhiteboardEditor({
         target.closest('[data-testid="top-theme-grid-btn"]') ||
         target.closest('[data-testid="theme-grid-popover"]') ||
         target.closest('[data-testid="workshop-header-collab-cluster"]') ||
+        target.closest('[data-testid="workshop-voting-results-panel"]') ||
+        target.closest('[data-testid="workshop-summary-card-panel"]') ||
         target.closest('[data-testid="editor-open-mermaid-btn"]') ||
         target.closest('[role="dialog"]') ||
         target.closest('button[aria-label="Open Personal Workspace & Style Studio"]')
@@ -6361,6 +6898,8 @@ export function WhiteboardEditor({
         showFindReplace ||
         showTimerPopover ||
         workshopHeaderPopover !== null ||
+        showVotingResultsModal ||
+        workshopSummaryCard !== null ||
         colorStudioMode !== null
       ) {
         closeAllTransientPopovers();
@@ -6382,6 +6921,8 @@ export function WhiteboardEditor({
     showFindReplace,
     showTimerPopover,
     workshopHeaderPopover,
+    showVotingResultsModal,
+    workshopSummaryCard,
     colorStudioMode,
     closeAllTransientPopovers,
   ]);
@@ -6458,7 +6999,10 @@ export function WhiteboardEditor({
       const source = sceneRef.current.elements.find((e) => e.id === sourceId && !e.isDeleted);
       if (!source) return;
       const { node, arrow } = computeDirectionalSpawn(source, direction, sceneRef.current.elements);
-      let nextEls = [...sceneRef.current.elements, node, arrow];
+      const activeMode = subAppToComplexityMode(resolveSceneSubApp(sceneRef.current));
+      const styledArrow: ExcalidrawElement =
+        activeMode === 'sketch' ? { ...arrow, arrowRouting: 'elbow' } : arrow;
+      let nextEls = [...sceneRef.current.elements, node, styledArrow];
       if (polishPrefs.autoTidyLive) {
         nextEls = untangleConnectedGraph(nextEls, null, {
           direction: polishPrefs.untangleDirection,
@@ -6471,8 +7015,8 @@ export function WhiteboardEditor({
       startInlineTextEditing(node.id, '');
       triggerOneTimeNudge(
         'directional_spawn',
-        'Tip: Double-click empty canvas anytime for instant text, or press Alt+Tab to branch.',
-        '⌥Tab'
+        'Tip: Double-click empty canvas anytime for instant text, or press Tab / Shift+Enter to branch.',
+        'Tab'
       );
     },
     [
@@ -6646,8 +7190,15 @@ export function WhiteboardEditor({
     const cw = containerRef.current?.clientWidth || viewportSize.width;
     const ch = containerRef.current?.clientHeight || viewportSize.height;
     if (cw < 240 || ch < 200 || visibleElements.length === 0) return;
-    if (mobileAutoFitDoneRef.current === scene.id) return;
+    const prevMeta = bootFitMetaRef.current;
+    const settledLayoutResize =
+      prevMeta &&
+      prevMeta.sceneId === scene.id &&
+      Date.now() - prevMeta.at < 1000 &&
+      (Math.abs(prevMeta.cw - cw) > 24 || Math.abs(prevMeta.ch - ch) > 24);
+    if (mobileAutoFitDoneRef.current === scene.id && !settledLayoutResize) return;
     mobileAutoFitDoneRef.current = scene.id;
+    bootFitMetaRef.current = { sceneId: scene.id, cw, ch, at: Date.now() };
     const bounds = getSelectionBounds(
       visibleElements,
       visibleElements.map((el) => el.id)
@@ -6851,6 +7402,7 @@ export function WhiteboardEditor({
     strokeW: number
   ) => {
     if (!headType) return;
+    if (Math.hypot(toX - fromX, toY - fromY) < 0.01) return;
     const angle = Math.atan2(toY - fromY, toX - fromX);
     const len = 12 + strokeW * 1.5;
     ctx.save();
@@ -7030,7 +7582,11 @@ export function WhiteboardEditor({
       : theme === 'dark'
       ? '#3B82F6'
       : '#2563EB';
-    const snapPinkHex = theme === 'dark' ? '#F472B6' : '#EC4899';
+    const resolvedSnapToken =
+      typeof window !== 'undefined' && containerRef.current
+        ? getComputedStyle(containerRef.current).getPropertyValue('--velum-snap-guide').trim()
+        : '';
+    const snapPinkHex = resolvedSnapToken || (theme === 'dark' ? '#F472B6' : '#FF3D8B');
     const brassHex = theme === 'dark' ? '#FBBF24' : '#F59E0B';
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -7259,7 +7815,7 @@ export function WhiteboardEditor({
       const hasFilters = hasActiveMapFilters(archMapFilters);
       const hasFlowStep = Boolean(showArchFlowPlayer && activeArchFlowStep);
       const c4Level = scene.c4Level || 'L2';
-      if (hasFilters || hasFlowStep || archBlastRadius || c4Level === 'L1') {
+      if (hasFilters || hasFlowStep || archBlastRadius || archHoveredErdLineage || c4Level === 'L1') {
         const flowNodeSet = new Set(activeArchFlowStep?.nodeIds || []);
         const flowEdgeSet = new Set(activeArchFlowStep?.edgeIds || []);
         baseList = baseList.map((item) => {
@@ -7274,6 +7830,22 @@ export function WhiteboardEditor({
               item.shapeVariant === 'status-badge' ||
               item.shapeVariant === 'legend-card';
             if (isL1Detail) isDimmed = true;
+          }
+          if (archHoveredErdLineage) {
+            if (archHoveredErdLineage.connectedArrowIds.has(item.id)) {
+              return {
+                ...item,
+                opacity: 100,
+                strokeColor: accentHex,
+                strokeWidth: Math.max(item.strokeWidth || 2, 3),
+              };
+            }
+            if (archHoveredErdLineage.connectedTableIds.has(item.id)) {
+              return { ...item, opacity: 100 };
+            }
+            if (item.shapeVariant === 'erd-table' || item.type === 'arrow' || item.type === 'line') {
+              isDimmed = true;
+            }
           }
           if (archBlastRadius) {
             const isFocus = item.id === archBlastRadius.focusElementId;
@@ -7328,7 +7900,7 @@ export function WhiteboardEditor({
               isDimmed = true;
             }
           }
-          return isDimmed ? { ...item, opacity: Math.min(item.opacity ?? 100, 18) } : item;
+          return isDimmed ? { ...item, opacity: Math.min(item.opacity ?? 100, 22) } : item;
         });
       }
     }
@@ -7342,36 +7914,23 @@ export function WhiteboardEditor({
         const cardItems = renderList.filter(
           (item) =>
             !item.isDeleted &&
-            (item.type === 'sticky' ||
-              item.shapeVariant === 'sticky' ||
+            (isStickyElement(item) ||
               (item.type === 'rectangle' &&
                 !item.shapeVariant &&
                 item.shapeVariant !== 'matrix-2x2'))
         );
-        for (const cell of matrixCells) {
-          const cb = getNormalizedBounds(cell);
-          let count = 0;
-          for (const card of cardItems) {
-            const kb = getNormalizedBounds(card);
-            if (
-              kb.centerX >= cb.minX &&
-              kb.centerX <= cb.maxX &&
-              kb.centerY >= cb.minY &&
-              kb.centerY <= cb.maxY
-            ) {
-              count++;
-            }
-          }
-          matrixQuadrantCountsById.set(cell.id, count);
-        }
+        const computedCounts = compute2x2QuadrantCounts(matrixCells, cardItems);
+        computedCounts.forEach((cnt, cellId) => {
+          matrixQuadrantCountsById.set(cellId, cnt);
+        });
       }
-      if (scene.appState.votingSession?.showWinners) {
+      if (scene.appState.votingSession?.showWinners && !scene.appState.votingSession?.blindMode) {
         const votedItems = renderList
           .filter(
             (item) =>
               !item.isDeleted &&
               !item.locked &&
-              (item.type === 'sticky' || item.type === 'rectangle') &&
+              (isStickyElement(item) || item.type === 'rectangle') &&
               (item.voteDots?.length ?? item.votes ?? 0) > 0
           )
           .sort(
@@ -7650,6 +8209,9 @@ export function WhiteboardEditor({
           ctx.beginPath();
           ctx.ellipse(b.centerX, b.centerY, b.width / 2, b.height / 2, 0, 0, Math.PI * 2);
           ctx.clip();
+        } else if (maskMode === 'squircle') {
+          const squirclePath = new Path2D(buildSquircleSvgPath(b.minX, b.minY, b.width, b.height));
+          ctx.clip(squirclePath);
         } else if (maskMode === 'rounded' || maskMode === 'frame') {
           ctx.beginPath();
           ctx.roundRect(b.minX, b.minY, b.width, b.height, el.borderRadius ?? 18);
@@ -7688,6 +8250,9 @@ export function WhiteboardEditor({
           elemOpacity,
           fontName: resolveCanvasFontFamily(el.fontFamily ?? 2),
           editingElementId,
+          hoveredErdColumn:
+            hoveredErdCell && hoveredErdCell.tableId === el.id ? hoveredErdCell.columnName : null,
+          highlightedErdColumns: archHoveredErdLineage?.highlightedColsByTable.get(el.id) || null,
         });
         if (!erdHandled) {
           const rows = el.tableData.rows;
@@ -8148,11 +8713,24 @@ export function WhiteboardEditor({
               }
               ctx.stroke();
             }
-            const prev = geom.elbowPoints[geom.elbowPoints.length - 2];
-            tipFromX = prev.x;
-            tipFromY = prev.y;
-            startFromX = geom.elbowPoints[1].x;
-            startFromY = geom.elbowPoints[1].y;
+            const endPt = geom.elbowPoints[geom.elbowPoints.length - 1];
+            const startPt = geom.elbowPoints[0];
+            for (let pi = geom.elbowPoints.length - 2; pi >= 0; pi--) {
+              const cand = geom.elbowPoints[pi];
+              if (Math.hypot(endPt.x - cand.x, endPt.y - cand.y) > 0.5) {
+                tipFromX = cand.x;
+                tipFromY = cand.y;
+                break;
+              }
+            }
+            for (let si = 1; si < geom.elbowPoints.length; si++) {
+              const cand = geom.elbowPoints[si];
+              if (Math.hypot(cand.x - startPt.x, cand.y - startPt.y) > 0.5) {
+                startFromX = cand.x;
+                startFromY = cand.y;
+                break;
+              }
+            }
           } else if (multiWorldPts && multiWorldPts.length > 2) {
             ctx.beginPath();
             ctx.moveTo(multiWorldPts[0].x, multiWorldPts[0].y);
@@ -8197,11 +8775,24 @@ export function WhiteboardEditor({
                 )
           );
           rc.draw(elbowDrawable);
-          const prev = geom.elbowPoints[geom.elbowPoints.length - 2];
-          tipFromX = prev.x;
-          tipFromY = prev.y;
-          startFromX = geom.elbowPoints[1].x;
-          startFromY = geom.elbowPoints[1].y;
+          const endPt = geom.elbowPoints[geom.elbowPoints.length - 1];
+          const startPt = geom.elbowPoints[0];
+          for (let pi = geom.elbowPoints.length - 2; pi >= 0; pi--) {
+            const cand = geom.elbowPoints[pi];
+            if (Math.hypot(endPt.x - cand.x, endPt.y - cand.y) > 0.5) {
+              tipFromX = cand.x;
+              tipFromY = cand.y;
+              break;
+            }
+          }
+          for (let si = 1; si < geom.elbowPoints.length; si++) {
+            const cand = geom.elbowPoints[si];
+            if (Math.hypot(cand.x - startPt.x, cand.y - startPt.y) > 0.5) {
+              startFromX = cand.x;
+              startFromY = cand.y;
+              break;
+            }
+          }
         } else if (routing === 'curved') {
           const connectorRoughOpts = { ...roughOpts, fill: undefined };
           const curveKey = buildRoughDrawableKey([
@@ -8322,9 +8913,11 @@ export function WhiteboardEditor({
           : 'calligraphy';
 
         if (activeBrush === 'washi') {
+          const pat = el.washiPattern || 'diagonal';
+          const bandW = Math.max(18, el.strokeWidth * 6);
           ctx.globalAlpha = elemOpacity * 0.56;
           ctx.strokeStyle = stroke;
-          ctx.lineWidth = Math.max(18, el.strokeWidth * 6);
+          ctx.lineWidth = bandW;
           ctx.lineCap = 'butt';
           ctx.lineJoin = 'round';
           ctx.beginPath();
@@ -8334,12 +8927,46 @@ export function WhiteboardEditor({
           }
           ctx.stroke();
 
-          ctx.globalAlpha = elemOpacity * 0.42;
-          ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.65)';
-          ctx.lineWidth = Math.max(8, el.strokeWidth * 2.5);
-          ctx.setLineDash([4, 8]);
-          ctx.stroke();
-          ctx.setLineDash([]);
+          if (pat === 'grid') {
+            ctx.globalAlpha = elemOpacity * 0.48;
+            ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.52)' : 'rgba(255,255,255,0.72)';
+            ctx.lineWidth = bandW * 0.48;
+            ctx.setLineDash([2, 7]);
+            ctx.stroke();
+            ctx.globalAlpha = elemOpacity * 0.45;
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([8, 4]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else if (pat === 'botanical') {
+            ctx.globalAlpha = elemOpacity * 0.65;
+            ctx.fillStyle = theme === 'dark' ? 'rgba(255,255,255,0.62)' : 'rgba(255,255,255,0.8)';
+            let acc = 0;
+            for (let i = 1; i < el.points.length; i++) {
+              const a = el.points[i - 1];
+              const p = el.points[i];
+              acc += Math.hypot(p.x - a.x, p.y - a.y);
+              if (acc >= 16) {
+                acc = 0;
+                const ang = Math.atan2(p.y - a.y, p.x - a.x) + (i % 2 === 0 ? 0.6 : -0.6);
+                ctx.save();
+                ctx.translate(el.x + p.x, el.y + p.y);
+                ctx.rotate(ang);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 4.2, 1.9, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+              }
+            }
+          } else {
+            ctx.globalAlpha = elemOpacity * 0.44;
+            ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.48)' : 'rgba(255,255,255,0.68)';
+            ctx.lineWidth = Math.max(8, el.strokeWidth * 2.5);
+            ctx.setLineDash([4, 8]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
         } else if (activeBrush === 'highlighter') {
           ctx.globalAlpha = elemOpacity * 0.36;
           if (theme === 'light') ctx.globalCompositeOperation = 'multiply';
@@ -8353,63 +8980,36 @@ export function WhiteboardEditor({
             ctx.lineTo(el.x + el.points[i].x, el.y + el.points[i].y);
           }
           ctx.stroke();
-        } else if (activeBrush === 'marker') {
-          ctx.globalAlpha = elemOpacity * 0.88;
-          ctx.strokeStyle = stroke;
-          ctx.lineWidth = Math.max(6, el.strokeWidth * 2.4);
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.beginPath();
-          ctx.moveTo(el.x + el.points[0].x, el.y + el.points[0].y);
-          for (let i = 1; i < el.points.length - 1; i++) {
-            const prev = el.points[i - 1];
-            const curr = el.points[i];
-            const next = el.points[i + 1];
-            const l1 = Math.hypot(curr.x - prev.x, curr.y - prev.y);
-            const l2 = Math.hypot(next.x - curr.x, next.y - curr.y);
-            const cos =
-              l1 > 0.01 && l2 > 0.01
-                ? ((curr.x - prev.x) * (next.x - curr.x) + (curr.y - prev.y) * (next.y - curr.y)) / (l1 * l2)
-                : 1;
-            if (cos < 0.35) {
-              ctx.lineTo(el.x + curr.x, el.y + curr.y);
-            } else {
-              const mx = (curr.x + next.x) / 2;
-              const my = (curr.y + next.y) / 2;
-              ctx.quadraticCurveTo(el.x + curr.x, el.y + curr.y, el.x + mx, el.y + my);
+        } else if (activeBrush === 'marker' || activeBrush === 'fineliner') {
+          ctx.globalAlpha = activeBrush === 'marker' ? elemOpacity * 0.88 : elemOpacity;
+          const outline = computeChiselInkOutline(
+            el.points,
+            el.strokeWidth,
+            el.pointPressures,
+            activeBrush
+          );
+          if (outline.length >= 4) {
+            ctx.fillStyle = stroke;
+            ctx.beginPath();
+            ctx.moveTo(el.x + outline[0].x, el.y + outline[0].y);
+            for (let i = 1; i < outline.length; i++) {
+              ctx.lineTo(el.x + outline[i].x, el.y + outline[i].y);
             }
-          }
-          const lastM = el.points[el.points.length - 1];
-          ctx.lineTo(el.x + lastM.x, el.y + lastM.y);
-          ctx.stroke();
-        } else if (activeBrush === 'fineliner') {
-          ctx.strokeStyle = stroke;
-          ctx.lineWidth = Math.max(1, el.strokeWidth);
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.beginPath();
-          ctx.moveTo(el.x + el.points[0].x, el.y + el.points[0].y);
-          for (let i = 1; i < el.points.length - 1; i++) {
-            const prev = el.points[i - 1];
-            const curr = el.points[i];
-            const next = el.points[i + 1];
-            const l1 = Math.hypot(curr.x - prev.x, curr.y - prev.y);
-            const l2 = Math.hypot(next.x - curr.x, next.y - curr.y);
-            const cos =
-              l1 > 0.01 && l2 > 0.01
-                ? ((curr.x - prev.x) * (next.x - curr.x) + (curr.y - prev.y) * (next.y - curr.y)) / (l1 * l2)
-                : 1;
-            if (cos < 0.35) {
-              ctx.lineTo(el.x + curr.x, el.y + curr.y);
-            } else {
-              const mx = (curr.x + next.x) / 2;
-              const my = (curr.y + next.y) / 2;
-              ctx.quadraticCurveTo(el.x + curr.x, el.y + curr.y, el.x + mx, el.y + my);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth =
+              activeBrush === 'marker' ? Math.max(6, el.strokeWidth * 2.4) : Math.max(1, el.strokeWidth);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(el.x + el.points[0].x, el.y + el.points[0].y);
+            for (let i = 1; i < el.points.length; i++) {
+              ctx.lineTo(el.x + el.points[i].x, el.y + el.points[i].y);
             }
+            ctx.stroke();
           }
-          const last = el.points[el.points.length - 1];
-          ctx.lineTo(el.x + last.x, el.y + last.y);
-          ctx.stroke();
         } else {
           const outline = computeChiselInkOutline(
             el.points,
@@ -8560,7 +9160,7 @@ export function WhiteboardEditor({
       }
 
       // Render Smart Sticky Note extras & strictly Workshop-gated Dot-Voting "+1 Vote" overlay
-      if (el.type === 'sticky' || el.shapeVariant === 'sticky') {
+      if (isStickyElement(el)) {
         const isHiddenSticky =
           workspaceMode === 'workshop' &&
           isStickyHiddenByPrivateBrainstorm(el, privateBrainstormActive, currentUserName);
@@ -8574,7 +9174,8 @@ export function WhiteboardEditor({
           workspaceMode === 'workshop',
           isHiddenSticky,
           voteRankById.get(el.id),
-          stampPopScale
+          stampPopScale,
+          showStickyAuthors
         );
       } else if (workspaceMode === 'workshop') {
         drawWorkshopVoteOverlay(
@@ -8651,7 +9252,7 @@ export function WhiteboardEditor({
           ctx.fillText(adrLabel, pillX + pillW / 2, pillY + 8.5);
           ctx.restore();
         }
-        if (el.tags && el.tags.length > 0 && b.height >= 64) {
+        if (el.tags && el.tags.length > 0 && b.height >= 64 && el.shapeVariant !== 'erd-table') {
           const tagLabel = `#${el.tags[0]}${el.tags.length > 1 ? ` +${el.tags.length - 1}` : ''}`;
           const tagW = Math.min(b.width - 16, Math.max(40, tagLabel.length * 6 + 10));
           const tagX = b.maxX - tagW - 8;
@@ -9336,6 +9937,57 @@ export function WhiteboardEditor({
       ctx.restore();
     }
 
+    // Direct On-Canvas Image Crop & Mask Handles
+    if (croppingImageId && !isPresenting) {
+      const cropEl = visibleElements.find((el) => el.id === croppingImageId && el.type === 'image');
+      if (cropEl) {
+        const b = getNormalizedBounds(cropEl);
+        const z = Math.max(scene.appState.zoom, 0.35);
+        const crop = cropEl.imageCrop || { left: 0, top: 0, right: 0, bottom: 0 };
+        const visW = Math.max(0.1, 1 - crop.left - crop.right);
+        const visH = Math.max(0.1, 1 - crop.top - crop.bottom);
+        const fullW = b.width / visW;
+        const fullH = b.height / visH;
+        const fullX = b.minX - crop.left * fullW;
+        const fullY = b.minY - crop.top * fullH;
+
+        ctx.save();
+        ctx.fillStyle = theme === 'dark' ? 'rgba(5, 8, 16, 0.56)' : 'rgba(15, 23, 42, 0.36)';
+        ctx.beginPath();
+        ctx.rect(fullX, fullY, fullW, fullH);
+        ctx.rect(b.minX, b.minY, b.width, b.height);
+        ctx.fill('evenodd');
+
+        ctx.strokeStyle = '#60A5FA';
+        ctx.lineWidth = 2 / z;
+        ctx.setLineDash([6 / z, 4 / z]);
+        ctx.strokeRect(b.minX, b.minY, b.width, b.height);
+        ctx.setLineDash([]);
+
+        const handles: Array<{ x: number; y: number }> = [
+          { x: b.minX, y: b.minY },
+          { x: b.centerX, y: b.minY },
+          { x: b.maxX, y: b.minY },
+          { x: b.maxX, y: b.centerY },
+          { x: b.maxX, y: b.maxY },
+          { x: b.centerX, y: b.maxY },
+          { x: b.minX, y: b.maxY },
+          { x: b.minX, y: b.centerY },
+        ];
+        const hs = 8 / z;
+        for (const pt of handles) {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.strokeStyle = '#2563EB';
+          ctx.lineWidth = 2 / z;
+          ctx.beginPath();
+          ctx.rect(pt.x - hs / 2, pt.y - hs / 2, hs, hs);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
     ctx.restore();
   }, [
     activeDiff,
@@ -9344,6 +9996,7 @@ export function WhiteboardEditor({
     altHoveredElementId,
     altPressed,
     bowing,
+    croppingImageId,
     draftElement,
     dragSwapTargetId,
     splitCandidateArrowId,
@@ -9754,6 +10407,60 @@ export function WhiteboardEditor({
     }
 
     if (tool === 'selection') {
+      if (croppingImageId) {
+        const cropEl = visibleElements.find((el) => el.id === croppingImageId && el.type === 'image' && !el.locked);
+        if (cropEl) {
+          const cb = getNormalizedBounds(cropEl);
+          const z = Math.max(scene.appState.zoom, 0.35);
+          const tol = 11 / z;
+          const handleEntries: Array<{
+            id: 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
+            x: number;
+            y: number;
+          }> = [
+            { id: 'nw', x: cb.minX, y: cb.minY },
+            { id: 'n', x: cb.centerX, y: cb.minY },
+            { id: 'ne', x: cb.maxX, y: cb.minY },
+            { id: 'e', x: cb.maxX, y: cb.centerY },
+            { id: 'se', x: cb.maxX, y: cb.maxY },
+            { id: 's', x: cb.centerX, y: cb.maxY },
+            { id: 'sw', x: cb.minX, y: cb.maxY },
+            { id: 'w', x: cb.minX, y: cb.centerY },
+          ];
+          const hitCropHandle = handleEntries.find(
+            (h) => Math.hypot(worldPt.x - h.x, worldPt.y - h.y) <= tol
+          );
+          if (hitCropHandle) {
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+            preTransformElementsRef.current = scene.elements;
+            didTransformMoveRef.current = false;
+            setInteraction({
+              type: 'cropping-image',
+              elementId: cropEl.id,
+              handle: hitCropHandle.id,
+              startWorld: worldPt,
+              initialCrop: {
+                left: cropEl.imageCrop?.left ?? 0,
+                top: cropEl.imageCrop?.top ?? 0,
+                right: cropEl.imageCrop?.right ?? 0,
+                bottom: cropEl.imageCrop?.bottom ?? 0,
+              },
+              elementBounds: cb,
+            });
+            return;
+          }
+          if (!hitTestElement(cropEl, worldPt, tol, visibleElements)) {
+            setCroppingImageId(null);
+          }
+        } else {
+          setCroppingImageId(null);
+        }
+      }
+
       // 0. Check single-selection pro handles: table column divider resize, connector bend diamond, movable label
       if (selectedElements.length === 1 && !selectedElements[0].locked) {
         const single = selectedElements[0];
@@ -9902,12 +10609,17 @@ export function WhiteboardEditor({
         }
       }
 
-      // 2. Hit test elements via R-tree spatial index (topmost first, prioritizing non-frames over background frames)
-      const hitTol = 8 / scene.appState.zoom;
+      // 2. Hit test elements via R-tree spatial index (topmost first, prioritizing foreground & connectors over backdrop frames/zones)
+      const hitTol = 10 / scene.appState.zoom;
+      const isBackdropZone = (cand: ExcalidrawElement) =>
+        cand.type === 'frame' ||
+        cand.shapeVariant === 'vpc-boundary' ||
+        cand.shapeVariant === 'swimlane' ||
+        cand.shapeVariant === 'matrix-2x2';
       const hitCandidates = spatialIndex.queryPointTopDown(worldPt, hitTol);
       const hit =
-        hitCandidates.find((el) => el.type !== 'frame' && hitTestElement(el, worldPt, hitTol, visibleElements)) ||
-        hitCandidates.find((el) => el.type === 'frame' && hitTestElement(el, worldPt, hitTol, visibleElements));
+        hitCandidates.find((el) => !isBackdropZone(el) && hitTestElement(el, worldPt, hitTol, visibleElements)) ||
+        hitCandidates.find((el) => isBackdropZone(el) && hitTestElement(el, worldPt, hitTol, visibleElements));
 
       if (hit) {
         // Architect Interactive Present Mode: click any box to open Model Record Drawer (no edit/drag)
@@ -9945,43 +10657,9 @@ export function WhiteboardEditor({
           votingSession.active &&
           !hit.locked &&
           hit.shapeVariant !== 'matrix-2x2' &&
-          (hit.type === 'sticky' || hit.type === 'rectangle')
+          (isStickyElement(hit) || hit.type === 'rectangle')
         ) {
-          if (e.altKey) {
-            const currentVotes = hit.voteDots?.length ?? hit.votes ?? 0;
-            if (currentVotes > 0) {
-              const updated = applyDotVoteToElement(hit, -1);
-              commitElementsAndAppState(
-                scene.elements.map((el) => (el.id === hit.id ? updated : el)),
-                {
-                  votingSession: {
-                    ...votingSession,
-                    votesUsed: Math.max(0, votingSession.votesUsed - 1),
-                  },
-                },
-                'Remove Dot Vote'
-              );
-              setSelectedIds([hit.id]);
-            }
-            return;
-          }
-          if (votingSession.votesUsed >= votingSession.budgetPerUser) {
-            triggerToast(`Vote budget reached (${votingSession.budgetPerUser} dots) — Alt+Click to remove`);
-            setSelectedIds([hit.id]);
-            return;
-          }
-          const dotCol = DOT_VOTE_COLORS[votingSession.votesUsed % DOT_VOTE_COLORS.length];
-          const updated = applyDotVoteToElement(hit, 1, dotCol);
-          commitElementsAndAppState(
-            scene.elements.map((el) => (el.id === hit.id ? updated : el)),
-            {
-              votingSession: {
-                ...votingSession,
-                votesUsed: votingSession.votesUsed + 1,
-              },
-            },
-            'Add Dot Vote'
-          );
+          handleCastDotVote(hit.id, e.altKey ? -1 : 1);
           setSelectedIds([hit.id]);
           return;
         }
@@ -10023,38 +10701,39 @@ export function WhiteboardEditor({
           }
         }
 
-        // Interactive 1-to-5 Alignment Scale Chip / Bar Click
+        // Interactive 1-to-5 Alignment Scale Chip / Bar Click & Drag Token
         if (hit.shapeVariant === 'alignment-scale' && !hit.locked) {
+          const voterKey = collabRef.current?.getClientId() || currentUserName || 'local_user';
+          const tokenHit = hitTestAlignmentParticipantToken(hit, worldPt, voterKey);
           const score = hitTestAlignmentScaleScore(hit, worldPt);
-          if (score) {
-            const voterKey = collabRef.current?.getClientId() || currentUserName || 'local_user';
+          const prevScore = hit.alignmentUserVotes?.[voterKey];
+          if (tokenHit || score) {
+            const startScore = score ? Number(score) : prevScore ?? Number(resolveAlignmentScoreFromX(hit, worldPt.x));
+            preTransformElementsRef.current = sceneRef.current.elements;
+            didTransformMoveRef.current = false;
             const prevMap = { ...(hit.alignmentUserVotes || {}) };
-            const prevScore = prevMap[voterKey];
-            if (String(prevScore) === score) {
-              delete prevMap[voterKey];
-            } else {
-              prevMap[voterKey] = Number(score);
-            }
+            prevMap[voterKey] = startScore;
             const nextCounts: Record<string, number> = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
             Object.values(prevMap).forEach((val) => {
               const k = String(val);
               if (nextCounts[k] !== undefined) nextCounts[k] += 1;
             });
-            const updatedScale: ExcalidrawElement = {
-              ...hit,
-              alignmentUserVotes: prevMap,
-              alignmentVotes: nextCounts,
-              version: hit.version + 1,
-            };
-            commitElements(
-              scene.elements.map((el) => (el.id === hit.id ? updatedScale : el)),
-              true,
-              `Alignment Scale: ${score}/5`
-            );
+            applyLiveScenePatch({
+              elements: sceneRef.current.elements.map((el) =>
+                el.id === hit.id
+                  ? { ...el, alignmentUserVotes: prevMap, alignmentVotes: nextCounts, version: el.version + 1 }
+                  : el
+              ),
+            });
+            setInteraction({
+              type: 'dragging-alignment-token',
+              elementId: hit.id,
+              voterKey,
+              initialScore: prevScore,
+              lastScore: startScore,
+              hasDragged: false,
+            });
             setSelectedIds([hit.id]);
-            triggerToast(
-              String(prevScore) === score ? 'Cleared alignment vote' : `Aligned on ${score}/5`
-            );
             return;
           }
         }
@@ -10456,6 +11135,7 @@ export function WhiteboardEditor({
       opacity: isSketchHighlighter ? 42 : opacity,
       isHighlighter: isSketchHighlighter || undefined,
       brushStyle: resolvedBrushStyle,
+      washiPattern: resolvedBrushStyle === 'washi' ? sketchWashiPattern : undefined,
       pointPressures:
         tool === 'freedraw' || isHighlighterTool
           ? [e.pressure > 0 ? e.pressure : 0.55, e.pressure > 0 ? e.pressure : 0.55]
@@ -10526,6 +11206,27 @@ export function WhiteboardEditor({
       setEraserHoverPt(null);
     }
 
+    if (tool === 'eyedropper') {
+      const canvas = canvasRef.current;
+      if (canvas && rect) {
+        const dpr = computeCanvasHdDpr(window.devicePixelRatio);
+        const sx = Math.round(e.clientX - rect.left);
+        const sy = Math.round(e.clientY - rect.top);
+        const px = Math.max(0, Math.min(canvas.width - 1, Math.round(sx * dpr)));
+        const py = Math.max(0, Math.min(canvas.height - 1, Math.round(sy * dpr)));
+        const cctx = canvas.getContext('2d');
+        if (cctx) {
+          const data = cctx.getImageData(px, py, 1, 1).data;
+          const hex = `#${[data[0], data[1], data[2]]
+            .map((v) => v.toString(16).padStart(2, '0'))
+            .join('')}`.toUpperCase();
+          setEyedropperLoupe({ screenX: sx, screenY: sy, hex });
+        }
+      }
+    } else if (eyedropperLoupe) {
+      setEyedropperLoupe(null);
+    }
+
     // Emit throttled cursor over WebSocket
     collabRef.current?.sendCursor(
       worldPt,
@@ -10556,14 +11257,19 @@ export function WhiteboardEditor({
         }
         setHoveredHandle(nextHovered);
         if (!nextHovered && !onTableDiv) {
-          const hoverTol = 8 / Math.max(scene.appState.zoom, 0.4);
+          const hoverTol = 10 / Math.max(scene.appState.zoom, 0.4);
+          const isBackdropHover = (cand: ExcalidrawElement) =>
+            cand.type === 'frame' ||
+            cand.shapeVariant === 'vpc-boundary' ||
+            cand.shapeVariant === 'swimlane' ||
+            cand.shapeVariant === 'matrix-2x2';
           const hoverCandidates = spatialIndex.queryPointTopDown(worldPt, hoverTol);
           const nonFrameHover = hoverCandidates.find(
-            (el) => el.type !== 'frame' && hitTestElement(el, worldPt, hoverTol, visibleElements)
+            (el) => !isBackdropHover(el) && hitTestElement(el, worldPt, hoverTol, visibleElements)
           );
           const frameHover =
             nonFrameHover ||
-            hoverCandidates.find((el) => el.type === 'frame' && hitTestElement(el, worldPt, hoverTol, visibleElements));
+            hoverCandidates.find((el) => isBackdropHover(el) && hitTestElement(el, worldPt, hoverTol, visibleElements));
           setHoveredElementId(frameHover?.id || null);
         } else {
           setHoveredElementId(null);
@@ -10572,6 +11278,34 @@ export function WhiteboardEditor({
         setHoveredTableDivider(false);
         setHoveredHandle(null);
         if (hoveredElementId) setHoveredElementId(null);
+      }
+
+      // Hover ERD Table column lineage tracking in Architect mode
+      if (workspaceMode === 'pro' && architectView === 'maps' && tool === 'selection') {
+        const erdHoverCandidates = spatialIndex.queryPointTopDown(worldPt, 4 / Math.max(scene.appState.zoom, 0.4));
+        const erdTableHit = erdHoverCandidates.find(
+          (el) =>
+            (el.shapeVariant === 'erd-table' || (el.type === 'table' && el.tableData)) &&
+            hitTestElement(el, worldPt, 4, visibleElements)
+        );
+        let nextCell: { tableId: string; columnName: string } | null = null;
+        if (erdTableHit?.tableData?.rows && erdTableHit.tableData.rows.length > 1) {
+          const tb = getNormalizedBounds(erdTableHit);
+          const bodyRows = erdTableHit.tableData.rows.slice(1);
+          const { headerH, rowH } = computeErdTableMetrics(tb.height, bodyRows.length);
+          const relY = worldPt.y - (tb.minY + headerH);
+          if (relY >= 0 && relY <= bodyRows.length * rowH) {
+            const rIdx = Math.min(bodyRows.length - 1, Math.max(0, Math.floor(relY / rowH)));
+            const colName = (bodyRows[rIdx]?.[0] || '').trim();
+            if (colName) nextCell = { tableId: erdTableHit.id, columnName: colName };
+          }
+        }
+        setHoveredErdCell((prev) => {
+          if (prev?.tableId === nextCell?.tableId && prev?.columnName === nextCell?.columnName) return prev;
+          return nextCell;
+        });
+      } else if (hoveredErdCell) {
+        setHoveredErdCell(null);
       }
 
       // Alt-hover Figma-style pixel distance redlines
@@ -11067,6 +11801,78 @@ export function WhiteboardEditor({
       return;
     }
 
+    if (interaction.type === 'cropping-image') {
+      didTransformMoveRef.current = true;
+      const dx = worldPt.x - interaction.startWorld.x;
+      const dy = worldPt.y - interaction.startWorld.y;
+      const { initialCrop, elementBounds, handle } = interaction;
+      const visW = Math.max(0.1, 1 - initialCrop.left - initialCrop.right);
+      const visH = Math.max(0.1, 1 - initialCrop.top - initialCrop.bottom);
+      const fullW = Math.max(20, elementBounds.width / visW);
+      const fullH = Math.max(20, elementBounds.height / visH);
+      let nextLeft = initialCrop.left;
+      let nextRight = initialCrop.right;
+      let nextTop = initialCrop.top;
+      let nextBottom = initialCrop.bottom;
+      if (handle.includes('w')) {
+        nextLeft = Math.max(0, Math.min(0.45, Math.min(1 - nextRight - 0.1, initialCrop.left + dx / fullW)));
+      }
+      if (handle.includes('e')) {
+        nextRight = Math.max(0, Math.min(0.45, Math.min(1 - nextLeft - 0.1, initialCrop.right - dx / fullW)));
+      }
+      if (handle.includes('n')) {
+        nextTop = Math.max(0, Math.min(0.45, Math.min(1 - nextBottom - 0.1, initialCrop.top + dy / fullH)));
+      }
+      if (handle.includes('s')) {
+        nextBottom = Math.max(0, Math.min(0.45, Math.min(1 - nextTop - 0.1, initialCrop.bottom - dy / fullH)));
+      }
+      const next = scene.elements.map((el) =>
+        el.id === interaction.elementId
+          ? {
+              ...el,
+              imageCrop: {
+                left: Number(nextLeft.toFixed(3)),
+                top: Number(nextTop.toFixed(3)),
+                right: Number(nextRight.toFixed(3)),
+                bottom: Number(nextBottom.toFixed(3)),
+              },
+              version: el.version + 1,
+            }
+          : el
+      );
+      applyLiveScenePatch({ elements: next });
+      return;
+    }
+
+    if (interaction.type === 'dragging-alignment-token') {
+      const targetScale = sceneRef.current.elements.find((el) => el.id === interaction.elementId);
+      if (!targetScale) return;
+      const snappedScore = Number(resolveAlignmentScoreFromX(targetScale, worldPt.x));
+      if (snappedScore !== interaction.lastScore) {
+        didTransformMoveRef.current = true;
+        const nextMap = { ...(targetScale.alignmentUserVotes || {}) };
+        nextMap[interaction.voterKey] = snappedScore;
+        const nextCounts: Record<string, number> = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
+        Object.values(nextMap).forEach((val) => {
+          const k = String(val);
+          if (nextCounts[k] !== undefined) nextCounts[k] += 1;
+        });
+        applyLiveScenePatch({
+          elements: sceneRef.current.elements.map((el) =>
+            el.id === targetScale.id
+              ? { ...el, alignmentUserVotes: nextMap, alignmentVotes: nextCounts, version: el.version + 1 }
+              : el
+          ),
+        });
+        setInteraction({
+          ...interaction,
+          lastScore: snappedScore,
+          hasDragged: true,
+        });
+      }
+      return;
+    }
+
     if (interaction.type === 'drawing' && draftElement) {
       if (draftElement.type === 'freedraw') {
         const relPt = { x: worldPt.x - draftElement.x, y: worldPt.y - draftElement.y };
@@ -11456,10 +12262,43 @@ export function WhiteboardEditor({
       setEraserTrail([]);
       preTransformElementsRef.current = null;
       didTransformMoveRef.current = false;
+    } else if (interaction.type === 'dragging-alignment-token') {
+      const preSnapshot = preTransformElementsRef.current;
+      const targetScale = sceneRef.current.elements.find((el) => el.id === interaction.elementId);
+      if (targetScale && preSnapshot) {
+        const shouldClear =
+          !interaction.hasDragged &&
+          interaction.initialScore !== undefined &&
+          interaction.initialScore === interaction.lastScore;
+        let committedElements = sceneRef.current.elements;
+        if (shouldClear) {
+          const clearedMap = { ...(targetScale.alignmentUserVotes || {}) };
+          delete clearedMap[interaction.voterKey];
+          const nextCounts: Record<string, number> = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
+          Object.values(clearedMap).forEach((val) => {
+            const k = String(val);
+            if (nextCounts[k] !== undefined) nextCounts[k] += 1;
+          });
+          committedElements = sceneRef.current.elements.map((el) =>
+            el.id === targetScale.id
+              ? { ...el, alignmentUserVotes: clearedMap, alignmentVotes: nextCounts, version: el.version + 1 }
+              : el
+          );
+        }
+        setLiveSceneOverride(null);
+        setUndoStack((prev) => [...prev.slice(-40), preSnapshot]);
+        setRedoStack([]);
+        onUpdateScene({ ...sceneRef.current, elements: committedElements, updatedAt: 'Just now' });
+        collabRef.current?.sendElements(committedElements);
+        triggerToast(shouldClear ? 'Cleared alignment vote' : `Aligned on ${interaction.lastScore}/5`);
+      }
+      preTransformElementsRef.current = null;
+      didTransformMoveRef.current = false;
     } else if (
       interaction.type === 'dragging' ||
       interaction.type === 'resizing' ||
       interaction.type === 'resizing-table-col' ||
+      interaction.type === 'cropping-image' ||
       interaction.type === 'dragging-endpoint' ||
       interaction.type === 'rotating' ||
       interaction.type === 'bending' ||
@@ -11480,6 +12319,8 @@ export function WhiteboardEditor({
             ? 'Move Callout Pin'
             : interaction.type === 'resizing-table-col'
             ? 'Resize Table Column'
+            : interaction.type === 'cropping-image'
+            ? 'Crop Image'
             : interaction.type === 'resizing'
             ? 'Resize'
             : interaction.type === 'rotating'
@@ -11585,23 +12426,32 @@ export function WhiteboardEditor({
               const movedSticky = finalElements.find(
                 (el) =>
                   el.id === movedId &&
-                  (el.type === 'sticky' ||
-                    el.shapeVariant === 'sticky' ||
+                  (isStickyElement(el) ||
                     (el.type === 'rectangle' && el.shapeVariant !== 'matrix-2x2'))
               );
               if (movedSticky) {
-                const sMidX = movedSticky.x + movedSticky.width / 2;
-                const sMidY = movedSticky.y + movedSticky.height / 2;
                 const matrixQuads = finalElements.filter(
                   (el) => !el.isDeleted && el.shapeVariant === 'matrix-2x2'
                 );
-                const hitQuad = matrixQuads.find(
-                  (el) =>
-                    sMidX >= el.x &&
-                    sMidX <= el.x + el.width &&
-                    sMidY >= el.y &&
-                    sMidY <= el.y + el.height
+                let hitQuad = matrixQuads.find((cell) =>
+                  isElementInBoxCenterOrOverlap(movedSticky, cell, 0.5)
                 );
+                if (!hitQuad) {
+                  // Fallback to any quadrant with highest overlap >= 50%
+                  const stickyBounds = getNormalizedBounds(movedSticky);
+                  const sArea = Math.max(1, stickyBounds.width * stickyBounds.height);
+                  let bestRatio = 0;
+                  for (const cell of matrixQuads) {
+                    const cb = getNormalizedBounds(cell);
+                    const ix = Math.max(0, Math.min(stickyBounds.maxX, cb.maxX) - Math.max(stickyBounds.minX, cb.minX));
+                    const iy = Math.max(0, Math.min(stickyBounds.maxY, cb.maxY) - Math.max(stickyBounds.minY, cb.minY));
+                    const ratio = (ix * iy) / sArea;
+                    if (ratio >= 0.5 && ratio > bestRatio) {
+                      bestRatio = ratio;
+                      hitQuad = cell;
+                    }
+                  }
+                }
                 if (hitQuad) {
                   let minMx = Infinity,
                     minMy = Infinity,
@@ -11625,29 +12475,27 @@ export function WhiteboardEditor({
                     (el) =>
                       el.id !== movedSticky.id &&
                       !el.isDeleted &&
-                      (el.type === 'sticky' ||
-                        el.shapeVariant === 'sticky' ||
+                      (isStickyElement(el) ||
                         (el.type === 'rectangle' && el.shapeVariant !== 'matrix-2x2')) &&
-                      el.x + el.width / 2 >= hitQuad.x &&
-                      el.x + el.width / 2 <= hitQuad.x + hitQuad.width &&
-                      el.y + el.height / 2 >= hitQuad.y &&
-                      el.y + el.height / 2 <= hitQuad.y + hitQuad.height
+                      isElementInBoxCenterOrOverlap(el, hitQuad!, 0.5)
                   ).length;
                   const staggerOffsetX = ((existingInQuad % 2) - 0.5) * 26;
                   const staggerOffsetY = (Math.floor(existingInQuad / 2) % 2) * 22;
+                  const maxSnappedX = Math.max(
+                    hitQuad.x + 12,
+                    hitQuad.x + hitQuad.width - Math.abs(movedSticky.width) - 12
+                  );
+                  const maxSnappedY = Math.max(
+                    hitQuad.y + 46,
+                    hitQuad.y + hitQuad.height - Math.abs(movedSticky.height) - 12
+                  );
                   const snappedX = Math.max(
-                    hitQuad.x + 14,
-                    Math.min(
-                      hitQuad.x + hitQuad.width - movedSticky.width - 14,
-                      Math.round(classified.snapX + staggerOffsetX)
-                    )
+                    hitQuad.x + 12,
+                    Math.min(maxSnappedX, Math.round(classified.snapX + staggerOffsetX))
                   );
                   const snappedY = Math.max(
-                    hitQuad.y + 52,
-                    Math.min(
-                      hitQuad.y + hitQuad.height - movedSticky.height - 12,
-                      Math.round(classified.snapY + staggerOffsetY)
-                    )
+                    hitQuad.y + 46,
+                    Math.min(maxSnappedY, Math.round(classified.snapY + staggerOffsetY))
                   );
                   finalElements = finalElements.map((el) =>
                     el.id === movedSticky.id
@@ -11719,15 +12567,69 @@ export function WhiteboardEditor({
     e.preventDefault();
     const worldPt = screenToWorld(e.clientX, e.clientY);
     const dblTol = 10 / scene.appState.zoom;
+    const isBackdropDbl = (cand: ExcalidrawElement) =>
+      cand.type === 'frame' ||
+      cand.shapeVariant === 'vpc-boundary' ||
+      cand.shapeVariant === 'swimlane' ||
+      cand.shapeVariant === 'matrix-2x2';
     const dblCandidates = spatialIndex.queryPointTopDown(worldPt, dblTol);
-    const hit =
-      dblCandidates.find((el) => el.type !== 'frame' && hitTestElement(el, worldPt, dblTol, visibleElements)) ||
-      dblCandidates.find((el) => el.type === 'frame' && hitTestElement(el, worldPt, dblTol, visibleElements));
+    let hit =
+      dblCandidates.find((el) => !isBackdropDbl(el) && hitTestElement(el, worldPt, dblTol, visibleElements)) ||
+      dblCandidates.find((el) => isBackdropDbl(el) && hitTestElement(el, worldPt, dblTol, visibleElements));
+    if (!hit) {
+      const rev = [...visibleElements].reverse();
+      hit =
+        rev.find((el) => !isBackdropDbl(el) && hitTestElement(el, worldPt, dblTol, visibleElements)) ||
+        rev.find((el) => isBackdropDbl(el) && hitTestElement(el, worldPt, dblTol, visibleElements));
+    }
+
+    if (hit && hit.type === 'image' && !hit.locked) {
+      setTool('selection');
+      setSelectedIds([hit.id]);
+      setCroppingImageId(hit.id);
+      triggerToast('Image Crop Mode — drag handles or Esc when finished');
+      return;
+    }
 
     if (hit && hit.shapeVariant === 'erd-table' && !hit.locked) {
       setSelectedIds([hit.id]);
       setEditingErdTableId(hit.id);
       return;
+    }
+
+    if (workspaceMode === 'pro' && architectView === 'maps' && hit && !hit.locked) {
+      if (hit.linkTarget?.kind === 'page') {
+        setArchDrillTrail((prev) => {
+          const base = prev.length > 0 ? prev : [activePageId];
+          return base[base.length - 1] === hit.linkTarget!.targetId ? base : [...base, hit.linkTarget!.targetId];
+        });
+        setArchInspectedRecordId(null);
+        handleSelectPage(hit.linkTarget.targetId);
+        triggerToast(`Drilled into "${hit.linkTarget.label}"`);
+        return;
+      }
+      const hb = getNormalizedBounds(hit);
+      const isVpcBodyDbl = hit.shapeVariant === 'vpc-boundary' && worldPt.y > hb.minY + 34;
+      const isC4ContainerDbl =
+        hit.shapeVariant === 'c4-container' ||
+        hit.iconKey === 'cloud' ||
+        /^(system|container|vpc)$/i.test(hit.roleLayer || '') ||
+        ((scene.c4Level || 'L2') === 'L1' && Boolean(hit.iconKey || hit.roleLayer));
+      if (isVpcBodyDbl || isC4ContainerDbl) {
+        const currLvl: 'L1' | 'L2' | 'L3' = scene.c4Level || 'L2';
+        const nextLvl: 'L1' | 'L2' | 'L3' = currLvl === 'L1' ? 'L2' : 'L3';
+        const nodeTitle = (hit.text || hit.name || 'Container').split('\n')[0].trim();
+        setArchC4DrillStack((prev) => [...prev, { id: hit.id, name: nodeTitle, prevLevel: currLvl }]);
+        onUpdateScene({
+          ...sceneRef.current,
+          c4Level: nextLvl,
+          updatedAt: 'Just now',
+        });
+        setSelectedIds([hit.id]);
+        focusElementInViewport(hit);
+        triggerToast(`Drilled down to C4 ${nextLvl}: ${nodeTitle} (Esc to step up)`);
+        return;
+      }
     }
 
     if (hit && hit.type === 'table' && !hit.locked && hit.tableData) {
@@ -12133,7 +13035,10 @@ export function WhiteboardEditor({
   };
 
   const handleExportVotingCsv = () => {
-    const csv = exportVotingResultsToCsv(allPageElements, votingSession.prompt);
+    const csv = exportVotingResultsToCsv(allPageElements, votingSession.prompt, {
+      blindMode: votingSession.blindMode,
+      myVotesByElement: votingSession.myVotesByElement,
+    });
     const slug = (scene.title || 'workshop').replace(/\s+/g, '_').toLowerCase();
     triggerDownload(`${slug}-voting-matrix.csv`, csv, 'text/csv;charset=utf-8');
     triggerToast('Downloaded Workshop Voting Matrix (.csv)');
@@ -12143,6 +13048,9 @@ export function WhiteboardEditor({
     const md = exportWorkshopFacilitationMarkdown(allPageElements, {
       boardTitle: scene.title,
       votingPrompt: votingSession.prompt,
+      blindMode: votingSession.blindMode,
+      myVotesByElement: votingSession.myVotesByElement,
+      comments: scene.comments,
     });
     const slug = (scene.title || 'workshop').replace(/\s+/g, '_').toLowerCase();
     triggerDownload(`${slug}-facilitation-report.md`, md, 'text/markdown;charset=utf-8');
@@ -12153,6 +13061,9 @@ export function WhiteboardEditor({
     const md = exportWorkshopFacilitationMarkdown(allPageElements, {
       boardTitle: scene.title,
       votingPrompt: votingSession.prompt,
+      blindMode: votingSession.blindMode,
+      myVotesByElement: votingSession.myVotesByElement,
+      comments: scene.comments,
     });
     try {
       await navigator.clipboard.writeText(md);
@@ -12724,14 +13635,31 @@ export function WhiteboardEditor({
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
+      const raw = String(reader.result || '');
       try {
-        const parsed = parseExcalidrawJSON(String(reader.result));
+        if (file.name.toLowerCase().endsWith('.svg') || raw.trim().startsWith('<svg')) {
+          const recovered = extractSceneFromCalqueSVG(raw);
+          if (recovered && recovered.elements.length > 0) {
+            const adapted =
+              effectiveTheme === 'dark' ? adaptElementsToDarkTheme(recovered.elements, true) : recovered.elements;
+            commitElements(adapted, true, `Restore ${file.name}`);
+            triggerToast(`Restored ${adapted.length} editable elements from ${file.name}`);
+            return;
+          }
+          const imported = importAnyDeveloperFile(file.name, raw, canvasCenterWorld, effectiveTheme);
+          const adapted =
+            effectiveTheme === 'dark' ? adaptElementsToDarkTheme(imported.elements, true) : imported.elements;
+          commitElements(adapted, true, `Import ${file.name}`);
+          triggerToast(imported.summary || `Imported ${adapted.length} elements from ${file.name}`);
+          return;
+        }
+        const parsed = parseExcalidrawJSON(raw);
         const adapted =
           effectiveTheme === 'dark' ? adaptElementsToDarkTheme(parsed.elements, true) : parsed.elements;
         commitElements(adapted);
         triggerToast(`Imported ${adapted.length} elements from ${file.name}`);
       } catch {
-        triggerToast('Invalid .excalidraw JSON file.');
+        triggerToast('Invalid .excalidraw JSON or Calque SVG file.');
       }
     };
     reader.readAsText(file);
@@ -12946,7 +13874,8 @@ export function WhiteboardEditor({
 
   // Cursor computation (rotation-aware resize handles, hover feedback & tool feedback)
   const canvasCursor = useMemo(() => {
-    if (interaction.type === 'panning') return 'grabbing';
+    if (interaction.type === 'panning' || interaction.type === 'dragging' || interaction.type === 'dragging-alignment-token') return 'grabbing';
+    if (interaction.type === 'cropping-image') return 'crosshair';
     if (interaction.type === 'resizing-table-col' || hoveredTableDivider) return 'col-resize';
     if (tool === 'hand' || spacePanning) return 'grab';
     if (interaction.type === 'rotating') return 'grabbing';
@@ -12954,12 +13883,19 @@ export function WhiteboardEditor({
       const singleAngle = selectedElements.length === 1 ? selectedElements[0].angle || 0 : 0;
       return getRotatedResizeCursor(hoveredHandle, singleAngle);
     }
-    if (tool === 'selection') return hoveredElementId ? 'pointer' : 'default';
+    if (tool === 'selection') {
+      if (!hoveredElementId) return 'default';
+      if (workspaceMode === 'workshop') {
+        const hoveredEl = visibleElements.find((el) => el.id === hoveredElementId);
+        if (hoveredEl && !hoveredEl.locked && !hoveredEl.facilitatorLocked) return 'grab';
+      }
+      return 'pointer';
+    }
     if (tool === 'eraser' && eraserHoverPt) return 'none';
     if (tool === 'text') return 'text';
-    if (tool === 'eyedropper') return 'copy';
+    if (tool === 'eyedropper') return 'crosshair';
     return 'crosshair';
-  }, [eraserHoverPt, hoveredElementId, hoveredHandle, hoveredTableDivider, interaction.type, selectedElements, spacePanning, tool]);
+  }, [eraserHoverPt, hoveredElementId, hoveredHandle, hoveredTableDivider, interaction.type, selectedElements, spacePanning, tool, visibleElements, workspaceMode]);
 
   // Show contextual left inspector when drawing a shape OR when elements are selected
   const isDrawingTool =
@@ -13429,6 +14365,7 @@ export function WhiteboardEditor({
         onPointerLeave={() => {
           setHoveredElementId(null);
           setEraserHoverPt(null);
+          setEyedropperLoupe(null);
         }}
         onDoubleClick={handleDoubleClick}
         onContextMenu={handleContextMenu}
@@ -13465,9 +14402,28 @@ export function WhiteboardEditor({
                   y: Math.round(dropPt.y - item.element.height / 2),
                 });
               }
+            } else if (payload.kind === 'sketch-callout') {
+              if (payload.id === 'speech') {
+                created = createSpeechBubbleElement(dropPt, effectiveTheme);
+              } else if (payload.id === 'thought') {
+                created = createThoughtCloudElement(dropPt, effectiveTheme);
+              } else if (payload.id === 'bracket') {
+                created = createHandDrawnBracketElement(dropPt, effectiveTheme);
+              } else if (payload.id === 'divider') {
+                created = createDividerLineElement(dropPt, effectiveTheme);
+              } else if (payload.id === 'index') {
+                created = createIndexCardElement(dropPt, effectiveTheme);
+              } else if (payload.id === 'storyboard') {
+                created = createStoryboardFrameElement(dropPt, effectiveTheme);
+              }
+            } else if (payload.kind === 'sketch-wireframe') {
+              const item = SKETCH_WIREFRAME_CATALOG.find((w) => w.id === payload.id);
+              if (item) {
+                created = createWireframeKitElement(item.id, dropPt, sceneRef.current.elements, effectiveTheme, roughness);
+              }
             }
             if (created) {
-              commitElements([...scene.elements, created], true, 'Drop Library Item');
+              commitElements([...sceneRef.current.elements, created], true, 'Drop Library Item');
               setSelectedIds([created.id]);
               setTool('selection');
               triggerToast(`Placed ${created.text || created.type}`);
@@ -13702,7 +14658,18 @@ export function WhiteboardEditor({
             }
             return false;
           }}
-          onTriggerSpawnRight={(sourceId) => handleDirectionalSpawn(sourceId, 'right')}
+          onTriggerSpawnRight={(sourceId) => {
+            const src = sceneRef.current.elements.find((el) => el.id === sourceId && !el.isDeleted);
+            if (
+              workspaceMode === 'workshop' &&
+              src &&
+              (src.mindmapParentId || getMindMapDescendantIds(sceneRef.current.elements, src.id).size > 0)
+            ) {
+              handleSpawnMindmapForId(sourceId, 'child');
+            } else {
+              handleDirectionalSpawn(sourceId, 'right');
+            }
+          }}
           onTriggerSiblingSticky={workspaceMode === 'workshop' ? handleTriggerSiblingSticky : undefined}
         />
       )}
@@ -14159,7 +15126,11 @@ export function WhiteboardEditor({
               onTimelineAction={handleTimelineAction}
               onUpdateTableFilter={handleUpdateTableFilter}
               onExportWireframeCode={() => {
-                const compiled = compileWireframeElementsToReactTailwind(selectedElements, scene.title);
+                const targetEls = selectedElements.length > 0 ? selectedElements : visibleElements;
+                const compiled = compileWireframeElementsToReactTailwind(targetEls, scene.title, {
+                  theme: effectiveTheme,
+                });
+                setWireframeExportElements(targetEls);
                 setCompiledWireframeCode(compiled);
               }}
               recognizedShapeLabel={
@@ -14179,6 +15150,7 @@ export function WhiteboardEditor({
               }}
               onCycleStartArrowhead={(head) => applyPropertyToSelected({ startArrowhead: head })}
               onCycleEndArrowhead={(head) => applyPropertyToSelected({ endArrowhead: head })}
+              onPatchConnectorCardinality={(patch) => applyPropertyToSelected(patch)}
               onToggleAnimatedFlow={() =>
                 applyPropertyToSelected({ animatedFlow: !selectedElements[0]?.animatedFlow })
               }
@@ -14218,16 +15190,11 @@ export function WhiteboardEditor({
               }}
               onVoteElement={
                 workspaceMode === 'workshop' && votingSession.active
-                  ? (elId, delta) => {
-                      const next = sceneRef.current.elements.map((el) =>
-                        el.id === elId
-                          ? { ...el, votes: Math.max(0, (el.votes || 0) + delta), version: el.version + 1 }
-                          : el
-                      );
-                      commitElements(next, true, 'Dot Vote');
-                    }
+                  ? (elId, delta) => handleCastDotVote(elId, delta < 0 ? -1 : 1)
                   : undefined
               }
+              votingBlindMode={votingSession.blindMode}
+              myVotesByElement={votingSession.myVotesByElement}
               pages={boardPages}
               bookmarks={scene.bookmarks || []}
               onSetElementLinkTarget={(elId, linkTarget) => {
@@ -14407,7 +15374,7 @@ export function WhiteboardEditor({
           setFormatPainterHoverId(null);
         }}
         onDirectionalSpawn={(sourceId, dir) => {
-          if (workspaceMode === 'workshop' && (votingSession.active || Boolean(armedStamp))) {
+          if (workspaceMode === 'workshop' && Boolean(armedStamp)) {
             return;
           }
           handleDirectionalSpawn(sourceId, dir);
@@ -14439,16 +15406,11 @@ export function WhiteboardEditor({
         splitCandidateActive={Boolean(splitCandidateArrowId && !dragSwapTargetId)}
         onVoteElement={
           workspaceMode === 'workshop' && votingSession.active
-            ? (elId, delta) => {
-                const next = sceneRef.current.elements.map((el) =>
-                  el.id === elId
-                    ? { ...el, votes: Math.max(0, (el.votes || 0) + delta), version: el.version + 1 }
-                    : el
-                );
-                commitElements(next, true, 'Dot Vote');
-              }
+            ? (elId, delta) => handleCastDotVote(elId, delta < 0 ? -1 : 1)
             : undefined
         }
+        votingBlindMode={votingSession.blindMode}
+        myVotesByElement={votingSession.myVotesByElement}
         onFollowElementLink={(link) => {
           if (link.kind === 'page') {
             handleSelectPage(link.targetId);
@@ -14742,7 +15704,10 @@ export function WhiteboardEditor({
 
       {/* Workshop Dot-Voting Results Leaderboard Panel */}
       {workspaceMode === 'workshop' && showVotingResultsModal && (() => {
-        const board = buildVotingLeaderboard(allPageElements);
+        const board = buildVotingLeaderboard(allPageElements, {
+          blindMode: votingSession.blindMode,
+          myVotesByElement: votingSession.myVotesByElement,
+        });
         return (
           <div
             data-testid="workshop-voting-results-panel"
@@ -14755,7 +15720,9 @@ export function WhiteboardEditor({
                   {votingSession.prompt?.trim() || 'Dot-Voting Results'}
                 </div>
                 <div className="text-[11px] text-[var(--velum-ink-muted)] font-mono-tabular">
-                  {board.totalVotes} total vote{board.totalVotes === 1 ? '' : 's'} · {board.entries.length} card{board.entries.length === 1 ? '' : 's'}
+                  {votingSession.blindMode
+                    ? `Blind Mode active · ${board.totalVotes} of your vote${board.totalVotes === 1 ? '' : 's'} shown`
+                    : `${board.totalVotes} total vote${board.totalVotes === 1 ? '' : 's'} · ${board.entries.length} card${board.entries.length === 1 ? '' : 's'}`}
                 </div>
               </div>
               <button
@@ -14827,8 +15794,9 @@ export function WhiteboardEditor({
                 <button
                   type="button"
                   data-testid="voting-results-group-winners-btn"
+                  disabled={votingSession.blindMode && !facilitatorMode}
                   onClick={handleHighlightTopVoted}
-                  className="flex-1 h-8 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer"
+                  className="flex-1 h-8 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   Group Winners
                 </button>
@@ -14840,6 +15808,15 @@ export function WhiteboardEditor({
                   Clear Votes
                 </button>
               </div>
+              <button
+                type="button"
+                data-testid="send-top-voted-to-plan-btn"
+                disabled={votingSession.blindMode && !facilitatorMode}
+                onClick={handleSendTopVotedToPlan}
+                className="w-full h-8 px-3 rounded-[8px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] hover:bg-[var(--velum-accent)] text-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[11.5px] font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                Send Top Voted to Calque Plan →
+              </button>
               <div className="grid grid-cols-3 gap-1">
                 <button
                   type="button"
@@ -15067,6 +16044,90 @@ export function WhiteboardEditor({
         </div>
       )}
 
+      {/* Direct Image Crop Mode HUD Bar */}
+      {croppingImageId && !isPresenting && (() => {
+        const cropEl = visibleElements.find((el) => el.id === croppingImageId && el.type === 'image');
+        if (!cropEl) return null;
+        const cb = getNormalizedBounds(cropEl);
+        const topPos = worldToScreen({ x: cb.centerX, y: cb.minY });
+        const masks: Array<{ id: ImageMaskMode; label: string }> = [
+          { id: 'rect', label: 'Rect' },
+          { id: 'rounded', label: 'Round' },
+          { id: 'circle', label: 'Circle' },
+          { id: 'squircle', label: 'Squircle' },
+          { id: 'frame', label: 'Frame' },
+        ];
+        return (
+          <div
+            data-testid="image-crop-hud"
+            onPointerDown={(e) => e.stopPropagation()}
+            style={{
+              left: Math.max(180, Math.min(viewportSize.width - 180, topPos.x)),
+              top: Math.max(14, topPos.y - 46),
+            }}
+            className="absolute -translate-x-1/2 z-40 flex items-center gap-1 px-2 py-1 rounded-[10px] velum-floating-rail shadow-[var(--velum-shadow-md)]"
+          >
+            <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
+              Crop
+            </span>
+            {masks.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() =>
+                  applyPropertyToSelected({ imageMask: m.id })
+                }
+                className={`h-6 px-2 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors ${
+                  (cropEl.imageMask || 'rect') === m.id
+                    ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
+                    : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() =>
+                applyPropertyToSelected({
+                  imageCrop: { left: 0, top: 0, right: 0, bottom: 0 },
+                })
+              }
+              className="h-6 px-2 rounded-[6px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={() => setCroppingImageId(null)}
+              className="h-6 px-2.5 rounded-[6px] bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        );
+      })()}
+
+      {/* Eyedropper Magnifier Loupe Pill */}
+      {tool === 'eyedropper' && eyedropperLoupe && !isPresenting && (
+        <div
+          data-testid="eyedropper-loupe"
+          className="pointer-events-none absolute z-40 flex items-center gap-2 px-2 py-1 rounded-full velum-floating-rail shadow-[var(--velum-shadow-md)] border border-[var(--velum-border-strong)]"
+          style={{
+            left: Math.min(viewportSize.width - 124, eyedropperLoupe.screenX + 16),
+            top: Math.max(12, eyedropperLoupe.screenY - 38),
+          }}
+        >
+          <span
+            className="w-5 h-5 rounded-full border border-white/80 shadow-inner shrink-0"
+            style={{ backgroundColor: eyedropperLoupe.hex }}
+          />
+          <span className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-ink)] pr-1">
+            {eyedropperLoupe.hex}
+          </span>
+        </div>
+      )}
+
       {/* Floating Auto-Updating Infinite-Canvas Minimap Navigator */}
       {!isPresenting && !scene.appState.zenModeEnabled && showMinimap && (
         <div className={`transition-opacity duration-200 ${zenFadeActive ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
@@ -15166,7 +16227,7 @@ export function WhiteboardEditor({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".excalidraw,.json"
+        accept=".excalidraw,.json,.svg"
         className="hidden"
         onChange={handleImportJSONFile}
       />
@@ -15689,7 +16750,7 @@ export function WhiteboardEditor({
                   title={scene.title}
                   value={scene.title}
                   onChange={(e) => onUpdateScene({ ...scene, title: e.target.value })}
-                  className="bg-transparent font-semibold text-[12px] text-[var(--velum-ink)] w-32 md:w-36 lg:w-40 xl:w-44 focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 h-7 transition-colors"
+                  className="bg-transparent font-semibold text-[12px] text-[var(--velum-ink)] w-20 lg:w-36 xl:w-44 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 h-7 transition-colors"
                 />
                 <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
                 <div className="flex items-center gap-0.5 shrink-0">
@@ -16434,6 +17495,7 @@ export function WhiteboardEditor({
                   <span className="hidden 2xl:inline">{privateBrainstormActive ? 'Reveal' : 'Private'}</span>
                 </button>
 
+                <div className="hidden xl:flex items-center gap-0.5">
                 <button
                   type="button"
                   data-testid="workshop-header-spotlight-btn"
@@ -16518,6 +17580,8 @@ export function WhiteboardEditor({
                   >
                     <span>{localMediaActive ? (audioMuted ? 'Muted' : 'Live Mic') : 'Huddle'}</span>
                   </button>
+                </div>
+                </div>
                   {showAudioHuddlePopover && (
                     <div
                       data-testid="workshop-header-audio-popover"
@@ -16572,7 +17636,7 @@ export function WhiteboardEditor({
                           type="button"
                           data-testid="workshop-rtc-mic-btn"
                           onClick={() => void handleToggleHuddleAudio()}
-                          className="h-8 px-2 rounded-[7px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                          className="h-8 px-2 rounded-[7px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                         >
                           {localMediaActive ? (audioMuted ? 'Unmute' : 'Mute') : 'Join Mic'}
                         </button>
@@ -16683,6 +17747,83 @@ export function WhiteboardEditor({
                       )}
                     </div>
                   )}
+                {/* Compact Session & Room menu for mid-width screens (< 1280px) */}
+                <div className="relative xl:hidden">
+                  <button
+                    type="button"
+                    data-testid="workshop-header-room-compact-btn"
+                    title="Spotlight, Summon, Talktrack, Raise Hand & Audio Huddle"
+                    onClick={() => {
+                      const next = workshopHeaderPopover === 'room-compact' ? null : 'room-compact';
+                      closeAllTransientPopovers();
+                      setWorkshopHeaderPopover(next);
+                    }}
+                    className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                      spotlightPeerId || localMediaActive || raisedHands.length > 0 || workshopHeaderPopover === 'room-compact'
+                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                        : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                    }`}
+                  >
+                    <span>Room ▾</span>
+                  </button>
+                  {workshopHeaderPopover === 'room-compact' && (
+                    <div
+                      data-testid="workshop-header-room-compact-popover"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className="fixed top-[48px] right-[110px] z-50 w-52 rounded-[10px] velum-menu-surface p-1.5 space-y-0.5 text-[12px]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleToggleSpotlight();
+                          setWorkshopHeaderPopover(null);
+                        }}
+                        className="w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-left hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer"
+                      >
+                        <span>{spotlightPeerId ? 'Spotlight On' : 'Spotlight / Follow Me'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSummonAll();
+                          setWorkshopHeaderPopover(null);
+                        }}
+                        className="w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-left hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer"
+                      >
+                        <span>Summon All</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeAllTransientPopovers();
+                          setShowTalktrackModal(true);
+                        }}
+                        className="w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-left hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer"
+                      >
+                        <span>Talktrack</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleToggleRaiseHand();
+                          setWorkshopHeaderPopover(null);
+                        }}
+                        className="w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-left hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer"
+                      >
+                        <span>Raise Hand{raisedHands.length > 0 ? ` (${raisedHands.length})` : ''}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeAllTransientPopovers();
+                          setShowAudioHuddlePopover(true);
+                        }}
+                        className="w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-left hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer"
+                      >
+                        <span>{localMediaActive ? 'Live Huddle Active' : 'Audio Huddle'}</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -16716,7 +17857,7 @@ export function WhiteboardEditor({
               >
                 <IconComment className="w-4 h-4" />
                 {(scene.comments.filter((c) => !c.resolved).length > 0 || workshopNotifications.unreadCount > 0) && (
-                  <span className="font-mono-tabular text-[10.5px] font-semibold px-1 rounded bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c]">
+                  <span className="font-mono-tabular text-[10.5px] font-semibold px-1 rounded bg-[var(--velum-accent)] text-[var(--velum-on-accent)]">
                     {scene.comments.filter((c) => !c.resolved).length || workshopNotifications.unreadCount}
                   </span>
                 )}
@@ -16754,7 +17895,7 @@ export function WhiteboardEditor({
                 className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <IconShare className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" />
-                <span>Share</span>
+                <span className="hidden lg:inline">Share</span>
               </button>
 
               <button
@@ -17049,8 +18190,9 @@ export function WhiteboardEditor({
             onDeleteElement={handleDeleteElementById}
             viewportCenter={canvasCenterWorld}
             onInsertElement={(el, label) => {
-              commitElements([...sceneRef.current.elements, el], true, label || 'Insert Sketch Asset');
-              setSelectedIds([el.id]);
+              const [placedEl] = offsetElementsToPreventStacking([el], sceneRef.current.elements);
+              commitElements([...sceneRef.current.elements, placedEl], true, label || 'Insert Sketch Asset');
+              setSelectedIds([placedEl.id]);
               setTool('selection');
             }}
             onApplySketchTemplate={handleApplySketchTemplate}
@@ -17269,6 +18411,18 @@ export function WhiteboardEditor({
             onInsertLibraryKit={handleInsertLibraryKit}
             onSaveSelectionToLibrary={onSaveSelectionToLibrary}
             onImportLibraries={onImportLibraries}
+            sketchWashiPattern={sketchWashiPattern}
+            onChangeWashiPattern={(pat) => {
+              setSketchWashiPattern(pat);
+              if (selectedIds.length > 0 && selectedElements.some((el) => el.brushStyle === 'washi')) {
+                applyPropertyToSelected({ washiPattern: pat });
+              }
+            }}
+            onEnterImageCropMode={(elementId) => {
+              setTool('selection');
+              setSelectedIds([elementId]);
+              setCroppingImageId(elementId);
+            }}
           >
             {canvasViewportNode}
           </SketchDesignShell>
@@ -17340,22 +18494,35 @@ export function WhiteboardEditor({
             showMinimap={showMinimap}
             onToggleMinimap={() => setShowMinimap((v) => !v)}
             onAutoClusterByColor={handleAutoClusterStickies}
+            onClusterByTheme={() => handleClusterStickiesBy('sentiment')}
             onTidyGrid={handleTidyGrid}
             onTriggerEmoteBurst={handleTriggerEmoteBurst}
+            onTriggerHighFive={handleTriggerLocalHighFive}
             onToggleCursorChat={() => setCursorChatOpen((v) => !v)}
             cursorChatActive={cursorChatOpen}
+            showStickyAuthors={showStickyAuthors}
+            onToggleShowStickyAuthors={handleToggleShowStickyAuthors}
+            onJumpToFrame={(frameEl) => {
+              setSelectedIds([frameEl.id]);
+              focusOnFrame(frameEl);
+            }}
             onInsertStickyPaletteItem={handleInsertStickyPaletteItem}
             onSummarizeBoard={handleSummarizeWorkshop}
             allPageElements={allPageElements}
             selectedElements={selectedElements}
             onApplyMagicSort={(updatedStickies, headers) => {
+              const prevEls = sceneRef.current.elements;
               const updatedMap = new Map(updatedStickies.map((s) => [s.id, s]));
               const nextElements = [
-                ...sceneRef.current.elements.map((el) => updatedMap.get(el.id) || el),
+                ...prevEls.map((el) => updatedMap.get(el.id) || el),
                 ...headers,
               ];
-              commitElements(nextElements, true, 'Magic Sort Stickies');
-              triggerToast(`Clustered ${updatedStickies.length} stickies into organized columns`);
+              animateElementsLayoutTransition(
+                prevEls,
+                nextElements,
+                'Magic Sort Stickies',
+                `Clustered ${updatedStickies.length} stickies into organized columns`
+              );
             }}
             externalStickersFlyoutTick={workshopStickersFlyoutTick}
             zenMode={Boolean(scene.appState.zenModeEnabled) || customerReviewMode}
@@ -17587,14 +18754,26 @@ export function WhiteboardEditor({
               handleSelectPage(targetPageId);
             }}
             drillBreadcrumbs={archDrillBreadcrumbs}
-            onNavigateBreadcrumb={(targetPageId: string) => {
+            onNavigateBreadcrumb={(targetId: string) => {
+              if (targetId.startsWith('c4:')) {
+                const rawId = targetId.slice(3);
+                const c4Idx = archC4DrillStack.findIndex((s) => s.id === rawId);
+                if (c4Idx >= 0) {
+                  setArchC4DrillStack((prev) => prev.slice(0, c4Idx + 1));
+                  const targetEl = allPageElements.find((e) => e.id === rawId);
+                  if (targetEl) focusElementInViewport(targetEl);
+                }
+                return;
+              }
+              setArchC4DrillStack([]);
               setArchDrillTrail((prev) => {
-                const idx = prev.indexOf(targetPageId);
-                return idx >= 0 ? prev.slice(0, idx + 1) : [targetPageId];
+                const idx = prev.indexOf(targetId);
+                return idx >= 0 ? prev.slice(0, idx + 1) : [targetId];
               });
               setArchInspectedRecordId(null);
-              handleSelectPage(targetPageId);
+              handleSelectPage(targetId);
             }}
+            onStepUpDrill={handleStepUpArchDrill}
             pages={boardPages}
             activePageId={activePageId}
             onSelectPage={handleSelectPage}
@@ -17617,7 +18796,17 @@ export function WhiteboardEditor({
             tool={tool}
             onSelectTool={(t) => setTool(t)}
             onAutoLayout={(dir) => handleAutoLayoutPattern(dir)}
+            onAutoArrange={(dir) => {
+              const arranged = hierarchicalAutoArrangeElements(
+                sceneRef.current.elements,
+                dir === 'TB' ? 'down' : 'right'
+              );
+              commitElements(arranged, true, `Auto-Arrange (${dir})`);
+              fitElementsViewport(arranged);
+              triggerToast(`Arranged architecture graph (${dir})`);
+            }}
             onAutoLegend={handleGenerateDiagramLegend}
+            onSyncSchemaToAtlas={handleSyncSchemaToAtlas}
             zoomPct={Math.round(scene.appState.zoom * 100)}
             onZoomIn={() => handleZoomStep(1.18)}
             onZoomOut={() => handleZoomStep(0.84)}
@@ -18746,6 +19935,9 @@ export function WhiteboardEditor({
       {compiledWireframeCode && (
         <WireframeCodeExportModal
           compiled={compiledWireframeCode}
+          elements={wireframeExportElements}
+          initialTheme={effectiveTheme}
+          sceneTitle={scene.title}
           onClose={() => setCompiledWireframeCode(null)}
         />
       )}
@@ -18778,7 +19970,11 @@ export function WhiteboardEditor({
       {/* Toast Notification */}
       {toastMsg && (
         <div
-          className={`fixed left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[var(--velum-ink)] text-[var(--velum-surface)] text-xs font-medium shadow-xl velum-animate-in pointer-events-none ${
+          data-testid="studio-toast"
+          onPointerDown={(e) => e.stopPropagation()}
+          className={`fixed left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-xl bg-[var(--velum-ink)] text-[var(--velum-surface)] text-xs font-medium shadow-xl velum-animate-in inline-flex items-center gap-2.5 ${
+            toastAction ? 'pointer-events-auto' : 'pointer-events-none'
+          } ${
             isPresenting
               ? 'top-6'
               : workspaceMode === 'pro'
@@ -18786,7 +19982,22 @@ export function WhiteboardEditor({
               : 'bottom-20 lg:bottom-28'
           }`}
         >
-          {toastMsg}
+          <span>{toastMsg}</span>
+          {toastAction && (
+            <button
+              type="button"
+              data-testid="toast-action-btn"
+              onClick={() => {
+                const fn = toastAction.onAction;
+                setToastMsg(null);
+                setToastAction(null);
+                fn();
+              }}
+              className="px-2 py-0.5 rounded-md bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold text-[11px] hover:opacity-90 cursor-pointer"
+            >
+              {toastAction.label}
+            </button>
+          )}
         </div>
       )}
     </div>

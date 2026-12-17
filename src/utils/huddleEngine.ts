@@ -12,7 +12,23 @@
  * - Icebreaker question card generator
  */
 
-import { ExcalidrawElement, ShapeVariant } from '../types/excalidraw';
+import { DotVotingSession, ExcalidrawElement, ShapeVariant } from '../types/excalidraw';
+
+export function isStickyElement(
+  el: Pick<ExcalidrawElement, 'type' | 'shapeVariant'> | null | undefined
+): boolean {
+  return Boolean(el && (el.type === 'sticky' || el.shapeVariant === 'sticky'));
+}
+
+export function getVisibleVoteCount(
+  el: Pick<ExcalidrawElement, 'id' | 'votes' | 'voteDots'>,
+  votingSession?: Pick<DotVotingSession, 'blindMode' | 'showWinners' | 'myVotesByElement'>
+): number {
+  if (votingSession?.blindMode && !votingSession.showWinners) {
+    return votingSession.myVotesByElement?.[el.id] ?? 0;
+  }
+  return el.voteDots?.length ?? el.votes ?? 0;
+}
 
 export interface BulkStickyOptions {
   originX?: number;
@@ -151,15 +167,15 @@ export function magicSortStickies(
   for (const item of stickies) {
     let key = 'Other';
     if (criterion === 'color') {
-      key = item.backgroundColor || '#fef08a';
+      key = (item.backgroundColor || '#fef08a').toLowerCase();
     } else if (criterion === 'author') {
-      key = item.author || item.authorName || 'Anonymous';
+      key = (item.author || item.authorName || 'Anonymous').trim();
     } else if (criterion === 'votes') {
-      const count = typeof item.votes === 'number' ? item.votes : (item.votes as any)?.length || item.voteDots?.length || 0;
+      const count = item.voteDots?.length ?? (typeof item.votes === 'number' ? item.votes : 0);
       key = count >= 3 ? 'Top Voted (3+)' : count > 0 ? `${count} Vote${count === 1 ? '' : 's'}` : 'Unvoted';
     } else if (criterion === 'tag') {
       const match = (item.text || '').match(/#([a-zA-Z0-9_-]+)/);
-      key = match ? `#${match[1]}` : 'Untagged';
+      key = match ? `#${match[1].toLowerCase()}` : 'Untagged';
     }
 
     if (!groups.has(key)) {
@@ -172,8 +188,13 @@ export function magicSortStickies(
   const headers: ExcalidrawElement[] = [];
 
   let colIdx = 0;
+  let cursorX = originX;
   for (const [groupName, groupItems] of groups.entries()) {
-    const colX = originX + colIdx * (colWidth + gapX);
+    const effectiveColWidth = Math.max(
+      colWidth,
+      ...groupItems.map((it) => Math.ceil(it.width || 0))
+    );
+    const colX = cursorX;
     let curY = originY;
 
     // Create a group header banner element
@@ -183,7 +204,7 @@ export function magicSortStickies(
       type: 'text',
       x: colX,
       y: curY,
-      width: colWidth,
+      width: effectiveColWidth,
       height: 32,
       angle: 0,
       strokeColor: '#0f172a',
@@ -219,6 +240,7 @@ export function magicSortStickies(
       curY += (item.height || 180) + gapY;
     }
 
+    cursorX += effectiveColWidth + gapX;
     colIdx++;
   }
 
@@ -335,21 +357,107 @@ export function classifyStickyIn2x2Quadrant(
   };
 }
 
+export function computeBoxOverlapRatio(
+  sticky: { x: number; y: number; width: number; height: number },
+  box: { x: number; y: number; width: number; height: number }
+): number {
+  const sw = Math.max(1, sticky.width);
+  const sh = Math.max(1, sticky.height);
+  const interW = Math.max(0, Math.min(sticky.x + sw, box.x + box.width) - Math.max(sticky.x, box.x));
+  const interH = Math.max(0, Math.min(sticky.y + sh, box.y + box.height) - Math.max(sticky.y, box.y));
+  return (interW * interH) / (sw * sh);
+}
+
+export function isElementInBoxCenterOrOverlap(
+  sticky: { x: number; y: number; width: number; height: number },
+  box: { x: number; y: number; width: number; height: number },
+  minOverlapRatio = 0.5
+): boolean {
+  const cx = sticky.x + sticky.width / 2;
+  const cy = sticky.y + sticky.height / 2;
+  const centerInside =
+    cx >= box.x && cx <= box.x + box.width && cy >= box.y && cy <= box.y + box.height;
+  if (centerInside) return true;
+  return computeBoxOverlapRatio(sticky, box) >= minOverlapRatio;
+}
+
+export function compute2x2QuadrantCounts(
+  matrixCells: ExcalidrawElement[],
+  cardItems: ExcalidrawElement[]
+): Map<string, number>;
 export function compute2x2QuadrantCounts(
   stickies: ExcalidrawElement[],
   matrix: { x: number; y: number; width: number; height: number; type: MatrixType }
-): Record<string, number> {
+): Record<string, number>;
+export function compute2x2QuadrantCounts(
+  firstArg: ExcalidrawElement[],
+  secondArg:
+    | ExcalidrawElement[]
+    | { x: number; y: number; width: number; height: number; type: MatrixType }
+): Map<string, number> | Record<string, number> {
+  if (Array.isArray(secondArg)) {
+    const matrixCells = firstArg;
+    const cardItems = secondArg;
+    const cellCounts = new Map<string, number>();
+    for (const cell of matrixCells) {
+      cellCounts.set(cell.id, 0);
+    }
+
+    for (const card of cardItems) {
+      if (card.isDeleted) continue;
+      if (
+        card.shapeVariant === 'matrix-2x2' ||
+        card.type === 'frame' ||
+        card.type === 'arrow' ||
+        card.type === 'line'
+      ) {
+        continue;
+      }
+
+      const cx = card.x + card.width / 2;
+      const cy = card.y + card.height / 2;
+      let matchedCell = matrixCells.find(
+        (cell) =>
+          cx >= cell.x &&
+          cx <= cell.x + cell.width &&
+          cy >= cell.y &&
+          cy <= cell.y + cell.height
+      );
+
+      if (!matchedCell) {
+        let bestRatio = 0;
+        for (const cell of matrixCells) {
+          const ratio = computeBoxOverlapRatio(card, cell);
+          if (ratio >= 0.5 && ratio > bestRatio) {
+            bestRatio = ratio;
+            matchedCell = cell;
+          }
+        }
+      }
+
+      if (matchedCell) {
+        cellCounts.set(matchedCell.id, (cellCounts.get(matchedCell.id) || 0) + 1);
+      }
+    }
+
+    return cellCounts;
+  }
+
+  const stickies = firstArg;
+  const matrix = secondArg;
   const counts: Record<string, number> = {};
 
   for (const s of stickies) {
     if (s.isDeleted) continue;
-    // Check if within matrix bounds
     if (
-      s.x >= matrix.x - 20 &&
-      s.x + s.width <= matrix.x + matrix.width + 20 &&
-      s.y >= matrix.y - 20 &&
-      s.y + s.height <= matrix.y + matrix.height + 20
+      s.shapeVariant === 'matrix-2x2' ||
+      s.type === 'frame' ||
+      s.type === 'arrow' ||
+      s.type === 'line'
     ) {
+      continue;
+    }
+    if (isElementInBoxCenterOrOverlap(s, matrix, 0.5)) {
       const res = classifyStickyIn2x2Quadrant(s, matrix);
       counts[res.quadrantKey] = (counts[res.quadrantKey] || 0) + 1;
     }
@@ -500,12 +608,12 @@ export function createAlignmentScaleElement(
 
   const elements: ExcalidrawElement[] = [];
 
-  // Title text
+  // Title text positioned cleanly above the summary pill & histogram zone (zero collision at any zoom)
   elements.push({
     id: `align_title_${Date.now()}`,
     type: 'text',
     x: startX,
-    y: startY - 48,
+    y: startY - 126,
     width,
     height: 28,
     angle: 0,
@@ -563,8 +671,8 @@ export function createAlignmentScaleElement(
     id: `align_min_${Date.now()}`,
     type: 'text',
     x: startX,
-    y: startY + 46,
-    width: 180,
+    y: startY + 52,
+    width: 190,
     height: 20,
     angle: 0,
     strokeColor: '#64748b',
@@ -589,9 +697,9 @@ export function createAlignmentScaleElement(
   elements.push({
     id: `align_max_${Date.now()}`,
     type: 'text',
-    x: startX + width - 180,
-    y: startY + 46,
-    width: 180,
+    x: startX + width - 190,
+    y: startY + 52,
+    width: 190,
     height: 20,
     angle: 0,
     strokeColor: '#64748b',

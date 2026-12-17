@@ -14,6 +14,7 @@ import {
 import { createExcalidrawElement, getNormalizedBounds } from './excalidrawEngine';
 import { createTableElement } from './canvasProEngine';
 import { computeStickySmartFontSize } from './richTextEngine';
+import { isStickyElement } from './huddleEngine';
 
 export interface WorkspaceModeDefinition {
   id: WorkspaceTierMode;
@@ -260,12 +261,46 @@ export const SKETCH_CURATED_PALETTES: SketchCuratedPalette[] = [
   },
 ];
 
+export function resolveSketchPaletteForTheme(
+  palette: SketchCuratedPalette,
+  currentTheme: 'light' | 'dark'
+): SketchCuratedPalette {
+  if (palette.id === 'cobalt-architectural' && currentTheme === 'dark') {
+    return {
+      ...palette,
+      subtitle: 'Blueprint Night dark drafting ink',
+      targetTheme: 'dark',
+      canvasBg: '#0B1220',
+      accent: '#60A5FA',
+      defaultInk: '#93C5FD',
+      strokeSwatches: [
+        { hex: '#93C5FD', label: 'Blueprint Sky' },
+        { hex: '#60A5FA', label: 'Cobalt Glow' },
+        { hex: '#34D399', label: 'Emerald Spec' },
+        { hex: '#A78BFA', label: 'Indigo Accent' },
+        { hex: '#FBBF24', label: 'Amber Callout' },
+        { hex: '#CBD5E1', label: 'Steel Slate' },
+      ],
+      fillSwatches: [
+        { hex: 'transparent', label: 'None' },
+        { hex: '#111B2E', label: 'Blueprint Card' },
+        { hex: '#172554', label: 'Cobalt Night' },
+        { hex: '#064E3B', label: 'Emerald Wash' },
+        { hex: '#2E1065', label: 'Violet Night' },
+        { hex: '#451A03', label: 'Amber Note' },
+      ],
+    };
+  }
+  return palette;
+}
+
 export interface WireframeKitCatalogItem {
   id:
     | 'wire-phone'
     | 'wire-browser'
     | 'wire-navbar'
     | 'wire-card'
+    | 'wire-modal'
     | 'wire-input'
     | 'wire-button'
     | 'wire-avatar'
@@ -311,6 +346,14 @@ export const SKETCH_WIREFRAME_CATALOG: WireframeKitCatalogItem[] = [
     keywords: 'content card article preview wireframe block layout',
     width: 220,
     height: 164,
+  },
+  {
+    id: 'wire-modal',
+    label: 'Modal',
+    subtitle: 'Dialog card + header + CTA',
+    keywords: 'modal dialog popup sheet confirm wireframe overlay',
+    width: 280,
+    height: 184,
   },
   {
     id: 'wire-input',
@@ -642,6 +685,7 @@ export function createWireframeKitElement(
       width: spec.width,
       height: spec.height,
       text: 'Feature Card\nShort editorial summary line',
+      textAlign: 'left',
       strokeColor: stroke,
       backgroundColor: surfaceBg,
       textColor: theme === 'dark' ? '#F5F2EB' : '#1F2937',
@@ -652,6 +696,30 @@ export function createWireframeKitElement(
       fontSize: 13,
       borderRadius: 12,
       shadow: 'subtle',
+    });
+  }
+
+  if (itemId === 'wire-modal') {
+    return createExcalidrawElement({
+      type: 'rectangle',
+      shapeVariant: 'wire-modal',
+      x,
+      y,
+      width: spec.width,
+      height: spec.height,
+      text: 'Confirm Changes\nReview details before publishing.',
+      textAlign: 'left',
+      verticalAlign: 'top',
+      strokeColor: stroke,
+      backgroundColor: surfaceBg,
+      textColor: theme === 'dark' ? '#F5F2EB' : '#0F172A',
+      fillStyle: 'solid',
+      strokeWidth: 1.75,
+      roughness,
+      fontFamily: 2,
+      fontSize: 13,
+      borderRadius: 14,
+      shadow: 'lifted',
     });
   }
 
@@ -1125,9 +1193,9 @@ export function createPrioritizationMatrix2x2(
     }),
     createExcalidrawElement({
       type: 'text',
-      x: originX - 134,
+      x: originX - 232,
       y: originY + Math.round(totalH / 2 - 12),
-      width: 124,
+      width: 220,
       height: 24,
       text: '← LOW COMPLEXITY',
       strokeColor: isDark ? '#94A3B8' : '#64748B',
@@ -1141,7 +1209,7 @@ export function createPrioritizationMatrix2x2(
       type: 'text',
       x: originX + totalW + 12,
       y: originY + Math.round(totalH / 2 - 12),
-      width: 132,
+      width: 220,
       height: 24,
       text: 'HIGH COMPLEXITY →',
       strokeColor: axisColor,
@@ -1228,12 +1296,12 @@ export function clusterStickiesByColor(
 ): { elements: ExcalidrawElement[]; clusterCount: number; movedCount: number } {
   const active = elements.filter((e) => !e.isDeleted);
   const selectedStickies = active.filter(
-    (e) => selectedIds.includes(e.id) && e.type === 'sticky' && !e.locked
+    (e) => selectedIds.includes(e.id) && isStickyElement(e) && !e.locked
   );
   const targets =
     selectedStickies.length >= 2
       ? selectedStickies
-      : active.filter((e) => e.type === 'sticky' && !e.locked);
+      : active.filter((e) => isStickyElement(e) && !e.locked);
 
   if (targets.length === 0) {
     return { elements, clusterCount: 0, movedCount: 0 };
@@ -2828,12 +2896,25 @@ export function getHiddenSectionChildIds(elements: ExcalidrawElement[]): Set<str
   return hiddenIds;
 }
 
-export type WorkshopClusterCriterion = 'color' | 'votes' | 'author' | 'sentiment';
+export type WorkshopClusterCriterion = 'color' | 'votes' | 'author' | 'sentiment' | 'tag';
 
 function classifyStickyBucket(
   el: ExcalidrawElement,
   criterion: WorkshopClusterCriterion
 ): { key: string; title: string; paletteIdx: number } {
+  if (criterion === 'tag') {
+    const match = (el.text || '').match(/#([a-zA-Z0-9_-]+)/);
+    if (match) {
+      const canonical = match[1].toLowerCase();
+      const hash = Array.from(canonical).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+      return {
+        key: `tag:${canonical}`,
+        title: `#${canonical}`,
+        paletteIdx: hash % WORKSHOP_SECTION_PALETTE.length,
+      };
+    }
+    return { key: 'tag:untagged', title: 'Untagged', paletteIdx: 0 };
+  }
   if (criterion === 'color') {
     const label = resolveStickyColorFamilyLabel(el.backgroundColor);
     const paletteMap: Record<string, number> = {
@@ -2854,7 +2935,7 @@ function classifyStickyBucket(
     return { key: 'unvoted', title: 'Backlog (0 votes)', paletteIdx: 0 };
   }
   if (criterion === 'author') {
-    const author = (el.authorName || el.authorTag || 'Unassigned').trim();
+    const author = (el.authorName || el.author || el.authorTag || 'Unassigned').trim();
     const hash = Array.from(author).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
     return { key: author.toLowerCase(), title: author, paletteIdx: hash % WORKSHOP_SECTION_PALETTE.length };
   }
@@ -2873,7 +2954,7 @@ function classifyStickyBucket(
 
 /**
  * FigJam/Miro Organize & Cluster:
- * Groups stickies by color, votes, author, or topic/sentiment AND wraps each column inside a real interactive Section frame.
+ * Groups stickies by tag, color, votes, author, or topic/sentiment AND wraps each column inside a real interactive Section frame.
  */
 export function sortOrClusterStickiesIntoSections(
   elements: ExcalidrawElement[],
@@ -2883,12 +2964,12 @@ export function sortOrClusterStickiesIntoSections(
 ): { elements: ExcalidrawElement[]; clusterCount: number; movedCount: number } {
   const active = elements.filter((e) => !e.isDeleted);
   const selectedStickies = active.filter(
-    (e) => selectedIds.includes(e.id) && e.type === 'sticky' && !e.locked
+    (e) => selectedIds.includes(e.id) && isStickyElement(e) && !e.locked
   );
   const targets =
     selectedStickies.length >= 2
       ? selectedStickies
-      : active.filter((e) => e.type === 'sticky' && !e.locked);
+      : active.filter((e) => isStickyElement(e) && !e.locked);
 
   if (targets.length === 0) {
     return { elements, clusterCount: 0, movedCount: 0 };
@@ -3031,13 +3112,42 @@ export interface VotingLeaderboardEntry {
 }
 
 export function buildVotingLeaderboard(
-  elements: ExcalidrawElement[]
-): { entries: VotingLeaderboardEntry[]; totalVotes: number } {
+  elements: ExcalidrawElement[],
+  options?: { blindMode?: boolean; myVotesByElement?: Record<string, number> }
+): { entries: VotingLeaderboardEntry[]; totalVotes: number; blindMasked?: boolean } {
+  if (options?.blindMode) {
+    const myVotesMap = options.myVotesByElement || {};
+    const myCandidates = elements.filter(
+      (e) =>
+        !e.isDeleted &&
+        !e.locked &&
+        (isStickyElement(e) || e.type === 'rectangle') &&
+        (myVotesMap[e.id] ?? 0) > 0
+    );
+    const totalMyVotes = myCandidates.reduce((sum, el) => sum + (myVotesMap[el.id] ?? 0), 0);
+    const sortedMine = [...myCandidates].sort(
+      (a, b) => (myVotesMap[b.id] ?? 0) - (myVotesMap[a.id] ?? 0)
+    );
+    const entries: VotingLeaderboardEntry[] = sortedMine.map((el, idx) => {
+      const raw = (el.text || el.frameName || 'Untitled idea').replace(/\s+/g, ' ').trim();
+      return {
+        rank: idx + 1,
+        elementId: el.id,
+        snippet: raw.length > 72 ? `${raw.slice(0, 69)}...` : raw,
+        authorName: el.authorName || el.author,
+        votes: myVotesMap[el.id] ?? 0,
+        sharePct: 0,
+        backgroundColor: el.backgroundColor || '#FEF3C7',
+      };
+    });
+    return { entries, totalVotes: totalMyVotes, blindMasked: true };
+  }
+
   const candidates = elements.filter(
     (e) =>
       !e.isDeleted &&
       !e.locked &&
-      (e.type === 'sticky' || e.type === 'rectangle') &&
+      (isStickyElement(e) || e.type === 'rectangle') &&
       ((e.voteDots?.length ?? e.votes ?? 0) > 0)
   );
   const totalVotes = candidates.reduce(
@@ -3060,13 +3170,13 @@ export function buildVotingLeaderboard(
       rank: currentRank,
       elementId: el.id,
       snippet: raw.length > 72 ? `${raw.slice(0, 69)}...` : raw,
-      authorName: el.authorName,
+      authorName: el.authorName || el.author,
       votes: v,
       sharePct: totalVotes > 0 ? Math.round((v / totalVotes) * 100) : 0,
       backgroundColor: el.backgroundColor || '#FEF3C7',
     };
   });
-  return { entries, totalVotes };
+  return { entries, totalVotes, blindMasked: false };
 }
 
 export function summarizeWorkshopStickiesLocally(
@@ -3080,7 +3190,7 @@ export function summarizeWorkshopStickiesLocally(
   actionSuggestions: string[];
   summaryText: string;
 } {
-  const activeStickies = elements.filter((e) => !e.isDeleted && e.type === 'sticky');
+  const activeStickies = elements.filter((e) => !e.isDeleted && isStickyElement(e));
   const selected =
     selectedIds.length >= 2
       ? activeStickies.filter((s) => selectedIds.includes(s.id))

@@ -94,3 +94,66 @@ test('exportVotingResultsToCsv and exportWorkshopFacilitationMarkdown produce st
   assert.match(md, /- \[x\] \*\*Build Draw\.io XML exporter\*\* — _Maya_/);
   assert.match(md, /- \[ \] \*\*QA Workshop reports\*\* — _Liam_/);
 });
+
+test('exportVotingResultsToCsv and exportWorkshopFacilitationMarkdown redact peer votes in blindMode and include Frames & Open Comments', () => {
+  const s1 = createExcalidrawElement({
+    id: 'st_blind_1',
+    type: 'sticky',
+    x: 0,
+    y: 0,
+    width: 180,
+    height: 150,
+    text: 'Peer top-voted secret card',
+    votes: 9,
+  });
+  const s2 = createExcalidrawElement({
+    id: 'st_blind_2',
+    type: 'sticky',
+    x: 200,
+    y: 0,
+    width: 180,
+    height: 150,
+    text: 'My own voted card',
+    votes: 5,
+  });
+  const frame = createExcalidrawElement({
+    id: 'fr_1',
+    type: 'frame',
+    x: -40,
+    y: -40,
+    width: 500,
+    height: 300,
+    frameName: 'Cluster Alpha',
+  });
+
+  const blindCsv = exportVotingResultsToCsv([s1, s2], 'Blind Round', {
+    blindMode: true,
+    myVotesByElement: { st_blind_2: 1 },
+  });
+  assert.doesNotMatch(blindCsv, /Peer top-voted secret card/);
+  assert.match(blindCsv, /My own voted card.*1,100%/);
+
+  const blindMd = exportWorkshopFacilitationMarkdown([s1, s2, frame], {
+    boardTitle: 'Blind Board',
+    votingPrompt: 'Blind Round',
+    blindMode: true,
+    myVotesByElement: { st_blind_2: 1 },
+    comments: [
+      {
+        id: 'cmt_1',
+        x: 50,
+        y: 50,
+        resolved: false,
+        createdAt: 'Just now',
+        anchoredLabel: 'My own voted card',
+        messages: [{ id: 'm1', author: 'Maya', avatarColor: '#6366F1', text: 'Ship this in Sprint 14', timestamp: 'Just now' }],
+      },
+    ],
+  });
+  assert.match(blindMd, /Blind Voting is active/);
+  assert.doesNotMatch(blindMd, /Peer top-voted secret card/);
+  assert.match(blindMd, /## Board Frames & Clusters/);
+  assert.match(blindMd, /Cluster Alpha/);
+  assert.match(blindMd, /## Open Comments/);
+  assert.match(blindMd, /Ship this in Sprint 14/);
+});

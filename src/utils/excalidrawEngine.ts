@@ -19,6 +19,8 @@ import {
   UNIFIED_TEXT_LINE_HEIGHT,
 } from './richTextEngine.ts';
 import { freedrawToSvgFragment } from './traceInkGeometry.ts';
+import { buildRoundedElbowPath, buildSquircleSvgPath } from './sketchDefaults.ts';
+import { buildWireframePreviewSrcDoc } from './wireframeCodeCompiler.ts';
 
 export function resolveCanvasFontFamily(fontFamily?: FontFamilyId | number): string {
   return resolveFontStack(fontFamily);
@@ -182,7 +184,7 @@ export function hitTestElement(
 
   if ((el.type === 'arrow' || el.type === 'line') && el.points && el.points.length >= 2) {
     const geom = computeConnectorGeometry(el, allElements);
-    const hitTol = tolerance + 6;
+    const hitTol = Math.max(10, tolerance + 6);
     if (el.arrowRouting === 'curved' || el.controlPoint) {
       const steps = 20;
       let prevPt = geom.start;
@@ -540,12 +542,71 @@ export function parseExcalidrawJSON(jsonString: string): {
 export interface SmartSVGExportOptions {
   padding?: number;
   transparent?: boolean;
+  includeMetadata?: boolean;
+}
+
+function encodeUtf8Base64(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  if (typeof btoa === 'function') return btoa(bin);
+  return Buffer.from(bytes).toString('base64');
+}
+
+function decodeUtf8Base64(b64: string): string {
+  if (typeof atob === 'function') {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  return Buffer.from(b64, 'base64').toString('utf8');
+}
+
+/**
+ * Extracts lossless editable Calque scene elements & appState embedded inside `<metadata data-calque-scene="...">`
+ * of an exported SVG. Returns null for ordinary external SVGs without Calque scene metadata.
+ */
+export function extractSceneFromCalqueSVG(svgText: string): {
+  elements: ExcalidrawElement[];
+  appState?: Partial<ExcalidrawAppState>;
+  title?: string;
+} | null {
+  if (!svgText || !svgText.includes('data-calque-scene')) return null;
+  const match = svgText.match(/data-calque-scene=["']([^"']+)["']/i);
+  if (!match?.[1]) return null;
+  try {
+    const json = decodeUtf8Base64(match[1]);
+    const parsed = JSON.parse(json);
+    if (!parsed || !Array.isArray(parsed.elements) || parsed.elements.length === 0) return null;
+    const elements: ExcalidrawElement[] = parsed.elements
+      .filter((raw: unknown): raw is Record<string, unknown> => Boolean(raw && typeof raw === 'object'))
+      .map((raw: Record<string, unknown>) =>
+        createExcalidrawElement({
+          ...(raw as Partial<ExcalidrawElement> & Pick<ExcalidrawElement, 'type' | 'x' | 'y'>),
+          type: (raw.type as ExcalidrawElement['type']) || 'rectangle',
+          x: typeof raw.x === 'number' ? raw.x : 0,
+          y: typeof raw.y === 'number' ? raw.y : 0,
+          isDeleted: Boolean(raw.isDeleted),
+        })
+      );
+    return {
+      elements,
+      appState: parsed.appState && typeof parsed.appState === 'object' ? parsed.appState : undefined,
+      title: typeof parsed.title === 'string' ? parsed.title : undefined,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
  * Generates clean standalone vector SVG markup from Excalidraw elements,
- * supporting specialized shapes, 2-stop gradients, curved/elbow arrows,
- * rich arrowheads, native tables, and transparent/padded export regions.
+ * supporting specialized shapes, 2-stop gradients, curved/rounded-elbow arrows,
+ * rich arrowheads, native tables, image masks/crops, lossless embedded scene metadata,
+ * and transparent/padded export regions.
  */
 export function exportElementsToSVGString(
   elements: ExcalidrawElement[],
@@ -792,7 +853,10 @@ export function exportElementsToSVGString(
           endAngle = Math.atan2(geom.end.y - geom.control.y, geom.end.x - geom.control.x);
           startAngle = Math.atan2(geom.start.y - geom.control.y, geom.start.x - geom.control.x);
         } else if (el.arrowRouting === 'elbow') {
-          pathD = geom.elbowPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+          pathD =
+            el.roundness !== false
+              ? buildRoundedElbowPath(geom.elbowPoints, 16)
+              : geom.elbowPoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
           const prev = geom.elbowPoints[geom.elbowPoints.length - 2];
           endAngle = Math.atan2(geom.end.y - prev.y, geom.end.x - prev.x);
           const next = geom.elbowPoints[1];
@@ -848,7 +912,30 @@ export function exportElementsToSVGString(
       }
 
       if (el.type === 'image' && el.imageDataUrl) {
-        return `<image href="${el.imageDataUrl}" x="${b.minX}" y="${b.minY}" width="${b.width}" height="${b.height}" opacity="${op}"${rot} />`;
+        const maskMode = el.imageMask || 'rect';
+        const crop = el.imageCrop || { left: 0, top: 0, right: 0, bottom: 0 };
+        const visW = Math.max(0.15, 1 - crop.left - crop.right);
+        const visH = Math.max(0.15, 1 - crop.top - crop.bottom);
+        const drawX = b.minX - (crop.left / visW) * b.width;
+        const drawY = b.minY - (crop.top / visH) * b.height;
+        const drawW = b.width / visW;
+        const drawH = b.height / visH;
+        const safeClipId = `imgclip_${el.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+        let clipShape = `<rect x="${b.minX}" y="${b.minY}" width="${b.width}" height="${b.height}" />`;
+        if (maskMode === 'circle') {
+          clipShape = `<ellipse cx="${b.centerX}" cy="${b.centerY}" rx="${b.width / 2}" ry="${b.height / 2}" />`;
+        } else if (maskMode === 'rounded' || maskMode === 'frame') {
+          const rVal = el.borderRadius ?? 18;
+          clipShape = `<rect x="${b.minX}" y="${b.minY}" width="${b.width}" height="${b.height}" rx="${rVal}" ry="${rVal}" />`;
+        } else if (maskMode === 'squircle') {
+          clipShape = `<path d="${buildSquircleSvgPath(b.minX, b.minY, b.width, b.height)}" />`;
+        }
+        defs.push(`<clipPath id="${safeClipId}">${clipShape}</clipPath>`);
+        const frameBorder =
+          maskMode === 'frame'
+            ? `<rect x="${b.minX}" y="${b.minY}" width="${b.width}" height="${b.height}" rx="${el.borderRadius ?? 18}" fill="none" stroke="${el.strokeColor}" stroke-width="${Math.max(2, el.strokeWidth)}" />`
+            : '';
+        return `<g opacity="${op}"${rot}><g clip-path="url(#${safeClipId})"><image href="${escapeXml(el.imageDataUrl)}" x="${drawX}" y="${drawY}" width="${drawW}" height="${drawH}" preserveAspectRatio="none" /></g>${frameBorder}</g>`;
       }
 
       if (el.type === 'text') {
@@ -904,9 +991,25 @@ export function exportElementsToSVGString(
 
   const defsBlock = defs.length > 0 ? `<defs>${defs.join('')}</defs>\n  ` : '';
   const bgBlock = transparent ? '' : `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="${viewBackgroundColor}" />\n  `;
+  const includeMetadata = options?.includeMetadata !== false;
+  let metadataBlock = '';
+  if (includeMetadata) {
+    try {
+      const encodedScene = encodeUtf8Base64(
+        JSON.stringify({
+          version: 1,
+          appState: { viewBackgroundColor },
+          elements: visible,
+        })
+      );
+      metadataBlock = `<metadata data-calque-scene="${encodedScene}"></metadata>\n  `;
+    } catch {
+      metadataBlock = '';
+    }
+  }
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}" width="${vw}" height="${vh}">
-  ${defsBlock}${bgBlock}${bodyNodes}
+  ${metadataBlock}${defsBlock}${bgBlock}${bodyNodes}
 </svg>`;
 }
 
@@ -1035,94 +1138,12 @@ export default function WireframeGeneratedView() {
 }`;
   }
 
-  const renderHtmlElementBlock = (el: ExcalidrawElement, idx: number) => {
-    const label = (el.text || '').trim() || `Component ${idx + 1}`;
-    const variant = el.shapeVariant;
-    if (variant === 'wire-navbar') {
-      return `<nav class="wf-nav"><strong>${label}</strong><div class="wf-nav-links"><span>Overview</span><span>Pricing</span><button type="button" onclick="document.getElementById('status').innerText='Signed in'">Sign in</button></div></nav>`;
-    }
-    if (variant === 'wire-input') {
-      return `<label class="wf-field"><span>${label}</span><input type="text" placeholder="${label}" oninput="document.getElementById('status').innerText='Input: ' + this.value" /></label>`;
-    }
-    if (variant === 'wire-button') {
-      return `<button type="button" class="wf-btn-primary" onclick="document.getElementById('status').innerText='Clicked: ${label.replace(/'/g, '')}'">${label}</button>`;
-    }
-    if (variant === 'wire-card') {
-      return `<div class="wf-card"><div class="wf-card-kicker">CARD</div><h3>${label}</h3><p>Interactive card container mapped from wireframe.</p></div>`;
-    }
-    if (variant === 'status-badge') {
-      return `<span class="wf-badge">${label}</span>`;
-    }
-    return `<div class="wf-card">
-        <div class="wf-card-kicker">NODE 0${idx + 1}</div>
-        <h3>${label}</h3>
-        <p>Mapped from canvas geometry (${Math.round(Math.abs(el.width) || 160)}×${Math.round(Math.abs(el.height) || 84)}px).</p>
-      </div>`;
-  };
-
-  const renderedBlocks =
-    visible.length > 0
-      ? visible
-          .slice(0, 12)
-          .sort((a, b) => a.y - b.y || a.x - b.x)
-          .map((el, idx) => renderHtmlElementBlock(el, idx))
-          .join('\n      ')
-      : featureItems
-          .map(
-            (item, idx) => `<div class="wf-card">
-        <div class="wf-card-kicker">NODE 0${idx + 1}</div>
-        <h3>${item}</h3>
-        <p>Interactive block ready from wireframe canvas.</p>
-      </div>`
-          )
-          .join('\n      ');
-
-  // Default: HTML5 + Tailwind CSS (renders directly inside live preview iframe even offline)
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; padding: 20px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: ${isDark ? '#0b0d12' : '#f8fafc'}; color: ${isDark ? '#f1f5f9' : '#0f172a'}; }
-    .wf-shell { max-width: 780px; margin: 0 auto; }
-    .wf-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid ${isDark ? '#1e293b' : '#e2e8f0'}; }
-    .wf-kicker { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6965db; font-family: ui-monospace, monospace; }
-    .wf-header h1 { margin: 2px 0 0; font-size: 18px; line-height: 1.25; }
-    .wf-status { font-size: 11px; font-family: ui-monospace, monospace; color: #10b981; min-height: 16px; margin-bottom: 10px; }
-    .wf-stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: start; }
-    .wf-nav { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 10px; border: 1px solid ${isDark ? '#273043' : '#cbd5e1'}; background: ${isDark ? '#131722' : '#ffffff'}; }
-    .wf-nav-links { display: flex; align-items: center; gap: 12px; font-size: 12px; }
-    .wf-nav-links button, .wf-btn-primary { padding: 8px 14px; border-radius: 8px; border: 0; background: #6965db; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .wf-btn-primary:hover { background: #5854cc; }
-    .wf-field { display: flex; flex-direction: column; gap: 6px; font-size: 11px; font-weight: 600; }
-    .wf-field input { padding: 8px 10px; border-radius: 8px; border: 1px solid ${isDark ? '#334155' : '#cbd5e1'}; background: ${isDark ? '#0f172a' : '#ffffff'}; color: inherit; font-size: 12px; }
-    .wf-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid ${isDark ? '#273043' : '#e2e8f0'}; background: ${isDark ? '#131722' : '#ffffff'}; font-size: 12px; cursor: pointer; }
-    .wf-badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 6px; background: ${isDark ? '#1e293b' : '#e0e7ff'}; color: ${isDark ? '#a5b4fc' : '#3730a3'}; font-size: 11px; font-weight: 600; width: fit-content; }
-    .wf-card { padding: 14px; border-radius: 12px; border: 1px solid ${isDark ? '#273043' : '#e2e8f0'}; background: ${isDark ? '#131722' : '#ffffff'}; }
-    .wf-card-kicker { font-size: 10px; font-family: ui-monospace, monospace; color: #6965db; margin-bottom: 4px; }
-    .wf-card h3 { margin: 0 0 6px; font-size: 14px; }
-    .wf-card p { margin: 0; font-size: 11.5px; opacity: 0.72; }
-  </style>
-</head>
-<body>
-  <div class="wf-shell">
-    <header class="wf-header">
-      <div>
-        <div class="wf-kicker">LIVE WIREFRAME PREVIEW</div>
-        <h1>${primaryTitle}</h1>
-      </div>
-      <button type="button" class="wf-btn-primary" onclick="document.getElementById('status').innerText = 'Action executed!'">
-        Run Action
-      </button>
-    </header>
-    <div id="status" class="wf-status"></div>
-    <div class="wf-stack">
-      ${renderedBlocks}
-    </div>
-  </div>
-</body>
-</html>`;
+  // Default: HTML5 + Tailwind-utility standalone preview (100% offline/CSP-safe)
+  return buildWireframePreviewSrcDoc(elements, {
+    theme,
+    widthMode: 'desktop',
+    title: primaryTitle,
+  });
 }
 
 /**

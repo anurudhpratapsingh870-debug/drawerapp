@@ -1,5 +1,5 @@
 import { ExcalidrawElement, FillStyle, Point, RoughnessLevel } from '../types/excalidraw';
-import { createExcalidrawElement, getNormalizedBounds, parseMermaidToExcalidraw } from './excalidrawEngine';
+import { createExcalidrawElement, extractSceneFromCalqueSVG, getNormalizedBounds, parseMermaidToExcalidraw } from './excalidrawEngine';
 import {
   looksLikePrismaSchema,
   looksLikeSQLDDL,
@@ -16,7 +16,7 @@ import {
 } from './boardMigrationImporters';
 
 export interface InteropImportResult {
-  format: 'excalidraw' | 'drawio' | 'mermaid' | 'sql' | 'prisma' | 'json' | 'miro' | 'lucid' | 'jamboard';
+  format: 'excalidraw' | 'drawio' | 'mermaid' | 'sql' | 'prisma' | 'json' | 'miro' | 'lucid' | 'jamboard' | 'svg-scene';
   title: string;
   elements: ExcalidrawElement[];
   shapeCount: number;
@@ -523,6 +523,21 @@ export function importAnyDeveloperFile(
   const textContent =
     content instanceof Uint8Array ? new TextDecoder().decode(content) : content;
   const trimmed = textContent.trim();
+
+  if (lower.endsWith('.svg') || trimmed.startsWith('<svg')) {
+    const recovered = extractSceneFromCalqueSVG(textContent);
+    if (recovered && recovered.elements.length > 0) {
+      const arrowCount = recovered.elements.filter((e) => e.type === 'arrow' || e.type === 'line').length;
+      return {
+        format: 'svg-scene',
+        title: recovered.title || cleanTitle,
+        elements: recovered.elements,
+        shapeCount: recovered.elements.length - arrowCount,
+        arrowCount,
+        summary: `Restored ${recovered.elements.length} editable elements from Calque SVG scene metadata`,
+      };
+    }
+  }
 
   if (lower.endsWith('.drawio') || lower.endsWith('.xml') || trimmed.includes('<mxGraphModel') || trimmed.includes('<mxfile')) {
     return parseDrawioXmlToElements(textContent, anchor, theme, cleanTitle);

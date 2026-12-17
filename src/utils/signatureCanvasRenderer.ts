@@ -1,7 +1,13 @@
 import { DotVotingSession, ExcalidrawElement } from '../types/excalidraw';
-import { BoundsRect, adaptColorForTheme } from './excalidrawGeometry';
+import {
+  BoundsRect,
+  adaptColorForTheme,
+  computeErdTableMetrics,
+  getErdTableRowCenterY,
+} from './excalidrawGeometry';
 import { computeStickySmartFontSize } from './richTextEngine';
 import { MOBILE_FRAME_SAFE_AREA_TOP } from './workspaceModeEngine';
+export { computeErdTableMetrics, getErdTableRowCenterY };
 
 function resolveElTextColor(el: ExcalidrawElement, theme: 'light' | 'dark', fallback: string): string {
   return el.textColor ? adaptColorForTheme(el.textColor, theme, 'stroke') : fallback;
@@ -63,14 +69,16 @@ export interface SignatureRenderCtx {
   editingElementId: string | null;
   editingTextSlot?: EditableTextSlot;
   matrixQuadrantCount?: number;
+  highlightedErdColumns?: Set<string> | null;
+  hoveredErdColumn?: string | null;
 }
 
 /**
  * Draws an interactive Prisma/SQL ERD table card with dark header bar,
- * column names, monospace data types, and gold PK / indigo FK badges.
+ * column names, monospace data types, and high-contrast PK / FK / UQ badges.
  */
 export function drawErdTableCard(params: SignatureRenderCtx): boolean {
-  const { ctx, el, b, theme, stroke, fontName } = params;
+  const { ctx, el, b, theme, fontName, highlightedErdColumns, hoveredErdColumn } = params;
   const rows = el.tableData?.rows;
   if (!rows || rows.length === 0) return false;
 
@@ -81,8 +89,7 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
 
   const headerText = rows[0]?.[0] || el.name || 'Table';
   const bodyRows = rows.slice(1);
-  const headerH = Math.min(38, Math.max(30, b.height * 0.2));
-  const rowH = bodyRows.length > 0 ? (b.height - headerH) / bodyRows.length : b.height - headerH;
+  const { headerH, rowH } = computeErdTableMetrics(b.height, bodyRows.length);
   const rad = 10;
   const accentStroke = el.strokeColor && el.strokeColor.startsWith('#') ? el.strokeColor : '#4F46E5';
 
@@ -102,32 +109,75 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
   ctx.fillStyle = accentStroke;
   ctx.fillRect(b.minX, b.minY, b.width, 3);
 
-  // Header accent dot + Table Title + column count
+  // Header accent dot
   ctx.fillStyle = accentStroke;
   ctx.beginPath();
   ctx.arc(b.minX + 14, b.minY + headerH / 2 + 1, 4, 0, Math.PI * 2);
   ctx.fill();
 
+  // Render optional compliance/domain tags (#pci, #pii, etc.) cleanly inside header bar (never overlapping column rows)
+  let rightCursor = b.maxX - 10;
+  if (bodyRows.length > 0) {
+    const colCountLabel = `${bodyRows.length} cols`;
+    ctx.fillStyle = theme === 'dark' ? 'rgba(226, 232, 240, 0.72)' : 'rgba(248, 250, 252, 0.65)';
+    ctx.font = '600 9.5px "JetBrains Mono", ui-monospace, monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(colCountLabel, rightCursor, b.minY + headerH / 2 + 1);
+    rightCursor -= ctx.measureText(colCountLabel).width + 8;
+  }
+
+  if (el.tags && el.tags.length > 0) {
+    const hdrTag = el.tags[0].startsWith('#') ? el.tags[0] : `#${el.tags[0]}`;
+    ctx.font = '700 8.5px "JetBrains Mono", ui-monospace, monospace';
+    const tw = Math.min(68, ctx.measureText(hdrTag).width + 10);
+    const tx = rightCursor - tw;
+    const ty = b.minY + headerH / 2 - 6.5;
+    if (tx > b.minX + 90) {
+      ctx.fillStyle = theme === 'dark' ? 'rgba(14, 165, 233, 0.25)' : 'rgba(56, 189, 248, 0.22)';
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, tw, 15, 4);
+      ctx.fill();
+      ctx.fillStyle = '#BAE6FD';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(hdrTag, tx + tw / 2, ty + 8, tw - 6);
+      rightCursor = tx - 6;
+    }
+  }
+
+  const titleMaxW = Math.max(60, rightCursor - (b.minX + 25));
   ctx.fillStyle = '#F8FAFC';
   ctx.font = `700 12.5px "Plus Jakarta Sans", ${fontName}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(headerText, b.minX + 25, b.minY + headerH / 2 + 1, b.width - 62);
-
-  if (bodyRows.length > 0) {
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.58)';
-    ctx.font = '600 9.5px "JetBrains Mono", ui-monospace, monospace';
-    ctx.textAlign = 'right';
-    ctx.fillText(`${bodyRows.length} cols`, b.maxX - 10, b.minY + headerH / 2 + 1);
-  }
+  ctx.fillText(headerText, b.minX + 25, b.minY + headerH / 2 + 1, titleMaxW);
 
   // Rows
   bodyRows.forEach((row, rIdx) => {
     const ry = b.minY + headerH + rIdx * rowH;
-    if (rIdx % 2 === 1) {
+    const colName = row[0] || '';
+    const colLower = colName.trim().toLowerCase();
+    const isHoveredCol = hoveredErdColumn ? hoveredErdColumn.toLowerCase() === colLower : false;
+    const isLinkedCol = highlightedErdColumns ? highlightedErdColumns.has(colLower) : false;
+
+    if (isHoveredCol || isLinkedCol) {
+      ctx.fillStyle =
+        theme === 'dark'
+          ? isHoveredCol
+            ? 'rgba(56, 189, 248, 0.22)'
+            : 'rgba(129, 140, 248, 0.16)'
+          : isHoveredCol
+          ? 'rgba(37, 99, 235, 0.12)'
+          : 'rgba(79, 70, 229, 0.08)';
+      ctx.fillRect(b.minX, ry, b.width, rowH);
+      ctx.fillStyle = theme === 'dark' ? '#38BDF8' : '#2563EB';
+      ctx.fillRect(b.minX, ry + 1, 3, Math.max(4, rowH - 2));
+    } else if (rIdx % 2 === 1) {
       ctx.fillStyle = theme === 'dark' ? 'rgba(255,255,255,0.028)' : '#F8FAFC';
       ctx.fillRect(b.minX, ry, b.width, rowH);
     }
+
     ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.08)' : '#E2E8F0';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -135,19 +185,26 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
     ctx.lineTo(b.maxX, ry);
     ctx.stroke();
 
-    const colName = row[0] || '';
     const colType = row[1] || '';
     const keyTag = (row[2] || '').trim().toUpperCase();
     const midY = ry + rowH / 2;
 
     let leftPad = b.minX + 11;
     const badgeSpec: Record<string, { bgLight: string; bgDark: string; fgLight: string; fgDark: string; text: string }> = {
-      PK: { bgLight: '#FEF3C7', bgDark: '#422006', fgLight: '#B45309', fgDark: '#FBBF24', text: 'PK' },
-      FK: { bgLight: '#EEF2FF', bgDark: '#1E1B4B', fgLight: '#4338CA', fgDark: '#A5B4FC', text: 'FK' },
-      UQ: { bgLight: '#CCFBF1', bgDark: '#134E4A', fgLight: '#0F766E', fgDark: '#5EEAD4', text: 'UQ' },
-      NN: { bgLight: '#F1F5F9', bgDark: '#1E293B', fgLight: '#475569', fgDark: '#94A3B8', text: 'NN' },
+      PK: { bgLight: '#FEF3C7', bgDark: '#451A03', fgLight: '#B45309', fgDark: '#FDE68A', text: 'PK' },
+      FK: { bgLight: '#EEF2FF', bgDark: '#172554', fgLight: '#4338CA', fgDark: '#BAE6FD', text: 'FK' },
+      UQ: { bgLight: '#CCFBF1', bgDark: '#134E4A', fgLight: '#0F766E', fgDark: '#99F6E4', text: 'UQ' },
+      NN: { bgLight: '#F1F5F9', bgDark: '#1E293B', fgLight: '#334155', fgDark: '#CBD5E1', text: 'NN' },
     };
-    const tag = badgeSpec[keyTag] || (keyTag.startsWith('FK') ? badgeSpec.FK : null);
+    const tag =
+      badgeSpec[keyTag] ||
+      (keyTag.includes('PK')
+        ? badgeSpec.PK
+        : keyTag.includes('FK')
+        ? badgeSpec.FK
+        : keyTag.includes('UQ')
+        ? badgeSpec.UQ
+        : null);
     if (tag) {
       ctx.fillStyle = theme === 'dark' ? tag.bgDark : tag.bgLight;
       ctx.beginPath();
@@ -160,13 +217,13 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
       leftPad += 30;
     }
 
-    ctx.fillStyle = theme === 'dark' ? '#E2E8F0' : '#0F172A';
-    ctx.font = `600 11.5px ${fontName}`;
+    ctx.fillStyle = theme === 'dark' ? '#F1F5F9' : '#0F172A';
+    ctx.font = `${isHoveredCol || isLinkedCol ? '700' : '600'} 11.5px ${fontName}`;
     ctx.textAlign = 'left';
     ctx.fillText(colName, leftPad, midY, b.width * 0.52);
 
     if (colType) {
-      ctx.fillStyle = theme === 'dark' ? '#94A3B8' : '#64748B';
+      ctx.fillStyle = theme === 'dark' ? '#CBD5E1' : '#475569';
       ctx.font = '500 10.5px "JetBrains Mono", ui-monospace, monospace';
       ctx.textAlign = 'right';
       ctx.fillText(colType, b.maxX - 10, midY, b.width * 0.38);
@@ -177,7 +234,7 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
 
   // Crisp outer border
   ctx.save();
-  ctx.strokeStyle = theme === 'dark' ? 'rgba(148,163,184,0.34)' : accentStroke;
+  ctx.strokeStyle = theme === 'dark' ? 'rgba(148,163,184,0.42)' : accentStroke;
   ctx.lineWidth = Math.max(1.5, el.strokeWidth);
   ctx.beginPath();
   ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
@@ -857,7 +914,7 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
     ctx.stroke();
 
     if (!textHidden && el.text) {
-      ctx.fillStyle = theme === 'dark' ? '#94A3B8' : '#64748B';
+      ctx.fillStyle = resolveElTextColor(el, theme, theme === 'dark' ? '#94A3B8' : '#64748B');
       ctx.font = `500 ${el.fontSize || 13}px ${fontName}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -870,6 +927,74 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
     ctx.moveTo(b.maxX - 16, b.minY + 12);
     ctx.lineTo(b.maxX - 16, b.maxY - 12);
     ctx.stroke();
+    ctx.restore();
+    return true;
+  }
+
+  // 2b. Lo-Fi Wireframe Modal Dialog
+  if (variant === 'wire-modal') {
+    const isDark = theme === 'dark';
+    ctx.save();
+    ctx.fillStyle = fill && fill !== 'transparent' ? fill : isDark ? '#161B22' : '#FFFFFF';
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = Math.max(1.6, el.strokeWidth);
+    ctx.beginPath();
+    ctx.roundRect(b.minX, b.minY, b.width, b.height, el.borderRadius ?? 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Header divider & Close X
+    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.1)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(b.minX + 12, b.minY + 38);
+    ctx.lineTo(b.maxX - 12, b.minY + 38);
+    ctx.stroke();
+
+    ctx.fillStyle = isDark ? '#94A3B8' : '#64748B';
+    ctx.font = `600 11px ${fontName}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('✕', b.maxX - 18, b.minY + 20);
+
+    // Footer action buttons
+    const footerY = b.maxY - 22;
+    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.22)';
+    ctx.beginPath();
+    ctx.roundRect(b.maxX - 134, footerY - 11, 56, 22, 6);
+    ctx.stroke();
+    ctx.fillStyle = isDark ? '#CBD5E1' : '#475569';
+    ctx.font = `600 10px ${fontName}`;
+    ctx.fillText('Cancel', b.maxX - 106, footerY);
+
+    ctx.fillStyle = accentHex;
+    ctx.beginPath();
+    ctx.roundRect(b.maxX - 70, footerY - 11, 58, 22, 6);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('Confirm', b.maxX - 41, footerY);
+
+    if (!textHidden && el.text) {
+      const lines = el.text.split('\n');
+      ctx.fillStyle = resolveElTextColor(el, theme, isDark ? '#F8FAFC' : '#0F172A');
+      ctx.font = `700 ${el.fontSize || 13}px ${fontName}`;
+      ctx.textAlign = 'left';
+      ctx.fillText(lines[0] || '', b.minX + 16, b.minY + 21, Math.max(40, b.width - 52));
+      if (lines.length > 1) {
+        ctx.fillStyle = isDark ? '#94A3B8' : '#475569';
+        ctx.font = `500 ${Math.max(11, (el.fontSize || 13) - 1.5)}px ${fontName}`;
+        drawWrappedCanvasLines(
+          ctx,
+          lines.slice(1).join('\n'),
+          b.minX + 16,
+          b.minY + 52,
+          Math.max(40, b.width - 32),
+          17,
+          b.maxY - 38,
+          'left'
+        );
+      }
+    }
     ctx.restore();
     return true;
   }
@@ -1564,10 +1689,14 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
     ctx.fillText('Sign In', b.maxX - ctaW / 2 - 10, b.centerY + 0.5);
 
     if (!textHidden) {
+      const navLabel = (el.text || 'Brand   Product   Docs   Pricing')
+        .replace(/\[\s*Sign\s*In\s*\]/i, '')
+        .replace(/\s*[·|]\s*$/g, '')
+        .trim();
       ctx.fillStyle = resolveElTextColor(el, theme, isDark ? '#F0F6FC' : '#0F172A');
-      ctx.font = `600 11.5px ${fontName}`;
+      ctx.font = `600 ${el.fontSize || 11.5}px ${fontName}`;
       ctx.textAlign = 'left';
-      ctx.fillText('Brand   Product   Docs   Pricing', b.minX + 36, b.centerY + 0.5, Math.max(40, b.width - 116));
+      ctx.fillText(navLabel, b.minX + 36, b.centerY + 0.5, Math.max(40, b.width - 116));
     }
     ctx.restore();
     return true;
@@ -1769,12 +1898,16 @@ export function drawWorkshopVoteOverlay(
   if (el.type !== 'sticky' && el.type !== 'rectangle') return;
 
   const isVotingActive = Boolean(votingSession?.active);
-  const showWinners = Boolean(votingSession?.showWinners);
+  const isBlind = Boolean(votingSession?.blindMode);
+  const showWinners = Boolean(votingSession?.showWinners) && !isBlind;
   const isWinner = Boolean(showWinners && votingSession?.winnerIds?.includes(el.id));
-  const votes = el.voteDots?.length ?? el.votes ?? 0;
+  const aggregateVotes = el.voteDots?.length ?? el.votes ?? 0;
+  const myVotes = votingSession?.myVotesByElement?.[el.id] ?? 0;
+  const isBrightAccent = /^#(dc|dd|de|df|e|f)/i.test(accentHex) || accentHex.toLowerCase() === '#dceeb1';
+  const onAccentInk = isBrightAccent ? '#0A0A0B' : '#FFFFFF';
 
-  // Highlight winner ring & rank pill (#1, #2, #3) when winners are revealed in Workshop
-  if (showWinners && votes > 0 && (isWinner || (voteRank && voteRank <= 3))) {
+  // Highlight winner ring & rank pill (#1, #2, #3) ONLY when revealed (never during blind mode)
+  if (showWinners && aggregateVotes > 0 && (isWinner || (voteRank && voteRank <= 3))) {
     const rankNum = voteRank || (isWinner ? 1 : 0);
     const pillColor =
       rankNum === 1 ? '#F59E0B' : rankNum === 2 ? '#64748B' : rankNum === 3 ? '#B45309' : accentHex;
@@ -1798,19 +1931,26 @@ export function drawWorkshopVoteOverlay(
     ctx.beginPath();
     ctx.roundRect(b.minX + 8, b.minY - 12, rw, 20, 10);
     ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = rankNum > 3 && isBrightAccent ? '#0A0A0B' : '#FFFFFF';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(rankLabel, b.minX + 8 + rw / 2, b.minY - 1.5);
     ctx.restore();
   }
 
-  // Only show "+1 Vote" badge & live vote dots while Dot-Voting is actively ON (or when winners are highlighted)
+  // Only show "+1 Vote" badge & live vote dots while Dot-Voting is actively ON (or when winners are revealed)
   if (!isVotingActive && !showWinners) return;
 
   ctx.save();
   if (isVotingActive) {
-    const label = votes > 0 ? (votingSession?.blindMode ? '+1 Vote · 🔒' : `+1 Vote · ${votes}`) : '+1 Vote';
+    const label = isBlind
+      ? myVotes > 0
+        ? `My vote: ${myVotes} 🔒`
+        : '+1 Vote'
+      : aggregateVotes > 0
+      ? `+1 Vote · ${aggregateVotes}`
+      : '+1 Vote';
+    const hasMyOrVisible = isBlind ? myVotes > 0 : aggregateVotes > 0;
     ctx.font = '700 10.5px "Plus Jakarta Sans", sans-serif';
     const pillW = Math.max(60, ctx.measureText(label).width + 18);
     const pillH = 22;
@@ -1820,7 +1960,7 @@ export function drawWorkshopVoteOverlay(
     ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.45)' : 'rgba(99,102,241,0.28)';
     ctx.shadowBlur = 8;
     ctx.shadowOffsetY = 2;
-    ctx.fillStyle = votes > 0 ? accentHex : theme === 'dark' ? '#312E81' : '#6366F1';
+    ctx.fillStyle = hasMyOrVisible ? accentHex : theme === 'dark' ? '#312E81' : '#6366F1';
     ctx.beginPath();
     ctx.roundRect(px, py, pillW, pillH, 11);
     ctx.fill();
@@ -1829,16 +1969,16 @@ export function drawWorkshopVoteOverlay(
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = hasMyOrVisible ? onAccentInk : '#FFFFFF';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, px + pillW / 2, py + pillH / 2 + 0.5);
 
-    // Draw secret indicator cleanly on the top-left rim so it never collides with sticky top text
-    if (votes > 0 && votingSession?.blindMode) {
-      const secretTxt = '🔒 Secret Vote';
+    // Draw secret lock badge cleanly ONLY for the local user's own blind votes (never reveal peers' votes!)
+    if (isBlind && myVotes > 0) {
+      const secretTxt = `🔒 ${myVotes} Private`;
       ctx.font = '600 9.5px "Plus Jakarta Sans", sans-serif';
-      const sw = Math.max(76, ctx.measureText(secretTxt).width + 14);
+      const sw = Math.max(70, ctx.measureText(secretTxt).width + 14);
       const sx = b.minX + 6;
       const sy = b.minY - 10;
       ctx.fillStyle = theme === 'dark' ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.95)';
@@ -1854,12 +1994,12 @@ export function drawWorkshopVoteOverlay(
       ctx.fillText(secretTxt, sx + sw / 2, sy + 9.5);
     }
 
-    // Draw vote dots along top-left rim when votes exist and not blind
-    if (votes > 0 && !votingSession?.blindMode) {
+    // Draw aggregate vote dots along top-left rim ONLY when voting is open/not blind
+    if (aggregateVotes > 0 && !isBlind) {
       const dots =
         el.voteDots && el.voteDots.length > 0
           ? el.voteDots
-          : Array.from({ length: Math.min(6, votes) }, () => accentHex);
+          : Array.from({ length: Math.min(6, aggregateVotes) }, () => accentHex);
       dots.slice(0, 5).forEach((dotCol, idx) => {
         const dx = b.minX + 14 + idx * 12;
         const dy = b.minY - 1;
@@ -1872,9 +2012,9 @@ export function drawWorkshopVoteOverlay(
         ctx.stroke();
       });
     }
-  } else if (showWinners && votes > 0) {
+  } else if (showWinners && aggregateVotes > 0) {
     // Voting turned off, showing winner tallies cleanly
-    const badgeText = `${votes} vote${votes === 1 ? '' : 's'}`;
+    const badgeText = `${aggregateVotes} vote${aggregateVotes === 1 ? '' : 's'}`;
     ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
     const pw = Math.max(46, ctx.measureText(badgeText).width + 14);
     const px = b.maxX - pw - 6;
@@ -1883,7 +2023,7 @@ export function drawWorkshopVoteOverlay(
     ctx.beginPath();
     ctx.roundRect(px, py, pw, 20, 10);
     ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = !isWinner && isBrightAccent ? '#0A0A0B' : '#FFFFFF';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(badgeText, px + pw / 2, py + 10.5);
@@ -1950,7 +2090,8 @@ export function drawSmartStickyExtras(
   isWorkshopMode = false,
   privateBrainstormActive = false,
   voteRank?: number,
-  popScale = 1
+  popScale = 1,
+  showStickyAuthors = true
 ): void {
   if (el.type !== 'sticky' && el.shapeVariant !== 'sticky') return;
 
@@ -1989,13 +2130,14 @@ export function drawSmartStickyExtras(
   }
 
   // 3. FigJam-style clean author footer bottom-left
-  if (el.authorName && !el.hideAuthor) {
+  const resolvedAuthor = el.authorName || el.author;
+  if (showStickyAuthors && resolvedAuthor && !el.hideAuthor) {
     ctx.save();
     ctx.font = '600 11px "DM Sans", "Plus Jakarta Sans", sans-serif';
     ctx.fillStyle = theme === 'dark' ? 'rgba(241,245,249,0.68)' : 'rgba(30,30,30,0.58)';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(el.authorName, b.minX + 14, b.maxY - 16, b.width * 0.52);
+    ctx.fillText(resolvedAuthor, b.minX + 14, b.maxY - 16, b.width * 0.52);
     ctx.restore();
   }
 
@@ -2069,22 +2211,26 @@ export function drawC4HealthStatusTag(
     ctx.restore();
   }
 
-  // Optional bottom-right monospace SLA / Protocol badge on tall Architect cards (avoid colliding with subtitle on 74px cards)
+  // Optional bottom-right monospace SLA / Protocol badge on tall Architect cards (avoid colliding with subtitle or #tags)
   if (el.slaMetric && el.shapeVariant !== 'sla-pill' && b.width >= 160 && (b.height >= 92 || !el.subtitle)) {
     ctx.save();
     const slaText = el.slaMetric.slice(0, 20);
     ctx.font = '700 8.5px "JetBrains Mono", ui-monospace, monospace';
     const sw = Math.min(b.width - 16, ctx.measureText(slaText).width + 12);
-    const sx = b.maxX - sw - 8;
+    const hasTags = Boolean(el.tags && el.tags.length > 0 && el.shapeVariant !== 'erd-table');
+    const tagReserveW = hasTags ? Math.min(90, ctx.measureText(`#${el.tags![0].replace(/^#/, '')}`).width + 20) : 0;
+    const sx = b.maxX - sw - 8 - tagReserveW;
     const sy = b.maxY - 19;
-    ctx.fillStyle = isDark ? 'rgba(16, 185, 129, 0.18)' : 'rgba(5, 150, 105, 0.11)';
-    ctx.beginPath();
-    ctx.roundRect(sx, sy, sw, 14, 3);
-    ctx.fill();
-    ctx.fillStyle = isDark ? '#6EE7B7' : '#047857';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(slaText, sx + sw / 2, sy + 7.5, sw - 6);
+    if (sx > b.minX + 8) {
+      ctx.fillStyle = isDark ? 'rgba(16, 185, 129, 0.18)' : 'rgba(5, 150, 105, 0.11)';
+      ctx.beginPath();
+      ctx.roundRect(sx, sy, sw, 14, 3);
+      ctx.fill();
+      ctx.fillStyle = isDark ? '#6EE7B7' : '#047857';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(slaText, sx + sw / 2, sy + 7.5, sw - 6);
+    }
     ctx.restore();
   }
 

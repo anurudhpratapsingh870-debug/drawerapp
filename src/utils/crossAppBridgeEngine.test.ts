@@ -19,6 +19,7 @@ import {
   promoteSchemaToPlan,
   promoteTraceToFrame,
   runCrossAppBridge,
+  sendTopVotedToPlan,
 } from './crossAppBridgeEngine';
 
 function makeBaseScene(overrides: Partial<SceneDocument>): SceneDocument {
@@ -220,5 +221,49 @@ test('Frame -> Trace promotes artboards and nodes into annotated wireframe recta
 
   const viaBridge = runCrossAppBridge('frame-to-trace', frameScene, [frameScene]);
   assert.equal(viaBridge.targetApp, 'sketch');
+});
+
+test('sendTopVotedToPlan carries #tags, author owner/reporter, and vote-ranked priorities cleanly', () => {
+  const s1 = createExcalidrawElement({
+    id: 'top_1',
+    type: 'sticky',
+    x: 0,
+    y: 0,
+    width: 180,
+    height: 168,
+    text: '#Frontend #Urgent Fix sticky sort animation',
+    authorName: 'Maya Lin',
+    votes: 4,
+  });
+  const s2 = createExcalidrawElement({
+    id: 'top_2',
+    type: 'sticky',
+    x: 220,
+    y: 0,
+    width: 180,
+    height: 168,
+    text: '#backend Speed up snapshot API',
+    authorName: 'Devon Park',
+    votes: 1,
+  });
+  const huddleScene = makeBaseScene({
+    id: 'scene_huddle_top',
+    appType: 'workshop',
+    title: 'Sprint Retro',
+    elements: [s2, s1],
+  });
+
+  const res = sendTopVotedToPlan(huddleScene, huddleScene.elements, 'light');
+  assert.equal(res.targetApp, 'plan');
+  const planData = res.newScene.studioData?.plan as PlanState | undefined;
+  const items = planData?.items || [];
+  assert.equal(items.length, 2);
+  assert.equal(items[0].title, 'Fix sticky sort animation');
+  assert.deepEqual(items[0].tags, ['frontend', 'urgent']);
+  assert.equal(items[0].owner, 'Maya Lin');
+  assert.equal(items[0].reporter, 'Maya Lin');
+  assert.equal(items[0].priority, 'p0');
+  assert.deepEqual(items[1].tags, ['backend']);
+  assert.equal(items[1].owner, 'Devon Park');
 });
 

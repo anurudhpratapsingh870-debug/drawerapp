@@ -1,5 +1,6 @@
 import { ExcalidrawElement, Point } from '../types/excalidraw';
 import { createExcalidrawElement, getNormalizedBounds } from './excalidrawEngine';
+import { isStickyElement } from './huddleEngine';
 import { createSmartStickyElement, WORKSHOP_STICKY_PALETTE } from './workspaceModeEngine';
 import { createWorkshopTableElement } from './workshopProEngine';
 
@@ -45,12 +46,12 @@ export function convertStickiesToTableElement(
   const active = elements.filter((el) => !el.isDeleted && !el.isHidden);
   const selectedStickies =
     selectedIds.length > 0
-      ? active.filter((el) => selectedIds.includes(el.id) && el.type === 'sticky')
+      ? active.filter((el) => selectedIds.includes(el.id) && isStickyElement(el))
       : [];
   const stickies =
     selectedStickies.length > 0
       ? selectedStickies
-      : active.filter((el) => el.type === 'sticky');
+      : active.filter((el) => isStickyElement(el));
 
   if (stickies.length === 0) return null;
 
@@ -66,7 +67,7 @@ export function convertStickiesToTableElement(
   for (const st of sorted) {
     const cleanText = (st.text || 'Untitled note').replace(/\s+/g, ' ').trim();
     const votes = st.voteDots?.length ?? st.votes ?? 0;
-    const author = st.authorName || st.ownerName || 'Participant';
+    const author = st.authorName || st.author || st.ownerName || 'Participant';
     const themeLabel = resolveColorLabel(st.backgroundColor);
     const status = st.statusTag || (votes > 0 ? 'Prioritized' : 'Captured');
     rows.push([cleanText, themeLabel, author, String(votes), status]);
@@ -243,7 +244,7 @@ export function pickRandomWorkshopIdea(
   const eligible = elements.filter((el) => {
     if (el.isDeleted || el.isHidden) return false;
     if (onlyStickies) {
-      if (el.type !== 'sticky') return false;
+      if (!isStickyElement(el)) return false;
     } else if (el.type === 'arrow' || el.type === 'line' || el.type === 'freedraw' || el.type === 'frame') {
       return false;
     }

@@ -3117,6 +3117,23 @@ function AppShell() {
           onImportFullVaultBackup={handleImportFullVaultBackup}
           onOpenNewCanvasModal={() => handleOpenNewCanvasModal(activeScene.folderId, 'all')}
           onOpenTemplateStudio={handleOpenTemplateStudio}
+          onOpenGeneratedScene={(nextScene, targetSubApp) => {
+            dirtySceneIdsRef.current.add(nextScene.id);
+            setSharedScene(null);
+            setUrlViewMode(false);
+            setFocusElementId(null);
+            setScenes((prev) => [nextScene, ...prev]);
+            setActiveSceneId(nextScene.id);
+            setEditorInitialMode('default');
+            navigateToView('editor', {
+              subApp: targetSubApp,
+              workspaceLens: targetSubApp,
+              sceneId: nextScene.id,
+            });
+            if (firebaseUser && workspaceId) {
+              void saveCloudScene(workspaceId, firebaseUser.uid, nextScene, true);
+            }
+          }}
         />
         <StudioStyleDrawer
           theme={appTheme}

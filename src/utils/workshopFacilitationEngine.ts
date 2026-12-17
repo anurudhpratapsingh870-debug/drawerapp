@@ -1,5 +1,6 @@
-import { ExcalidrawElement, WorkshopStage } from '../types/excalidraw';
+import { CommentThread, ExcalidrawElement, WorkshopStage } from '../types/excalidraw';
 import { buildVotingLeaderboard } from './workspaceModeEngine';
+import { isStickyElement } from './huddleEngine';
 
 export interface FacilitationPhasePreset {
   id: 'silent-ideate' | 'reveal-cluster' | 'blind-vote' | 'decide-actions';
@@ -75,21 +76,54 @@ function escapeCsvField(val: string | number): string {
 
 /**
  * Generates a Mural-grade structured CSV Voting Matrix for spreadsheet / sprint review export.
+ * Masks team vote totals and ranks whenever blindMode is enabled.
  */
 export function exportVotingResultsToCsv(
   elements: ExcalidrawElement[],
-  promptLabel = 'Workshop Voting'
+  promptLabel = 'Workshop Voting',
+  options?: { blindMode?: boolean; myVotesByElement?: Record<string, number> }
 ): string {
-  const board = buildVotingLeaderboard(elements);
-  const byId = new Map(elements.map((e) => [e.id, e]));
+  const isBlind = Boolean(options?.blindMode);
   const header = ['Rank', 'Prompt', 'Card Text', 'Author', 'Votes', 'Vote Share %', 'Color', 'Type'];
   const rows = [header.join(',')];
+
+  if (isBlind) {
+    const board = buildVotingLeaderboard(elements, {
+      blindMode: true,
+      myVotesByElement: options?.myVotesByElement,
+    });
+    const byId = new Map(elements.map((e) => [e.id, e]));
+    for (const entry of board.entries) {
+      const el = byId.get(entry.elementId);
+      const fullText = (el?.text || entry.snippet).replace(/\r?\n/g, ' ').trim();
+      const author = el?.authorName || el?.author || el?.ownerName || 'Participant';
+      const pct = board.totalVotes > 0 ? Math.round((entry.votes / board.totalVotes) * 100) : 0;
+      rows.push(
+        [
+          entry.rank,
+          promptLabel,
+          fullText,
+          author,
+          entry.votes,
+          `${pct}%`,
+          el?.backgroundColor || '#FEF3C7',
+          el?.type || 'sticky',
+        ]
+          .map(escapeCsvField)
+          .join(',')
+      );
+    }
+    return rows.join('\n');
+  }
+
+  const board = buildVotingLeaderboard(elements);
+  const byId = new Map(elements.map((e) => [e.id, e]));
 
   if (board.entries.length > 0) {
     for (const entry of board.entries) {
       const el = byId.get(entry.elementId);
       const fullText = (el?.text || entry.snippet).replace(/\r?\n/g, ' ').trim();
-      const author = el?.authorName || el?.ownerName || 'Participant';
+      const author = el?.authorName || el?.author || el?.ownerName || 'Participant';
       rows.push(
         [
           entry.rank,
@@ -107,14 +141,14 @@ export function exportVotingResultsToCsv(
     }
   } else {
     // Fallback: include all stickies with 0 votes so export is never blank
-    const stickies = elements.filter((e) => !e.isDeleted && !e.isHidden && e.type === 'sticky');
+    const stickies = elements.filter((e) => !e.isDeleted && !e.isHidden && isStickyElement(e));
     stickies.forEach((st, idx) => {
       rows.push(
         [
           idx + 1,
           promptLabel,
           (st.text || 'Untitled Sticky').replace(/\r?\n/g, ' ').trim(),
-          st.authorName || st.ownerName || 'Participant',
+          st.authorName || st.author || st.ownerName || 'Participant',
           0,
           '0%',
           st.backgroundColor || '#FEF3C7',
@@ -131,32 +165,61 @@ export function exportVotingResultsToCsv(
 
 /**
  * Generates a structured Markdown Facilitation Report containing:
- * - Dot-Voting Leaderboard & top priorities
+ * - Frames & Sections overview
+ * - Dot-Voting Leaderboard & top priorities (redacted if blindMode)
  * - Live Poll results
  * - Action / Tracker tasks
- * - Sticky Note inventory by author/theme
+ * - Open Comment Threads
+ * - Sticky Note inventory
  */
 export function exportWorkshopFacilitationMarkdown(
   elements: ExcalidrawElement[],
-  options: { boardTitle: string; votingPrompt?: string }
+  options: {
+    boardTitle: string;
+    votingPrompt?: string;
+    blindMode?: boolean;
+    myVotesByElement?: Record<string, number>;
+    comments?: CommentThread[];
+  }
 ): string {
   const active = elements.filter((e) => !e.isDeleted && !e.isHidden);
-  const board = buildVotingLeaderboard(active);
-  const stickies = active.filter((e) => e.type === 'sticky');
+  const isBlind = Boolean(options.blindMode);
+  const board = buildVotingLeaderboard(active, {
+    blindMode: isBlind,
+    myVotesByElement: options.myVotesByElement,
+  });
+  const stickies = active.filter((e) => isStickyElement(e));
   const polls = active.filter((e) => e.shapeVariant === 'live-poll' && e.pollData);
   const trackers = active.filter((e) => e.shapeVariant === 'project-tracker' && e.trackerData);
+  const checklists = active.filter(
+    (e) => e.shapeVariant === 'checklist-card' && Array.isArray(e.checklistItems) && e.checklistItems.length > 0
+  );
   const sections = active.filter((e) => e.type === 'frame');
+  const openThreads = (options.comments || []).filter((c) => !c.resolved);
 
   const lines: string[] = [
     `# ${options.boardTitle} — Workshop Facilitation Report`,
     '',
     `- **Generated:** ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
-    `- **Sticky Notes:** ${stickies.length} · **Sections:** ${sections.length} · **Total Votes Cast:** ${board.totalVotes}`,
+    `- **Sticky Notes:** ${stickies.length} · **Frames / Sections:** ${sections.length} · **Total Votes Cast:** ${
+      isBlind ? 'Hidden (Blind Voting is active)' : board.totalVotes
+    }`,
     '',
   ];
 
+  if (sections.length > 0) {
+    lines.push('## Board Frames & Clusters', '');
+    for (const sec of sections) {
+      const label = sec.frameName || sec.name || sec.text || 'Untitled Frame';
+      lines.push(`- **${label}**`);
+    }
+    lines.push('');
+  }
+
   lines.push(`## Top Voted Priorities${options.votingPrompt ? ` (${options.votingPrompt})` : ''}`, '');
-  if (board.entries.length === 0) {
+  if (isBlind) {
+    lines.push('_Team vote totals are hidden while Blind Voting is in progress. Reveal results as Facilitator to publish rankings._', '');
+  } else if (board.entries.length === 0) {
     lines.push('_No dot-votes cast yet._', '');
   } else {
     lines.push('| Rank | Idea / Card | Votes | Share |');
@@ -182,7 +245,7 @@ export function exportWorkshopFacilitationMarkdown(
     }
   }
 
-  if (trackers.length > 0) {
+  if (trackers.length > 0 || checklists.length > 0) {
     lines.push('## Action Items & Owners', '');
     for (const tr of trackers) {
       const data = tr.trackerData!;
@@ -193,13 +256,34 @@ export function exportWorkshopFacilitationMarkdown(
       }
       lines.push('');
     }
+    for (const card of checklists) {
+      lines.push(`### ${card.text || card.name || 'Checklist'}`);
+      for (const item of card.checklistItems || []) {
+        const check = item.checked ? 'x' : ' ';
+        lines.push(`- [${check}] ${item.text}`);
+      }
+      lines.push('');
+    }
   }
 
-  if (stickies.length > 0) {
+  if (openThreads.length > 0) {
+    lines.push('## Open Comments', '');
+    for (const th of openThreads) {
+      const first = th.messages[0];
+      const anchor = th.anchoredLabel ? ` (${th.anchoredLabel})` : '';
+      lines.push(`- **${first?.author || 'Participant'}**${anchor}: ${(first?.text || '').replace(/\r?\n/g, ' ')}`);
+    }
+    lines.push('');
+  }
+
+  const reportStickies = isBlind
+    ? stickies.filter((st) => (options.myVotesByElement?.[st.id] ?? 0) > 0)
+    : stickies;
+  if (reportStickies.length > 0) {
     lines.push('## Captured Sticky Notes', '');
-    for (const st of stickies.slice(0, 40)) {
+    for (const st of reportStickies.slice(0, 40)) {
       const clean = (st.text || 'Untitled Sticky').replace(/\r?\n/g, ' ').trim();
-      const votes = st.voteDots?.length ?? st.votes ?? 0;
+      const votes = isBlind ? (options.myVotesByElement?.[st.id] ?? 0) : (st.voteDots?.length ?? st.votes ?? 0);
       const suffix = votes > 0 ? ` _(${votes} votes)_` : '';
       lines.push(`- ${clean}${suffix}`);
     }
@@ -208,3 +292,4 @@ export function exportWorkshopFacilitationMarkdown(
 
   return lines.join('\n');
 }
+

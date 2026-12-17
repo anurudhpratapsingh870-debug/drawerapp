@@ -18,6 +18,7 @@ import {
   WorkshopSectionColorSpec,
   WorkshopStickyColorSpec,
 } from '../utils/workspaceModeEngine';
+import { isStickyElement } from '../utils/huddleEngine';
 import {
   IconBranch,
   IconCheck,
@@ -52,6 +53,7 @@ interface SelectionQuickBarProps {
   onCycleArrowRouting: (routing: ArrowRouting) => void;
   onCycleStartArrowhead?: (head: ArrowheadType) => void;
   onCycleEndArrowhead: (head: ArrowheadType) => void;
+  onPatchConnectorCardinality?: (patch: { startArrowhead: ArrowheadType; endArrowhead: ArrowheadType; text?: string }) => void;
   onToggleAnimatedFlow: () => void;
   onSpawnMindmapChild: () => void;
   onFlip: (axis: 'horizontal' | 'vertical') => void;
@@ -126,6 +128,9 @@ interface SelectionQuickBarProps {
     elementId: string,
     patch: { filterText?: string; filterColumn?: number; filterValue?: string; showSummary?: boolean }
   ) => void;
+  votingActive?: boolean;
+  votingBlindMode?: boolean;
+  myVotesByElement?: Record<string, number>;
 }
 
 const ROUTING_OPTIONS: { id: ArrowRouting; label: string; path: string }[] = [
@@ -203,6 +208,7 @@ export function SelectionQuickBar({
   onCycleArrowRouting,
   onCycleStartArrowhead,
   onCycleEndArrowhead,
+  onPatchConnectorCardinality,
   onToggleAnimatedFlow,
   onSpawnMindmapChild,
   onFlip,
@@ -265,6 +271,9 @@ export function SelectionQuickBar({
   onOpenEstimationModal,
   onTimelineAction,
   onUpdateTableFilter,
+  votingActive = false,
+  votingBlindMode = false,
+  myVotesByElement,
 }: SelectionQuickBarProps) {
   const [openMenu, setOpenMenu] = useState<'routing' | 'startArrowhead' | 'arrowhead' | 'link' | 'shape' | 'text' | 'align' | 'order' | 'wsColor' | 'wsOrganize' | 'wsTable' | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -326,7 +335,7 @@ export function SelectionQuickBar({
   const allPlainText = selectedElements.every((el) => el.type === 'text');
   const showStrokeWell = !allImages || selectedElements.some((el) => el.imageMask === 'frame');
   const showFillWell = !isConnector && !allImages && !allPlainText;
-  const showTextAlignControls = Boolean(onSetTextAlign) && (allPlainText || primary.type === 'sticky');
+  const showTextAlignControls = Boolean(onSetTextAlign) && (allPlainText || isStickyElement(primary));
   const isLocked = Boolean(primary.locked);
   const currentRouting: ArrowRouting = primary.arrowRouting || 'straight';
   const currentStartHead: ArrowheadType = primary.startArrowhead ?? null;
@@ -359,14 +368,16 @@ export function SelectionQuickBar({
     selectedElements.length >= 2 ? computeSelectionCategories(selectedElements) : null;
 
   if (workspaceMode === 'workshop') {
-    const hasSticky = selectedElements.some((e) => e.type === 'sticky');
+    const selectedStickies = selectedElements.filter((e) => isStickyElement(e));
+    const hasSticky = selectedStickies.length > 0;
+    const hasMultipleStickies = selectedStickies.length >= 2;
     const isSingleSection = selectedElements.length === 1 && primary.type === 'frame';
     const isKanbanColumn = isSingleSection && primary.shapeVariant === 'kanban-column';
     const isTimelineWidget = selectedElements.length === 1 && primary.shapeVariant === 'timeline-roadmap';
     const showWrapSection = selectedElements.length >= 2 || (selectedElements.length === 1 && !isSingleSection);
     const isWideSticky =
       hasSticky && Math.abs(primary.width) > Math.abs(primary.height) * 1.28;
-    const isAuthorHidden = selectedElements.some((e) => e.type === 'sticky' && e.hideAuthor);
+    const isAuthorHidden = selectedStickies.some((e) => e.hideAuthor);
     const isMindMapNode = selectedElements.length === 1 && (Boolean(primary.mindmapParentId) || Boolean(hasMindMapChildren));
     const isCodeBlock = selectedElements.length === 1 && primary.shapeVariant === 'code-block';
     const hasWireframeSelection = selectedElements.some(
@@ -375,6 +386,12 @@ export function SelectionQuickBar({
         el.frameStyle === 'device' ||
         el.frameStyle === 'artboard'
     );
+    const singleVoteCount =
+      selectedElements.length === 1
+        ? votingBlindMode
+          ? myVotesByElement?.[primary.id] ?? 0
+          : primary.voteDots?.length ?? primary.votes ?? 0
+        : 0;
 
     return (
       <div
@@ -393,6 +410,17 @@ export function SelectionQuickBar({
         }}
       >
         <div className="flex items-center gap-0.5 px-1.5 py-1 rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_8px_24px_rgba(15,23,42,0.14)] text-[var(--velum-ink)]">
+          {selectedElements.length >= 2 && (
+            <>
+              <span
+                data-testid="quickbar-selection-count"
+                className="px-2 text-[11px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap"
+              >
+                {selectedElements.length} items selected
+              </span>
+              <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
+            </>
+          )}
           {/* 1. FigJam-style Instant Pastel Swatch Popover (Stickies / Sections) or Color Studio */}
           <div className="relative">
             <button
@@ -953,12 +981,33 @@ export function SelectionQuickBar({
             </button>
           )}
 
-          {/* 4. Organize / Cluster & Summarize Popover */}
+          {/* 3c. Dot Vote (+1) when Voting Active */}
+          {votingActive && onVoteElement && selectedElements.length === 1 && (isStickyElement(primary) || primary.type === 'rectangle') && (
+            <button
+              type="button"
+              data-testid="quickbar-vote-btn"
+              onClick={() => onVoteElement(primary.id, 1)}
+              title={votingBlindMode ? 'Cast private dot vote' : 'Cast +1 dot vote'}
+              className="h-8 px-2.5 rounded-[7px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] hover:brightness-95 text-[11.5px] font-mono-tabular font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
+            >
+              <span>
+                {votingBlindMode
+                  ? singleVoteCount > 0
+                    ? `My vote: ${singleVoteCount} 🔒`
+                    : '+1 Vote'
+                  : singleVoteCount > 0
+                  ? `+1 (${singleVoteCount})`
+                  : '+1 Vote'}
+              </span>
+            </button>
+          )}
+
+          {/* 4. Unified Magic Sort & Cluster Popover */}
           {(onClusterStickiesBy || onAutoClusterStickies || onTidyGrid) && (
             <div className="relative">
               <button
                 type="button"
-                data-testid="quickbar-tidy-btn"
+                data-testid={hasMultipleStickies ? 'quickbar-magic-sort-btn' : 'quickbar-tidy-btn'}
                 aria-haspopup="true"
                 aria-expanded={openMenu === 'wsOrganize'}
                 onClick={() => {
@@ -968,31 +1017,35 @@ export function SelectionQuickBar({
                     (hasSticky && onAutoClusterStickies ? onAutoClusterStickies : onTidyGrid)?.();
                   }
                 }}
-                title="Organize, Cluster & Summarize"
-                aria-label="Organize and Cluster"
-                className={`h-8 px-2 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                title="Magic Sort, Cluster & Summarize"
+                aria-label="Magic Sort and Organize"
+                className={`h-8 px-2.5 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
                   openMenu === 'wsOrganize'
                     ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                    : hasMultipleStickies
+                    ? 'bg-[var(--velum-accent-soft)]/70 text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] font-semibold'
                     : 'hover:bg-[var(--velum-accent-soft)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)]'
                 }`}
               >
                 <IconUntangle size={14} />
-                <span className="hidden sm:inline">Organize</span>
+                <span className="hidden sm:inline">{hasMultipleStickies ? 'Magic Sort' : 'Organize'}</span>
+                <IconChevronDown size={11} className="opacity-70" />
               </button>
               {openMenu === 'wsOrganize' && (
                 <div
                   data-testid="quickbar-ws-organize-popover"
-                  className="absolute top-10 left-1/2 -translate-x-1/2 z-50 w-52 rounded-[11px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+                  className="absolute top-10 left-1/2 -translate-x-1/2 z-50 w-56 rounded-[11px] velum-menu-surface p-1.5 space-y-0.5 text-left"
                 >
                   <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                    Cluster into Sections
+                    Magic Sort &amp; Cluster
                   </div>
                   {(
                     [
-                      { id: 'color', label: 'Cluster by Color' },
-                      { id: 'votes', label: 'Cluster by Votes' },
-                      { id: 'author', label: 'Cluster by Author' },
-                      { id: 'sentiment', label: 'Cluster by Theme' },
+                      { id: 'tag', label: 'Sort by Tag (#tag)' },
+                      { id: 'color', label: 'Sort by Color' },
+                      { id: 'author', label: 'Sort by Author' },
+                      { id: 'votes', label: 'Sort by Votes' },
+                      { id: 'sentiment', label: 'Cluster by Theme (Semantic)' },
                     ] as Array<{ id: WorkshopClusterCriterion; label: string }>
                   ).map((opt) => (
                     <button
@@ -1793,6 +1846,86 @@ export function SelectionQuickBar({
               </div>
             )}
           </div>
+
+          {/* ERD Cardinality Presets (Pro / ERD Connectors) */}
+          {(workspaceMode === 'pro' ||
+            currentStartHead === 'one-mandatory' ||
+            currentStartHead === 'one-optional' ||
+            currentStartHead === 'many-mandatory' ||
+            currentStartHead === 'many-optional' ||
+            currentHead === 'one-mandatory' ||
+            currentHead === 'one-optional' ||
+            currentHead === 'many-mandatory' ||
+            currentHead === 'many-optional' ||
+            currentHead === 'crowsfoot') &&
+            onPatchConnectorCardinality && (
+              <div className="relative">
+                <button
+                  type="button"
+                  data-testid="quickbar-erd-cardinality-btn"
+                  title="ERD Relationship Cardinality"
+                  onClick={() => setOpenMenu((m) => (m === ('erdCard' as any) ? null : ('erdCard' as any)))}
+                  className={`h-7.5 px-2 rounded-[8px] font-mono text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer ${
+                    openMenu === ('erdCard' as any)
+                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                      : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+                  }`}
+                >
+                  <span>
+                    {currentStartHead === 'many-mandatory' || currentStartHead === 'many-optional' || currentStartHead === 'crowsfoot'
+                      ? currentHead === 'many-mandatory' || currentHead === 'many-optional' || currentHead === 'crowsfoot'
+                        ? 'N:M'
+                        : 'N:1'
+                      : currentHead === 'many-mandatory' || currentHead === 'many-optional' || currentHead === 'crowsfoot'
+                      ? '1:N'
+                      : '1:1'}
+                  </span>
+                  <IconChevronDown size={11} className="opacity-60" />
+                </button>
+                {openMenu === ('erdCard' as any) && (
+                  <div
+                    role="listbox"
+                    aria-label="ERD Relationship Cardinality"
+                    className="absolute top-9.5 left-0 z-50 w-52 rounded-[12px] velum-menu-surface p-1.5 space-y-0.5"
+                  >
+                    {(
+                      [
+                        { id: '1:1', label: '1:1 (One-to-One)', start: 'one-mandatory' as ArrowheadType, end: 'one-mandatory' as ArrowheadType },
+                        { id: '1:N', label: '1:N (One-to-Many)', start: 'one-mandatory' as ArrowheadType, end: 'many-mandatory' as ArrowheadType },
+                        { id: 'N:1', label: 'N:1 (Many-to-One)', start: 'many-mandatory' as ArrowheadType, end: 'one-mandatory' as ArrowheadType },
+                        { id: 'N:M', label: 'N:M (Many-to-Many)', start: 'many-mandatory' as ArrowheadType, end: 'many-mandatory' as ArrowheadType },
+                        { id: '1:0..N', label: '1:0..N (Nullable FK)', start: 'one-mandatory' as ArrowheadType, end: 'many-optional' as ArrowheadType },
+                      ] as const
+                    ).map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        data-testid={`quickbar-erd-preset-${preset.id.replace(/[^a-zA-Z0-9]/g, '-')}`}
+                        onMouseEnter={() =>
+                          onPreviewConnectorStyle?.({
+                            startArrowhead: preset.start,
+                            endArrowhead: preset.end,
+                          })
+                        }
+                        onMouseLeave={() => onPreviewConnectorStyle?.(null)}
+                        onClick={() => {
+                          onPreviewConnectorStyle?.(null);
+                          onPatchConnectorCardinality({
+                            startArrowhead: preset.start,
+                            endArrowhead: preset.end,
+                          });
+                          setOpenMenu(null);
+                        }}
+                        className="w-full px-2.5 py-1.5 rounded-[8px] flex items-center justify-between text-[11.5px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                      >
+                        <span>{preset.label}</span>
+                        <span className="font-mono text-[10px] text-[var(--velum-accent)]">{preset.id}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
           {/* Animated Data Flow Toggle */}
           <button

@@ -27,10 +27,22 @@ export interface SchemaColumn {
   comment?: string;
 }
 
+export interface SchemaIndex {
+  name: string;
+  columns: string[];
+  unique?: boolean;
+}
+
+export interface SchemaEnum {
+  name: string;
+  values: string[];
+}
+
 export interface SchemaTable {
   name: string;
   comment?: string;
   columns: SchemaColumn[];
+  indexes?: SchemaIndex[];
 }
 
 export type Cardinality = 'one-to-one' | 'one-to-many' | 'many-to-one' | 'many-to-many';
@@ -44,6 +56,7 @@ export interface SchemaRelationship {
   cardinality: Cardinality;
   fromMandatory?: boolean;
   toMandatory?: boolean;
+  onDelete?: 'CASCADE' | 'SET NULL' | 'RESTRICT' | 'NO ACTION';
   name?: string;
 }
 
@@ -51,6 +64,7 @@ export interface SchemaDocument {
   dialect: 'postgresql' | 'mysql' | 'sqlite';
   tables: SchemaTable[];
   relationships: SchemaRelationship[];
+  enums?: SchemaEnum[];
 }
 
 // ==========================================
@@ -60,6 +74,7 @@ export interface SchemaDocument {
 export function parseSqlDdl(sql: string, dialect: 'postgresql' | 'mysql' | 'sqlite' = 'postgresql'): SchemaDocument {
   const tables: SchemaTable[] = [];
   const relationships: SchemaRelationship[] = [];
+  const enums: SchemaEnum[] = [];
 
   // Remove single line comments (-- ...) and block comments (/* ... */)
   const cleanSql = sql
@@ -67,8 +82,20 @@ export function parseSqlDdl(sql: string, dialect: 'postgresql' | 'mysql' | 'sqli
     .replace(/--.*$/gm, '')
     .trim();
 
-  // Match CREATE TABLE statements
-  const createTableRegex = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([`"']?[a-zA-Z0-9_]+[`"']?)\s*\(([\s\S]*?)\)(?:;|\s*ENGINE|\s*WITHOUT|\s*$)/gi;
+  // Parse CREATE TYPE name AS ENUM ('a', 'b')
+  const enumRegex = /CREATE\s+TYPE\s+(?:[`"']?([a-zA-Z0-9_.]+)[`"']?)\s+AS\s+ENUM\s*\(([^)]+)\)/gi;
+  let enumMatch: RegExpExecArray | null;
+  while ((enumMatch = enumRegex.exec(cleanSql)) !== null) {
+    const name = enumMatch[1].replace(/[`"']/g, '').trim();
+    const values = enumMatch[2]
+      .split(',')
+      .map((v) => v.trim().replace(/^['"]|['"]$/g, ''))
+      .filter(Boolean);
+    if (name && values.length > 0) enums.push({ name, values });
+  }
+
+  // Match CREATE TABLE statements (supporting optional schema.table namespace)
+  const createTableRegex = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([`"']?[a-zA-Z0-9_]+[`"']?(?:\.[`"']?[a-zA-Z0-9_]+[`"']?)?)\s*\(([\s\S]*?)\)(?:;|\s*ENGINE|\s*WITHOUT|\s*$)/gi;
   let tableMatch: RegExpExecArray | null;
 
   while ((tableMatch = createTableRegex.exec(cleanSql)) !== null) {
@@ -98,13 +125,14 @@ export function parseSqlDdl(sql: string, dialect: 'postgresql' | 'mysql' | 'sqli
         continue;
       }
 
-      // Check table-level FOREIGN KEY (col) REFERENCES otherTable(otherCol)
+      // Check table-level FOREIGN KEY (col) REFERENCES otherTable(otherCol) [ON DELETE ...]
       if (upper.startsWith('FOREIGN KEY') || (upper.startsWith('CONSTRAINT') && upper.includes('FOREIGN KEY'))) {
-        const fkMatch = line.match(/FOREIGN\s+KEY\s*\(([^)]+)\)\s*REFERENCES\s+([`"']?[a-zA-Z0-9_]+[`"']?)\s*\(([^)]+)\)/i);
+        const fkMatch = line.match(/FOREIGN\s+KEY\s*\(([^)]+)\)\s*REFERENCES\s+([`"']?[a-zA-Z0-9_.]+[`"']?)\s*\(([^)]+)\)(?:\s+ON\s+DELETE\s+(CASCADE|SET\s+NULL|RESTRICT|NO\s+ACTION))?/i);
         if (fkMatch) {
           const fkCol = fkMatch[1].replace(/[`"']/g, '').trim();
           const targetTable = fkMatch[2].replace(/[`"']/g, '').trim();
           const targetCol = fkMatch[3].replace(/[`"']/g, '').trim();
+          const onDelete = fkMatch[4]?.toUpperCase().replace(/\s+/g, ' ') as SchemaRelationship['onDelete'];
 
           const foundCol = columns.find((c) => c.name === fkCol);
           if (foundCol) {
@@ -118,9 +146,10 @@ export function parseSqlDdl(sql: string, dialect: 'postgresql' | 'mysql' | 'sqli
             fromColumn: fkCol,
             toTable: targetTable,
             toColumn: targetCol,
-            cardinality: 'many-to-one',
-            fromMandatory: true,
+            cardinality: foundCol?.isUnique ? 'one-to-one' : 'many-to-one',
+            fromMandatory: !foundCol?.isNullable,
             toMandatory: true,
+            ...(onDelete ? { onDelete } : {}),
           });
         }
         continue;
@@ -160,10 +189,11 @@ export function parseSqlDdl(sql: string, dialect: 'postgresql' | 'mysql' | 'sqli
       }
 
       let references: { table: string; column: string } | undefined;
-      const inlineRefMatch = rest.match(/REFERENCES\s+([`"']?[a-zA-Z0-9_]+[`"']?)\s*(?:\(([^)]+)\))?/i);
+      const inlineRefMatch = rest.match(/REFERENCES\s+([`"']?[a-zA-Z0-9_.]+[`"']?)\s*(?:\(([^)]+)\))?(?:\s+ON\s+DELETE\s+(CASCADE|SET\s+NULL|RESTRICT|NO\s+ACTION))?/i);
       if (inlineRefMatch) {
         const targetTable = inlineRefMatch[1].replace(/[`"']/g, '').trim();
         const targetCol = (inlineRefMatch[2] || 'id').replace(/[`"']/g, '').trim();
+        const onDelete = inlineRefMatch[3]?.toUpperCase().replace(/\s+/g, ' ') as SchemaRelationship['onDelete'];
         references = { table: targetTable, column: targetCol };
 
         relationships.push({
@@ -175,6 +205,7 @@ export function parseSqlDdl(sql: string, dialect: 'postgresql' | 'mysql' | 'sqli
           cardinality: isUq ? 'one-to-one' : 'many-to-one',
           fromMandatory: isNotNull,
           toMandatory: true,
+          ...(onDelete ? { onDelete } : {}),
         });
       }
 
@@ -193,24 +224,30 @@ export function parseSqlDdl(sql: string, dialect: 'postgresql' | 'mysql' | 'sqli
     tables.push({
       name: rawTableName,
       columns,
+      indexes: [],
     });
   }
 
-  // Also parse standalone ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY
-  const alterFkRegex = /ALTER\s+TABLE\s+([`"']?[a-zA-Z0-9_]+[`"']?)\s+ADD\s+(?:CONSTRAINT\s+[`"']?[a-zA-Z0-9_]+[`"']?\s+)?FOREIGN\s+KEY\s*\(([^)]+)\)\s*REFERENCES\s+([`"']?[a-zA-Z0-9_]+[`"']?)\s*\(([^)]+)\)/gi;
+  // Also parse standalone ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY ... [ON DELETE ...]
+  const alterFkRegex = /ALTER\s+TABLE\s+([`"']?[a-zA-Z0-9_.]+[`"']?)\s+ADD\s+(?:CONSTRAINT\s+[`"']?[a-zA-Z0-9_]+[`"']?\s+)?FOREIGN\s+KEY\s*\(([^)]+)\)\s*REFERENCES\s+([`"']?[a-zA-Z0-9_.]+[`"']?)\s*\(([^)]+)\)(?:\s+ON\s+DELETE\s+(CASCADE|SET\s+NULL|RESTRICT|NO\s+ACTION))?/gi;
   let alterMatch: RegExpExecArray | null;
   while ((alterMatch = alterFkRegex.exec(cleanSql)) !== null) {
     const fromT = alterMatch[1].replace(/[`"']/g, '').trim();
     const fromC = alterMatch[2].replace(/[`"']/g, '').trim();
     const toT = alterMatch[3].replace(/[`"']/g, '').trim();
     const toC = alterMatch[4].replace(/[`"']/g, '').trim();
+    const onDelete = alterMatch[5]?.toUpperCase().replace(/\s+/g, ' ') as SchemaRelationship['onDelete'];
 
     const tObj = tables.find((t) => t.name === fromT);
+    let isUq = false;
+    let isMandatory = true;
     if (tObj) {
       const cObj = tObj.columns.find((c) => c.name === fromC);
       if (cObj) {
         cObj.isForeignKey = true;
         cObj.references = { table: toT, column: toC };
+        isUq = Boolean(cObj.isUnique);
+        isMandatory = !cObj.isNullable;
       }
     }
 
@@ -222,10 +259,33 @@ export function parseSqlDdl(sql: string, dialect: 'postgresql' | 'mysql' | 'sqli
         fromColumn: fromC,
         toTable: toT,
         toColumn: toC,
-        cardinality: 'many-to-one',
-        fromMandatory: true,
+        cardinality: isUq ? 'one-to-one' : 'many-to-one',
+        fromMandatory: isMandatory,
         toMandatory: true,
+        ...(onDelete ? { onDelete } : {}),
       });
+    }
+  }
+
+  // Parse CREATE [UNIQUE] INDEX idx_name ON table_name (col1, col2)
+  const indexRegex = /CREATE\s+(UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?([`"']?[a-zA-Z0-9_]+[`"']?)\s+ON\s+([`"']?[a-zA-Z0-9_.]+[`"']?)\s*\(([^)]+)\)/gi;
+  let idxMatch: RegExpExecArray | null;
+  while ((idxMatch = indexRegex.exec(cleanSql)) !== null) {
+    const isUnique = Boolean(idxMatch[1]);
+    const idxName = idxMatch[2].replace(/[`"']/g, '').trim();
+    const tblName = idxMatch[3].replace(/[`"']/g, '').trim();
+    const cols = idxMatch[4]
+      .split(',')
+      .map((c) => c.replace(/[`"']/g, '').trim().split(/\s+/)[0])
+      .filter(Boolean);
+    const tbl = tables.find((t) => t.name.toLowerCase() === tblName.toLowerCase());
+    if (tbl && cols.length > 0) {
+      if (!tbl.indexes) tbl.indexes = [];
+      tbl.indexes.push({ name: idxName, columns: cols, unique: isUnique });
+      if (isUnique && cols.length === 1) {
+        const col = tbl.columns.find((c) => c.name === cols[0]);
+        if (col) col.isUnique = true;
+      }
     }
   }
 
@@ -233,6 +293,7 @@ export function parseSqlDdl(sql: string, dialect: 'postgresql' | 'mysql' | 'sqli
     dialect,
     tables,
     relationships,
+    ...(enums.length > 0 ? { enums } : {}),
   };
 }
 
@@ -268,6 +329,20 @@ function splitSqlColumns(body: string): string[] {
 export function parsePrismaSchema(prismaCode: string): SchemaDocument {
   const tables: SchemaTable[] = [];
   const relationships: SchemaRelationship[] = [];
+  const enums: SchemaEnum[] = [];
+
+  const enumRegex = /\benum\s+([a-zA-Z0-9_]+)\s*\{([\s\S]*?)\}/g;
+  let enumMatch: RegExpExecArray | null;
+  while ((enumMatch = enumRegex.exec(prismaCode)) !== null) {
+    const values = enumMatch[2]
+      .split('\n')
+      .map((l) => l.replace(/\/\/.*$/, '').trim())
+      .filter(Boolean);
+    if (values.length > 0) enums.push({ name: enumMatch[1], values });
+  }
+
+  const providerMatch = prismaCode.match(/provider\s*=\s*"(postgresql|mysql|sqlite)"/i);
+  const dialect = (providerMatch?.[1]?.toLowerCase() as SchemaDocument['dialect']) || 'postgresql';
 
   const modelRegex = /model\s+([a-zA-Z0-9_]+)\s*\{([\s\S]*?)\}/g;
   let modelMatch: RegExpExecArray | null;
@@ -276,11 +351,39 @@ export function parsePrismaSchema(prismaCode: string): SchemaDocument {
     const modelName = modelMatch[1];
     const body = modelMatch[2];
     const columns: SchemaColumn[] = [];
+    const indexes: SchemaIndex[] = [];
 
     const lines = body.split('\n');
     for (const rawLine of lines) {
       const line = rawLine.trim();
-      if (!line || line.startsWith('//') || line.startsWith('@@')) continue;
+      if (!line || line.startsWith('//')) continue;
+
+      if (line.startsWith('@@id(')) {
+        const m = line.match(/@@id\s*\(\s*\[([^\]]+)\]/);
+        if (m) {
+          const pkCols = m[1].split(',').map((c) => c.trim());
+          for (const col of columns) {
+            if (pkCols.includes(col.name)) col.isPrimaryKey = true;
+          }
+        }
+        continue;
+      }
+      if (line.startsWith('@@index(') || line.startsWith('@@unique(')) {
+        const isUnique = line.startsWith('@@unique(');
+        const m = line.match(/@@(?:index|unique)\s*\(\s*\[([^\]]+)\]/);
+        if (m) {
+          const cols = m[1].split(',').map((c) => c.trim()).filter(Boolean);
+          if (cols.length > 0) {
+            indexes.push({
+              name: `${isUnique ? 'uq' : 'idx'}_${modelName}_${cols.join('_')}`,
+              columns: cols,
+              unique: isUnique,
+            });
+          }
+        }
+        continue;
+      }
+      if (line.startsWith('@@')) continue;
 
       const tokens = line.split(/\s+/);
       if (tokens.length < 2) continue;
@@ -299,19 +402,24 @@ export function parsePrismaSchema(prismaCode: string): SchemaDocument {
         defaultValue = defMatch[1];
       }
 
-      // Check relation attribute: @relation(fields: [userId], references: [id])
+      // Check relation attribute: @relation(fields: [userId], references: [id], onDelete: Cascade)
       const relMatch = line.match(/@relation\s*\(([^)]+)\)/);
       if (relMatch) {
         const relParams = relMatch[1];
         const fieldsMatch = relParams.match(/fields:\s*\[([^\]]+)\]/);
         const refsMatch = relParams.match(/references:\s*\[([^\]]+)\]/);
+        const delMatch = relParams.match(/onDelete:\s*(Cascade|SetNull|Restrict|NoAction)/i);
+        let onDelete: SchemaRelationship['onDelete'];
+        if (delMatch) {
+          const d = delMatch[1].toLowerCase();
+          onDelete = d === 'cascade' ? 'CASCADE' : d === 'setnull' ? 'SET NULL' : d === 'restrict' ? 'RESTRICT' : 'NO ACTION';
+        }
 
         if (fieldsMatch && refsMatch) {
-          const fkField = fieldsMatch[1].trim();
-          const targetCol = refsMatch[1].trim();
+          const fkField = fieldsMatch[1].split(',')[0].trim();
+          const targetCol = refsMatch[1].split(',')[0].trim();
           const targetModel = baseType;
 
-          // Annotate or update relationship
           relationships.push({
             id: `${modelName}_${fkField}_${targetModel}_${targetCol}`,
             fromTable: modelName,
@@ -321,19 +429,18 @@ export function parsePrismaSchema(prismaCode: string): SchemaDocument {
             cardinality: isUnique ? 'one-to-one' : 'many-to-one',
             fromMandatory: !isNullable,
             toMandatory: true,
+            ...(onDelete ? { onDelete } : {}),
           });
 
-          // Mark FK on that column if already added or record for later
           const colObj = columns.find((c) => c.name === fkField);
           if (colObj) {
             colObj.isForeignKey = true;
             colObj.references = { table: targetModel, column: targetCol };
           }
         }
-        continue; // Skip relation virtual fields from table columns
+        continue;
       }
 
-      // If it's a relation list (e.g. posts Post[]) skip from direct columns
       if (rawType.endsWith('[]')) {
         continue;
       }
@@ -351,10 +458,10 @@ export function parsePrismaSchema(prismaCode: string): SchemaDocument {
     tables.push({
       name: modelName,
       columns,
+      ...(indexes.length > 0 ? { indexes } : {}),
     });
   }
 
-  // Cross-link foreign keys that might have been marked after column creation
   for (const rel of relationships) {
     const t = tables.find((tb) => tb.name === rel.fromTable);
     if (t) {
@@ -367,9 +474,10 @@ export function parsePrismaSchema(prismaCode: string): SchemaDocument {
   }
 
   return {
-    dialect: 'postgresql',
+    dialect,
     tables,
     relationships,
+    ...(enums.length > 0 ? { enums } : {}),
   };
 }
 
@@ -523,6 +631,7 @@ interface NormalizedRelation {
   pkColumn: string;
   isOneToOne: boolean;
   isManyToMany: boolean;
+  onDelete?: SchemaRelationship['onDelete'];
   name?: string;
 }
 
@@ -538,7 +647,8 @@ function resolveParentChildRelation(
 
   const findFk = (t: SchemaTable | undefined, targetName: string, fallback: string) => {
     if (!t) return fallback || 'id';
-    const root = singularizeFieldName(targetName);
+    const cleanTarget = targetName.includes('.') ? targetName.split('.').pop()! : targetName;
+    const root = singularizeFieldName(cleanTarget);
     const fkCols = t.columns.filter((c) => c.isForeignKey);
     const exactMatch =
       fkCols.find(
@@ -546,7 +656,7 @@ function resolveParentChildRelation(
           c.references?.table.toLowerCase() === targetName.toLowerCase() ||
           c.name.toLowerCase() === `${root}_id` ||
           c.name.toLowerCase() === `${root}id` ||
-          c.name.toLowerCase() === `${targetName.toLowerCase()}_id`
+          c.name.toLowerCase() === `${cleanTarget.toLowerCase()}_id`
       ) ||
       fkCols.find((c) => c.name.toLowerCase().includes(root));
     if (exactMatch) return exactMatch.name;
@@ -562,6 +672,7 @@ function resolveParentChildRelation(
       pkColumn: rel.toColumn,
       isOneToOne: false,
       isManyToMany: true,
+      onDelete: rel.onDelete,
       name: rel.name,
     };
   }
@@ -579,6 +690,7 @@ function resolveParentChildRelation(
       pkColumn: pkCol,
       isOneToOne: false,
       isManyToMany: false,
+      onDelete: rel.onDelete,
       name: rel.name,
     };
   }
@@ -599,6 +711,7 @@ function resolveParentChildRelation(
         pkColumn: findPk(fromTbl, rel.fromColumn || 'id'),
         isOneToOne: true,
         isManyToMany: false,
+        onDelete: rel.onDelete,
         name: rel.name,
       };
     }
@@ -612,6 +725,7 @@ function resolveParentChildRelation(
     pkColumn: findPk(toTbl, rel.toColumn || 'id'),
     isOneToOne: rel.cardinality === 'one-to-one',
     isManyToMany: false,
+    onDelete: rel.onDelete,
     name: rel.name,
   };
 }
@@ -621,6 +735,12 @@ export function generateSqlDdl(doc: SchemaDocument, targetDialect?: 'postgresql'
   const statements: string[] = [];
   const tables = deduplicateSchemaTables(doc.tables);
   const tableByName = new Map(tables.map((t) => [t.name.toLowerCase(), t]));
+
+  if (doc.enums && doc.enums.length > 0 && dialect === 'postgresql') {
+    for (const en of doc.enums) {
+      statements.push(`CREATE TYPE "${en.name}" AS ENUM (${en.values.map((v) => `'${v}'`).join(', ')});`);
+    }
+  }
 
   for (const table of tables) {
     const colLines: string[] = [];
@@ -658,11 +778,20 @@ export function generateSqlDdl(doc: SchemaDocument, targetDialect?: 'postgresql'
     }
 
     statements.push(`CREATE TABLE "${table.name}" (\n${colLines.join(',\n')}\n);`);
+
+    if (table.indexes && table.indexes.length > 0) {
+      for (const idx of table.indexes) {
+        const uq = idx.unique ? 'UNIQUE ' : '';
+        statements.push(
+          `CREATE ${uq}INDEX "${idx.name}" ON "${table.name}" ("${idx.columns.join('", "')}");`
+        );
+      }
+    }
   }
 
   // Add foreign key constraints (normalized from child FK -> parent PK)
   if (doc.relationships.length > 0) {
-    statements.push('\n-- Foreign Key Constraints');
+    statements.push('-- Foreign Key Constraints');
     const seenConstraints = new Set<string>();
     for (const rawRel of doc.relationships) {
       const rel = resolveParentChildRelation(rawRel, tableByName);
@@ -670,16 +799,17 @@ export function generateSqlDdl(doc: SchemaDocument, targetDialect?: 'postgresql'
         statements.push(`-- Many-to-many relation: "${rel.childTable}" <-> "${rel.parentTable}" (requires junction table)`);
         continue;
       }
-      const constraintName = `fk_${rel.childTable}_${rel.fkColumn}`;
+      const constraintName = `fk_${rel.childTable.replace(/\./g, '_')}_${rel.fkColumn}`;
       if (seenConstraints.has(constraintName)) continue;
       seenConstraints.add(constraintName);
+      const onDeleteClause = rel.onDelete ? ` ON DELETE ${rel.onDelete}` : ' ON DELETE CASCADE';
       if (dialect === 'sqlite') {
         statements.push(
-          `-- SQLite foreign key: "${rel.childTable}"("${rel.fkColumn}") REFERENCES "${rel.parentTable}"("${rel.pkColumn}")`
+          `-- SQLite foreign key: "${rel.childTable}"("${rel.fkColumn}") REFERENCES "${rel.parentTable}"("${rel.pkColumn}")${onDeleteClause}`
         );
       } else {
         statements.push(
-          `ALTER TABLE "${rel.childTable}" ADD CONSTRAINT "${constraintName}" FOREIGN KEY ("${rel.fkColumn}") REFERENCES "${rel.parentTable}" ("${rel.pkColumn}") ON DELETE CASCADE;`
+          `ALTER TABLE "${rel.childTable}" ADD CONSTRAINT "${constraintName}" FOREIGN KEY ("${rel.fkColumn}") REFERENCES "${rel.parentTable}" ("${rel.pkColumn}")${onDeleteClause};`
         );
       }
     }
@@ -688,14 +818,15 @@ export function generateSqlDdl(doc: SchemaDocument, targetDialect?: 'postgresql'
   return statements.join('\n\n');
 }
 
-export function generatePrismaSchema(doc: SchemaDocument): string {
+export function generatePrismaSchema(doc: SchemaDocument, targetDialect?: 'postgresql' | 'mysql' | 'sqlite'): string {
   const parts: string[] = [];
   const tables = deduplicateSchemaTables(doc.tables);
   const tableByName = new Map(tables.map((t) => [t.name.toLowerCase(), t]));
   const normalizedRels = doc.relationships.map((r) => resolveParentChildRelation(r, tableByName));
+  const dialect = targetDialect || doc.dialect;
 
   parts.push(`datasource db {
-  provider = "${doc.dialect === 'mysql' ? 'mysql' : doc.dialect === 'sqlite' ? 'sqlite' : 'postgresql'}"
+  provider = "${dialect === 'mysql' ? 'mysql' : dialect === 'sqlite' ? 'sqlite' : 'postgresql'}"
   url      = env("DATABASE_URL")
 }
 
@@ -703,17 +834,45 @@ generator client {
   provider = "prisma-client-js"
 }`);
 
+  if (doc.enums && doc.enums.length > 0) {
+    for (const en of doc.enums) {
+      parts.push(`enum ${en.name} {\n${en.values.map((v) => `  ${v}`).join('\n')}\n}`);
+    }
+  }
+
+  // Count how many FK relations exist per (child, parent) pair to disambiguate multi-FK edges
+  const pairCount = new Map<string, number>();
+  for (const rel of normalizedRels) {
+    if (rel.isManyToMany) continue;
+    const key = `${rel.childTable.toLowerCase()}->${rel.parentTable.toLowerCase()}`;
+    pairCount.set(key, (pairCount.get(key) || 0) + 1);
+  }
+
+  const formatOnDelete = (onDelete?: SchemaRelationship['onDelete']) => {
+    if (!onDelete) return '';
+    const map: Record<NonNullable<SchemaRelationship['onDelete']>, string> = {
+      CASCADE: 'Cascade',
+      'SET NULL': 'SetNull',
+      RESTRICT: 'Restrict',
+      'NO ACTION': 'NoAction',
+    };
+    return `, onDelete: ${map[onDelete]}`;
+  };
+
   for (const table of tables) {
     const fields: string[] = [];
+    const modelAttrs: string[] = [];
     const usedFieldNames = new Set(table.columns.map((c) => c.name));
     const seenRelationKeys = new Set<string>();
+    const pkCols = table.columns.filter((c) => c.isPrimaryKey);
+    const hasCompositePk = pkCols.length > 1;
 
     for (const col of table.columns) {
       const prismaType = mapColumnTypeToPrisma(col.type);
       const optionalSuffix = col.isNullable ? '?' : '';
       let attrs = '';
 
-      if (col.isPrimaryKey) {
+      if (col.isPrimaryKey && !hasCompositePk) {
         attrs += ' @id';
         if (col.type.toLowerCase().includes('serial') || col.type.toLowerCase().includes('int')) {
           attrs += ' @default(autoincrement())';
@@ -745,6 +904,7 @@ generator client {
         continue;
       }
       // Ensure FK column exists if table was linked only visually without column row
+      let fkColObj = table.columns.find((c) => c.name.toLowerCase() === rel.fkColumn.toLowerCase());
       if (!usedFieldNames.has(rel.fkColumn)) {
         usedFieldNames.add(rel.fkColumn);
         const parentTbl = tableByName.get(rel.parentTable.toLowerCase());
@@ -755,36 +915,78 @@ generator client {
       if (seenRelationKeys.has(dedupKey)) continue;
       seenRelationKeys.add(dedupKey);
 
-      let relFieldName = singularizeFieldName(rel.parentTable);
+      const pairKey = `${rel.childTable.toLowerCase()}->${rel.parentTable.toLowerCase()}`;
+      const needsDisambig = (pairCount.get(pairKey) || 0) > 1;
+      const disambigName = needsDisambig ? `${rel.childTable}_${rel.fkColumn}` : null;
+      const fkRoot = rel.fkColumn.replace(/_?id$/i, '');
+
+      let relFieldName = needsDisambig && fkRoot
+        ? fkRoot
+        : singularizeFieldName(rel.parentTable);
       if (usedFieldNames.has(relFieldName)) {
         relFieldName = `${relFieldName}_ref`;
       }
+      let suffix = 2;
+      while (usedFieldNames.has(relFieldName)) {
+        relFieldName = `${singularizeFieldName(rel.parentTable)}_${suffix++}`;
+      }
       usedFieldNames.add(relFieldName);
+
+      const isOptional = Boolean(fkColObj?.isNullable);
+      const relationNamePrefix = disambigName ? `"${disambigName}", ` : '';
+      const delAttr = formatOnDelete(rel.onDelete);
+
       fields.push(
-        `  ${relFieldName.padEnd(16)} ${rel.parentTable} @relation(fields: [${rel.fkColumn}], references: [${rel.pkColumn}])`
+        `  ${relFieldName.padEnd(16)} ${rel.parentTable}${isOptional ? '?' : ''} @relation(${relationNamePrefix}fields: [${rel.fkColumn}], references: [${rel.pkColumn}]${delAttr})`
       );
     }
 
-    // Parent side: emits reverse list relation (or optional singular for 1:1) without duplicate @relation
+    // Parent side: emits reverse list relation (or optional singular for 1:1) with matching disambiguation name
     for (const rel of normalizedRels) {
       if (rel.parentTable.toLowerCase() !== table.name.toLowerCase()) continue;
       const dedupKey = `in:${rel.childTable}:${rel.fkColumn}`;
       if (seenRelationKeys.has(dedupKey)) continue;
       seenRelationKeys.add(dedupKey);
 
+      const pairKey = `${rel.childTable.toLowerCase()}->${rel.parentTable.toLowerCase()}`;
+      const needsDisambig = (pairCount.get(pairKey) || 0) > 1;
+      const disambigName = needsDisambig ? `${rel.childTable}_${rel.fkColumn}` : null;
+      const fkRoot = rel.fkColumn.replace(/_?id$/i, '');
+
       let backFieldName = rel.isOneToOne
         ? singularizeFieldName(rel.childTable)
         : pluralizeFieldName(rel.childTable);
+      if (needsDisambig && fkRoot) {
+        backFieldName = `${backFieldName}_${fkRoot}`;
+      }
       if (usedFieldNames.has(backFieldName)) {
         backFieldName = `${backFieldName}_rel`;
       }
+      let suffix = 2;
+      while (usedFieldNames.has(backFieldName)) {
+        backFieldName = `${pluralizeFieldName(rel.childTable)}_${suffix++}`;
+      }
       usedFieldNames.add(backFieldName);
+
+      const relAttr = disambigName ? ` @relation("${disambigName}")` : '';
       fields.push(
-        `  ${backFieldName.padEnd(16)} ${rel.childTable}${rel.isOneToOne ? '?' : '[]'}`
+        `  ${backFieldName.padEnd(16)} ${rel.childTable}${rel.isOneToOne ? '?' : '[]'}${relAttr}`
       );
     }
 
-    parts.push(`model ${table.name} {\n${fields.join('\n')}\n}`);
+    if (hasCompositePk) {
+      modelAttrs.push(`  @@id([${pkCols.map((c) => c.name).join(', ')}])`);
+    }
+    if (table.indexes && table.indexes.length > 0) {
+      for (const idx of table.indexes) {
+        const attrFn = idx.unique ? '@@unique' : '@@index';
+        modelAttrs.push(`  ${attrFn}([${idx.columns.join(', ')}])`);
+      }
+    }
+
+    const bodyLines = [...fields, ...modelAttrs];
+    const cleanModelName = table.name.includes('.') ? table.name.split('.').pop()! : table.name;
+    parts.push(`model ${cleanModelName} {\n${bodyLines.join('\n')}\n}`);
   }
 
   return parts.join('\n\n');
@@ -833,6 +1035,17 @@ export function generateDrizzleSchema(doc: SchemaDocument, dialect: 'postgresql'
     imports.add('sqliteTable');
   }
 
+  const enumDefs: string[] = [];
+  const enumVarByName = new Map<string, string>();
+  if (dialect === 'postgresql' && doc.enums && doc.enums.length > 0) {
+    imports.add('pgEnum');
+    for (const en of doc.enums) {
+      const evar = `${toSafeJsVarName(en.name)}Enum`;
+      enumVarByName.set(en.name.toLowerCase(), evar);
+      enumDefs.push(`export const ${evar} = pgEnum('${en.name}', [${en.values.map((v) => `'${v}'`).join(', ')}]);`);
+    }
+  }
+
   for (const table of orderedTables) {
     const colLines: string[] = [];
     const childRels = normalizedRels.filter(
@@ -845,7 +1058,10 @@ export function generateDrizzleSchema(doc: SchemaDocument, dialect: 'postgresql'
       let colDef = '';
 
       if (dialect === 'postgresql') {
-        if (lowerType.includes('uuid')) {
+        const matchedEnumVar = enumVarByName.get(lowerType);
+        if (matchedEnumVar) {
+          colDef = `${matchedEnumVar}('${cName}')`;
+        } else if (lowerType.includes('uuid')) {
           imports.add('uuid');
           colDef = `uuid('${cName}')`;
           if (col.isPrimaryKey) colDef += '.defaultRandom().primaryKey()';
@@ -940,18 +1156,20 @@ export function generateDrizzleSchema(doc: SchemaDocument, dialect: 'postgresql'
         colDef += '.unique()';
       }
 
-      // Attach FK reference if column participates in a relationship
+      // Attach FK reference (with optional onDelete) if column participates in a relationship
       const fkRel =
         childRels.find((r) => r.fkColumn.toLowerCase() === cName.toLowerCase()) ||
         (col.references
           ? {
               parentTable: col.references.table,
               pkColumn: col.references.column,
+              onDelete: undefined,
             }
           : null);
       if (fkRel && fkRel.parentTable.toLowerCase() !== table.name.toLowerCase()) {
         const parentVar = toSafeJsVarName(fkRel.parentTable);
-        colDef += `.references(() => ${parentVar}.${fkRel.pkColumn})`;
+        const delOpt = fkRel.onDelete ? `, { onDelete: '${fkRel.onDelete.toLowerCase()}' }` : '';
+        colDef += `.references(() => ${parentVar}.${fkRel.pkColumn}${delOpt})`;
       }
 
       colLines.push(`  ${cName}: ${colDef},`);
@@ -959,7 +1177,17 @@ export function generateDrizzleSchema(doc: SchemaDocument, dialect: 'postgresql'
 
     const tableNameFn = dialect === 'postgresql' ? 'pgTable' : dialect === 'mysql' ? 'mysqlTable' : 'sqliteTable';
     const exportVar = toSafeJsVarName(table.name);
-    tableDefinitions.push(`export const ${exportVar} = ${tableNameFn}('${table.name}', {\n${colLines.join('\n')}\n});`);
+    let idxExtraArg = '';
+    if (table.indexes && table.indexes.length > 0 && dialect === 'postgresql') {
+      imports.add('index');
+      if (table.indexes.some((i) => i.unique)) imports.add('uniqueIndex');
+      const idxLines = table.indexes.map((idx) => {
+        const fn = idx.unique ? 'uniqueIndex' : 'index';
+        return `  ${idx.name}: ${fn}('${idx.name}').on(${idx.columns.map((c) => `t.${c}`).join(', ')}),`;
+      });
+      idxExtraArg = `, (t) => ({\n${idxLines.join('\n')}\n})`;
+    }
+    tableDefinitions.push(`export const ${exportVar} = ${tableNameFn}('${table.name}', {\n${colLines.join('\n')}\n}${idxExtraArg});`);
   }
 
   const corePkg =
@@ -969,11 +1197,17 @@ export function generateDrizzleSchema(doc: SchemaDocument, dialect: 'postgresql'
       ? 'drizzle-orm/mysql-core'
       : 'drizzle-orm/sqlite-core';
   const importStatement = `import { ${Array.from(imports).join(', ')} } from '${corePkg}';\n\n`;
-  return importStatement + tableDefinitions.join('\n\n');
+  return importStatement + [...enumDefs, ...tableDefinitions].join('\n\n');
 }
 
 export function generateEraserErdDsl(doc: SchemaDocument): string {
   const lines: string[] = ['// Generated by Calque Schema (Eraser DSL Parity)', ''];
+
+  if (doc.enums && doc.enums.length > 0) {
+    for (const en of doc.enums) {
+      lines.push(`enum ${en.name} {`, ...en.values.map((v) => `  ${v}`), '}', '');
+    }
+  }
 
   for (const table of doc.tables) {
     lines.push(`${table.name} {`);
@@ -982,7 +1216,15 @@ export function generateEraserErdDsl(doc: SchemaDocument): string {
       if (col.isPrimaryKey) tags.push('pk');
       if (col.isForeignKey) tags.push('fk');
       if (col.isUnique) tags.push('unique');
+      if (col.isNullable && !col.isPrimaryKey) tags.push('nullable');
       lines.push(`  ${col.name} ${col.type} ${tags.join(' ')}`.trimEnd());
+    }
+    if (table.indexes && table.indexes.length > 0) {
+      lines.push('  Indexes {');
+      for (const idx of table.indexes) {
+        lines.push(`    (${idx.columns.join(', ')})${idx.unique ? ' [unique]' : ''}`);
+      }
+      lines.push('  }');
     }
     lines.push('}');
     lines.push('');
@@ -992,8 +1234,11 @@ export function generateEraserErdDsl(doc: SchemaDocument): string {
     lines.push('// Relationships');
     for (const rel of doc.relationships) {
       const op = rel.cardinality === 'one-to-one' ? '<>' : rel.cardinality === 'one-to-many' ? '<' : '>';
-      const label = rel.name ? ` [label: "${rel.name}"]` : '';
-      lines.push(`${rel.fromTable}.${rel.fromColumn} ${op} ${rel.toTable}.${rel.toColumn}${label}`);
+      const meta: string[] = [];
+      if (rel.name) meta.push(`label: "${rel.name}"`);
+      if (rel.onDelete) meta.push(`delete: ${rel.onDelete.toLowerCase()}`);
+      const metaStr = meta.length > 0 ? ` [${meta.join(', ')}]` : '';
+      lines.push(`${rel.fromTable}.${rel.fromColumn} ${op} ${rel.toTable}.${rel.toColumn}${metaStr}`);
     }
   }
 
@@ -1026,16 +1271,34 @@ export function generateMermaidErd(doc: SchemaDocument): string {
 export function generateDbml(doc: SchemaDocument): string {
   const lines: string[] = ['// DBML Schema generated by Calque', ''];
 
+  if (doc.enums && doc.enums.length > 0) {
+    for (const en of doc.enums) {
+      lines.push(`Enum ${en.name} {`, ...en.values.map((v) => `  ${v}`), '}', '');
+    }
+  }
+
   for (const table of doc.tables) {
+    const pkCols = table.columns.filter((c) => c.isPrimaryKey);
+    const hasCompositePk = pkCols.length > 1;
     lines.push(`Table ${table.name} {`);
     for (const col of table.columns) {
       const tags: string[] = [];
-      if (col.isPrimaryKey) tags.push('pk');
+      if (col.isPrimaryKey && !hasCompositePk) tags.push('pk');
       if (col.isUnique) tags.push('unique');
       if (!col.isNullable && !col.isPrimaryKey) tags.push('not null');
       if (col.defaultValue) tags.push(`default: \`${col.defaultValue}\``);
       const tagStr = tags.length > 0 ? ` [${tags.join(', ')}]` : '';
       lines.push(`  ${col.name} ${col.type}${tagStr}`);
+    }
+    if (hasCompositePk || (table.indexes && table.indexes.length > 0)) {
+      lines.push('', '  Indexes {');
+      if (hasCompositePk) {
+        lines.push(`    (${pkCols.map((c) => c.name).join(', ')}) [pk]`);
+      }
+      for (const idx of table.indexes || []) {
+        lines.push(`    (${idx.columns.join(', ')})${idx.unique ? ' [unique]' : ''}`);
+      }
+      lines.push('  }');
     }
     lines.push('}');
     lines.push('');
@@ -1043,8 +1306,9 @@ export function generateDbml(doc: SchemaDocument): string {
 
   if (doc.relationships.length > 0) {
     for (const rel of doc.relationships) {
-      const op = rel.cardinality === 'one-to-one' ? '-' : '>';
-      lines.push(`Ref: ${rel.fromTable}.${rel.fromColumn} ${op} ${rel.toTable}.${rel.toColumn}`);
+      const op = rel.cardinality === 'one-to-one' ? '-' : rel.cardinality === 'one-to-many' ? '<' : '>';
+      const del = rel.onDelete ? ` [delete: ${rel.onDelete.toLowerCase()}]` : '';
+      lines.push(`Ref: ${rel.fromTable}.${rel.fromColumn} ${op} ${rel.toTable}.${rel.toColumn}${del}`);
     }
   }
 
@@ -1728,10 +1992,18 @@ export function generateTerraformHcl(elements: any[], boardTitle = 'System Archi
   ];
 
   const usedIds = new Set<string>();
+  const isSubnetBoundary = (el: any) => {
+    const label = `${el.text || ''} ${el.name || ''} ${el.roleLayer || ''} ${el.subtitle || ''}`.toLowerCase();
+    return /\bsubnet\b|\bpublic\s+az\b|\bprivate\s+az\b|availability\s+zone|\baz[-_\s]?[a-z0-9]/i.test(label);
+  };
+  const vpcBoundaries = vpcs.filter((v) => !isSubnetBoundary(v));
+  const subnetBoundaries = vpcs.filter((v) => isSubnetBoundary(v));
+  const vpcResourceRefs: Array<{ el: any; tfId: string }> = [];
 
-  for (const vpc of vpcs) {
+  for (const vpc of vpcBoundaries) {
     const name = (vpc.text || vpc.name || 'production_vpc').split('\n')[0].trim();
     const tfId = sanitizeTfId(name, usedIds);
+    vpcResourceRefs.push({ el: vpc, tfId });
     lines.push(
       `resource "aws_vpc" "${tfId}" {`,
       '  cidr_block           = "10.0.0.0/16"',
@@ -1747,6 +2019,52 @@ export function generateTerraformHcl(elements: any[], boardTitle = 'System Archi
     );
   }
 
+  if (subnetBoundaries.length > 0 && vpcResourceRefs.length === 0) {
+    const defaultVpcId = sanitizeTfId('main_vpc', usedIds);
+    vpcResourceRefs.push({ el: null, tfId: defaultVpcId });
+    lines.push(
+      `resource "aws_vpc" "${defaultVpcId}" {`,
+      '  cidr_block           = "10.0.0.0/16"',
+      '  enable_dns_hostnames = true',
+      '  enable_dns_support   = true',
+      '  tags = {',
+      '    Name      = "Main VPC"',
+      '    ManagedBy = "Calque Architect"',
+      '  }',
+      '}',
+      ''
+    );
+  }
+
+  subnetBoundaries.forEach((sub, idx) => {
+    const name = (sub.text || sub.name || `subnet_${idx + 1}`).split('\n')[0].trim();
+    const tfId = sanitizeTfId(name, usedIds);
+    const isPublic = /\bpublic\b/i.test(`${name} ${sub.subtitle || ''}`);
+    const enclosing = vpcResourceRefs.find((v) => {
+      if (!v.el) return false;
+      const cx = sub.x + (sub.width || 0) / 2;
+      const cy = sub.y + (sub.height || 0) / 2;
+      return cx >= v.el.x && cx <= v.el.x + v.el.width && cy >= v.el.y && cy <= v.el.y + v.el.height;
+    }) || vpcResourceRefs[0];
+    const cidrMatch = `${name} ${sub.subtitle || ''}`.match(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\/\d{1,2}\b/);
+    const cidrBlock = cidrMatch ? cidrMatch[0] : `10.0.${idx + 1}.0/24`;
+
+    lines.push(
+      `resource "aws_subnet" "${tfId}" {`,
+      `  vpc_id                  = aws_vpc.${enclosing.tfId}.id`,
+      `  cidr_block              = "${cidrBlock}"`,
+      `  map_public_ip_on_launch = ${isPublic ? 'true' : 'false'}`,
+      '  tags = {',
+      `    Name      = "${name.replace(/"/g, '')}"`,
+      `    Tier      = "${isPublic ? 'public' : 'private'}"`,
+      `    Owner     = "${(sub.ownerName || 'Platform').replace(/"/g, '')}"`,
+      '    ManagedBy = "Calque Architect"',
+      '  }',
+      '}',
+      ''
+    );
+  });
+
   if (infraNodes.length === 0 && vpcs.length === 0) {
     lines.push('# Add cloud services, datastores, queues, or VPC boundaries on canvas to scaffold Terraform resources.');
     return lines.join('\n');
@@ -1759,7 +2077,45 @@ export function generateTerraformHcl(elements: any[], boardTitle = 'System Archi
     const tfId = sanitizeTfId(name, usedIds);
     const owner = (node.ownerName || 'Platform Team').replace(/"/g, '');
 
-    if (lower.includes('postgres') || lower.includes('rds') || lower.includes('database') || node.shapeVariant === 'cylinder') {
+    if (lower.includes('security group') || lower.includes('firewall') || lower.includes('waf')) {
+      lines.push(
+        `resource "aws_security_group" "${tfId}" {`,
+        `  name        = "${tfId.replace(/_/g, '-')}"`,
+        `  description = "${(subtitle || name).replace(/"/g, '')}"`,
+        ...(vpcResourceRefs[0] ? [`  vpc_id      = aws_vpc.${vpcResourceRefs[0].tfId}.id`] : []),
+        '  tags = {',
+        `    Name  = "${name.replace(/"/g, '')}"`,
+        `    Owner = "${owner}"`,
+        '  }',
+        '}',
+        ''
+      );
+    } else if (lower.includes('alb') || lower.includes('elb') || lower.includes('nlb') || lower.includes('load balancer') || node.iconKey === 'balancer') {
+      lines.push(
+        `resource "aws_lb" "${tfId}" {`,
+        `  name               = "${tfId.replace(/_/g, '-').slice(0, 32)}"`,
+        '  internal           = false',
+        '  load_balancer_type = "application"',
+        '  tags = {',
+        `    Name  = "${name.replace(/"/g, '')}"`,
+        `    Owner = "${owner}"`,
+        '  }',
+        '}',
+        ''
+      );
+    } else if (lower.includes('ec2') || lower.includes('bastion') || lower.includes('vm')) {
+      lines.push(
+        `resource "aws_instance" "${tfId}" {`,
+        '  ami           = "ami-0c55b159cbfafe1f0"',
+        '  instance_type = "t4g.small"',
+        '  tags = {',
+        `    Name  = "${name.replace(/"/g, '')}"`,
+        `    Owner = "${owner}"`,
+        '  }',
+        '}',
+        ''
+      );
+    } else if (lower.includes('postgres') || lower.includes('rds') || lower.includes('database') || node.shapeVariant === 'cylinder') {
       lines.push(
         `resource "aws_db_instance" "${tfId}" {`,
         `  identifier          = "${tfId.replace(/_/g, '-')}"`,
@@ -1984,7 +2340,16 @@ export function serializeElementsToSchemaDocument(elements: any[]): SchemaDocume
       if (!r || r.length === 0) continue;
       const colName = (r[0] || `col_${i}`).trim();
       const colType = (r[1] || 'text').trim();
-      const tag = (r[2] || '').toUpperCase();
+      const rawKey = r[2] || '';
+      const tag = rawKey.toUpperCase();
+
+      const delMatch = rawKey.match(/ON\s+DELETE\s+(CASCADE|SET\s+NULL|RESTRICT|NO\s+ACTION)/i);
+      const fkTargetMatch = rawKey.match(/FK\s*->\s*([^\s,·]+)/i);
+      let references: SchemaColumn['references'];
+      if (fkTargetMatch) {
+        const parts = fkTargetMatch[1].split('.');
+        references = { table: parts[0], column: parts[1] || 'id' };
+      }
 
       columns.push({
         name: colName,
@@ -1993,10 +2358,16 @@ export function serializeElementsToSchemaDocument(elements: any[]): SchemaDocume
         isForeignKey: tag.includes('FK'),
         isUnique: tag.includes('UQ') || tag.includes('UNIQUE'),
         isNullable: !tag.includes('NOT NULL') && !tag.includes('NN') && !tag.includes('PK'),
+        ...(references ? { references } : {}),
+        ...(delMatch ? { comment: `ON DELETE ${delMatch[1].toUpperCase()}` } : {}),
       });
     }
 
-    const tbl: SchemaTable = { name: rawName, columns };
+    const tbl: SchemaTable = {
+      name: rawName,
+      columns,
+      ...(el.tableData?.indexes?.length ? { indexes: el.tableData.indexes } : {}),
+    };
     tables.push(tbl);
     tableByName.set(rawName.toLowerCase(), tbl);
   }
@@ -2044,13 +2415,19 @@ export function serializeElementsToSchemaDocument(elements: any[]): SchemaDocume
     };
 
     const fromColumn =
-      cardinality === 'many-to-one'
-        ? findFkCol(fromTbl, toTable)
-        : findPkCol(fromTbl);
+      arrow.startBinding?.columnName ||
+      (cardinality === 'many-to-one' ? findFkCol(fromTbl, toTable) : findPkCol(fromTbl));
     const toColumn =
+      arrow.endBinding?.columnName ||
+      (cardinality === 'one-to-many' ? findFkCol(toTbl, fromTable) : findPkCol(toTbl));
+
+    const fkColObj =
       cardinality === 'one-to-many'
-        ? findFkCol(toTbl, fromTable)
-        : findPkCol(toTbl);
+        ? toTbl?.columns.find((c) => c.name === toColumn)
+        : fromTbl?.columns.find((c) => c.name === fromColumn);
+    let onDelete: SchemaRelationship['onDelete'];
+    const delMatch = fkColObj?.comment?.match(/ON DELETE (CASCADE|SET NULL|RESTRICT|NO ACTION)/i);
+    if (delMatch) onDelete = delMatch[1].toUpperCase() as SchemaRelationship['onDelete'];
 
     relationships.push({
       id: arrow.id,
@@ -2061,6 +2438,7 @@ export function serializeElementsToSchemaDocument(elements: any[]): SchemaDocume
       cardinality,
       fromMandatory: arrow.startArrowhead === 'one-mandatory' || arrow.startArrowhead === 'many-mandatory',
       toMandatory: arrow.endArrowhead === 'one-mandatory' || arrow.endArrowhead === 'many-mandatory',
+      ...(onDelete ? { onDelete } : {}),
       name: arrow.text,
     });
   }
@@ -2070,5 +2448,100 @@ export function serializeElementsToSchemaDocument(elements: any[]): SchemaDocume
     tables,
     relationships,
   };
+}
+
+/**
+ * Generates an executable SQL ALTER TABLE migration script comparing a baseline schema
+ * against a target schema (new tables, added columns, new indexes, new FKs, and dropped-column comments).
+ */
+export function computeSchemaDiffMigration(
+  baseline: SchemaDocument,
+  target: SchemaDocument,
+  dialect: 'postgresql' | 'mysql' | 'sqlite' = target.dialect || 'postgresql'
+): string {
+  const stmts: string[] = [
+    `-- Calque Schema Migration Diff (${dialect.toUpperCase()})`,
+    `-- Baseline: ${baseline.tables.length} tables -> Target: ${target.tables.length} tables`,
+  ];
+
+  const baseTables = new Map(baseline.tables.map((t) => [t.name.toLowerCase(), t]));
+  const targetTables = new Map(target.tables.map((t) => [t.name.toLowerCase(), t]));
+
+  for (const tbl of target.tables) {
+    const baseTbl = baseTables.get(tbl.name.toLowerCase());
+    if (!baseTbl) {
+      const colLines = tbl.columns.map((c) => {
+        const typeStr = mapColumnTypeToDialect(c.type, dialect);
+        const nn = !c.isNullable && !c.isPrimaryKey ? ' NOT NULL' : '';
+        const pk = c.isPrimaryKey ? ' PRIMARY KEY' : '';
+        return `  "${c.name}" ${typeStr}${pk}${nn}`;
+      });
+      stmts.push(`CREATE TABLE "${tbl.name}" (\n${colLines.join(',\n')}\n);`);
+    } else {
+      const baseCols = new Map(baseTbl.columns.map((c) => [c.name.toLowerCase(), c]));
+      const targetCols = new Map(tbl.columns.map((c) => [c.name.toLowerCase(), c]));
+
+      for (const col of tbl.columns) {
+        const prev = baseCols.get(col.name.toLowerCase());
+        if (!prev) {
+          const typeStr = mapColumnTypeToDialect(col.type, dialect);
+          const nn = !col.isNullable && !col.isPrimaryKey ? ' NOT NULL' : '';
+          stmts.push(`ALTER TABLE "${tbl.name}" ADD COLUMN "${col.name}" ${typeStr}${nn};`);
+        } else if (prev.type.toLowerCase() !== col.type.toLowerCase() && dialect !== 'sqlite') {
+          const typeStr = mapColumnTypeToDialect(col.type, dialect);
+          stmts.push(
+            dialect === 'mysql'
+              ? `ALTER TABLE \`${tbl.name}\` MODIFY COLUMN \`${col.name}\` ${typeStr};`
+              : `ALTER TABLE "${tbl.name}" ALTER COLUMN "${col.name}" TYPE ${typeStr};`
+          );
+        }
+      }
+
+      for (const prev of baseTbl.columns) {
+        if (!targetCols.has(prev.name.toLowerCase())) {
+          stmts.push(`-- Review destructive drop: ALTER TABLE "${tbl.name}" DROP COLUMN "${prev.name}";`);
+        }
+      }
+
+      const baseIdxs = new Set((baseTbl.indexes || []).map((i) => i.columns.join(',').toLowerCase()));
+      for (const idx of tbl.indexes || []) {
+        if (!baseIdxs.has(idx.columns.join(',').toLowerCase())) {
+          stmts.push(
+            `CREATE ${idx.unique ? 'UNIQUE ' : ''}INDEX "${idx.name}" ON "${tbl.name}" ("${idx.columns.join('", "')}");`
+          );
+        }
+      }
+    }
+  }
+
+  for (const prevTbl of baseline.tables) {
+    if (!targetTables.has(prevTbl.name.toLowerCase())) {
+      stmts.push(`-- Review destructive drop: DROP TABLE "${prevTbl.name}";`);
+    }
+  }
+
+  const baseRels = new Set(
+    baseline.relationships.map(
+      (r) => `${r.fromTable}.${r.fromColumn}->${r.toTable}.${r.toColumn}`.toLowerCase()
+    )
+  );
+  const targetByName = new Map(target.tables.map((t) => [t.name.toLowerCase(), t]));
+  for (const rawRel of target.relationships) {
+    const rel = resolveParentChildRelation(rawRel, targetByName);
+    if (rel.isManyToMany) continue;
+    const key = `${rel.childTable}.${rel.fkColumn}->${rel.parentTable}.${rel.pkColumn}`.toLowerCase();
+    const altKey = `${rawRel.fromTable}.${rawRel.fromColumn}->${rawRel.toTable}.${rawRel.toColumn}`.toLowerCase();
+    if (!baseRels.has(key) && !baseRels.has(altKey) && dialect !== 'sqlite') {
+      const del = rel.onDelete ? ` ON DELETE ${rel.onDelete}` : ' ON DELETE CASCADE';
+      stmts.push(
+        `ALTER TABLE "${rel.childTable}" ADD CONSTRAINT "fk_${rel.childTable.replace(/\./g, '_')}_${rel.fkColumn}" FOREIGN KEY ("${rel.fkColumn}") REFERENCES "${rel.parentTable}" ("${rel.pkColumn}")${del};`
+      );
+    }
+  }
+
+  if (stmts.length === 2) {
+    stmts.push('-- No schema differences detected.');
+  }
+  return stmts.join('\n\n');
 }
 
