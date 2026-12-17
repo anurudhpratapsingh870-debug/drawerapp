@@ -1725,11 +1725,15 @@ function AppShell() {
     (sourceScene: SceneDocument, bridgeId: CrossAppBridgeId) => {
       const result = runCrossAppBridge(bridgeId, sourceScene, scenes, appTheme);
       const nextScene = result.newScene;
+      const secondaryScenes = result.secondaryScenes || [];
       dirtySceneIdsRef.current.add(nextScene.id);
+      for (const sec of secondaryScenes) {
+        dirtySceneIdsRef.current.add(sec.id);
+      }
       setSharedScene(null);
       setUrlViewMode(false);
       setFocusElementId(null);
-      setScenes((prev) => [nextScene, ...prev]);
+      setScenes((prev) => [nextScene, ...secondaryScenes, ...prev]);
       setActiveSceneId(nextScene.id);
       setEditorInitialMode('default');
       navigateToView('editor', {
@@ -1739,6 +1743,9 @@ function AppShell() {
       });
       if (firebaseUser && workspaceId) {
         void saveCloudScene(workspaceId, firebaseUser.uid, nextScene, true);
+        for (const sec of secondaryScenes) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, sec, true);
+        }
       }
     },
     [appTheme, firebaseUser, navigateToView, scenes, workspaceId]

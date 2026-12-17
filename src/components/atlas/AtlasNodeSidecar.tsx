@@ -5,6 +5,7 @@ import {
   ATLAS_PRIORITY_META,
   ATLAS_STATUS_META,
   AtlasCloudProvider,
+  AtlasEnvironment,
   AtlasKnowledgeBacklink,
   AtlasNode,
   AtlasNodeStatus,
@@ -13,7 +14,10 @@ import {
   AtlasServiceTier,
   AtlasSourceExcerpt,
   AtlasState,
+  computeServiceReadinessScore,
   extractWikiLinksFromMarkdown,
+  formatStructuredSlaMetric,
+  sanitizeSafeHttpUrl,
 } from '../../utils/atlasEngine';
 import { IconCheck, IconPlus, IconSpark, IconTrash } from '../icons/VelumIcons';
 
@@ -366,9 +370,9 @@ export function AtlasNodeSidecar({
                 className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
               >
                 <option value="">Unset</option>
-                <option value="Tier-1">Tier-1 (Critical)</option>
-                <option value="Tier-2">Tier-2 (Standard)</option>
-                <option value="Tier-3">Tier-3 (Internal)</option>
+                <option value="Tier-1">Tier-1 (Core)</option>
+                <option value="Tier-2">Tier-2 (Std)</option>
+                <option value="Tier-3">Tier-3 (Dev)</option>
               </select>
             </label>
 
@@ -437,103 +441,345 @@ export function AtlasNodeSidecar({
             </label>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block space-y-1">
-              <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
-                SLA Metric Pill
-              </span>
-              <input
-                type="text"
-                data-testid="atlas-service-sla-input"
-                value={node.slaMetric || ''}
-                onChange={(e) =>
-                  onUpdateNode(node.id, { slaMetric: e.target.value || undefined })
-                }
-                placeholder="p99: 42ms · 99.99%"
-                className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
-              />
-            </label>
+          {(() => {
+            const readiness = computeServiceReadinessScore(node);
+            const runbookSafe = sanitizeSafeHttpUrl(node.runbookUrl);
+            const repoSafe = sanitizeSafeHttpUrl(node.repoUrl);
+            const hasUnsafeRunbook = Boolean(node.runbookUrl?.trim()) && !runbookSafe;
+            const hasUnsafeRepo = Boolean(node.repoUrl?.trim()) && !repoSafe;
 
-            <label className="block space-y-1">
-              <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
-                VPC Boundary
-              </span>
-              <input
-                type="text"
-                data-testid="atlas-service-vpc-input"
-                value={node.vpcBoundary || ''}
-                onChange={(e) =>
-                  onUpdateNode(node.id, { vpcBoundary: e.target.value || undefined })
-                }
-                placeholder="Prod VPC · us-east-1"
-                className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
-              />
-            </label>
-          </div>
+            const syncNumericSlo = (patch: {
+              observedP99Ms?: number;
+              targetP99Ms?: number;
+              availabilityPct?: number;
+              targetUptimePct?: number;
+            }) => {
+              const nextObs =
+                'observedP99Ms' in patch ? patch.observedP99Ms : node.observedP99Ms;
+              const nextTgt =
+                'targetP99Ms' in patch ? patch.targetP99Ms : node.targetP99Ms;
+              const nextAvail =
+                'availabilityPct' in patch ? patch.availabilityPct : node.availabilityPct;
+              const nextUptime =
+                'targetUptimePct' in patch ? patch.targetUptimePct : node.targetUptimePct;
+              const formatted = formatStructuredSlaMetric({
+                observedP99Ms: nextObs,
+                targetP99Ms: nextTgt,
+                availabilityPct: nextAvail,
+                targetUptimePct: nextUptime,
+              });
+              onUpdateNode(node.id, {
+                ...patch,
+                ...(formatted.slaMetric ? { slaMetric: formatted.slaMetric } : {}),
+                slaBreached: formatted.breached,
+              });
+            };
 
-          <div className="space-y-1.5">
-            <label className="block space-y-1">
-              <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
-                Runbook URL
-              </span>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="url"
-                  data-testid="atlas-service-runbook-input"
-                  value={node.runbookUrl || ''}
-                  onChange={(e) =>
-                    onUpdateNode(node.id, { runbookUrl: e.target.value || undefined })
-                  }
-                  placeholder="https://runbooks.internal/service"
-                  className="flex-1 h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
-                />
-                {node.runbookUrl && /^https?:\/\//i.test(node.runbookUrl) && (
-                  <a
-                    href={node.runbookUrl}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    data-testid="atlas-runbook-link"
-                    className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] flex items-center hover:border-[#000000] dark:hover:border-[#ffffff]"
-                  >
-                    Open ↗
-                  </a>
-                )}
-              </div>
-            </label>
+            return (
+              <>
+                {/* Production Readiness Scorecard */}
+                <div
+                  data-testid="atlas-sidecar-readiness"
+                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-65">
+                      Production Readiness
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-[5px] font-mono text-[10px] font-bold ${
+                        readiness.tier === 'Gold'
+                          ? 'bg-[#fef3c7] text-[#92400e] dark:bg-[#451a03] dark:text-[#fde68a]'
+                          : readiness.tier === 'Silver'
+                          ? 'bg-[#e2e8f0] text-[#334155] dark:bg-[#1e293b] dark:text-[#cbd5e1]'
+                          : 'bg-[#ffedd5] text-[#9a3412] dark:bg-[#431407] dark:text-[#fdba74]'
+                      }`}
+                    >
+                      {readiness.scorePct}% · {readiness.tier}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[#e6e6e6] dark:bg-[#2a2a2e] overflow-hidden">
+                    <div
+                      className={`h-full transition-all ${
+                        readiness.tier === 'Gold'
+                          ? 'bg-[#d97706]'
+                          : readiness.tier === 'Silver'
+                          ? 'bg-[#64748b]'
+                          : 'bg-[#ea580c]'
+                      }`}
+                      style={{ width: `${readiness.scorePct}%` }}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-0.5 pt-0.5">
+                    {readiness.checks.map((chk) => (
+                      <div
+                        key={chk.id}
+                        className={`flex items-center justify-between font-mono text-[9.5px] ${
+                          chk.passed ? 'text-[#166534] dark:text-[#86efac]' : 'opacity-60'
+                        }`}
+                      >
+                        <span>
+                          {chk.passed ? '✓' : '○'} {chk.label}
+                        </span>
+                        <span>+{chk.points}%</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block space-y-1">
-                <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
-                  On-Call Rotation
-                </span>
-                <input
-                  type="text"
-                  data-testid="atlas-service-oncall-input"
-                  value={node.onCall || ''}
-                  onChange={(e) =>
-                    onUpdateNode(node.id, { onCall: e.target.value || undefined })
-                  }
-                  placeholder="@core-sre-primary"
-                  className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
-                  Git Repo URL
-                </span>
-                <input
-                  type="url"
-                  data-testid="atlas-service-repo-input"
-                  value={node.repoUrl || ''}
-                  onChange={(e) =>
-                    onUpdateNode(node.id, { repoUrl: e.target.value || undefined })
-                  }
-                  placeholder="https://github.com/org/repo"
-                  className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
-                />
-              </label>
-            </div>
-          </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
+                      Observed p99 (ms)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      data-testid="atlas-obs-p99-input"
+                      value={node.observedP99Ms ?? ''}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        syncNumericSlo({
+                          observedP99Ms: raw === '' ? undefined : Math.max(0, Number(raw)),
+                        });
+                      }}
+                      placeholder="42"
+                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
+                      Target SLO p99 (ms)
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      data-testid="atlas-target-p99-input"
+                      value={node.targetP99Ms ?? ''}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        syncNumericSlo({
+                          targetP99Ms: raw === '' ? undefined : Math.max(1, Number(raw)),
+                        });
+                      }}
+                      placeholder="100"
+                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
+                      Availability (%)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={0.01}
+                      data-testid="atlas-avail-pct-input"
+                      value={node.availabilityPct ?? ''}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        syncNumericSlo({
+                          availabilityPct: raw === '' ? undefined : Math.max(0, Math.min(100, Number(raw))),
+                        });
+                      }}
+                      placeholder="99.95"
+                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
+                      Target Uptime (%)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={0.01}
+                      data-testid="atlas-target-uptime-input"
+                      value={node.targetUptimePct ?? ''}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        syncNumericSlo({
+                          targetUptimePct: raw === '' ? undefined : Math.max(0, Math.min(100, Number(raw))),
+                        });
+                      }}
+                      placeholder="99.90"
+                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
+                      SLA Metric Pill
+                    </span>
+                    <input
+                      type="text"
+                      data-testid="atlas-service-sla-input"
+                      value={node.slaMetric || ''}
+                      onChange={(e) =>
+                        onUpdateNode(node.id, { slaMetric: e.target.value || undefined })
+                      }
+                      placeholder="p99: 42ms · 99.99%"
+                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
+                      VPC Boundary
+                    </span>
+                    <input
+                      type="text"
+                      data-testid="atlas-service-vpc-input"
+                      value={node.vpcBoundary || ''}
+                      onChange={(e) =>
+                        onUpdateNode(node.id, { vpcBoundary: e.target.value || undefined })
+                      }
+                      placeholder="Prod VPC · us-east-1"
+                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
+                      Environment
+                    </span>
+                    <select
+                      data-testid="atlas-service-env-select"
+                      value={node.environment || 'prod'}
+                      onChange={(e) =>
+                        onUpdateNode(node.id, { environment: e.target.value as AtlasEnvironment })
+                      }
+                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                    >
+                      <option value="prod">Production</option>
+                      <option value="staging">Staging</option>
+                      <option value="dev">Dev</option>
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
+                      Est. Cost ($/mo)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      data-testid="atlas-service-cost-input"
+                      value={node.monthlyCostUsd ?? ''}
+                      onChange={(e) =>
+                        onUpdateNode(node.id, {
+                          monthlyCostUsd: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)),
+                        })
+                      }
+                      placeholder="320"
+                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
+                    />
+                  </label>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block space-y-1">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
+                      Runbook URL
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="url"
+                        data-testid="atlas-service-runbook-input"
+                        value={node.runbookUrl || ''}
+                        onChange={(e) =>
+                          onUpdateNode(node.id, { runbookUrl: e.target.value || undefined })
+                        }
+                        placeholder="https://runbooks.internal/service"
+                        className="flex-1 h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                      />
+                      {runbookSafe && (
+                        <a
+                          href={runbookSafe}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          data-testid="atlas-runbook-link"
+                          className="h-7 px-2 rounded-[7px] border border-[#bbf7d0] bg-[#f0fdf4] text-[#166534] dark:border-[#14532d] dark:bg-[#052e16] dark:text-[#86efac] font-mono text-[10px] font-semibold flex items-center shrink-0"
+                        >
+                          Runbook ↗
+                        </a>
+                      )}
+                    </div>
+                    {hasUnsafeRunbook && (
+                      <div
+                        data-testid="atlas-invalid-runbook-warning"
+                        className="font-mono text-[10px] text-[#dc2626]"
+                      >
+                        Blocked unsafe URL — must use http:// or https://
+                      </div>
+                    )}
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block space-y-1">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
+                        On-Call Rotation
+                      </span>
+                      <input
+                        type="text"
+                        data-testid="atlas-service-oncall-input"
+                        value={node.onCall || ''}
+                        onChange={(e) =>
+                          onUpdateNode(node.id, { onCall: e.target.value || undefined })
+                        }
+                        placeholder="@core-sre-primary"
+                        className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                      />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] opacity-60">
+                        Git Repo URL
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="url"
+                          data-testid="atlas-service-repo-input"
+                          value={node.repoUrl || ''}
+                          onChange={(e) =>
+                            onUpdateNode(node.id, { repoUrl: e.target.value || undefined })
+                          }
+                          placeholder="https://github.com/org/repo"
+                          className="flex-1 min-w-0 h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                        />
+                        {repoSafe && (
+                          <a
+                            href={repoSafe}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            data-testid="atlas-repo-link"
+                            title="Open Git Repository"
+                            className="h-7 px-1.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] font-semibold flex items-center shrink-0 hover:border-[#000000] dark:hover:border-[#ffffff]"
+                          >
+                            Repo ↗
+                          </a>
+                        )}
+                      </div>
+                      {hasUnsafeRepo && (
+                        <div
+                          data-testid="atlas-invalid-repo-warning"
+                          className="font-mono text-[10px] text-[#dc2626]"
+                        >
+                          Blocked unsafe URL
+                        </div>
+                      )}
+                    </label>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
 
           {(onTraceDependencies || onSimulateOutage) && (
             <div className="grid grid-cols-2 gap-2 pt-0.5">

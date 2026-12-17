@@ -28,6 +28,7 @@ export function FlowDmnView({
     in_tier: 'Tier1',
     in_arr: '45000',
   });
+  const [simPulseTick, setSimPulseTick] = useState(0);
 
   useEffect(() => {
     if (tables.length > 0 && !tables.some((t) => t.id === selectedTableId)) {
@@ -44,6 +45,19 @@ export function FlowDmnView({
     if (!activeTable) return null;
     return evaluateDmnTable(activeTable, testInputs);
   }, [activeTable, testInputs]);
+
+  const handleSimulateDecision = () => {
+    if (!activeTable) return;
+    setSimPulseTick((c) => c + 1);
+    const res = evaluateDmnTable(activeTable, testInputs);
+    if (res.matchedRuleIds.length > 0) {
+      onShowToast(
+        `Fired ${res.matchedRuleIds.length} rule${res.matchedRuleIds.length === 1 ? '' : 's'} (${activeTable.hitPolicy})`
+      );
+    } else {
+      onShowToast('No decision rule matched these test inputs');
+    }
+  };
 
   const ruleNodes = useMemo(
     () =>
@@ -255,39 +269,82 @@ export function FlowDmnView({
                       <thead>
                         <tr className="border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[10px] uppercase">
                           <th className="px-3 py-2.5 w-10">#</th>
-                          {activeTable.inputs.map((inp) => (
-                            <th key={inp.id} className="px-3 py-2.5 border-l border-[#e6e6e6] dark:border-[#2a2a2e]">
-                              <span className="opacity-55">IN · </span>
-                              {inp.name}
+                          {activeTable.inputs.map((inp, cIdx) => (
+                            <th key={inp.id} className="px-2.5 py-2 border-l border-[#e6e6e6] dark:border-[#2a2a2e]">
+                              <div className="flex items-center gap-1">
+                                <span className="opacity-55 shrink-0">IN·</span>
+                                <input
+                                  type="text"
+                                  aria-label={`Input column ${inp.name}`}
+                                  value={inp.name}
+                                  onChange={(e) =>
+                                    updateTable(activeTable.id, (t) => ({
+                                      ...t,
+                                      inputs: t.inputs.map((col, idx) =>
+                                        idx === cIdx ? { ...col, name: e.target.value } : col
+                                      ),
+                                    }))
+                                  }
+                                  className="w-24 bg-transparent border border-transparent hover:border-[#d4d4d8] focus:border-[#000000] dark:focus:border-[#ffffff] rounded-[4px] px-1 py-0.5 font-mono text-[10.5px] normal-case font-semibold focus:outline-none"
+                                />
+                              </div>
                             </th>
                           ))}
-                          {activeTable.outputs.map((out) => (
+                          {activeTable.outputs.map((out, oIdx) => (
                             <th
                               key={out.id}
-                              className="px-3 py-2.5 border-l-2 border-[#000000]/25 dark:border-[#ffffff]/25 bg-[#eef4fb] dark:bg-[#162133]"
+                              className="px-2.5 py-2 border-l-2 border-[#000000]/25 dark:border-[#ffffff]/25 bg-[#eef4fb] dark:bg-[#162133]"
                             >
-                              <span className="opacity-65">OUT · </span>
-                              {out.name}
+                              <div className="flex items-center gap-1">
+                                <span className="opacity-65 shrink-0">OUT·</span>
+                                <input
+                                  type="text"
+                                  aria-label={`Output column ${out.name}`}
+                                  value={out.name}
+                                  onChange={(e) =>
+                                    updateTable(activeTable.id, (t) => ({
+                                      ...t,
+                                      outputs: t.outputs.map((col, idx) =>
+                                        idx === oIdx ? { ...col, name: e.target.value } : col
+                                      ),
+                                    }))
+                                  }
+                                  className="w-24 bg-transparent border border-transparent hover:border-[#d4d4d8] focus:border-[#000000] dark:focus:border-[#ffffff] rounded-[4px] px-1 py-0.5 font-mono text-[10.5px] normal-case font-semibold focus:outline-none"
+                                />
+                              </div>
                             </th>
                           ))}
-                          <th className="px-3 py-2.5 border-l border-[#e6e6e6] dark:border-[#2a2a2e] w-10" />
+                          <th className="px-3 py-2.5 border-l border-[#e6e6e6] dark:border-[#2a2a2e] w-16 text-right">
+                            Match
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#e6e6e6] dark:divide-[#2a2a2e]">
                         {activeTable.rules.map((rule, rIdx) => {
-                          const isMatched = evalResult?.matchedRuleIds.includes(rule.id);
+                          const isMatched = Boolean(evalResult?.matchedRuleIds.includes(rule.id));
                           return (
                             <tr
                               key={rule.id}
                               data-testid={`dmn-rule-row-${rule.id}`}
-                              className={
+                              data-dmn-fired={isMatched ? 'true' : 'false'}
+                              className={`transition-colors ${
                                 isMatched
-                                  ? 'bg-[#dcfce7]/55 dark:bg-[#14532d]/30'
+                                  ? 'bg-[#dcfce7]/70 dark:bg-[#14532d]/40 ring-1 ring-inset ring-[#16a34a]/50'
                                   : 'hover:bg-[#f7f7f5]/50 dark:hover:bg-[#1b1b1f]/40'
-                              }
+                              }`}
                             >
-                              <td className="px-3 py-2 font-mono text-[11px] tabular-nums opacity-70">
-                                {rIdx + 1}
+                              <td className="px-3 py-2 font-mono text-[11px] tabular-nums opacity-75">
+                                <div className="flex items-center gap-1.5">
+                                  <span>{rIdx + 1}</span>
+                                  {isMatched && (
+                                    <span
+                                      key={`${rule.id}-${simPulseTick}`}
+                                      className="px-1.5 py-0.5 rounded-[4px] bg-[#16a34a] text-[#ffffff] text-[9px] font-bold tracking-wider"
+                                    >
+                                      FIRED
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               {activeTable.inputs.map((inp, cIdx) => (
                                 <td
@@ -365,27 +422,70 @@ export function FlowDmnView({
                     </table>
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <button
-                      type="button"
-                      data-testid="flow-dmn-add-rule-btn"
-                      onClick={() =>
-                        updateTable(activeTable.id, (t) => ({
-                          ...t,
-                          rules: [
-                            ...t.rules,
-                            {
-                              id: `r_${Date.now().toString(36)}`,
-                              inputExprs: t.inputs.map(() => '*'),
-                              outputValues: t.outputs.map(() => 'Route'),
-                            },
-                          ],
-                        }))
-                      }
-                      className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium cursor-pointer"
-                    >
-                      + Add Decision Rule
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="flow-dmn-add-rule-btn"
+                        onClick={() =>
+                          updateTable(activeTable.id, (t) => ({
+                            ...t,
+                            rules: [
+                              ...t.rules,
+                              {
+                                id: `r_${Date.now().toString(36)}`,
+                                inputExprs: t.inputs.map(() => '*'),
+                                outputValues: t.outputs.map(() => 'Route'),
+                              },
+                            ],
+                          }))
+                        }
+                        className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium cursor-pointer"
+                      >
+                        + Add Decision Rule
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="flow-dmn-add-input-btn"
+                        onClick={() =>
+                          updateTable(activeTable.id, (t) => ({
+                            ...t,
+                            inputs: [
+                              ...t.inputs,
+                              {
+                                id: `in_${Date.now().toString(36)}`,
+                                name: `input${t.inputs.length + 1}`,
+                                type: 'string',
+                              },
+                            ],
+                            rules: t.rules.map((r) => ({ ...r, inputExprs: [...r.inputExprs, '*'] })),
+                          }))
+                        }
+                        className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[11.5px] font-medium cursor-pointer"
+                      >
+                        + Input Col
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="flow-dmn-add-output-btn"
+                        onClick={() =>
+                          updateTable(activeTable.id, (t) => ({
+                            ...t,
+                            outputs: [
+                              ...t.outputs,
+                              {
+                                id: `out_${Date.now().toString(36)}`,
+                                name: `output${t.outputs.length + 1}`,
+                              },
+                            ],
+                            rules: t.rules.map((r) => ({ ...r, outputValues: [...r.outputValues, 'OK'] })),
+                          }))
+                        }
+                        className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[11.5px] font-medium cursor-pointer"
+                      >
+                        + Output Col
+                      </button>
+                    </div>
 
                     <button
                       type="button"
@@ -429,6 +529,15 @@ export function FlowDmnView({
                       </label>
                     ))}
                   </div>
+
+                  <button
+                    type="button"
+                    data-testid="dmn-simulate-btn"
+                    onClick={handleSimulateDecision}
+                    className="w-full h-9 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12.5px] font-semibold cursor-pointer hover:opacity-90"
+                  >
+                    Simulate Decision
+                  </button>
 
                   <div className="pt-3 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-2">
                     <div className="font-mono text-[10px] uppercase opacity-65">

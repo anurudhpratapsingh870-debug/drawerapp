@@ -13,16 +13,21 @@ import {
   computeFishboneLayout,
   computeNodeRollupStats,
   computeRadialMindMapLayout,
+  computeServiceReadinessScore,
+  computeTeamCatalogRollups,
   computeTimelineLayout,
   computeTopologyLayout,
   computeTopDownTreeLayout,
   computeTreeMatrixRows,
   createDefaultAtlasState,
   deleteAtlasNode,
+  detectCircularDependencies,
   dockFloatingNode,
   evaluateDecisionMatrix,
   evaluateDecisionMatrixSensitivity,
+  evaluateNodeSlaBreach,
   expandBranchWithSuggestions,
+  exportAtlasToBackstageYaml,
   exportAtlasToMarkdown,
   exportAtlasToObsidianCanvas,
   exportAtlasToOpml,
@@ -31,17 +36,22 @@ import {
   exportFlashcardsToAnkiCsv,
   extractFlashcardsFromAtlas,
   extractWikiLinksFromMarkdown,
+  formatStructuredSlaMetric,
   getFocusBranchVisibleIds,
   getMatchingFilterNodeIds,
   hydrateAtlasState,
+  importBackstageYamlToAtlas,
   importObsidianCanvasToAtlas,
   indentNode,
   inferNodeCloudProvider,
+  ingestTelemetrySnapshot,
   insertParentNode,
+  isDarkHexColor,
   isSlaMetricBreached,
   outdentNode,
   parseMarkdownOutlineToAtlas,
   reorderSiblingNode,
+  sanitizeSafeHttpUrl,
   setExpandDepth,
   simulateBlastRadius,
   spawnChildInsightFromExcerpt,
@@ -417,4 +427,97 @@ test('Studio 7 SRE Topology template, VPC boundary offsets, dependency trace, bl
   assert.ok(pgMatch?.has('an_db_postgres'));
   const zeroMatch = getMatchingFilterNodeIds({ ...topo, searchQuery: 'nonexistent_xyz' });
   assert.equal(zeroMatch?.size, 0);
+});
+
+test('Structured SLA numeric thresholds, URL sanitizer, Readiness scorecard, Circular dependency detector, Backstage YAML round-trip, Telemetry ingest, and Team rollups', () => {
+  // 1. Structured numeric SLA & breach evaluation
+  const formatted = formatStructuredSlaMetric({
+    observedP99Ms: 350,
+    targetP99Ms: 100,
+    availabilityPct: 99.95,
+    targetUptimePct: 99.9,
+  });
+  assert.match(formatted.slaMetric, /350ms/);
+  assert.equal(formatted.breached, true);
+  assert.equal(
+    isSlaMetricBreached('p99: 40ms · 99.99%', 'healthy', false, {
+      observedP99Ms: 40,
+      targetP99Ms: 100,
+      availabilityPct: 99.99,
+      targetUptimePct: 99.9,
+    }),
+    false
+  );
+  assert.equal(
+    evaluateNodeSlaBreach({
+      ...createDefaultAtlasState('atlas-service-topology').nodes[0],
+      observedP99Ms: 350,
+      targetP99Ms: 100,
+      healthStatus: 'healthy',
+    }),
+    true
+  );
+
+  // 2. URL sanitizer rejects javascript: / data: and preserves http(s)
+  assert.equal(sanitizeSafeHttpUrl('javascript:alert(1)'), null);
+  assert.equal(sanitizeSafeHttpUrl('data:text/html,<script>1</script>'), null);
+  assert.equal(sanitizeSafeHttpUrl('https://runbooks.internal/checkout'), 'https://runbooks.internal/checkout');
+  assert.equal(isDarkHexColor('#111827'), true);
+  assert.equal(isDarkHexColor('#f8fafc'), false);
+
+  // 3. Production Readiness Scorecard (0-100% Gold/Silver/Bronze)
+  const topo = createDefaultAtlasState('atlas-service-topology');
+  const goldNode = topo.nodes.find((n) => n.id === 'an_root')!;
+  const goldScore = computeServiceReadinessScore(goldNode);
+  assert.equal(goldScore.scorePct, 100);
+  assert.equal(goldScore.tier, 'Gold');
+
+  const sparseScore = computeServiceReadinessScore({
+    ...goldNode,
+    runbookUrl: 'javascript:alert(1)',
+    repoUrl: '',
+    onCall: '',
+    targetP99Ms: undefined,
+    targetUptimePct: undefined,
+    slaMetric: '',
+  });
+  assert.equal(sparseScore.scorePct, 20);
+  assert.equal(sparseScore.tier, 'Bronze');
+
+  // 4. Circular Dependency Detector
+  const cleanCycles = detectCircularDependencies(topo);
+  assert.equal(cleanCycles.hasCycle, false);
+  const withCycle = addRelationArc(topo, 'an_db_redis', 'an_root', 'Feedback Loop');
+  const detectedCycles = detectCircularDependencies(withCycle);
+  assert.equal(detectedCycles.hasCycle, true);
+  assert.ok(detectedCycles.cycleEdgeIds.size >= 1);
+  assert.ok(detectedCycles.cyclePaths.length >= 1);
+
+  // 5. Backstage catalog-info.yaml export & import round-trip
+  const yaml = exportAtlasToBackstageYaml('Core Checkout Platform', topo);
+  assert.ok(yaml.includes('apiVersion: backstage.io/v1alpha1'));
+  assert.ok(yaml.includes('dependsOn:'));
+  const reimported = importBackstageYamlToAtlas(yaml, 'Core Checkout');
+  assert.equal(reimported.viewMode, 'topology');
+  assert.equal(reimported.nodes.length, topo.nodes.length);
+  assert.ok(reimported.nodes.some((n) => n.title === 'API Gateway Edge' && n.serviceTier === 'Tier-1'));
+
+  // 6. Telemetry JSON Snapshot Ingestor
+  const snapshotJson = JSON.stringify([
+    { id: 'an_db_postgres', p99Ms: 420, targetP99Ms: 120, errorRate: 7.2, status: 'outage' },
+    { title: 'Billing & Ledger API', p99Ms: 145, targetP99Ms: 100, errorRate: 1.5 },
+  ]);
+  const ingested = ingestTelemetrySnapshot(topo, snapshotJson);
+  assert.equal(ingested.error, undefined);
+  assert.equal(ingested.updatedCount, 2);
+  assert.ok(ingested.breachedCount >= 2);
+  const pgAfter = ingested.state.nodes.find((n) => n.id === 'an_db_postgres')!;
+  assert.equal(pgAfter.healthStatus, 'outage');
+  assert.equal(pgAfter.observedP99Ms, 420);
+  assert.equal(pgAfter.slaBreached, true);
+
+  // 7. Team Catalog Rollups
+  const rollups = computeTeamCatalogRollups(ingested.state);
+  assert.ok(rollups.length >= 2);
+  assert.ok(rollups.some((r) => r.outageCount >= 1 && r.monthlyCostUsd > 0));
 });

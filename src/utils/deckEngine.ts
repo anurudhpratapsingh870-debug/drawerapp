@@ -1528,6 +1528,36 @@ export function advancePresenterStep(
 // LIVE CALQUE PORTAL RESOLVER (PULLS LIVE DATA FROM ANY OF THE 8 STUDIOS)
 // ============================================================================
 
+export function isDarkColorHex(rawColor?: string): boolean {
+  if (!rawColor) return false;
+  const c = rawColor.trim().toLowerCase();
+  if (!c || c === 'transparent') return false;
+  let r = 255;
+  let g = 255;
+  let b = 255;
+  if (c.startsWith('#')) {
+    const hex = c.slice(1);
+    if (hex.length === 3 || hex.length === 4) {
+      r = parseInt(hex[0] + hex[0], 16);
+      g = parseInt(hex[1] + hex[1], 16);
+      b = parseInt(hex[2] + hex[2], 16);
+    } else if (hex.length >= 6) {
+      r = parseInt(hex.slice(0, 2), 16);
+      g = parseInt(hex.slice(2, 4), 16);
+      b = parseInt(hex.slice(4, 6), 16);
+    }
+  } else {
+    const m = c.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    if (!m) return false;
+    r = Number(m[1]);
+    g = Number(m[2]);
+    b = Number(m[3]);
+  }
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return false;
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return lum < 0.46;
+}
+
 export function resolveLivePortalSummary(scene: SceneDocument | undefined): LivePortalSummary | null {
   if (!scene) return null;
   const appId = resolveSceneSubApp(scene);

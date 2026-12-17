@@ -1,8 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DevicePresetId,
+  FrameAlignAction,
   FrameArtboard,
   FrameArtboardDevStatus,
+  FrameCornerRadii,
+  FrameCustomShadow,
   FrameDesignTokens,
   FrameLayoutMode,
   FrameNode,
@@ -51,12 +54,23 @@ const SLICE_OPTIONS: { id: '1x-svg' | '2x-png' | '3x-webp'; label: string }[] = 
   { id: '3x-webp', label: '@3x WebP' },
 ];
 
+const FONT_FAMILIES = ['Inter', 'Geist', 'DM Sans', 'JetBrains Mono', 'Space Grotesk'];
+
+const FONT_WEIGHT_OPTIONS: { id: NonNullable<FrameNode['fontWeight']>; label: string }[] = [
+  { id: 'normal', label: '400' },
+  { id: 'medium', label: '500' },
+  { id: 'semibold', label: '600' },
+  { id: 'bold', label: '700' },
+];
+
 type CodeLangTarget = 'tailwind' | 'css' | 'tokens' | 'swiftui' | 'flutter';
 
 interface FrameInspectorPanelProps {
   state: FrameState;
   artboard: FrameArtboard | null;
   node: FrameNode | null;
+  selectedNodeIds?: string[];
+  canvasBackgroundSelected?: boolean;
   selectedEdgeId?: string | null;
   onUpdateArtboard: (artboardId: string, patch: Partial<FrameArtboard>) => void;
   onRotateArtboard?: (artboardId: string) => void;
@@ -70,8 +84,11 @@ interface FrameInspectorPanelProps {
   onDeleteNode: (artboardId: string, nodeId: string) => void;
   onPromoteMaster: (artboardId: string, nodeId: string) => void;
   onPropagateMaster: (masterId: string, sourceNode?: FrameNode) => void;
+  onResetInstanceOverrides?: (artboardId: string, nodeId: string) => void;
   onDetachInstance: (artboardId: string, nodeId: string) => void;
   onSelectMatchingNodes: (node: FrameNode) => void;
+  onAlignNodes?: (artboardId: string, nodeIds: string[], align: FrameAlignAction) => void;
+  onDistributeNodes?: (artboardId: string, nodeIds: string[], mode: 'horizontal' | 'vertical' | 'tidy') => void;
   onUpsertEdge: (edge: Omit<PrototypeEdge, 'id'>, existingEdgeId?: string) => void;
   onDeleteEdge: (edgeId: string) => void;
   onSelectEdge?: (edgeId: string | null, artboardId?: string, nodeId?: string) => void;
@@ -97,18 +114,13 @@ function downloadFile(filename: string, content: string, mime: string) {
   downloadBlob(filename, new Blob([content], { type: mime }));
 }
 
-export function exportNodeAssetSlice(
-  node: FrameNode,
-  tokens: FrameDesignTokens,
+function renderSvgSlice(
+  svgMarkup: string,
+  slug: string,
+  width: number,
+  height: number,
   slice: '1x-svg' | '2x-png' | '3x-webp'
 ) {
-  const svgMarkup = emitNodeSvg(node, tokens);
-  const slug =
-    node.label
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || node.id;
-
   if (slice === '1x-svg') {
     downloadFile(`${slug}@1x.svg`, svgMarkup, 'image/svg+xml;charset=utf-8');
     return;
@@ -122,12 +134,12 @@ export function exportNodeAssetSlice(
   const img = new Image();
   img.onload = () => {
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, node.width * scale);
-    canvas.height = Math.max(1, node.height * scale);
+    canvas.width = Math.max(1, width * scale);
+    canvas.height = Math.max(1, height * scale);
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.scale(scale, scale);
-      ctx.drawImage(img, 0, 0, node.width, node.height);
+      ctx.drawImage(img, 0, 0, width, height);
       canvas.toBlob((blob) => {
         if (blob) {
           downloadBlob(`${slug}@${scale}x.${ext}`, blob);
@@ -145,10 +157,101 @@ export function exportNodeAssetSlice(
   img.src = svgUrl;
 }
 
+export function exportNodeAssetSlice(
+  node: FrameNode,
+  tokens: FrameDesignTokens,
+  slice: '1x-svg' | '2x-png' | '3x-webp'
+) {
+  const svgMarkup = emitNodeSvg(node, tokens);
+  const slug =
+    node.label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || node.id;
+  renderSvgSlice(svgMarkup, slug, node.width, node.height, slice);
+}
+
+export function exportArtboardAssetSlice(
+  artboard: FrameArtboard,
+  tokens: FrameDesignTokens,
+  slice: '1x-svg' | '2x-png' | '3x-webp'
+) {
+  const svgMarkup = emitArtboardSvg(artboard, tokens);
+  const slug =
+    artboard.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || artboard.id;
+  renderSvgSlice(svgMarkup, slug, artboard.width, artboard.height, slice);
+}
+
+interface ScrubNumberInputProps {
+  label: string;
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  testId?: string;
+  onChange: (nextVal: number) => void;
+}
+
+function ScrubNumberInput({
+  label,
+  value,
+  min = 0,
+  max = 3600,
+  step = 1,
+  testId,
+  onChange,
+}: ScrubNumberInputProps) {
+  const scrubRef = useRef<{ startX: number; origVal: number } | null>(null);
+
+  return (
+    <label className="block space-y-1 min-w-0">
+      <span
+        onPointerDown={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          scrubRef.current = { startX: e.clientX, origVal: value };
+        }}
+        onPointerMove={(e) => {
+          if (!scrubRef.current) return;
+          const dx = e.clientX - scrubRef.current.startX;
+          const raw = scrubRef.current.origVal + Math.round(dx * 0.5) * step;
+          onChange(Math.max(min, Math.min(max, raw)));
+        }}
+        onPointerUp={() => {
+          scrubRef.current = null;
+        }}
+        title="Drag horizontally to scrub value"
+        className="block font-mono text-[10px] uppercase opacity-65 cursor-ew-resize select-none truncate"
+      >
+        {label}
+      </span>
+      <input
+        type="number"
+        data-testid={testId}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => {
+          const parsed = Number(e.target.value);
+          const next = Number.isFinite(parsed) ? parsed : min;
+          onChange(Math.max(min, Math.min(max, next)));
+        }}
+        className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px] font-mono tabular-nums"
+      />
+    </label>
+  );
+}
+
 export function FrameInspectorPanel({
   state,
   artboard,
   node,
+  selectedNodeIds = [],
+  canvasBackgroundSelected = false,
   selectedEdgeId,
   onUpdateArtboard,
   onRotateArtboard,
@@ -162,8 +265,11 @@ export function FrameInspectorPanel({
   onDeleteNode,
   onPromoteMaster,
   onPropagateMaster,
+  onResetInstanceOverrides,
   onDetachInstance,
   onSelectMatchingNodes,
+  onAlignNodes,
+  onDistributeNodes,
   onUpsertEdge,
   onDeleteEdge,
   onSelectEdge,
@@ -179,6 +285,13 @@ export function FrameInspectorPanel({
   const [copiedClasses, setCopiedClasses] = useState(false);
   const [showDiffPanel, setShowDiffPanel] = useState(false);
   const [creatingNewWire, setCreatingNewWire] = useState(false);
+  const [showIndividualRadii, setShowIndividualRadii] = useState(false);
+  const [showCustomShadow, setShowCustomShadow] = useState(false);
+  const [artboardSlices, setArtboardSlices] = useState<('1x-svg' | '2x-png' | '3x-webp')[]>([
+    '1x-svg',
+    '2x-png',
+  ]);
+  const [batchSlices, setBatchSlices] = useState<('1x-svg' | '2x-png' | '3x-webp')[]>(['1x-svg']);
 
   const nodeEdges = useMemo(
     () =>
@@ -843,27 +956,37 @@ export function FrameInspectorPanel({
                     Conditional Branch (IF / ELSE)
                   </span>
                   <div className="grid grid-cols-2 gap-1.5">
-                    <select
-                      aria-label="Condition variable"
-                      value={existingEdge?.condition?.variableName || ''}
-                      onChange={(e) => {
-                        const vName = e.target.value;
-                        saveEdgePatch({
-                          condition: vName
-                            ? { variableName: vName, operator: '==', value: true }
-                            : undefined,
-                          fallbackTargetArtboardId: vName ? otherArtboards[1]?.id : undefined,
-                        });
-                      }}
-                      className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
-                    >
-                      <option value="">Always Navigate</option>
-                      {variables.map((v) => (
-                        <option key={v.id} value={v.name}>
-                          IF {v.name} == true
-                        </option>
-                      ))}
-                    </select>
+                      <select
+                        aria-label="Condition variable"
+                        value={existingEdge?.condition?.variableName || ''}
+                        onChange={(e) => {
+                          const vName = e.target.value;
+                          const matchedVar = variables.find((v) => v.name === vName);
+                          const condition = vName
+                            ? matchedVar?.type === 'number'
+                              ? { variableName: vName, operator: '>' as const, value: 0 }
+                              : matchedVar?.type === 'string'
+                              ? { variableName: vName, operator: '!=' as const, value: '' }
+                              : { variableName: vName, operator: '==' as const, value: true }
+                            : undefined;
+                          saveEdgePatch({
+                            condition,
+                            fallbackTargetArtboardId: vName ? otherArtboards[1]?.id : undefined,
+                          });
+                        }}
+                        className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
+                      >
+                        <option value="">Always Navigate</option>
+                        {variables.map((v) => (
+                          <option key={v.id} value={v.name}>
+                            {v.type === 'number'
+                              ? `IF ${v.name} > 0`
+                              : v.type === 'string'
+                              ? `IF ${v.name} is set`
+                              : `IF ${v.name}: Enabled`}
+                          </option>
+                        ))}
+                      </select>
                     {existingEdge?.condition?.variableName && (
                       <select
                         aria-label="Fallback else screen"
@@ -1050,18 +1173,48 @@ export function FrameInspectorPanel({
   const nodeContrast = node ? resolveNodeEffectiveContrast(node, state.tokens) : null;
   const activeSlices = node?.exportSlices || ['1x-svg'];
   const isLandscape = artboard.width > artboard.height;
+  const alignTargetIds =
+    selectedNodeIds.length >= 2
+      ? selectedNodeIds
+      : node
+      ? [node.id]
+      : [];
+  const allExportableCount = state.artboards.reduce(
+    (acc, ab) => acc + ab.nodes.filter((n) => !n.hidden).length,
+    0
+  );
+
+  const cornerRadii: FrameCornerRadii = node?.cornerRadii || {
+    tl: node?.radius ?? state.tokens.radiusScale,
+    tr: node?.radius ?? state.tokens.radiusScale,
+    br: node?.radius ?? state.tokens.radiusScale,
+    bl: node?.radius ?? state.tokens.radiusScale,
+  };
+
+  const customShadow: FrameCustomShadow = node?.customShadow || {
+    x: 0,
+    y: 4,
+    blur: 14,
+    spread: 0,
+  };
 
   return (
     <aside
       data-testid="frame-design-inspector"
       aria-label="Design Properties Inspector"
-      className="w-full lg:w-[332px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex flex-col overflow-hidden"
+      className="w-full lg:w-[336px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
         <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold truncate">
-          {node ? `Element · ${node.type}` : 'Artboard Properties'}
+          {canvasBackgroundSelected
+            ? 'Canvas · Batch Export'
+            : selectedNodeIds.length > 1
+            ? `${selectedNodeIds.length} Layers Selected`
+            : node
+            ? `Element · ${node.type}`
+            : 'Artboard Properties'}
         </span>
-        {node && (
+        {node && !canvasBackgroundSelected && (
           <button
             type="button"
             onClick={() => onDeleteNode(artboard.id, node.id)}
@@ -1073,8 +1226,125 @@ export function FrameInspectorPanel({
         )}
       </div>
 
+      {/* Top Align & Distribute Bar */}
+      {!canvasBackgroundSelected && (
+        <div
+          data-testid="frame-align-bar"
+          className="px-3 py-2 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/60 dark:bg-[#111113]/60 space-y-1.5"
+        >
+          <div className="grid grid-cols-6 gap-1">
+            {(
+              [
+                { id: 'left', label: '⇤', title: 'Align Left' },
+                { id: 'center', label: '↔', title: 'Align Center' },
+                { id: 'right', label: '⇥', title: 'Align Right' },
+                { id: 'top', label: '⤒', title: 'Align Top' },
+                { id: 'middle', label: '↕', title: 'Align Middle' },
+                { id: 'bottom', label: '⤓', title: 'Align Bottom' },
+              ] as const
+            ).map((btn) => (
+              <button
+                key={btn.id}
+                type="button"
+                title={btn.title}
+                aria-label={btn.title}
+                disabled={alignTargetIds.length === 0 || !onAlignNodes}
+                onClick={() => onAlignNodes?.(artboard.id, alignTargetIds, btn.id)}
+                className="h-6 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] disabled:opacity-35 font-mono text-[11px] cursor-pointer"
+              >
+                {btn.label}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            {(
+              [
+                { id: 'horizontal', label: 'Dist H' },
+                { id: 'vertical', label: 'Dist V' },
+                { id: 'tidy', label: 'Tidy Up' },
+              ] as const
+            ).map((dist) => (
+              <button
+                key={dist.id}
+                type="button"
+                disabled={selectedNodeIds.length < 2 || !onDistributeNodes}
+                onClick={() => onDistributeNodes?.(artboard.id, selectedNodeIds, dist.id)}
+                className="h-6 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] disabled:opacity-35 font-mono text-[10px] cursor-pointer whitespace-nowrap"
+              >
+                {dist.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
-        {node ? (
+        {canvasBackgroundSelected ? (
+          <>
+            <div
+              data-testid="frame-batch-export-panel"
+              className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-3"
+            >
+              <div>
+                <div className="font-mono text-[10px] uppercase opacity-65">
+                  Canvas Batch Export
+                </div>
+                <div className="font-semibold text-[13px] mt-0.5">
+                  All Exportable Layers &amp; Screens
+                </div>
+                <p className="text-[11.5px] opacity-70 mt-1 leading-snug">
+                  Export every visible layer ({allExportableCount}) and artboard ({state.artboards.length}) across this file at selected scales.
+                </p>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {SLICE_OPTIONS.map((sliceOpt) => {
+                  const checked = batchSlices.includes(sliceOpt.id);
+                  return (
+                    <button
+                      key={sliceOpt.id}
+                      type="button"
+                      data-testid={`frame-batch-slice-${sliceOpt.id}`}
+                      onClick={() =>
+                        setBatchSlices((prev) =>
+                          prev.includes(sliceOpt.id)
+                            ? prev.filter((s) => s !== sliceOpt.id)
+                            : [...prev, sliceOpt.id]
+                        )
+                      }
+                      className={`h-7 rounded-[6px] border font-mono text-[10px] cursor-pointer whitespace-nowrap ${
+                        checked
+                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent font-semibold'
+                          : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416]'
+                      }`}
+                    >
+                      {sliceOpt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                data-testid="frame-batch-export-btn"
+                disabled={batchSlices.length === 0}
+                onClick={() => {
+                  state.artboards.forEach((ab) => {
+                    batchSlices.forEach((s) => exportArtboardAssetSlice(ab, state.tokens, s));
+                    ab.nodes
+                      .filter((n) => !n.hidden && (n.exportSlices?.length || n.isMaster || n.type === 'icon' || n.type === 'button'))
+                      .slice(0, 6)
+                      .forEach((n) => {
+                        batchSlices.forEach((s) => exportNodeAssetSlice(n, state.tokens, s));
+                      });
+                  });
+                }}
+                className="w-full h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
+              >
+                <IconDownload size={13} />
+                <span>Batch Export All Exportable Layers</span>
+              </button>
+            </div>
+          </>
+        ) : node ? (
           <>
             {/* Component Master / Instance Actions + Multi-Edit */}
             <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5 space-y-2">
@@ -1083,7 +1353,11 @@ export function FrameInspectorPanel({
                   {node.isMaster
                     ? '◆ Master Component'
                     : node.masterId
-                    ? '◇ Linked Instance'
+                    ? `◇ Linked Instance${
+                        (node.instanceOverrides?.length || 0) > 0
+                          ? ` (${node.instanceOverrides!.length} override)`
+                          : ''
+                      }`
                     : 'Local Element'}
                 </span>
                 {nodeContrast && (
@@ -1122,8 +1396,18 @@ export function FrameInspectorPanel({
                       onClick={() => onPropagateMaster(node.masterId!, node)}
                       className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                     >
-                      Push to Instances
+                      {node.isMaster ? 'Sync to Instances' : 'Push to Instances'}
                     </button>
+                    {!node.isMaster && onResetInstanceOverrides && (
+                      <button
+                        type="button"
+                        data-testid="frame-reset-overrides-btn"
+                        onClick={() => onResetInstanceOverrides(artboard.id, node.id)}
+                        className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer whitespace-nowrap"
+                      >
+                        Reset Overrides
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onDetachInstance(artboard.id, node.id)}
@@ -1240,6 +1524,7 @@ export function FrameInspectorPanel({
               <label className="block space-y-1">
                 <span className="font-mono text-[10px] uppercase opacity-65">Surface Variant</span>
                 <select
+                  data-testid="frame-node-variant-select"
                   value={node.variant || 'surface'}
                   onChange={(e) =>
                     onUpdateNode(artboard.id, node.id, {
@@ -1293,13 +1578,23 @@ export function FrameInspectorPanel({
                 </select>
               </label>
 
-              <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">Elevation Shadow</span>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] uppercase opacity-65">Shadow</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomShadow((v) => !v)}
+                    className="font-mono text-[9.5px] underline opacity-75 cursor-pointer"
+                  >
+                    {showCustomShadow ? 'Preset' : 'Custom'}
+                  </button>
+                </div>
                 <select
                   value={node.shadow || 'none'}
                   onChange={(e) =>
                     onUpdateNode(artboard.id, node.id, {
                       shadow: e.target.value as FrameNodeShadow,
+                      customShadow: undefined,
                     })
                   }
                   className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[11.5px]"
@@ -1309,12 +1604,94 @@ export function FrameInspectorPanel({
                   <option value="md">Elevated MD</option>
                   <option value="lg">Floating LG</option>
                 </select>
-              </label>
+              </div>
+            </div>
+
+            {showCustomShadow && (
+              <div className="grid grid-cols-4 gap-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2">
+                {(['x', 'y', 'blur', 'spread'] as const).map((k) => (
+                  <ScrubNumberInput
+                    key={k}
+                    label={k.toUpperCase()}
+                    value={customShadow[k]}
+                    min={-24}
+                    max={64}
+                    onChange={(v) =>
+                      onUpdateNode(artboard.id, node.id, {
+                        customShadow: { ...customShadow, [k]: v },
+                      })
+                    }
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Fill, Stroke & Opacity */}
+            <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase opacity-65">Opacity</span>
+                <span className="font-mono text-[10.5px] tabular-nums">
+                  {Math.round((node.opacity ?? 1) * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                aria-label="Layer opacity"
+                min={10}
+                max={100}
+                value={Math.round((node.opacity ?? 1) * 100)}
+                onChange={(e) =>
+                  onUpdateNode(artboard.id, node.id, {
+                    opacity: Math.max(0.1, Math.min(1, Number(e.target.value) / 100)),
+                  })
+                }
+                className="w-full accent-[#000000] dark:accent-[#ffffff] cursor-pointer"
+              />
+              <div className="grid grid-cols-3 gap-2 items-end">
+                <label className="block space-y-1">
+                  <span className="font-mono text-[10px] uppercase opacity-65">Fill</span>
+                  <input
+                    type="color"
+                    aria-label="Node fill color"
+                    data-testid="frame-node-fill-input"
+                    value={node.fill || '#ffffff'}
+                    onChange={(e) =>
+                      onUpdateNode(artboard.id, node.id, {
+                        variant: node.variant === 'primary' ? 'primary' : 'pastel',
+                        fill: e.target.value,
+                      })
+                    }
+                    className="w-full h-7 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-transparent cursor-pointer"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="font-mono text-[10px] uppercase opacity-65">Stroke</span>
+                  <input
+                    type="color"
+                    aria-label="Node stroke color"
+                    value={node.strokeColor || '#e6e6e6'}
+                    onChange={(e) =>
+                      onUpdateNode(artboard.id, node.id, {
+                        strokeColor: e.target.value,
+                        strokeWidth: node.strokeWidth ?? 1,
+                      })
+                    }
+                    className="w-full h-7 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-transparent cursor-pointer"
+                  />
+                </label>
+                <ScrubNumberInput
+                  label="Stroke W"
+                  value={node.strokeWidth ?? 1}
+                  min={0}
+                  max={8}
+                  onChange={(v) => onUpdateNode(artboard.id, node.id, { strokeWidth: v })}
+                />
+              </div>
             </div>
 
             {node.variant === 'pastel' && (
               <div className="space-y-1.5">
-                <span className="font-mono text-[10px] uppercase opacity-65">Pastel Fill</span>
+                <span className="font-mono text-[10px] uppercase opacity-65">Pastel Swatches</span>
                 <div className="flex items-center gap-2">
                   {PASTEL_SWATCHES.map((hex) => (
                     <button
@@ -1334,105 +1711,207 @@ export function FrameInspectorPanel({
               </div>
             )}
 
-            {/* Responsive Pinning Constraints */}
-            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-              <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">H-Constraint</span>
+            {/* Typography Controls */}
+            <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <span className="font-mono text-[10px] uppercase opacity-65">Typography</span>
+              <div className="grid grid-cols-2 gap-2">
                 <select
-                  value={node.constraints?.horizontal || 'scale'}
+                  aria-label="Font family"
+                  value={node.fontFamily || 'Inter'}
                   onChange={(e) =>
-                    onUpdateNode(artboard.id, node.id, {
-                      constraints: {
-                        horizontal: e.target.value as FrameNodeConstraints['horizontal'],
-                        vertical: node.constraints?.vertical || 'top',
-                      },
-                    })
+                    onUpdateNode(artboard.id, node.id, { fontFamily: e.target.value })
                   }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[11.5px]"
+                  className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
                 >
-                  <option value="scale">Stretch / Scale</option>
-                  <option value="left">Pin Left</option>
-                  <option value="center">Pin Center</option>
-                  <option value="right">Pin Right</option>
+                  {FONT_FAMILIES.map((ff) => (
+                    <option key={ff} value={ff}>
+                      {ff}
+                    </option>
+                  ))}
                 </select>
-              </label>
-
-              <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">Radius (px)</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={32}
-                  value={node.radius ?? state.tokens.radiusScale}
-                  onChange={(e) =>
-                    onUpdateNode(artboard.id, node.id, {
-                      radius: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px] font-mono tabular-nums"
+                <div className="grid grid-cols-4 gap-0.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-0.5 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+                  {FONT_WEIGHT_OPTIONS.map((fw) => (
+                    <button
+                      key={fw.id}
+                      type="button"
+                      onClick={() =>
+                        onUpdateNode(artboard.id, node.id, { fontWeight: fw.id })
+                      }
+                      className={`rounded-[5px] font-mono text-[10px] cursor-pointer ${
+                        (node.fontWeight || 'semibold') === fw.id
+                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                          : 'opacity-70'
+                      }`}
+                    >
+                      {fw.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <ScrubNumberInput
+                  label="Size"
+                  value={node.fontSize ?? 13}
+                  min={10}
+                  max={48}
+                  onChange={(v) => onUpdateNode(artboard.id, node.id, { fontSize: v })}
                 />
-              </label>
+                <ScrubNumberInput
+                  label="Line H (%)"
+                  value={Math.round((node.lineHeight ?? 1.4) * 100)}
+                  min={100}
+                  max={220}
+                  onChange={(v) =>
+                    onUpdateNode(artboard.id, node.id, { lineHeight: Number((v / 100).toFixed(2)) })
+                  }
+                />
+                <ScrubNumberInput
+                  label="Track"
+                  value={node.letterSpacing ?? 0}
+                  min={-2}
+                  max={8}
+                  onChange={(v) => onUpdateNode(artboard.id, node.id, { letterSpacing: v })}
+                />
+              </div>
             </div>
 
-            {/* Geometry */}
-            <div className="grid grid-cols-2 gap-2 font-mono tabular-nums">
-              <label className="block space-y-1">
-                <span className="text-[10px] uppercase opacity-65">X</span>
-                <input
-                  type="number"
-                  value={node.x}
-                  onChange={(e) =>
-                    onUpdateNode(artboard.id, node.id, {
-                      x: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-[10px] uppercase opacity-65">Y</span>
-                <input
-                  type="number"
-                  value={node.y}
-                  onChange={(e) =>
-                    onUpdateNode(artboard.id, node.id, {
-                      y: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-[10px] uppercase opacity-65">Width</span>
-                <input
-                  type="number"
-                  min={32}
-                  value={node.width}
-                  onChange={(e) =>
-                    onUpdateNode(artboard.id, node.id, {
-                      width: Math.max(32, Number(e.target.value) || 32),
-                    })
-                  }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-[10px] uppercase opacity-65">Height</span>
-                <input
-                  type="number"
-                  min={28}
-                  value={node.height}
-                  onChange={(e) =>
-                    onUpdateNode(artboard.id, node.id, {
-                      height: Math.max(28, Number(e.target.value) || 28),
-                    })
-                  }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
-                />
-              </label>
+            {/* Responsive Pinning, Scroll Position & Corner Radii */}
+            <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block space-y-1">
+                  <span className="font-mono text-[10px] uppercase opacity-65">H-Constraint</span>
+                  <select
+                    value={node.constraints?.horizontal || 'scale'}
+                    onChange={(e) =>
+                      onUpdateNode(artboard.id, node.id, {
+                        constraints: {
+                          horizontal: e.target.value as FrameNodeConstraints['horizontal'],
+                          vertical: node.constraints?.vertical || 'top',
+                        },
+                      })
+                    }
+                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[11.5px]"
+                  >
+                    <option value="scale">Stretch / Scale</option>
+                    <option value="left">Pin Left</option>
+                    <option value="center">Pin Center</option>
+                    <option value="right">Pin Right</option>
+                  </select>
+                </label>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] uppercase opacity-65">Radius (px)</span>
+                    <button
+                      type="button"
+                      data-testid="frame-individual-radii-toggle"
+                      onClick={() => setShowIndividualRadii((v) => !v)}
+                      className="font-mono text-[9.5px] underline opacity-75 cursor-pointer"
+                    >
+                      {showIndividualRadii ? 'Uniform' : 'Corners'}
+                    </button>
+                  </div>
+                  <input
+                    type="number"
+                    data-testid="frame-node-radius-input"
+                    min={0}
+                    max={64}
+                    value={node.radius ?? state.tokens.radiusScale}
+                    onChange={(e) => {
+                      const nextR = Math.max(0, Number(e.target.value) || 0);
+                      onUpdateNode(artboard.id, node.id, {
+                        radius: nextR,
+                        cornerRadii: undefined,
+                      });
+                    }}
+                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[12px] font-mono tabular-nums"
+                  />
+                </div>
+              </div>
+
+              {(showIndividualRadii || Boolean(node.cornerRadii)) && (
+                <div
+                  data-testid="frame-corner-radii-grid"
+                  className="grid grid-cols-4 gap-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2"
+                >
+                  {(['tl', 'tr', 'br', 'bl'] as const).map((corner) => (
+                    <ScrubNumberInput
+                      key={corner}
+                      label={corner.toUpperCase()}
+                      testId={`frame-radius-${corner}`}
+                      value={cornerRadii[corner]}
+                      min={0}
+                      max={64}
+                      onChange={(v) =>
+                        onUpdateNode(artboard.id, node.id, {
+                          cornerRadii: { ...cornerRadii, [corner]: v },
+                        })
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Fix Position While Scrolling */}
+              <div className="space-y-1">
+                <span className="font-mono text-[10px] uppercase opacity-65">
+                  Scroll Behavior (Play Mode)
+                </span>
+                <div className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      { id: 'none', label: 'Scrolls' },
+                      { id: 'top', label: 'Fix Top' },
+                      { id: 'bottom', label: 'Fix Bottom' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`frame-sticky-${opt.id}`}
+                      onClick={() => onUpdateNode(artboard.id, node.id, { sticky: opt.id })}
+                      className={`h-7 rounded-[6px] border text-[11px] font-medium cursor-pointer whitespace-nowrap ${
+                        (node.sticky || 'none') === opt.id
+                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
+                          : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
-            {/* Multi-Scale Asset Slicing */}
+            {/* Geometry with Scrubbable Labels */}
+            <div className="grid grid-cols-2 gap-2">
+              <ScrubNumberInput
+                label="X"
+                value={node.x}
+                min={0}
+                onChange={(v) => onUpdateNode(artboard.id, node.id, { x: v })}
+              />
+              <ScrubNumberInput
+                label="Y"
+                value={node.y}
+                min={0}
+                onChange={(v) => onUpdateNode(artboard.id, node.id, { y: v })}
+              />
+              <ScrubNumberInput
+                label="Width"
+                value={node.width}
+                min={32}
+                onChange={(v) => onUpdateNode(artboard.id, node.id, { width: v })}
+              />
+              <ScrubNumberInput
+                label="Height"
+                value={node.height}
+                min={28}
+                onChange={(v) => onUpdateNode(artboard.id, node.id, { height: v })}
+              />
+            </div>
+
+            {/* Multi-Scale Asset Slicing (Node Selection) */}
             <div
               data-testid="frame-asset-slicing"
               className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2"
@@ -1528,42 +2007,107 @@ export function FrameInspectorPanel({
                   {isLandscape ? 'Landscape ⇄ Portrait' : 'Portrait ⇄ Landscape'}
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-2 font-mono tabular-nums">
-                <label className="block space-y-1">
-                  <span className="text-[10px] uppercase opacity-65">Width (px)</span>
-                  <input
-                    type="number"
-                    data-testid="frame-artboard-width-input"
-                    min={260}
-                    max={1920}
-                    value={artboard.width}
-                    onChange={(e) => {
-                      const nextW = Math.max(260, Math.min(1920, Number(e.target.value) || 260));
-                      if (onResizeArtboardWidth) {
-                        onResizeArtboardWidth(artboard.id, nextW);
-                      } else {
-                        onUpdateArtboard(artboard.id, { width: nextW });
-                      }
-                    }}
-                    className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-[10px] uppercase opacity-65">Height (px)</span>
-                  <input
-                    type="number"
-                    data-testid="frame-artboard-height-input"
-                    min={260}
-                    max={3600}
-                    value={artboard.height}
-                    onChange={(e) => {
-                      const nextH = Math.max(260, Math.min(3600, Number(e.target.value) || 260));
-                      onUpdateArtboard(artboard.id, { height: nextH, minHeight: nextH });
-                    }}
-                    className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
-                  />
-                </label>
+              <div className="grid grid-cols-2 gap-2">
+                <ScrubNumberInput
+                  label="Width (px)"
+                  testId="frame-artboard-width-input"
+                  value={artboard.width}
+                  min={260}
+                  max={1920}
+                  onChange={(nextW) => {
+                    if (onResizeArtboardWidth) {
+                      onResizeArtboardWidth(artboard.id, nextW);
+                    } else {
+                      onUpdateArtboard(artboard.id, { width: nextW });
+                    }
+                  }}
+                />
+                <ScrubNumberInput
+                  label="Height (px)"
+                  testId="frame-artboard-height-input"
+                  value={artboard.height}
+                  min={260}
+                  max={3600}
+                  onChange={(nextH) =>
+                    onUpdateArtboard(artboard.id, { height: nextH, minHeight: nextH })
+                  }
+                />
               </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <span className="font-mono text-[10px] uppercase opacity-65">
+                  Scrollable Artboard
+                </span>
+                <button
+                  type="button"
+                  data-testid="frame-artboard-scrollable-toggle"
+                  onClick={() =>
+                    onUpdateArtboard(artboard.id, { scrollable: !artboard.scrollable })
+                  }
+                  className={`h-6 px-2.5 rounded-[6px] border font-mono text-[10px] cursor-pointer ${
+                    artboard.scrollable || artboard.height > 852
+                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
+                      : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                  }`}
+                >
+                  {artboard.scrollable || artboard.height > 852 ? 'Vertical Scroll On' : 'Fixed'}
+                </button>
+              </div>
+            </div>
+
+            {/* Persistent Artboard Asset Slicing Export */}
+            <div
+              data-testid="frame-asset-slicing"
+              className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase opacity-65">
+                  Asset Slicing Export
+                </span>
+                <span className="font-mono text-[10px] opacity-55 tabular-nums">
+                  {artboardSlices.length} selected
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {SLICE_OPTIONS.map((sliceOpt) => {
+                  const checked = artboardSlices.includes(sliceOpt.id);
+                  return (
+                    <button
+                      key={sliceOpt.id}
+                      type="button"
+                      data-testid={`frame-slice-toggle-${sliceOpt.id}`}
+                      onClick={() =>
+                        setArtboardSlices((prev) =>
+                          prev.includes(sliceOpt.id)
+                            ? prev.filter((s) => s !== sliceOpt.id)
+                            : [...prev, sliceOpt.id]
+                        )
+                      }
+                      className={`h-7 rounded-[6px] border font-mono text-[10px] cursor-pointer whitespace-nowrap ${
+                        checked
+                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent font-semibold'
+                          : 'border-[#e6e6e6] dark:border-[#2a2a2e] opacity-75'
+                      }`}
+                    >
+                      {sliceOpt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                data-testid="frame-export-slices-btn"
+                disabled={artboardSlices.length === 0}
+                onClick={() => {
+                  artboardSlices.forEach((s) => exportArtboardAssetSlice(artboard, state.tokens, s));
+                }}
+                className="w-full h-7 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
+              >
+                <IconDownload size={12} />
+                <span>
+                  Export {artboardSlices.length} Artboard Slice{artboardSlices.length === 1 ? '' : 's'}
+                </span>
+              </button>
             </div>
 
             {/* 2D Flexbox & CSS Grid Auto-Layout Engine */}
@@ -1618,35 +2162,21 @@ export function FrameInspectorPanel({
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2 font-mono tabular-nums pt-1">
-                <label className="block space-y-1">
-                  <span className="text-[10px] uppercase opacity-65">Gap (px)</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={48}
-                    value={artboard.gap}
-                    onChange={(e) => {
-                      const nextGap = Math.max(0, Number(e.target.value) || 0);
-                      onUpdateArtboard(artboard.id, { gap: nextGap });
-                    }}
-                    className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
-                  />
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-[10px] uppercase opacity-65">Padding (px)</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={64}
-                    value={artboard.padding}
-                    onChange={(e) => {
-                      const nextPad = Math.max(0, Number(e.target.value) || 0);
-                      onUpdateArtboard(artboard.id, { padding: nextPad });
-                    }}
-                    className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
-                  />
-                </label>
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <ScrubNumberInput
+                  label="Gap (px)"
+                  value={artboard.gap}
+                  min={0}
+                  max={48}
+                  onChange={(nextGap) => onUpdateArtboard(artboard.id, { gap: nextGap })}
+                />
+                <ScrubNumberInput
+                  label="Padding (px)"
+                  value={artboard.padding}
+                  min={0}
+                  max={64}
+                  onChange={(nextPad) => onUpdateArtboard(artboard.id, { padding: nextPad })}
+                />
               </div>
             </div>
 

@@ -128,6 +128,7 @@ export function DeckStudioApp({
   const [gridStatusFilter, setGridStatusFilter] = useState<'all' | DeckSlideStatus>('all');
   const [dragSlideId, setDragSlideId] = useState<string | null>(null);
   const [dragOverSlideId, setDragOverSlideId] = useState<string | null>(null);
+  const [dropInsertIdx, setDropInsertIdx] = useState<number | null>(null);
   const [addSlideMenuOpen, setAddSlideMenuOpen] = useState(false);
 
   // Team Master Slides
@@ -158,6 +159,9 @@ export function DeckStudioApp({
   deckStateRef.current = deckState;
   const boardMenuRef = useRef<HTMLDivElement | null>(null);
   const addSlideMenuRef = useRef<HTMLDivElement | null>(null);
+  const thumbListRef = useRef<HTMLDivElement | null>(null);
+  const dragSlideIdRef = useRef<string | null>(null);
+  const dropInsertIdxRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -1016,7 +1020,7 @@ export function DeckStudioApp({
                             onClick={() =>
                               commitDeckState(reorderDeckSlide(deckState, slide.id, 'up'))
                             }
-                            className="h-6 px-1.5 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] disabled:opacity-30 cursor-pointer"
+                            className="h-6 px-1.5 rounded border border-[#d4d4d8] dark:border-[#3f3f46] dark:bg-[#1b1b1f] disabled:border-[#e4e4e7] dark:disabled:border-[#2e2e34] disabled:bg-[#f4f4f5] dark:disabled:bg-[#141416] disabled:text-[#71717a] dark:disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed cursor-pointer"
                             title="Move earlier"
                           >
                             ←
@@ -1027,7 +1031,7 @@ export function DeckStudioApp({
                             onClick={() =>
                               commitDeckState(reorderDeckSlide(deckState, slide.id, 'down'))
                             }
-                            className="h-6 px-1.5 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] disabled:opacity-30 cursor-pointer"
+                            className="h-6 px-1.5 rounded border border-[#d4d4d8] dark:border-[#3f3f46] dark:bg-[#1b1b1f] disabled:border-[#e4e4e7] dark:disabled:border-[#2e2e34] disabled:bg-[#f4f4f5] dark:disabled:bg-[#141416] disabled:text-[#71717a] dark:disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed cursor-pointer"
                             title="Move later"
                           >
                             →
@@ -1099,69 +1103,150 @@ export function DeckStudioApp({
                 )}
               </div>
 
-              <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
+              <div
+                ref={thumbListRef}
+                data-testid="deck-thumb-rail-list"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  const listEl = thumbListRef.current;
+                  if (!listEl) return;
+                  const items = Array.from(
+                    listEl.querySelectorAll<HTMLElement>('[data-deck-thumb-idx]')
+                  );
+                  let nextIdx = deckState.slides.length;
+                  for (let i = 0; i < items.length; i += 1) {
+                    const rect = items[i].getBoundingClientRect();
+                    if (e.clientY < rect.top + rect.height / 2) {
+                      nextIdx = i;
+                      break;
+                    }
+                  }
+                  dropInsertIdxRef.current = nextIdx;
+                  if (dropInsertIdx !== nextIdx) {
+                    setDropInsertIdx(nextIdx);
+                  }
+                }}
+                onDragLeave={(e) => {
+                  if (
+                    thumbListRef.current &&
+                    (!e.relatedTarget || !thumbListRef.current.contains(e.relatedTarget as Node))
+                  ) {
+                    dropInsertIdxRef.current = null;
+                    setDropInsertIdx(null);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const sourceId =
+                    dragSlideIdRef.current ||
+                    dragSlideId ||
+                    e.dataTransfer.getData('text/plain');
+                  const srcIdx = deckState.slides.findIndex((s) => s.id === sourceId);
+                  let rawTarget = dropInsertIdxRef.current ?? dropInsertIdx;
+                  if (rawTarget === null && thumbListRef.current) {
+                    const items = Array.from(
+                      thumbListRef.current.querySelectorAll<HTMLElement>('[data-deck-thumb-idx]')
+                    );
+                    rawTarget = deckState.slides.length;
+                    for (let i = 0; i < items.length; i += 1) {
+                      const rect = items[i].getBoundingClientRect();
+                      if (e.clientY < rect.top + rect.height / 2) {
+                        rawTarget = i;
+                        break;
+                      }
+                    }
+                  }
+                  if (sourceId && srcIdx !== -1 && rawTarget !== null) {
+                    const finalIdx =
+                      rawTarget > srcIdx
+                        ? Math.min(deckState.slides.length - 1, rawTarget - 1)
+                        : Math.max(0, rawTarget);
+                    if (finalIdx !== srcIdx) {
+                      commitDeckState(moveDeckSlideToIndex(deckState, sourceId, finalIdx));
+                      showToast('Reordered slide');
+                    }
+                  }
+                  dragSlideIdRef.current = null;
+                  dropInsertIdxRef.current = null;
+                  setDragSlideId(null);
+                  setDropInsertIdx(null);
+                }}
+                className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2"
+              >
                 {deckState.slides.map((slide, idx) => {
                   const isSelected = slide.id === activeSlide?.id;
-                  const isDropTarget = dragOverSlideId === slide.id && dragSlideId !== slide.id;
+                  const isDragging = dragSlideId === slide.id;
+                  const srcIdx = dragSlideId
+                    ? deckState.slides.findIndex((s) => s.id === dragSlideId)
+                    : -1;
+                  const showBarBefore =
+                    dragSlideId !== null &&
+                    dropInsertIdx === idx &&
+                    srcIdx !== idx &&
+                    srcIdx !== idx - 1;
                   return (
-                    <button
-                      key={slide.id}
-                      type="button"
-                      draggable
-                      onDragStart={(e) => {
-                        setDragSlideId(slide.id);
-                        e.dataTransfer.effectAllowed = 'move';
-                        e.dataTransfer.setData('text/plain', slide.id);
-                      }}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        if (dragOverSlideId !== slide.id) setDragOverSlideId(slide.id);
-                      }}
-                      onDragLeave={() => {
-                        if (dragOverSlideId === slide.id) setDragOverSlideId(null);
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        const sourceId = dragSlideId || e.dataTransfer.getData('text/plain');
-                        if (sourceId && sourceId !== slide.id) {
-                          commitDeckState(moveDeckSlideToIndex(deckState, sourceId, idx));
-                          showToast('Reordered slide');
-                        }
-                        setDragSlideId(null);
-                        setDragOverSlideId(null);
-                      }}
-                      onDragEnd={() => {
-                        setDragSlideId(null);
-                        setDragOverSlideId(null);
-                      }}
-                      data-testid={`deck-thumb-${slide.id}`}
-                      onClick={() => handleSelectSlide(slide.id)}
-                      className={`w-full text-left p-2 rounded-[10px] border transition-all cursor-grab active:cursor-grabbing ${
-                        isDropTarget
-                          ? 'border-[#2563eb] ring-2 ring-[#2563eb] bg-[#eff6ff] dark:bg-[#172554]/40'
-                          : isSelected
-                          ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f]'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#737373]'
-                      } ${slide.hidden ? 'opacity-50' : ''}`}
-                    >
-                      <div className="flex items-center justify-between font-mono text-[9.5px] opacity-60 mb-1">
-                        <span>{String(idx + 1).padStart(2, '0')}</span>
-                        <span className="uppercase">{slide.layout}</span>
-                      </div>
-                      <div
-                        className={`rounded-[6px] border px-2 py-2 text-[11px] font-semibold leading-tight line-clamp-2 ${
-                          slide.surface === 'ink'
-                            ? 'bg-[#0a0a0b] text-[#ffffff] border-[#2a2a2e]'
-                            : slide.surface === 'cream'
-                            ? 'bg-[#f7f7f5] text-[#000000] border-[#e6e6e6]'
-                            : 'bg-[#ffffff] text-[#000000] border-[#e6e6e6]'
-                        }`}
+                    <React.Fragment key={slide.id}>
+                      {showBarBefore && (
+                        <div
+                          data-testid="deck-thumb-drop-indicator"
+                          className="h-1.5 -my-0.5 rounded-full bg-[#2563eb] shadow-xs transition-all"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        draggable
+                        data-deck-thumb-idx={idx}
+                        onDragStart={(e) => {
+                          dragSlideIdRef.current = slide.id;
+                          setDragSlideId(slide.id);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', slide.id);
+                        }}
+                        onDragEnd={() => {
+                          dragSlideIdRef.current = null;
+                          dropInsertIdxRef.current = null;
+                          setDragSlideId(null);
+                          setDropInsertIdx(null);
+                        }}
+                        data-testid={`deck-thumb-${slide.id}`}
+                        onClick={() => handleSelectSlide(slide.id)}
+                        className={`w-full text-left p-2 rounded-[10px] border transition-all cursor-grab active:cursor-grabbing ${
+                          isDragging
+                            ? 'opacity-45 border-[#2563eb] border-dashed'
+                            : isSelected
+                            ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f]'
+                            : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#737373]'
+                        } ${slide.hidden ? 'opacity-50' : ''}`}
                       >
-                        {slide.title}
-                      </div>
-                    </button>
+                        <div className="flex items-center justify-between font-mono text-[9.5px] opacity-60 mb-1">
+                          <span>{String(idx + 1).padStart(2, '0')}</span>
+                          <span className="uppercase">{slide.layout}</span>
+                        </div>
+                        <div
+                          className={`rounded-[6px] border px-2 py-2 text-[11px] font-semibold leading-tight line-clamp-2 ${
+                            slide.surface === 'ink'
+                              ? 'bg-[#0a0a0b] text-[#ffffff] border-[#2a2a2e]'
+                              : slide.surface === 'cream'
+                              ? 'bg-[#f7f7f5] text-[#000000] border-[#e6e6e6]'
+                              : 'bg-[#ffffff] text-[#000000] border-[#e6e6e6]'
+                          }`}
+                        >
+                          {slide.title}
+                        </div>
+                      </button>
+                    </React.Fragment>
                   );
                 })}
+                {dragSlideId !== null &&
+                  dropInsertIdx === deckState.slides.length &&
+                  deckState.slides.findIndex((s) => s.id === dragSlideId) !==
+                    deckState.slides.length - 1 && (
+                    <div
+                      data-testid="deck-thumb-drop-indicator"
+                      className="h-1.5 -my-0.5 rounded-full bg-[#2563eb] shadow-xs transition-all"
+                    />
+                  )}
               </div>
             </aside>
 

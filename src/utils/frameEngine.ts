@@ -66,6 +66,20 @@ export interface FrameNodeDevAnnotation {
   owner?: string;
 }
 
+export interface FrameCornerRadii {
+  tl: number;
+  tr: number;
+  br: number;
+  bl: number;
+}
+
+export interface FrameCustomShadow {
+  x: number;
+  y: number;
+  blur: number;
+  spread: number;
+}
+
 export interface FrameComponentMaster {
   id: string;
   name: string;
@@ -76,13 +90,22 @@ export interface FrameComponentMaster {
   stateVariant: FrameNodeStateVariant;
   sizeVariant: FrameNodeSizeVariant;
   radius: number;
+  cornerRadii?: FrameCornerRadii;
   fill?: string;
   textColor?: string;
+  strokeColor?: string;
+  strokeWidth?: number;
   shadow: FrameNodeShadow;
+  customShadow?: FrameCustomShadow;
+  padding?: number;
   fontSize: number;
   fontWeight: NonNullable<FrameNode['fontWeight']>;
+  fontFamily?: string;
+  lineHeight?: number;
+  letterSpacing?: number;
   defaultLabel: string;
   defaultSublabel?: string;
+  defaultItems?: string[];
   defaultWidth: number;
   defaultHeight: number;
   codeConnect?: string;
@@ -194,23 +217,32 @@ export interface FrameNode {
   height: number;
   variant?: 'primary' | 'secondary' | 'surface' | 'pastel';
   radius?: number;
+  cornerRadii?: FrameCornerRadii;
   padding?: number;
   fontSize?: number;
   fontWeight?: 'normal' | 'medium' | 'semibold' | 'bold';
+  fontFamily?: string;
+  lineHeight?: number;
+  letterSpacing?: number;
   fill?: string;
   textColor?: string;
+  strokeColor?: string;
+  strokeWidth?: number;
   items?: string[];
   constraints?: FrameNodeConstraints;
   stateVariant?: FrameNodeStateVariant;
   sizeVariant?: FrameNodeSizeVariant;
   opacity?: number;
   shadow?: FrameNodeShadow;
+  customShadow?: FrameCustomShadow;
   textStyle?: FrameTextStyle;
   sticky?: 'none' | 'top' | 'bottom';
+  groupId?: string;
   hidden?: boolean;
   locked?: boolean;
   masterId?: string;
   isMaster?: boolean;
+  instanceOverrides?: string[];
   codeConnect?: string;
   devAnnotation?: FrameNodeDevAnnotation;
   exportSlices?: ('1x-svg' | '2x-png' | '3x-webp')[];
@@ -270,6 +302,12 @@ export interface PrototypeComment {
   createdAt: string;
 }
 
+export interface FrameGuideLine {
+  id: string;
+  axis: 'x' | 'y';
+  pos: number;
+}
+
 export interface FrameState {
   version: 1;
   mode: FrameStudioMode;
@@ -277,6 +315,8 @@ export interface FrameState {
   gridSize: 8 | 16;
   showLayoutGrid: boolean;
   layoutGridStyle?: 'baseline' | 'columns-12' | 'columns-4';
+  showRulers?: boolean;
+  guides?: FrameGuideLine[];
   showTabOrder?: boolean;
   visionSimulation?: VisionSimulationMode;
   zoom: number;
@@ -1495,6 +1535,63 @@ export function createDefaultFrameState(templateId?: string): FrameState {
   };
 }
 
+export function getNextArtboardPrefixNumber(artboards: FrameArtboard[]): string {
+  let maxNum = 0;
+  for (const ab of artboards) {
+    const m = /^(\d{1,2})\s*·/.exec(ab.name.trim());
+    if (m) {
+      const parsed = parseInt(m[1], 10);
+      if (Number.isFinite(parsed) && parsed > maxNum) {
+        maxNum = parsed;
+      }
+    }
+  }
+  const next = Math.max(artboards.length + 1, maxNum + 1);
+  return String(next).padStart(2, '0');
+}
+
+export function normalizeSeededArtboards(artboards: FrameArtboard[]): FrameArtboard[] {
+  const seenPrefixes = new Set<number>();
+  let nextFallbackNum = 1;
+
+  return artboards.map((ab) => {
+    const spec = DEVICE_PRESETS[ab.preset] || DEVICE_PRESETS.mobile;
+    let width = ab.width;
+    let height = ab.height;
+
+    if (ab.preset === 'mobile') {
+      if (width === 390 || width === 375 || width === 360) width = spec.width;
+      if (height === 844 || height === 812 || height === 667) height = spec.height;
+    } else if (ab.preset === 'tablet') {
+      if (width === 834 || width === 768) width = spec.width;
+      if (height === 1194 || height === 1024) height = spec.height;
+    } else if (ab.preset === 'desktop') {
+      if (width === 1280) width = spec.width;
+      if (height === 720 || height === 800) height = spec.height;
+    }
+
+    let name = ab.name;
+    const prefixMatch = /^(\d{1,2})\s*·\s*(.+)$/.exec(ab.name.trim());
+    if (prefixMatch) {
+      const rawNum = parseInt(prefixMatch[1], 10);
+      const rest = prefixMatch[2].trim();
+      if (seenPrefixes.has(rawNum)) {
+        while (seenPrefixes.has(nextFallbackNum)) nextFallbackNum += 1;
+        seenPrefixes.add(nextFallbackNum);
+        name = `${String(nextFallbackNum).padStart(2, '0')} · ${rest}`;
+      } else {
+        seenPrefixes.add(rawNum);
+        nextFallbackNum = Math.max(nextFallbackNum, rawNum + 1);
+        name = `${String(rawNum).padStart(2, '0')} · ${rest}`;
+      }
+    }
+
+    return width !== ab.width || height !== ab.height || name !== ab.name
+      ? { ...ab, width, height, name }
+      : ab;
+  });
+}
+
 export function hydrateFrameState(scene: Pick<SceneDocument, 'studioData'>): FrameState {
   const raw = scene.studioData?.frame as Partial<FrameState> | undefined;
   if (!raw || !Array.isArray(raw.artboards) || raw.artboards.length === 0) {
@@ -1522,6 +1619,8 @@ export function hydrateFrameState(scene: Pick<SceneDocument, 'studioData'>): Fra
       raw.layoutGridStyle === 'columns-12' || raw.layoutGridStyle === 'columns-4'
         ? raw.layoutGridStyle
         : 'baseline',
+    showRulers: Boolean(raw.showRulers),
+    guides: Array.isArray(raw.guides) ? raw.guides : [],
     showTabOrder: Boolean(raw.showTabOrder),
     visionSimulation:
       raw.visionSimulation === 'protanopia' ||
@@ -1562,7 +1661,7 @@ export function hydrateFrameState(scene: Pick<SceneDocument, 'studioData'>): Fra
           { id: 'pv_plan', name: 'isProTeam', type: 'boolean', initialValue: false },
           { id: 'pv_seats', name: 'teamSeats', type: 'number', initialValue: 12 },
         ],
-    artboards: raw.artboards,
+    artboards: normalizeSeededArtboards(raw.artboards),
     edges: Array.isArray(raw.edges) ? raw.edges : [],
     comments: Array.isArray(raw.comments) ? raw.comments : [],
   };
@@ -1821,21 +1920,38 @@ function twSpacing(prefix: string, px: number): string {
   return step ? `${prefix}-${step}` : `${prefix}-[${rounded}px]`;
 }
 
-function twRadius(r: number): string {
+function twRadius(r: number, corners?: FrameCornerRadii): string {
+  if (corners) {
+    const { tl, tr, br, bl } = corners;
+    if (tl === tr && tr === br && br === bl) {
+      return twRadius(tl);
+    }
+    const fmt = (side: string, val: number) =>
+      val <= 0 ? `rounded-${side}-none` : `rounded-${side}-[${Math.round(val)}px]`;
+    return [fmt('tl', tl), fmt('tr', tr), fmt('br', br), fmt('bl', bl)].join(' ');
+  }
   if (r <= 0) return 'rounded-none';
   if (r === 4) return 'rounded';
   if (r >= 9999) return 'rounded-full';
   return `rounded-[${Math.round(r)}px]`;
 }
 
-function twShadow(shadow?: FrameNodeShadow): string {
+function twShadow(shadow?: FrameNodeShadow, customShadow?: FrameCustomShadow): string {
+  if (customShadow) {
+    const { x, y, blur, spread } = customShadow;
+    if (x === 0 && y === 0 && blur === 0 && spread === 0) return '';
+    return `shadow-[${Math.round(x)}px_${Math.round(y)}px_${Math.round(blur)}px_${Math.round(spread)}px_rgba(0,0,0,0.14)]`;
+  }
   if (!shadow || shadow === 'none') return '';
   if (shadow === 'sm') return 'shadow-sm';
   if (shadow === 'md') return 'shadow-md';
   return 'shadow-lg';
 }
 
-function cssShadow(shadow?: FrameNodeShadow): string {
+function cssShadow(shadow?: FrameNodeShadow, customShadow?: FrameCustomShadow): string {
+  if (customShadow) {
+    return `${Math.round(customShadow.x)}px ${Math.round(customShadow.y)}px ${Math.round(customShadow.blur)}px ${Math.round(customShadow.spread)}px rgba(0, 0, 0, 0.14)`;
+  }
   if (!shadow || shadow === 'none') return 'none';
   if (shadow === 'sm') return '0 1px 3px rgba(0, 0, 0, 0.08)';
   if (shadow === 'md') return '0 6px 18px rgba(0, 0, 0, 0.12)';
@@ -1844,12 +1960,31 @@ function cssShadow(shadow?: FrameNodeShadow): string {
 
 export function getNodeTailwindClasses(node: FrameNode, tokens: FrameDesignTokens): string {
   const r = node.radius ?? tokens.radiusScale;
-  const pad = node.padding ?? (node.type === 'hero' ? 20 : 16);
-  const radiusClass = twRadius(r);
+  const compactPad = tokens.density === 'compact' ? 10 : 16;
+  const pad = node.padding ?? (node.type === 'hero' ? 20 : compactPad);
+  const radiusClass = twRadius(r, node.cornerRadii);
   const padClass = twSpacing('p', pad);
-  const shadowClass = twShadow(node.shadow);
+  const shadowClass = twShadow(node.shadow, node.customShadow);
   const dark = tokens.previewMode === 'dark';
   const disabledClass = node.stateVariant === 'disabled' ? 'opacity-45 cursor-not-allowed' : '';
+  const opacityClass =
+    node.stateVariant !== 'disabled' && node.opacity !== undefined && node.opacity < 1
+      ? `opacity-[${Math.max(0, Math.min(1, Number(node.opacity.toFixed(2))))}]`
+      : '';
+  const strokeClass =
+    node.strokeColor && (node.strokeWidth ?? 1) > 0
+      ? `border-[${Math.round(node.strokeWidth ?? 1)}px] border-[${node.strokeColor}]`
+      : '';
+  const fontClass =
+    node.fontFamily && node.fontFamily !== 'Inter'
+      ? `font-['${node.fontFamily.replace(/\s+/g, '_')}']`
+      : '';
+  const lhClass = node.lineHeight ? `leading-[${node.lineHeight}]` : '';
+  const lsClass =
+    node.letterSpacing !== undefined && node.letterSpacing !== 0
+      ? `tracking-[${node.letterSpacing}px]`
+      : '';
+  const stickyClass = node.sticky && node.sticky !== 'none' ? `sticky ${node.sticky === 'bottom' ? 'bottom-0' : 'top-0'} z-20` : '';
 
   const base = (() => {
     switch (node.type) {
@@ -1888,15 +2023,19 @@ export function getNodeTailwindClasses(node: FrameNode, tokens: FrameDesignToken
     }
   })();
 
-  return [base, shadowClass, disabledClass].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  return [base, strokeClass, fontClass, lhClass, lsClass, shadowClass, opacityClass, stickyClass, disabledClass]
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function emitNodeReactTailwind(node: FrameNode, tokens: FrameDesignTokens): string {
   const r = node.radius ?? tokens.radiusScale;
   const pad = node.padding ?? (node.type === 'hero' ? 20 : 16);
-  const radiusClass = twRadius(r);
+  const radiusClass = twRadius(r, node.cornerRadii);
   const padClass = twSpacing('p', pad);
-  const shadowClass = twShadow(node.shadow);
+  const shadowClass = twShadow(node.shadow, node.customShadow);
   const classes = getNodeTailwindClasses(node, tokens);
   const dark = tokens.previewMode === 'dark';
 
@@ -1943,25 +2082,39 @@ export function emitNodeHtmlCss(node: FrameNode, tokens: FrameDesignTokens): str
       : dark && !node.fill
       ? '#ffffff'
       : '#000000';
-  const boxShadowLine = node.shadow && node.shadow !== 'none' ? `\n  box-shadow: ${cssShadow(node.shadow)};` : '';
+  const radiusCss = node.cornerRadii
+    ? `${node.cornerRadii.tl}px ${node.cornerRadii.tr}px ${node.cornerRadii.br}px ${node.cornerRadii.bl}px`
+    : `${r}px`;
+  const boxShadowLine =
+    node.customShadow || (node.shadow && node.shadow !== 'none')
+      ? `\n  box-shadow: ${cssShadow(node.shadow, node.customShadow)};`
+      : '';
   const opacityLine =
     node.stateVariant === 'disabled'
       ? `\n  opacity: ${Math.min(0.45, node.opacity ?? 1)};`
       : node.opacity !== undefined && node.opacity !== 1
       ? `\n  opacity: ${node.opacity};`
       : '';
+  const strokeLine = `${node.strokeWidth ?? 1}px solid ${node.strokeColor || (dark ? '#2a2a2e' : '#e6e6e6')}`;
+  const fontLine = node.fontFamily ? `\n  font-family: '${node.fontFamily}', system-ui, sans-serif;` : '';
+  const lhLine = node.lineHeight ? `\n  line-height: ${node.lineHeight};` : '';
+  const lsLine = node.letterSpacing ? `\n  letter-spacing: ${node.letterSpacing}px;` : '';
+  const stickyLine =
+    node.sticky && node.sticky !== 'none'
+      ? `\n  position: sticky;\n  ${node.sticky === 'bottom' ? 'bottom' : 'top'}: 0;`
+      : '';
 
   return `/* ${node.label} (${node.type}) */
 .frame-node-${node.id.replace(/[^a-z0-9_-]/gi, '')} {
   width: ${node.width}px;
   height: ${node.height}px;
-  border-radius: ${r}px;
+  border-radius: ${radiusCss};
   padding: ${node.padding ?? 14}px;
   background: ${bg};
   color: ${fg};
   font-size: ${node.fontSize ?? 13}px;
-  font-weight: ${node.fontWeight === 'bold' ? 700 : node.fontWeight === 'semibold' ? 600 : 500};
-  border: 1px solid ${dark ? '#2a2a2e' : '#e6e6e6'};${boxShadowLine}${opacityLine}
+  font-weight: ${node.fontWeight === 'bold' ? 700 : node.fontWeight === 'semibold' ? 600 : 500};${fontLine}${lhLine}${lsLine}
+  border: ${strokeLine};${boxShadowLine}${opacityLine}${stickyLine}
 }`;
 }
 
@@ -2445,13 +2598,22 @@ export function promoteNodeToMaster(
     stateVariant: node.stateVariant || 'default',
     sizeVariant: node.sizeVariant || 'md',
     radius: node.radius ?? state.tokens.radiusScale,
+    cornerRadii: node.cornerRadii ? { ...node.cornerRadii } : undefined,
     fill: node.fill,
     textColor: node.textColor,
+    strokeColor: node.strokeColor,
+    strokeWidth: node.strokeWidth,
     shadow: node.shadow || 'none',
+    customShadow: node.customShadow ? { ...node.customShadow } : undefined,
+    padding: node.padding,
     fontSize: node.fontSize ?? 13,
     fontWeight: node.fontWeight || 'semibold',
+    fontFamily: node.fontFamily,
+    lineHeight: node.lineHeight,
+    letterSpacing: node.letterSpacing,
     defaultLabel: node.label,
     defaultSublabel: node.sublabel,
+    defaultItems: node.items ? [...node.items] : undefined,
     defaultWidth: node.width,
     defaultHeight: node.height,
     codeConnect: node.codeConnect || `<${node.type.charAt(0).toUpperCase() + node.type.slice(1)} variant="${node.variant || 'surface'}">${node.label}</${node.type.charAt(0).toUpperCase() + node.type.slice(1)}>`,
@@ -2508,6 +2670,7 @@ export function createInstanceFromMaster(
     type: master.type,
     label: master.defaultLabel,
     sublabel: master.defaultSublabel,
+    items: master.defaultItems ? [...master.defaultItems] : undefined,
     x: targetAb.padding,
     y: nextY,
     width: Math.min(master.defaultWidth, innerW),
@@ -2516,13 +2679,22 @@ export function createInstanceFromMaster(
     stateVariant: master.stateVariant,
     sizeVariant: master.sizeVariant,
     radius: master.radius,
+    cornerRadii: master.cornerRadii ? { ...master.cornerRadii } : undefined,
+    padding: master.padding,
     fill: master.fill,
     textColor: master.textColor,
+    strokeColor: master.strokeColor,
+    strokeWidth: master.strokeWidth,
     shadow: master.shadow,
+    customShadow: master.customShadow ? { ...master.customShadow } : undefined,
     fontSize: master.fontSize,
     fontWeight: master.fontWeight,
+    fontFamily: master.fontFamily,
+    lineHeight: master.lineHeight,
+    letterSpacing: master.letterSpacing,
     masterId: master.id,
     isMaster: false,
+    instanceOverrides: [],
     codeConnect: master.codeConnect,
   };
 
@@ -2553,11 +2725,23 @@ export function propagateMasterToInstances(
         stateVariant: sourceNodeOverride.stateVariant || existingMaster.stateVariant,
         sizeVariant: sourceNodeOverride.sizeVariant || existingMaster.sizeVariant,
         radius: sourceNodeOverride.radius ?? existingMaster.radius,
+        cornerRadii: sourceNodeOverride.cornerRadii
+          ? { ...sourceNodeOverride.cornerRadii }
+          : existingMaster.cornerRadii,
+        padding: sourceNodeOverride.padding ?? existingMaster.padding,
         fill: sourceNodeOverride.fill,
         textColor: sourceNodeOverride.textColor,
+        strokeColor: sourceNodeOverride.strokeColor,
+        strokeWidth: sourceNodeOverride.strokeWidth,
         shadow: sourceNodeOverride.shadow || existingMaster.shadow,
+        customShadow: sourceNodeOverride.customShadow
+          ? { ...sourceNodeOverride.customShadow }
+          : existingMaster.customShadow,
         fontSize: sourceNodeOverride.fontSize ?? existingMaster.fontSize,
         fontWeight: sourceNodeOverride.fontWeight || existingMaster.fontWeight,
+        fontFamily: sourceNodeOverride.fontFamily ?? existingMaster.fontFamily,
+        lineHeight: sourceNodeOverride.lineHeight ?? existingMaster.lineHeight,
+        letterSpacing: sourceNodeOverride.letterSpacing ?? existingMaster.letterSpacing,
         codeConnect: sourceNodeOverride.codeConnect ?? existingMaster.codeConnect,
       }
     : existingMaster;
@@ -2569,17 +2753,37 @@ export function propagateMasterToInstances(
       if (n.masterId !== masterId) return n;
       if (sourceNodeOverride && n.id === sourceNodeOverride.id) return n;
       updatedCount += 1;
+      const overrides = new Set(n.instanceOverrides || []);
+      const hasCustomLabel =
+        overrides.has('label') || (n.label && n.label !== existingMaster.defaultLabel);
+      const hasCustomSublabel =
+        overrides.has('sublabel') ||
+        ((n.sublabel || '') !== (existingMaster.defaultSublabel || ''));
+      const hasCustomState =
+        overrides.has('stateVariant') ||
+        (n.stateVariant !== undefined && n.stateVariant !== existingMaster.stateVariant);
+
       return {
         ...n,
+        label: hasCustomLabel ? n.label : updatedMaster.defaultLabel,
+        sublabel: hasCustomSublabel ? n.sublabel : updatedMaster.defaultSublabel,
+        stateVariant: hasCustomState ? n.stateVariant : updatedMaster.stateVariant,
         variant: updatedMaster.variant,
-        stateVariant: updatedMaster.stateVariant,
         sizeVariant: updatedMaster.sizeVariant,
         radius: updatedMaster.radius,
+        cornerRadii: updatedMaster.cornerRadii ? { ...updatedMaster.cornerRadii } : undefined,
+        padding: updatedMaster.padding ?? n.padding,
         fill: updatedMaster.fill,
         textColor: updatedMaster.textColor,
+        strokeColor: updatedMaster.strokeColor,
+        strokeWidth: updatedMaster.strokeWidth,
         shadow: updatedMaster.shadow,
+        customShadow: updatedMaster.customShadow ? { ...updatedMaster.customShadow } : undefined,
         fontSize: updatedMaster.fontSize,
         fontWeight: updatedMaster.fontWeight,
+        fontFamily: updatedMaster.fontFamily,
+        lineHeight: updatedMaster.lineHeight,
+        letterSpacing: updatedMaster.letterSpacing,
         codeConnect: updatedMaster.codeConnect,
       };
     }),
@@ -2592,6 +2796,58 @@ export function propagateMasterToInstances(
       components: (state.components || []).map((c) => (c.id === masterId ? updatedMaster : c)),
       artboards: nextArtboards,
     },
+  };
+}
+
+export function resetInstanceOverrides(
+  state: FrameState,
+  artboardId: string,
+  nodeId: string
+): FrameState {
+  const ab = state.artboards.find((a) => a.id === artboardId);
+  const target = ab?.nodes.find((n) => n.id === nodeId);
+  if (!ab || !target || !target.masterId) return state;
+  const master = (state.components || []).find((c) => c.id === target.masterId);
+  if (!master) return state;
+
+  return {
+    ...state,
+    artboards: state.artboards.map((a) =>
+      a.id !== artboardId
+        ? a
+        : {
+            ...a,
+            nodes: a.nodes.map((n) =>
+              n.id !== nodeId
+                ? n
+                : {
+                    ...n,
+                    label: master.defaultLabel,
+                    sublabel: master.defaultSublabel,
+                    items: master.defaultItems ? [...master.defaultItems] : n.items,
+                    variant: master.variant,
+                    stateVariant: master.stateVariant,
+                    sizeVariant: master.sizeVariant,
+                    radius: master.radius,
+                    cornerRadii: master.cornerRadii ? { ...master.cornerRadii } : undefined,
+                    padding: master.padding ?? n.padding,
+                    fill: master.fill,
+                    textColor: master.textColor,
+                    strokeColor: master.strokeColor,
+                    strokeWidth: master.strokeWidth,
+                    shadow: master.shadow,
+                    customShadow: master.customShadow ? { ...master.customShadow } : undefined,
+                    fontSize: master.fontSize,
+                    fontWeight: master.fontWeight,
+                    fontFamily: master.fontFamily,
+                    lineHeight: master.lineHeight,
+                    letterSpacing: master.letterSpacing,
+                    codeConnect: master.codeConnect,
+                    instanceOverrides: [],
+                  }
+            ),
+          }
+    ),
   };
 }
 
@@ -3298,6 +3554,31 @@ export function reorderArtboardNode(
   return updated.layoutMode !== 'free' ? applyLayoutToArtboard(updated) : updated;
 }
 
+export function moveLayerInStack(
+  artboard: FrameArtboard,
+  sourceNodeId: string,
+  targetNodeId: string
+): FrameArtboard {
+  if (sourceNodeId === targetNodeId) return artboard;
+  const fromIdx = artboard.nodes.findIndex((n) => n.id === sourceNodeId);
+  const toIdx = artboard.nodes.findIndex((n) => n.id === targetNodeId);
+  if (fromIdx < 0 || toIdx < 0) return artboard;
+  const next = [...artboard.nodes];
+  const [moved] = next.splice(fromIdx, 1);
+  next.splice(toIdx, 0, moved);
+  const updated: FrameArtboard = { ...artboard, nodes: next };
+  return updated.layoutMode !== 'free' ? applyLayoutToArtboard(updated) : updated;
+}
+
+export function bringNodeToFront(artboard: FrameArtboard, nodeId: string): FrameArtboard {
+  const idx = artboard.nodes.findIndex((n) => n.id === nodeId);
+  if (idx < 0 || idx === artboard.nodes.length - 1) return artboard;
+  const next = [...artboard.nodes];
+  const [moved] = next.splice(idx, 1);
+  next.push(moved);
+  return { ...artboard, nodes: next };
+}
+
 export function duplicateArtboardNode(
   artboard: FrameArtboard,
   nodeId: string
@@ -3316,6 +3597,138 @@ export function duplicateArtboardNode(
     artboard: updated.layoutMode !== 'free' ? applyLayoutToArtboard(updated) : updated,
     duplicatedNode: copy,
   };
+}
+
+export type FrameAlignAction = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
+
+export function alignArtboardNodes(
+  artboard: FrameArtboard,
+  nodeIds: string[],
+  align: FrameAlignAction
+): FrameArtboard {
+  const selected = artboard.nodes.filter((n) => nodeIds.includes(n.id) && !n.locked);
+  if (selected.length === 0) return artboard;
+
+  const targetIds = new Set(selected.map((n) => n.id));
+  const useArtboardBounds = selected.length === 1;
+  const minX = useArtboardBounds ? artboard.padding : Math.min(...selected.map((n) => n.x));
+  const maxX = useArtboardBounds
+    ? artboard.width - artboard.padding
+    : Math.max(...selected.map((n) => n.x + n.width));
+  const minY = useArtboardBounds ? artboard.padding : Math.min(...selected.map((n) => n.y));
+  const maxY = useArtboardBounds
+    ? artboard.height - artboard.padding
+    : Math.max(...selected.map((n) => n.y + n.height));
+  const centerX = Math.round((minX + maxX) / 2);
+  const centerY = Math.round((minY + maxY) / 2);
+
+  return {
+    ...artboard,
+    nodes: artboard.nodes.map((n) => {
+      if (!targetIds.has(n.id)) return n;
+      switch (align) {
+        case 'left':
+          return { ...n, x: minX };
+        case 'center':
+          return { ...n, x: Math.max(0, Math.round(centerX - n.width / 2)) };
+        case 'right':
+          return { ...n, x: Math.max(0, maxX - n.width) };
+        case 'top':
+          return { ...n, y: minY };
+        case 'middle':
+          return { ...n, y: Math.max(0, Math.round(centerY - n.height / 2)) };
+        case 'bottom':
+          return { ...n, y: Math.max(0, maxY - n.height) };
+      }
+    }),
+  };
+}
+
+export function distributeArtboardNodes(
+  artboard: FrameArtboard,
+  nodeIds: string[],
+  mode: 'horizontal' | 'vertical' | 'tidy'
+): FrameArtboard {
+  const selected = artboard.nodes.filter((n) => nodeIds.includes(n.id) && !n.locked);
+  if (selected.length < 2) return artboard;
+
+  const updates = new Map<string, Partial<FrameNode>>();
+
+  if (mode === 'tidy') {
+    const sorted = [...selected].sort((a, b) => a.y - b.y || a.x - b.x);
+    let cursorY = sorted[0].y;
+    const baseX = sorted[0].x;
+    for (const n of sorted) {
+      updates.set(n.id, { x: baseX, y: cursorY });
+      cursorY += n.height + artboard.gap;
+    }
+  } else if (mode === 'vertical') {
+    const sorted = [...selected].sort((a, b) => a.y - b.y);
+    if (sorted.length < 3) {
+      const gap = artboard.gap;
+      updates.set(sorted[1].id, { y: sorted[0].y + sorted[0].height + gap });
+    } else {
+      const firstTop = sorted[0].y;
+      const lastBottom = sorted[sorted.length - 1].y + sorted[sorted.length - 1].height;
+      const totalHeights = sorted.reduce((acc, n) => acc + n.height, 0);
+      const stepGap = Math.max(4, Math.round((lastBottom - firstTop - totalHeights) / (sorted.length - 1)));
+      let cy = firstTop;
+      for (const n of sorted) {
+        updates.set(n.id, { y: cy });
+        cy += n.height + stepGap;
+      }
+    }
+  } else {
+    const sorted = [...selected].sort((a, b) => a.x - b.x);
+    if (sorted.length < 3) {
+      updates.set(sorted[1].id, { x: sorted[0].x + sorted[0].width + artboard.gap });
+    } else {
+      const firstLeft = sorted[0].x;
+      const lastRight = sorted[sorted.length - 1].x + sorted[sorted.length - 1].width;
+      const totalWidths = sorted.reduce((acc, n) => acc + n.width, 0);
+      const stepGap = Math.max(4, Math.round((lastRight - firstLeft - totalWidths) / (sorted.length - 1)));
+      let cx = firstLeft;
+      for (const n of sorted) {
+        updates.set(n.id, { x: cx });
+        cx += n.width + stepGap;
+      }
+    }
+  }
+
+  return {
+    ...artboard,
+    nodes: artboard.nodes.map((n) => (updates.has(n.id) ? { ...n, ...updates.get(n.id) } : n)),
+  };
+}
+
+export function groupArtboardNodes(artboard: FrameArtboard, nodeIds: string[]): FrameArtboard {
+  if (nodeIds.length < 1) return artboard;
+  const idSet = new Set(nodeIds);
+  const groupId = `grp_${Date.now().toString(36)}`;
+  return {
+    ...artboard,
+    nodes: artboard.nodes.map((n) => (idSet.has(n.id) ? { ...n, groupId } : n)),
+  };
+}
+
+export function computeSmartAnimateMatches(
+  fromAb: FrameArtboard,
+  toAb: FrameArtboard
+): Array<{ fromNode: FrameNode; toNode: FrameNode }> {
+  const matches: Array<{ fromNode: FrameNode; toNode: FrameNode }> = [];
+  for (const toNode of toAb.nodes) {
+    const match =
+      fromAb.nodes.find((fn) => fn.id === toNode.id) ||
+      fromAb.nodes.find(
+        (fn) =>
+          fn.type === toNode.type &&
+          fn.label.trim().toLowerCase() === toNode.label.trim().toLowerCase()
+      );
+    if (match) {
+      matches.push({ fromNode: match, toNode });
+    }
+  }
+  return matches;
 }
 
 export interface GeminiFrameScreenInput {

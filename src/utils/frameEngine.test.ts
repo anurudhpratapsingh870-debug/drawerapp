@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEVICE_PRESETS,
+  alignArtboardNodes,
   applyAutoLayoutToArtboard,
   applyLayoutToArtboard,
   auditArtboardAccessibility,
   autoFixNodeContrast,
+  bringNodeToFront,
   buildArtboardsFromGeminiPayload,
   captureArtboardBaseline,
   computeArtboardBaselineDiff,
@@ -13,10 +15,12 @@ import {
   computeDesignSystemAudit,
   computeElementSpacingGuides,
   computeSiblingDistanceGuides,
+  computeSmartAnimateMatches,
   createDefaultFrameState,
   createInstanceFromMaster,
   createNodeFromKit,
   detachComponentInstance,
+  distributeArtboardNodes,
   duplicateArtboardNode,
   emitArtboardCssTokens,
   emitArtboardHtmlCss,
@@ -36,15 +40,20 @@ import {
   findMatchingNodeRefs,
   generateAiUiFlow,
   getInitialPrototypeVars,
+  getNextArtboardPrefixNumber,
   getNodeTailwindClasses,
+  groupArtboardNodes,
   hydrateFrameState,
   importW3cTokensJson,
+  moveLayerInStack,
   moveNodeBetweenArtboards,
+  normalizeSeededArtboards,
   promoteNodeToMaster,
   propagateMasterToInstances,
   reflowArtboardToPreset,
   reorderArtboardNode,
   reorderNodeByDropPosition,
+  resetInstanceOverrides,
   resizeArtboardWidthWithReflow,
   resolveNodeEffectiveContrast,
   resolvePrototypeNavigation,
@@ -462,5 +471,97 @@ test('Studio 5 QA Parity: responsive presets, auto-layout shrink, reorder drag, 
   assert.match(iconSvg, /<svg xmlns=/);
   assert.match(iconSvg, /<polygon points=/);
 });
+
+test('Studio 5 V2 Parity: normalized presets/prefixes, override-safe Master sync/reset, individual cornerRadii, align/distribute/stack, and Smart Animate', () => {
+  const base = createDefaultFrameState();
+  // Legacy sizes & duplicate prefixes normalize cleanly on hydrate
+  const legacyArtboards = [
+    { ...base.artboards[0], name: '01 · Welcome', preset: 'mobile' as const, width: 390, height: 844 },
+    { ...base.artboards[1], name: '06 · Overview', preset: 'tablet' as const, width: 834, height: 1194 },
+    { ...base.artboards[2], name: '06 · Checkout', preset: 'desktop' as const, width: 1280, height: 720 },
+  ];
+  const normalized = normalizeSeededArtboards(legacyArtboards);
+  assert.equal(normalized[0].width, 393);
+  assert.equal(normalized[0].height, 852);
+  assert.equal(normalized[1].width, 820);
+  assert.equal(normalized[1].height, 1180);
+  assert.equal(normalized[2].width, 1440);
+  assert.equal(normalized[2].height, 900);
+  assert.equal(normalized[2].name, '07 · Checkout');
+  assert.equal(getNextArtboardPrefixNumber(normalized), '08');
+
+  // Override-preserving Master sync + Reset Overrides
+  const promoted = promoteNodeToMaster(base, 'ab_welcome', 'fn_1_cta', 'Primary CTA');
+  assert.ok(promoted);
+  const inst = createInstanceFromMaster(promoted.state, promoted.master.id, 'ab_home');
+  assert.ok(inst);
+
+  // Customize instance label
+  const withCustomInstance = {
+    ...inst.state,
+    artboards: inst.state.artboards.map((ab) =>
+      ab.id !== 'ab_home'
+        ? ab
+        : {
+            ...ab,
+            nodes: ab.nodes.map((n) =>
+              n.id === inst.node.id
+                ? { ...n, label: 'Custom Checkout CTA', instanceOverrides: ['label'] }
+                : n
+            ),
+          }
+    ),
+  };
+  const masterUpdated = {
+    ...withCustomInstance.artboards[0].nodes.find((n) => n.id === 'fn_1_cta')!,
+    fill: '#0f172a',
+    cornerRadii: { tl: 16, tr: 16, br: 4, bl: 4 },
+  };
+  const synced = propagateMasterToInstances(withCustomInstance, promoted.master.id, masterUpdated);
+  const syncedInst = synced.state.artboards[1].nodes.find((n) => n.id === inst.node.id);
+  assert.ok(syncedInst);
+  assert.equal(syncedInst.fill, '#0f172a');
+  assert.deepEqual(syncedInst.cornerRadii, { tl: 16, tr: 16, br: 4, bl: 4 });
+  assert.equal(syncedInst.label, 'Custom Checkout CTA');
+
+  const twRadii = getNodeTailwindClasses(syncedInst, base.tokens);
+  assert.match(twRadii, /rounded-tl-\[16px\]/);
+  assert.match(twRadii, /rounded-br-\[4px\]/);
+
+  const reset = resetInstanceOverrides(synced.state, 'ab_home', inst.node.id);
+  const resetInst = reset.artboards[1].nodes.find((n) => n.id === inst.node.id);
+  assert.equal(resetInst?.label, 'Continue to Workspace →');
+  assert.deepEqual(resetInst?.instanceOverrides, []);
+
+  // Align, distribute, group, layer stack & Smart Animate
+  const targetAb = base.artboards[0];
+  const ids = [targetAb.nodes[0].id, targetAb.nodes[1].id, targetAb.nodes[2].id];
+  const aligned = alignArtboardNodes(targetAb, ids, 'left');
+  assert.equal(aligned.nodes[1].x, aligned.nodes[0].x);
+
+  const distributed = distributeArtboardNodes(aligned, ids, 'vertical');
+  assert.ok(distributed.nodes[1].y > distributed.nodes[0].y);
+  assert.ok(distributed.nodes[2].y > distributed.nodes[1].y);
+
+  const grouped = groupArtboardNodes(distributed, ids);
+  assert.ok(grouped.nodes[0].groupId);
+  assert.equal(grouped.nodes[0].groupId, grouped.nodes[1].groupId);
+
+  const stacked = moveLayerInStack(grouped, ids[0], ids[2]);
+  assert.equal(stacked.nodes[2].id, ids[0]);
+  const front = bringNodeToFront(stacked, ids[1]);
+  assert.equal(front.nodes[front.nodes.length - 1].id, ids[1]);
+
+  const morphedTarget = {
+    ...base.artboards[1],
+    nodes: [
+      ...base.artboards[1].nodes,
+      { ...base.artboards[0].nodes[3], x: 40, y: 520, width: 300 },
+    ],
+  };
+  const smartMatches = computeSmartAnimateMatches(base.artboards[0], morphedTarget);
+  assert.ok(smartMatches.length >= 1);
+});
+
 
 

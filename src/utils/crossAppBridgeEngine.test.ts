@@ -14,8 +14,10 @@ import {
   promoteBoardToAtlas,
   promoteBoardToDeck,
   promoteFlowToSchema,
+  promoteFrameToPlan,
   promoteFrameToTrace,
   promoteHuddleToPlan,
+  promoteOutageToIncidentPack,
   promoteSchemaToPlan,
   promoteTraceToFrame,
   runCrossAppBridge,
@@ -266,4 +268,118 @@ test('sendTopVotedToPlan carries #tags, author owner/reporter, and vote-ranked p
   assert.deepEqual(items[1].tags, ['backend']);
   assert.equal(items[1].owner, 'Devon Park');
 });
+
+test('Frame -> Plan creates frontend epics, API endpoint tasks, and WCAG remediation tasks', () => {
+  const frameScene = makeBaseScene({
+    id: 'scene_frame_plan_1',
+    appType: 'frame',
+    title: 'Checkout Flow',
+  });
+  assert.ok(getAvailableBridgesForScene(frameScene).some((b) => b.id === 'frame-to-plan'));
+
+  const res = promoteFrameToPlan(frameScene, 'light');
+  assert.equal(res.targetApp, 'plan');
+  assert.equal(res.newScene.appType, 'plan');
+  assert.match(res.newScene.title, /Frontend Tasks/);
+  const planData = res.newScene.studioData?.plan as PlanState | undefined;
+  const items = planData?.items || [];
+  assert.ok(items.length >= 3);
+  assert.ok(items.some((i) => i.key.startsWith('FE-')));
+  assert.ok(items.some((i) => i.linkedBoardId === 'scene_frame_plan_1'));
+
+  const viaBridge = runCrossAppBridge('frame-to-plan', frameScene, [frameScene]);
+  assert.equal(viaBridge.targetApp, 'plan');
+});
+
+import { promoteFlowToAtlasSre } from './crossAppBridgeEngine';
+
+test('Flow -> Atlas SRE promotes automated services into Atlas Topology with team owners, SLA metrics, and backlinks', () => {
+  const flowState = createDefaultFlowState();
+  const flowScene = makeBaseScene({
+    id: 'scene_flow_sre_1',
+    appType: 'flow',
+    title: 'Enterprise KYB Pipeline',
+    studioData: { flow: flowState },
+  });
+
+  assert.ok(getAvailableBridgesForScene(flowScene).some((b) => b.id === 'flow-to-atlas-sre'));
+
+  const res = promoteFlowToAtlasSre(flowScene, 'light');
+  assert.equal(res.bridgeId, 'flow-to-atlas-sre');
+  assert.equal(res.targetApp, 'atlas');
+  assert.equal(res.newScene.appType, 'atlas');
+
+  const atlasData = res.newScene.studioData?.atlas as AtlasState | undefined;
+  assert.ok(atlasData);
+  assert.equal(atlasData.viewMode, 'topology');
+  const serviceNodes = atlasData.nodes.filter((n) => n.parentId !== null);
+  assert.ok(serviceNodes.length >= 2);
+  assert.ok(serviceNodes.every((n) => Boolean(n.owner) && Boolean(n.vpcBoundary)));
+  assert.ok(serviceNodes.every((n) => (n.slaMetric || '').startsWith('Target p99 <= ')));
+  assert.ok(serviceNodes.every((n) => n.backlinkSceneIds.includes('scene_flow_sre_1')));
+
+  const schemaRes = promoteFlowToSchema(flowScene, 'light');
+  const schemaServices = schemaRes.newScene.elements.filter((e) => e.shapeVariant === 'c4-container');
+  assert.ok(schemaServices.every((s) => Boolean(s.roleLayer)));
+});
+
+test('Atlas Outage -> Incident Postmortem Pack creates Deck with Portal plus P0 Remediation Plan, and Schema -> Atlas defaults to Topology view', () => {
+  const topoState = createDefaultAtlasState('atlas-service-topology');
+  const atlasScene = makeBaseScene({
+    id: 'scene_atlas_inc_1',
+    appType: 'atlas',
+    title: 'Production Core Mesh',
+    studioData: { atlas: topoState },
+  });
+
+  assert.ok(getAvailableBridgesForScene(atlasScene).some((b) => b.id === 'atlas-incident-pack'));
+
+  const packRes = promoteOutageToIncidentPack(atlasScene, 'light', 'an_db_redis');
+  assert.equal(packRes.bridgeId, 'atlas-incident-pack');
+  assert.equal(packRes.targetApp, 'deck');
+  assert.equal(packRes.newScene.appType, 'deck');
+  const deckData = packRes.newScene.studioData?.deck as DeckState | undefined;
+  assert.ok(deckData && deckData.slides.length >= 3);
+  assert.ok(deckData.slides.some((s) => s.portal?.sceneId === 'scene_atlas_inc_1'));
+
+  assert.ok(packRes.secondaryScenes && packRes.secondaryScenes.length === 1);
+  const planScene = packRes.secondaryScenes[0];
+  assert.equal(planScene.appType, 'plan');
+  const planData = planScene.studioData?.plan as PlanState | undefined;
+  assert.ok(planData && planData.items.length >= 2);
+  assert.ok(planData.items.some((i) => i.key === 'INC-101' && i.priority === 'p0' && i.linkedBoardId === 'scene_atlas_inc_1'));
+
+  const viaBridge = runCrossAppBridge('atlas-incident-pack', atlasScene, [atlasScene]);
+  assert.equal(viaBridge.targetApp, 'deck');
+  assert.equal(viaBridge.secondaryScenes?.length, 1);
+
+  // Architect Schema -> Atlas defaults to topology mode
+  const schemaScene = makeBaseScene({
+    id: 'scene_schema_topo_1',
+    appType: 'architect',
+    title: 'Ledger System Diagram',
+    elements: [
+      createExcalidrawElement({ id: 'c1', type: 'rectangle', x: 0, y: 0, width: 180, height: 80, text: 'Auth Edge', shapeVariant: 'c4-container' }),
+      createExcalidrawElement({ id: 'c2', type: 'rectangle', x: 260, y: 0, width: 180, height: 80, text: 'Postgres Primary', shapeVariant: 'c4-container' }),
+      createExcalidrawElement({
+        id: 'edge1',
+        type: 'arrow',
+        x: 180,
+        y: 40,
+        width: 80,
+        height: 0,
+        text: 'TLS',
+        startBinding: { elementId: 'c1', focus: 0, gap: 4 },
+        endBinding: { elementId: 'c2', focus: 0, gap: 4 },
+      }),
+    ],
+  });
+  const schemaToAtlas = promoteBoardToAtlas(schemaScene, 'light');
+  const promotedAtlas = schemaToAtlas.newScene.studioData?.atlas as AtlasState | undefined;
+  assert.equal(promotedAtlas?.viewMode, 'topology');
+  assert.ok((promotedAtlas?.nodes.length || 0) >= 3);
+  assert.ok((promotedAtlas?.relations?.length || 0) >= 1);
+});
+
+
 

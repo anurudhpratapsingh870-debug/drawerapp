@@ -6,6 +6,7 @@ import {
   DeckSlide,
   DeckViewFormat,
   computeWordCloudLayout,
+  isDarkColorHex,
   resolveLivePortalSummary,
 } from '../../utils/deckEngine';
 
@@ -719,18 +720,30 @@ export function DeckSlideStage({
 
                   <div className="flex-1 min-h-0 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2 py-1 content-start">
                     {portalSummary.previewItems.length > 0 ? (
-                      portalSummary.previewItems.slice(0, 6).map((item, idx) => (
-                        <div
-                          key={idx}
-                          style={{ backgroundColor: item.color }}
-                          className="rounded-[8px] border border-[#000000]/15 px-2.5 py-1.5 text-[#000000] min-w-0"
-                        >
-                          <div className="text-[11.5px] font-semibold truncate">{item.label}</div>
-                          <div className="font-mono text-[10px] opacity-70 truncate mt-0.5 tabular-nums">
-                            {item.meta}
+                      portalSummary.previewItems.slice(0, 6).map((item, idx) => {
+                        const darkItemBg = isDarkColorHex(item.color);
+                        return (
+                          <div
+                            key={idx}
+                            data-testid={`deck-portal-item-${idx}`}
+                            style={{ backgroundColor: item.color }}
+                            className={`rounded-[8px] border px-2.5 py-1.5 min-w-0 ${
+                              darkItemBg
+                                ? 'border-[#ffffff]/20 text-[#f5f5f5]'
+                                : 'border-[#000000]/15 text-[#0a0a0b]'
+                            }`}
+                          >
+                            <div className="text-[11.5px] font-semibold truncate">{item.label}</div>
+                            <div
+                              className={`font-mono text-[10px] truncate mt-0.5 tabular-nums ${
+                                darkItemBg ? 'text-[#d4d4d8]' : 'text-[#3f3f46]'
+                              }`}
+                            >
+                              {item.meta}
+                            </div>
                           </div>
-                        </div>
-                      ))
+                        );
+                      })
                     ) : (
                       <div className="col-span-full text-center font-mono text-[12px] opacity-65 py-4">
                         Live board connected ({portalSummary.elementCount} canvas elements)

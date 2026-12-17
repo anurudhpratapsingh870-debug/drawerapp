@@ -12,6 +12,7 @@ export interface FlowNodeRect {
   y: number;
   w: number;
   h: number;
+  shape?: 'circle' | 'diamond' | 'rect';
   laneColor?: string;
 }
 
@@ -21,6 +22,78 @@ export interface ComputedFlowEdgeRoute {
   labelX: number;
   labelY: number;
   isBackward: boolean;
+}
+
+function getShapeExitPoint(
+  rect: FlowNodeRect,
+  side: 'right' | 'left' | 'top' | 'bottom',
+  spread: number
+): Point {
+  const cx = rect.x + rect.w / 2;
+  const cy = rect.y + rect.h / 2;
+  if (rect.shape === 'circle') {
+    const r = Math.min(rect.w, rect.h) / 2;
+    if (side === 'right' || side === 'left') {
+      const clampedDy = Math.max(-r * 0.68, Math.min(r * 0.68, spread));
+      const dx = Math.sqrt(Math.max(0, r * r - clampedDy * clampedDy));
+      return {
+        x: Math.round(side === 'right' ? cx + dx : cx - dx),
+        y: Math.round(cy + clampedDy),
+      };
+    }
+    const clampedDx = Math.max(-r * 0.68, Math.min(r * 0.68, spread));
+    const dy = Math.sqrt(Math.max(0, r * r - clampedDx * clampedDx));
+    return {
+      x: Math.round(cx + clampedDx),
+      y: Math.round(side === 'bottom' ? cy + dy : cy - dy),
+    };
+  }
+  if (rect.shape === 'diamond') {
+    const hw = rect.w / 2;
+    const hh = rect.h / 2;
+    if (side === 'right' || side === 'left') {
+      const clampedDy = Math.max(-hh * 0.45, Math.min(hh * 0.45, spread));
+      const t = Math.abs(clampedDy) / Math.max(1, hh);
+      const dx = hw * (1 - t);
+      return {
+        x: Math.round(side === 'right' ? cx + dx : cx - dx),
+        y: Math.round(cy + clampedDy),
+      };
+    }
+    const clampedDx = Math.max(-hw * 0.45, Math.min(hw * 0.45, spread));
+    const t = Math.abs(clampedDx) / Math.max(1, hw);
+    const dy = hh * (1 - t);
+    return {
+      x: Math.round(cx + clampedDx),
+      y: Math.round(side === 'bottom' ? cy + dy : cy - dy),
+    };
+  }
+  if (side === 'right' || side === 'left') {
+    return {
+      x: side === 'right' ? rect.x + rect.w : rect.x,
+      y: Math.max(rect.y + 12, Math.min(rect.y + rect.h - 12, cy + spread)),
+    };
+  }
+  return {
+    x: Math.round(Math.max(rect.x + 14, Math.min(rect.x + rect.w - 14, cx + spread))),
+    y: side === 'bottom' ? rect.y + rect.h : rect.y,
+  };
+}
+
+function getDiamondCorners(rects: FlowNodeRect[]): Point[] {
+  const corners: Point[] = [];
+  for (const r of rects) {
+    if (r.shape !== 'diamond') continue;
+    const cx = r.x + r.w / 2;
+    const cy = r.y + r.h / 2;
+    corners.push(
+      { x: cx, y: r.y },
+      { x: r.x + r.w, y: cy },
+      { x: cx, y: r.y + r.h },
+      { x: r.x, y: cy }
+    );
+  }
+  return corners;
 }
 
 function buildRoundedOrthogonalPath(pts: Point[], radius = 7): string {
@@ -65,16 +138,22 @@ function buildRoundedOrthogonalPath(pts: Point[], radius = 7): string {
 function pickLabelAnchor(
   pts: Point[],
   isBackward: boolean,
-  rects: ObstacleRect[]
+  rects: ObstacleRect[],
+  strictRects: ObstacleRect[],
+  diamondCorners: Point[],
+  halfPill: number
 ): { x: number; y: number } {
   if (pts.length < 2) return { x: pts[0]?.x ?? 0, y: pts[0]?.y ?? 0 };
 
-  // Find candidate segment midpoints, preferring horizontal segments clear of obstacles
-  const segments: Array<{
-    mid: Point;
+  const candidates: Array<{
+    x: number;
+    y: number;
     len: number;
     isHorizontal: boolean;
-    clear: boolean;
+    clearStrict: boolean;
+    clearRect: boolean;
+    clearDiamond: boolean;
+    offsetPenalty: number;
   }> = [];
 
   for (let i = 0; i < pts.length - 1; i++) {
@@ -82,42 +161,90 @@ function pickLabelAnchor(
     const b = pts[i + 1];
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     if (len < 12) continue;
-    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const isHorizontal = Math.abs(a.y - b.y) < 1;
-    const clear = !rects.some(
-      (r) =>
-        mid.x >= r.minX - 24 &&
-        mid.x <= r.maxX + 24 &&
-        mid.y >= r.minY - 12 &&
-        mid.y <= r.maxY + 12
-    );
-    segments.push({ mid, len, isHorizontal, clear });
+    const fracs = len >= 60 ? [0.5, 0.32, 0.68] : [0.5];
+    const yOffsets = isHorizontal ? (isBackward ? [14, 52, -52] : [-14, -52, 54]) : [0, -16, 16];
+    for (const f of fracs) {
+      const pt = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+      for (let oi = 0; oi < yOffsets.length; oi++) {
+        const labelX = pt.x;
+        const labelY = Math.max(14, pt.y + yOffsets[oi]);
+        const pillMinX = labelX - halfPill - 4;
+        const pillMaxX = labelX + halfPill + 4;
+        const pillMinY = labelY - 11;
+        const pillMaxY = labelY + 11;
+
+        const clearStrict = !strictRects.some(
+          (r) =>
+            pillMaxX > r.minX &&
+            pillMinX < r.maxX &&
+            pillMaxY > r.minY &&
+            pillMinY < r.maxY
+        );
+        const clearRect = !rects.some(
+          (r) =>
+            pillMaxX > r.minX &&
+            pillMinX < r.maxX &&
+            pillMaxY > r.minY &&
+            pillMinY < r.maxY
+        );
+        const clearDiamond = !diamondCorners.some(
+          (c) =>
+            Math.hypot(labelX - c.x, labelY - c.y) < 26 ||
+            (c.x >= pillMinX - 8 && c.x <= pillMaxX + 8 && c.y >= pillMinY - 8 && c.y <= pillMaxY + 8)
+        );
+        candidates.push({
+          x: labelX,
+          y: labelY,
+          len,
+          isHorizontal,
+          clearStrict,
+          clearRect,
+          clearDiamond,
+          offsetPenalty: oi * 45,
+        });
+      }
+    }
   }
 
-  if (segments.length === 0) {
+  if (candidates.length === 0) {
     return {
       x: (pts[0].x + pts[pts.length - 1].x) / 2,
-      y: (pts[0].y + pts[pts.length - 1].y) / 2 - 12,
+      y: (pts[0].y + pts[pts.length - 1].y) / 2 - 14,
     };
   }
 
-  // Prefer longest clear horizontal segment (especially for backward corridors & lane jumps)
-  const sorted = [...segments].sort((a, b) => {
-    const scoreA = (a.clear ? 1000 : 0) + (a.isHorizontal ? 200 : 0) + a.len;
-    const scoreB = (b.clear ? 1000 : 0) + (b.isHorizontal ? 200 : 0) + b.len;
+  const sorted = [...candidates].sort((a, b) => {
+    const scoreA =
+      (a.clearDiamond ? 2000 : 0) +
+      (a.clearStrict ? 1500 : 0) +
+      (a.clearRect ? 600 : 0) +
+      (a.isHorizontal ? 250 : 0) +
+      a.len -
+      a.offsetPenalty;
+    const scoreB =
+      (b.clearDiamond ? 2000 : 0) +
+      (b.clearStrict ? 1500 : 0) +
+      (b.clearRect ? 600 : 0) +
+      (b.isHorizontal ? 250 : 0) +
+      b.len -
+      b.offsetPenalty;
     return scoreB - scoreA;
   });
 
   const best = sorted[0];
-  return {
-    x: Math.round(best.mid.x),
-    y: Math.round(isBackward ? best.mid.y + 14 : best.mid.y - 12),
-  };
+  const lx = Math.round(best.x);
+  let ly = Math.round(best.y);
+  if (!best.clearDiamond && diamondCorners.length > 0) {
+    // Push away vertically so clearance >= 26px from nearest corner
+    ly = isBackward ? ly + 18 : Math.max(16, ly - 18);
+  }
+  return { x: lx, y: ly };
 }
 
 /**
  * Computes an obstacle-avoiding orthogonal elbow route between two Flow nodes.
- * - Forward edges exit right and enter left, detouring cleanly around intervening nodes.
+ * - Forward edges exit right and enter left (respecting circular/diamond contours).
  * - Backward / rework loops route around bottom/top lane corridors without cutting through nodes.
  * - Parallel sibling branches spread deterministically to avoid overlapping labels/strokes.
  */
@@ -134,6 +261,7 @@ export function computeFlowEdgeRoute(
     canvasWidth?: number;
     pillWidth?: number;
     margin?: number;
+    isCrossPool?: boolean;
   }
 ): ComputedFlowEdgeRoute {
   const margin = options?.margin ?? 16;
@@ -147,9 +275,11 @@ export function computeFlowEdgeRoute(
   const inSpread = inCount > 1 ? (inIdx - (inCount - 1) / 2) * 12 : 0;
 
   const allArray = Array.from(allRects);
+  const diamondCorners = getDiamondCorners(allArray);
   const obstacleRects: ObstacleRect[] = [];
   const strictObstacleRects: ObstacleRect[] = [];
   const allBounds: ObstacleRect[] = [];
+  const strictAllBounds: ObstacleRect[] = [];
   for (const r of allArray) {
     const padded: ObstacleRect = {
       id: r.id,
@@ -166,25 +296,30 @@ export function computeFlowEdgeRoute(
       maxY: r.y + r.h + 3,
     };
     allBounds.push(padded);
+    strictAllBounds.push(strict);
     if (r.id !== src.id && r.id !== dst.id) {
       obstacleRects.push(padded);
       strictObstacleRects.push(strict);
     }
   }
 
-  const isBackward = dst.x < src.x + src.w - 8;
-  const stub = 20;
+  const isCrossPoolVertical =
+    Boolean(options?.isCrossPool) &&
+    Math.abs(src.x + src.w / 2 - (dst.x + dst.w / 2)) < Math.max(src.w, dst.w) + 60 &&
+    Math.abs(dst.y - src.y) > 80;
+  const isBackward = !isCrossPoolVertical && dst.x < src.x + src.w - 8;
+  const stub = 22;
   const candidates: Point[][] = [];
 
-  if (!isBackward) {
-    const start: Point = {
-      x: src.x + src.w,
-      y: Math.max(src.y + 12, Math.min(src.y + src.h - 12, src.y + src.h / 2 + outSpread)),
-    };
-    const end: Point = {
-      x: dst.x,
-      y: Math.max(dst.y + 12, Math.min(dst.y + dst.h - 12, dst.y + dst.h / 2 + inSpread)),
-    };
+  if (isCrossPoolVertical) {
+    const goingDown = dst.y > src.y;
+    const start = getShapeExitPoint(src, goingDown ? 'bottom' : 'top', outSpread);
+    const end = getShapeExitPoint(dst, goingDown ? 'top' : 'bottom', inSpread);
+    const midY = Math.round((start.y + end.y) / 2);
+    candidates.push([start, { x: start.x, y: midY }, { x: end.x, y: midY }, end]);
+  } else if (!isBackward) {
+    const start = getShapeExitPoint(src, 'right', outSpread);
+    const end = getShapeExitPoint(dst, 'left', inSpread);
     const gap = Math.max(8, end.x - start.x);
     const spanMinX = Math.min(start.x, end.x) - margin;
     const spanMaxX = Math.max(start.x, end.x) + margin;
@@ -212,7 +347,6 @@ export function computeFlowEdgeRoute(
     const eEntry: Point = { x: end.x - eStub, y: end.y };
     const midX = Math.round((sExit.x + eEntry.x) / 2 + (outCount > 1 ? (outIdx - (outCount - 1) / 2) * 14 : 0));
 
-    // Direct or standard midpoint Z-elbow first
     if (Math.abs(start.y - end.y) < 3) {
       candidates.push([start, end]);
     }
@@ -261,7 +395,6 @@ export function computeFlowEdgeRoute(
       }
     }
   } else {
-    // Backward / Rework Loop routing: exit bottom (or top) cleanly, traverse a clear corridor, enter bottom (or left)
     const isTargetAbove = dst.y + dst.h / 2 < src.y + src.h / 2 - 20;
     const corridorPad = 20 + loopIdx * 14;
 
@@ -287,11 +420,11 @@ export function computeFlowEdgeRoute(
       )
     );
 
-    const srcBottom: Point = { x: Math.round(src.x + src.w / 2 + outSpread), y: src.y + src.h };
-    const dstBottom: Point = { x: Math.round(dst.x + dst.w / 2 + inSpread), y: dst.y + dst.h };
-    const srcTop: Point = { x: Math.round(src.x + src.w / 2 + outSpread), y: src.y };
-    const dstTop: Point = { x: Math.round(dst.x + dst.w / 2 + inSpread), y: dst.y };
-    const dstLeft: Point = { x: dst.x, y: Math.round(dst.y + dst.h / 2) };
+    const srcBottom = getShapeExitPoint(src, 'bottom', outSpread);
+    const dstBottom = getShapeExitPoint(dst, 'bottom', inSpread);
+    const srcTop = getShapeExitPoint(src, 'top', outSpread);
+    const dstTop = getShapeExitPoint(dst, 'top', inSpread);
+    const dstLeft = getShapeExitPoint(dst, 'left', 0);
     const dstLeftStubX = Math.max(8, dst.x - 22 - loopIdx * 8);
 
     if (isTargetAbove) {
@@ -309,7 +442,6 @@ export function computeFlowEdgeRoute(
         dstLeft,
       ]);
     } else {
-      // Bottom U-loop corridor (keeps arrow cleanly below intervening nodes and enters bottom/left of target)
       candidates.push([
         srcBottom,
         { x: srcBottom.x, y: lowY },
@@ -338,7 +470,6 @@ export function computeFlowEdgeRoute(
   let bestScore = Infinity;
 
   for (const pts of simplified) {
-    // Check interior segments against strict obstacle bounds
     const hitsObstacle = polylineIntersectsAny(pts, strictObstacleRects);
     const len = polylineLength(pts);
     const score = (hitsObstacle ? 100000 : 0) + len + pts.length * 12;
@@ -348,8 +479,15 @@ export function computeFlowEdgeRoute(
     }
   }
 
-  const anchor = pickLabelAnchor(chosen, isBackward, allBounds);
   const halfPill = (options?.pillWidth ?? 110) / 2;
+  const anchor = pickLabelAnchor(
+    chosen,
+    isBackward,
+    allBounds,
+    strictAllBounds,
+    diamondCorners,
+    halfPill
+  );
   const maxCanvasW = options?.canvasWidth ?? 1400;
   const clampedLabelX = Math.max(
     halfPill + 16,
@@ -364,3 +502,157 @@ export function computeFlowEdgeRoute(
     isBackward,
   };
 }
+
+/**
+ * Sugiyama-inspired left-to-right topological layered layout per swimlane.
+ * Places Start/root nodes at layer 0, advances forward through DAG edges (skipping back-edges cleanly),
+ * avoids stacking nodes vertically at the exact same x inside the same swimlane, and keeps docked
+ * boundary events anchored to their host Task.
+ */
+export function computeSugiyamaAutoArrange<
+  N extends {
+    id: string;
+    laneId: string;
+    type: string;
+    x: number;
+    attachedToNodeId?: string;
+    attachedOffsetPct?: number;
+  },
+  E extends { sourceId: string; targetId: string }
+>(
+  lanes: Array<{ id: string }>,
+  nodes: N[],
+  edges: E[]
+): N[] {
+  if (nodes.length === 0) return nodes;
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  const laneOrder = new Map(lanes.map((l, idx) => [l.id, idx]));
+
+  // Primary layout nodes exclude boundary events docked onto a valid host task
+  const dockedIds = new Set(
+    nodes.filter((n) => n.attachedToNodeId && nodeMap.has(n.attachedToNodeId)).map((n) => n.id)
+  );
+  const primaryNodes = nodes.filter((n) => !dockedIds.has(n.id));
+
+  const outMap = new Map<string, string[]>();
+  const inDegree = new Map<string, number>();
+  for (const n of primaryNodes) {
+    outMap.set(n.id, []);
+    inDegree.set(n.id, 0);
+  }
+  for (const e of edges) {
+    if (e.sourceId === e.targetId) continue;
+    const srcPrimary =
+      dockedIds.has(e.sourceId) && nodeMap.get(e.sourceId)?.attachedToNodeId
+        ? nodeMap.get(e.sourceId)!.attachedToNodeId!
+        : e.sourceId;
+    const dstPrimary = e.targetId;
+    if (outMap.has(srcPrimary) && inDegree.has(dstPrimary) && srcPrimary !== dstPrimary) {
+      outMap.get(srcPrimary)!.push(dstPrimary);
+      inDegree.set(dstPrimary, (inDegree.get(dstPrimary) || 0) + 1);
+    }
+  }
+
+  // Kahn-like longest-path layer assignment with cycle breaking by original X
+  const layerById = new Map<string, number>();
+  const starts = primaryNodes.filter((n) => n.type === 'start' || (inDegree.get(n.id) || 0) === 0);
+  const seeds = starts.length > 0 ? starts : [[...primaryNodes].sort((a, b) => a.x - b.x)[0]];
+
+  const visited = new Set<string>();
+  const queue: Array<{ id: string; depth: number }> = [...seeds]
+    .sort((a, b) => a.x - b.x)
+    .map((n, idx) => ({ id: n.id, depth: n.type === 'start' ? 0 : idx === 0 ? 0 : 0 }));
+
+  for (const item of queue) {
+    layerById.set(item.id, item.depth);
+  }
+
+  let safety = 0;
+  const maxSteps = primaryNodes.length * primaryNodes.length + 16;
+  while (queue.length > 0 && safety++ < maxSteps) {
+    const cur = queue.shift()!;
+    visited.add(cur.id);
+    const outs = outMap.get(cur.id) || [];
+    for (const nextId of outs) {
+      const nextNode = nodeMap.get(nextId);
+      const curNode = nodeMap.get(cur.id);
+      if (!nextNode || !curNode) continue;
+      // Do not push back-edges forward if already visited at an earlier layer
+      if (visited.has(nextId) && (layerById.get(nextId) ?? 0) <= cur.depth) {
+        continue;
+      }
+      const nextDepth = cur.depth + 1;
+      if ((layerById.get(nextId) ?? -1) < nextDepth && nextDepth <= primaryNodes.length) {
+        layerById.set(nextId, nextDepth);
+        queue.push({ id: nextId, depth: nextDepth });
+      }
+    }
+  }
+
+  // Place any unreachable components after reachable layers or by X order
+  let maxLayer = Math.max(0, ...Array.from(layerById.values()));
+  const unvisited = primaryNodes.filter((n) => !layerById.has(n.id)).sort((a, b) => a.x - b.x);
+  unvisited.forEach((n, idx) => {
+    layerById.set(n.id, maxLayer + 1 + idx);
+  });
+  maxLayer = Math.max(0, ...Array.from(layerById.values()));
+
+  // Terminal nodes (`end` / `end_error`) align at maxLayer cleanly
+  for (const n of primaryNodes) {
+    if ((n.type === 'end' || n.type === 'end_error') && (outMap.get(n.id)?.length || 0) === 0) {
+      layerById.set(n.id, Math.max(layerById.get(n.id) ?? maxLayer, maxLayer));
+    }
+  }
+
+  // Resolve same-(laneId, layer) collisions by shifting subsequent nodes horizontally
+  const occupiedSlots = new Set<string>();
+  const orderedPrimary = [...primaryNodes].sort((a, b) => {
+    const la = layerById.get(a.id) ?? 0;
+    const lb = layerById.get(b.id) ?? 0;
+    if (la !== lb) return la - lb;
+    const laneA = laneOrder.get(a.laneId) ?? 0;
+    const laneB = laneOrder.get(b.laneId) ?? 0;
+    if (laneA !== laneB) return laneA - laneB;
+    return a.x - b.x;
+  });
+
+  const finalLayer = new Map<string, number>();
+  for (const n of orderedPrimary) {
+    let col = layerById.get(n.id) ?? 0;
+    while (occupiedSlots.has(`${n.laneId}:${col}`)) {
+      col += 1;
+    }
+    occupiedSlots.add(`${n.laneId}:${col}`);
+    finalLayer.set(n.id, col);
+  }
+
+  const xById = new Map<string, number>();
+  for (const n of primaryNodes) {
+    const col = finalLayer.get(n.id) ?? 0;
+    const isCircle =
+      n.type === 'start' ||
+      n.type === 'end' ||
+      n.type === 'end_error' ||
+      n.type === 'timer_event' ||
+      n.type === 'intermediate_message' ||
+      n.type === 'boundary_sla_event';
+    const centerOffset = isCircle ? 42 : 0;
+    xById.set(n.id, 56 + col * 224 + centerOffset);
+  }
+
+  return nodes.map((n) => {
+    if (dockedIds.has(n.id) && n.attachedToNodeId) {
+      const host = nodeMap.get(n.attachedToNodeId);
+      const hostX = xById.get(n.attachedToNodeId) ?? host?.x ?? n.x;
+      const pct = n.attachedOffsetPct ?? 0.78;
+      return {
+        ...n,
+        laneId: host ? host.laneId : n.laneId,
+        x: Math.round(hostX + 186 * pct - 18),
+      };
+    }
+    const nextX = xById.get(n.id);
+    return nextX !== undefined ? { ...n, x: nextX } : n;
+  });
+}
+

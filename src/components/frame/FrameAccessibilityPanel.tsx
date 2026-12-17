@@ -6,6 +6,7 @@ import {
   auditArtboardAccessibility,
   autoFixNodeContrast,
 } from '../../utils/frameEngine';
+import { CrossAppBridgeId } from '../../utils/crossAppBridgeEngine';
 import { IconClose } from '../icons/VelumIcons';
 
 interface FrameAccessibilityPanelProps {
@@ -13,6 +14,7 @@ interface FrameAccessibilityPanelProps {
   artboard: FrameArtboard | null;
   onUpdateState: (next: FrameState) => void;
   onSelectNode: (artboardId: string, nodeId: string) => void;
+  onPromoteBoard?: (bridgeId: CrossAppBridgeId) => void;
   onClose: () => void;
   onShowToast: (msg: string) => void;
 }
@@ -30,6 +32,7 @@ export function FrameAccessibilityPanel({
   artboard,
   onUpdateState,
   onSelectNode,
+  onPromoteBoard,
   onClose,
   onShowToast,
 }: FrameAccessibilityPanelProps) {
@@ -77,7 +80,7 @@ export function FrameAccessibilityPanel({
     >
       <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-[13.5px] font-semibold">WCAG 2.2 A11y &amp; Vision Audit</h2>
+          <h2 className="text-[13.5px] font-semibold">WCAG 2.2 A11y &amp; Readiness Gate</h2>
           <p className="font-mono text-[10.5px] opacity-60 truncate max-w-[280px]">
             {artboard ? artboard.name : 'Select an artboard'}
           </p>
@@ -123,9 +126,44 @@ export function FrameAccessibilityPanel({
                 onClick={handleFixAll}
                 className="w-full h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold cursor-pointer"
               >
-                Auto-Fix All Contrast &amp; Touch Targets
+                Audit &amp; Auto-Fix Contrast / Touch Targets
               </button>
             )}
+          </div>
+        )}
+
+        {/* Cross-Studio Handoff Actions */}
+        {onPromoteBoard && (
+          <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2">
+            <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
+              Cross-Studio Handoff
+            </div>
+            <div className="grid grid-cols-1 gap-1.5">
+              <button
+                type="button"
+                data-testid="frame-handoff-trace-btn"
+                onClick={() => {
+                  onClose();
+                  onPromoteBoard('frame-to-trace');
+                }}
+                className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium flex items-center justify-between cursor-pointer"
+              >
+                <span>Promote to Sketch &amp; Annotate</span>
+                <span className="font-mono text-[10px] opacity-60">Trace →</span>
+              </button>
+              <button
+                type="button"
+                data-testid="frame-handoff-plan-btn"
+                onClick={() => {
+                  onClose();
+                  onPromoteBoard('frame-to-plan');
+                }}
+                className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[11.5px] font-semibold flex items-center justify-between cursor-pointer"
+              >
+                <span>Create Frontend Tasks</span>
+                <span className="font-mono text-[10px] opacity-75">Plan →</span>
+              </button>
+            </div>
           </div>
         )}
 

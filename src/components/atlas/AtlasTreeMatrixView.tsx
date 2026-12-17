@@ -6,6 +6,8 @@ import {
   AtlasNodeStatus,
   AtlasPriority,
   AtlasState,
+  computeServiceReadinessScore,
+  computeTeamCatalogRollups,
   computeTreeMatrixRows,
   getMatchingFilterNodeIds,
 } from '../../utils/atlasEngine';
@@ -28,6 +30,11 @@ export function AtlasTreeMatrixView({
 }: AtlasTreeMatrixViewProps) {
   const rows = useMemo(() => computeTreeMatrixRows(state), [state]);
   const filterMatched = useMemo(() => getMatchingFilterNodeIds(state), [state]);
+  const teamRollups = useMemo(() => computeTeamCatalogRollups(state), [state]);
+  const nodeById = useMemo(
+    () => new Map(state.nodes.map((n) => [n.id, n])),
+    [state.nodes]
+  );
 
   return (
     <div
@@ -38,10 +45,10 @@ export function AtlasTreeMatrixView({
         <div className="pb-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-60">
-              2D Tree-Matrix Comparison Table
+              2D Tree-Matrix &amp; Catalog Readiness Table
             </div>
             <p className="text-[12.5px] opacity-75 mt-1">
-              Compare every strategic pillar, sub-branch, priority, owner, timeframe, and checklist roll-up side-by-side.
+              Compare every strategic pillar, service readiness tier, priority, owner, timeframe, and checklist roll-up side-by-side.
             </p>
           </div>
           <button
@@ -53,6 +60,40 @@ export function AtlasTreeMatrixView({
             <span>Add Pillar</span>
           </button>
         </div>
+
+        {/* Team Readiness & Cost Rollup Strip */}
+        {teamRollups.length > 0 && (
+          <div
+            data-testid="atlas-table-team-rollups"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"
+          >
+            {teamRollups.slice(0, 4).map((team) => (
+              <div
+                key={team.team}
+                className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/80 dark:bg-[#141416] px-3 py-2 flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="text-[12px] font-semibold truncate">{team.team}</div>
+                  <div className="font-mono text-[10px] opacity-65 tabular-nums">
+                    {team.serviceCount} svc · ${team.monthlyCostUsd}/mo
+                    {team.outageCount > 0 ? ` · ${team.outageCount} outage` : ''}
+                  </div>
+                </div>
+                <span
+                  className={`px-1.5 py-0.5 rounded-[5px] font-mono text-[10px] font-bold shrink-0 tabular-nums ${
+                    team.avgReadinessPct >= 80
+                      ? 'bg-[#fef3c7] text-[#92400e] dark:bg-[#451a03] dark:text-[#fde68a]'
+                      : team.avgReadinessPct >= 50
+                      ? 'bg-[#e2e8f0] text-[#334155] dark:bg-[#1e293b] dark:text-[#cbd5e1]'
+                      : 'bg-[#ffedd5] text-[#9a3412] dark:bg-[#431407] dark:text-[#fdba74]'
+                  }`}
+                >
+                  {team.avgReadinessPct}%
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden">
           <div className="overflow-x-auto">
@@ -75,10 +116,13 @@ export function AtlasTreeMatrixView({
                     Owner
                   </th>
                   <th className="py-2.5 px-2 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
+                    Readiness
+                  </th>
+                  <th className="py-2.5 px-2 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
                     Timeframe
                   </th>
                   <th className="py-2.5 px-2.5 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65 text-right whitespace-nowrap">
-                    Checklist Roll-Up
+                    Roll-Up
                   </th>
                 </tr>
               </thead>
@@ -86,6 +130,8 @@ export function AtlasTreeMatrixView({
                 {rows.map((row) => {
                   const isSelected = row.nodeId === selectedNodeId;
                   const dimmed = Boolean(filterMatched && !filterMatched.has(row.nodeId));
+                  const nodeObj = nodeById.get(row.nodeId);
+                  const readiness = nodeObj ? computeServiceReadinessScore(nodeObj) : null;
                   return (
                     <tr
                       key={row.nodeId}
@@ -156,6 +202,23 @@ export function AtlasTreeMatrixView({
                       </td>
                       <td className="py-2.5 px-2 font-mono text-[11px] opacity-80 whitespace-nowrap max-w-[105px] truncate">
                         {row.owner}
+                      </td>
+                      <td className="py-2.5 px-2 whitespace-nowrap">
+                        {readiness ? (
+                          <span
+                            className={`px-1.5 py-0.5 rounded-[5px] font-mono text-[10px] font-semibold tabular-nums ${
+                              readiness.tier === 'Gold'
+                                ? 'bg-[#fef3c7] text-[#92400e] dark:bg-[#451a03] dark:text-[#fde68a]'
+                                : readiness.tier === 'Silver'
+                                ? 'bg-[#e2e8f0] text-[#334155] dark:bg-[#1e293b] dark:text-[#cbd5e1]'
+                                : 'bg-[#ffedd5] text-[#9a3412] dark:bg-[#431407] dark:text-[#fdba74]'
+                            }`}
+                          >
+                            {readiness.scorePct}% {readiness.tier}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                       <td className="py-2.5 px-2 font-mono text-[10.5px] opacity-70 whitespace-nowrap">
                         {row.timeframe}

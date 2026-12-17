@@ -454,7 +454,7 @@ export function DeckLiveAudiencePage({
                     activeSlideIndex: Math.max(0, session.activeSlideIndex - 1),
                   })
                 }
-                className="h-12 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-semibold text-[14px] disabled:opacity-40 cursor-pointer"
+                className="h-12 rounded-[10px] border border-[#d4d4d8] dark:border-[#3f3f46] dark:bg-[#1b1b1f] dark:text-[#e4e4e7] font-semibold text-[14px] disabled:border-[#e4e4e7] dark:disabled:border-[#2e2e34] disabled:bg-[#f4f4f5] dark:disabled:bg-[#141416] disabled:text-[#71717a] dark:disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed cursor-pointer transition-colors"
               >
                 ← Prev Slide
               </button>
@@ -471,7 +471,7 @@ export function DeckLiveAudiencePage({
                     ),
                   })
                 }
-                className="h-12 rounded-[10px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold text-[14px] disabled:opacity-40 cursor-pointer"
+                className="h-12 rounded-[10px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold text-[14px] disabled:bg-[#e4e4e7] dark:disabled:bg-[#27272a] disabled:text-[#71717a] dark:disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed cursor-pointer transition-colors"
               >
                 Next Slide →
               </button>
@@ -1131,7 +1131,7 @@ export function DeckReviewRoomPage({
                   type="button"
                   disabled={slideIdx === 0}
                   onClick={() => setSlideIdx((i) => Math.max(0, i - 1))}
-                  className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] disabled:opacity-40 text-[12px] font-medium cursor-pointer"
+                  className="h-8 px-3 rounded-[8px] border border-[#d4d4d8] dark:border-[#3f3f46] dark:bg-[#1b1b1f] dark:text-[#e4e4e7] disabled:border-[#e4e4e7] dark:disabled:border-[#2e2e34] disabled:bg-[#f4f4f5] dark:disabled:bg-[#141416] disabled:text-[#71717a] dark:disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed text-[12px] font-medium cursor-pointer transition-colors"
                 >
                   ← Prev
                 </button>
@@ -1139,7 +1139,7 @@ export function DeckReviewRoomPage({
                   type="button"
                   disabled={slideIdx >= slides.length - 1}
                   onClick={() => setSlideIdx((i) => Math.min(slides.length - 1, i + 1))}
-                  className="h-8 px-3.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] disabled:opacity-40 text-[12px] font-semibold cursor-pointer"
+                  className="h-8 px-3.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] disabled:bg-[#e4e4e7] dark:disabled:bg-[#27272a] disabled:text-[#71717a] dark:disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed text-[12px] font-semibold cursor-pointer transition-colors"
                 >
                   Next →
                 </button>

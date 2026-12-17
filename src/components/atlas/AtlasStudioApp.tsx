@@ -2,7 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LocalSaveStatus, SceneDocument } from '../../types/excalidraw';
 import {
   ATLAS_TEMPLATES,
+  AtlasCloudProvider,
+  AtlasEnvironment,
   AtlasNode,
+  AtlasServiceTier,
   AtlasSkeletonTheme,
   AtlasSourceExcerpt,
   AtlasState,
@@ -20,7 +23,9 @@ import {
   deleteRelationArc,
   dockFloatingNode,
   evaluateDecisionMatrix,
+  evaluateNodeSlaBreach,
   expandBranchWithSuggestions,
+  exportAtlasToBackstageYaml,
   exportAtlasToMarkdown,
   exportAtlasToObsidianCanvas,
   exportAtlasToOpml,
@@ -28,8 +33,10 @@ import {
   exportAtlasToSvg,
   getMatchingFilterNodeIds,
   hydrateAtlasState,
+  importBackstageYamlToAtlas,
   importObsidianCanvasToAtlas,
   indentNode,
+  ingestTelemetrySnapshot,
   insertParentNode,
   outdentNode,
   parseMarkdownOutlineToAtlas,
@@ -146,8 +153,19 @@ export function AtlasStudioApp({
   const [aiSummaryText, setAiSummaryText] = useState<string | null>(null);
 
   const [importTextDraft, setImportTextDraft] = useState('');
+  const [telemetryModalOpen, setTelemetryModalOpen] = useState(false);
+  const [telemetryDraft, setTelemetryDraft] = useState(
+    '[\n  { "id": "an_svc_billing", "p99Ms": 310, "errorRate": 6.4, "status": "outage" },\n  { "id": "an_svc_risk", "p99Ms": 145, "errorRate": 1.8, "status": "degraded" }\n]'
+  );
+  const [telemetryError, setTelemetryError] = useState<string | null>(null);
   const [briefCopied, setBriefCopied] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [undoEntry, setUndoEntry] = useState<{
+    state: AtlasState;
+    selectedId: string | null;
+    label: string;
+  } | null>(null);
+  const [focusMatchTick, setFocusMatchTick] = useState(0);
   const [isListeningVoice, setIsListeningVoice] = useState(false);
 
   const sceneIdRef = useRef(scene.id);
@@ -181,11 +199,21 @@ export function AtlasStudioApp({
     return () => window.removeEventListener('pointerdown', onPointerDown);
   }, [boardMenuOpen]);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 2600);
-  }, []);
+  const showToast = useCallback(
+    (msg: string, undo?: { state: AtlasState; selectedId: string | null; label: string }) => {
+      setToastMsg(msg);
+      setUndoEntry(undo || null);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(
+        () => {
+          setToastMsg(null);
+          setUndoEntry(null);
+        },
+        undo ? 5500 : 2600
+      );
+    },
+    []
+  );
 
   useEffect(() => {
     return () => {
@@ -217,8 +245,27 @@ export function AtlasStudioApp({
   const filterMatched = useMemo(() => getMatchingFilterNodeIds(atlasState), [atlasState]);
 
   const handleClearFilters = useCallback(() => {
-    commitAtlasState({ ...atlasState, searchQuery: '', tagFilter: null, cloudFilter: 'all' });
+    commitAtlasState({
+      ...atlasState,
+      searchQuery: '',
+      tagFilter: null,
+      cloudFilter: 'all',
+      tierFilter: 'all',
+    });
   }, [atlasState, commitAtlasState]);
+
+  const healthCounts = useMemo(() => {
+    let healthy = 0;
+    let degraded = 0;
+    let outage = 0;
+    for (const n of atlasState.nodes) {
+      if (n.floating) continue;
+      if (n.healthStatus === 'outage') outage += 1;
+      else if (n.healthStatus === 'degraded' || evaluateNodeSlaBreach(n)) degraded += 1;
+      else healthy += 1;
+    }
+    return { healthy, degraded, outage };
+  }, [atlasState.nodes]);
 
   const knowledgeGraph = useMemo(
     () => buildKnowledgeGraph(scene.id, scene.title, atlasState, allScenes),
@@ -245,11 +292,40 @@ export function AtlasStudioApp({
 
   const handleAddChild = useCallback(
     (parentId: string) => {
-      const { state: next, newNodeId } = addChildNode(atlasState, parentId);
-      commitAtlasState(next);
+      const isTopo = atlasState.viewMode === 'topology';
+      const { state: addedState, newNodeId } = addChildNode(
+        atlasState,
+        parentId,
+        isTopo ? 'New Service' : 'New Branch Idea'
+      );
+      if (isTopo && newNodeId) {
+        const parentNode = atlasState.nodes.find((n) => n.id === parentId);
+        const activeEnv: AtlasEnvironment =
+          atlasState.environmentFilter && atlasState.environmentFilter !== 'all'
+            ? atlasState.environmentFilter
+            : 'prod';
+        const patched = updateAtlasNode(addedState, newNodeId, {
+          serviceTier: 'Tier-2',
+          cloudProvider: parentNode?.cloudProvider || 'aws',
+          healthStatus: 'healthy',
+          observedP99Ms: 35,
+          targetP99Ms: 100,
+          availabilityPct: 99.95,
+          targetUptimePct: 99.9,
+          environment: activeEnv,
+          slaMetric: 'p99: 35ms / 100ms · 99.95%',
+          vpcBoundary: parentNode?.vpcBoundary || 'Prod VPC · us-east-1',
+          onCall: parentNode?.onCall || '@platform-oncall',
+        });
+        commitAtlasState(patched);
+        setSelectedNodeId(newNodeId);
+        showToast('Added new SRE service');
+        return;
+      }
+      commitAtlasState(addedState);
       if (newNodeId) setSelectedNodeId(newNodeId);
     },
-    [atlasState, commitAtlasState]
+    [atlasState, commitAtlasState, showToast]
   );
 
   const handleAddSibling = useCallback(
@@ -287,21 +363,41 @@ export function AtlasStudioApp({
 
   const handleUpdateNode = useCallback(
     (nodeId: string, patch: Partial<AtlasNode>) => {
-      commitAtlasState(updateAtlasNode(atlasState, nodeId, patch));
+      const prevNode = atlasState.nodes.find((n) => n.id === nodeId);
+      const next = updateAtlasNode(atlasState, nodeId, patch);
+      commitAtlasState(next);
+      if (
+        prevNode?.vpcBoundary &&
+        Object.prototype.hasOwnProperty.call(patch, 'vpcBoundary') &&
+        !patch.vpcBoundary
+      ) {
+        showToast(`Detached "${prevNode.title}" from ${prevNode.vpcBoundary}`, {
+          state: atlasState,
+          selectedId: selectedNodeId,
+          label: 'Undo',
+        });
+      }
     },
-    [atlasState, commitAtlasState]
+    [atlasState, commitAtlasState, selectedNodeId, showToast]
   );
 
   const handleDeleteNode = useCallback(
     (nodeId: string) => {
       if (nodeId === atlasState.rootId) return;
       const target = atlasState.nodes.find((n) => n.id === nodeId);
+      const snapshot = atlasState;
+      const prevSelected = selectedNodeId;
       const next = deleteAtlasNode(atlasState, nodeId);
       commitAtlasState(next);
       setSelectedNodeId(target?.parentId || atlasState.rootId);
-      showToast('Deleted branch');
+      showToast(
+        atlasState.viewMode === 'topology'
+          ? `Deleted service "${target?.title || 'node'}"`
+          : `Deleted "${target?.title || 'branch'}"`,
+        { state: snapshot, selectedId: prevSelected, label: 'Undo' }
+      );
     },
-    [atlasState, commitAtlasState, showToast]
+    [atlasState, commitAtlasState, selectedNodeId, showToast]
   );
 
   const handleToggleCollapse = useCallback(
@@ -612,6 +708,11 @@ export function AtlasStudioApp({
       commitAtlasState(parsed);
       setSelectedNodeId(parsed.rootId);
       showToast(`Imported ${parsed.nodes.length} nodes from Obsidian Canvas`);
+    } else if (/apiVersion:\s*backstage\.io/i.test(raw) || /\bkind:\s*(Component|API|Resource)\b/i.test(raw)) {
+      const parsed = importBackstageYamlToAtlas(raw, scene.title);
+      commitAtlasState(parsed);
+      setSelectedNodeId(parsed.rootId);
+      showToast(`Imported ${parsed.nodes.length} Backstage catalog entities into SRE Topology`);
     } else {
       const parsed = parseMarkdownOutlineToAtlas(raw, scene.title);
       commitAtlasState(parsed);
@@ -620,6 +721,20 @@ export function AtlasStudioApp({
     }
     setImportTextDraft('');
     setExportModalOpen(false);
+  };
+
+  const handleIngestTelemetry = () => {
+    const res = ingestTelemetrySnapshot(atlasState, telemetryDraft);
+    if (res.error) {
+      setTelemetryError(res.error);
+      return;
+    }
+    setTelemetryError(null);
+    commitAtlasState({ ...res.state, viewMode: 'topology' });
+    setTelemetryModalOpen(false);
+    showToast(
+      `Ingested telemetry for ${res.updatedCount} service${res.updatedCount === 1 ? '' : 's'} (${res.breachedCount} SLA breach${res.breachedCount === 1 ? '' : 'es'})`
+    );
   };
 
   const executiveBrief = useMemo(
@@ -738,6 +853,18 @@ export function AtlasStudioApp({
                       >
                         <span>Promote to Plan Roadmap</span>
                         <span className="opacity-55">→</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="studio-promote-incident-pack"
+                        onClick={() => {
+                          setBoardMenuOpen(false);
+                          onPromoteBoard('atlas-incident-pack');
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#fef2f2] dark:hover:bg-[#2a1215] text-[#b91c1c] dark:text-[#fca5a5] text-[12px] font-medium flex items-center justify-between cursor-pointer"
+                      >
+                        <span>Create Incident Deck + Tasks</span>
+                        <span className="opacity-70">→</span>
                       </button>
                       <button
                         type="button"
@@ -867,7 +994,9 @@ export function AtlasStudioApp({
             className="h-8 px-2.5 sm:px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[12px] font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
           >
             <IconPlus size={12} />
-            <span className="hidden sm:inline">Add Branch</span>
+            <span className="hidden sm:inline">
+              {atlasState.viewMode === 'topology' ? 'Add Service' : 'Add Branch'}
+            </span>
           </button>
 
           <button
@@ -881,7 +1010,7 @@ export function AtlasStudioApp({
         </div>
       </header>
 
-      {/* SUB-BAR: DEPTH CONTROLS + GRAPH/STUDY/VOICE + SEARCH & TAG FILTER */}
+      {/* SUB-BAR: ADAPTIVE MINDMAP DEPTH OR SRE TOPOLOGY CONTROLS + SEARCH */}
       <div className="shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2 overflow-x-auto">
         {/* Mobile/Tablet View Switcher */}
         <div className="flex lg:hidden items-center gap-1 shrink-0">
@@ -901,72 +1030,156 @@ export function AtlasStudioApp({
           ))}
         </div>
 
-        {/* Depth Controls & Knowledge Tools */}
-        <div className="hidden sm:flex items-center gap-2 shrink-0">
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-60">
-            Depth
-          </span>
-          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
-            {([1, 2, 'all'] as const).map((lvl) => (
-              <button
-                key={String(lvl)}
-                type="button"
-                data-testid={`atlas-depth-${lvl}`}
-                onClick={() => handleDepthPreset(lvl)}
-                className="h-6 px-2 rounded-[5px] hover:bg-[#f7f7f5] dark:hover:bg-[#2a2a2e] font-mono text-[10.5px] font-semibold cursor-pointer"
-              >
-                {lvl === 'all' ? 'All' : `L${lvl}`}
-              </button>
-            ))}
+        {atlasState.viewMode === 'topology' ? (
+          <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+            {/* Tier Filter */}
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+              {(
+                [
+                  { id: 'all', label: 'All Tiers' },
+                  { id: 'Tier-1', label: 'Tier-1' },
+                  { id: 'Tier-2', label: 'Tier-2' },
+                ] as Array<{ id: AtlasServiceTier | 'all'; label: string }>
+              ).map((t) => {
+                const active = (atlasState.tierFilter || 'all') === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    data-testid={`atlas-subbar-tier-${t.id}`}
+                    onClick={() => commitAtlasState({ ...atlasState, tierFilter: t.id })}
+                    className={`h-6 px-2 rounded-[5px] font-mono text-[10.5px] font-semibold cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                        : 'opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Environment Switcher */}
+            <div className="hidden md:inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+              {(
+                [
+                  { id: 'prod', label: 'Prod' },
+                  { id: 'staging', label: 'Staging' },
+                  { id: 'dev', label: 'Dev' },
+                ] as Array<{ id: AtlasEnvironment; label: string }>
+              ).map((env) => {
+                const active = (atlasState.environmentFilter || 'prod') === env.id;
+                return (
+                  <button
+                    key={env.id}
+                    type="button"
+                    data-testid={`atlas-subbar-env-${env.id}`}
+                    onClick={() => commitAtlasState({ ...atlasState, environmentFilter: env.id })}
+                    className={`h-6 px-2 rounded-[5px] font-mono text-[10.5px] font-semibold cursor-pointer ${
+                      active
+                        ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                        : 'opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    {env.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Live Health Counter Pill */}
+            <div
+              data-testid="atlas-health-counter"
+              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[10.5px] tabular-nums whitespace-nowrap"
+            >
+              <span className="text-[#16a34a] font-semibold">{healthCounts.healthy} Healthy</span>
+              <span className="opacity-40">·</span>
+              <span className="text-[#d97706] font-semibold">{healthCounts.degraded} Degraded</span>
+              <span className="opacity-40">·</span>
+              <span className="text-[#dc2626] font-semibold">{healthCounts.outage} Outage</span>
+            </div>
+
+            <button
+              type="button"
+              data-testid="atlas-telemetry-open-btn"
+              onClick={() => {
+                setTelemetryError(null);
+                setTelemetryModalOpen(true);
+              }}
+              className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium whitespace-nowrap cursor-pointer"
+            >
+              Telemetry
+            </button>
           </div>
+        ) : (
+          /* Depth Controls & Knowledge Tools (Mind-Map / Outline Modes) */
+          <div className="hidden sm:flex items-center gap-2 shrink-0">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-60">
+              Depth
+            </span>
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+              {([1, 2, 'all'] as const).map((lvl) => (
+                <button
+                  key={String(lvl)}
+                  type="button"
+                  data-testid={`atlas-depth-${lvl}`}
+                  onClick={() => handleDepthPreset(lvl)}
+                  className="h-6 px-2 rounded-[5px] hover:bg-[#f7f7f5] dark:hover:bg-[#2a2a2e] font-mono text-[10.5px] font-semibold cursor-pointer"
+                >
+                  {lvl === 'all' ? 'All' : `L${lvl}`}
+                </button>
+              ))}
+            </div>
 
-          <button
-            type="button"
-            data-testid="atlas-focus-toggle-btn"
-            onClick={() =>
-              handleToggleFocusBranch(selectedNode?.id || atlasState.rootId)
-            }
-            aria-pressed={Boolean(atlasState.focusBranchId)}
-            className={`h-7 px-2 rounded-[7px] border text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-              atlasState.focusBranchId
-                ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
-                : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]'
-            }`}
-          >
-            {atlasState.focusBranchId ? 'Focused' : 'Focus'}
-          </button>
+            <button
+              type="button"
+              data-testid="atlas-focus-toggle-btn"
+              onClick={() =>
+                handleToggleFocusBranch(selectedNode?.id || atlasState.rootId)
+              }
+              aria-pressed={Boolean(atlasState.focusBranchId)}
+              className={`h-7 px-2 rounded-[7px] border text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+                atlasState.focusBranchId
+                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
+                  : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]'
+              }`}
+            >
+              {atlasState.focusBranchId ? 'Focused' : 'Focus'}
+            </button>
 
-          <button
-            type="button"
-            data-testid="atlas-graph-open-btn"
-            onClick={() => setGraphModalOpen(true)}
-            className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium whitespace-nowrap cursor-pointer"
-          >
-            Graph ({knowledgeGraph.edges.length})
-          </button>
+            <button
+              type="button"
+              data-testid="atlas-graph-open-btn"
+              onClick={() => setGraphModalOpen(true)}
+              className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium whitespace-nowrap cursor-pointer"
+            >
+              Graph ({knowledgeGraph.edges.length})
+            </button>
 
-          <button
-            type="button"
-            data-testid="atlas-flashcards-open-btn"
-            onClick={() => setFlashcardsOpen(true)}
-            className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium whitespace-nowrap cursor-pointer"
-          >
-            Flashcards
-          </button>
+            <button
+              type="button"
+              data-testid="atlas-flashcards-open-btn"
+              onClick={() => setFlashcardsOpen(true)}
+              className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium whitespace-nowrap cursor-pointer"
+            >
+              Flashcards
+            </button>
 
-          <button
-            type="button"
-            data-testid="atlas-voice-btn"
-            onClick={handleVoiceCapture}
-            className={`h-7 px-2.5 rounded-[7px] border text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-              isListeningVoice
-                ? 'bg-[#dc2626] text-[#ffffff] border-transparent'
-                : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]'
-            }`}
-          >
-            {isListeningVoice ? 'Listening…' : 'Dictate'}
-          </button>
-        </div>
+            <button
+              type="button"
+              data-testid="atlas-voice-btn"
+              onClick={handleVoiceCapture}
+              className={`h-7 px-2.5 rounded-[7px] border text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+                isListeningVoice
+                  ? 'bg-[#dc2626] text-[#ffffff] border-transparent'
+                  : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]'
+              }`}
+            >
+              {isListeningVoice ? 'Listening…' : 'Dictate'}
+            </button>
+          </div>
+        )}
 
         {/* Search & Tag Filter */}
         <div className="flex items-center gap-2 shrink-0 ml-auto">
@@ -984,6 +1197,22 @@ export function AtlasStudioApp({
                   ? '0 matches'
                   : `${filterMatched.size} match${filterMatched.size === 1 ? '' : 'es'}`}
               </span>
+              {filterMatched.size > 0 && atlasState.viewMode === 'topology' && (
+                <button
+                  type="button"
+                  data-testid="atlas-focus-match-btn"
+                  onClick={() => {
+                    const firstId = Array.from(filterMatched)[0];
+                    if (firstId) {
+                      setSelectedNodeId(firstId);
+                      setFocusMatchTick((c) => c + 1);
+                    }
+                  }}
+                  className="underline font-semibold cursor-pointer"
+                >
+                  Focus Match
+                </button>
+              )}
               <button
                 type="button"
                 data-testid="atlas-clear-filters-btn"
@@ -993,25 +1222,38 @@ export function AtlasStudioApp({
                 Clear
               </button>
             </div>
-          ) : (
+          ) : atlasState.viewMode !== 'topology' ? (
             <span
               title={matrix.rows[0]?.title || undefined}
               className="font-mono text-[10.5px] opacity-65 hidden xl:inline-flex items-center gap-1 tabular-nums"
             >
               <span>{atlasState.nodes.length} nodes · Top:</span>
-              <span className="truncate max-w-[180px]">{matrix.rows[0]?.title || '—'}</span>
+              <span className="truncate max-w-[140px]">{matrix.rows[0]?.title || '—'}</span>
             </span>
-          )}
+          ) : null}
           <input
             type="search"
             value={atlasState.searchQuery}
             onChange={(e) =>
               commitAtlasState({ ...atlasState, searchQuery: e.target.value })
             }
-            placeholder="Filter nodes, tech, tags..."
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && filterMatched && filterMatched.size > 0) {
+                const firstId = Array.from(filterMatched)[0];
+                if (firstId) {
+                  setSelectedNodeId(firstId);
+                  setFocusMatchTick((c) => c + 1);
+                }
+              }
+            }}
+            placeholder={
+              atlasState.viewMode === 'topology'
+                ? 'Find service, team, VPC...'
+                : 'Filter nodes, tech, tags...'
+            }
             data-testid="atlas-search-input"
             aria-label="Filter Atlas nodes and services"
-            className="w-40 sm:w-48 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[12px]"
+            className="w-36 sm:w-44 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[12px]"
           />
           {allTags.length > 0 && (
             <select
@@ -1024,7 +1266,7 @@ export function AtlasStudioApp({
               }
               aria-label="Filter by tag"
               data-testid="atlas-tag-filter"
-              className="hidden sm:block h-7 pl-2 pr-6 min-w-[96px] shrink-0 whitespace-nowrap rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[11px]"
+              className="hidden sm:block h-7 pl-2 pr-6 min-w-[92px] shrink-0 whitespace-nowrap rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[11px]"
             >
               <option value="">All tags</option>
               {allTags.map((tag) => (
@@ -1066,14 +1308,20 @@ export function AtlasStudioApp({
             <AtlasTopologyCanvas
               state={atlasState}
               selectedNodeId={selectedNode?.id || null}
+              focusMatchTick={focusMatchTick}
               onSelectNode={(id) => setSelectedNodeId(id)}
               onUpdateNode={handleUpdateNode}
+              onDeleteNode={handleDeleteNode}
               onUpdateAtlasState={(patch) => commitAtlasState({ ...atlasState, ...patch })}
               onAddService={handleAddChild}
               onLoadTopologyTemplate={() =>
                 handleApplyTemplate('atlas-service-topology', 'Microservice Topology & SRE Catalog')
               }
               onClearFilters={handleClearFilters}
+              onNotify={showToast}
+              onCreateIncidentPack={
+                onPromoteBoard ? () => onPromoteBoard('atlas-incident-pack') : undefined
+              }
             />
           ) : atlasState.viewMode === 'outline' ? (
             <AtlasOutlineView
@@ -1196,14 +1444,30 @@ export function AtlasStudioApp({
           />
         </div>
 
-        {/* BOTTOM-CENTER TOAST */}
+        {/* BOTTOM-CENTER TOAST WITH OPTIONAL UNDO */}
         {toastMsg && (
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium shadow-lg whitespace-nowrap"
+            data-testid="atlas-toast"
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium shadow-lg whitespace-nowrap flex items-center gap-2.5"
           >
-            {toastMsg}
+            <span>{toastMsg}</span>
+            {undoEntry && (
+              <button
+                type="button"
+                data-testid="atlas-undo-toast-btn"
+                onClick={() => {
+                  commitAtlasState(undoEntry.state);
+                  if (undoEntry.selectedId) setSelectedNodeId(undoEntry.selectedId);
+                  setUndoEntry(null);
+                  setToastMsg(null);
+                }}
+                className="px-2 py-0.5 rounded-full bg-[#ffffff] text-[#000000] dark:bg-[#000000] dark:text-[#ffffff] font-semibold text-[11px] cursor-pointer"
+              >
+                {undoEntry.label}
+              </button>
+            )}
           </div>
         )}
       </main>
@@ -1558,6 +1822,20 @@ export function AtlasStudioApp({
 
               <button
                 type="button"
+                data-testid="atlas-export-backstage-btn"
+                onClick={() => {
+                  const yaml = exportAtlasToBackstageYaml(scene.title, atlasState);
+                  triggerDownload(`${safeSlug}-catalog-info.yaml`, yaml, 'text/yaml;charset=utf-8');
+                  showToast('Downloaded Spotify Backstage catalog-info.yaml');
+                }}
+                className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+              >
+                <span>Backstage Service Catalog (catalog-info.yaml)</span>
+                <IconDownload size={14} />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => {
                   triggerDownload(
                     `${safeSlug}.atlas.json`,
@@ -1573,23 +1851,119 @@ export function AtlasStudioApp({
               </button>
 
               <div className="pt-3 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-2">
-                <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
-                  Import Markdown Outline or Obsidian .Canvas JSON
+                <div className="flex items-center justify-between">
+                  <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
+                    Import Backstage YAML, Obsidian .Canvas, or Markdown
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setImportTextDraft(
+                        exportAtlasToBackstageYaml(scene.title, createDefaultAtlasState('atlas-service-topology'))
+                      )
+                    }
+                    className="font-mono text-[10px] underline opacity-75 hover:opacity-100 cursor-pointer"
+                  >
+                    Sample YAML
+                  </button>
                 </div>
                 <textarea
-                  rows={3}
+                  rows={4}
                   value={importTextDraft}
                   onChange={(e) => setImportTextDraft(e.target.value)}
-                  placeholder="- Strategy Pillar&#10;  - Sub-initiative A&#10;  - Sub-initiative B&#10;OR paste Obsidian .canvas JSON"
+                  data-testid="atlas-import-textarea"
+                  placeholder="Paste Backstage catalog-info.yaml (apiVersion: backstage.io/v1alpha1), Obsidian .canvas JSON, or Markdown bullets..."
                   className="w-full p-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11.5px]"
                 />
                 <button
                   type="button"
+                  data-testid="atlas-import-submit-btn"
                   onClick={handleImportOutlineOrCanvas}
                   disabled={!importTextDraft.trim()}
                   className="w-full h-9 rounded-[8px] border border-[#000000] dark:border-[#ffffff] font-semibold text-[12px] disabled:opacity-40 cursor-pointer"
                 >
                   Import &amp; Replace Map
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TELEMETRY JSON SNAPSHOT INGESTOR MODAL */}
+      {telemetryModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#000000]/45 flex items-center justify-center p-4"
+          onClick={() => setTelemetryModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="atlas-telemetry-title"
+            data-testid="atlas-telemetry-modal"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+          >
+            <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+              <div>
+                <h2 id="atlas-telemetry-title" className="text-[15px] font-semibold">
+                  Ingest Live Telemetry Snapshot
+                </h2>
+                <p className="font-mono text-[11px] opacity-65">
+                  Batch-update service p99 latency, error rate, and Outage Auras from JSON metrics
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTelemetryModalOpen(false)}
+                aria-label="Close telemetry modal"
+                className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+              >
+                <IconClose size={15} />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-[13px]">
+              {telemetryError && (
+                <div className="p-2.5 rounded-[8px] border border-[#dc2626]/40 bg-[#fee2e2]/40 text-[#b91c1c] dark:text-[#fca5a5] text-[12px]">
+                  {telemetryError}
+                </div>
+              )}
+              <textarea
+                rows={7}
+                value={telemetryDraft}
+                onChange={(e) => setTelemetryDraft(e.target.value)}
+                data-testid="atlas-telemetry-input"
+                aria-label="Telemetry JSON payload"
+                className="w-full p-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11.5px]"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTelemetryDraft(
+                      JSON.stringify(
+                        atlasState.nodes.slice(0, 4).map((n, idx) => ({
+                          id: n.id,
+                          p99Ms: idx === 1 ? 310 : 28 + idx * 12,
+                          errorRate: idx === 1 ? 6.4 : 0.02,
+                          status: idx === 1 ? 'outage' : 'healthy',
+                        })),
+                        null,
+                        2
+                      )
+                    )
+                  }
+                  className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px] font-medium cursor-pointer"
+                >
+                  Load Live Sample
+                </button>
+                <button
+                  type="button"
+                  data-testid="atlas-telemetry-ingest-btn"
+                  onClick={handleIngestTelemetry}
+                  className="h-8 px-4 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold cursor-pointer"
+                >
+                  Apply Telemetry Snapshot
                 </button>
               </div>
             </div>

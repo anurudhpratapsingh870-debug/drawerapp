@@ -78,7 +78,7 @@ export function DeckPresenterModal({
   const [showNotes, setShowNotes] = useState(true);
   const [laserLatched, setLaserLatched] = useState(false);
   const [laserHeld, setLaserHeld] = useState(false);
-  const [laserPos, setLaserPos] = useState<{ x: number; y: number } | null>(null);
+  const [laserStagePos, setLaserStagePos] = useState<{ xPct: number; yPct: number } | null>(null);
   const [laserTrail, setLaserTrail] = useState<{ x: number; y: number; ts: number }[]>([]);
   const laserKeyDownAtRef = useRef<number>(0);
   const laserMovedWhileHeldRef = useRef(false);
@@ -201,10 +201,13 @@ export function DeckPresenterModal({
     return () => window.cancelAnimationFrame(raf);
   }, [laserTrail]);
 
-  // Clear remote laser when deactivated
+  // Clear laser dot and remote laser when deactivated
   useEffect(() => {
-    if (!isLaserActive && liveWsRef.current && liveWsRef.current.readyState === WebSocket.OPEN) {
-      liveWsRef.current.send(JSON.stringify({ type: 'deck-live:laser', points: null }));
+    if (!isLaserActive) {
+      setLaserStagePos(null);
+      if (liveWsRef.current && liveWsRef.current.readyState === WebSocket.OPEN) {
+        liveWsRef.current.send(JSON.stringify({ type: 'deck-live:laser', points: null }));
+      }
     }
   }, [isLaserActive]);
 
@@ -451,12 +454,28 @@ export function DeckPresenterModal({
   const handlePresenterPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isLaserActive) return;
     if (laserHeld) laserMovedWhileHeldRef.current = true;
-    setLaserPos({ x: e.clientX, y: e.clientY });
 
     const box = slideStageBoxRef.current?.getBoundingClientRect();
-    if (!box || box.width <= 0 || box.height <= 0) return;
+    if (!box || box.width <= 0 || box.height <= 0) {
+      setLaserStagePos(null);
+      return;
+    }
+
+    const insideStage =
+      e.clientX >= box.left &&
+      e.clientX <= box.right &&
+      e.clientY >= box.top &&
+      e.clientY <= box.bottom;
+
+    if (!insideStage) {
+      setLaserStagePos(null);
+      return;
+    }
+
     const xNorm = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width));
     const yNorm = Math.max(0, Math.min(1, (e.clientY - box.top) / box.height));
+    setLaserStagePos({ xPct: xNorm * 100, yPct: yNorm * 100 });
+
     const now = Date.now();
     const cutoff = now - 750;
     const nextTrail = [
@@ -641,7 +660,7 @@ export function DeckPresenterModal({
           <div
             ref={slideStageBoxRef}
             key={`${currentSlide.id}_${slideIdx}`}
-            className={`w-full max-w-5xl mx-auto my-auto relative ${transitionClass}`}
+            className={`w-full max-w-5xl mx-auto my-auto relative overflow-hidden rounded-[14px] ${transitionClass}`}
           >
             <DeckSlideStage
               slide={mergedCurrentSlide}
@@ -719,6 +738,19 @@ export function DeckPresenterModal({
                   </>
                 )}
               </svg>
+            )}
+
+            {/* Live Laser Pointer Dot clipped strictly inside 16:9 slide stage */}
+            {isLaserActive && laserStagePos && (
+              <div
+                aria-hidden="true"
+                data-testid="deck-presenter-laser-dot"
+                style={{
+                  left: `${laserStagePos.xPct}%`,
+                  top: `${laserStagePos.yPct}%`,
+                }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-[#dc2626] shadow-[0_0_14px_3px_rgba(220,38,38,0.85)] pointer-events-none z-20"
+              />
             )}
 
             {/* Temporary Drawing Pen Ink Overlay */}
@@ -1008,7 +1040,7 @@ export function DeckPresenterModal({
             data-testid="deck-presenter-prev"
             onClick={() => stepBy(-1)}
             disabled={slideIdx === 0 && buildStep === 1}
-            className="h-8 px-3.5 rounded-[8px] border border-[#2a2a2e] hover:border-[#ffffff] disabled:opacity-35 text-[12px] font-medium cursor-pointer"
+            className="h-8 px-3.5 rounded-[8px] border border-[#52525b] bg-[#18181b] text-[#f4f4f5] hover:border-[#ffffff] hover:bg-[#27272a] disabled:border-[#3f3f46] disabled:bg-[#141416] disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed text-[12px] font-medium cursor-pointer transition-colors"
           >
             ← Prev
           </button>
@@ -1017,24 +1049,12 @@ export function DeckPresenterModal({
             data-testid="deck-presenter-next"
             onClick={() => stepBy(1)}
             disabled={slideIdx === presentable.length - 1 && buildStep === maxBuild}
-            className="h-8 px-4 rounded-[8px] bg-[#ffffff] text-[#000000] hover:opacity-90 disabled:opacity-35 text-[12px] font-semibold cursor-pointer"
+            className="h-8 px-4 rounded-[8px] bg-[#ffffff] text-[#000000] hover:opacity-90 disabled:bg-[#27272a] disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed text-[12px] font-semibold cursor-pointer transition-colors"
           >
             Next →
           </button>
         </div>
       </div>
-
-      {/* Live Laser Pointer Dot (viewport-wide fallback) */}
-      {isLaserActive && laserPos && (
-        <div
-          aria-hidden="true"
-          data-testid="deck-presenter-laser-dot"
-          style={{
-            transform: `translate3d(${laserPos.x - 7}px, ${laserPos.y - 7}px, 0)`,
-          }}
-          className="fixed top-0 left-0 w-3.5 h-3.5 rounded-full bg-[#dc2626] shadow-[0_0_16px_4px_rgba(220,38,38,0.85)] pointer-events-none z-[60]"
-        />
-      )}
     </div>
   );
 }

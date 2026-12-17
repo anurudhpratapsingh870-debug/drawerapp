@@ -11,16 +11,28 @@ import {
 } from '../../utils/frameEngine';
 import { FrameNodeRenderer } from './FrameNodeRenderer';
 
+export type FrameContextMenuAction =
+  | 'duplicate'
+  | 'master'
+  | 'group'
+  | 'auto-layout'
+  | 'bring-front'
+  | 'copy-tailwind'
+  | 'copy-css'
+  | 'delete';
+
 interface FrameStageCanvasProps {
   state: FrameState;
   selectedArtboardId: string | null;
   selectedNodeId: string | null;
+  selectedNodeIds?: string[];
   selectedEdgeId?: string | null;
   highlightedNodeKeys?: Set<string>;
   wiringSource: { artboardId: string; nodeId: string } | null;
   stageScrollTarget?: { artboardId: string; nonce: number } | null;
   onSelectArtboard: (artboardId: string) => void;
-  onSelectNode: (artboardId: string, nodeId: string) => void;
+  onSelectNode: (artboardId: string, nodeId: string, additive?: boolean) => void;
+  onSelectCanvasBackground?: () => void;
   onSelectEdge?: (edgeId: string, sourceArtboardId: string, sourceNodeId: string) => void;
   onUpdateNode: (artboardId: string, nodeId: string, patch: Partial<FrameNode>) => void;
   onReorderDragNode?: (artboardId: string, nodeId: string, centerX: number, centerY: number) => void;
@@ -38,18 +50,27 @@ interface FrameStageCanvasProps {
     overrideSource?: { artboardId: string; nodeId: string }
   ) => void;
   onCancelWiring: () => void;
+  onContextAction?: (
+    action: FrameContextMenuAction,
+    artboardId: string,
+    nodeId?: string
+  ) => void;
+  onAddGuide?: (axis: 'x' | 'y', pos: number) => void;
+  onRemoveGuide?: (guideId: string) => void;
 }
 
 export function FrameStageCanvas({
   state,
   selectedArtboardId,
   selectedNodeId,
+  selectedNodeIds = [],
   selectedEdgeId,
   highlightedNodeKeys,
   wiringSource,
   stageScrollTarget,
   onSelectArtboard,
   onSelectNode,
+  onSelectCanvasBackground,
   onSelectEdge,
   onUpdateNode,
   onReorderDragNode,
@@ -58,6 +79,9 @@ export function FrameStageCanvas({
   onStartWiring,
   onCompleteWiring,
   onCancelWiring,
+  onContextAction,
+  onAddGuide,
+  onRemoveGuide,
 }: FrameStageCanvasProps) {
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const stageContentRef = useRef<HTMLDivElement | null>(null);
@@ -107,6 +131,12 @@ export function FrameStageCanvas({
   const [hoveredNode, setHoveredNode] = useState<{ artboardId: string; nodeId: string } | null>(
     null
   );
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    artboardId: string;
+    nodeId?: string;
+  } | null>(null);
 
   const stageBounds = useMemo(() => {
     const maxX = state.artboards.reduce((m, ab) => Math.max(m, ab.x + ab.width + 160), 1200);
@@ -126,7 +156,6 @@ export function FrameStageCanvas({
 
   const palette = useMemo(() => resolveActiveTokenPalette(state.tokens), [state.tokens]);
 
-  // Smoothly pan stage when an artboard is clicked in Left Rail or Flow Ledger
   useEffect(() => {
     if (!stageScrollTarget || !stageContainerRef.current) return;
     const ab = artboardMap.get(stageScrollTarget.artboardId);
@@ -138,22 +167,25 @@ export function FrameStageCanvas({
     });
   }, [stageScrollTarget, artboardMap, state.zoom]);
 
-  // Alt-key tracking for Figma-style pixel distance guides
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Alt') setAltPressed(true);
+      if (e.key === 'Escape') setContextMenu(null);
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === 'Alt') setAltPressed(false);
     };
     const onBlur = () => setAltPressed(false);
+    const onWindowClick = () => setContextMenu(null);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    window.addEventListener('click', onWindowClick);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('click', onWindowClick);
     };
   }, []);
 
@@ -186,13 +218,15 @@ export function FrameStageCanvas({
     node: FrameNode,
     mode: 'move' | 'resize'
   ) => {
+    if (e.button === 2) return;
     e.stopPropagation();
+    setContextMenu(null);
     if (wiringSource) {
       onCompleteWiring(ab.id);
       return;
     }
-    onSelectNode(ab.id, node.id);
-    if (state.mode !== 'design' || node.locked) return;
+    onSelectNode(ab.id, node.id, e.shiftKey);
+    if (state.mode !== 'design' || node.locked || e.shiftKey) return;
 
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     dragRef.current = {
@@ -275,7 +309,6 @@ export function FrameStageCanvas({
     setDropTargetArtboardId(null);
   };
 
-  // Artboard right-edge width resize handlers
   const handleArtboardResizePointerDown = (e: React.PointerEvent, ab: FrameArtboard) => {
     e.stopPropagation();
     if (state.mode !== 'design' || !onResizeArtboardWidth) return;
@@ -301,7 +334,6 @@ export function FrameStageCanvas({
     setResizingArtboardId(null);
   };
 
-  // Prototype drag-to-wire noodle handlers
   const handlePortPointerDown = (
     e: React.PointerEvent,
     ab: FrameArtboard,
@@ -361,7 +393,6 @@ export function FrameStageCanvas({
     }
   };
 
-  // Precompute non-overlapping prototype noodle geometry & pill coordinates
   const edgeGeometries = useMemo(() => {
     const placedPills: { x: number; y: number }[] = [];
     const results: {
@@ -382,14 +413,14 @@ export function FrameStageCanvas({
 
       const isSelfLoop = srcAb.id === dstAb.id;
       const goingRight = dstAb.x >= srcAb.x;
-      let x1 = srcAb.x + (isSelfLoop || goingRight ? srcNode.x + srcNode.width : srcNode.x);
-      let y1 = srcAb.y + 32 + srcNode.y + srcNode.height / 2;
-      let x2 = isSelfLoop
+      const x1 = srcAb.x + (isSelfLoop || goingRight ? srcNode.x + srcNode.width : srcNode.x);
+      const y1 = srcAb.y + 32 + srcNode.y + srcNode.height / 2;
+      const x2 = isSelfLoop
         ? dstAb.x + dstAb.width
         : goingRight
         ? dstAb.x
         : dstAb.x + dstAb.width;
-      let y2 = isSelfLoop
+      const y2 = isSelfLoop
         ? dstAb.y + 84 + (edgeIdx % 3) * 32
         : dstAb.y + 72 + (edgeIdx % 4) * 38;
 
@@ -407,7 +438,6 @@ export function FrameStageCanvas({
         const cx1 = goingRight ? x1 + ctrlOffset : x1 - ctrlOffset;
         const cx2 = goingRight ? x2 - ctrlOffset : x2 + ctrlOffset;
         d = `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`;
-        // Bezier midpoint at t=0.5 for exact curve attachment
         pillX = 0.125 * x1 + 0.375 * cx1 + 0.375 * cx2 + 0.125 * x2;
         pillY = 0.125 * y1 + 0.375 * y1 + 0.375 * y2 + 0.125 * y2;
       }
@@ -424,7 +454,6 @@ export function FrameStageCanvas({
       const labelText = `${condPrefix}${edge.trigger} · ${actionTag}`;
       const pillWidth = Math.max(108, Math.min(168, labelText.length * 6.8 + 18));
 
-      // De-conflict overlapping pills vertically so labels never stack on one another
       let attempts = 0;
       while (
         attempts < 8 &&
@@ -454,13 +483,48 @@ export function FrameStageCanvas({
   const stageVisionFilter =
     visionMode !== 'none' ? `url(#calque-vision-${visionMode})` : undefined;
 
+  const openContextMenu = (
+    e: React.MouseEvent,
+    artboardId: string,
+    nodeId?: string
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const clampedX = Math.min(window.innerWidth - 220, Math.max(12, e.clientX));
+    const clampedY = Math.min(window.innerHeight - 280, Math.max(58, e.clientY));
+    if (nodeId) {
+      onSelectNode(artboardId, nodeId, false);
+    } else {
+      onSelectArtboard(artboardId);
+    }
+    setContextMenu({ x: clampedX, y: clampedY, artboardId, nodeId });
+  };
+
+  const rulerTicksX = useMemo(() => {
+    const ticks: number[] = [];
+    for (let x = 0; x <= stageBounds.width; x += 100) ticks.push(x);
+    return ticks;
+  }, [stageBounds.width]);
+
+  const rulerTicksY = useMemo(() => {
+    const ticks: number[] = [];
+    for (let y = 0; y <= stageBounds.height; y += 100) ticks.push(y);
+    return ticks;
+  }, [stageBounds.height]);
+
   return (
     <div
       ref={stageContainerRef}
       data-testid="frame-stage-canvas"
       data-vision-mode={visionMode}
+      data-rulers={state.showRulers ? 'on' : 'off'}
       onClick={() => {
-        if (wiringSource) onCancelWiring();
+        setContextMenu(null);
+        if (wiringSource) {
+          onCancelWiring();
+          return;
+        }
+        onSelectCanvasBackground?.();
       }}
       className="flex-1 overflow-auto bg-[#f7f7f5] dark:bg-[#0a0a0b] relative select-none"
       style={{
@@ -498,6 +562,53 @@ export function FrameStageCanvas({
           </filter>
         </defs>
       </svg>
+
+      {/* Viewport Rulers (Shift+R) */}
+      {state.showRulers && (
+        <div data-testid="frame-viewport-rulers" className="pointer-events-none">
+          {/* Top Horizontal Ruler */}
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              const pt = clientToStage(e.clientX, e.clientY);
+              onAddGuide?.('x', Math.max(0, Math.round(pt.x)));
+            }}
+            title="Click horizontal ruler to place vertical guide"
+            className="sticky top-0 left-5 right-0 h-5 z-30 bg-[#ffffff]/95 dark:bg-[#141416]/95 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-end pointer-events-auto cursor-crosshair ml-5 overflow-hidden"
+          >
+            {rulerTicksX.map((tick) => (
+              <div
+                key={tick}
+                style={{ left: Math.round(tick * state.zoom) }}
+                className="absolute bottom-0 h-2 border-l border-[#a1a1aa] pl-1 font-mono text-[8.5px] leading-none opacity-65 tabular-nums"
+              >
+                {tick}
+              </div>
+            ))}
+          </div>
+
+          {/* Left Vertical Ruler */}
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              const pt = clientToStage(e.clientX, e.clientY);
+              onAddGuide?.('y', Math.max(0, Math.round(pt.y)));
+            }}
+            title="Click vertical ruler to place horizontal guide"
+            className="sticky left-0 top-5 bottom-0 w-5 h-[calc(100%-20px)] float-left z-30 bg-[#ffffff]/95 dark:bg-[#141416]/95 border-r border-[#e6e6e6] dark:border-[#2a2a2e] pointer-events-auto cursor-crosshair overflow-hidden"
+          >
+            {rulerTicksY.map((tick) => (
+              <div
+                key={tick}
+                style={{ top: Math.round(tick * state.zoom) }}
+                className="absolute left-0 w-2 border-t border-[#a1a1aa] pt-0.5 pl-0.5 font-mono text-[8px] leading-none opacity-65 tabular-nums"
+              >
+                {tick}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Active Vision Simulation Banner */}
       {visionMode !== 'none' && (
@@ -540,6 +651,34 @@ export function FrameStageCanvas({
             transform: `scale(${state.zoom})`,
           }}
         >
+          {/* USER GUIDES (Placed from Rulers) */}
+          {state.showRulers &&
+            (state.guides || []).map((g) =>
+              g.axis === 'x' ? (
+                <div
+                  key={g.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemoveGuide?.(g.id);
+                  }}
+                  title={`Vertical guide at ${g.pos}px (click to remove)`}
+                  style={{ left: g.pos, top: 0, height: stageBounds.height }}
+                  className="absolute w-px bg-[#2563eb]/70 z-25 cursor-pointer hover:bg-[#dc2626]"
+                />
+              ) : (
+                <div
+                  key={g.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemoveGuide?.(g.id);
+                  }}
+                  title={`Horizontal guide at ${g.pos}px (click to remove)`}
+                  style={{ top: g.pos, left: 0, width: stageBounds.width }}
+                  className="absolute h-px bg-[#2563eb]/70 z-25 cursor-pointer hover:bg-[#dc2626]"
+                />
+              )
+            )}
+
           {/* PROTOTYPE SVG INTERACTION NOODLES */}
           {(state.mode === 'prototype' || wiringSource || wireDragLine) && (
             <svg
@@ -620,7 +759,6 @@ export function FrameStageCanvas({
                 );
               })}
 
-              {/* Live pointer-drag noodle preview */}
               {wireDragLine && (
                 <path
                   data-testid="frame-wire-drag-preview"
@@ -651,6 +789,20 @@ export function FrameStageCanvas({
                 ? computeElementSpacingGuides(ab, selectedNodeInAb)
                 : null;
 
+            const multiSelectedInAb =
+              isAbSelected && selectedNodeIds.length > 1
+                ? ab.nodes.filter((n) => selectedNodeIds.includes(n.id))
+                : [];
+            const multiBox =
+              multiSelectedInAb.length > 1
+                ? {
+                    x: Math.min(...multiSelectedInAb.map((n) => n.x)),
+                    y: Math.min(...multiSelectedInAb.map((n) => n.y)),
+                    right: Math.max(...multiSelectedInAb.map((n) => n.x + n.width)),
+                    bottom: Math.max(...multiSelectedInAb.map((n) => n.y + n.height)),
+                  }
+                : null;
+
             // Alt+hover sibling pixel distance measurement
             const hoveredSibling =
               altPressed &&
@@ -666,6 +818,14 @@ export function FrameStageCanvas({
                 ? computeSiblingDistanceGuides(selectedNodeInAb, hoveredSibling)
                 : [];
 
+            // Active node W×H dimension tooltip bounds so Alt pills never collide with it
+            const dimTooltip = selectedNodeInAb
+              ? {
+                  cx: selectedNodeInAb.x + selectedNodeInAb.width / 2,
+                  top: selectedNodeInAb.y + selectedNodeInAb.height + 6,
+                }
+              : null;
+
             const gridStyle = state.layoutGridStyle || 'baseline';
             const visibleNodes = ab.nodes.filter((n) => !n.hidden);
 
@@ -676,12 +836,14 @@ export function FrameStageCanvas({
                 style={{ left: ab.x, top: ab.y, width: ab.width }}
                 onClick={(e) => {
                   e.stopPropagation();
+                  setContextMenu(null);
                   if (wiringSource) {
                     onCompleteWiring(ab.id);
                     return;
                   }
                   onSelectArtboard(ab.id);
                 }}
+                onContextMenu={(e) => openContextMenu(e, ab.id)}
                 className="absolute"
               >
                 {/* Artboard Header Strip */}
@@ -732,7 +894,7 @@ export function FrameStageCanvas({
                       : 'border border-[#e6e6e6] dark:border-[#2a2a2e]'
                   }`}
                 >
-                  {/* Responsive Column Grid Overlay (4-col or 12-col) */}
+                  {/* Responsive Column Grid Overlay */}
                   {state.showLayoutGrid &&
                     (gridStyle === 'columns-4' || gridStyle === 'columns-12') && (
                       <div
@@ -754,13 +916,26 @@ export function FrameStageCanvas({
                       </div>
                     )}
 
-                  {/* DEV INSPECT REDLINE SPACING GUIDES (Top, Right, Bottom, Left + Nearest Gaps) */}
+                  {/* Combined Multi-Select Bounding Box */}
+                  {multiBox && (
+                    <div
+                      data-testid="frame-multiselect-bounds"
+                      style={{
+                        left: multiBox.x - 2,
+                        top: multiBox.y - 2,
+                        width: multiBox.right - multiBox.x + 4,
+                        height: multiBox.bottom - multiBox.y + 4,
+                      }}
+                      className="absolute border border-dashed border-[#2563eb] bg-[#2563eb]/5 rounded-[10px] pointer-events-none z-20"
+                    />
+                  )}
+
+                  {/* DEV INSPECT REDLINE SPACING GUIDES */}
                   {state.mode === 'inspect' && selectedNodeInAb && inspectGuides && (
                     <div
                       data-testid="frame-inspect-guides"
                       className="absolute inset-0 pointer-events-none z-30"
                     >
-                      {/* Top edge distance */}
                       <div
                         style={{
                           left: selectedNodeInAb.x + selectedNodeInAb.width / 2,
@@ -774,7 +949,6 @@ export function FrameStageCanvas({
                         </span>
                       </div>
 
-                      {/* Bottom edge distance */}
                       {inspectGuides.bottom > 0 && (
                         <div
                           style={{
@@ -790,7 +964,6 @@ export function FrameStageCanvas({
                         </div>
                       )}
 
-                      {/* Left edge distance */}
                       <div
                         style={{
                           left: 0,
@@ -804,7 +977,6 @@ export function FrameStageCanvas({
                         </span>
                       </div>
 
-                      {/* Right edge distance */}
                       <div
                         style={{
                           left: selectedNodeInAb.x + selectedNodeInAb.width,
@@ -818,7 +990,6 @@ export function FrameStageCanvas({
                         </span>
                       </div>
 
-                      {/* Sibling Above Gap Redline */}
                       {inspectGuides.nearestAboveGap !== null &&
                         inspectGuides.nearestAboveGap > 0 && (
                           <div
@@ -834,42 +1005,63 @@ export function FrameStageCanvas({
                             </span>
                           </div>
                         )}
-
-                      {/* Dimensions Pill */}
-                      <div
-                        style={{
-                          left: selectedNodeInAb.x + selectedNodeInAb.width / 2,
-                          top: selectedNodeInAb.y + selectedNodeInAb.height + 6,
-                        }}
-                        className="absolute -translate-x-1/2 bg-[#000000] text-[#ffffff] font-mono text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap tabular-nums"
-                      >
-                        {selectedNodeInAb.width} × {selectedNodeInAb.height}px
-                      </div>
                     </div>
                   )}
 
-                  {/* ALT+HOVER PIXEL DISTANCE GUIDES */}
+                  {/* Selected Node Dimension Tooltip (Design or Inspect) */}
+                  {selectedNodeInAb && (state.mode === 'design' || state.mode === 'inspect') && dimTooltip && (
+                    <div
+                      data-testid="frame-dimension-tooltip"
+                      style={{
+                        left: dimTooltip.cx,
+                        top: Math.min(ab.height - 24, dimTooltip.top),
+                      }}
+                      className="absolute -translate-x-1/2 bg-[#2563eb] text-[#ffffff] font-mono text-[10px] px-1.5 py-0.5 rounded whitespace-nowrap tabular-nums pointer-events-none z-35 shadow"
+                    >
+                      {selectedNodeInAb.width} × {selectedNodeInAb.height}px
+                    </div>
+                  )}
+
+                  {/* ALT+HOVER PIXEL DISTANCE GUIDES (Collision-free away from dimension tooltip) */}
                   {siblingSegments.length > 0 && (
                     <div
                       data-testid="frame-alt-distance-guides"
                       className="absolute inset-0 pointer-events-none z-40"
                     >
-                      {siblingSegments.map((seg, i) =>
-                        seg.axis === 'vertical' ? (
-                          <div
-                            key={i}
-                            style={{
-                              left: seg.x1,
-                              top: seg.y1,
-                              height: Math.max(1, seg.y2 - seg.y1),
-                            }}
-                            className="absolute w-px bg-[#dc2626]"
-                          >
-                            <span className="absolute left-1.5 top-1/2 -translate-y-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9.5px] px-1 rounded tabular-nums whitespace-nowrap">
-                              {seg.distancePx}px
-                            </span>
-                          </div>
-                        ) : (
+                      {siblingSegments.map((seg, i) => {
+                        if (seg.axis === 'vertical') {
+                          const midY = (seg.y1 + seg.y2) / 2;
+                          const nearDim =
+                            dimTooltip !== null &&
+                            Math.abs(seg.x1 - dimTooltip.cx) < 62 &&
+                            Math.abs(midY - dimTooltip.top) < 28;
+                          const pillLeft = nearDim ? 46 : 6;
+                          return (
+                            <div
+                              key={i}
+                              style={{
+                                left: seg.x1,
+                                top: seg.y1,
+                                height: Math.max(1, seg.y2 - seg.y1),
+                              }}
+                              className="absolute w-px bg-[#dc2626]"
+                            >
+                              <span
+                                data-testid={`frame-alt-pill-${i}`}
+                                style={{ left: pillLeft }}
+                                className="absolute top-1/2 -translate-y-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9.5px] px-1 rounded tabular-nums whitespace-nowrap shadow-sm"
+                              >
+                                {seg.distancePx}px
+                              </span>
+                            </div>
+                          );
+                        }
+                        const midX = (seg.x1 + seg.x2) / 2;
+                        const nearDim =
+                          dimTooltip !== null &&
+                          Math.abs(midX - dimTooltip.cx) < 62 &&
+                          Math.abs(seg.y1 - dimTooltip.top) < 28;
+                        return (
                           <div
                             key={i}
                             style={{
@@ -879,18 +1071,24 @@ export function FrameStageCanvas({
                             }}
                             className="absolute h-px bg-[#dc2626]"
                           >
-                            <span className="absolute -top-4 left-1/2 -translate-x-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9.5px] px-1 rounded tabular-nums whitespace-nowrap">
+                            <span
+                              data-testid={`frame-alt-pill-${i}`}
+                              style={{ top: nearDim ? 6 : -16 }}
+                              className="absolute left-1/2 -translate-x-1/2 bg-[#dc2626] text-[#ffffff] font-mono text-[9.5px] px-1 rounded tabular-nums whitespace-nowrap shadow-sm"
+                            >
                               {seg.distancePx}px
                             </span>
                           </div>
-                        )
-                      )}
+                        );
+                      })}
                     </div>
                   )}
 
                   {/* UI NODES */}
                   {visibleNodes.map((node, tabIdx) => {
-                    const isNodeSelected = isAbSelected && selectedNodeId === node.id;
+                    const isNodeSelected =
+                      isAbSelected &&
+                      (selectedNodeId === node.id || selectedNodeIds.includes(node.id));
                     const isBatchHighlighted = highlightedNodeKeys?.has(`${ab.id}:${node.id}`);
                     const hasEdge = wiredNodeIds.has(`${ab.id}:${node.id}`);
                     const isAltHovered =
@@ -918,13 +1116,15 @@ export function FrameStageCanvas({
                         onPointerDown={(e) => handleNodePointerDown(e, ab, node, 'move')}
                         onPointerMove={handleNodePointerMove}
                         onPointerUp={handleNodePointerUp}
+                        onContextMenu={(e) => openContextMenu(e, ab.id, node.id)}
                         onClick={(e) => {
                           e.stopPropagation();
+                          setContextMenu(null);
                           if (wiringSource) {
                             onCompleteWiring(ab.id);
                             return;
                           }
-                          onSelectNode(ab.id, node.id);
+                          onSelectNode(ab.id, node.id, e.shiftKey);
                         }}
                         className={`absolute group ${
                           state.mode === 'design' && !node.locked
@@ -950,7 +1150,6 @@ export function FrameStageCanvas({
                           <FrameNodeRenderer node={node} tokens={state.tokens} />
                         </div>
 
-                        {/* Master / Instance Corner Badge */}
                         {(node.isMaster || node.masterId) && (
                           <span
                             title={node.isMaster ? 'Master Component' : 'Linked Instance'}
@@ -960,7 +1159,6 @@ export function FrameStageCanvas({
                           </span>
                         )}
 
-                        {/* WCAG Tab Focus Order Overlay Badge */}
                         {state.showTabOrder && (
                           <span
                             data-testid={`frame-tab-badge-${node.id}`}
@@ -970,7 +1168,6 @@ export function FrameStageCanvas({
                           </span>
                         )}
 
-                        {/* Dev Annotation Dot in Inspect Mode */}
                         {state.mode === 'inspect' &&
                           (node.devAnnotation?.endpoint || node.devAnnotation?.rule) && (
                             <span
@@ -983,7 +1180,6 @@ export function FrameStageCanvas({
                             </span>
                           )}
 
-                        {/* Resize Handle in Design Mode */}
                         {state.mode === 'design' && isNodeSelected && !node.locked && (
                           <div
                             title="Drag to resize"
@@ -994,7 +1190,6 @@ export function FrameStageCanvas({
                           />
                         )}
 
-                        {/* Prototype Connector Port in Prototype Mode (Click OR Drag-and-Drop Noodle) */}
                         {state.mode === 'prototype' && (
                           <button
                             type="button"
@@ -1017,7 +1212,7 @@ export function FrameStageCanvas({
                     );
                   })}
 
-                  {/* Pinned Prototype Reviewer Comments Indicator (kept below dragged nodes & noodles) */}
+                  {/* Canvas Comment Pins (Design/Inspect Review) */}
                   {state.comments
                     .filter((c) => c.artboardId === ab.id && !c.resolved)
                     .map((comment, idx) => (
@@ -1065,6 +1260,113 @@ export function FrameStageCanvas({
           })}
         </div>
       </div>
+
+      {/* Right-Click Context Menu */}
+      {contextMenu && onContextAction && (
+        <div
+          data-testid="frame-context-menu"
+          role="menu"
+          onClick={(e) => e.stopPropagation()}
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          className="fixed z-50 w-52 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl p-1 text-[12px]"
+        >
+          {contextMenu.nodeId && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  onContextAction('duplicate', contextMenu.artboardId, contextMenu.nodeId);
+                  setContextMenu(null);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+              >
+                <span>Duplicate</span>
+                <span className="font-mono text-[10px] opacity-55">⌘D</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onContextAction('master', contextMenu.artboardId, contextMenu.nodeId);
+                  setContextMenu(null);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+              >
+                <span>Create Component</span>
+                <span className="font-mono text-[10px] opacity-55">⌥⌘K</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onContextAction('group', contextMenu.artboardId, contextMenu.nodeId);
+                  setContextMenu(null);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+              >
+                <span>Group Selection</span>
+                <span className="font-mono text-[10px] opacity-55">⌘G</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onContextAction('bring-front', contextMenu.artboardId, contextMenu.nodeId);
+                  setContextMenu(null);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+              >
+                <span>Bring to Front</span>
+                <span className="font-mono text-[10px] opacity-55">]</span>
+              </button>
+              <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              onContextAction('auto-layout', contextMenu.artboardId, contextMenu.nodeId);
+              setContextMenu(null);
+            }}
+            className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+          >
+            <span>Wrap in Auto-Layout</span>
+            <span className="font-mono text-[10px] opacity-55">⇧A</span>
+          </button>
+          {contextMenu.nodeId && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  onContextAction('copy-tailwind', contextMenu.artboardId, contextMenu.nodeId);
+                  setContextMenu(null);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+              >
+                Copy Tailwind Classes
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onContextAction('copy-css', contextMenu.artboardId, contextMenu.nodeId);
+                  setContextMenu(null);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+              >
+                Copy CSS
+              </button>
+              <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
+              <button
+                type="button"
+                onClick={() => {
+                  onContextAction('delete', contextMenu.artboardId, contextMenu.nodeId);
+                  setContextMenu(null);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-[#dc2626] hover:bg-[#dc2626]/10 cursor-pointer"
+              >
+                Delete Layer
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

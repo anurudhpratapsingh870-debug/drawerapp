@@ -73,6 +73,25 @@ export function FrameTokensDrawer({
     onShowToast(`Switched tokens to ${modeId}`);
   };
 
+  const handleApplyDensity = (density: 'compact' | 'cozy') => {
+    const nextPad = density === 'compact' ? 16 : 24;
+    const nextGap = density === 'compact' ? 10 : 16;
+    onUpdateState({
+      ...state,
+      tokens: {
+        ...state.tokens,
+        density,
+        spacingUnit: density === 'compact' ? 8 : 16,
+      },
+      artboards: state.artboards.map((ab) => ({
+        ...ab,
+        gap: nextGap,
+        padding: nextPad,
+      })),
+    });
+    onShowToast(`Applied ${density} spacing density across artboards`);
+  };
+
   const handleUpdatePaletteKey = (key: keyof FrameTokenPalette, value: string) => {
     const currentModes = state.tokens.modes || {
       light: { ...DEFAULT_TOKEN_MODES.light },
@@ -167,7 +186,7 @@ export function FrameTokensDrawer({
             type="button"
             data-testid={`frame-tokens-tab-${tab.id}`}
             onClick={() => setActiveTab(tab.id)}
-            className={`h-7 px-3 rounded-[7px] text-[11.5px] font-medium cursor-pointer ${
+            className={`h-7 px-3 rounded-[7px] text-[11.5px] font-medium cursor-pointer whitespace-nowrap ${
               activeTab === tab.id
                 ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                 : 'opacity-70 hover:opacity-100'
@@ -193,7 +212,7 @@ export function FrameTokensDrawer({
                     type="button"
                     data-testid={`frame-token-mode-${m.id}`}
                     onClick={() => handleSelectMode(m.id)}
-                    className={`h-8 px-2.5 rounded-[8px] border text-[11.5px] font-medium cursor-pointer text-left flex items-center justify-between ${
+                    className={`h-8 px-2.5 rounded-[8px] border text-[11.5px] font-medium cursor-pointer text-left flex items-center justify-between whitespace-nowrap ${
                       activeMode === m.id
                         ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
                         : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff]'
@@ -229,13 +248,14 @@ export function FrameTokensDrawer({
               </div>
 
               <div className="space-y-1.5">
-                <span className="font-mono text-[10px] uppercase opacity-65">Density</span>
+                <span className="font-mono text-[10px] uppercase opacity-65">Density Mode</span>
                 <div className="grid grid-cols-2 gap-1">
                   {(['compact', 'cozy'] as const).map((d) => (
                     <button
                       key={d}
                       type="button"
-                      onClick={() => updateTokens({ density: d })}
+                      data-testid={`frame-token-density-${d}`}
+                      onClick={() => handleApplyDensity(d)}
                       className={`h-7 rounded-[6px] border text-[11px] capitalize cursor-pointer ${
                         (state.tokens.density || 'cozy') === d
                           ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'

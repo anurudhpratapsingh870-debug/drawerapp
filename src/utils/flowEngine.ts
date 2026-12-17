@@ -1,7 +1,12 @@
 import { ExcalidrawElement, SceneDocument } from '../types/excalidraw';
 import { createExcalidrawElement } from './excalidrawEngine';
-import { computeFlowEdgeRoute, type FlowNodeRect } from './flowRouting';
-export { computeFlowEdgeRoute, type ComputedFlowEdgeRoute, type FlowNodeRect } from './flowRouting';
+import { computeFlowEdgeRoute, computeSugiyamaAutoArrange, type FlowNodeRect } from './flowRouting';
+export {
+  computeFlowEdgeRoute,
+  computeSugiyamaAutoArrange,
+  type ComputedFlowEdgeRoute,
+  type FlowNodeRect,
+} from './flowRouting';
 
 export type FlowStudioMode = 'model' | 'lint' | 'simulate' | 'dmn' | 'raci' | 'sop';
 
@@ -75,6 +80,11 @@ export interface FlowNode {
   subProcessSceneId?: string;
   dmnTableId?: string;
   webhookConfig?: FlowWebhookContract;
+  attachedToNodeId?: string;
+  attachedOffsetPct?: number;
+  nonInterrupting?: boolean;
+  expanded?: boolean;
+  childNodeIds?: string[];
 }
 
 export interface FlowEdge {
@@ -84,6 +94,7 @@ export interface FlowEdge {
   conditionLabel?: string;
   probabilityPct: number;
   isFallback?: boolean;
+  edgeKind?: 'sequence' | 'message';
 }
 
 export type DmnHitPolicy = 'FIRST' | 'UNIQUE' | 'COLLECT';
@@ -774,6 +785,21 @@ export function isEventType(type: BpmnNodeType): boolean {
   );
 }
 
+export function isCrossPoolEdge(
+  state: Pick<FlowState, 'lanes' | 'nodes' | 'pools'>,
+  edge: Pick<FlowEdge, 'sourceId' | 'targetId' | 'edgeKind'>
+): boolean {
+  if (edge.edgeKind === 'message') return true;
+  const nodeMap = new Map(state.nodes.map((n) => [n.id, n]));
+  const laneMap = new Map(state.lanes.map((l) => [l.id, l]));
+  const src = nodeMap.get(edge.sourceId);
+  const dst = nodeMap.get(edge.targetId);
+  if (!src || !dst) return false;
+  const srcPool = laneMap.get(src.laneId)?.poolId;
+  const dstPool = laneMap.get(dst.laneId)?.poolId;
+  return Boolean(srcPool && dstPool && srcPool !== dstPool);
+}
+
 export function moveFlowLane(state: FlowState, laneId: string, direction: -1 | 1): FlowState {
   const idx = state.lanes.findIndex((l) => l.id === laneId);
   const nextIdx = idx + direction;
@@ -875,6 +901,16 @@ export function lintFlowProcess(state: FlowState): FlowLintReport {
     });
   }
 
+  const nodeMap = new Map(state.nodes.map((n) => [n.id, n]));
+  const boundaryChildren = new Map<string, string[]>();
+  for (const n of state.nodes) {
+    if (n.attachedToNodeId && nodeMap.has(n.attachedToNodeId)) {
+      const list = boundaryChildren.get(n.attachedToNodeId) || [];
+      list.push(n.id);
+      boundaryChildren.set(n.attachedToNodeId, list);
+    }
+  }
+
   const reachable = new Set<string>();
   const queue = startNodes.map((n) => n.id);
   for (const id of queue) reachable.add(id);
@@ -884,6 +920,12 @@ export function lintFlowProcess(state: FlowState): FlowLintReport {
       if (!reachable.has(edge.targetId)) {
         reachable.add(edge.targetId);
         queue.push(edge.targetId);
+      }
+    }
+    for (const childId of boundaryChildren.get(cur) || []) {
+      if (!reachable.has(childId)) {
+        reachable.add(childId);
+        queue.push(childId);
       }
     }
   }
@@ -898,6 +940,37 @@ export function lintFlowProcess(state: FlowState): FlowLintReport {
       if (!canReachEnd.has(edge.sourceId)) {
         canReachEnd.add(edge.sourceId);
         revQueue.push(edge.sourceId);
+      }
+    }
+  }
+
+  // Detect directed cycle membership & whether a trapped cycle involves parallel/inclusive gateways
+  const inCycle = new Set<string>();
+  const cycleInvolvesParallel = new Set<string>();
+  for (const startNode of state.nodes) {
+    const visited = new Set<string>();
+    const bfs: string[] = (outgoing.get(startNode.id) || []).map((e) => e.targetId);
+    let touchesSelf = false;
+    while (bfs.length > 0) {
+      const cur = bfs.shift()!;
+      if (cur === startNode.id) {
+        touchesSelf = true;
+      }
+      if (visited.has(cur)) continue;
+      visited.add(cur);
+      for (const e of outgoing.get(cur) || []) {
+        bfs.push(e.targetId);
+      }
+    }
+    if (touchesSelf) {
+      inCycle.add(startNode.id);
+      if (
+        Array.from(visited).some((id) => {
+          const t = nodeMap.get(id)?.type;
+          return t === 'and_gateway' || t === 'or_gateway';
+        })
+      ) {
+        cycleInvolvesParallel.add(startNode.id);
       }
     }
   }
@@ -927,7 +1000,14 @@ export function lintFlowProcess(state: FlowState): FlowLintReport {
       });
     }
 
-    if (!isTerminalEventType(node.type) && outs.length === 0) {
+    const isDockedBoundaryMarker = Boolean(
+      node.type === 'boundary_sla_event' &&
+        node.attachedToNodeId &&
+        nodeMap.has(node.attachedToNodeId) &&
+        outs.length === 0
+    );
+
+    if (!isTerminalEventType(node.type) && !isDockedBoundaryMarker && outs.length === 0) {
       issues.push({
         id: `lint_deadend_${node.id}`,
         severity: 'error',
@@ -938,16 +1018,19 @@ export function lintFlowProcess(state: FlowState): FlowLintReport {
       });
     } else if (
       !isTerminalEventType(node.type) &&
-      endNodes.length > 0 &&
       outs.length > 0 &&
-      !canReachEnd.has(node.id)
+      !canReachEnd.has(node.id) &&
+      (endNodes.length > 0 || inCycle.has(node.id))
     ) {
+      const isInfinite = endNodes.length === 0 || cycleInvolvesParallel.has(node.id);
       issues.push({
         id: `lint_cycle_${node.id}`,
         severity: 'error',
-        code: 'ISOLATED_CYCLE',
+        code: isInfinite ? 'INFINITE_CYCLE_NO_END' : 'ISOLATED_CYCLE',
         nodeId: node.id,
-        message: `"${node.label}" is trapped in a cycle or branch with no path to an End Event.`,
+        message: isInfinite
+          ? `"${node.label}" is caught in an infinite/deadlock cycle with no reachable End Event.`
+          : `"${node.label}" is trapped in a cycle or branch with no path to an End Event.`,
         fixHint: 'Add an exit sequence flow leading toward an End Event.',
       });
     }
@@ -1065,10 +1148,15 @@ function normalizeGatewayBranchWeights(outs: FlowEdge[]): void {
 export function autoFixFlowLintIssues(state: FlowState): { state: FlowState; fixedCount: number } {
   const beforeLint = lintFlowProcess(state);
   let mutations = 0;
-  const nextEdges = state.edges.map((e) => ({ ...e }));
+  let nextEdges = state.edges.map((e) => ({ ...e }));
   const nextNodes = state.nodes.map((n) => ({ ...n }));
+  let nextDmnTables = (state.dmnTables || []).map((t) => ({ ...t }));
   const firstLaneId = state.lanes[0]?.id || 'ln_default';
+  const uidBase = Date.now().toString(36);
+  let seq = 0;
+  const nextEdgeId = (prefix: string) => `${prefix}_${uidBase}_${++seq}`;
 
+  // 0. Repair unowned nodes
   const laneSet = new Set(state.lanes.map((l) => l.id));
   for (const node of nextNodes) {
     if (!laneSet.has(node.laneId)) {
@@ -1077,55 +1165,193 @@ export function autoFixFlowLintIssues(state: FlowState): { state: FlowState; fix
     }
   }
 
-  const endNode =
+  // 1. Ensure a Start Event exists (MISSING_START)
+  if (!nextNodes.some((n) => n.type === 'start')) {
+    const minX = nextNodes.reduce((m, n) => Math.min(m, n.x), 180);
+    const startId = `fn_fix_start_${uidBase}`;
+    const inDeg = new Map<string, number>();
+    nextNodes.forEach((n) => inDeg.set(n.id, 0));
+    nextEdges.forEach((e) => inDeg.set(e.targetId, (inDeg.get(e.targetId) || 0) + 1));
+    const entryCandidate =
+      [...nextNodes]
+        .filter((n) => !isTerminalEventType(n.type))
+        .sort((a, b) => (inDeg.get(a.id) || 0) - (inDeg.get(b.id) || 0) || a.x - b.x)[0] ||
+      nextNodes[0];
+    nextNodes.unshift({
+      id: startId,
+      laneId: entryCandidate?.laneId || firstLaneId,
+      type: 'start',
+      label: 'Process Start',
+      description: 'Auto-created BPMN Start Event.',
+      x: Math.max(36, minX - 180),
+      durationMinutes: 0,
+      costAmount: 0,
+      automated: true,
+    });
+    if (entryCandidate) {
+      nextEdges.push({
+        id: nextEdgeId('fe_fix_start'),
+        sourceId: startId,
+        targetId: entryCandidate.id,
+        probabilityPct: 100,
+      });
+    }
+    mutations++;
+  }
+
+  // 2. Ensure an End Event exists (MISSING_END)
+  let endNode =
     nextNodes.find((n) => n.type === 'end') ||
     nextNodes.find((n) => isTerminalEventType(n.type));
+  if (!endNode) {
+    const maxX = nextNodes.reduce((m, n) => Math.max(m, n.x), 300);
+    const endId = `fn_fix_end_${uidBase}`;
+    endNode = {
+      id: endId,
+      laneId: firstLaneId,
+      type: 'end',
+      label: 'Process Complete',
+      description: 'Auto-created BPMN End Event.',
+      x: maxX + 210,
+      durationMinutes: 0,
+      costAmount: 0,
+      automated: true,
+    };
+    nextNodes.push(endNode);
+    mutations++;
+  }
 
-  if (endNode) {
-    // 1. Wire dead-end nodes with zero outgoing edges to End Event
-    for (const node of nextNodes) {
-      if (isTerminalEventType(node.type)) continue;
-      const hasOut = nextEdges.some((e) => e.sourceId === node.id);
-      if (!hasOut) {
-        nextEdges.push({
-          id: `fe_fix_${Date.now().toString(36)}_${node.id}`,
-          sourceId: node.id,
-          targetId: endNode.id,
-          probabilityPct: 100,
-        });
-        mutations++;
+  // 3. Connect all ORPHAN_NODE components from reachable upstream nodes
+  const computeReachableSet = () => {
+    const starts = nextNodes.filter((n) => n.type === 'start');
+    const r = new Set<string>(starts.map((n) => n.id));
+    const q = [...r];
+    const nodeIds = new Set(nextNodes.map((n) => n.id));
+    while (q.length > 0) {
+      const cur = q.shift()!;
+      for (const e of nextEdges) {
+        if (e.sourceId === cur && !r.has(e.targetId) && nodeIds.has(e.targetId)) {
+          r.add(e.targetId);
+          q.push(e.targetId);
+        }
+      }
+      for (const n of nextNodes) {
+        if (n.attachedToNodeId === cur && !r.has(n.id)) {
+          r.add(n.id);
+          q.push(n.id);
+        }
       }
     }
+    return r;
+  };
 
-    // 2. Break isolated cycles (nodes with outgoing edges that cannot reach any End Event)
-    const tempReport = lintFlowProcess({ ...state, nodes: nextNodes, edges: nextEdges });
-    const cycleIssues = tempReport.issues.filter((i) => i.code === 'ISOLATED_CYCLE' && i.nodeId);
-    if (cycleIssues.length > 0) {
-      const cycleIds = new Set(cycleIssues.map((i) => i.nodeId!));
-      // Pick best exit anchor (prefer gateway or rightmost node inside the cycle)
-      const candidates = nextNodes
-        .filter((n) => cycleIds.has(n.id))
-        .sort((a, b) => {
-          const gwScoreA = isGatewayType(a.type) ? 1 : 0;
-          const gwScoreB = isGatewayType(b.type) ? 1 : 0;
-          if (gwScoreA !== gwScoreB) return gwScoreB - gwScoreA;
-          return b.x - a.x;
-        });
-      const exitNode = candidates[0];
-      if (exitNode && !nextEdges.some((e) => e.sourceId === exitNode.id && e.targetId === endNode.id)) {
-        nextEdges.push({
-          id: `fe_fix_cycle_${Date.now().toString(36)}_${exitNode.id}`,
-          sourceId: exitNode.id,
-          targetId: endNode.id,
-          conditionLabel: 'Exit to End',
-          probabilityPct: 50,
-        });
-        mutations++;
+  for (let pass = 0; pass < nextNodes.length + 2; pass++) {
+    const reachable = computeReachableSet();
+    const orphans = nextNodes.filter((n) => !reachable.has(n.id));
+    if (orphans.length === 0) break;
+
+    const inDegOrphan = new Map<string, number>();
+    orphans.forEach((n) => inDegOrphan.set(n.id, 0));
+    for (const e of nextEdges) {
+      if (inDegOrphan.has(e.targetId)) {
+        inDegOrphan.set(e.targetId, (inDegOrphan.get(e.targetId) || 0) + 1);
       }
+    }
+    const targetOrphan = [...orphans].sort(
+      (a, b) => (inDegOrphan.get(a.id) || 0) - (inDegOrphan.get(b.id) || 0) || a.x - b.x
+    )[0];
+
+    const reachableNonTerminal = nextNodes.filter(
+      (n) => reachable.has(n.id) && !isTerminalEventType(n.type)
+    );
+    const upstreamCandidates = reachableNonTerminal.sort((a, b) => {
+      const aBefore = a.x <= targetOrphan.x ? 0 : 1;
+      const bBefore = b.x <= targetOrphan.x ? 0 : 1;
+      if (aBefore !== bBefore) return aBefore - bBefore;
+      return Math.abs(targetOrphan.x - a.x) - Math.abs(targetOrphan.x - b.x);
+    });
+    const upstream = upstreamCandidates[0] || nextNodes.find((n) => n.type === 'start');
+    if (!upstream) break;
+
+    // If upstream is a non-gateway whose sole outgoing edge goes straight to End, splice orphan inline
+    const upstreamOuts = nextEdges.filter((e) => e.sourceId === upstream.id);
+    if (
+      !isGatewayType(upstream.type) &&
+      upstreamOuts.length === 1 &&
+      upstreamOuts[0].targetId === endNode.id &&
+      !isTerminalEventType(targetOrphan.type)
+    ) {
+      upstreamOuts[0].targetId = targetOrphan.id;
+    } else if (!nextEdges.some((e) => e.sourceId === upstream.id && e.targetId === targetOrphan.id)) {
+      nextEdges.push({
+        id: nextEdgeId('fe_fix_orphan'),
+        sourceId: upstream.id,
+        targetId: targetOrphan.id,
+        probabilityPct: isGatewayType(upstream.type) ? 20 : 100,
+      });
+    }
+    mutations++;
+  }
+
+  // 4. Wire dead-end nodes with zero outgoing edges to End Event
+  for (const node of nextNodes) {
+    if (isTerminalEventType(node.type)) continue;
+    if (node.type === 'boundary_sla_event' && node.attachedToNodeId) continue;
+    const hasOut = nextEdges.some((e) => e.sourceId === node.id);
+    if (!hasOut) {
+      nextEdges.push({
+        id: nextEdgeId(`fe_fix_${node.id}`),
+        sourceId: node.id,
+        targetId: endNode.id,
+        probabilityPct: 100,
+      });
+      mutations++;
     }
   }
 
-  // 3. Normalize gateway branch weights & fallback flags AFTER any edge additions
+  // 5. Break isolated / infinite cycles (nodes with outgoing edges that cannot reach any End Event)
+  for (let pass = 0; pass < 8; pass++) {
+    const tempReport = lintFlowProcess({ ...state, nodes: nextNodes, edges: nextEdges });
+    const cycleIssues = tempReport.issues.filter(
+      (i) => (i.code === 'ISOLATED_CYCLE' || i.code === 'INFINITE_CYCLE_NO_END') && i.nodeId
+    );
+    if (cycleIssues.length === 0) break;
+
+    const cycleIds = new Set(cycleIssues.map((i) => i.nodeId!));
+    const candidates = nextNodes
+      .filter((n) => cycleIds.has(n.id))
+      .sort((a, b) => {
+        const gwScoreA = isGatewayType(a.type) ? 1 : 0;
+        const gwScoreB = isGatewayType(b.type) ? 1 : 0;
+        if (gwScoreA !== gwScoreB) return gwScoreB - gwScoreA;
+        return b.x - a.x;
+      });
+    const exitNode = candidates.find(
+      (c) => !nextEdges.some((e) => e.sourceId === c.id && e.targetId === endNode!.id)
+    );
+    if (!exitNode) break;
+    nextEdges.push({
+      id: nextEdgeId(`fe_fix_cycle_${exitNode.id}`),
+      sourceId: exitNode.id,
+      targetId: endNode.id,
+      conditionLabel: 'Exit to End',
+      probabilityPct: 50,
+    });
+    mutations++;
+  }
+
+  // 6. Link missing DMN table on Business Rule Tasks
+  for (const node of nextNodes) {
+    if (node.type === 'business_rule_task' && !node.dmnTableId) {
+      if (nextDmnTables.length === 0) {
+        nextDmnTables = createDefaultDmnTables();
+      }
+      node.dmnTableId = nextDmnTables[0].id;
+      mutations++;
+    }
+  }
+
+  // 7. Normalize gateway branch weights & fallback flags AFTER any edge additions
   for (const node of nextNodes) {
     if (node.type !== 'xor_gateway' && node.type !== 'event_gateway') continue;
     const outs = nextEdges.filter((e) => e.sourceId === node.id);
@@ -1146,6 +1372,7 @@ export function autoFixFlowLintIssues(state: FlowState): { state: FlowState; fix
     ...state,
     nodes: nextNodes,
     edges: nextEdges,
+    dmnTables: nextDmnTables,
   };
   const afterLint = lintFlowProcess(nextState);
   const resolvedIssues = Math.max(0, beforeLint.issues.length - afterLint.issues.length);
@@ -2075,7 +2302,7 @@ export function importBpmnXmlToFlowState(xmlString: string): {
   const edges: FlowEdge[] = [];
   let hasExplicitProbabilities = false;
   const tagRegex =
-    /<(?:[a-zA-Z0-9_-]+:)?(startEvent|endEvent|userTask|serviceTask|businessRuleTask|callActivity|subProcess|exclusiveGateway|parallelGateway|inclusiveGateway|eventBasedGateway|boundaryEvent|intermediateCatchEvent|intermediateThrowEvent|task|manualTask|scriptTask|sequenceFlow)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[a-zA-Z0-9_-]+:)?\1>)/gi;
+    /<(?:[a-zA-Z0-9_-]+:)?(startEvent|endEvent|userTask|serviceTask|businessRuleTask|callActivity|subProcess|exclusiveGateway|parallelGateway|inclusiveGateway|eventBasedGateway|boundaryEvent|intermediateCatchEvent|intermediateThrowEvent|task|manualTask|scriptTask|sequenceFlow|messageFlow)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[a-zA-Z0-9_-]+:)?\1>)/gi;
 
   let m: RegExpExecArray | null;
   const laneCounts = new Map<string, number>();
@@ -2084,7 +2311,7 @@ export function importBpmnXmlToFlowState(xmlString: string): {
     const attrs = parseXmlAttributes(m[2]);
     const innerXml = m[3] || '';
 
-    if (localTag.toLowerCase() === 'sequenceflow') {
+    if (localTag.toLowerCase() === 'sequenceflow' || localTag.toLowerCase() === 'messageflow') {
       if (attrs.sourceRef && attrs.targetRef) {
         const probRaw = Number(attrs['calque:probability']);
         if (Number.isFinite(probRaw)) hasExplicitProbabilities = true;
@@ -2095,6 +2322,7 @@ export function importBpmnXmlToFlowState(xmlString: string): {
           conditionLabel: attrs.name || undefined,
           probabilityPct: Number.isFinite(probRaw) ? probRaw : 100,
           isFallback: attrs['calque:fallback'] === 'true' ? true : undefined,
+          edgeKind: localTag.toLowerCase() === 'messageflow' ? 'message' : 'sequence',
         });
       }
       continue;
@@ -2117,6 +2345,7 @@ export function importBpmnXmlToFlowState(xmlString: string): {
     const costRaw = Number(meta.cost);
     const slaRaw = Number(meta.sla);
     const xRaw = Number(meta.x);
+    const attachedPctRaw = Number(meta.attachedOffsetPct);
 
     nodes.push({
       id: nodeId,
@@ -2142,6 +2371,15 @@ export function importBpmnXmlToFlowState(xmlString: string): {
       controlId: meta.controlId || undefined,
       dmnTableId: meta.dmnTableId || undefined,
       stepGuideCaption: meta.stepGuideCaption || undefined,
+      attachedToNodeId: attrs.attachedToRef || meta.attachedToNodeId || undefined,
+      attachedOffsetPct: Number.isFinite(attachedPctRaw) ? attachedPctRaw : undefined,
+      nonInterrupting:
+        attrs.cancelActivity === 'false' || meta.nonInterrupting === 'true'
+          ? true
+          : attrs.cancelActivity === 'true'
+          ? false
+          : undefined,
+      expanded: meta.expanded === 'true' ? true : undefined,
       webhookConfig: meta.webhookUrl
         ? {
             url: meta.webhookUrl,
@@ -2643,18 +2881,13 @@ export function exportFlowToBpmnXml(title: string, state: FlowState): string {
     state.nodes.reduce((m, n) => Math.max(m, n.x + 260), 1100)
   );
   const laneIndexMap = new Map(state.lanes.map((l, idx) => [l.id, idx]));
-
-  const nodeBoundsMap = new Map<string, FlowNodeRect>();
-  for (const n of state.nodes) {
-    const laneIdx = laneIndexMap.get(n.laneId) ?? 0;
-    const w = isEventType(n.type) ? 44 : isGatewayType(n.type) ? 56 : 168;
-    const h = isEventType(n.type) ? 44 : isGatewayType(n.type) ? 56 : 76;
-    const x = 140 + Math.round(n.x);
-    const y = 60 + laneIdx * laneH + Math.round((laneH - h) / 2);
-    nodeBoundsMap.set(n.id, { id: n.id, x, y, w, h });
-  }
+  const lanePoolMap = new Map(state.lanes.map((l) => [l.id, l.poolId || pools[0].id]));
+  const nodeMap = new Map(state.nodes.map((n) => [n.id, n]));
 
   const findAttachedTaskId = (boundaryNode: FlowNode): string => {
+    if (boundaryNode.attachedToNodeId && nodeMap.has(boundaryNode.attachedToNodeId)) {
+      return boundaryNode.attachedToNodeId;
+    }
     const candidates = state.nodes.filter(
       (n) => n.id !== boundaryNode.id && !isEventType(n.type) && !isGatewayType(n.type)
     );
@@ -2666,88 +2899,172 @@ export function exportFlowToBpmnXml(title: string, state: FlowState): string {
     )[0].id;
   };
 
-  const lanesXml = state.lanes
-    .map((lane) => {
-      const refs = state.nodes
-        .filter((n) => n.laneId === lane.id)
-        .map((n) => `        <bpmn:flowNodeRef>${escapeXml(n.id)}</bpmn:flowNodeRef>`)
-        .join('\n');
-      return `      <bpmn:lane id="${escapeXml(lane.id)}" name="${escapeXml(lane.name)}"${
-        lane.poolId ? ` calque:poolId="${escapeXml(lane.poolId)}"` : ''
-      } calque:role="${escapeXml(lane.role)}" calque:staffCount="${lane.staffCount ?? 2}" calque:hourlyRate="${lane.hourlyRate ?? 85}">\n${refs}\n      </bpmn:lane>`;
-    })
-    .join('\n');
+  const nodeBoundsMap = new Map<string, FlowNodeRect>();
+  for (const n of state.nodes) {
+    if (n.attachedToNodeId && nodeMap.has(n.attachedToNodeId)) continue;
+    const laneIdx = laneIndexMap.get(n.laneId) ?? 0;
+    const isCircle = isEventType(n.type);
+    const isDiamond = isGatewayType(n.type);
+    const w = isCircle ? 40 : isDiamond ? 64 : n.expanded ? 248 : 186;
+    const h = isCircle ? 40 : isDiamond ? 64 : n.expanded ? 104 : 78;
+    const x = 140 + Math.round(n.x);
+    const y = 60 + laneIdx * laneH + Math.round((laneH - h) / 2);
+    nodeBoundsMap.set(n.id, {
+      id: n.id,
+      x,
+      y,
+      w,
+      h,
+      shape: isCircle ? 'circle' : isDiamond ? 'diamond' : 'rect',
+    });
+  }
+  for (const n of state.nodes) {
+    if (!n.attachedToNodeId || !nodeMap.has(n.attachedToNodeId)) continue;
+    const hostRect = nodeBoundsMap.get(n.attachedToNodeId);
+    if (hostRect) {
+      const pct = n.attachedOffsetPct ?? 0.78;
+      nodeBoundsMap.set(n.id, {
+        id: n.id,
+        x: Math.round(hostRect.x + hostRect.w * pct - 17),
+        y: Math.round(hostRect.y + hostRect.h - 17),
+        w: 34,
+        h: 34,
+        shape: 'circle',
+      });
+    }
+  }
 
-  const nodesXml = state.nodes
-    .map((n) => {
-      const tag = tagForType(n.type);
-      const attrs = [
-        `x="${Math.round(n.x)}"`,
-        `duration="${n.durationMinutes}"`,
-        n.minDurationMinutes !== undefined ? `minDuration="${n.minDurationMinutes}"` : '',
-        n.maxDurationMinutes !== undefined ? `maxDuration="${n.maxDurationMinutes}"` : '',
-        `cost="${n.costAmount}"`,
-        n.slaMinutes !== undefined ? `sla="${n.slaMinutes}"` : '',
-        `automated="${Boolean(n.automated)}"`,
-        n.itSystem ? `system="${escapeXml(n.itSystem)}"` : '',
-        n.riskLevel ? `risk="${escapeXml(n.riskLevel)}"` : '',
-        n.regulationTag ? `regulation="${escapeXml(n.regulationTag)}"` : '',
-        n.controlId ? `controlId="${escapeXml(n.controlId)}"` : '',
-        n.dmnTableId ? `dmnTableId="${escapeXml(n.dmnTableId)}"` : '',
-        n.description ? `description="${escapeXml(n.description)}"` : '',
-        n.stepGuideCaption ? `stepGuideCaption="${escapeXml(n.stepGuideCaption)}"` : '',
-        n.webhookConfig?.url ? `webhookUrl="${escapeXml(n.webhookConfig.url)}"` : '',
-        n.webhookConfig?.method ? `method="${escapeXml(n.webhookConfig.method)}"` : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
+  const renderNodeXml = (n: FlowNode) => {
+    const tag = tagForType(n.type);
+    const attrs = [
+      `x="${Math.round(n.x)}"`,
+      `duration="${n.durationMinutes}"`,
+      n.minDurationMinutes !== undefined ? `minDuration="${n.minDurationMinutes}"` : '',
+      n.maxDurationMinutes !== undefined ? `maxDuration="${n.maxDurationMinutes}"` : '',
+      `cost="${n.costAmount}"`,
+      n.slaMinutes !== undefined ? `sla="${n.slaMinutes}"` : '',
+      `automated="${Boolean(n.automated)}"`,
+      n.itSystem ? `system="${escapeXml(n.itSystem)}"` : '',
+      n.riskLevel ? `risk="${escapeXml(n.riskLevel)}"` : '',
+      n.regulationTag ? `regulation="${escapeXml(n.regulationTag)}"` : '',
+      n.controlId ? `controlId="${escapeXml(n.controlId)}"` : '',
+      n.dmnTableId ? `dmnTableId="${escapeXml(n.dmnTableId)}"` : '',
+      n.description ? `description="${escapeXml(n.description)}"` : '',
+      n.stepGuideCaption ? `stepGuideCaption="${escapeXml(n.stepGuideCaption)}"` : '',
+      n.attachedToNodeId ? `attachedToNodeId="${escapeXml(n.attachedToNodeId)}"` : '',
+      n.attachedOffsetPct !== undefined ? `attachedOffsetPct="${n.attachedOffsetPct}"` : '',
+      n.nonInterrupting ? `nonInterrupting="true"` : '',
+      n.expanded ? `expanded="true"` : '',
+      n.webhookConfig?.url ? `webhookUrl="${escapeXml(n.webhookConfig.url)}"` : '',
+      n.webhookConfig?.method ? `method="${escapeXml(n.webhookConfig.method)}"` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
 
-      const attachedAttr =
-        n.type === 'boundary_sla_event'
-          ? ` attachedToRef="${escapeXml(findAttachedTaskId(n))}" cancelActivity="false"`
-          : '';
-      const eventDefXml =
-        n.type === 'timer_event' || n.type === 'boundary_sla_event'
-          ? `\n      <bpmn:timerEventDefinition id="TimerDef_${escapeXml(n.id)}" />`
-          : n.type === 'intermediate_message'
-          ? `\n      <bpmn:messageEventDefinition id="MsgDef_${escapeXml(n.id)}" />`
-          : n.type === 'end_error'
-          ? `\n      <bpmn:errorEventDefinition id="ErrDef_${escapeXml(n.id)}" />`
-          : '';
+    const isBoundary = n.type === 'boundary_sla_event' || Boolean(n.attachedToNodeId);
+    const attachedAttr = isBoundary
+      ? ` attachedToRef="${escapeXml(findAttachedTaskId(n))}" cancelActivity="${
+          n.nonInterrupting === false ? 'true' : 'false'
+        }"`
+      : '';
+    const eventDefXml =
+      n.type === 'timer_event' || n.type === 'boundary_sla_event'
+        ? `\n      <bpmn:timerEventDefinition id="TimerDef_${escapeXml(n.id)}" />`
+        : n.type === 'intermediate_message'
+        ? `\n      <bpmn:messageEventDefinition id="MsgDef_${escapeXml(n.id)}" />`
+        : n.type === 'end_error'
+        ? `\n      <bpmn:errorEventDefinition id="ErrDef_${escapeXml(n.id)}" />`
+        : '';
 
-      return `    <${tag} id="${escapeXml(n.id)}" name="${escapeXml(n.label)}"${attachedAttr}>
+    return `    <${tag} id="${escapeXml(n.id)}" name="${escapeXml(n.label)}"${attachedAttr}>
       <bpmn:extensionElements>
         <calque:meta ${attrs} />
       </bpmn:extensionElements>${eventDefXml}
     </${tag}>`;
+  };
+
+  const messageFlows = state.edges.filter((e) => isCrossPoolEdge(state, e));
+  const sequenceFlows = state.edges.filter((e) => !isCrossPoolEdge(state, e));
+
+  const messageFlowsXml = messageFlows
+    .map(
+      (e) =>
+        `    <bpmn:messageFlow id="${escapeXml(e.id)}" sourceRef="${escapeXml(e.sourceId)}" targetRef="${escapeXml(e.targetId)}"${
+          e.conditionLabel ? ` name="${escapeXml(e.conditionLabel)}"` : ''
+        } calque:probability="${e.probabilityPct}" />`
+    )
+    .join('\n');
+
+  const processBlocksXml = pools
+    .map((pool, poolIdx) => {
+      const processId = pools.length === 1 && poolIdx === 0 ? 'Process_Main' : `Process_${pool.id}`;
+      const poolLanes =
+        pools.length === 1
+          ? state.lanes
+          : state.lanes.filter((l) => (l.poolId || pools[0].id) === pool.id);
+      const poolLaneIds = new Set(poolLanes.map((l) => l.id));
+      const poolNodes =
+        pools.length === 1
+          ? state.nodes
+          : state.nodes.filter((n) => poolLaneIds.has(n.laneId));
+      const poolNodeIds = new Set(poolNodes.map((n) => n.id));
+      const poolSeqEdges =
+        pools.length === 1
+          ? sequenceFlows
+          : sequenceFlows.filter((e) => poolNodeIds.has(e.sourceId) && poolNodeIds.has(e.targetId));
+
+      const lanesXml = poolLanes
+        .map((lane) => {
+          const refs = poolNodes
+            .filter((n) => n.laneId === lane.id)
+            .map((n) => `        <bpmn:flowNodeRef>${escapeXml(n.id)}</bpmn:flowNodeRef>`)
+            .join('\n');
+          return `      <bpmn:lane id="${escapeXml(lane.id)}" name="${escapeXml(lane.name)}"${
+            lane.poolId ? ` calque:poolId="${escapeXml(lane.poolId)}"` : ''
+          } calque:role="${escapeXml(lane.role)}" calque:staffCount="${lane.staffCount ?? 2}" calque:hourlyRate="${lane.hourlyRate ?? 85}">\n${refs}\n      </bpmn:lane>`;
+        })
+        .join('\n');
+
+      const nodesXml = poolNodes.map(renderNodeXml).join('\n');
+      const edgesXml = poolSeqEdges
+        .map(
+          (e) =>
+            `    <bpmn:sequenceFlow id="${escapeXml(e.id)}" sourceRef="${escapeXml(e.sourceId)}" targetRef="${escapeXml(e.targetId)}"${
+              e.conditionLabel ? ` name="${escapeXml(e.conditionLabel)}"` : ''
+            } calque:probability="${e.probabilityPct}"${e.isFallback ? ' calque:fallback="true"' : ''} />`
+        )
+        .join('\n');
+
+      return `  <bpmn:process id="${escapeXml(processId)}" name="${escapeXml(
+        pools.length === 1 ? title : pool.name
+      )}" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_${escapeXml(pool.id)}">
+${lanesXml}
+    </bpmn:laneSet>
+${nodesXml}
+${edgesXml}
+  </bpmn:process>`;
     })
     .join('\n');
 
-  const edgesXml = state.edges
-    .map(
-      (e) =>
-        `    <bpmn:sequenceFlow id="${escapeXml(e.id)}" sourceRef="${escapeXml(e.sourceId)}" targetRef="${escapeXml(e.targetId)}"${
-          e.conditionLabel ? ` name="${escapeXml(e.conditionLabel)}"` : ''
-        } calque:probability="${e.probabilityPct}"${e.isFallback ? ' calque:fallback="true"' : ''} />`
-    )
-    .join('\n');
-
   const participantsXml = pools
-    .map(
-      (pool, idx) =>
-        `    <bpmn:participant id="${escapeXml(pool.id)}" name="${escapeXml(pool.name)}"${
-          idx === 0 ? ' processRef="Process_Main"' : ''
-        } />`
-    )
+    .map((pool, idx) => {
+      const processId = pools.length === 1 && idx === 0 ? 'Process_Main' : `Process_${pool.id}`;
+      return `    <bpmn:participant id="${escapeXml(pool.id)}" name="${escapeXml(pool.name)}" processRef="${escapeXml(processId)}" />`;
+    })
     .join('\n');
 
-  const totalPoolHeight = Math.max(laneH, state.lanes.length * laneH);
   const poolShapesXml = pools
-    .map(
-      (pool, idx) => `      <bpmndi:BPMNShape id="Shape_${escapeXml(pool.id)}" bpmnElement="${escapeXml(pool.id)}" isHorizontal="true">
-        <dc:Bounds x="40" y="${60 + idx * (totalPoolHeight + 40)}" width="${maxRightX}" height="${totalPoolHeight}" />
-      </bpmndi:BPMNShape>`
-    )
+    .map((pool, idx) => {
+      const poolLaneIndices = state.lanes
+        .map((l, lIdx) => ((lanePoolMap.get(l.id) || pools[0].id) === pool.id ? lIdx : -1))
+        .filter((i) => i >= 0);
+      const firstIdx = poolLaneIndices.length > 0 ? poolLaneIndices[0] : idx;
+      const count = Math.max(1, poolLaneIndices.length);
+      return `      <bpmndi:BPMNShape id="Shape_${escapeXml(pool.id)}" bpmnElement="${escapeXml(pool.id)}" isHorizontal="true">
+        <dc:Bounds x="40" y="${60 + firstIdx * laneH}" width="${maxRightX}" height="${count * laneH}" />
+      </bpmndi:BPMNShape>`;
+    })
     .join('\n');
 
   const laneShapesXml = state.lanes
@@ -2774,7 +3091,9 @@ export function exportFlowToBpmnXml(title: string, state: FlowState): string {
       const src = nodeBoundsMap.get(e.sourceId);
       const dst = nodeBoundsMap.get(e.targetId);
       if (!src || !dst) return '';
-      const route = computeFlowEdgeRoute(src, dst, allRects);
+      const route = computeFlowEdgeRoute(src, dst, allRects, {
+        isCrossPool: isCrossPoolEdge(state, e),
+      });
       const waypointsXml = route.points
         .map((pt) => `        <di:waypoint x="${Math.round(pt.x)}" y="${Math.round(pt.y)}" />`)
         .join('\n');
@@ -2786,15 +3105,9 @@ export function exportFlowToBpmnXml(title: string, state: FlowState): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:calque="https://calque.design/schema/1.0" id="Defs_CalqueFlow" targetNamespace="https://calque.design/bpmn">
   <bpmn:collaboration id="Collaboration_1">
-${participantsXml}
+${participantsXml}${messageFlowsXml ? `\n${messageFlowsXml}` : ''}
   </bpmn:collaboration>
-  <bpmn:process id="Process_Main" name="${escapeXml(title)}" isExecutable="false">
-    <bpmn:laneSet id="LaneSet_1">
-${lanesXml}
-    </bpmn:laneSet>
-${nodesXml}
-${edgesXml}
-  </bpmn:process>
+${processBlocksXml}
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_1">
 ${poolShapesXml}
@@ -2804,6 +3117,160 @@ ${edgeShapesXml}
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>
+`;
+}
+
+export function exportFlowToSvg(title: string, state: FlowState): string {
+  const laneH = 148;
+  const headerW = 190;
+  const topPad = 56;
+  const maxX = Math.max(1220, state.nodes.reduce((m, n) => Math.max(m, n.x + 280), 980));
+  const totalW = headerW + maxX + 40;
+  const totalH = topPad + Math.max(1, state.lanes.length) * laneH + 44;
+
+  const laneIdxMap = new Map(state.lanes.map((l, idx) => [l.id, idx]));
+  const nodeMap = new Map(state.nodes.map((n) => [n.id, n]));
+  const rectMap = new Map<string, FlowNodeRect>();
+
+  for (const n of state.nodes) {
+    if (n.attachedToNodeId && nodeMap.has(n.attachedToNodeId)) continue;
+    const laneIdx = laneIdxMap.get(n.laneId) ?? 0;
+    const isCircle = isEventType(n.type);
+    const isDiamond = isGatewayType(n.type);
+    const w = isCircle ? 40 : isDiamond ? 120 : n.expanded ? 248 : 186;
+    const h = isCircle ? 40 : isDiamond ? 76 : n.expanded ? 104 : 78;
+    const x = headerW + Math.round(n.x);
+    const y = topPad + laneIdx * laneH + Math.round((laneH - h) / 2);
+    rectMap.set(n.id, {
+      id: n.id,
+      x,
+      y,
+      w,
+      h,
+      shape: isCircle ? 'circle' : isDiamond ? 'diamond' : 'rect',
+    });
+  }
+  for (const n of state.nodes) {
+    if (!n.attachedToNodeId || !nodeMap.has(n.attachedToNodeId)) continue;
+    const hostRect = rectMap.get(n.attachedToNodeId);
+    if (hostRect) {
+      const pct = n.attachedOffsetPct ?? 0.78;
+      rectMap.set(n.id, {
+        id: n.id,
+        x: Math.round(hostRect.x + hostRect.w * pct - 17),
+        y: Math.round(hostRect.y + hostRect.h - 17),
+        w: 34,
+        h: 34,
+        shape: 'circle',
+      });
+    }
+  }
+
+  const allRects = Array.from(rectMap.values());
+  const lanesSvg = state.lanes
+    .map((lane, idx) => {
+      const y = topPad + idx * laneH;
+      return `  <g>
+    <rect x="20" y="${y}" width="${totalW - 40}" height="${laneH}" rx="8" fill="#ffffff" stroke="#e2e2df" stroke-width="1" />
+    <rect x="20" y="${y}" width="${headerW - 20}" height="${laneH}" rx="8" fill="${escapeXml(lane.color || '#d8e6f8')}" opacity="0.45" />
+    <text x="36" y="${y + 44}" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700" fill="#18181b">${escapeXml(lane.name)}</text>
+    <text x="36" y="${y + 64}" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#52525b">${escapeXml(lane.role)}</text>
+  </g>`;
+    })
+    .join('\n');
+
+  const edgesSvg = state.edges
+    .map((e) => {
+      const src = rectMap.get(e.sourceId);
+      const dst = rectMap.get(e.targetId);
+      if (!src || !dst) return '';
+      const isMsg = isCrossPoolEdge(state, e);
+      const route = computeFlowEdgeRoute(src, dst, allRects, { isCrossPool: isMsg });
+      const stroke = isMsg ? '#0f766e' : e.isFallback ? '#64748b' : '#334155';
+      const dash = isMsg ? ' stroke-dasharray="6 4"' : e.isFallback ? ' stroke-dasharray="4 3"' : '';
+      const markerEnd = isMsg ? 'url(#arrow-msg)' : 'url(#arrow-seq)';
+      const markerStart = isMsg ? ' marker-start="url(#dot-msg)"' : '';
+      const pill = e.conditionLabel
+        ? `<g transform="translate(${route.labelX},${route.labelY})">
+            <rect x="-54" y="-11" width="108" height="22" rx="11" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />
+            <text x="0" y="3" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10" font-weight="600" fill="#1e293b">${escapeXml(e.conditionLabel)}</text>
+          </g>`
+        : '';
+      return `  <g>
+    <path d="${route.pathD}" fill="none" stroke="${stroke}" stroke-width="1.75"${dash}${markerStart} marker-end="${markerEnd}" />
+    ${pill}
+  </g>`;
+    })
+    .filter(Boolean)
+    .join('\n');
+
+  const nodesSvg = state.nodes
+    .map((n) => {
+      const r = rectMap.get(n.id);
+      if (!r) return '';
+      const cx = r.x + r.w / 2;
+      const cy = r.y + r.h / 2;
+      if (isEventType(n.type)) {
+        const radius = r.w / 2;
+        const isEnd = isTerminalEventType(n.type);
+        const isStart = n.type === 'start';
+        const isBoundary = n.type === 'boundary_sla_event';
+        const strokeColor = isEnd ? '#dc2626' : isStart ? '#059669' : '#d97706';
+        const fill = isEnd ? '#fef2f2' : isStart ? '#ecfdf5' : '#fffbeb';
+        const sw = isEnd ? 3 : 1.75;
+        const innerRing =
+          !isStart && !isEnd
+            ? `<circle cx="${cx}" cy="${cy}" r="${radius - 4}" fill="none" stroke="${strokeColor}" stroke-width="1.25"${
+                isBoundary && n.nonInterrupting !== false ? ' stroke-dasharray="3 2"' : ''
+              } />`
+            : '';
+        return `  <g>
+    <circle cx="${cx}" cy="${cy}" r="${radius}" fill="${fill}" stroke="${strokeColor}" stroke-width="${sw}"${
+      isBoundary && n.nonInterrupting !== false ? ' stroke-dasharray="4 3"' : ''
+    } />
+    ${innerRing}
+    <text x="${cx}" y="${r.y + r.h + 15}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="600" fill="#18181b">${escapeXml(n.label)}</text>
+  </g>`;
+      }
+      if (isGatewayType(n.type)) {
+        const sym =
+          n.type === 'xor_gateway' ? '×' : n.type === 'and_gateway' ? '+' : n.type === 'or_gateway' ? '○' : '◇';
+        return `  <g>
+    <polygon points="${cx},${r.y} ${r.x + r.w},${cy} ${cx},${r.y + r.h} ${r.x},${cy}" fill="#fffbeb" stroke="#d97706" stroke-width="2" />
+    <text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="16" font-weight="700" fill="#92400e">${sym}</text>
+    <text x="${cx}" y="${r.y + r.h + 14}" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="600" fill="#18181b">${escapeXml(n.label)}</text>
+  </g>`;
+      }
+      return `  <g>
+    <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="12" fill="#ffffff" stroke="#334155" stroke-width="1.5" />
+    <text x="${r.x + 12}" y="${r.y + 24}" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#0f172a">${escapeXml(n.label)}</text>
+    <text x="${r.x + 12}" y="${r.y + 44}" font-family="ui-monospace,monospace" font-size="10.5" fill="#64748b">${n.durationMinutes}m · $${n.costAmount}${
+      n.itSystem ? ` · ${escapeXml(n.itSystem)}` : ''
+    }</text>
+  </g>`;
+    })
+    .filter(Boolean)
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}">
+  <defs>
+    <marker id="arrow-seq" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#334155" />
+    </marker>
+    <marker id="arrow-msg" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#0f766e" stroke-width="1.75" />
+    </marker>
+    <marker id="dot-msg" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6">
+      <circle cx="5" cy="5" r="3.5" fill="#ffffff" stroke="#0f766e" stroke-width="1.5" />
+    </marker>
+  </defs>
+  <rect width="${totalW}" height="${totalH}" fill="#fafaf8" />
+  <text x="24" y="34" font-family="Inter,system-ui,sans-serif" font-size="16" font-weight="700" fill="#0f172a">${escapeXml(title)} — BPMN 2.0 Process Diagram</text>
+${lanesSvg}
+${edgesSvg}
+${nodesSvg}
+</svg>
 `;
 }
 
@@ -2984,8 +3451,8 @@ export function syncFlowToPreviewElements(title: string, state: FlowState): Exca
         type: shapeType,
         x: Math.min(860, 120 + Math.round(node.x * 0.72)),
         y: 92 + laneIdx * 104,
-        width: shapeType === 'rectangle' ? 132 : 64,
-        height: 52,
+        width: shapeType === 'rectangle' ? 132 : shapeType === 'ellipse' ? 48 : 64,
+        height: shapeType === 'ellipse' ? 48 : 52,
         strokeColor: '#000000',
         backgroundColor: lane?.color || '#d8e6f8',
         fillStyle: 'solid',

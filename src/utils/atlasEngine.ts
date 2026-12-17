@@ -54,6 +54,21 @@ export interface AtlasSubtreeBoundary {
   color?: string;
 }
 
+export type AtlasEnvironment = 'prod' | 'staging' | 'dev';
+
+export interface AtlasPacketFlowStoryStep {
+  id: string;
+  nodeId: string;
+  label: string;
+  protocol?: string;
+}
+
+export interface AtlasPacketFlowStory {
+  id: string;
+  name: string;
+  steps: AtlasPacketFlowStoryStep[];
+}
+
 export interface AtlasNode {
   id: string;
   parentId: string | null;
@@ -85,6 +100,12 @@ export interface AtlasNode {
   healthStatus?: AtlasServiceHealth;
   slaMetric?: string;
   slaBreached?: boolean;
+  observedP99Ms?: number;
+  targetP99Ms?: number;
+  availabilityPct?: number;
+  targetUptimePct?: number;
+  environment?: AtlasEnvironment;
+  monthlyCostUsd?: number;
   vpcBoundary?: string;
   runbookUrl?: string;
   onCall?: string;
@@ -112,9 +133,13 @@ export interface AtlasState {
   boundaries?: AtlasSubtreeBoundary[];
   sessionGoal?: string;
   cloudFilter?: AtlasCloudProvider | 'all';
+  tierFilter?: AtlasServiceTier | 'all';
+  environmentFilter?: AtlasEnvironment | 'all';
   traceServiceId?: string | null;
   blastSourceId?: string | null;
   vpcOffsets?: Record<string, { dx: number; dy: number }>;
+  packetStories?: AtlasPacketFlowStory[];
+  activeStoryId?: string | null;
 }
 
 export interface AtlasLayoutRect {
@@ -690,6 +715,12 @@ export function createDefaultAtlasState(templateId?: string): AtlasState {
         language: 'Go',
         cloudProvider: 'aws',
         healthStatus: 'healthy',
+        observedP99Ms: 18,
+        targetP99Ms: 100,
+        availabilityPct: 99.99,
+        targetUptimePct: 99.9,
+        environment: 'prod',
+        monthlyCostUsd: 340,
         slaMetric: 'p99: 18ms · 99.99%',
         vpcBoundary: 'Prod VPC · us-east-1',
         runbookUrl: 'https://runbooks.internal/api-gateway',
@@ -716,6 +747,12 @@ export function createDefaultAtlasState(templateId?: string): AtlasState {
         language: 'Go',
         cloudProvider: 'aws',
         healthStatus: 'healthy',
+        observedP99Ms: 24,
+        targetP99Ms: 100,
+        availabilityPct: 99.99,
+        targetUptimePct: 99.9,
+        environment: 'prod',
+        monthlyCostUsd: 290,
         slaMetric: 'p99: 24ms · 99.99%',
         vpcBoundary: 'Prod VPC · us-east-1',
         runbookUrl: 'https://runbooks.internal/auth-service',
@@ -742,6 +779,12 @@ export function createDefaultAtlasState(templateId?: string): AtlasState {
         language: 'Node',
         cloudProvider: 'aws',
         healthStatus: 'healthy',
+        observedP99Ms: 42,
+        targetP99Ms: 100,
+        availabilityPct: 99.99,
+        targetUptimePct: 99.9,
+        environment: 'prod',
+        monthlyCostUsd: 380,
         slaMetric: 'p99: 42ms · 99.99%',
         vpcBoundary: 'Prod VPC · us-east-1',
         runbookUrl: 'https://runbooks.internal/billing-api',
@@ -768,6 +811,12 @@ export function createDefaultAtlasState(templateId?: string): AtlasState {
         language: 'Python',
         cloudProvider: 'gcp',
         healthStatus: 'degraded',
+        observedP99Ms: 95,
+        targetP99Ms: 120,
+        availabilityPct: 99.9,
+        targetUptimePct: 99.8,
+        environment: 'prod',
+        monthlyCostUsd: 520,
         slaMetric: 'p99: 95ms · 99.90%',
         vpcBoundary: 'ML Mesh · us-central1',
         runbookUrl: 'https://runbooks.internal/fraud-scorer',
@@ -794,6 +843,12 @@ export function createDefaultAtlasState(templateId?: string): AtlasState {
         language: 'Redis',
         cloudProvider: 'aws',
         healthStatus: 'healthy',
+        observedP99Ms: 4,
+        targetP99Ms: 25,
+        availabilityPct: 99.99,
+        targetUptimePct: 99.95,
+        environment: 'prod',
+        monthlyCostUsd: 460,
         slaMetric: 'p99: 4ms · 99.99%',
         vpcBoundary: 'Prod VPC · us-east-1',
         runbookUrl: 'https://runbooks.internal/redis-cluster',
@@ -820,6 +875,12 @@ export function createDefaultAtlasState(templateId?: string): AtlasState {
         language: 'Postgres',
         cloudProvider: 'aws',
         healthStatus: 'healthy',
+        observedP99Ms: 14,
+        targetP99Ms: 50,
+        availabilityPct: 99.99,
+        targetUptimePct: 99.95,
+        environment: 'prod',
+        monthlyCostUsd: 640,
         slaMetric: 'p99: 14ms · 99.99%',
         vpcBoundary: 'Prod VPC · us-east-1',
         runbookUrl: 'https://runbooks.internal/postgres-primary',
@@ -846,6 +907,12 @@ export function createDefaultAtlasState(templateId?: string): AtlasState {
         language: 'Rust',
         cloudProvider: 'on-prem',
         healthStatus: 'healthy',
+        observedP99Ms: 38,
+        targetP99Ms: 100,
+        availabilityPct: 99.95,
+        targetUptimePct: 99.9,
+        environment: 'prod',
+        monthlyCostUsd: 410,
         slaMetric: 'p99: 38ms · 99.95%',
         vpcBoundary: 'DC-East Colocation',
         runbookUrl: 'https://runbooks.internal/settlement-vault',
@@ -864,9 +931,33 @@ export function createDefaultAtlasState(templateId?: string): AtlasState {
       tagFilter: null,
       skeletonTheme: 'rainbow',
       cloudFilter: 'all',
+      tierFilter: 'all',
+      environmentFilter: 'prod',
       traceServiceId: null,
       blastSourceId: null,
       vpcOffsets: {},
+      packetStories: [
+        {
+          id: 'story_jwt_login',
+          name: 'JWT Login & Session Verification',
+          steps: [
+            { id: 'st_1', nodeId: 'an_root', label: 'Ingress TLS & Rate Limit', protocol: 'HTTPS' },
+            { id: 'st_2', nodeId: 'an_svc_auth', label: 'Verify SAML & Mint JWT', protocol: 'gRPC' },
+            { id: 'st_3', nodeId: 'an_db_redis', label: 'Persist Session Window', protocol: 'RESP' },
+          ],
+        },
+        {
+          id: 'story_checkout_ledger',
+          name: 'Invoice Settlement & Risk Check',
+          steps: [
+            { id: 'st_b1', nodeId: 'an_root', label: 'Webhook Ingress', protocol: 'HTTPS' },
+            { id: 'st_b2', nodeId: 'an_svc_billing', label: 'Validate Idempotency Key', protocol: 'REST' },
+            { id: 'st_b3', nodeId: 'an_db_postgres', label: 'Commit Double-Entry Ledger', protocol: 'SQL' },
+            { id: 'st_b4', nodeId: 'an_onprem_core', label: 'HSM Sign ACH Batch', protocol: 'mTLS' },
+          ],
+        },
+      ],
+      activeStoryId: null,
       relations: [
         {
           id: 'rel_topo_1',
@@ -1339,6 +1430,15 @@ export function hydrateAtlasState(scene: SceneDocument): AtlasState {
         healthStatus: n.healthStatus,
         slaMetric: typeof n.slaMetric === 'string' ? n.slaMetric : undefined,
         slaBreached: typeof n.slaBreached === 'boolean' ? n.slaBreached : undefined,
+        observedP99Ms: typeof n.observedP99Ms === 'number' ? n.observedP99Ms : undefined,
+        targetP99Ms: typeof n.targetP99Ms === 'number' ? n.targetP99Ms : undefined,
+        availabilityPct: typeof n.availabilityPct === 'number' ? n.availabilityPct : undefined,
+        targetUptimePct: typeof n.targetUptimePct === 'number' ? n.targetUptimePct : undefined,
+        environment:
+          n.environment === 'prod' || n.environment === 'staging' || n.environment === 'dev'
+            ? n.environment
+            : undefined,
+        monthlyCostUsd: typeof n.monthlyCostUsd === 'number' ? n.monthlyCostUsd : undefined,
         vpcBoundary: typeof n.vpcBoundary === 'string' ? n.vpcBoundary : undefined,
         runbookUrl: typeof n.runbookUrl === 'string' ? n.runbookUrl : undefined,
         onCall: typeof n.onCall === 'string' ? n.onCall : undefined,
@@ -1361,9 +1461,22 @@ export function hydrateAtlasState(scene: SceneDocument): AtlasState {
         raw.cloudFilter === 'aws' || raw.cloudFilter === 'gcp' || raw.cloudFilter === 'on-prem'
           ? raw.cloudFilter
           : 'all',
+      tierFilter:
+        raw.tierFilter === 'Tier-1' || raw.tierFilter === 'Tier-2' || raw.tierFilter === 'Tier-3'
+          ? raw.tierFilter
+          : 'all',
+      environmentFilter:
+        raw.environmentFilter === 'prod' ||
+        raw.environmentFilter === 'staging' ||
+        raw.environmentFilter === 'dev' ||
+        raw.environmentFilter === 'all'
+          ? raw.environmentFilter
+          : 'prod',
       traceServiceId: typeof raw.traceServiceId === 'string' ? raw.traceServiceId : null,
       blastSourceId: typeof raw.blastSourceId === 'string' ? raw.blastSourceId : null,
       vpcOffsets: raw.vpcOffsets && typeof raw.vpcOffsets === 'object' ? raw.vpcOffsets : {},
+      packetStories: Array.isArray(raw.packetStories) ? raw.packetStories : [],
+      activeStoryId: typeof raw.activeStoryId === 'string' ? raw.activeStoryId : null,
     };
   }
   return createDefaultAtlasState();
@@ -3726,15 +3839,121 @@ export function inferNodeCloudProvider(node: AtlasNode): AtlasCloudProvider {
   return 'aws';
 }
 
+export function sanitizeSafeHttpUrl(rawUrl?: string | null): string | null {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function isDarkHexColor(hex?: string): boolean {
+  if (!hex || typeof hex !== 'string') return false;
+  const clean = hex.trim().replace(/^#/, '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return false;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance < 0.45;
+}
+
+export function formatStructuredSlaMetric(params: {
+  observedP99Ms?: number;
+  targetP99Ms?: number;
+  availabilityPct?: number;
+  targetUptimePct?: number;
+}): { slaMetric: string; breached: boolean } {
+  const { observedP99Ms, targetP99Ms, availabilityPct, targetUptimePct } = params;
+  const latencyBreach =
+    typeof observedP99Ms === 'number' &&
+    typeof targetP99Ms === 'number' &&
+    targetP99Ms > 0 &&
+    observedP99Ms > targetP99Ms;
+  const uptimeBreach =
+    typeof availabilityPct === 'number' &&
+    typeof targetUptimePct === 'number' &&
+    availabilityPct < targetUptimePct;
+  const breached = Boolean(latencyBreach || uptimeBreach);
+
+  const parts: string[] = [];
+  if (typeof observedP99Ms === 'number') {
+    if (typeof targetP99Ms === 'number' && targetP99Ms > 0) {
+      parts.push(
+        latencyBreach
+          ? `p99: ${observedP99Ms}ms > ${targetP99Ms}ms SLO`
+          : `p99: ${observedP99Ms}ms / ${targetP99Ms}ms`
+      );
+    } else {
+      parts.push(`p99: ${observedP99Ms}ms`);
+    }
+  }
+  if (typeof availabilityPct === 'number') {
+    if (typeof targetUptimePct === 'number' && uptimeBreach) {
+      parts.push(`${availabilityPct.toFixed(2)}% < ${targetUptimePct.toFixed(2)}%`);
+    } else {
+      parts.push(`${availabilityPct.toFixed(2)}%`);
+    }
+  }
+  if (breached && parts.length > 0) {
+    parts.push('BREACH');
+  }
+  return {
+    slaMetric: parts.join(' · '),
+    breached,
+  };
+}
+
 export function isSlaMetricBreached(
   slaMetric?: string,
   healthStatus?: AtlasServiceHealth,
-  explicitBreached?: boolean
+  explicitBreached?: boolean,
+  thresholds?: {
+    observedP99Ms?: number;
+    targetP99Ms?: number;
+    availabilityPct?: number;
+    targetUptimePct?: number;
+  }
 ): boolean {
   if (explicitBreached) return true;
   if (healthStatus === 'outage') return true;
+  if (thresholds) {
+    if (
+      typeof thresholds.observedP99Ms === 'number' &&
+      typeof thresholds.targetP99Ms === 'number' &&
+      thresholds.targetP99Ms > 0 &&
+      thresholds.observedP99Ms > thresholds.targetP99Ms
+    ) {
+      return true;
+    }
+    if (
+      typeof thresholds.availabilityPct === 'number' &&
+      typeof thresholds.targetUptimePct === 'number' &&
+      thresholds.availabilityPct < thresholds.targetUptimePct
+    ) {
+      return true;
+    }
+  }
   const text = slaMetric || '';
   if (/breach|outage|down|crit|fail|5xx/i.test(text)) return true;
+  const cmpMatch = text.match(/p99[^0-9]*([0-9]+(?:\.[0-9]+)?)\s*ms\s*>\s*([0-9]+(?:\.[0-9]+)?)\s*ms/i);
+  if (cmpMatch && parseFloat(cmpMatch[1]) > parseFloat(cmpMatch[2])) {
+    return true;
+  }
   const p99Match = text.match(/p99[^0-9]*([0-9]+(?:\.[0-9]+)?)\s*(ms|s)/i);
   if (p99Match) {
     const ms = p99Match[2].toLowerCase() === 's' ? parseFloat(p99Match[1]) * 1000 : parseFloat(p99Match[1]);
@@ -3743,6 +3962,15 @@ export function isSlaMetricBreached(
   const pctMatch = text.match(/([0-9]+(?:\.[0-9]+)?)\s*%/);
   if (pctMatch && parseFloat(pctMatch[1]) < 99.8) return true;
   return false;
+}
+
+export function evaluateNodeSlaBreach(node: AtlasNode): boolean {
+  return isSlaMetricBreached(node.slaMetric, node.healthStatus, node.slaBreached, {
+    observedP99Ms: node.observedP99Ms,
+    targetP99Ms: node.targetP99Ms,
+    availabilityPct: node.availabilityPct,
+    targetUptimePct: node.targetUptimePct,
+  });
 }
 
 export function computeTopologyLayout(state: AtlasState): AtlasTopologyLayoutResult {
@@ -3979,3 +4207,648 @@ export function simulateBlastRadius(
     impactedSlaCount,
   };
 }
+
+// ============================================================================
+// PRODUCTION READINESS SCORECARD, CYCLE DETECTION & TEAM ROLLUPS
+// ============================================================================
+
+export type AtlasReadinessTier = 'Gold' | 'Silver' | 'Bronze';
+
+export interface AtlasServiceReadinessResult {
+  scorePct: number;
+  tier: AtlasReadinessTier;
+  checks: Array<{ id: string; label: string; passed: boolean; points: number }>;
+}
+
+export function computeServiceReadinessScore(node: AtlasNode): AtlasServiceReadinessResult {
+  const hasTier = Boolean(node.serviceTier);
+  const hasRunbook = Boolean(sanitizeSafeHttpUrl(node.runbookUrl));
+  const hasOnCall = Boolean(node.onCall && node.onCall.trim().length > 1);
+  const hasNumericSlo =
+    (typeof node.targetP99Ms === 'number' && node.targetP99Ms > 0) ||
+    (typeof node.targetUptimePct === 'number' && node.targetUptimePct > 0) ||
+    Boolean(node.slaMetric && /\d/.test(node.slaMetric));
+  const hasRepoAndVpc =
+    Boolean(sanitizeSafeHttpUrl(node.repoUrl)) &&
+    Boolean(node.vpcBoundary && node.vpcBoundary.trim().length > 0);
+
+  const checks = [
+    { id: 'tier', label: 'Service Tier assigned', passed: hasTier, points: 20 },
+    { id: 'runbook', label: 'Valid Runbook URL (http/https)', passed: hasRunbook, points: 20 },
+    { id: 'oncall', label: 'On-Call handle assigned', passed: hasOnCall, points: 20 },
+    { id: 'slo', label: 'Numeric SLO Target set', passed: hasNumericSlo, points: 20 },
+    { id: 'repo_vpc', label: 'Git Repo & VPC Boundary', passed: hasRepoAndVpc, points: 20 },
+  ];
+  const scorePct = checks.reduce((acc, c) => acc + (c.passed ? c.points : 0), 0);
+  const tier: AtlasReadinessTier = scorePct >= 80 ? 'Gold' : scorePct >= 50 ? 'Silver' : 'Bronze';
+  return { scorePct, tier, checks };
+}
+
+export interface AtlasCircularDependencyResult {
+  hasCycle: boolean;
+  cycleEdgeIds: Set<string>;
+  cycleNodeIds: Set<string>;
+  cyclePaths: string[][];
+}
+
+export function detectCircularDependencies(state: AtlasState): AtlasCircularDependencyResult {
+  const nonFloating = state.nodes.filter((n) => !n.floating);
+  const byId = new Map(nonFloating.map((n) => [n.id, n]));
+  const adj = new Map<string, Array<{ toId: string; edgeId: string }>>();
+
+  const addDirected = (fromId: string, toId: string, edgeId: string) => {
+    if (!byId.has(fromId) || !byId.has(toId) || fromId === toId) return;
+    const arr = adj.get(fromId) || [];
+    arr.push({ toId, edgeId });
+    adj.set(fromId, arr);
+  };
+
+  for (const n of nonFloating) {
+    if (n.parentId && byId.has(n.parentId)) {
+      addDirected(n.parentId, n.id, `topo_e_${n.parentId}_${n.id}`);
+    }
+  }
+  for (const rel of state.relations || []) {
+    addDirected(rel.fromId, rel.toId, rel.id);
+  }
+
+  const color = new Map<string, 0 | 1 | 2>(); // 0=unvisited, 1=visiting, 2=done
+  const stack: Array<{ nodeId: string; viaEdgeId: string | null }> = [];
+  const cycleEdgeIds = new Set<string>();
+  const cycleNodeIds = new Set<string>();
+  const cyclePaths: string[][] = [];
+
+  const dfs = (u: string) => {
+    color.set(u, 1);
+    for (const edge of adj.get(u) || []) {
+      const c = color.get(edge.toId) || 0;
+      if (c === 1) {
+        // Found a back-edge closing a cycle
+        cycleEdgeIds.add(edge.edgeId);
+        const startIdx = stack.findIndex((s) => s.nodeId === edge.toId);
+        const pathIds: string[] = [];
+        if (startIdx >= 0) {
+          for (let i = startIdx; i < stack.length; i++) {
+            const item = stack[i];
+            pathIds.push(item.nodeId);
+            cycleNodeIds.add(item.nodeId);
+            if (i > startIdx && item.viaEdgeId) cycleEdgeIds.add(item.viaEdgeId);
+          }
+          pathIds.push(edge.toId);
+          cyclePaths.push(pathIds.map((id) => byId.get(id)?.title || id));
+        }
+      } else if (c === 0) {
+        stack.push({ nodeId: edge.toId, viaEdgeId: edge.edgeId });
+        dfs(edge.toId);
+        stack.pop();
+      }
+    }
+    color.set(u, 2);
+  };
+
+  for (const n of nonFloating) {
+    if ((color.get(n.id) || 0) === 0) {
+      stack.push({ nodeId: n.id, viaEdgeId: null });
+      dfs(n.id);
+      stack.pop();
+    }
+  }
+
+  return {
+    hasCycle: cycleEdgeIds.size > 0,
+    cycleEdgeIds,
+    cycleNodeIds,
+    cyclePaths,
+  };
+}
+
+export interface AtlasTeamCatalogRollup {
+  team: string;
+  serviceCount: number;
+  outageCount: number;
+  degradedCount: number;
+  breachedCount: number;
+  avgReadinessPct: number;
+  monthlyCostUsd: number;
+}
+
+export function inferNodeMonthlyCostUsd(node: AtlasNode): number {
+  if (typeof node.monthlyCostUsd === 'number' && node.monthlyCostUsd >= 0) {
+    return Math.round(node.monthlyCostUsd);
+  }
+  const tier = node.serviceTier || 'Tier-2';
+  const hay = `${node.title} ${node.language || ''}`.toLowerCase();
+  const isStateful = /postgres|redis|mysql|mongo|kafka|vault|db|storage/.test(hay);
+  if (tier === 'Tier-1') return isStateful ? 480 : 320;
+  if (tier === 'Tier-3') return 90;
+  return isStateful ? 260 : 180;
+}
+
+export function computeTeamCatalogRollups(state: AtlasState): AtlasTeamCatalogRollup[] {
+  const groups = new Map<string, AtlasNode[]>();
+  for (const n of state.nodes) {
+    if (n.floating) continue;
+    const team = (n.owner || 'Unassigned').trim() || 'Unassigned';
+    const arr = groups.get(team) || [];
+    arr.push(n);
+    groups.set(team, arr);
+  }
+
+  const rollups: AtlasTeamCatalogRollup[] = [];
+  for (const [team, members] of groups.entries()) {
+    let outageCount = 0;
+    let degradedCount = 0;
+    let breachedCount = 0;
+    let readinessSum = 0;
+    let monthlyCostUsd = 0;
+    for (const m of members) {
+      if (m.healthStatus === 'outage') outageCount += 1;
+      else if (m.healthStatus === 'degraded') degradedCount += 1;
+      if (evaluateNodeSlaBreach(m)) breachedCount += 1;
+      readinessSum += computeServiceReadinessScore(m).scorePct;
+      monthlyCostUsd += inferNodeMonthlyCostUsd(m);
+    }
+    rollups.push({
+      team,
+      serviceCount: members.length,
+      outageCount,
+      degradedCount,
+      breachedCount,
+      avgReadinessPct: Math.round(readinessSum / Math.max(1, members.length)),
+      monthlyCostUsd,
+    });
+  }
+
+  return rollups.sort((a, b) => {
+    if (b.outageCount !== a.outageCount) return b.outageCount - a.outageCount;
+    if (b.monthlyCostUsd !== a.monthlyCostUsd) return b.monthlyCostUsd - a.monthlyCostUsd;
+    return a.team.localeCompare(b.team);
+  });
+}
+
+// ============================================================================
+// SPOTIFY BACKSTAGE CATALOG-INFO.YAML BIDIRECTIONAL IMPORTER & EXPORTER
+// ============================================================================
+
+function toBackstageSlug(value: string): string {
+  const slug = value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'service';
+}
+
+function inferBackstageKind(node: AtlasNode): 'Component' | 'API' | 'Resource' {
+  const hay = `${node.title} ${node.role || ''} ${node.language || ''} ${node.tags.join(' ')}`.toLowerCase();
+  if (/postgres|redis|mysql|mongo|vault|cache|database|ledger|cluster|bucket/.test(hay)) {
+    return 'Resource';
+  }
+  if (/gateway|api|graphql|webhook/.test(hay) && node.parentId === null) {
+    return 'API';
+  }
+  return 'Component';
+}
+
+function stripYamlQuotes(raw: string): string {
+  const t = raw.trim();
+  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+    return t.slice(1, -1);
+  }
+  return t;
+}
+
+export function exportAtlasToBackstageYaml(title: string, state: AtlasState): string {
+  const nonFloating = state.nodes.filter((n) => !n.floating);
+  const byId = new Map(nonFloating.map((n) => [n.id, n]));
+  const systemSlug = toBackstageSlug(title);
+  const slugById = new Map<string, string>();
+  const kindById = new Map<string, 'Component' | 'API' | 'Resource'>();
+
+  for (const n of nonFloating) {
+    slugById.set(n.id, toBackstageSlug(n.title));
+    kindById.set(n.id, inferBackstageKind(n));
+  }
+
+  const docs = nonFloating.map((node) => {
+    const kind = kindById.get(node.id) || 'Component';
+    const name = slugById.get(node.id) || 'service';
+    const ownerSlug = toBackstageSlug(node.owner || 'platform-team');
+    const deps = new Set<string>();
+
+    if (node.parentId && byId.has(node.parentId)) {
+      const pKind = (kindById.get(node.parentId) || 'Component').toLowerCase();
+      const pSlug = slugById.get(node.parentId)!;
+      deps.add(`${pKind}:default/${pSlug}`);
+    }
+    for (const rel of state.relations || []) {
+      if (rel.fromId === node.id && byId.has(rel.toId)) {
+        const tKind = (kindById.get(rel.toId) || 'Component').toLowerCase();
+        const tSlug = slugById.get(rel.toId)!;
+        deps.add(`${tKind}:default/${tSlug}`);
+      }
+    }
+
+    const annotations: Array<[string, string]> = [];
+    const repoSafe = sanitizeSafeHttpUrl(node.repoUrl);
+    if (repoSafe) annotations.push(['github.com/project-slug', repoSafe.replace(/^https?:\/\/github\.com\//i, '')]);
+    const runbookSafe = sanitizeSafeHttpUrl(node.runbookUrl);
+    if (runbookSafe) annotations.push(['calque.app/runbook-url', runbookSafe]);
+    if (node.onCall) annotations.push(['calque.app/oncall', node.onCall]);
+    if (node.slaMetric) annotations.push(['calque.app/sla-metric', node.slaMetric]);
+    if (node.vpcBoundary) annotations.push(['calque.app/vpc-boundary', node.vpcBoundary]);
+    if (node.cloudProvider) annotations.push(['calque.app/cloud-provider', node.cloudProvider]);
+    if (node.healthStatus) annotations.push(['calque.app/health-status', node.healthStatus]);
+    if (node.serviceTier) annotations.push(['calque.app/tier', node.serviceTier]);
+    if (typeof node.observedP99Ms === 'number') {
+      annotations.push(['calque.app/observed-p99-ms', String(node.observedP99Ms)]);
+    }
+    if (typeof node.targetP99Ms === 'number') {
+      annotations.push(['calque.app/target-p99-ms', String(node.targetP99Ms)]);
+    }
+
+    const specType =
+      kind === 'Resource' ? 'database' : kind === 'API' ? 'openapi' : node.language ? node.language.toLowerCase() : 'service';
+
+    const lines: string[] = [
+      'apiVersion: backstage.io/v1alpha1',
+      `kind: ${kind}`,
+      'metadata:',
+      `  name: ${name}`,
+      `  title: "${node.title.replace(/"/g, '\\"')}"`,
+      `  description: "${(node.notesMarkdown || node.role || `${node.title} service`).replace(/\s+/g, ' ').replace(/"/g, '\\"').slice(0, 180)}"`,
+    ];
+
+    if (node.tags.length > 0) {
+      lines.push('  tags:');
+      for (const tag of node.tags.slice(0, 8)) {
+        lines.push(`    - ${toBackstageSlug(tag)}`);
+      }
+    }
+
+    if (annotations.length > 0) {
+      lines.push('  annotations:');
+      for (const [k, v] of annotations) {
+        lines.push(`    ${k}: "${v.replace(/"/g, '\\"')}"`);
+      }
+    }
+
+    lines.push('spec:');
+    lines.push(`  type: ${specType}`);
+    lines.push(`  lifecycle: ${node.environment === 'staging' ? 'experimental' : 'production'}`);
+    lines.push(`  owner: group:default/${ownerSlug}`);
+    lines.push(`  system: ${systemSlug}`);
+    if (deps.size > 0) {
+      lines.push('  dependsOn:');
+      for (const dep of deps) {
+        lines.push(`    - ${dep}`);
+      }
+    }
+
+    return lines.join('\n');
+  });
+
+  return docs.join('\n---\n');
+}
+
+interface ParsedBackstageEntity {
+  kind: string;
+  name: string;
+  title: string;
+  description: string;
+  tags: string[];
+  annotations: Record<string, string>;
+  type: string;
+  lifecycle: string;
+  owner: string;
+  dependsOn: string[];
+}
+
+export function importBackstageYamlToAtlas(
+  yamlText: string,
+  fallbackTitle = 'Backstage Service Catalog'
+): AtlasState {
+  const base = createDefaultAtlasState('atlas-service-topology');
+  const rawDocs = yamlText
+    .split(/\r?\n---\s*(?:\r?\n|$)/)
+    .map((d) => d.trim())
+    .filter(Boolean);
+
+  const entities: ParsedBackstageEntity[] = [];
+
+  for (const doc of rawDocs) {
+    const entity: ParsedBackstageEntity = {
+      kind: 'Component',
+      name: '',
+      title: '',
+      description: '',
+      tags: [],
+      annotations: {},
+      type: 'service',
+      lifecycle: 'production',
+      owner: 'Platform Engineering',
+      dependsOn: [],
+    };
+
+    let section: '' | 'metadata' | 'spec' = '';
+    let subSection: '' | 'tags' | 'annotations' | 'dependsOn' = '';
+
+    for (const rawLine of doc.split(/\r?\n/)) {
+      const noComment = rawLine.replace(/\s+#.*$/, '');
+      if (!noComment.trim() || noComment.trim().startsWith('#')) continue;
+      const indent = noComment.search(/\S/);
+      const trimmed = noComment.trim();
+
+      if (indent === 0) {
+        subSection = '';
+        if (trimmed === 'metadata:') {
+          section = 'metadata';
+          continue;
+        }
+        if (trimmed === 'spec:') {
+          section = 'spec';
+          continue;
+        }
+        section = '';
+        const kv = trimmed.match(/^([A-Za-z0-9_.-]+):\s*(.*)$/);
+        if (kv) {
+          if (kv[1] === 'kind') entity.kind = stripYamlQuotes(kv[2]);
+        }
+        continue;
+      }
+
+      if (trimmed.startsWith('- ')) {
+        const val = stripYamlQuotes(trimmed.slice(2));
+        if (subSection === 'tags' && val) entity.tags.push(val);
+        else if (subSection === 'dependsOn' && val) entity.dependsOn.push(val);
+        continue;
+      }
+
+      if (indent <= 2) subSection = '';
+
+      const kv = trimmed.match(/^([A-Za-z0-9_./-]+):\s*(.*)$/);
+      if (!kv) continue;
+      const key = kv[1];
+      const val = stripYamlQuotes(kv[2]);
+
+      if (section === 'metadata') {
+        if (key === 'name' && indent <= 2) entity.name = val;
+        else if (key === 'title' && indent <= 2) entity.title = val;
+        else if (key === 'description' && indent <= 2) entity.description = val;
+        else if (key === 'tags') subSection = 'tags';
+        else if (key === 'annotations') subSection = 'annotations';
+        else if (subSection === 'annotations' && val) {
+          entity.annotations[key] = val;
+        }
+      } else if (section === 'spec') {
+        if (key === 'type' && indent <= 2) entity.type = val;
+        else if (key === 'lifecycle' && indent <= 2) entity.lifecycle = val;
+        else if (key === 'owner' && indent <= 2) {
+          entity.owner = val.replace(/^(group|user):[^/]+\//i, '').replace(/[-_]+/g, ' ');
+        } else if (key === 'dependsOn') subSection = 'dependsOn';
+      }
+    }
+
+    if (entity.name || entity.title) {
+      entities.push(entity);
+    }
+  }
+
+  if (entities.length === 0) return base;
+
+  const idBySlug = new Map<string, string>();
+  entities.forEach((ent, idx) => {
+    const slug = toBackstageSlug(ent.name || ent.title || `svc-${idx + 1}`);
+    idBySlug.set(slug, idx === 0 ? 'an_bs_root' : `an_bs_${idx + 1}`);
+  });
+
+  const rootEntity = entities[0];
+  const rootId = 'an_bs_root';
+
+  const extractDepSlug = (ref: string) =>
+    toBackstageSlug(ref.replace(/^(component|api|resource|system):[^/]+\//i, ''));
+
+  const relations: AtlasRelationArc[] = [];
+  const nodes: AtlasNode[] = entities.map((ent, idx) => {
+    const slug = toBackstageSlug(ent.name || ent.title || `svc-${idx + 1}`);
+    const id = idBySlug.get(slug)!;
+    const isRoot = idx === 0;
+    const rawDeps = ent.dependsOn.map(extractDepSlug).filter((d) => idBySlug.has(d) && d !== slug);
+
+    const primaryParent = isRoot
+      ? null
+      : rawDeps.length > 0
+      ? idBySlug.get(rawDeps[0])!
+      : rootId;
+
+    rawDeps.slice(isRoot ? 0 : 1).forEach((depSlug, rIdx) => {
+      const targetId = idBySlug.get(depSlug);
+      if (targetId && targetId !== id) {
+        relations.push({
+          id: `rel_bs_${idx}_${rIdx}`,
+          fromId: id,
+          toId: targetId,
+          label: 'dependsOn',
+          dashed: true,
+        });
+      }
+    });
+
+    const ann = ent.annotations;
+    const obsP99 = ann['calque.app/observed-p99-ms'] ? Number(ann['calque.app/observed-p99-ms']) : undefined;
+    const tgtP99 = ann['calque.app/target-p99-ms'] ? Number(ann['calque.app/target-p99-ms']) : undefined;
+    const repoSlug = ann['github.com/project-slug'];
+    const repoUrl = repoSlug
+      ? /^https?:\/\//i.test(repoSlug)
+        ? repoSlug
+        : `https://github.com/${repoSlug}`
+      : undefined;
+    const rawCloud = ann['calque.app/cloud-provider'] as AtlasCloudProvider | undefined;
+    const cloudProvider: AtlasCloudProvider =
+      rawCloud === 'gcp' || rawCloud === 'on-prem' || rawCloud === 'aws'
+        ? rawCloud
+        : ent.kind === 'Resource'
+        ? 'aws'
+        : 'aws';
+    const rawHealth = ann['calque.app/health-status'] as AtlasServiceHealth | undefined;
+    const healthStatus: AtlasServiceHealth =
+      rawHealth === 'outage' || rawHealth === 'degraded' || rawHealth === 'healthy'
+        ? rawHealth
+        : 'healthy';
+    const rawTier = ann['calque.app/tier'] as AtlasServiceTier | undefined;
+    const serviceTier: AtlasServiceTier =
+      rawTier === 'Tier-1' || rawTier === 'Tier-2' || rawTier === 'Tier-3'
+        ? rawTier
+        : ent.kind === 'API' || isRoot
+        ? 'Tier-1'
+        : 'Tier-2';
+
+    const slaMetric =
+      ann['calque.app/sla-metric'] ||
+      (typeof obsP99 === 'number'
+        ? formatStructuredSlaMetric({ observedP99Ms: obsP99, targetP99Ms: tgtP99 }).slaMetric
+        : 'p99: 32ms · 99.95%');
+
+    const title = ent.title || ent.name || `Service ${idx + 1}`;
+    const node: AtlasNode = {
+      id,
+      parentId: primaryParent,
+      title,
+      owner: ent.owner || 'Platform Team',
+      role: `${ent.kind} · ${ent.type}`,
+      status: healthStatus === 'outage' ? 'parked' : 'aligned',
+      priority: serviceTier === 'Tier-1' ? 'P1' : 'P2',
+      color: isRoot ? '#d8e6f8' : ATLAS_BRANCH_COLORS[idx % ATLAS_BRANCH_COLORS.length],
+      tags: ent.tags.length > 0 ? ent.tags : [ent.kind.toLowerCase(), ent.type],
+      notesMarkdown: ent.description || `Imported from Backstage ${ent.kind} "${title}".`,
+      checklist: [],
+      pros: [],
+      cons: [],
+      scores: {},
+      backlinkSceneIds: [],
+      serviceTier,
+      language: ent.type,
+      cloudProvider,
+      healthStatus,
+      observedP99Ms: Number.isFinite(obsP99) ? obsP99 : undefined,
+      targetP99Ms: Number.isFinite(tgtP99) ? tgtP99 : undefined,
+      environment: ent.lifecycle === 'experimental' ? 'staging' : 'prod',
+      slaMetric,
+      slaBreached: isSlaMetricBreached(slaMetric, healthStatus, false, {
+        observedP99Ms: obsP99,
+        targetP99Ms: tgtP99,
+      }),
+      vpcBoundary: ann['calque.app/vpc-boundary'] || 'Backstage Mesh',
+      runbookUrl: ann['calque.app/runbook-url'],
+      onCall: ann['calque.app/oncall'] || `@${toBackstageSlug(ent.owner || 'sre')}`,
+      repoUrl,
+    };
+    return node;
+  });
+
+  return {
+    ...base,
+    viewMode: 'topology',
+    rootId,
+    nodes,
+    relations,
+    sessionGoal: `Backstage Catalog Topology · ${rootEntity.title || fallbackTitle}`,
+  };
+}
+
+// ============================================================================
+// TELEMETRY JSON SNAPSHOT INGESTOR
+// ============================================================================
+
+export interface TelemetryServiceSnapshotItem {
+  id?: string;
+  title?: string;
+  name?: string;
+  p99Ms?: number;
+  targetP99Ms?: number;
+  availabilityPct?: number;
+  targetUptimePct?: number;
+  errorRate?: number;
+  status?: AtlasServiceHealth;
+}
+
+export function ingestTelemetrySnapshot(
+  state: AtlasState,
+  jsonText: string
+): { state: AtlasState; updatedCount: number; breachedCount: number; error?: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return { state, updatedCount: 0, breachedCount: 0, error: 'Invalid JSON syntax.' };
+  }
+
+  const rawItems: TelemetryServiceSnapshotItem[] = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as { services?: unknown }).services)
+    ? ((parsed as { services: TelemetryServiceSnapshotItem[] }).services)
+    : [];
+
+  if (rawItems.length === 0) {
+    return {
+      state,
+      updatedCount: 0,
+      breachedCount: 0,
+      error: 'Expected a JSON array of service metrics [{ id, p99Ms, errorRate, status }].',
+    };
+  }
+
+  let updatedCount = 0;
+  let breachedCount = 0;
+
+  const byKey = new Map<string, TelemetryServiceSnapshotItem>();
+  for (const item of rawItems) {
+    if (item.id) byKey.set(item.id.trim().toLowerCase(), item);
+    if (item.title) byKey.set(item.title.trim().toLowerCase(), item);
+    if (item.name) byKey.set(item.name.trim().toLowerCase(), item);
+  }
+
+  const nextNodes = state.nodes.map((node) => {
+    const match =
+      byKey.get(node.id.toLowerCase()) ||
+      byKey.get(node.title.trim().toLowerCase()) ||
+      byKey.get(toBackstageSlug(node.title));
+    if (!match) return node;
+
+    updatedCount += 1;
+    const observedP99Ms =
+      typeof match.p99Ms === 'number' ? Math.max(0, Math.round(match.p99Ms)) : node.observedP99Ms;
+    const targetP99Ms =
+      typeof match.targetP99Ms === 'number' ? Math.max(1, Math.round(match.targetP99Ms)) : node.targetP99Ms ?? 100;
+    const derivedAvail =
+      typeof match.availabilityPct === 'number'
+        ? match.availabilityPct
+        : typeof match.errorRate === 'number'
+        ? Math.max(0, Math.min(100, Number((100 - match.errorRate).toFixed(2))))
+        : node.availabilityPct;
+    const targetUptimePct =
+      typeof match.targetUptimePct === 'number' ? match.targetUptimePct : node.targetUptimePct ?? 99.9;
+
+    const healthStatus: AtlasServiceHealth =
+      match.status === 'outage' || match.status === 'degraded' || match.status === 'healthy'
+        ? match.status
+        : typeof match.errorRate === 'number' && match.errorRate >= 5
+        ? 'outage'
+        : typeof match.errorRate === 'number' && match.errorRate >= 1
+        ? 'degraded'
+        : typeof observedP99Ms === 'number' && observedP99Ms > targetP99Ms * 2
+        ? 'outage'
+        : typeof observedP99Ms === 'number' && observedP99Ms > targetP99Ms
+        ? 'degraded'
+        : 'healthy';
+
+    const formatted = formatStructuredSlaMetric({
+      observedP99Ms,
+      targetP99Ms,
+      availabilityPct: derivedAvail,
+      targetUptimePct,
+    });
+    const slaBreached = formatted.breached || healthStatus === 'outage';
+    if (slaBreached) breachedCount += 1;
+
+    return {
+      ...node,
+      observedP99Ms,
+      targetP99Ms,
+      availabilityPct: derivedAvail,
+      targetUptimePct,
+      healthStatus,
+      slaMetric: formatted.slaMetric || node.slaMetric,
+      slaBreached,
+    };
+  });
+
+  return {
+    state: {
+      ...state,
+      nodes: nextNodes,
+    },
+    updatedCount,
+    breachedCount,
+  };
+}
+

@@ -439,3 +439,145 @@ test('computeFlowComplexityMetrics, moveFlowLane, and deleteFlowLane work accura
   assert.ok(deleted.nodes.every((n) => n.laneId !== base.lanes[1].id));
 });
 
+import { exportFlowToSvg, isCrossPoolEdge } from './flowEngine';
+
+test('Phase A: INFINITE_CYCLE_NO_END detects missing-End and AND/OR deadlock cycles, and autoFix repairs MISSING_START/END/ORPHAN/CYCLE/MISSING_DMN_TABLE', () => {
+  const base = createDefaultFlowState();
+  // 1. Cycle with NO End event anywhere -> INFINITE_CYCLE_NO_END
+  const noEndCycle = {
+    ...base,
+    nodes: [
+      { id: 's1', laneId: base.lanes[0].id, type: 'start' as const, label: 'Start', description: '', x: 60, durationMinutes: 0, costAmount: 0 },
+      { id: 't1', laneId: base.lanes[0].id, type: 'user_task' as const, label: 'Review', description: '', x: 260, durationMinutes: 10, costAmount: 10 },
+      { id: 't2', laneId: base.lanes[0].id, type: 'service_task' as const, label: 'Retry', description: '', x: 480, durationMinutes: 5, costAmount: 5 },
+    ],
+    edges: [
+      { id: 'e1', sourceId: 's1', targetId: 't1', probabilityPct: 100 },
+      { id: 'e2', sourceId: 't1', targetId: 't2', probabilityPct: 100 },
+      { id: 'e3', sourceId: 't2', targetId: 't1', probabilityPct: 100 },
+    ],
+  };
+  const noEndLint = lintFlowProcess(noEndCycle);
+  assert.ok(noEndLint.issues.some((i) => i.code === 'MISSING_END'));
+  assert.ok(noEndLint.issues.some((i) => i.code === 'INFINITE_CYCLE_NO_END'));
+
+  // 2. AND/OR deadlock cycle even when an End node exists elsewhere -> INFINITE_CYCLE_NO_END
+  const deadlockCycle = {
+    ...base,
+    nodes: [
+      { id: 's1', laneId: base.lanes[0].id, type: 'start' as const, label: 'Start', description: '', x: 60, durationMinutes: 0, costAmount: 0 },
+      { id: 'and1', laneId: base.lanes[0].id, type: 'and_gateway' as const, label: 'Parallel Fork', description: '', x: 240, durationMinutes: 1, costAmount: 0 },
+      { id: 'or1', laneId: base.lanes[0].id, type: 'or_gateway' as const, label: 'Inclusive Join', description: '', x: 440, durationMinutes: 1, costAmount: 0 },
+      { id: 'e1', laneId: base.lanes[0].id, type: 'end' as const, label: 'End', description: '', x: 700, durationMinutes: 0, costAmount: 0 },
+    ],
+    edges: [
+      { id: 'fe1', sourceId: 's1', targetId: 'and1', probabilityPct: 100 },
+      { id: 'fe2', sourceId: 'and1', targetId: 'or1', probabilityPct: 100 },
+      { id: 'fe3', sourceId: 'or1', targetId: 'and1', probabilityPct: 100 },
+    ],
+  };
+  const deadlockLint = lintFlowProcess(deadlockCycle);
+  assert.ok(deadlockLint.issues.some((i) => i.code === 'INFINITE_CYCLE_NO_END' && i.nodeId === 'and1'));
+
+  // 3. Auto-fix resolves MISSING_START, MISSING_END, ORPHAN_NODE, UNOWNED_NODE, MISSING_DMN_TABLE
+  const brokenAll = {
+    ...base,
+    nodes: [
+      { id: 'b1', laneId: 'missing_lane', type: 'business_rule_task' as const, label: 'Score Risk', description: '', x: 240, durationMinutes: 4, costAmount: 2 },
+      { id: 'orphan1', laneId: base.lanes[1].id, type: 'user_task' as const, label: 'Orphan Review', description: '', x: 460, durationMinutes: 12, costAmount: 10 },
+    ],
+    edges: [],
+    dmnTables: [],
+  };
+  const lintBroken = lintFlowProcess(brokenAll);
+  assert.ok(lintBroken.issues.some((i) => i.code === 'MISSING_START'));
+  assert.ok(lintBroken.issues.some((i) => i.code === 'MISSING_END'));
+  assert.ok(lintBroken.issues.some((i) => i.code === 'UNOWNED_NODE'));
+  assert.ok(lintBroken.issues.some((i) => i.code === 'MISSING_DMN_TABLE'));
+
+  const repaired = autoFixFlowLintIssues(brokenAll);
+  assert.ok(repaired.fixedCount >= 4);
+  const lintRepaired = lintFlowProcess(repaired.state);
+  assert.equal(lintRepaired.errorCount, 0);
+  assert.equal(lintRepaired.warningCount, 0);
+  assert.equal(lintRepaired.healthScore, 100);
+});
+
+test('Phase B: Boundary event docking, cross-pool Message Flow, SVG export, and 48x48 circular preview ellipses work cleanly', () => {
+  const base = createDefaultFlowState();
+  const stateWithPoolsAndBoundary = {
+    ...base,
+    pools: [
+      { id: 'pool_1', name: 'Customer Org' },
+      { id: 'pool_2', name: 'Vendor Platform' },
+    ],
+    lanes: base.lanes.map((l, idx) => ({
+      ...l,
+      poolId: idx < 2 ? 'pool_1' : 'pool_2',
+    })),
+    nodes: [
+      ...base.nodes,
+      {
+        id: 'fn_sla_dock',
+        laneId: base.lanes[1].id,
+        type: 'boundary_sla_event' as const,
+        label: '15m SLA',
+        description: 'Boundary SLA timer',
+        x: 540,
+        durationMinutes: 15,
+        costAmount: 0,
+        attachedToNodeId: 'fn_4',
+        attachedOffsetPct: 0.78,
+        nonInterrupting: true,
+      },
+    ],
+    edges: [
+      ...base.edges,
+      {
+        id: 'fe_msg_1',
+        sourceId: 'fn_2',
+        targetId: 'fn_5',
+        conditionLabel: 'Provision Payload',
+        probabilityPct: 100,
+        edgeKind: 'message' as const,
+      },
+    ],
+  };
+
+  assert.equal(
+    isCrossPoolEdge(stateWithPoolsAndBoundary, stateWithPoolsAndBoundary.edges.find((e) => e.id === 'fe_msg_1')!),
+    true
+  );
+
+  // Boundary docked marker with 0 outgoing edges should not trigger DEAD_END or ORPHAN_NODE
+  const lintRes = lintFlowProcess(stateWithPoolsAndBoundary);
+  assert.equal(lintRes.issues.some((i) => i.nodeId === 'fn_sla_dock'), false);
+
+  // BPMN XML round-trip preserves attachedToRef, cancelActivity, and messageFlow
+  const xml = exportFlowToBpmnXml('Cross Pool & Boundary', stateWithPoolsAndBoundary);
+  assert.match(xml, /attachedToRef="fn_4"/);
+  assert.match(xml, /cancelActivity="false"/);
+  assert.match(xml, /<bpmn:messageFlow id="fe_msg_1"/);
+
+  const imported = importBpmnXmlToFlowState(xml);
+  const importedDock = imported.state.nodes.find((n) => n.id === 'fn_sla_dock');
+  assert.equal(importedDock?.attachedToNodeId, 'fn_4');
+  assert.equal(importedDock?.nonInterrupting, true);
+  const importedMsg = imported.state.edges.find((e) => e.id === 'fe_msg_1');
+  assert.equal(importedMsg?.edgeKind, 'message');
+
+  // Vector SVG export contains valid SVG, circular events, and labels
+  const svg = exportFlowToSvg('Cross Pool & Boundary', stateWithPoolsAndBoundary);
+  assert.match(svg, /^<\?xml version="1\.0" encoding="UTF-8"\?>\s*<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  assert.match(svg, /<circle /);
+  assert.match(svg, /stroke-dasharray="6 4"/);
+  assert.match(svg, /15m SLA/);
+
+  // Preview elements render circular 48x48 ellipses for events
+  const preview = syncFlowToPreviewElements('Cross Pool & Boundary', stateWithPoolsAndBoundary);
+  const ellipses = preview.filter((el) => el.type === 'ellipse');
+  assert.ok(ellipses.length >= 2);
+  assert.ok(ellipses.every((el) => el.width === 48 && el.height === 48));
+});
+
+

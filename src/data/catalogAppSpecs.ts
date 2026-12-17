@@ -276,7 +276,7 @@ export const CATALOG_APP_SPECS: Record<CatalogAppId, CatalogAppLandingSpec> = {
       {
         step: '01',
         title: 'Choose Device Artboards',
-        detail: 'Drop Desktop (1440), Tablet (834), or iPhone (390) artboards with clean 8px layout grids.',
+        detail: 'Drop Desktop (1440), Tablet (820), or Mobile (393) artboards with clean 8px layout grids.',
       },
       {
         step: '02',
@@ -300,7 +300,7 @@ export const CATALOG_APP_SPECS: Record<CatalogAppId, CatalogAppLandingSpec> = {
         title: 'Responsive viewport presets & safe-area grids',
         description:
           'Design mobile, tablet, and desktop flows side-by-side on one canvas with crisp pixel snapping and frame labels.',
-        detailLine: '390px Mobile · 834px Tablet · 1440px Web',
+        detailLine: '393px Mobile · 820px Tablet · 1440px Web',
       },
       {
         code: '02 · UI PRIMITIVE LIBRARY',
@@ -1042,7 +1042,7 @@ export function createCatalogStarterElements(
         y: 100,
         width: 280,
         height: 460,
-        text: '01 · Welcome Screen (390×844)',
+        text: '01 · Welcome Screen (393×852)',
         strokeColor: '#000000',
         backgroundColor: '#ffffff',
         fillStyle: 'solid',
@@ -1082,7 +1082,7 @@ export function createCatalogStarterElements(
         y: 100,
         width: 280,
         height: 460,
-        text: '02 · Workspace Select (390×844)',
+        text: '02 · Workspace Select (393×852)',
         strokeColor: '#000000',
         backgroundColor: '#ffffff',
         fillStyle: 'solid',

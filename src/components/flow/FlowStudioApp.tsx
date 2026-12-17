@@ -16,15 +16,18 @@ import {
   buildFlowStateFromGeminiPayload,
   compileSopMarkdown,
   computeFlowComplexityMetrics,
+  computeSugiyamaAutoArrange,
   deleteFlowLane,
   exportComplianceAuditCsv,
   exportDmnTablesToXml,
   exportFlowToBpmnXml,
+  exportFlowToSvg,
   exportRaciCsv,
   exportSopToPrintHtml,
   hydrateFlowState,
   importBpmnXmlToFlowState,
   importDrawioXmlToFlowState,
+  isCrossPoolEdge,
   isGatewayType,
   lintFlowProcess,
   moveFlowLane,
@@ -119,7 +122,17 @@ export function FlowStudioApp({
   const [gatewayChoices, setGatewayChoices] = useState<Record<string, string>>({});
   const [activeSimStepIdx, setActiveSimStepIdx] = useState(0);
   const [isSimPlaying, setIsSimPlaying] = useState(false);
+  const [simSpeedMs, setSimSpeedMs] = useState<number>(950);
   const [simRunTrigger, setSimRunTrigger] = useState(0);
+
+  // Undo / Redo + Auto-Fix snapshot state
+  const [undoStack, setUndoStack] = useState<Array<{ state: FlowState; title: string }>>([]);
+  const [redoStack, setRedoStack] = useState<Array<{ state: FlowState; title: string }>>([]);
+  const [preAutoFixSnapshot, setPreAutoFixSnapshot] = useState<{
+    state: FlowState;
+    title: string;
+  } | null>(null);
+  const lastHistoryMetaRef = useRef<{ key?: string; ts: number }>({ ts: 0 });
 
   // Modals, Drawers & AI State
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
@@ -155,6 +168,9 @@ export function FlowStudioApp({
       setIsSimPlaying(false);
       setActiveSimStepIdx(0);
       setGeminiOptimizations(null);
+      setUndoStack([]);
+      setRedoStack([]);
+      setPreAutoFixSnapshot(null);
     } else if (scene.title !== titleDraft) {
       setTitleDraft(scene.title);
     }
@@ -187,10 +203,10 @@ export function FlowStudioApp({
     };
   }, []);
 
-  const commitFlowState = useCallback(
-    (nextState: FlowState, overrideTitle?: string) => {
-      const nextTitle = overrideTitle !== undefined ? overrideTitle : scene.title;
+  const applySceneSnapshot = useCallback(
+    (nextState: FlowState, nextTitle: string) => {
       setFlowState(nextState);
+      setTitleDraft(nextTitle);
       const previewElements = syncFlowToPreviewElements(nextTitle, nextState);
       onUpdateScene({
         ...scene,
@@ -205,6 +221,48 @@ export function FlowStudioApp({
     },
     [onUpdateScene, scene]
   );
+
+  const commitFlowState = useCallback(
+    (
+      nextState: FlowState,
+      overrideTitle?: string,
+      options?: { skipHistory?: boolean; historyKey?: string }
+    ) => {
+      const nextTitle = overrideTitle !== undefined ? overrideTitle : scene.title;
+      if (!options?.skipHistory) {
+        const now = Date.now();
+        const isCoalesced =
+          Boolean(options?.historyKey) &&
+          lastHistoryMetaRef.current.key === options?.historyKey &&
+          now - lastHistoryMetaRef.current.ts < 650;
+        lastHistoryMetaRef.current = { key: options?.historyKey, ts: now };
+        if (!isCoalesced) {
+          setUndoStack((prev) => [...prev.slice(-39), { state: flowState, title: scene.title }]);
+          setRedoStack([]);
+        }
+      }
+      applySceneSnapshot(nextState, nextTitle);
+    },
+    [applySceneSnapshot, flowState, scene.title]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const target = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+    setRedoStack((r) => [...r.slice(-39), { state: flowState, title: scene.title }]);
+    applySceneSnapshot(target.state, target.title);
+    showToast('Undid last change');
+  }, [applySceneSnapshot, flowState, scene.title, showToast, undoStack]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0) return;
+    const target = redoStack[redoStack.length - 1];
+    setRedoStack((prev) => prev.slice(0, -1));
+    setUndoStack((u) => [...u.slice(-39), { state: flowState, title: scene.title }]);
+    applySceneSnapshot(target.state, target.title);
+    showToast('Redid change');
+  }, [applySceneSnapshot, flowState, redoStack, scene.title, showToast]);
 
   const lint = useMemo(() => lintFlowProcess(flowState), [flowState]);
   const complexity = useMemo(() => computeFlowComplexityMetrics(flowState), [flowState]);
@@ -224,11 +282,11 @@ export function FlowStudioApp({
     }
     const timer = window.setTimeout(() => {
       setActiveSimStepIdx((prev) => Math.min(simulation.steps.length - 1, prev + 1));
-    }, 950);
+    }, simSpeedMs);
     return () => window.clearTimeout(timer);
-  }, [activeSimStepIdx, flowState.mode, isSimPlaying, simulation.steps.length]);
+  }, [activeSimStepIdx, flowState.mode, isSimPlaying, simSpeedMs, simulation.steps.length]);
 
-  // Keyboard shortcuts: 1-6 switch modes, Escape cancels modals/drawers/connect
+  // Keyboard shortcuts: Cmd+Z / Cmd+Shift+Z Undo/Redo, 1-6 switch modes, Escape cancels modals/drawers/connect
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -248,6 +306,18 @@ export function FlowStudioApp({
         return;
       }
 
+      if (!editing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+      if (!editing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+
       if (editing || e.metaKey || e.ctrlKey || e.altKey) return;
       const byKey: Record<string, FlowStudioMode> = {
         '1': 'model',
@@ -262,7 +332,7 @@ export function FlowStudioApp({
         e.preventDefault();
         setIsSimPlaying(false);
         setConnectingSourceId(null);
-        commitFlowState({ ...flowState, mode: targetMode });
+        commitFlowState({ ...flowState, mode: targetMode }, undefined, { skipHistory: true });
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -275,6 +345,8 @@ export function FlowStudioApp({
     exportModalOpen,
     flowState,
     governanceOpen,
+    handleRedo,
+    handleUndo,
   ]);
 
   const flowBoards = useMemo(
@@ -290,7 +362,7 @@ export function FlowStudioApp({
   const handleSetMode = (mode: FlowStudioMode) => {
     setConnectingSourceId(null);
     if (mode !== 'simulate') setIsSimPlaying(false);
-    commitFlowState({ ...flowState, mode });
+    commitFlowState({ ...flowState, mode }, undefined, { skipHistory: true });
   };
 
   const handleRunSimulation = () => {
@@ -298,13 +370,13 @@ export function FlowStudioApp({
     setActiveSimStepIdx(0);
     setSimRunTrigger((c) => c + 1);
     setIsSimPlaying(true);
-    commitFlowState({ ...flowState, mode: 'simulate' });
+    commitFlowState({ ...flowState, mode: 'simulate' }, undefined, { skipHistory: true });
   };
 
   const handleCycleHeatmap = () => {
     const cur = flowState.heatmapMode || 'off';
     const next = HEATMAP_ORDER[(HEATMAP_ORDER.indexOf(cur) + 1) % HEATMAP_ORDER.length];
-    commitFlowState({ ...flowState, heatmapMode: next });
+    commitFlowState({ ...flowState, heatmapMode: next }, undefined, { skipHistory: true });
     showToast(next === 'off' ? 'Heatmap overlay hidden' : `Heatmap overlay: ${next.toUpperCase()}`);
   };
 
@@ -333,14 +405,43 @@ export function FlowStudioApp({
     showToast(`Added ${newLane.name}`);
   };
 
+  const handleAddPool = () => {
+    const existingPools = flowState.pools?.length
+      ? flowState.pools
+      : [{ id: 'pool_main', name: 'Enterprise Process Pool' }];
+    const poolNum = existingPools.length + 1;
+    const newPoolId = `pool_${Date.now().toString(36)}`;
+    const newPool = { id: newPoolId, name: `Partner Pool ${poolNum}` };
+    const newLane = {
+      id: `ln_${Date.now().toString(36)}_p`,
+      poolId: newPoolId,
+      name: `Partner Service ${poolNum}`,
+      role: 'External System',
+      color: LANE_COLORS[flowState.lanes.length % LANE_COLORS.length],
+      staffCount: 2,
+      hourlyRate: 90,
+    };
+    commitFlowState({
+      ...flowState,
+      pools: [...existingPools, newPool],
+      lanes: [...flowState.lanes, newLane],
+    });
+    setActiveLaneId(newLane.id);
+    showToast(`Added ${newPool.name}`);
+  };
+
   const handleRenamePool = (poolId: string, name: string) => {
     const existingPools = flowState.pools?.length
       ? flowState.pools
       : [{ id: 'pool_main', name: 'Enterprise Process Pool' }];
-    commitFlowState({
-      ...flowState,
-      pools: existingPools.map((p) => (p.id === poolId ? { ...p, name } : p)),
-    });
+    commitFlowState(
+      {
+        ...flowState,
+        pools: existingPools.map((p) => (p.id === poolId ? { ...p, name } : p)),
+      },
+      undefined,
+      { historyKey: `rename-pool-${poolId}` }
+    );
   };
 
   const handleRenameLane = (laneId: string, name: string) => {
@@ -394,21 +495,106 @@ export function FlowStudioApp({
     showToast(`Added ${palette.name}`);
   };
 
-  const handleUpdateNode = (nodeId: string, patch: Partial<FlowNode>) => {
+  const handleAppendNodeFrom = (sourceNodeId: string, type: BpmnNodeType) => {
+    const srcNode = flowState.nodes.find((n) => n.id === sourceNodeId);
+    if (!srcNode) return;
+    const palette = BPMN_NODE_PALETTE.find((p) => p.type === type) || BPMN_NODE_PALETTE[1];
+    const newNodeId = `fn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+    const newNode: FlowNode = {
+      id: newNodeId,
+      laneId: srcNode.laneId,
+      type,
+      label: palette.name,
+      description: '',
+      x: Math.round(srcNode.x + 220),
+      durationMinutes: palette.defaultDuration,
+      minDurationMinutes: Math.max(0, Math.round(palette.defaultDuration * 0.65)),
+      maxDurationMinutes: Math.max(palette.defaultDuration, Math.round(palette.defaultDuration * 1.6)),
+      costAmount: palette.defaultCost,
+      automated: palette.automated,
+    };
+    const isBranchingGateway = isGatewayType(srcNode.type) && srcNode.type !== 'and_gateway';
+    const existingOut = flowState.edges.filter((e) => e.sourceId === sourceNodeId);
+    const newEdge: FlowEdge = {
+      id: `fe_${Date.now().toString(36)}`,
+      sourceId: sourceNodeId,
+      targetId: newNodeId,
+      probabilityPct: 100,
+      ...(isBranchingGateway && existingOut.length === 0 ? { isFallback: true } : {}),
+    };
+    let nextEdges = [...flowState.edges, newEdge];
+    if (isBranchingGateway) {
+      const allOut = nextEdges.filter((e) => e.sourceId === sourceNodeId);
+      const equalShare = Math.floor(100 / allOut.length);
+      const remainder = 100 - equalShare * allOut.length;
+      const shareById = new Map<string, number>();
+      allOut.forEach((e, idx) => shareById.set(e.id, equalShare + (idx === 0 ? remainder : 0)));
+      nextEdges = nextEdges.map((e) =>
+        shareById.has(e.id) ? { ...e, probabilityPct: shareById.get(e.id)! } : e
+      );
+    }
     commitFlowState({
       ...flowState,
-      nodes: flowState.nodes.map((n) => (n.id === nodeId ? { ...n, ...patch } : n)),
+      nodes: [...flowState.nodes, newNode],
+      edges: nextEdges,
     });
+    setSelectedNodeId(newNodeId);
+    showToast(`Appended ${palette.name}`);
+  };
+
+  const handleUpdateNode = (nodeId: string, patch: Partial<FlowNode>) => {
+    const historyKey =
+      'x' in patch && Object.keys(patch).length <= 3 ? `drag-${nodeId}` : undefined;
+    const targetNode = flowState.nodes.find((n) => n.id === nodeId);
+    const nextHostX = patch.x ?? targetNode?.x;
+    const nextHostLane = patch.laneId ?? targetNode?.laneId;
+
+    commitFlowState(
+      {
+        ...flowState,
+        nodes: flowState.nodes.map((n) => {
+          if (n.id === nodeId) return { ...n, ...patch };
+          // Move docked boundary events in lockstep with their host task
+          if (n.attachedToNodeId === nodeId && (patch.x !== undefined || patch.laneId !== undefined)) {
+            const pct = n.attachedOffsetPct ?? 0.78;
+            return {
+              ...n,
+              ...(nextHostLane ? { laneId: nextHostLane } : {}),
+              ...(nextHostX !== undefined ? { x: Math.round(nextHostX + 186 * pct - 17) } : {}),
+            };
+          }
+          return n;
+        }),
+      },
+      undefined,
+      historyKey ? { historyKey } : undefined
+    );
   };
 
   const handleDeleteNode = (nodeId: string) => {
     commitFlowState({
       ...flowState,
-      nodes: flowState.nodes.filter((n) => n.id !== nodeId),
+      nodes: flowState.nodes
+        .filter((n) => n.id !== nodeId)
+        .map((n) =>
+          n.attachedToNodeId === nodeId
+            ? { ...n, attachedToNodeId: undefined, attachedOffsetPct: undefined }
+            : n
+        ),
       edges: flowState.edges.filter((e) => e.sourceId !== nodeId && e.targetId !== nodeId),
     });
     setSelectedNodeId(null);
     showToast('Step removed');
+  };
+
+  const handleAutoArrangeFlow = () => {
+    const arranged = computeSugiyamaAutoArrange(
+      flowState.lanes,
+      flowState.nodes,
+      flowState.edges
+    );
+    commitFlowState({ ...flowState, nodes: arranged });
+    showToast('Auto-arranged BPMN process layout');
   };
 
   const handleCompleteConnect = (targetNodeId: string) => {
@@ -424,12 +610,17 @@ export function FlowStudioApp({
       const existingOut = flowState.edges.filter((e) => e.sourceId === connectingSourceId);
       const isBranchingGateway =
         srcNode && isGatewayType(srcNode.type) && srcNode.type !== 'and_gateway';
+      const isMsgFlow = isCrossPoolEdge(flowState, {
+        sourceId: connectingSourceId,
+        targetId: targetNodeId,
+      });
 
       const newEdge: FlowEdge = {
         id: `fe_${Date.now().toString(36)}`,
         sourceId: connectingSourceId,
         targetId: targetNodeId,
         probabilityPct: 100,
+        ...(isMsgFlow ? { edgeKind: 'message' as const, conditionLabel: 'Message Flow' } : {}),
         ...(isBranchingGateway && existingOut.length === 0 ? { isFallback: true } : {}),
       };
 
@@ -448,14 +639,14 @@ export function FlowStudioApp({
             ? {
                 ...e,
                 probabilityPct: shareById.get(e.id)!,
-                ...( !hasFallback && e.id === allOut[0].id ? { isFallback: true } : {} ),
+                ...(!hasFallback && e.id === allOut[0].id ? { isFallback: true } : {}),
               }
             : e
         );
       }
 
       commitFlowState({ ...flowState, edges: nextEdges });
-      showToast('Sequence flow connected');
+      showToast(isMsgFlow ? 'Cross-pool Message Flow connected' : 'Sequence flow connected');
     }
     setConnectingSourceId(null);
   };
@@ -481,8 +672,17 @@ export function FlowStudioApp({
       showToast('No auto-fixable lint warnings');
       return;
     }
+    setPreAutoFixSnapshot({ state: flowState, title: scene.title });
     commitFlowState(res.state);
     showToast(`Resolved ${res.fixedCount} lint finding${res.fixedCount === 1 ? '' : 's'}`);
+  };
+
+  const handleUndoAutoFix = () => {
+    if (!preAutoFixSnapshot) return;
+    setUndoStack((u) => [...u.slice(-39), { state: flowState, title: scene.title }]);
+    applySceneSnapshot(preAutoFixSnapshot.state, preAutoFixSnapshot.title);
+    setPreAutoFixSnapshot(null);
+    showToast('Reverted Auto-Fix changes');
   };
 
   const handleValidateSyntax = () => {
@@ -627,6 +827,47 @@ export function FlowStudioApp({
     showToast('Downloaded BPMN 2.0 XML');
   };
 
+  const handleDownloadSvg = () => {
+    const svg = exportFlowToSvg(scene.title, flowState);
+    triggerDownload(`${slug}.svg`, svg, 'image/svg+xml;charset=utf-8');
+    showToast('Downloaded crisp vector SVG diagram');
+  };
+
+  const handleDownloadPng = () => {
+    const svg = exportFlowToSvg(scene.title, flowState);
+    const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+    img.onload = () => {
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#fafaf8';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.scale(scale, scale);
+        ctx.drawImage(img, 0, 0);
+        canvas.toBlob((pngBlob) => {
+          if (pngBlob) {
+            const pngUrl = URL.createObjectURL(pngBlob);
+            const a = document.createElement('a');
+            a.href = pngUrl;
+            a.download = `${slug}.png`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.setTimeout(() => URL.revokeObjectURL(pngUrl), 1000);
+            showToast('Downloaded 2x PNG diagram');
+          }
+        }, 'image/png');
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  };
+
   const saveLabel =
     cloudSyncStatus === 'saving' || localSaveStatus === 'saving'
       ? 'Saving…'
@@ -740,6 +981,18 @@ export function FlowStudioApp({
                     </button>
                     <button
                       type="button"
+                      data-testid="studio-promote-flow-to-atlas-sre"
+                      onClick={() => {
+                        setBoardMenuOpen(false);
+                        onPromoteBoard('flow-to-atlas-sre');
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                    >
+                      <span>Seed Atlas SRE Services →</span>
+                      <span className="opacity-55">→</span>
+                    </button>
+                    <button
+                      type="button"
                       data-testid="studio-promote-board-to-deck"
                       onClick={() => {
                         setBoardMenuOpen(false);
@@ -814,11 +1067,36 @@ export function FlowStudioApp({
           })}
         </nav>
 
-        {/* Right: Heatmap, Approvals, AI Flow, Import/Export, Run Sim (Primary CTA), Theme */}
+        {/* Right: Undo/Redo, Heatmap, Approvals, AI Flow, Import/Export, Run Sim (Primary CTA), Theme */}
         <div className="flex items-center gap-1.5 shrink-0">
           <span className="hidden 2xl:inline font-mono text-[10.5px] opacity-55 whitespace-nowrap">
             {saveLabel}
           </span>
+
+          <div className="hidden xl:flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="flow-undo-btn"
+              onClick={handleUndo}
+              disabled={undoStack.length === 0}
+              title="Undo (Cmd+Z)"
+              aria-label="Undo"
+              className="w-7 h-8 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] disabled:opacity-35 text-[12px] font-mono flex items-center justify-center cursor-pointer"
+            >
+              ↶
+            </button>
+            <button
+              type="button"
+              data-testid="flow-redo-btn"
+              onClick={handleRedo}
+              disabled={redoStack.length === 0}
+              title="Redo (Cmd+Shift+Z)"
+              aria-label="Redo"
+              className="w-7 h-8 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] disabled:opacity-35 text-[12px] font-mono flex items-center justify-center cursor-pointer"
+            >
+              ↷
+            </button>
+          </div>
 
           <button
             type="button"
@@ -1033,11 +1311,14 @@ export function FlowStudioApp({
                 if (found) setActiveLaneId(found.laneId);
               }}
               onUpdateNode={handleUpdateNode}
+              onAppendNodeFrom={handleAppendNodeFrom}
               onAddNodeInLane={handleAddNodeInLane}
+              onAddPool={handleAddPool}
               onRenamePool={handleRenamePool}
               onRenameLane={handleRenameLane}
               onMoveLane={handleMoveLane}
               onDeleteLane={handleDeleteLane}
+              onAutoArrangeFlow={handleAutoArrangeFlow}
               onStartConnect={(srcId) => setConnectingSourceId(srcId)}
               onCompleteConnect={handleCompleteConnect}
               onCancelConnect={() => setConnectingSourceId(null)}
@@ -1054,6 +1335,8 @@ export function FlowStudioApp({
                 flowBoards={flowBoards}
                 activeSimStepIdx={activeSimStepIdx}
                 isSimPlaying={isSimPlaying}
+                simSpeedMs={simSpeedMs}
+                onChangeSimSpeed={setSimSpeedMs}
                 simRunTrigger={simRunTrigger}
                 gatewayChoices={gatewayChoices}
                 selectedNode={selectedNode}
@@ -1064,6 +1347,8 @@ export function FlowStudioApp({
                 onUpdateEdge={handleUpdateEdge}
                 onDeleteEdge={handleDeleteEdge}
                 onAutoFixLint={handleAutoFixLint}
+                canUndoAutoFix={Boolean(preAutoFixSnapshot)}
+                onUndoAutoFix={handleUndoAutoFix}
                 onValidateSyntax={handleValidateSyntax}
                 onSimTogglePlay={() => {
                   if (activeSimStepIdx >= simulation.steps.length - 1) {
@@ -1121,15 +1406,25 @@ export function FlowStudioApp({
           />
         )}
 
-        {/* BOTTOM-CENTER TOAST */}
+        {/* BOTTOM-CENTER TOAST (WITH 1-CLICK UNDO AUTO-FIX WHEN AVAILABLE) */}
         {toastMsg && (
           <div
             role="status"
             aria-live="polite"
             data-testid="flow-toast"
-            className="fixed bottom-11 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 py-2 rounded-full bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium shadow-lg whitespace-nowrap"
+            className="fixed bottom-11 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium shadow-lg whitespace-nowrap flex items-center gap-3"
           >
-            {toastMsg}
+            <span>{toastMsg}</span>
+            {preAutoFixSnapshot && toastMsg.startsWith('Resolved ') && (
+              <button
+                type="button"
+                data-testid="flow-toast-undo-autofix"
+                onClick={handleUndoAutoFix}
+                className="underline font-mono text-[11px] font-bold cursor-pointer"
+              >
+                Undo Auto-Fix
+              </button>
+            )}
           </div>
         )}
       </main>
@@ -1397,7 +1692,7 @@ export function FlowStudioApp({
             </div>
 
             {ioTab === 'export' ? (
-              <div className="p-5 space-y-2.5 text-[13px]">
+              <div className="p-5 space-y-2.5 text-[13px] max-h-[70vh] overflow-y-auto">
                 <button
                   type="button"
                   onClick={handleDownloadBpmnXml}
@@ -1407,6 +1702,26 @@ export function FlowStudioApp({
                   <span>BPMN 2.0 XML (.bpmn)</span>
                   <IconDownload size={14} />
                 </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadSvg}
+                    data-testid="flow-export-svg-btn"
+                    className="h-9 px-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer text-[12px]"
+                  >
+                    <span>Vector SVG (.svg)</span>
+                    <IconDownload size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadPng}
+                    data-testid="flow-export-png-btn"
+                    className="h-9 px-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer text-[12px]"
+                  >
+                    <span>2× PNG (.png)</span>
+                    <IconDownload size={13} />
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => {

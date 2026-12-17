@@ -3,6 +3,7 @@ import { LocalSaveStatus, SceneDocument } from '../../types/excalidraw';
 import {
   DEVICE_PRESETS,
   DevicePresetId,
+  FrameAlignAction,
   FrameArtboard,
   FrameLayoutMode,
   FrameNode,
@@ -13,28 +14,37 @@ import {
   GeminiFrameScreenInput,
   PrototypeComment,
   PrototypeEdge,
+  alignArtboardNodes,
   applyLayoutToArtboard,
   auditArtboardAccessibility,
+  bringNodeToFront,
   buildArtboardsFromGeminiPayload,
   captureArtboardBaseline,
   createInstanceFromMaster,
   createNodeFromKit,
   detachComponentInstance,
+  distributeArtboardNodes,
   duplicateArtboardNode,
   emitArtboardReactTailwind,
   emitArtboardSpecMarkdown,
   emitArtboardSvg,
+  emitNodeHtmlCss,
   emitStandaloneHtmlPrototype,
   exportTokensToW3cJson,
   findMatchingNodeRefs,
   generateAiUiFlow,
+  getNextArtboardPrefixNumber,
+  getNodeTailwindClasses,
+  groupArtboardNodes,
   hydrateFrameState,
+  moveLayerInStack,
   moveNodeBetweenArtboards,
   promoteNodeToMaster,
   propagateMasterToInstances,
   reflowArtboardToPreset,
   reorderArtboardNode,
   reorderNodeByDropPosition,
+  resetInstanceOverrides,
   resizeArtboardWidthWithReflow,
   rotateArtboardOrientation,
   syncFrameToPreviewElements,
@@ -54,7 +64,7 @@ import {
   IconSun,
   VelumStudioEmblem,
 } from '../icons/VelumIcons';
-import { FrameStageCanvas } from './FrameStageCanvas';
+import { FrameContextMenuAction, FrameStageCanvas } from './FrameStageCanvas';
 import { FrameInspectorPanel, exportNodeAssetSlice } from './FrameInspectorPanel';
 import { FramePrototypePlayer } from './FramePrototypePlayer';
 import { FrameTokensDrawer } from './FrameTokensDrawer';
@@ -116,6 +126,8 @@ export function FrameStudioApp({
     () => hydrateFrameState(scene).artboards[0]?.id || null
   );
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
+  const [canvasBackgroundSelected, setCanvasBackgroundSelected] = useState(false);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [stageScrollTarget, setStageScrollTarget] = useState<{
     artboardId: string;
@@ -155,6 +167,8 @@ export function FrameStudioApp({
       setTitleDraft(scene.title);
       setSelectedArtboardId(hydrated.artboards[0]?.id || null);
       setSelectedNodeId(null);
+      setSelectedNodeIds([]);
+      setCanvasBackgroundSelected(false);
       setHighlightedNodeKeys(new Set());
       setWiringSource(null);
     } else if (scene.title !== titleDraft) {
@@ -228,7 +242,55 @@ export function FrameStudioApp({
     [selectedArtboard, selectedNodeId]
   );
 
-  // Keyboard shortcuts: Cmd/Ctrl+Enter Play, Delete/Backspace node, 1-3 modes, T tokens, A a11y, G grid, Escape closes
+  const handleSelectArtboard = useCallback(
+    (abId: string, shouldScroll = false) => {
+      setSelectedArtboardId(abId);
+      setSelectedNodeId(null);
+      setSelectedNodeIds([]);
+      setCanvasBackgroundSelected(false);
+      setSelectedEdgeId(null);
+      setHighlightedNodeKeys(new Set());
+      if (shouldScroll) triggerScrollToArtboard(abId);
+    },
+    [triggerScrollToArtboard]
+  );
+
+  const handleSelectNode = useCallback(
+    (abId: string, nodeId: string, additive = false) => {
+      if (additive && abId === selectedArtboard?.id) {
+        const base =
+          selectedNodeIds.length > 0
+            ? selectedNodeIds
+            : selectedNodeId
+            ? [selectedNodeId]
+            : [];
+        const exists = base.includes(nodeId);
+        const nextIds = exists ? base.filter((id) => id !== nodeId) : [...base, nodeId];
+        setSelectedNodeIds(nextIds);
+        setSelectedNodeId(nextIds[nextIds.length - 1] || null);
+        setCanvasBackgroundSelected(false);
+        setSelectedEdgeId(null);
+        return;
+      }
+      setSelectedArtboardId(abId);
+      setSelectedNodeId(nodeId);
+      setSelectedNodeIds([nodeId]);
+      setCanvasBackgroundSelected(false);
+      setSelectedEdgeId(null);
+      setHighlightedNodeKeys(new Set());
+    },
+    [selectedArtboard?.id, selectedNodeId, selectedNodeIds]
+  );
+
+  const handleSelectCanvasBackground = useCallback(() => {
+    setSelectedNodeId(null);
+    setSelectedNodeIds([]);
+    setSelectedEdgeId(null);
+    setCanvasBackgroundSelected(true);
+    setHighlightedNodeKeys(new Set());
+  }, []);
+
+  // Keyboard shortcuts: Cmd/Ctrl+Enter Play, Cmd+D/G/Alt+K, Delete, Shift+2/R/A, Arrow nudge, 1-3, T/A/G, Escape
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -246,7 +308,12 @@ export function FrameStudioApp({
         else if (tokensDrawerOpen) setTokensDrawerOpen(false);
         else if (a11yDrawerOpen) setA11yDrawerOpen(false);
         else if (wiringSource) setWiringSource(null);
-        else if (selectedNodeId) setSelectedNodeId(null);
+        else if (selectedNodeId || selectedNodeIds.length > 0) {
+          setSelectedNodeId(null);
+          setSelectedNodeIds([]);
+        } else {
+          setCanvasBackgroundSelected(true);
+        }
         return;
       }
 
@@ -256,6 +323,55 @@ export function FrameStudioApp({
         return;
       }
 
+      if ((e.metaKey || e.ctrlKey) && !editing && !playerOpen && selectedArtboard) {
+        const lower = e.key.toLowerCase();
+        if (lower === 'd' && selectedNodeId) {
+          e.preventDefault();
+          const dup = duplicateArtboardNode(selectedArtboard, selectedNodeId);
+          if (dup) {
+            commitFrameState({
+              ...frameState,
+              artboards: frameState.artboards.map((ab) =>
+                ab.id === selectedArtboard.id ? dup.artboard : ab
+              ),
+            });
+            setSelectedNodeId(dup.duplicatedNode.id);
+            setSelectedNodeIds([dup.duplicatedNode.id]);
+            showToast('Duplicated element');
+          }
+          return;
+        }
+        if (lower === 'k' && e.altKey && selectedNodeId) {
+          e.preventDefault();
+          const res = promoteNodeToMaster(frameState, selectedArtboard.id, selectedNodeId);
+          if (res) {
+            commitFrameState(res.state);
+            showToast(`Created Master Component: ${res.master.name}`);
+          }
+          return;
+        }
+        if (lower === 'g') {
+          const ids =
+            selectedNodeIds.length > 0
+              ? selectedNodeIds
+              : selectedNodeId
+              ? [selectedNodeId]
+              : [];
+          if (ids.length >= 1) {
+            e.preventDefault();
+            const grouped = groupArtboardNodes(selectedArtboard, ids);
+            commitFrameState({
+              ...frameState,
+              artboards: frameState.artboards.map((ab) =>
+                ab.id === selectedArtboard.id ? grouped : ab
+              ),
+            });
+            showToast('Grouped selection');
+            return;
+          }
+        }
+      }
+
       if (editing || e.metaKey || e.ctrlKey || e.altKey || playerOpen) return;
 
       if (
@@ -263,22 +379,89 @@ export function FrameStudioApp({
         !aiModalOpen &&
         !exportModalOpen &&
         selectedArtboard &&
-        selectedNodeId
+        (selectedNodeIds.length > 0 || selectedNodeId)
       ) {
         e.preventDefault();
+        const toDelete = new Set(
+          selectedNodeIds.length > 0 ? selectedNodeIds : selectedNodeId ? [selectedNodeId] : []
+        );
         const nextArtboards = frameState.artboards.map((ab) => {
           if (ab.id !== selectedArtboard.id) return ab;
-          const trimmed = { ...ab, nodes: ab.nodes.filter((n) => n.id !== selectedNodeId) };
+          const trimmed = { ...ab, nodes: ab.nodes.filter((n) => !toDelete.has(n.id)) };
           return trimmed.layoutMode !== 'free' ? applyLayoutToArtboard(trimmed) : trimmed;
         });
         const nextEdges = frameState.edges.filter(
-          (ed) =>
-            !(ed.sourceArtboardId === selectedArtboard.id && ed.sourceNodeId === selectedNodeId)
+          (ed) => !(ed.sourceArtboardId === selectedArtboard.id && toDelete.has(ed.sourceNodeId))
         );
         setSelectedNodeId(null);
+        setSelectedNodeIds([]);
         setSelectedEdgeId(null);
         commitFrameState({ ...frameState, artboards: nextArtboards, edges: nextEdges });
-        showToast('Element deleted');
+        showToast(toDelete.size > 1 ? `Deleted ${toDelete.size} elements` : 'Element deleted');
+        return;
+      }
+
+      // Pixel nudge with Arrow keys (1px or 10px with Shift)
+      if (
+        (e.key === 'ArrowUp' ||
+          e.key === 'ArrowDown' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'ArrowRight') &&
+        !aiModalOpen &&
+        !exportModalOpen &&
+        selectedArtboard &&
+        (selectedNodeIds.length > 0 || selectedNodeId)
+      ) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        const activeIds = new Set(
+          selectedNodeIds.length > 0 ? selectedNodeIds : selectedNodeId ? [selectedNodeId] : []
+        );
+        const nextArtboards = frameState.artboards.map((ab) => {
+          if (ab.id !== selectedArtboard.id) return ab;
+          return {
+            ...ab,
+            nodes: ab.nodes.map((n) => {
+              if (!activeIds.has(n.id) || n.locked) return n;
+              return {
+                ...n,
+                x: Math.max(0, Math.min(ab.width - n.width, n.x + dx)),
+                y: Math.max(0, Math.min(ab.height - n.height, n.y + dy)),
+              };
+            }),
+          };
+        });
+        commitFrameState({ ...frameState, artboards: nextArtboards });
+        return;
+      }
+
+      // Shift+R Rulers, Shift+2 Zoom to selection, Shift+A Auto-Layout
+      if (e.shiftKey && (e.key === 'R' || e.key === 'r')) {
+        e.preventDefault();
+        const nextRulers = !(frameState.showRulers ?? false);
+        commitFrameState({ ...frameState, showRulers: nextRulers });
+        showToast(nextRulers ? 'Viewport rulers enabled' : 'Viewport rulers hidden');
+        return;
+      }
+      if (e.shiftKey && (e.key === '@' || e.code === 'Digit2') && selectedArtboard) {
+        e.preventDefault();
+        const nextZoom = selectedNode ? 1.15 : 1;
+        commitFrameState({ ...frameState, zoom: nextZoom });
+        triggerScrollToArtboard(selectedArtboard.id);
+        showToast('Zoomed to selection');
+        return;
+      }
+      if (e.shiftKey && (e.key === 'A' || e.key === 'a') && selectedArtboard) {
+        e.preventDefault();
+        const nextArtboards = frameState.artboards.map((ab) =>
+          ab.id === selectedArtboard.id
+            ? applyLayoutToArtboard({ ...ab, layoutMode: 'auto-vertical' })
+            : ab
+        );
+        commitFrameState({ ...frameState, artboards: nextArtboards });
+        showToast('Wrapped screen in vertical auto-layout');
         return;
       }
 
@@ -311,14 +494,18 @@ export function FrameStudioApp({
   }, [
     a11yDrawerOpen,
     aiModalOpen,
+    canvasBackgroundSelected,
     commitFrameState,
     exportModalOpen,
     frameState,
     playerOpen,
     selectedArtboard,
+    selectedNode,
     selectedNodeId,
+    selectedNodeIds,
     showToast,
     tokensDrawerOpen,
+    triggerScrollToArtboard,
     wiringSource,
   ]);
 
@@ -348,7 +535,7 @@ export function FrameStudioApp({
   const handleAddArtboard = (preset: DevicePresetId) => {
     const spec = DEVICE_PRESETS[preset];
     const maxRight = frameState.artboards.reduce((m, a) => Math.max(m, a.x + a.width), 0);
-    const num = String(frameState.artboards.length + 1).padStart(2, '0');
+    const num = String(getNextArtboardPrefixNumber(frameState.artboards)).padStart(2, '0');
     const newAb: FrameArtboard = {
       id: `ab_${Date.now().toString(36)}`,
       name: `${num} · ${preset === 'mobile' ? 'Mobile' : preset === 'tablet' ? 'Tablet' : 'Desktop'} Screen`,
@@ -385,6 +572,8 @@ export function FrameStudioApp({
     });
     setSelectedArtboardId(newAb.id);
     setSelectedNodeId(null);
+    setSelectedNodeIds([]);
+    setCanvasBackgroundSelected(false);
     showToast(`Added ${spec.shortLabel} artboard`);
   };
 
@@ -398,6 +587,8 @@ export function FrameStudioApp({
     });
     commitFrameState({ ...frameState, artboards: nextArtboards });
     setSelectedNodeId(newNode.id);
+    setSelectedNodeIds([newNode.id]);
+    setCanvasBackgroundSelected(false);
     showToast(`Inserted ${newNode.type}`);
   };
 
@@ -480,7 +671,22 @@ export function FrameStudioApp({
       if (ab.id !== artboardId) return ab;
       const updated = {
         ...ab,
-        nodes: ab.nodes.map((n) => (n.id === nodeId ? { ...n, ...patch } : n)),
+        nodes: ab.nodes.map((n) => {
+          if (n.id !== nodeId) return n;
+          const nextOverrides = new Set(n.instanceOverrides || []);
+          if (n.masterId && !n.isMaster) {
+            if (patch.label !== undefined) nextOverrides.add('label');
+            if (patch.sublabel !== undefined) nextOverrides.add('sublabel');
+            if (patch.stateVariant !== undefined) nextOverrides.add('stateVariant');
+          }
+          return {
+            ...n,
+            ...patch,
+            ...(n.masterId && !n.isMaster && nextOverrides.size > 0
+              ? { instanceOverrides: Array.from(nextOverrides) }
+              : {}),
+          };
+        }),
       };
       return updated.layoutMode !== 'free' &&
         (patch.height !== undefined || patch.hidden !== undefined)
@@ -500,6 +706,7 @@ export function FrameStudioApp({
       (e) => !(e.sourceArtboardId === artboardId && e.sourceNodeId === nodeId)
     );
     setSelectedNodeId(null);
+    setSelectedNodeIds((prev) => prev.filter((id) => id !== nodeId));
     setSelectedEdgeId(null);
     commitFrameState({ ...frameState, artboards: nextArtboards, edges: nextEdges });
     showToast('Element deleted');
@@ -510,6 +717,41 @@ export function FrameStudioApp({
       ab.id === artboardId ? reorderArtboardNode(ab, nodeId, direction) : ab
     );
     commitFrameState({ ...frameState, artboards: nextArtboards });
+  };
+
+  const handleMoveLayerStack = (
+    artboardId: string,
+    sourceNodeId: string,
+    targetNodeId: string
+  ) => {
+    const nextArtboards = frameState.artboards.map((ab) =>
+      ab.id === artboardId ? moveLayerInStack(ab, sourceNodeId, targetNodeId) : ab
+    );
+    commitFrameState({ ...frameState, artboards: nextArtboards });
+  };
+
+  const handleAlignNodes = (
+    artboardId: string,
+    nodeIds: string[],
+    align: FrameAlignAction
+  ) => {
+    const nextArtboards = frameState.artboards.map((ab) =>
+      ab.id === artboardId ? alignArtboardNodes(ab, nodeIds, align) : ab
+    );
+    commitFrameState({ ...frameState, artboards: nextArtboards });
+    showToast(`Aligned ${align}`);
+  };
+
+  const handleDistributeNodes = (
+    artboardId: string,
+    nodeIds: string[],
+    mode: 'horizontal' | 'vertical' | 'tidy'
+  ) => {
+    const nextArtboards = frameState.artboards.map((ab) =>
+      ab.id === artboardId ? distributeArtboardNodes(ab, nodeIds, mode) : ab
+    );
+    commitFrameState({ ...frameState, artboards: nextArtboards });
+    showToast(mode === 'tidy' ? 'Tidied selection' : `Distributed ${mode}`);
   };
 
   const handleReorderDragNode = (
@@ -542,6 +784,7 @@ export function FrameStudioApp({
     commitFrameState(nextState);
     setSelectedArtboardId(targetArtboardId);
     setSelectedNodeId(nodeId);
+    setSelectedNodeIds([nodeId]);
     showToast('Moved element to target artboard');
   };
 
@@ -570,6 +813,7 @@ export function FrameStudioApp({
       artboards: frameState.artboards.map((ab) => (ab.id === artboardId ? dup.artboard : ab)),
     });
     setSelectedNodeId(dup.duplicatedNode.id);
+    setSelectedNodeIds([dup.duplicatedNode.id]);
     showToast('Duplicated element');
   };
 
@@ -586,6 +830,7 @@ export function FrameStudioApp({
     if (!res) return;
     commitFrameState(res.state);
     setSelectedNodeId(res.node.id);
+    setSelectedNodeIds([res.node.id]);
     showToast('Inserted linked component instance');
   };
 
@@ -593,6 +838,11 @@ export function FrameStudioApp({
     const res = propagateMasterToInstances(frameState, masterId, sourceNode);
     commitFrameState(res.state);
     showToast(`Synced Master to ${res.updatedCount} instance${res.updatedCount === 1 ? '' : 's'}`);
+  };
+
+  const handleResetInstanceOverrides = (artboardId: string, nodeId: string) => {
+    commitFrameState(resetInstanceOverrides(frameState, artboardId, nodeId));
+    showToast('Reset instance overrides to Master');
   };
 
   const handleDetachInstance = (artboardId: string, nodeId: string) => {
@@ -604,6 +854,83 @@ export function FrameStudioApp({
     const refs = findMatchingNodeRefs(frameState, templateNode);
     setHighlightedNodeKeys(new Set(refs.map((r) => `${r.artboardId}:${r.nodeId}`)));
     showToast(`Highlighted ${refs.length} matching element${refs.length === 1 ? '' : 's'}`);
+  };
+
+  const handleAddGuide = (axis: 'x' | 'y', pos: number) => {
+    const nextGuide = { id: `gd_${Date.now().toString(36)}`, axis, pos };
+    commitFrameState({
+      ...frameState,
+      guides: [...(frameState.guides || []), nextGuide],
+    });
+    showToast(`Added ${axis.toUpperCase()} guide at ${pos}px`);
+  };
+
+  const handleRemoveGuide = (guideId: string) => {
+    commitFrameState({
+      ...frameState,
+      guides: (frameState.guides || []).filter((g) => g.id !== guideId),
+    });
+  };
+
+  const handleContextAction = async (
+    action: FrameContextMenuAction,
+    artboardId: string,
+    nodeId?: string
+  ) => {
+    const ab = frameState.artboards.find((a) => a.id === artboardId);
+    if (!ab) return;
+    const targetNode = nodeId ? ab.nodes.find((n) => n.id === nodeId) : undefined;
+    if (action === 'auto-layout') {
+      handleApplyLayoutMode(artboardId, 'auto-vertical');
+      return;
+    }
+    if (action === 'group') {
+      const ids =
+        selectedNodeIds.length > 0
+          ? selectedNodeIds
+          : nodeId
+          ? [nodeId]
+          : [];
+      if (ids.length > 0) {
+        const grouped = groupArtboardNodes(ab, ids);
+        commitFrameState({
+          ...frameState,
+          artboards: frameState.artboards.map((item) => (item.id === artboardId ? grouped : item)),
+        });
+        showToast('Grouped selection');
+      }
+      return;
+    }
+    if (!nodeId || !targetNode) return;
+    if (action === 'duplicate') handleDuplicateNode(artboardId, nodeId);
+    else if (action === 'master') handlePromoteMaster(artboardId, nodeId);
+    else if (action === 'bring-front') {
+      commitFrameState({
+        ...frameState,
+        artboards: frameState.artboards.map((item) =>
+          item.id === artboardId ? bringNodeToFront(item, nodeId) : item
+        ),
+      });
+      showToast('Brought layer to front');
+    } else if (action === 'copy-tailwind') {
+      const tw = getNodeTailwindClasses(targetNode, frameState.tokens);
+      try {
+        await navigator.clipboard.writeText(tw);
+      } catch {
+        // Clipboard unavailable in headless/restricted context
+      }
+      showToast('Copied Tailwind classes');
+    } else if (action === 'copy-css') {
+      const css = emitNodeHtmlCss(targetNode, frameState.tokens);
+      try {
+        await navigator.clipboard.writeText(css);
+      } catch {
+        // Clipboard unavailable in headless/restricted context
+      }
+      showToast('Copied CSS snippet');
+    } else if (action === 'delete') {
+      handleDeleteNode(artboardId, nodeId);
+    }
   };
 
   const handleUpsertEdge = (edgeInput: Omit<PrototypeEdge, 'id'>, existingEdgeId?: string) => {
@@ -957,6 +1284,18 @@ export function FrameStudioApp({
                     </button>
                     <button
                       type="button"
+                      data-testid="studio-promote-frame-to-plan"
+                      onClick={() => {
+                        setBoardMenuOpen(false);
+                        onPromoteBoard('frame-to-plan');
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                    >
+                      <span>Create Frontend Tasks</span>
+                      <span className="opacity-55">→</span>
+                    </button>
+                    <button
+                      type="button"
                       data-testid="studio-promote-board-to-deck"
                       onClick={() => {
                         setBoardMenuOpen(false);
@@ -1157,22 +1496,13 @@ export function FrameStudioApp({
           state={frameState}
           selectedArtboard={selectedArtboard}
           selectedNodeId={selectedNodeId}
+          selectedNodeIds={selectedNodeIds}
           onAddArtboard={handleAddArtboard}
-          onSelectArtboard={(abId) => {
-            setSelectedArtboardId(abId);
-            setSelectedNodeId(null);
-            setSelectedEdgeId(null);
-            setHighlightedNodeKeys(new Set());
-            triggerScrollToArtboard(abId);
-          }}
-          onSelectNode={(abId, nodeId) => {
-            setSelectedArtboardId(abId);
-            setSelectedNodeId(nodeId);
-            setSelectedEdgeId(null);
-            setHighlightedNodeKeys(new Set());
-          }}
+          onSelectArtboard={(abId) => handleSelectArtboard(abId, true)}
+          onSelectNode={handleSelectNode}
           onInsertComponent={handleInsertComponent}
           onReorderNode={handleReorderNode}
+          onMoveLayerStack={handleMoveLayerStack}
           onDuplicateNode={handleDuplicateNode}
           onUpdateNode={handleUpdateNode}
           onInsertMasterInstance={handleInsertMasterInstance}
@@ -1184,25 +1514,19 @@ export function FrameStudioApp({
           state={frameState}
           selectedArtboardId={selectedArtboard?.id || null}
           selectedNodeId={selectedNodeId}
+          selectedNodeIds={selectedNodeIds}
           selectedEdgeId={selectedEdgeId}
           highlightedNodeKeys={highlightedNodeKeys}
           wiringSource={wiringSource}
           stageScrollTarget={stageScrollTarget}
-          onSelectArtboard={(abId) => {
-            setSelectedArtboardId(abId);
-            setSelectedNodeId(null);
-            setSelectedEdgeId(null);
-            setHighlightedNodeKeys(new Set());
-          }}
-          onSelectNode={(abId, nodeId) => {
-            setSelectedArtboardId(abId);
-            setSelectedNodeId(nodeId);
-            setSelectedEdgeId(null);
-            setHighlightedNodeKeys(new Set());
-          }}
+          onSelectArtboard={(abId) => handleSelectArtboard(abId, false)}
+          onSelectNode={handleSelectNode}
+          onSelectCanvasBackground={handleSelectCanvasBackground}
           onSelectEdge={(edgeId, srcAbId, srcNodeId) => {
             setSelectedArtboardId(srcAbId);
             setSelectedNodeId(srcNodeId);
+            setSelectedNodeIds([srcNodeId]);
+            setCanvasBackgroundSelected(false);
             setSelectedEdgeId(edgeId);
             triggerScrollToArtboard(srcAbId);
           }}
@@ -1213,6 +1537,9 @@ export function FrameStudioApp({
           onStartWiring={(abId, nodeId) => setWiringSource({ artboardId: abId, nodeId })}
           onCompleteWiring={handleCompleteWiring}
           onCancelWiring={() => setWiringSource(null)}
+          onContextAction={handleContextAction}
+          onAddGuide={handleAddGuide}
+          onRemoveGuide={handleRemoveGuide}
         />
 
         {/* RIGHT CONTEXT INSPECTOR (Desktop) */}
@@ -1221,6 +1548,8 @@ export function FrameStudioApp({
             state={frameState}
             artboard={selectedArtboard}
             node={selectedNode}
+            selectedNodeIds={selectedNodeIds}
+            canvasBackgroundSelected={canvasBackgroundSelected}
             selectedEdgeId={selectedEdgeId}
             onUpdateArtboard={handleUpdateArtboard}
             onRotateArtboard={handleRotateArtboard}
@@ -1234,8 +1563,11 @@ export function FrameStudioApp({
             onDeleteNode={handleDeleteNode}
             onPromoteMaster={handlePromoteMaster}
             onPropagateMaster={handlePropagateMaster}
+            onResetInstanceOverrides={handleResetInstanceOverrides}
             onDetachInstance={handleDetachInstance}
             onSelectMatchingNodes={handleSelectMatchingNodes}
+            onAlignNodes={handleAlignNodes}
+            onDistributeNodes={handleDistributeNodes}
             onUpsertEdge={handleUpsertEdge}
             onDeleteEdge={handleDeleteEdge}
             onSelectEdge={(edgeId, srcAbId, srcNodeId) => {
@@ -1244,15 +1576,15 @@ export function FrameStudioApp({
                 setSelectedArtboardId(srcAbId);
                 triggerScrollToArtboard(srcAbId);
               }
-              if (srcNodeId) setSelectedNodeId(srcNodeId);
+              if (srcNodeId) {
+                setSelectedNodeId(srcNodeId);
+                setSelectedNodeIds([srcNodeId]);
+                setCanvasBackgroundSelected(false);
+              }
             }}
             onAddPrototypeVariable={handleAddPrototypeVariable}
             onDeletePrototypeVariable={handleDeletePrototypeVariable}
-            onSelectArtboard={(abId) => {
-              setSelectedArtboardId(abId);
-              setSelectedNodeId(null);
-              triggerScrollToArtboard(abId);
-            }}
+            onSelectArtboard={(abId) => handleSelectArtboard(abId, true)}
             onRunAiCopyPolish={handleRunAiCopyPolish}
             aiCopyLoading={aiCopyLoading}
           />
@@ -1274,10 +1606,8 @@ export function FrameStudioApp({
             state={frameState}
             artboard={selectedArtboard}
             onUpdateState={(next) => commitFrameState(next)}
-            onSelectNode={(abId, nodeId) => {
-              setSelectedArtboardId(abId);
-              setSelectedNodeId(nodeId);
-            }}
+            onSelectNode={(abId, nodeId) => handleSelectNode(abId, nodeId)}
+            onPromoteBoard={onPromoteBoard}
             onClose={() => setA11yDrawerOpen(false)}
             onShowToast={showToast}
           />

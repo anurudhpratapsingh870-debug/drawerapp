@@ -12,6 +12,9 @@ import {
   FlowRiskLevel,
   FlowSimulationResult,
   FlowState,
+  isCrossPoolEdge,
+  isEventType,
+  isGatewayType,
 } from '../../utils/flowEngine';
 import { IconCheck, IconPlay, IconTrash } from '../icons/VelumIcons';
 import { SceneDocument } from '../../types/excalidraw';
@@ -24,6 +27,8 @@ interface FlowRightPanelProps {
   flowBoards: SceneDocument[];
   activeSimStepIdx: number;
   isSimPlaying: boolean;
+  simSpeedMs?: number;
+  onChangeSimSpeed?: (ms: number) => void;
   simRunTrigger?: number;
   gatewayChoices: Record<string, string>;
   selectedNode: FlowNode | null;
@@ -34,6 +39,8 @@ interface FlowRightPanelProps {
   onUpdateEdge: (edgeId: string, patch: Partial<FlowEdge>) => void;
   onDeleteEdge: (edgeId: string) => void;
   onAutoFixLint: () => void;
+  canUndoAutoFix?: boolean;
+  onUndoAutoFix?: () => void;
   onValidateSyntax?: () => void;
   onSimTogglePlay: () => void;
   onSimStep: (delta: number) => void;
@@ -54,6 +61,8 @@ export function FlowRightPanel({
   flowBoards,
   activeSimStepIdx,
   isSimPlaying,
+  simSpeedMs = 950,
+  onChangeSimSpeed,
   simRunTrigger = 0,
   gatewayChoices,
   selectedNode,
@@ -64,6 +73,8 @@ export function FlowRightPanel({
   onUpdateEdge,
   onDeleteEdge,
   onAutoFixLint,
+  canUndoAutoFix,
+  onUndoAutoFix,
   onValidateSyntax,
   onSimTogglePlay,
   onSimStep,
@@ -135,6 +146,16 @@ export function FlowRightPanel({
                   className="flex-1 h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold cursor-pointer hover:opacity-90"
                 >
                   Auto-Fix Issues
+                </button>
+              )}
+              {canUndoAutoFix && onUndoAutoFix && (
+                <button
+                  type="button"
+                  data-testid="flow-lint-undo-autofix-btn"
+                  onClick={onUndoAutoFix}
+                  className="h-8 px-2.5 rounded-[8px] border border-[#000000]/30 dark:border-[#ffffff]/30 bg-[#ffffff] dark:bg-[#141416] text-[11px] font-semibold cursor-pointer hover:opacity-85 shrink-0"
+                >
+                  Undo Fix
                 </button>
               )}
             </div>
@@ -471,41 +492,71 @@ export function FlowRightPanel({
             </div>
           ) : (
             <>
-              {/* Playback Controls */}
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={onSimTogglePlay}
-                  data-testid="flow-sim-play-toggle"
-                  className="flex-1 h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <IconPlay size={12} />
-                  <span>{isSimPlaying ? 'Pause' : 'Play'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSimStep(-1)}
-                  disabled={activeSimStepIdx <= 0}
-                  className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] disabled:opacity-40 cursor-pointer"
-                >
-                  ←
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSimStep(1)}
-                  data-testid="flow-sim-step-next"
-                  disabled={activeSimStepIdx >= simulation.steps.length - 1}
-                  className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] disabled:opacity-40 cursor-pointer"
-                >
-                  Step →
-                </button>
-                <button
-                  type="button"
-                  onClick={onSimReset}
-                  className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px] cursor-pointer"
-                >
-                  Reset
-                </button>
+              {/* Playback Controls + Speed Selector */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onSimTogglePlay}
+                    data-testid="flow-sim-play-toggle"
+                    className="flex-1 h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <IconPlay size={12} />
+                    <span>{isSimPlaying ? 'Pause' : 'Play'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="flow-sim-step-prev"
+                    onClick={() => onSimStep(-1)}
+                    disabled={activeSimStepIdx <= 0}
+                    className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] disabled:opacity-40 cursor-pointer"
+                  >
+                    ←
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSimStep(1)}
+                    data-testid="flow-sim-step-next"
+                    disabled={activeSimStepIdx >= simulation.steps.length - 1}
+                    className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] disabled:opacity-40 cursor-pointer"
+                  >
+                    Step →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onSimReset}
+                    className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px] cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                </div>
+
+                {onChangeSimSpeed && (
+                  <div className="flex items-center justify-between gap-2 font-mono text-[10.5px]">
+                    <span className="uppercase opacity-65">Replay Speed</span>
+                    <div className="flex items-center gap-1">
+                      {[
+                        { label: 'Slow', ms: 1600 },
+                        { label: '1x', ms: 950 },
+                        { label: '2x', ms: 450 },
+                      ].map((sp) => (
+                        <button
+                          key={sp.label}
+                          type="button"
+                          data-testid={`flow-sim-speed-${sp.label}`}
+                          onClick={() => onChangeSimSpeed(sp.ms)}
+                          className={`h-6 px-2 rounded-[6px] border text-[10.5px] cursor-pointer ${
+                            simSpeedMs === sp.ms
+                              ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent font-bold'
+                              : 'border-[#e6e6e6] dark:border-[#2a2a2e] opacity-75'
+                          }`}
+                        >
+                          {sp.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* KPI Summary Grid */}
@@ -822,6 +873,52 @@ export function FlowRightPanel({
               <span>Automated system execution (no human wait)</span>
             </label>
 
+            {/* Boundary Event Host Docking Controls */}
+            {(selectedNode.type === 'boundary_sla_event' || selectedNode.type === 'timer_event') && (
+              <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2 bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60">
+                <span className="font-mono text-[10px] uppercase opacity-65">
+                  Boundary Host Task Docking
+                </span>
+                <select
+                  data-testid="flow-boundary-host-select"
+                  disabled={isPublishedLocked}
+                  value={selectedNode.attachedToNodeId || ''}
+                  onChange={(e) => {
+                    const hostId = e.target.value || undefined;
+                    const host = state.nodes.find((n) => n.id === hostId);
+                    onUpdateNode(selectedNode.id, {
+                      attachedToNodeId: hostId,
+                      attachedOffsetPct: hostId ? selectedNode.attachedOffsetPct ?? 0.78 : undefined,
+                      ...(host ? { laneId: host.laneId, x: Math.round(host.x + 128) } : {}),
+                    });
+                  }}
+                  className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[12px]"
+                >
+                  <option value="">Standalone (Undocked)</option>
+                  {state.nodes
+                    .filter(
+                      (n) => n.id !== selectedNode.id && !isEventType(n.type) && !isGatewayType(n.type)
+                    )
+                    .map((n) => (
+                      <option key={n.id} value={n.id}>
+                        Dock to: {n.label}
+                      </option>
+                    ))}
+                </select>
+                <label className="flex items-center gap-2 text-[11.5px] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    disabled={isPublishedLocked}
+                    checked={selectedNode.nonInterrupting !== false}
+                    onChange={(e) =>
+                      onUpdateNode(selectedNode.id, { nonInterrupting: e.target.checked })
+                    }
+                  />
+                  <span>Non-interrupting (dashed boundary ring)</span>
+                </label>
+              </div>
+            )}
+
             {/* DMN Link & Sub-Process Drill-down */}
             {(selectedNode.type === 'business_rule_task' ||
               selectedNode.type === 'xor_gateway' ||
@@ -1026,6 +1123,7 @@ export function FlowRightPanel({
                 <div className="space-y-2">
                   {outgoingEdges.map((edge) => {
                     const target = state.nodes.find((n) => n.id === edge.targetId);
+                    const isMsg = isCrossPoolEdge(state, edge);
                     return (
                       <div
                         key={edge.id}
@@ -1034,6 +1132,11 @@ export function FlowRightPanel({
                         <div className="flex items-center justify-between gap-2 text-[11.5px]">
                           <span className="font-semibold truncate">
                             → {target?.label || edge.targetId}
+                            {isMsg && (
+                              <span className="ml-1.5 font-mono text-[9.5px] text-[#0f766e]">
+                                (Message)
+                              </span>
+                            )}
                           </span>
                           <button
                             type="button"

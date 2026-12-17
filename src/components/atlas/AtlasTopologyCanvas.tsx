@@ -1,13 +1,19 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AtlasCloudProvider,
   AtlasNode,
+  AtlasPacketFlowStory,
   AtlasServiceHealth,
   AtlasState,
+  computeServiceReadinessScore,
+  computeTeamCatalogRollups,
   computeTopologyLayout,
+  detectCircularDependencies,
+  evaluateNodeSlaBreach,
   getMatchingFilterNodeIds,
   inferNodeCloudProvider,
-  isSlaMetricBreached,
+  isDarkHexColor,
+  sanitizeSafeHttpUrl,
   simulateBlastRadius,
   traceServiceDependencies,
 } from '../../utils/atlasEngine';
@@ -16,12 +22,16 @@ import { IconPlus } from '../icons/VelumIcons';
 interface AtlasTopologyCanvasProps {
   state: AtlasState;
   selectedNodeId: string | null;
+  focusMatchTick?: number;
   onSelectNode: (nodeId: string) => void;
   onUpdateNode: (nodeId: string, patch: Partial<AtlasNode>) => void;
+  onDeleteNode?: (nodeId: string) => void;
   onUpdateAtlasState: (patch: Partial<AtlasState>) => void;
   onAddService: (parentId: string) => void;
   onLoadTopologyTemplate: () => void;
   onClearFilters: () => void;
+  onNotify?: (msg: string) => void;
+  onCreateIncidentPack?: () => void;
 }
 
 const CLOUD_META: Record<AtlasCloudProvider, { label: string; badgeClass: string }> = {
@@ -42,15 +52,45 @@ const CLOUD_META: Record<AtlasCloudProvider, { label: string; badgeClass: string
 export function AtlasTopologyCanvas({
   state,
   selectedNodeId,
+  focusMatchTick = 0,
   onSelectNode,
   onUpdateNode,
+  onDeleteNode,
   onUpdateAtlasState,
   onAddService,
   onLoadTopologyTemplate,
   onClearFilters,
+  onNotify,
+  onCreateIncidentPack,
 }: AtlasTopologyCanvasProps) {
   const layout = useMemo(() => computeTopologyLayout(state), [state]);
   const filterMatched = useMemo(() => getMatchingFilterNodeIds(state), [state]);
+  const cycleInfo = useMemo(() => detectCircularDependencies(state), [state]);
+  const teamRollups = useMemo(() => computeTeamCatalogRollups(state), [state]);
+
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const panStartRef = useRef<{ x: number; y: number; origX: number; origY: number } | null>(null);
+  const [flashNodeId, setFlashNodeId] = useState<string | null>(null);
+
+  const [contextMenu, setContextMenu] = useState<{
+    nodeId: string;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  // Packet Flow Story playback & authoring
+  const packetStories = useMemo(() => state.packetStories || [], [state.packetStories]);
+  const activeStory = useMemo(
+    () => packetStories.find((s) => s.id === state.activeStoryId) || null,
+    [packetStories, state.activeStoryId]
+  );
+  const [storyStepIdx, setStoryStepIdx] = useState(0);
+  const [storyPlaying, setStoryPlaying] = useState(false);
+  const [storyDraftOpen, setStoryDraftOpen] = useState(false);
+  const [newStoryName, setNewStoryName] = useState('');
+  const [newStoryNodeIds, setNewStoryNodeIds] = useState<string[]>([]);
 
   const [draggingZone, setDraggingZone] = useState<{
     label: string;
@@ -63,8 +103,11 @@ export function AtlasTopologyCanvas({
     null
   );
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
 
   const cloudFilter = state.cloudFilter || 'all';
+  const tierFilter = state.tierFilter || 'all';
+  const envFilter = state.environmentFilter || 'prod';
   const traceId = state.traceServiceId || null;
   const blastSourceId = state.blastSourceId || null;
 
@@ -73,7 +116,7 @@ export function AtlasTopologyCanvas({
     [state, traceId]
   );
 
-  // Also trigger automatic blast radius if any node explicitly has outage status when no manual blastSourceId is chosen
+  // Automatic blast radius if any node explicitly has outage status when no manual blastSourceId is chosen
   const explicitOutageNode = useMemo(
     () => state.nodes.find((n) => !n.floating && n.healthStatus === 'outage') || null,
     [state.nodes]
@@ -129,6 +172,103 @@ export function AtlasTopologyCanvas({
     [effectiveRects]
   );
 
+  const handleFitView = useCallback(() => {
+    const stageEl = stageRef.current;
+    if (!stageEl) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
+    const availW = Math.max(320, stageEl.clientWidth - 32);
+    const availH = Math.max(240, stageEl.clientHeight - 32);
+    const fitScale = Math.min(1, availW / Math.max(1, layout.width), availH / Math.max(1, layout.height));
+    setZoom(Number(Math.max(0.45, fitScale).toFixed(2)));
+    setPan({ x: 0, y: 0 });
+  }, [layout.height, layout.width]);
+
+  // Auto-fit wide topologies on initial mount / board switch so cards never clip behind sidecar at 1280px
+  const lastAutoFittedWidthRef = useRef<number>(0);
+  useEffect(() => {
+    const stageEl = stageRef.current;
+    if (!stageEl) return;
+    if (lastAutoFittedWidthRef.current === layout.width) return;
+    lastAutoFittedWidthRef.current = layout.width;
+    const availW = Math.max(320, stageEl.clientWidth - 32);
+    if (layout.width > availW) {
+      const fitScale = Math.min(1, availW / Math.max(1, layout.width));
+      setZoom(Number(Math.max(0.5, fitScale).toFixed(2)));
+      setPan({ x: 0, y: 0 });
+    } else if (zoom < 1 && pan.x === 0 && pan.y === 0) {
+      setZoom(1);
+    }
+  }, [layout.width, pan.x, pan.y, zoom]);
+
+  // Shift+1 keyboard shortcut for Fit View & Escape to close context menu
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const editing =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (e.key === 'Escape') {
+        setContextMenu(null);
+        return;
+      }
+      if (!editing && e.shiftKey && (e.key === '!' || e.code === 'Digit1')) {
+        e.preventDefault();
+        handleFitView();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleFitView]);
+
+  // Close right-click menu on outside click
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [contextMenu]);
+
+  // Focus & Flash Match when focusMatchTick increments
+  useEffect(() => {
+    if (focusMatchTick <= 0 || !filterMatched || filterMatched.size === 0) return;
+    const firstId = Array.from(filterMatched)[0];
+    const r = rectMap.get(firstId);
+    const stageEl = stageRef.current;
+    if (r && stageEl) {
+      const targetCx = r.x + r.w / 2;
+      const targetCy = r.y + r.h / 2;
+      const viewCx = stageEl.clientWidth / 2;
+      const viewCy = stageEl.clientHeight / 2;
+      setPan({
+        x: Math.round(viewCx - targetCx * zoom),
+        y: Math.round(viewCy - targetCy * zoom),
+      });
+    }
+    setFlashNodeId(firstId);
+    const t = window.setTimeout(() => setFlashNodeId(null), 1800);
+    return () => window.clearTimeout(t);
+  }, [filterMatched, focusMatchTick, rectMap, zoom]);
+
+  // Story playback timer
+  useEffect(() => {
+    if (!storyPlaying || !activeStory || activeStory.steps.length === 0) return;
+    const id = window.setInterval(() => {
+      setStoryStepIdx((idx) => (idx + 1) % activeStory.steps.length);
+    }, 1500);
+    return () => window.clearInterval(id);
+  }, [activeStory, storyPlaying]);
+
+  useEffect(() => {
+    setStoryStepIdx(0);
+    setStoryPlaying(false);
+  }, [activeStory?.id]);
+
   const hasServiceCatalogData = useMemo(
     () =>
       state.nodes.some(
@@ -160,14 +300,38 @@ export function AtlasTopologyCanvas({
     setLiveDragOffset({ label, dx: existing.dx, dy: existing.dy });
   };
 
+  const handleStagePointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    setContextMenu(null);
+    setIsPanning(true);
+    panStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      origX: pan.x,
+      origY: pan.y,
+    };
+  };
+
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (!draggingZone) return;
-    const dx = Math.round(draggingZone.origDx + (e.clientX - draggingZone.startX));
-    const dy = Math.round(draggingZone.origDy + (e.clientY - draggingZone.startY));
-    setLiveDragOffset({ label: draggingZone.label, dx, dy });
+    if (draggingZone) {
+      const dx = Math.round(draggingZone.origDx + (e.clientX - draggingZone.startX) / zoom);
+      const dy = Math.round(draggingZone.origDy + (e.clientY - draggingZone.startY) / zoom);
+      setLiveDragOffset({ label: draggingZone.label, dx, dy });
+      return;
+    }
+    if (isPanning && panStartRef.current) {
+      setPan({
+        x: Math.round(panStartRef.current.origX + (e.clientX - panStartRef.current.x)),
+        y: Math.round(panStartRef.current.origY + (e.clientY - panStartRef.current.y)),
+      });
+    }
   };
 
   const handlePointerUp = () => {
+    if (isPanning) {
+      setIsPanning(false);
+      panStartRef.current = null;
+    }
     if (!draggingZone || !liveDragOffset) {
       setDraggingZone(null);
       setLiveDragOffset(null);
@@ -183,11 +347,61 @@ export function AtlasTopologyCanvas({
     setLiveDragOffset(null);
   };
 
+  const handleStageWheel = (e: React.WheelEvent) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.08 : 0.08;
+      setZoom((z) => Number(Math.max(0.45, Math.min(1.85, z + delta)).toFixed(2)));
+    } else if (Math.abs(e.deltaX) > 2 || Math.abs(e.deltaY) > 2) {
+      setPan((prev) => ({
+        x: Math.round(prev.x - e.deltaX * 0.65),
+        y: Math.round(prev.y - e.deltaY * 0.65),
+      }));
+    }
+  };
+
   const activeBlastNode = effectiveBlastId ? nodeMap.get(effectiveBlastId) : null;
   const activeTraceNode = traceId ? nodeMap.get(traceId) : null;
   const hasAnyVpcOffsets = Object.values(state.vpcOffsets || {}).some(
     (v) => v && (v.dx !== 0 || v.dy !== 0)
   );
+
+  const activeStoryStepsMap = useMemo(() => {
+    const map = new Map<string, number>();
+    if (activeStory) {
+      activeStory.steps.forEach((st, idx) => {
+        if (!map.has(st.nodeId)) map.set(st.nodeId, idx + 1);
+      });
+    }
+    return map;
+  }, [activeStory]);
+  const currentStoryStep = activeStory?.steps[storyStepIdx] || null;
+
+  const handleCreateStory = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newStoryName.trim();
+    if (!trimmed || newStoryNodeIds.length < 2) return;
+    const story: AtlasPacketFlowStory = {
+      id: `story_${Date.now().toString(36)}`,
+      name: trimmed,
+      steps: newStoryNodeIds.map((nid, idx) => ({
+        id: `st_${idx + 1}`,
+        nodeId: nid,
+        label: `${nodeMap.get(nid)?.title || nid} hop`,
+        protocol: idx === 0 ? 'HTTPS' : 'gRPC',
+      })),
+    };
+    onUpdateAtlasState({
+      packetStories: [...packetStories, story],
+      activeStoryId: story.id,
+    });
+    setNewStoryName('');
+    setNewStoryNodeIds([]);
+    setStoryDraftOpen(false);
+    onNotify?.(`Created Packet Flow Story "${trimmed}"`);
+  };
+
+  const contextNode = contextMenu ? nodeMap.get(contextMenu.nodeId) || null : null;
 
   return (
     <div
@@ -275,6 +489,74 @@ export function AtlasTopologyCanvas({
               ? `Stop Outage Sim (${blastResult?.impactedIds.size || 0} impacted)`
               : 'Simulate Blast Radius'}
           </button>
+
+          {/* Interactive Packet Flow Stories Selector */}
+          <div
+            data-testid="atlas-packet-story-bar"
+            className="inline-flex items-center gap-1 p-0.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]"
+          >
+            <select
+              aria-label="Packet Flow Story"
+              data-testid="atlas-packet-story-select"
+              value={state.activeStoryId || ''}
+              onChange={(e) => {
+                setStoryStepIdx(0);
+                onUpdateAtlasState({ activeStoryId: e.target.value || null });
+              }}
+              className="h-6 pl-2 pr-4 bg-transparent font-mono text-[10.5px] font-medium max-w-[175px]"
+            >
+              <option value="">Packet Flows ({packetStories.length})</option>
+              {packetStories.map((st) => (
+                <option key={st.id} value={st.id}>
+                  ▶ {st.name}
+                </option>
+              ))}
+            </select>
+            {activeStory && (
+              <>
+                <button
+                  type="button"
+                  data-testid="atlas-story-play-btn"
+                  onClick={() => setStoryPlaying((v) => !v)}
+                  className="h-6 px-2 rounded-[5px] bg-[#2563eb] text-[#ffffff] font-mono text-[10px] font-semibold cursor-pointer"
+                >
+                  {storyPlaying ? 'Pause' : 'Play'}
+                </button>
+                <button
+                  type="button"
+                  data-testid="atlas-story-next-btn"
+                  onClick={() => {
+                    setStoryPlaying(false);
+                    setStoryStepIdx((i) => (i + 1) % Math.max(1, activeStory.steps.length));
+                  }}
+                  className="h-6 px-1.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] cursor-pointer"
+                  title="Next hop"
+                >
+                  Step →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStoryPlaying(false);
+                    onUpdateAtlasState({ activeStoryId: null });
+                  }}
+                  className="h-6 px-1.5 rounded-[5px] font-mono text-[10px] opacity-65 hover:opacity-100 cursor-pointer"
+                  title="Exit story"
+                >
+                  ×
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              data-testid="atlas-story-new-btn"
+              onClick={() => setStoryDraftOpen((v) => !v)}
+              className="h-6 px-1.5 rounded-[5px] border border-dashed border-[#000000]/25 dark:border-[#ffffff]/25 font-mono text-[10px] cursor-pointer"
+              title="Author new Packet Flow Story"
+            >
+              + Story
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -298,22 +580,126 @@ export function AtlasTopologyCanvas({
               Reset VPC Layout
             </button>
           )}
-          <button
-            type="button"
-            data-testid="atlas-topology-add-service"
-            onClick={() => onAddService(selectedNodeId || state.rootId)}
-            className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
-          >
-            <IconPlus size={11} />
-            <span>Add Service</span>
-          </button>
         </div>
       </div>
 
-      {/* ACTIVE SIMULATION OR TRACE BANNER */}
-      {(blastResult || traceResult) && (
+      {/* AUTHOR NEW PACKET FLOW STORY BAR */}
+      {storyDraftOpen && (
+        <form
+          onSubmit={handleCreateStory}
+          data-testid="atlas-story-author-form"
+          className="shrink-0 px-4 py-2 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#eff6ff]/70 dark:bg-[#172554]/50 flex flex-wrap items-center gap-2 text-[11.5px]"
+        >
+          <span className="font-mono text-[10px] uppercase tracking-[0.06em] font-semibold">
+            New Packet Story:
+          </span>
+          <input
+            type="text"
+            value={newStoryName}
+            onChange={(e) => setNewStoryName(e.target.value)}
+            placeholder="Story name (e.g. Checkout Flow)"
+            className="h-7 px-2 rounded-[6px] border border-[#bfdbfe] bg-[#ffffff] dark:bg-[#1b1b1f] text-[11.5px] w-48"
+          />
+          <div className="flex flex-wrap items-center gap-1">
+            {state.nodes
+              .filter((n) => !n.floating)
+              .slice(0, 7)
+              .map((n) => {
+                const idx = newStoryNodeIds.indexOf(n.id);
+                const checked = idx >= 0;
+                return (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() =>
+                      setNewStoryNodeIds((prev) =>
+                        prev.includes(n.id) ? prev.filter((id) => id !== n.id) : [...prev, n.id]
+                      )
+                    }
+                    className={`h-6 px-2 rounded-[5px] border font-mono text-[10px] cursor-pointer ${
+                      checked
+                        ? 'bg-[#2563eb] text-[#ffffff] border-[#2563eb]'
+                        : 'bg-[#ffffff] dark:bg-[#1b1b1f] border-[#e6e6e6] dark:border-[#2a2a2e]'
+                    }`}
+                  >
+                    {checked ? `${idx + 1}. ` : '+ '}
+                    {n.title.slice(0, 14)}
+                  </button>
+                );
+              })}
+          </div>
+          <button
+            type="submit"
+            disabled={!newStoryName.trim() || newStoryNodeIds.length < 2}
+            className="h-7 px-3 rounded-[6px] bg-[#000000] text-[#ffffff] font-semibold text-[11px] disabled:opacity-40 cursor-pointer"
+          >
+            Save ({newStoryNodeIds.length} hops)
+          </button>
+        </form>
+      )}
+
+      {/* OWNING TEAM COST & RISK ROLLUP STRIP */}
+      {teamRollups.length > 0 && hasServiceCatalogData && (
         <div
-          data-testid={blastResult ? 'atlas-blast-banner' : 'atlas-trace-banner'}
+          data-testid="atlas-team-rollup-bar"
+          className="shrink-0 px-4 py-1.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#0a0a0b] flex items-center gap-3 overflow-x-auto text-[11px]"
+        >
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] opacity-55 shrink-0">
+            Teams
+          </span>
+          {teamRollups.map((t) => (
+            <button
+              key={t.team}
+              type="button"
+              onClick={() =>
+                onUpdateAtlasState({
+                  searchQuery: state.searchQuery === t.team ? '' : t.team,
+                })
+              }
+              className={`shrink-0 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] border font-mono text-[10px] tabular-nums cursor-pointer ${
+                state.searchQuery === t.team
+                  ? 'border-[#000000] bg-[#f7f7f5] dark:border-[#ffffff] dark:bg-[#1b1b1f] font-semibold'
+                  : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000]/40'
+              }`}
+            >
+              <span className="font-semibold">{t.team}:</span>
+              <span className="opacity-75">
+                {t.serviceCount} svc · ${t.monthlyCostUsd}/mo
+              </span>
+              {t.outageCount > 0 && (
+                <span className="text-[#dc2626] font-bold">· {t.outageCount} outage</span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* CIRCULAR RUNTIME DEPENDENCY WARNING BANNER */}
+      {cycleInfo.hasCycle && (
+        <div
+          data-testid="atlas-cycle-warning-banner"
+          className="shrink-0 px-4 py-1.5 border-b border-[#fde68a] bg-[#fffbeb] dark:bg-[#29200d] dark:border-[#92400e] text-[#92400e] dark:text-[#fcd34d] flex items-center justify-between gap-3 text-[11.5px]"
+        >
+          <span>
+            <strong>Circular Dependency Detected:</strong>{' '}
+            {cycleInfo.cyclePaths[0]?.join(' → ') || 'Runtime call loop'}
+          </span>
+          <span className="font-mono text-[10px] uppercase tracking-[0.06em] shrink-0">
+            Amber Cycle Edges Highlighted
+          </span>
+        </div>
+      )}
+
+      {/* ACTIVE SIMULATION, TRACE, OR PACKET STORY BANNER */}
+      {(blastResult || traceResult || currentStoryStep) && (
+        <div
+          data-testid={
+            blastResult
+              ? 'atlas-blast-banner'
+              : traceResult
+              ? 'atlas-trace-banner'
+              : 'atlas-story-active-banner'
+          }
           className={`shrink-0 px-4 py-2 border-b text-[12px] flex flex-wrap items-center justify-between gap-2 ${
             blastResult
               ? 'bg-[#fef2f2] dark:bg-[#3f1515] border-[#fecaca] dark:border-[#7f1d1d] text-[#991b1b] dark:text-[#fecaca]'
@@ -328,27 +714,51 @@ export function AtlasTopologyCanvas({
               {blastResult.impactedTier1Count} Tier-1 critical ·{' '}
               {blastResult.impactedSlaCount} SLAs at risk
             </span>
-          ) : (
+          ) : traceResult ? (
             <span>
               <strong>Dependency Trace</strong> for{' '}
               <strong>{activeTraceNode?.title || 'Service'}</strong>:{' '}
               {traceResult?.upstreamIds.size || 0} upstream callers ·{' '}
               {traceResult?.downstreamIds.size || 0} downstream dependencies
             </span>
+          ) : (
+            <span>
+              <strong>Flow Story · {activeStory?.name}</strong> — Step {storyStepIdx + 1}/
+              {activeStory?.steps.length}: <strong>{currentStoryStep?.label}</strong>{' '}
+              <span className="font-mono text-[10.5px] opacity-80">
+                ({currentStoryStep?.protocol || 'RPC'})
+              </span>
+            </span>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setBlastDismissed(true);
-              onUpdateAtlasState({
-                blastSourceId: null,
-                traceServiceId: null,
-              });
-            }}
-            className="font-mono text-[11px] underline cursor-pointer shrink-0"
-          >
-            Clear Spotlight
-          </button>
+
+          <div className="flex items-center gap-3 shrink-0">
+            {blastResult && onCreateIncidentPack && (
+              <button
+                type="button"
+                data-testid="atlas-create-incident-pack-btn"
+                onClick={onCreateIncidentPack}
+                className="h-7 px-3 rounded-[7px] bg-[#dc2626] text-[#ffffff] hover:bg-[#b91c1c] font-semibold text-[11px] cursor-pointer whitespace-nowrap"
+              >
+                Create Incident Deck + Remediation Tasks →
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="atlas-clear-spotlight-btn"
+              onClick={() => {
+                setBlastDismissed(true);
+                setStoryPlaying(false);
+                onUpdateAtlasState({
+                  blastSourceId: null,
+                  traceServiceId: null,
+                  activeStoryId: null,
+                });
+              }}
+              className="font-mono text-[11px] underline cursor-pointer shrink-0"
+            >
+              Clear Spotlight
+            </button>
+          </div>
         </div>
       )}
 
@@ -372,13 +782,54 @@ export function AtlasTopologyCanvas({
         </div>
       )}
 
-      {/* SCROLLABLE VPC & SERVICE TOPOLOGY STAGE */}
-      <div className="flex-1 overflow-auto relative select-none">
+      {/* EMPTY NON-SRE TOPOLOGY CALLOUT CARD */}
+      {!hasServiceCatalogData && (
+        <div
+          data-testid="atlas-empty-sre-starter-card"
+          className="shrink-0 mx-4 mt-3 p-3.5 rounded-[12px] border border-[#bfdbfe] dark:border-[#1e3a8a] bg-[#eff6ff]/70 dark:bg-[#172554]/50 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div>
+            <div className="text-[12.5px] font-bold">
+              Ready to explore Multi-Cloud SRE Topology &amp; Backstage Service Catalog?
+            </div>
+            <div className="text-[11.5px] opacity-75">
+              Load the 7-service Production SRE Starter with VPC boundaries, p99 SLO thresholds, and Packet Flow stories.
+            </div>
+          </div>
+          <button
+            type="button"
+            data-testid="atlas-empty-load-sre-btn"
+            onClick={onLoadTopologyTemplate}
+            className="h-8 px-3.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold cursor-pointer"
+          >
+            Load Production SRE Starter
+          </button>
+        </div>
+      )}
+
+      {/* SCROLLABLE / PANNABLE / ZOOMABLE VPC & SERVICE TOPOLOGY STAGE */}
+      <div
+        ref={stageRef}
+        onPointerDown={handleStagePointerDown}
+        onWheel={handleStageWheel}
+        className={`flex-1 overflow-auto relative select-none ${
+          isPanning ? 'cursor-grabbing' : 'cursor-grab'
+        }`}
+      >
         <div
           className="relative mx-auto"
           style={{
+            width: Math.ceil(layout.width * zoom),
+            height: Math.ceil(layout.height * zoom),
+          }}
+        >
+        <div
+          className="relative transition-transform duration-75"
+          style={{
             width: layout.width,
             height: layout.height,
+            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+            transformOrigin: 'top left',
             backgroundImage: 'radial-gradient(rgba(115,115,115,0.22) 1px, transparent 1px)',
             backgroundSize: '24px 24px',
           }}
@@ -444,14 +895,23 @@ export function AtlasTopologyCanvas({
                 traceResult &&
                 traceResult.connectedIds.has(edge.parentId) &&
                 traceResult.connectedIds.has(edge.childId);
+              const isCycleEdge = cycleInfo.cycleEdgeIds.has(edge.id);
+              const isStoryEdge =
+                activeStory &&
+                activeStoryStepsMap.has(edge.parentId) &&
+                activeStoryStepsMap.has(edge.childId);
 
               const stroke = isBlastEdge
                 ? '#dc2626'
-                : isTraceEdge
+                : isCycleEdge
+                ? '#d97706'
+                : isTraceEdge || isStoryEdge
                 ? '#2563eb'
                 : '#737373';
               const dimmed =
-                (blastResult && !isBlastEdge) || (traceResult && !isTraceEdge);
+                (blastResult && !isBlastEdge) ||
+                (traceResult && !isTraceEdge) ||
+                (activeStory && !isStoryEdge);
 
               return (
                 <path
@@ -459,8 +919,8 @@ export function AtlasTopologyCanvas({
                   d={d}
                   fill="none"
                   stroke={stroke}
-                  strokeWidth={isBlastEdge || isTraceEdge ? 2.5 : 1.75}
-                  strokeOpacity={dimmed ? 0.16 : 0.8}
+                  strokeWidth={isBlastEdge || isTraceEdge || isCycleEdge || isStoryEdge ? 2.75 : 1.75}
+                  strokeOpacity={dimmed ? 0.16 : 0.85}
                 />
               );
             })}
@@ -483,15 +943,24 @@ export function AtlasTopologyCanvas({
                 traceResult &&
                 traceResult.connectedIds.has(rel.fromId) &&
                 traceResult.connectedIds.has(rel.toId);
+              const isCycleEdge = cycleInfo.cycleEdgeIds.has(rel.id);
 
               return (
                 <g key={rel.id}>
                   <path
                     d={`M ${x1} ${y1} Q ${cx} ${cy}, ${x2} ${y2}`}
                     fill="none"
-                    stroke={isBlastEdge ? '#dc2626' : isTraceEdge ? '#2563eb' : '#d97706'}
-                    strokeWidth={isBlastEdge || isTraceEdge ? 2.25 : 1.5}
-                    strokeDasharray="5 4"
+                    stroke={
+                      isBlastEdge
+                        ? '#dc2626'
+                        : isCycleEdge
+                        ? '#d97706'
+                        : isTraceEdge
+                        ? '#2563eb'
+                        : '#d97706'
+                    }
+                    strokeWidth={isBlastEdge || isTraceEdge || isCycleEdge ? 2.5 : 1.5}
+                    strokeDasharray={isCycleEdge ? undefined : '5 4'}
                     strokeOpacity={
                       (blastResult && !isBlastEdge) || (traceResult && !isTraceEdge) ? 0.18 : 0.85
                     }
@@ -510,6 +979,7 @@ export function AtlasTopologyCanvas({
             const cMeta = CLOUD_META[cloud];
             const tier = node.serviceTier || (rect.depth === 0 ? 'Tier-1' : 'Tier-2');
             const language = node.language || 'Service';
+            const nodeEnv = node.environment || 'prod';
             const isBlastImpacted = Boolean(blastResult?.impactedIds.has(node.id));
             const isBlastSource = blastResult?.sourceId === node.id;
             const effectiveHealth: AtlasServiceHealth = isBlastSource
@@ -518,24 +988,42 @@ export function AtlasTopologyCanvas({
               ? 'degraded'
               : node.healthStatus || 'healthy';
 
-            const slaBreached = isSlaMetricBreached(
-              node.slaMetric,
-              effectiveHealth,
-              node.slaBreached
-            );
+            const slaBreached = evaluateNodeSlaBreach({
+              ...node,
+              healthStatus: effectiveHealth,
+            });
+            const readiness = computeServiceReadinessScore(node);
 
             const isSelected = selectedNodeId === node.id;
+            const isFlashed = flashNodeId === node.id;
             const isCloudHidden = cloudFilter !== 'all' && cloud !== cloudFilter;
+            const isTierHidden = tierFilter !== 'all' && tier !== tierFilter;
+            const isEnvHidden = envFilter !== 'all' && nodeEnv !== envFilter;
             const isFilterDimmed = Boolean(filterMatched && !filterMatched.has(node.id));
             const isTraceDimmed = Boolean(traceResult && !traceResult.connectedIds.has(node.id));
             const isBlastDimmed = Boolean(blastResult && !isBlastImpacted);
-            const dimmed = isCloudHidden || isFilterDimmed || isTraceDimmed || isBlastDimmed;
+            const storyStepNumber = activeStoryStepsMap.get(node.id);
+            const isCurrentStoryHop = currentStoryStep?.nodeId === node.id;
+            const isStoryDimmed = Boolean(activeStory && !storyStepNumber);
+
+            const dimmed =
+              isCloudHidden ||
+              isTierHidden ||
+              isEnvHidden ||
+              isFilterDimmed ||
+              isTraceDimmed ||
+              isBlastDimmed ||
+              isStoryDimmed;
+
+            const darkCardBg = isDarkHexColor(node.color);
 
             const healthBorderClass =
               effectiveHealth === 'outage'
                 ? 'border-2 border-[#dc2626] ring-4 ring-[#dc2626]/30 shadow-[0_0_20px_rgba(220,38,38,0.35)]'
                 : effectiveHealth === 'degraded'
                 ? 'border-2 border-[#d97706] ring-3 ring-[#d97706]/25 shadow-[0_0_14px_rgba(217,119,6,0.25)]'
+                : isCurrentStoryHop
+                ? 'border-2 border-[#2563eb] ring-4 ring-[#2563eb]/35 shadow-[0_0_20px_rgba(37,99,235,0.35)]'
                 : 'border border-[#000000]/25 shadow-xs';
 
             const healthDotColor =
@@ -557,28 +1045,61 @@ export function AtlasTopologyCanvas({
                   height: rect.h,
                   backgroundColor: node.color || '#ffffff',
                 }}
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();
+                  setContextMenu(null);
                   onSelectNode(node.id);
                 }}
-                className={`absolute z-20 rounded-[12px] px-3 py-2 flex flex-col justify-between text-[#000000] transition-all cursor-pointer ${healthBorderClass} ${
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onSelectNode(node.id);
+                  setContextMenu({ nodeId: node.id, x: e.clientX, y: e.clientY });
+                }}
+                className={`absolute z-20 rounded-[12px] px-3 py-2 flex flex-col justify-between transition-all cursor-pointer ${
+                  darkCardBg ? 'text-[#ffffff]' : 'text-[#000000]'
+                } ${healthBorderClass} ${
                   isSelected ? 'ring-2 ring-[#000000] dark:ring-[#ffffff] z-[25]' : ''
                 } ${dimmed ? 'opacity-25' : 'opacity-100'}`}
               >
-                {/* Telemetry Health Aura Pulse Ring for Outage/Degraded */}
+                {/* Flash Match Ring */}
+                {isFlashed && (
+                  <span
+                    data-testid="atlas-topo-flash-ring"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -inset-1.5 rounded-[15px] border-2 border-[#2563eb] ring-4 ring-[#2563eb]/35"
+                  />
+                )}
+
+                {/* Telemetry Health Aura Ring for Outage/Degraded */}
                 {effectiveHealth !== 'healthy' && (
                   <span
                     aria-hidden="true"
                     data-testid={`atlas-health-aura-${node.id}`}
-                    className={`pointer-events-none absolute -inset-1 rounded-[14px] border-2 animate-pulse ${
+                    className={`pointer-events-none absolute -inset-1 rounded-[14px] border-2 ${
                       effectiveHealth === 'outage'
-                        ? 'border-[#dc2626]/70'
-                        : 'border-[#d97706]/60'
+                        ? 'border-[#dc2626]/75'
+                        : 'border-[#d97706]/65'
                     }`}
                   />
                 )}
 
-                {/* Row 1: Tier + Language + Health Aura Status + Cloud */}
+                {/* Packet Story Step Number Badge */}
+                {storyStepNumber && (
+                  <span
+                    data-testid={`atlas-story-step-badge-${storyStepNumber}`}
+                    className={`absolute -top-2.5 -right-2.5 w-6 h-6 rounded-full font-mono text-[11px] font-bold flex items-center justify-center shadow-md ${
+                      isCurrentStoryHop
+                        ? 'bg-[#2563eb] text-[#ffffff] scale-110'
+                        : 'bg-[#000000] text-[#ffffff]'
+                    }`}
+                  >
+                    {storyStepNumber}
+                  </span>
+                )}
+
+                {/* Row 1: Tier + Language + Health Aura Status + Readiness + Cloud */}
                 <div className="flex items-center justify-between gap-1 font-mono text-[9.5px]">
                   <div className="flex items-center gap-1 min-w-0">
                     <span
@@ -586,16 +1107,34 @@ export function AtlasTopologyCanvas({
                       style={{ backgroundColor: healthDotColor }}
                       title={`Health: ${effectiveHealth}`}
                     />
-                    <span className="px-1 py-0.2 rounded bg-[#000000]/10 font-bold shrink-0">
+                    <span
+                      className={`px-1 py-0.2 rounded font-bold shrink-0 ${
+                        darkCardBg ? 'bg-[#ffffff]/15' : 'bg-[#000000]/10'
+                      }`}
+                    >
                       {tier}
                     </span>
                     <span className="font-semibold truncate opacity-85">{language}</span>
                   </div>
-                  <span
-                    className={`px-1 rounded-[4px] border text-[8.5px] font-semibold shrink-0 ${cMeta.badgeClass}`}
-                  >
-                    {cloud === 'on-prem' ? 'On-Prem' : cMeta.label}
-                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span
+                      title={`Readiness: ${readiness.scorePct}% (${readiness.tier})`}
+                      className={`px-1 rounded-[4px] text-[8.5px] font-bold ${
+                        readiness.tier === 'Gold'
+                          ? 'bg-[#fef3c7] text-[#92400e]'
+                          : readiness.tier === 'Silver'
+                          ? 'bg-[#e2e8f0] text-[#334155]'
+                          : 'bg-[#ffedd5] text-[#9a3412]'
+                      }`}
+                    >
+                      {readiness.scorePct}%
+                    </span>
+                    <span
+                      className={`px-1 rounded-[4px] border text-[8.5px] font-semibold shrink-0 ${cMeta.badgeClass}`}
+                    >
+                      {cloud === 'on-prem' ? 'On-Prem' : cMeta.label}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Row 2: Service Name + Team */}
@@ -607,7 +1146,7 @@ export function AtlasTopologyCanvas({
                   </div>
                 </div>
 
-                {/* Row 3: Attachable SLA Metric Pill + Quick Trace/Blast */}
+                {/* Row 3: Attachable SLA Metric Pill + Quick Trace */}
                 <div className="flex items-center justify-between gap-1.5">
                   {node.slaMetric ? (
                     <button
@@ -637,12 +1176,17 @@ export function AtlasTopologyCanvas({
                       onClick={(e) => {
                         e.stopPropagation();
                         onUpdateNode(node.id, {
-                          slaMetric: 'p99: 42ms · 99.99%',
+                          observedP99Ms: 42,
+                          targetP99Ms: 100,
+                          availabilityPct: 99.99,
+                          targetUptimePct: 99.9,
+                          slaMetric: 'p99: 42ms / 100ms · 99.99%',
+                          slaBreached: false,
                           serviceTier: node.serviceTier || 'Tier-1',
                         });
                         onSelectNode(node.id);
                       }}
-                      className="px-2 py-0.5 rounded-full border border-dashed border-[#000000]/35 bg-[#ffffff]/70 hover:bg-[#ffffff] font-mono text-[9.5px] font-medium cursor-pointer"
+                      className="px-2 py-0.5 rounded-full border border-dashed border-[#000000]/35 bg-[#ffffff]/80 text-[#000000] hover:bg-[#ffffff] font-mono text-[9.5px] font-medium cursor-pointer"
                     >
                       + Attach SLA
                     </button>
@@ -663,7 +1207,7 @@ export function AtlasTopologyCanvas({
                       className={`h-5 px-1.5 rounded font-mono text-[9px] font-semibold cursor-pointer ${
                         traceId === node.id
                           ? 'bg-[#2563eb] text-[#ffffff]'
-                          : 'bg-[#ffffff]/80 hover:bg-[#ffffff] border border-[#000000]/20'
+                          : 'bg-[#ffffff]/85 text-[#000000] hover:bg-[#ffffff] border border-[#000000]/20'
                       }`}
                     >
                       Trace
@@ -674,7 +1218,166 @@ export function AtlasTopologyCanvas({
             );
           })}
         </div>
+        </div>
+
+        {/* BOTTOM-LEFT NATIVE ZOOM / PAN / FIT CONTROLS */}
+        <div
+          data-testid="atlas-topo-zoom-controls"
+          onPointerDown={(e) => e.stopPropagation()}
+          className="fixed bottom-4 left-4 z-30 inline-flex items-center gap-0.5 p-1 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff]/95 dark:bg-[#141416]/95 shadow-md font-mono text-[11px]"
+        >
+          <button
+            type="button"
+            data-testid="atlas-topo-zoom-out"
+            aria-label="Zoom out topology"
+            onClick={() => setZoom((z) => Number(Math.max(0.45, z - 0.15).toFixed(2)))}
+            className="w-7 h-7 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-bold cursor-pointer"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            data-testid="atlas-topo-zoom-label"
+            onClick={() => {
+              setZoom(1);
+              setPan({ x: 0, y: 0 });
+            }}
+            className="h-7 px-2 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] tabular-nums cursor-pointer"
+            title="Reset zoom to 100%"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            data-testid="atlas-topo-zoom-in"
+            aria-label="Zoom in topology"
+            onClick={() => setZoom((z) => Number(Math.min(1.85, z + 0.15).toFixed(2)))}
+            className="w-7 h-7 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-bold cursor-pointer"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            data-testid="atlas-topo-zoom-fit"
+            onClick={handleFitView}
+            className="h-7 px-2.5 rounded-[6px] border-l border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-semibold cursor-pointer"
+            title="Fit Topology View (Shift+1)"
+          >
+            Fit View (Shift+1)
+          </button>
+        </div>
       </div>
+
+      {/* RIGHT-CLICK SERVICE CARD CONTEXT MENU */}
+      {contextMenu && contextNode && (
+        <div
+          data-testid="atlas-topo-context-menu"
+          onPointerDown={(e) => e.stopPropagation()}
+          style={{
+            left: Math.min(contextMenu.x, (typeof window !== 'undefined' ? window.innerWidth : 1280) - 230),
+            top: Math.min(contextMenu.y, (typeof window !== 'undefined' ? window.innerHeight : 800) - 290),
+          }}
+          className="fixed z-50 w-56 rounded-[11px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-xl p-1.5 text-[12px] space-y-0.5"
+        >
+          <div className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] opacity-55 truncate">
+            {contextNode.title}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onUpdateAtlasState({ traceServiceId: contextNode.id, blastSourceId: null });
+              setContextMenu(null);
+            }}
+            className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+          >
+            Trace Dependencies
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onUpdateAtlasState({ blastSourceId: contextNode.id, traceServiceId: null });
+              setContextMenu(null);
+            }}
+            className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#fef2f2] dark:hover:bg-[#3f1515] text-[#b91c1c] dark:text-[#fca5a5] cursor-pointer"
+          >
+            Simulate Blast Radius
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onAddService(contextNode.id);
+              setContextMenu(null);
+            }}
+            className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+          >
+            + Add Downstream Service
+          </button>
+          <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
+          <div className="px-2.5 py-1 flex items-center gap-1">
+            {(['healthy', 'degraded', 'outage'] as AtlasServiceHealth[]).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => {
+                  onUpdateNode(contextNode.id, { healthStatus: st });
+                  setContextMenu(null);
+                }}
+                className={`flex-1 h-6 rounded-[5px] border font-mono text-[10px] capitalize cursor-pointer ${
+                  (contextNode.healthStatus || 'healthy') === st
+                    ? 'bg-[#000000] text-[#ffffff] border-transparent'
+                    : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              const safe = sanitizeSafeHttpUrl(contextNode.runbookUrl);
+              if (safe) {
+                try {
+                  await navigator.clipboard.writeText(safe);
+                  onNotify?.('Copied verified runbook URL');
+                } catch {
+                  onNotify?.(safe);
+                }
+              } else {
+                onNotify?.('No valid http/https runbook link set');
+              }
+              setContextMenu(null);
+            }}
+            className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+          >
+            Copy Runbook Link
+          </button>
+          {contextNode.vpcBoundary && (
+            <button
+              type="button"
+              onClick={() => {
+                onUpdateNode(contextNode.id, { vpcBoundary: undefined });
+                setContextMenu(null);
+              }}
+              className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+            >
+              Detach from VPC
+            </button>
+          )}
+          {onDeleteNode && contextNode.id !== state.rootId && (
+            <button
+              type="button"
+              onClick={() => {
+                onDeleteNode(contextNode.id);
+                setContextMenu(null);
+              }}
+              className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#fef2f2] dark:hover:bg-[#3f1515] text-[#dc2626] font-medium cursor-pointer"
+            >
+              Delete Service
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

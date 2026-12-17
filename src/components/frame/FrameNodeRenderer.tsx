@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   FrameDesignTokens,
   FrameNode,
@@ -23,6 +23,13 @@ const SHADOW_STYLES: Record<NonNullable<FrameNode['shadow']>, string> = {
   lg: '0 14px 32px rgba(0,0,0,0.18)',
 };
 
+const FONT_WEIGHT_NUM: Record<NonNullable<FrameNode['fontWeight']>, number> = {
+  normal: 400,
+  medium: 500,
+  semibold: 600,
+  bold: 700,
+};
+
 export function FrameNodeRenderer({
   node,
   tokens,
@@ -32,10 +39,14 @@ export function FrameNodeRenderer({
   onInteractiveClick,
   onInteractiveHover,
 }: FrameNodeRendererProps) {
+  const [liveHovered, setLiveHovered] = useState(false);
+  const [livePressed, setLivePressed] = useState(false);
+
   const palette = resolveActiveTokenPalette(tokens);
   const { fgHex: fg, bgHex: bg } = resolveNodeEffectiveColors(node, tokens);
   const radius = node.radius ?? tokens.radiusScale;
-  const borderCol = palette.border;
+  const borderCol = node.strokeColor || palette.border;
+  const borderWidth = node.strokeWidth ?? 1;
   const isPrimary = node.variant === 'primary';
   const isPastel = node.variant === 'pastel' && Boolean(node.fill);
   const subFg = isPrimary
@@ -44,26 +55,50 @@ export function FrameNodeRenderer({
     ? 'rgba(0,0,0,0.72)'
     : palette.textMuted;
 
-  const stateVariant = node.stateVariant || 'default';
+  const baseState = node.stateVariant || 'default';
+  const isDisabled = baseState === 'disabled';
+  const effectiveState =
+    interactive && !isDisabled
+      ? livePressed
+        ? 'pressed'
+        : liveHovered
+        ? 'hover'
+        : baseState
+      : baseState;
+
   const sizeScale =
     node.sizeVariant === 'sm' ? 0.9 : node.sizeVariant === 'lg' ? 1.08 : 1;
   const effectiveOpacity =
-    stateVariant === 'disabled'
-      ? Math.min(0.45, node.opacity ?? 1)
-      : node.opacity ?? 1;
+    isDisabled ? Math.min(0.45, node.opacity ?? 1) : node.opacity ?? 1;
 
   const stateFilter =
-    stateVariant === 'hover'
-      ? 'brightness(0.94)'
-      : stateVariant === 'pressed'
-      ? 'brightness(0.86)'
+    effectiveState === 'hover'
+      ? 'brightness(0.93)'
+      : effectiveState === 'pressed'
+      ? 'brightness(0.84)'
       : undefined;
 
-  const isDisabled = stateVariant === 'disabled';
+  const fontWeightVal = node.fontWeight ? FONT_WEIGHT_NUM[node.fontWeight] : undefined;
+  const typographyStyle: React.CSSProperties = {
+    fontFamily: node.fontFamily || undefined,
+    lineHeight: node.lineHeight || undefined,
+    letterSpacing: node.letterSpacing !== undefined ? `${node.letterSpacing}px` : undefined,
+    fontWeight: fontWeightVal,
+  };
 
-  const wrapClass = `w-full h-full overflow-hidden flex flex-col justify-center text-left transition-all ${
-    interactive && hasEdge && !isDisabled
-      ? 'cursor-pointer hover:brightness-95 active:scale-[0.99]'
+  const isClickableInteractive =
+    interactive &&
+    !isDisabled &&
+    (hasEdge ||
+      node.type === 'button' ||
+      node.type === 'card' ||
+      node.type === 'tabs' ||
+      node.type === 'tabbar' ||
+      node.type === 'list');
+
+  const wrapClass = `w-full h-full overflow-hidden flex flex-col justify-center text-left transition-all duration-150 ${
+    isClickableInteractive
+      ? 'cursor-pointer'
       : interactive && isDisabled
       ? 'cursor-not-allowed'
       : ''
@@ -79,7 +114,12 @@ export function FrameNodeRenderer({
                 className="w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ backgroundColor: fg }}
               />
-              <span className="font-semibold text-[13px] truncate">{node.label}</span>
+              <span
+                className="font-semibold text-[13px] truncate"
+                style={typographyStyle}
+              >
+                {node.label}
+              </span>
             </div>
             {node.sublabel && (
               <span className="font-mono text-[10.5px] truncate" style={{ color: subFg }}>
@@ -94,7 +134,10 @@ export function FrameNodeRenderer({
           <div className="w-full h-full p-4 flex flex-col justify-center gap-1.5">
             <div
               className="font-bold leading-snug tracking-tight"
-              style={{ fontSize: Math.round(Math.max(15, node.fontSize || 18) * sizeScale) }}
+              style={{
+                ...typographyStyle,
+                fontSize: Math.round(Math.max(15, node.fontSize || 18) * sizeScale),
+              }}
             >
               {node.label}
             </div>
@@ -109,7 +152,7 @@ export function FrameNodeRenderer({
       case 'button':
         return (
           <div className="w-full h-full px-4 flex items-center justify-center gap-2">
-            {stateVariant === 'loading' && (
+            {effectiveState === 'loading' && (
               <span
                 className="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin shrink-0"
                 aria-hidden="true"
@@ -117,9 +160,12 @@ export function FrameNodeRenderer({
             )}
             <span
               className="font-semibold truncate"
-              style={{ fontSize: Math.round((node.fontSize || 13.5) * sizeScale) }}
+              style={{
+                ...typographyStyle,
+                fontSize: Math.round((node.fontSize || 13.5) * sizeScale),
+              }}
             >
-              {stateVariant === 'loading' ? `${node.label}…` : node.label}
+              {effectiveState === 'loading' ? `${node.label}…` : node.label}
             </span>
           </div>
         );
@@ -133,7 +179,7 @@ export function FrameNodeRenderer({
             >
               {node.label}
             </span>
-            <div className="text-[12.5px] truncate opacity-85">
+            <div className="text-[12.5px] truncate opacity-85" style={typographyStyle}>
               {node.sublabel || 'Enter value…'}
             </div>
           </div>
@@ -166,7 +212,10 @@ export function FrameNodeRenderer({
           <div className="w-full h-full p-3.5 flex flex-col justify-between">
             <div
               className="font-bold tabular-nums leading-none"
-              style={{ fontSize: Math.round(Math.max(20, node.fontSize || 22) * sizeScale) }}
+              style={{
+                ...typographyStyle,
+                fontSize: Math.round(Math.max(20, node.fontSize || 22) * sizeScale),
+              }}
             >
               {node.label}
             </div>
@@ -383,7 +432,10 @@ export function FrameNodeRenderer({
               )}
               <div
                 className="font-semibold leading-snug"
-                style={{ fontSize: Math.round((node.fontSize || 14) * sizeScale) }}
+                style={{
+                  ...typographyStyle,
+                  fontSize: Math.round((node.fontSize || 14) * sizeScale),
+                }}
               >
                 {node.label}
               </div>
@@ -398,26 +450,54 @@ export function FrameNodeRenderer({
     }
   })();
 
+  const cornerRadiiStyle: React.CSSProperties = node.cornerRadii
+    ? {
+        borderTopLeftRadius: node.cornerRadii.tl,
+        borderTopRightRadius: node.cornerRadii.tr,
+        borderBottomRightRadius: node.cornerRadii.br,
+        borderBottomLeftRadius: node.cornerRadii.bl,
+      }
+    : { borderRadius: radius };
+
+  const customShadowCss = node.customShadow
+    ? `${node.customShadow.x}px ${node.customShadow.y}px ${node.customShadow.blur}px ${node.customShadow.spread}px rgba(0,0,0,0.14)`
+    : SHADOW_STYLES[node.shadow || 'none'];
+
   const sharedStyle: React.CSSProperties = {
     backgroundColor: bg,
     color: fg,
-    borderRadius: radius,
-    border: isPrimary ? 'none' : `1px solid ${borderCol}`,
+    ...cornerRadiiStyle,
+    fontFamily: node.fontFamily || undefined,
+    border:
+      isPrimary && !node.strokeColor
+        ? 'none'
+        : `${borderWidth}px solid ${borderCol}`,
     opacity: effectiveOpacity,
+    transform: effectiveState === 'pressed' ? 'scale(0.985)' : undefined,
     boxShadow:
       showHotspot && hasEdge && !isDisabled
         ? '0 0 0 2px #2563eb, 0 0 0 4px rgba(37, 99, 235, 0.22)'
-        : SHADOW_STYLES[node.shadow || 'none'],
+        : customShadowCss,
     filter: stateFilter,
   };
 
-  if (interactive && hasEdge && !isDisabled && (onInteractiveClick || onInteractiveHover)) {
+  if (interactive && !isDisabled && (hasEdge || isClickableInteractive)) {
     return (
       <button
         type="button"
-        onClick={onInteractiveClick}
-        onMouseEnter={onInteractiveHover}
-        data-testid={`player-hotspot-${node.id}`}
+        onClick={hasEdge ? onInteractiveClick : undefined}
+        onMouseEnter={() => {
+          setLiveHovered(true);
+          onInteractiveHover?.();
+        }}
+        onMouseLeave={() => {
+          setLiveHovered(false);
+          setLivePressed(false);
+        }}
+        onMouseDown={() => setLivePressed(true)}
+        onMouseUp={() => setLivePressed(false)}
+        data-testid={hasEdge ? `player-hotspot-${node.id}` : `player-interactive-${node.id}`}
+        data-live-state={effectiveState}
         className={wrapClass}
         style={sharedStyle}
       >
@@ -432,6 +512,7 @@ export function FrameNodeRenderer({
       style={sharedStyle}
       aria-disabled={isDisabled || undefined}
       data-disabled-node={isDisabled ? 'true' : undefined}
+      data-live-state={effectiveState}
     >
       {content}
     </div>

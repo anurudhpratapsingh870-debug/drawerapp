@@ -22,6 +22,7 @@ import {
   hydrateDeckState,
   importMarkdownToDeck,
   importPptxBytesToDeck,
+  isDarkColorHex,
   moveDeckSlideToIndex,
   parseChartCsv,
   reorderDeckSlide,
@@ -328,4 +329,13 @@ test('Positional kicker numbering, /title slash command, multi-board + Trace AI 
   assert.ok(pdfText.includes('/MediaBox [0 0 960 540]'));
   assert.ok(pdfText.includes('xref'));
   assert.ok(pdfText.trimEnd().endsWith('%%EOF'));
+
+  // 6. Dark Trace portal hex luminance detection ensures light foreground contrast
+  assert.equal(isDarkColorHex('#111827'), true);
+  assert.equal(isDarkColorHex('#18181b'), true);
+  assert.equal(isDarkColorHex('#000'), true);
+  assert.equal(isDarkColorHex('rgb(15, 23, 42)'), true);
+  assert.equal(isDarkColorHex('#dceeb1'), false);
+  assert.equal(isDarkColorHex('#ffffff'), false);
+  assert.equal(isDarkColorHex('transparent'), false);
 });
