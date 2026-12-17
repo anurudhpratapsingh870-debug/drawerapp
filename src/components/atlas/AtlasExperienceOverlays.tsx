@@ -99,7 +99,7 @@ export function ZenModeOverlay({
         </button>
 
         {/* Subtle Bottom-Center Zen HUD: Goal + Pomodoro + Node Count */}
-        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-40 max-w-[92vw] px-4 py-2 rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff]/95 dark:bg-[#141416]/95 shadow-lg flex flex-wrap items-center gap-3 text-[12px]">
+        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-40 max-w-[92vw] px-4 py-2 rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff]/95 dark:bg-[#141416]/95 shadow-lg flex flex-wrap items-center gap-3 text-[12px]">
           <input
             type="text"
             value={state.sessionGoal || ''}
@@ -117,7 +117,7 @@ export function ZenModeOverlay({
               type="button"
               data-testid="atlas-zen-timer-toggle"
               onClick={() => setRunning((r) => !r)}
-              className="h-6 px-2 rounded-[5px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[10.5px] font-semibold cursor-pointer"
+              className="h-6 px-2 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[10.5px] font-semibold cursor-pointer"
             >
               {running ? 'Pause' : 'Start'}
             </button>
@@ -127,7 +127,7 @@ export function ZenModeOverlay({
                 setRunning(false);
                 setSecondsLeft(25 * 60);
               }}
-              className="h-6 px-2 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10.5px] cursor-pointer"
+              className="h-6 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10.5px] cursor-pointer"
             >
               Reset
             </button>
@@ -194,7 +194,7 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
       {/* Top Bar */}
       <div className="h-14 px-5 border-b border-[#2a2a2e] bg-[#141416] flex items-center justify-between gap-4 shrink-0">
         <div className="min-w-0 flex items-center gap-3">
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] px-2 py-0.5 rounded-[5px] bg-[#ffffff] text-[#000000] font-semibold">
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] px-2 py-0.5 rounded-[6px] bg-[#ffffff] text-[#000000] font-semibold">
             Pitch Mode
           </span>
           <span className="text-[13px] font-semibold truncate">{title}</span>
@@ -279,7 +279,7 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
 
           <div
             data-testid="atlas-pitch-notes"
-            className="p-4 rounded-[10px] border border-[#2a2a2e] bg-[#1b1b1f] text-[13.5px] leading-relaxed whitespace-pre-wrap"
+            className="p-4 rounded-[8px] border border-[#2a2a2e] bg-[#1b1b1f] text-[13.5px] leading-relaxed whitespace-pre-wrap"
           >
             {current.notesMarkdown.trim()
               ? current.notesMarkdown
@@ -298,7 +298,7 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
                           key={idx}
                           type="button"
                           onClick={() => setStepIdx(targetStepIdx)}
-                          className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#2563eb]/20 border border-[#3b82f6]/50 text-[#93c5fd] hover:bg-[#2563eb]/35 font-medium text-[12.5px] cursor-pointer"
+                          className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-[6px] bg-[#2563eb]/20 border border-[#3b82f6]/50 text-[#93c5fd] hover:bg-[#2563eb]/35 font-medium text-[12.5px] cursor-pointer"
                           title={`Jump to branch "${targetLabel}"`}
                         >
                           <span>↗</span>
@@ -309,7 +309,7 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
                     return (
                       <span
                         key={idx}
-                        className="inline-flex items-center mx-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#27272a] border border-[#3f3f46] text-[#e4e4e7] font-medium text-[12.5px]"
+                        className="inline-flex items-center mx-0.5 px-1.5 py-0.5 rounded-[6px] bg-[#27272a] border border-[#3f3f46] text-[#e4e4e7] font-medium text-[12.5px]"
                       >
                         {targetLabel}
                       </span>
@@ -430,7 +430,7 @@ export function KnowledgeGraphModal({
         aria-labelledby="atlas-kg-title"
         data-testid="atlas-knowledge-graph-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+        className="w-full max-w-4xl rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
       >
         <div className="px-5 py-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
           <div>
@@ -454,7 +454,7 @@ export function KnowledgeGraphModal({
         <div className="p-4 bg-[#f7f7f5] dark:bg-[#0a0a0b] overflow-auto">
           <svg
             viewBox={`0 0 ${positioned.W} ${positioned.H}`}
-            className="w-full h-[430px] rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416]"
+            className="w-full h-[430px] rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416]"
           >
             {graph.edges.map((edge) => {
               const p1 = positioned.map.get(edge.fromId);
@@ -571,7 +571,7 @@ export function FlashcardsStudyModal({
         aria-labelledby="atlas-flashcards-title"
         data-testid="atlas-flashcards-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+        className="w-full max-w-xl rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
           <div>
@@ -598,7 +598,7 @@ export function FlashcardsStudyModal({
               <div
                 onClick={() => setFlipped((f) => !f)}
                 data-testid="atlas-flashcard-surface"
-                className="min-h-[190px] rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-6 flex flex-col justify-between cursor-pointer select-none"
+                className="min-h-[190px] rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-6 flex flex-col justify-between cursor-pointer select-none"
               >
                 <div className="flex items-center justify-between font-mono text-[10.5px] opacity-60">
                   <span>{activeCard.branchLabel}</span>
@@ -641,7 +641,7 @@ export function FlashcardsStudyModal({
                   <button
                     type="button"
                     onClick={() => rateCard('good')}
-                    className="h-8 px-3 rounded-[8px] border border-[#2563eb]/40 text-[#2563eb] text-[12px] font-medium cursor-pointer"
+                    className="h-8 px-3.5 rounded-[50px] border border-[#000000] dark:border-[#ffffff] text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] text-[12px] font-medium cursor-pointer"
                   >
                     Good
                   </button>

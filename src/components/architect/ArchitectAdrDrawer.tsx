@@ -87,7 +87,7 @@ export function ArchitectAdrDrawer({
       data-testid="architect-adr-drawer"
       onPointerDown={(e) => e.stopPropagation()}
       style={{ right: `${16 + rightOffsetPx}px` }}
-      className="fixed top-[92px] z-40 w-[370px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-112px)] rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-2xl flex flex-col overflow-hidden"
+      className="fixed top-[92px] z-40 w-[370px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-112px)] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -136,7 +136,7 @@ export function ArchitectAdrDrawer({
               aria-label="ADR Status"
               value={status}
               onChange={(e) => setStatus(e.target.value as ArchitectAdrItem['status'])}
-              className="h-6 px-2 rounded-[5px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] font-semibold"
+              className="h-6 px-2 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] font-semibold"
             >
               <option value="Proposed">Proposed</option>
               <option value="Accepted">Accepted</option>
@@ -207,7 +207,7 @@ export function ArchitectAdrDrawer({
               <div
                 key={adr.id}
                 data-testid={`adr-card-${adr.code}`}
-                className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 p-3 space-y-2"
+                className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 p-3 space-y-2"
               >
                 <div className="flex items-start justify-between gap-2">
                   <button
@@ -281,7 +281,7 @@ export function ArchitectAdrDrawer({
                     return (
                       <span
                         key={elId}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[10.5px]"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[10.5px]"
                       >
                         <button
                           type="button"
@@ -311,7 +311,7 @@ export function ArchitectAdrDrawer({
                         type="button"
                         data-testid={`adr-link-selected-${adr.code}`}
                         onClick={() => onToggleLinkElement(adr.id, sel.id)}
-                        className="h-5.5 px-2 rounded-[5px] border border-dashed border-[var(--velum-accent)]/50 text-[10px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer"
+                        className="h-5.5 px-2 rounded-[6px] border border-dashed border-[var(--velum-accent)]/50 text-[10px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer"
                       >
                         + Pin to {(sel.text || sel.name || 'Selection').split('\n')[0].slice(0, 18)}
                       </button>

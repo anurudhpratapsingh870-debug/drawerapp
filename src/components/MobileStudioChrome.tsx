@@ -137,14 +137,14 @@ export function MobileStudioChrome({
           type="button"
           onClick={onOpenMainMenu}
           aria-label="Open Calque Studio Menu"
-          className="pointer-events-auto w-11 h-11 rounded-[12px] bg-[var(--velum-surface)]/95 border border-[var(--velum-border-strong)] shadow-[var(--velum-shadow-sm)] flex items-center justify-center text-[var(--velum-ink)] cursor-pointer"
+          className="pointer-events-auto w-11 h-11 rounded-[16px] bg-[var(--velum-surface)]/95 border border-[var(--velum-border-strong)] shadow-[var(--velum-shadow-sm)] flex items-center justify-center text-[var(--velum-ink)] cursor-pointer"
         >
           <IconMenu className="w-4 h-4" />
         </button>
         <button
           type="button"
           onClick={onExitZen}
-          className="pointer-events-auto h-10 px-3.5 rounded-[12px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold shadow-md cursor-pointer"
+          className="pointer-events-auto h-10 px-3.5 rounded-[16px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold shadow-md cursor-pointer"
         >
           Exit Focus
         </button>
@@ -165,7 +165,7 @@ export function MobileStudioChrome({
             type="button"
             onClick={onOpenMainMenu}
             aria-label="Open Studio Menu"
-            className="w-10 h-10 rounded-[10px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] shrink-0 cursor-pointer"
+            className="w-10 h-10 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] shrink-0 cursor-pointer"
           >
             <IconMenu className="w-4 h-4" />
           </button>
@@ -184,7 +184,7 @@ export function MobileStudioChrome({
             aria-label="Undo"
             disabled={!canUndo}
             onClick={onUndo}
-            className="w-10 h-10 rounded-[10px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] disabled:opacity-30 cursor-pointer"
+            className="w-10 h-10 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] disabled:opacity-30 cursor-pointer"
           >
             <IconUndo className="w-4 h-4" />
           </button>
@@ -193,7 +193,7 @@ export function MobileStudioChrome({
             aria-label="Redo"
             disabled={!canRedo}
             onClick={onRedo}
-            className="w-10 h-10 rounded-[10px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] disabled:opacity-30 cursor-pointer"
+            className="w-10 h-10 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] disabled:opacity-30 cursor-pointer"
           >
             <IconRedo className="w-4 h-4" />
           </button>
@@ -201,7 +201,7 @@ export function MobileStudioChrome({
             type="button"
             aria-label="Share Board"
             onClick={onOpenShare}
-            className="h-9 px-2.5 rounded-[10px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+            className="h-9 px-2.5 rounded-[8px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
           >
             <IconShare className="w-3.5 h-3.5" />
             <span>Share</span>
@@ -212,7 +212,7 @@ export function MobileStudioChrome({
             aria-label="More Board Actions"
             aria-expanded={activeSheet === 'actions'}
             onClick={() => setActiveSheet((s) => (s === 'actions' ? null : 'actions'))}
-            className={`w-10 h-10 rounded-[10px] flex items-center justify-center cursor-pointer ${
+            className={`w-10 h-10 rounded-[8px] flex items-center justify-center cursor-pointer ${
               activeSheet === 'actions'
                 ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                 : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -285,7 +285,7 @@ export function MobileStudioChrome({
             data-testid={activeSheet === 'tools' ? 'mobile-tools-sheet' : 'mobile-actions-sheet'}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
-            className="w-full max-h-[78dvh] overflow-y-auto velum-thin-scroll rounded-t-[24px] bg-[var(--velum-surface)] border-t border-[var(--velum-border-strong)] shadow-2xl p-4 pb-6 space-y-4 text-[var(--velum-ink)] velum-animate-in"
+            className="w-full max-h-[78dvh] overflow-y-auto velum-thin-scroll rounded-t-[24px] bg-[var(--velum-surface)] border-t border-[var(--velum-border-strong)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 pb-6 space-y-4 text-[var(--velum-ink)] velum-animate-in"
           >
             <div className="w-10 h-1.5 rounded-full bg-[var(--velum-border-strong)] mx-auto" />
 
@@ -297,7 +297,7 @@ export function MobileStudioChrome({
                 type="button"
                 aria-label="Close Sheet"
                 onClick={() => setActiveSheet(null)}
-                className="w-9 h-9 rounded-[10px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                className="w-9 h-9 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] cursor-pointer"
               >
                 <IconClose className="w-4 h-4" />
               </button>
@@ -326,7 +326,7 @@ export function MobileStudioChrome({
                           onSelectTool(item.id);
                           setActiveSheet(null);
                         }}
-                        className={`min-h-[52px] px-2 py-2.5 rounded-[12px] border flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium cursor-pointer ${
+                        className={`min-h-[52px] px-2 py-2.5 rounded-[16px] border flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium cursor-pointer ${
                           active
                             ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                             : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink)]'
@@ -343,7 +343,7 @@ export function MobileStudioChrome({
                       setActiveSheet(null);
                       onInsertImage();
                     }}
-                    className="min-h-[52px] px-2 py-2.5 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium cursor-pointer"
+                    className="min-h-[52px] px-2 py-2.5 rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1.5 text-[11px] font-medium cursor-pointer"
                   >
                     <IconImage className="w-4 h-4" />
                     <span>Image</span>
@@ -357,7 +357,7 @@ export function MobileStudioChrome({
                         setActiveSheet(null);
                         onOpenTraceReference();
                       }}
-                      className="min-h-[52px] px-2 py-2.5 rounded-[12px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)]/45 text-[var(--velum-accent)] flex flex-col items-center justify-center gap-1.5 text-[11px] font-semibold cursor-pointer"
+                      className="min-h-[52px] px-2 py-2.5 rounded-[16px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)]/45 text-[var(--velum-accent)] flex flex-col items-center justify-center gap-1.5 text-[11px] font-semibold cursor-pointer"
                     >
                       <IconLayers className="w-4 h-4" />
                       <span className="truncate max-w-full">Trace / Vectorize</span>
@@ -372,7 +372,7 @@ export function MobileStudioChrome({
                       setActiveSheet(null);
                       onOpenAI();
                     }}
-                    className="min-h-[46px] px-3 rounded-[12px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                    className="min-h-[46px] px-3 rounded-[16px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <IconSpark className="w-4 h-4" />
                     <span>AI Studio</span>
@@ -383,7 +383,7 @@ export function MobileStudioChrome({
                       setActiveSheet(null);
                       onOpenStencils();
                     }}
-                    className="min-h-[46px] px-3 rounded-[12px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                    className="min-h-[46px] px-3 rounded-[16px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <IconTidyGrid className="w-4 h-4" />
                     <span>Stencils</span>
@@ -399,7 +399,7 @@ export function MobileStudioChrome({
                     onAutoBeautify();
                     setActiveSheet(null);
                   }}
-                  className="w-full min-h-[46px] px-4 rounded-[12px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full min-h-[46px] px-4 rounded-[16px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <IconSpark className="w-4 h-4" />
                   <span>Make It Clean (Auto-Beautify Board)</span>
@@ -419,7 +419,7 @@ export function MobileStudioChrome({
                           onApplyBoardLook(kit.id);
                           setActiveSheet(null);
                         }}
-                        className="min-h-[48px] px-3 py-2 rounded-[11px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-left flex items-center justify-between gap-2 cursor-pointer"
+                        className="min-h-[48px] px-3 py-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-left flex items-center justify-between gap-2 cursor-pointer"
                       >
                         <span className="text-xs font-semibold truncate">{kit.label}</span>
                         <span className="flex items-center gap-0.5 shrink-0">
@@ -450,7 +450,7 @@ export function MobileStudioChrome({
                           onSelectPage(p.id);
                           setActiveSheet(null);
                         }}
-                        className={`h-9 px-3 rounded-[9px] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`h-9 px-3 rounded-[8px] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                           p.id === activePageId
                             ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40'
                             : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -465,7 +465,7 @@ export function MobileStudioChrome({
                         onAddPage();
                         setActiveSheet(null);
                       }}
-                      className="h-9 px-3 rounded-[9px] border border-dashed border-[var(--velum-border-strong)] text-xs font-semibold text-[var(--velum-ink-secondary)] whitespace-nowrap shrink-0 cursor-pointer"
+                      className="h-9 px-3 rounded-[8px] border border-dashed border-[var(--velum-border-strong)] text-xs font-semibold text-[var(--velum-ink-secondary)] whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       + Page
                     </button>
@@ -481,7 +481,7 @@ export function MobileStudioChrome({
                       setActiveSheet(null);
                       onBackToOverview();
                     }}
-                    className="w-full h-9 px-3 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/70 flex items-center justify-between text-xs font-semibold text-[var(--velum-ink)] cursor-pointer"
+                    className="w-full h-9 px-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/70 flex items-center justify-between text-xs font-semibold text-[var(--velum-ink)] cursor-pointer"
                   >
                     <span>
                       App: {complexityMode === 'workshop' ? 'Workshop' : complexityMode === 'sketch' || complexityMode === 'simple' || complexityMode === 'focus' ? 'Sketch' : 'Architect'}
@@ -498,7 +498,7 @@ export function MobileStudioChrome({
                       onFitCanvas();
                       setActiveSheet(null);
                     }}
-                    className="min-h-[48px] rounded-[11px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
+                    className="min-h-[48px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
                   >
                     <IconMaximize className="w-4 h-4" />
                     <span>Fit ({zoomPct}%)</span>
@@ -509,7 +509,7 @@ export function MobileStudioChrome({
                       onToggleTheme();
                       setActiveSheet(null);
                     }}
-                    className="min-h-[48px] rounded-[11px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
+                    className="min-h-[48px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
                   >
                     {isDark ? <IconSun className="w-4 h-4" /> : <IconMoon className="w-4 h-4" />}
                     <span>{isDark ? 'Light' : 'Dark'}</span>
@@ -520,7 +520,7 @@ export function MobileStudioChrome({
                       setActiveSheet(null);
                       onOpenCommandPalette();
                     }}
-                    className="min-h-[48px] rounded-[11px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
+                    className="min-h-[48px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
                   >
                     <IconSearch className="w-4 h-4" />
                     <span>Commands</span>
@@ -531,7 +531,7 @@ export function MobileStudioChrome({
                       setActiveSheet(null);
                       onOpenLayers();
                     }}
-                    className="min-h-[48px] rounded-[11px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
+                    className="min-h-[48px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
                   >
                     <IconLayers className="w-4 h-4" />
                     <span>Layers</span>
@@ -542,7 +542,7 @@ export function MobileStudioChrome({
                       setActiveSheet(null);
                       onOpenHistory();
                     }}
-                    className="min-h-[48px] rounded-[11px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
+                    className="min-h-[48px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
                   >
                     <IconHistory className="w-4 h-4" />
                     <span>History</span>
@@ -553,7 +553,7 @@ export function MobileStudioChrome({
                       setActiveSheet(null);
                       onOpenExport();
                     }}
-                    className="min-h-[48px] rounded-[11px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
+                    className="min-h-[48px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
                   >
                     <IconDownload className="w-4 h-4" />
                     <span>Export</span>
@@ -564,7 +564,7 @@ export function MobileStudioChrome({
                       setActiveSheet(null);
                       onStartPresent();
                     }}
-                    className="min-h-[48px] rounded-[11px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
+                    className="min-h-[48px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex flex-col items-center justify-center gap-1 cursor-pointer"
                   >
                     <IconPlay className="w-4 h-4" />
                     <span>Present</span>
@@ -576,7 +576,7 @@ export function MobileStudioChrome({
                         setActiveSheet(null);
                         onOpenStyleStudio();
                       }}
-                      className="col-span-2 min-h-[48px] rounded-[11px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-center justify-center gap-2 cursor-pointer"
+                      className="col-span-2 min-h-[48px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <IconSpark size={16} className="text-[var(--velum-accent)]" />
                       <span>Customize Workspace</span>

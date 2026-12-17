@@ -367,7 +367,7 @@ export function AtlasNodeSidecar({
                     serviceTier: (e.target.value || undefined) as AtlasServiceTier | undefined,
                   })
                 }
-                className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                className="w-full h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
               >
                 <option value="">Unset</option>
                 <option value="Tier-1">Tier-1 (Core)</option>
@@ -386,7 +386,7 @@ export function AtlasNodeSidecar({
                 onChange={(e) =>
                   onUpdateNode(node.id, { language: e.target.value || undefined })
                 }
-                className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                className="w-full h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
               >
                 <option value="">Select runtime</option>
                 <option value="Go">Go</option>
@@ -411,7 +411,7 @@ export function AtlasNodeSidecar({
                     cloudProvider: (e.target.value || undefined) as AtlasCloudProvider | undefined,
                   })
                 }
-                className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                className="w-full h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
               >
                 <option value="">Auto</option>
                 <option value="aws">AWS</option>
@@ -432,7 +432,7 @@ export function AtlasNodeSidecar({
                     healthStatus: e.target.value as AtlasServiceHealth,
                   })
                 }
-                className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                className="w-full h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
               >
                 <option value="healthy">Healthy</option>
                 <option value="degraded">Degraded</option>
@@ -487,7 +487,7 @@ export function AtlasNodeSidecar({
                       Production Readiness
                     </span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-[5px] font-mono text-[10px] font-bold ${
+                      className={`px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] font-bold ${
                         readiness.tier === 'Gold'
                           ? 'bg-[#fef3c7] text-[#92400e] dark:bg-[#451a03] dark:text-[#fde68a]'
                           : readiness.tier === 'Silver'
@@ -544,7 +544,7 @@ export function AtlasNodeSidecar({
                         });
                       }}
                       placeholder="42"
-                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
+                      className="w-full h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
                     />
                   </label>
 
@@ -564,7 +564,7 @@ export function AtlasNodeSidecar({
                         });
                       }}
                       placeholder="100"
-                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
+                      className="w-full h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
                     />
                   </label>
 
@@ -586,7 +586,7 @@ export function AtlasNodeSidecar({
                         });
                       }}
                       placeholder="99.95"
-                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
+                      className="w-full h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
                     />
                   </label>
 
@@ -608,7 +608,7 @@ export function AtlasNodeSidecar({
                         });
                       }}
                       placeholder="99.90"
-                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
+                      className="w-full h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
                     />
                   </label>
                 </div>
@@ -626,7 +626,7 @@ export function AtlasNodeSidecar({
                         onUpdateNode(node.id, { slaMetric: e.target.value || undefined })
                       }
                       placeholder="p99: 42ms · 99.99%"
-                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                      className="w-full h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
                     />
                   </label>
 
@@ -642,7 +642,7 @@ export function AtlasNodeSidecar({
                         onUpdateNode(node.id, { vpcBoundary: e.target.value || undefined })
                       }
                       placeholder="Prod VPC · us-east-1"
-                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                      className="w-full h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
                     />
                   </label>
 
@@ -656,7 +656,7 @@ export function AtlasNodeSidecar({
                       onChange={(e) =>
                         onUpdateNode(node.id, { environment: e.target.value as AtlasEnvironment })
                       }
-                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                      className="w-full h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
                     >
                       <option value="prod">Production</option>
                       <option value="staging">Staging</option>
@@ -679,7 +679,7 @@ export function AtlasNodeSidecar({
                         })
                       }
                       placeholder="320"
-                      className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
+                      className="w-full h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
                     />
                   </label>
                 </div>
@@ -698,7 +698,7 @@ export function AtlasNodeSidecar({
                           onUpdateNode(node.id, { runbookUrl: e.target.value || undefined })
                         }
                         placeholder="https://runbooks.internal/service"
-                        className="flex-1 h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                        className="flex-1 h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
                       />
                       {runbookSafe && (
                         <a
@@ -706,7 +706,7 @@ export function AtlasNodeSidecar({
                           target="_blank"
                           rel="noreferrer noopener"
                           data-testid="atlas-runbook-link"
-                          className="h-7 px-2 rounded-[7px] border border-[#bbf7d0] bg-[#f0fdf4] text-[#166534] dark:border-[#14532d] dark:bg-[#052e16] dark:text-[#86efac] font-mono text-[10px] font-semibold flex items-center shrink-0"
+                          className="h-7 px-2 rounded-[8px] border border-[#bbf7d0] bg-[#f0fdf4] text-[#166534] dark:border-[#14532d] dark:bg-[#052e16] dark:text-[#86efac] font-mono text-[10px] font-semibold flex items-center shrink-0"
                         >
                           Runbook ↗
                         </a>
@@ -735,7 +735,7 @@ export function AtlasNodeSidecar({
                           onUpdateNode(node.id, { onCall: e.target.value || undefined })
                         }
                         placeholder="@core-sre-primary"
-                        className="w-full h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                        className="w-full h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
                       />
                     </label>
                     <label className="block space-y-1">
@@ -751,7 +751,7 @@ export function AtlasNodeSidecar({
                             onUpdateNode(node.id, { repoUrl: e.target.value || undefined })
                           }
                           placeholder="https://github.com/org/repo"
-                          className="flex-1 min-w-0 h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
+                          className="flex-1 min-w-0 h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px]"
                         />
                         {repoSafe && (
                           <a
@@ -760,7 +760,7 @@ export function AtlasNodeSidecar({
                             rel="noreferrer noopener"
                             data-testid="atlas-repo-link"
                             title="Open Git Repository"
-                            className="h-7 px-1.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] font-semibold flex items-center shrink-0 hover:border-[#000000] dark:hover:border-[#ffffff]"
+                            className="h-7 px-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] font-semibold flex items-center shrink-0 hover:border-[#000000] dark:hover:border-[#ffffff]"
                           >
                             Repo ↗
                           </a>
@@ -788,7 +788,7 @@ export function AtlasNodeSidecar({
                   type="button"
                   data-testid="atlas-sidecar-trace-btn"
                   onClick={() => onTraceDependencies(node.id)}
-                  className="h-7 px-2 rounded-[7px] border border-[#2563eb]/40 bg-[#eff6ff] dark:bg-[#172554] text-[#1d4ed8] dark:text-[#bfdbfe] font-mono text-[10.5px] font-semibold cursor-pointer"
+                  className="h-7 px-2.5 rounded-[50px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[#000000] dark:text-[#ffffff] hover:border-[#000000] dark:hover:border-[#ffffff] font-mono text-[10.5px] font-semibold cursor-pointer transition-colors"
                 >
                   Trace Deps
                 </button>
@@ -798,7 +798,7 @@ export function AtlasNodeSidecar({
                   type="button"
                   data-testid="atlas-sidecar-blast-btn"
                   onClick={() => onSimulateOutage(node.id)}
-                  className="h-7 px-2 rounded-[7px] border border-[#dc2626]/40 bg-[#fef2f2] dark:bg-[#3f1515] text-[#991b1b] dark:text-[#fecaca] font-mono text-[10.5px] font-semibold cursor-pointer"
+                  className="h-7 px-2 rounded-[8px] border border-[#dc2626]/40 bg-[#fef2f2] dark:bg-[#3f1515] text-[#991b1b] dark:text-[#fecaca] font-mono text-[10.5px] font-semibold cursor-pointer"
                 >
                   Blast Radius
                 </button>
@@ -896,7 +896,7 @@ export function AtlasNodeSidecar({
                           key={i}
                           type="button"
                           onClick={() => handleJumpWikiLink(m[1])}
-                          className="font-mono text-[11.5px] underline text-[#2563eb] cursor-pointer"
+                          className="font-mono text-[11.5px] underline text-[#000000] dark:text-[#ffffff] cursor-pointer"
                         >
                           [[{m[1]}]]
                         </button>
@@ -923,7 +923,7 @@ export function AtlasNodeSidecar({
                   key={ref}
                   type="button"
                   onClick={() => handleJumpWikiLink(ref)}
-                  className="font-mono text-[10.5px] underline text-[#2563eb] cursor-pointer"
+                  className="font-mono text-[10.5px] underline text-[#000000] dark:text-[#ffffff] cursor-pointer"
                 >
                   → [[{ref}]]
                 </button>
@@ -953,7 +953,7 @@ export function AtlasNodeSidecar({
                       onOpenBacklinkScene(bl.sourceSceneId);
                     }
                   }}
-                  className="w-full text-left p-2 rounded-[7px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] border border-transparent text-[11.5px] cursor-pointer"
+                  className="w-full text-left p-2 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] border border-transparent text-[11.5px] cursor-pointer"
                 >
                   <div className="font-semibold truncate">
                     ← {bl.sourceNodeTitle}
@@ -1001,7 +1001,7 @@ export function AtlasNodeSidecar({
               onChange={(e) => setNewQuoteText(e.target.value)}
               placeholder="Paste verbatim quote citation..."
               data-testid="atlas-excerpt-quote-input"
-              className="w-full h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+              className="w-full h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
             />
             <div className="flex items-center gap-1.5">
               <input
@@ -1009,12 +1009,12 @@ export function AtlasNodeSidecar({
                 value={newQuoteSource}
                 onChange={(e) => setNewQuoteSource(e.target.value)}
                 placeholder="Source title / page..."
-                className="flex-1 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+                className="flex-1 h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
               />
               <button
                 type="submit"
                 data-testid="atlas-excerpt-add-btn"
-                className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
+                className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
               >
                 Cite
               </button>
@@ -1033,7 +1033,7 @@ export function AtlasNodeSidecar({
                 value={relTargetId || otherNodes[0]?.id || ''}
                 onChange={(e) => setRelTargetId(e.target.value)}
                 aria-label="Target node for relationship arc"
-                className="flex-1 h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11px]"
+                className="flex-1 h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11px]"
               >
                 {otherNodes.map((n) => (
                   <option key={n.id} value={n.id}>
@@ -1046,7 +1046,7 @@ export function AtlasNodeSidecar({
                 value={relLabel}
                 onChange={(e) => setRelLabel(e.target.value)}
                 placeholder="Label"
-                className="w-20 h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11px]"
+                className="w-20 h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11px]"
               />
               <button
                 type="button"
@@ -1054,7 +1054,7 @@ export function AtlasNodeSidecar({
                   const target = relTargetId || otherNodes[0]?.id;
                   if (target) onAddRelationArc(node.id, target, relLabel);
                 }}
-                className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
+                className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
               >
                 Link
               </button>
@@ -1092,11 +1092,11 @@ export function AtlasNodeSidecar({
               value={newTagText}
               onChange={(e) => setNewTagText(e.target.value)}
               placeholder="Add tag..."
-              className="flex-1 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+              className="flex-1 h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
             />
             <button
               type="submit"
-              className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
+              className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
             >
               Add
             </button>
@@ -1138,11 +1138,11 @@ export function AtlasNodeSidecar({
               value={newCheckText}
               onChange={(e) => setNewCheckText(e.target.value)}
               placeholder="Add checklist item..."
-              className="flex-1 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+              className="flex-1 h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
             />
             <button
               type="submit"
-              className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
+              className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
             >
               Add
             </button>
@@ -1177,11 +1177,11 @@ export function AtlasNodeSidecar({
                 value={newProText}
                 onChange={(e) => setNewProText(e.target.value)}
                 placeholder="Add pro..."
-                className="flex-1 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+                className="flex-1 h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
               />
               <button
                 type="submit"
-                className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer"
+                className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer"
               >
                 + Pro
               </button>
@@ -1211,11 +1211,11 @@ export function AtlasNodeSidecar({
                 value={newConText}
                 onChange={(e) => setNewConText(e.target.value)}
                 placeholder="Add risk or con..."
-                className="flex-1 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+                className="flex-1 h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
               />
               <button
                 type="submit"
-                className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer"
+                className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer"
               >
                 − Con
               </button>

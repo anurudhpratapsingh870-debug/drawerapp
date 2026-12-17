@@ -69,7 +69,7 @@ export function FrameLeftRail({
               type="button"
               data-testid={`frame-add-${preset}-btn`}
               onClick={() => onAddArtboard(preset)}
-              className="h-7 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium capitalize cursor-pointer whitespace-nowrap"
+              className="h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent-ink)] text-[11px] font-medium capitalize cursor-pointer whitespace-nowrap transition-colors"
             >
               + {preset}
             </button>
@@ -87,23 +87,19 @@ export function FrameLeftRail({
                 : 'Draft';
             const statusTone =
               ab.devStatus === 'ready-for-dev'
-                ? active
-                  ? 'text-[#4ade80]'
-                  : 'text-[#16a34a]'
+                ? 'text-[#15803d] dark:text-[#4ade80]'
                 : ab.devStatus === 'in-review'
-                ? active
-                  ? 'text-[#fbbf24]'
-                  : 'text-[#d97706]'
-                : 'opacity-55';
+                ? 'text-[#b45309] dark:text-[#fbbf24]'
+                : 'text-[var(--velum-ink-muted)]';
             return (
               <button
                 key={ab.id}
                 type="button"
                 onClick={() => onSelectArtboard(ab.id)}
-                className={`w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] flex items-center justify-between gap-2 cursor-pointer ${
+                className={`w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold'
-                    : 'hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23]'
+                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                    : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
                 }`}
               >
                 <span className="truncate min-w-0 flex-1">{ab.name}</span>
@@ -120,7 +116,8 @@ export function FrameLeftRail({
       </div>
 
       {/* Left Rail Tab Switcher: Kit · Layers · Components */}
-      <div className="px-3 py-2 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#111113] grid grid-cols-3 gap-1">
+      <div className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60">
+        <div className="calque-segment-track w-full grid grid-cols-3">
         {(
           [
             { id: 'kit', label: 'UI Kit' },
@@ -132,16 +129,14 @@ export function FrameLeftRail({
             key={tab.id}
             type="button"
             data-testid={`frame-rail-tab-${tab.id}`}
+            data-active={railTab === tab.id ? 'true' : 'false'}
             onClick={() => setRailTab(tab.id)}
-            className={`h-7 rounded-[6px] text-[11px] font-medium cursor-pointer truncate px-1 whitespace-nowrap ${
-              railTab === tab.id
-                ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                : 'opacity-70 hover:opacity-100'
-            }`}
+            className="calque-segment-btn !px-1 !text-[11px] truncate"
           >
             {tab.label}
           </button>
         ))}
+        </div>
       </div>
 
       {/* Tab Body */}
@@ -268,7 +263,7 @@ export function FrameLeftRail({
                         }
                         aria-label={node.hidden ? `Show ${node.label}` : `Hide ${node.label}`}
                         title={node.hidden ? 'Show layer' : 'Hide layer'}
-                        className={`w-6 h-6 rounded-[5px] flex items-center justify-center cursor-pointer ${
+                        className={`w-6 h-6 rounded-[6px] flex items-center justify-center cursor-pointer ${
                           node.hidden
                             ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                             : 'hover:bg-[#e6e6e6]/60 dark:hover:bg-[#2a2a2e]'
@@ -297,7 +292,7 @@ export function FrameLeftRail({
                         }
                         aria-label={node.locked ? `Unlock ${node.label}` : `Lock ${node.label}`}
                         title={node.locked ? 'Unlock layer' : 'Lock layer'}
-                        className={`w-6 h-6 rounded-[5px] flex items-center justify-center cursor-pointer ${
+                        className={`w-6 h-6 rounded-[6px] flex items-center justify-center cursor-pointer ${
                           node.locked
                             ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                             : 'hover:bg-[#e6e6e6]/60 dark:hover:bg-[#2a2a2e]'
@@ -367,7 +362,7 @@ export function FrameLeftRail({
               masters.map((cmp) => (
                 <div
                   key={cmp.id}
-                  className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2 bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60"
+                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2 bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60"
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-[12px] font-semibold truncate">

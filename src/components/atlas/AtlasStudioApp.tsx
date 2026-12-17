@@ -54,7 +54,10 @@ import {
 import { resolveSceneSubApp } from '../../utils/subAppEngine';
 import { CrossAppBridgeId } from '../../utils/crossAppBridgeEngine';
 import {
+  IconArrowLeft,
+  IconArrowRight,
   IconCheck,
+  IconChevronDown,
   IconClose,
   IconCopy,
   IconDownload,
@@ -754,18 +757,20 @@ export function AtlasStudioApp({
   return (
     <div
       data-testid="atlas-studio-app"
-      className="h-screen w-screen overflow-hidden flex flex-col bg-[#ffffff] text-[#000000] dark:bg-[#0a0a0b] dark:text-[#f5f5f5]"
+      className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      {/* DEDICATED CALQUE ATLAS TOP NAVBAR */}
-      <header className="h-14 shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-3 sm:px-4 flex items-center justify-between gap-2 relative z-40">
+      {/* DEDICATED CALQUE ATLAS TOP NAVBAR (48px Unified Chrome) */}
+      <header className="calque-header sm:px-4">
         {/* Zone 1: Back, Atlas Board Switcher + Templates & Editable Map Title */}
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={onBackToWorkspace}
-            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            aria-label="Back to Workspace"
+            className="calque-btn-secondary !px-2.5 shrink-0"
           >
-            ← Workspace
+            <IconArrowLeft size={14} />
+            <span className="hidden 2xl:inline">Workspace</span>
           </button>
 
           <div className="relative" ref={boardMenuRef}>
@@ -774,16 +779,16 @@ export function AtlasStudioApp({
               onClick={() => setBoardMenuOpen((v) => !v)}
               aria-expanded={boardMenuOpen}
               data-testid="atlas-board-menu-btn"
-              className="h-8 px-2.5 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#ecece9] dark:hover:bg-[#25252a] flex items-center gap-1.5 text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-8 px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] flex items-center gap-1.5 text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <VelumStudioEmblem size={16} app="atlas" />
               <span className="font-mono text-[10.5px] uppercase tracking-[0.06em]">Atlas</span>
-              <span className="opacity-50 text-[10px]">▾</span>
+              <IconChevronDown size={12} className="opacity-60" />
             </button>
 
             {boardMenuOpen && (
-              <div className="absolute left-0 top-10 w-72 rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-xl p-2 z-50 max-h-[82vh] overflow-y-auto">
-                <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+              <div className="calque-inspector absolute left-0 top-10 w-72 p-2 z-50 max-h-[82vh] overflow-y-auto">
+                <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Calque Atlas Maps ({atlasBoards.length})
                 </div>
                 <div className="max-h-40 overflow-y-auto space-y-0.5 my-1">
@@ -795,10 +800,10 @@ export function AtlasStudioApp({
                         setBoardMenuOpen(false);
                         onSwitchScene(b.id);
                       }}
-                      className={`w-full text-left px-2.5 py-2 rounded-[8px] text-[12.5px] flex items-center justify-between gap-2 cursor-pointer ${
+                      className={`w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                         b.id === scene.id
-                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold'
-                          : 'hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23]'
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                          : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
                       }`}
                     >
                       <span className="truncate">{b.title}</span>
@@ -807,20 +812,20 @@ export function AtlasStudioApp({
                   ))}
                 </div>
 
-                <div className="border-t border-[#e6e6e6] dark:border-[#2a2a2e] pt-1.5 mt-1 space-y-1">
+                <div className="border-t border-[var(--velum-border)] pt-1.5 mt-1 space-y-1">
                   <button
                     type="button"
                     onClick={() => {
                       setBoardMenuOpen(false);
                       onCreateAtlasBoard();
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
+                    className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
                   >
                     <IconPlus size={12} />
                     <span>New Blank Atlas</span>
                   </button>
 
-                  <div className="px-2 pt-1.5 pb-0.5 font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+                  <div className="px-2 pt-1.5 pb-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Load Starter Template
                   </div>
                   {ATLAS_TEMPLATES.map((tpl) => (
@@ -829,17 +834,17 @@ export function AtlasStudioApp({
                       type="button"
                       data-testid={`atlas-template-${tpl.id}`}
                       onClick={() => handleApplyTemplate(tpl.id, tpl.name)}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[12px] cursor-pointer"
                     >
                       <div className="font-medium">{tpl.name}</div>
-                      <div className="text-[10.5px] opacity-60 truncate">{tpl.description}</div>
+                      <div className="text-[10.5px] text-[var(--velum-ink-muted)] truncate">{tpl.description}</div>
                     </button>
                   ))}
 
                   {onPromoteBoard && (
                     <>
-                      <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
-                      <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+                      <div className="my-1 border-t border-[var(--velum-border)]" />
+                      <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                         Promote To…
                       </div>
                       <button
@@ -849,10 +854,10 @@ export function AtlasStudioApp({
                           setBoardMenuOpen(false);
                           onPromoteBoard('atlas-to-plan');
                         }}
-                        className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium flex items-center justify-between cursor-pointer"
+                        className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium flex items-center justify-between cursor-pointer"
                       >
                         <span>Promote to Plan Roadmap</span>
-                        <span className="opacity-55">→</span>
+                        <IconArrowRight size={12} className="opacity-60" />
                       </button>
                       <button
                         type="button"
@@ -861,10 +866,10 @@ export function AtlasStudioApp({
                           setBoardMenuOpen(false);
                           onPromoteBoard('atlas-incident-pack');
                         }}
-                        className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#fef2f2] dark:hover:bg-[#2a1215] text-[#b91c1c] dark:text-[#fca5a5] text-[12px] font-medium flex items-center justify-between cursor-pointer"
+                        className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[#fef2f2] dark:hover:bg-[#2a1215] text-[#b91c1c] dark:text-[#fca5a5] text-[12px] font-medium flex items-center justify-between cursor-pointer"
                       >
                         <span>Create Incident Deck + Tasks</span>
-                        <span className="opacity-70">→</span>
+                        <IconArrowRight size={12} className="opacity-70" />
                       </button>
                       <button
                         type="button"
@@ -873,21 +878,21 @@ export function AtlasStudioApp({
                           setBoardMenuOpen(false);
                           onPromoteBoard('board-to-deck');
                         }}
-                        className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium flex items-center justify-between cursor-pointer"
+                        className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium flex items-center justify-between cursor-pointer"
                       >
                         <span>Present Live in Deck</span>
-                        <span className="opacity-55">→</span>
+                        <IconArrowRight size={12} className="opacity-60" />
                       </button>
                     </>
                   )}
-                  <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
+                  <div className="my-1 border-t border-[var(--velum-border)]" />
                   <button
                     type="button"
                     onClick={() => {
                       setBoardMenuOpen(false);
                       onBackToMarketing();
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] opacity-75 cursor-pointer"
+                    className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[12px] text-[var(--velum-ink-secondary)] cursor-pointer"
                   >
                     Atlas Overview Page
                   </button>
@@ -905,7 +910,7 @@ export function AtlasStudioApp({
               if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
             }}
             aria-label="Atlas map title"
-            className="hidden sm:block min-w-[110px] w-36 xl:w-48 2xl:w-56 h-8 px-2 rounded-[7px] bg-transparent hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] focus:bg-[#f7f7f5] dark:focus:bg-[#1f1f23] text-[13px] font-semibold truncate focus:outline-none"
+            className="hidden sm:block min-w-[120px] w-40 2xl:w-56 h-8 px-2 rounded-[8px] bg-transparent hover:bg-[var(--velum-surface-muted)] focus:bg-[var(--velum-surface-muted)] text-[13px] font-semibold truncate border border-transparent focus:border-[var(--velum-accent)] focus:outline-none"
           />
         </div>
 
@@ -913,7 +918,7 @@ export function AtlasStudioApp({
         <div
           role="tablist"
           aria-label="Calque Atlas Views"
-          className="hidden lg:flex items-center gap-0.5 p-1 rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] shrink-0"
+          className="hidden lg:inline-flex calque-segment-track"
         >
           {VIEW_TABS.map((tab) => {
             const active = atlasState.viewMode === tab.id;
@@ -924,12 +929,9 @@ export function AtlasStudioApp({
                 role="tab"
                 aria-selected={active}
                 data-testid={`atlas-view-tab-${tab.id}`}
+                data-active={active ? 'true' : 'false'}
                 onClick={() => handleSetViewMode(tab.id)}
-                className={`h-7 px-2.5 rounded-[7px] text-[11.5px] font-medium whitespace-nowrap flex items-center gap-1 cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] shadow-xs'
-                    : 'opacity-75 hover:opacity-100'
-                }`}
+                className="calque-segment-btn"
               >
                 <span>{tab.label}</span>
                 <span className="hidden 2xl:inline font-mono text-[9.5px] opacity-55">
@@ -942,7 +944,7 @@ export function AtlasStudioApp({
 
         {/* Zone 3: Zen, Pitch, AI Studio, Export, + Branch & Theme */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="hidden 2xl:inline font-mono text-[11px] opacity-55 mr-1">
+          <span className="hidden 2xl:inline font-mono text-[11px] text-[var(--velum-ink-muted)] mr-1">
             {syncLabel}
           </span>
 
@@ -950,7 +952,7 @@ export function AtlasStudioApp({
             type="button"
             data-testid="atlas-zen-open-btn"
             onClick={() => setZenModeOpen(true)}
-            className="hidden md:inline-flex items-center h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden md:inline-flex calque-btn-secondary"
           >
             Zen
           </button>
@@ -959,7 +961,7 @@ export function AtlasStudioApp({
             type="button"
             data-testid="atlas-pitch-open-btn"
             onClick={() => setPitchModeOpen(true)}
-            className="hidden sm:inline-flex items-center h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden sm:inline-flex calque-btn-secondary"
           >
             Pitch
           </button>
@@ -970,10 +972,10 @@ export function AtlasStudioApp({
             data-testid="atlas-ai-open-btn"
             aria-label="AI Studio"
             title="AI Studio"
-            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="calque-btn-secondary !bg-[var(--velum-surface-muted)]/70"
           >
-            <IconSpark size={13} />
-            <span className="hidden xl:inline">AI Studio</span>
+            <IconSpark size={13} className="text-[var(--velum-accent)]" />
+            <span className="hidden 2xl:inline">AI Studio</span>
           </button>
 
           <button
@@ -981,17 +983,17 @@ export function AtlasStudioApp({
             onClick={() => setExportModalOpen(true)}
             data-testid="atlas-export-open-btn"
             aria-label="Export or Import Knowledge Atlas"
-            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="calque-btn-secondary"
           >
             <IconDownload size={13} />
-            <span className="hidden xl:inline">Export</span>
+            <span className="hidden 2xl:inline">Export</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleAddChild(selectedNode?.id || atlasState.rootId)}
             data-testid="atlas-add-child-primary"
-            className="h-8 px-2.5 sm:px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[12px] font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="calque-btn-primary"
           >
             <IconPlus size={12} />
             <span className="hidden sm:inline">
@@ -1003,7 +1005,7 @@ export function AtlasStudioApp({
             type="button"
             onClick={onToggleTheme}
             aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="w-8 h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center shrink-0 cursor-pointer"
+            className="w-8 h-8 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
           >
             {appTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
           </button>
@@ -1019,7 +1021,7 @@ export function AtlasStudioApp({
               key={tab.id}
               type="button"
               onClick={() => handleSetViewMode(tab.id)}
-              className={`h-7 px-2 rounded-[7px] text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+              className={`h-7 px-2 rounded-[8px] text-[11px] font-medium whitespace-nowrap cursor-pointer ${
                 atlasState.viewMode === tab.id
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'opacity-75'
@@ -1033,7 +1035,7 @@ export function AtlasStudioApp({
         {atlasState.viewMode === 'topology' ? (
           <div className="hidden sm:flex items-center gap-1.5 shrink-0">
             {/* Tier Filter */}
-            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[8px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
               {(
                 [
                   { id: 'all', label: 'All Tiers' },
@@ -1048,7 +1050,7 @@ export function AtlasStudioApp({
                     type="button"
                     data-testid={`atlas-subbar-tier-${t.id}`}
                     onClick={() => commitAtlasState({ ...atlasState, tierFilter: t.id })}
-                    className={`h-6 px-2 rounded-[5px] font-mono text-[10.5px] font-semibold cursor-pointer whitespace-nowrap ${
+                    className={`h-6 px-2 rounded-[6px] font-mono text-[10.5px] font-semibold cursor-pointer whitespace-nowrap ${
                       active
                         ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                         : 'opacity-70 hover:opacity-100'
@@ -1061,7 +1063,7 @@ export function AtlasStudioApp({
             </div>
 
             {/* Environment Switcher */}
-            <div className="hidden md:inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="hidden md:inline-flex items-center gap-0.5 p-0.5 rounded-[8px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
               {(
                 [
                   { id: 'prod', label: 'Prod' },
@@ -1076,7 +1078,7 @@ export function AtlasStudioApp({
                     type="button"
                     data-testid={`atlas-subbar-env-${env.id}`}
                     onClick={() => commitAtlasState({ ...atlasState, environmentFilter: env.id })}
-                    className={`h-6 px-2 rounded-[5px] font-mono text-[10.5px] font-semibold cursor-pointer ${
+                    className={`h-6 px-2 rounded-[6px] font-mono text-[10.5px] font-semibold cursor-pointer ${
                       active
                         ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                         : 'opacity-70 hover:opacity-100'
@@ -1091,7 +1093,7 @@ export function AtlasStudioApp({
             {/* Live Health Counter Pill */}
             <div
               data-testid="atlas-health-counter"
-              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[10.5px] tabular-nums whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[10.5px] tabular-nums whitespace-nowrap"
             >
               <span className="text-[#16a34a] font-semibold">{healthCounts.healthy} Healthy</span>
               <span className="opacity-40">·</span>
@@ -1107,7 +1109,7 @@ export function AtlasStudioApp({
                 setTelemetryError(null);
                 setTelemetryModalOpen(true);
               }}
-              className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium whitespace-nowrap cursor-pointer"
+              className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium whitespace-nowrap cursor-pointer"
             >
               Telemetry
             </button>
@@ -1118,14 +1120,14 @@ export function AtlasStudioApp({
             <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-60">
               Depth
             </span>
-            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[8px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
               {([1, 2, 'all'] as const).map((lvl) => (
                 <button
                   key={String(lvl)}
                   type="button"
                   data-testid={`atlas-depth-${lvl}`}
                   onClick={() => handleDepthPreset(lvl)}
-                  className="h-6 px-2 rounded-[5px] hover:bg-[#f7f7f5] dark:hover:bg-[#2a2a2e] font-mono text-[10.5px] font-semibold cursor-pointer"
+                  className="h-6 px-2 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#2a2a2e] font-mono text-[10.5px] font-semibold cursor-pointer"
                 >
                   {lvl === 'all' ? 'All' : `L${lvl}`}
                 </button>
@@ -1139,7 +1141,7 @@ export function AtlasStudioApp({
                 handleToggleFocusBranch(selectedNode?.id || atlasState.rootId)
               }
               aria-pressed={Boolean(atlasState.focusBranchId)}
-              className={`h-7 px-2 rounded-[7px] border text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+              className={`h-7 px-2 rounded-[8px] border text-[11px] font-medium whitespace-nowrap cursor-pointer ${
                 atlasState.focusBranchId
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
                   : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]'
@@ -1152,7 +1154,7 @@ export function AtlasStudioApp({
               type="button"
               data-testid="atlas-graph-open-btn"
               onClick={() => setGraphModalOpen(true)}
-              className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium whitespace-nowrap cursor-pointer"
+              className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium whitespace-nowrap cursor-pointer"
             >
               Graph ({knowledgeGraph.edges.length})
             </button>
@@ -1161,7 +1163,7 @@ export function AtlasStudioApp({
               type="button"
               data-testid="atlas-flashcards-open-btn"
               onClick={() => setFlashcardsOpen(true)}
-              className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium whitespace-nowrap cursor-pointer"
+              className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium whitespace-nowrap cursor-pointer"
             >
               Flashcards
             </button>
@@ -1170,7 +1172,7 @@ export function AtlasStudioApp({
               type="button"
               data-testid="atlas-voice-btn"
               onClick={handleVoiceCapture}
-              className={`h-7 px-2.5 rounded-[7px] border text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+              className={`h-7 px-2.5 rounded-[8px] border text-[11px] font-medium whitespace-nowrap cursor-pointer ${
                 isListeningVoice
                   ? 'bg-[#dc2626] text-[#ffffff] border-transparent'
                   : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]'
@@ -1253,7 +1255,7 @@ export function AtlasStudioApp({
             }
             data-testid="atlas-search-input"
             aria-label="Filter Atlas nodes and services"
-            className="w-36 sm:w-44 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[12px]"
+            className="w-36 sm:w-44 h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[12px]"
           />
           {allTags.length > 0 && (
             <select
@@ -1266,7 +1268,7 @@ export function AtlasStudioApp({
               }
               aria-label="Filter by tag"
               data-testid="atlas-tag-filter"
-              className="hidden sm:block h-7 pl-2 pr-6 min-w-[92px] shrink-0 whitespace-nowrap rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[11px]"
+              className="hidden sm:block h-7 pl-2 pr-6 min-w-[92px] shrink-0 whitespace-nowrap rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[11px]"
             >
               <option value="">All tags</option>
               {allTags.map((tag) => (
@@ -1537,7 +1539,7 @@ export function AtlasStudioApp({
             aria-labelledby="atlas-ai-title"
             data-testid="atlas-ai-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+            className="w-full max-w-xl rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
           >
             <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1591,7 +1593,7 @@ export function AtlasStudioApp({
 
               {aiTab === 'branch' && (
                 <>
-                  <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 space-y-3">
+                  <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="font-semibold truncate">
@@ -1616,7 +1618,7 @@ export function AtlasStudioApp({
                           key={m.id}
                           type="button"
                           onClick={() => setAiBranchMode(m.id)}
-                          className={`h-8 rounded-[7px] border text-[11.5px] font-medium cursor-pointer ${
+                          className={`h-8 rounded-[8px] border text-[11.5px] font-medium cursor-pointer ${
                             aiBranchMode === m.id
                               ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
                               : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
@@ -1654,7 +1656,7 @@ export function AtlasStudioApp({
                   </div>
 
                   {aiSummaryText && (
-                    <div className="p-3.5 rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12.5px] leading-relaxed whitespace-pre-wrap">
+                    <div className="p-3.5 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12.5px] leading-relaxed whitespace-pre-wrap">
                       {aiSummaryText}
                     </div>
                   )}
@@ -1672,7 +1674,7 @@ export function AtlasStudioApp({
                     onChange={(e) => setAiDocDraft(e.target.value)}
                     placeholder="Paste research doc, meeting transcript, or specification..."
                     data-testid="atlas-ai-doc-input"
-                    className="w-full p-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12.5px]"
+                    className="w-full p-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12.5px]"
                   />
                   <div className="flex justify-end">
                     <button
@@ -1706,13 +1708,13 @@ export function AtlasStudioApp({
                           showToast('Copy unavailable in this browser context');
                         }
                       }}
-                      className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer"
+                      className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer"
                     >
                       {briefCopied ? <IconCheck size={12} /> : <IconCopy size={12} />}
                       <span>{briefCopied ? 'Copied' : 'Copy Brief'}</span>
                     </button>
                   </div>
-                  <pre className="max-h-64 overflow-y-auto p-3.5 rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[11.5px] whitespace-pre-wrap leading-relaxed">
+                  <pre className="max-h-64 overflow-y-auto p-3.5 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[11.5px] whitespace-pre-wrap leading-relaxed">
                     {executiveBrief}
                   </pre>
                 </div>
@@ -1734,7 +1736,7 @@ export function AtlasStudioApp({
             aria-labelledby="atlas-export-title"
             data-testid="atlas-export-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+            className="w-full max-w-md rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
           >
             <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
               <h2 id="atlas-export-title" className="text-[15px] font-semibold">
@@ -1758,7 +1760,7 @@ export function AtlasStudioApp({
                   triggerDownload(`${safeSlug}.md`, md, 'text/markdown;charset=utf-8');
                   showToast('Downloaded Markdown outline');
                 }}
-                className="w-full h-9 px-4 rounded-[9px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold flex items-center justify-between cursor-pointer"
+                className="w-full h-9 px-4 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold flex items-center justify-between cursor-pointer"
               >
                 <span>Download Markdown Outline (.md)</span>
                 <IconDownload size={14} />
@@ -1772,7 +1774,7 @@ export function AtlasStudioApp({
                   triggerDownload(`${safeSlug}.canvas`, canvasJson, 'application/json;charset=utf-8');
                   showToast('Downloaded Obsidian JSON Canvas (.canvas)');
                 }}
-                className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+                className="w-full h-9 px-4 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
               >
                 <span>Download Obsidian Canvas (.canvas)</span>
                 <IconDownload size={14} />
@@ -1786,7 +1788,7 @@ export function AtlasStudioApp({
                   triggerDownload(`${safeSlug}.opml`, opml, 'application/xml;charset=utf-8');
                   showToast('Downloaded OPML 2.0 (XMind / MindNode)');
                 }}
-                className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+                className="w-full h-9 px-4 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
               >
                 <span>Download OPML 2.0 (.opml)</span>
                 <IconDownload size={14} />
@@ -1801,7 +1803,7 @@ export function AtlasStudioApp({
                     triggerDownload(`${safeSlug}.svg`, svg, 'image/svg+xml;charset=utf-8');
                     showToast('Downloaded SVG vector diagram');
                   }}
-                  className="h-9 px-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer text-[12px]"
+                  className="h-9 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer text-[12px]"
                 >
                   <span>Vector (.svg)</span>
                   <IconDownload size={13} />
@@ -1813,7 +1815,7 @@ export function AtlasStudioApp({
                     triggerDownload(`${safeSlug}-poster.html`, html, 'text/html;charset=utf-8');
                     showToast('Downloaded Printable HTML Poster');
                   }}
-                  className="h-9 px-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer text-[12px]"
+                  className="h-9 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer text-[12px]"
                 >
                   <span>Print (.html)</span>
                   <IconDownload size={13} />
@@ -1828,7 +1830,7 @@ export function AtlasStudioApp({
                   triggerDownload(`${safeSlug}-catalog-info.yaml`, yaml, 'text/yaml;charset=utf-8');
                   showToast('Downloaded Spotify Backstage catalog-info.yaml');
                 }}
-                className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+                className="w-full h-9 px-4 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
               >
                 <span>Backstage Service Catalog (catalog-info.yaml)</span>
                 <IconDownload size={14} />
@@ -1844,7 +1846,7 @@ export function AtlasStudioApp({
                   );
                   showToast('Downloaded Atlas JSON backup');
                 }}
-                className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+                className="w-full h-9 px-4 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
               >
                 <span>Download JSON Backup</span>
                 <IconDownload size={14} />
@@ -1902,7 +1904,7 @@ export function AtlasStudioApp({
             aria-labelledby="atlas-telemetry-title"
             data-testid="atlas-telemetry-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+            className="w-full max-w-lg rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
           >
             <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
               <div>
@@ -1934,7 +1936,7 @@ export function AtlasStudioApp({
                 onChange={(e) => setTelemetryDraft(e.target.value)}
                 data-testid="atlas-telemetry-input"
                 aria-label="Telemetry JSON payload"
-                className="w-full p-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11.5px]"
+                className="w-full p-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11.5px]"
               />
               <div className="flex items-center justify-between gap-2">
                 <button

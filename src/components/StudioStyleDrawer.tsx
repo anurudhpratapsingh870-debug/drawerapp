@@ -428,7 +428,7 @@ export function StudioStyleDrawer({
             type="button"
             onClick={() => setOpen(!isOpen)}
             aria-label="Open Personal Workspace & Style Studio"
-            className="group inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 rounded-[10px] bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border-strong)] shadow-[var(--velum-shadow-md)] hover:border-[var(--velum-accent)] transition-all cursor-pointer"
+            className="group inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 rounded-[8px] bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border-strong)] shadow-[var(--velum-shadow-md)] hover:border-[var(--velum-accent)] transition-all cursor-pointer"
           >
             <span
               className="w-2.5 h-2.5 rounded-[3px] shrink-0 rotate-45 ring-2 ring-[var(--velum-accent-ring)]"
@@ -461,7 +461,7 @@ export function StudioStyleDrawer({
             data-testid="studio-customizer-drawer"
             className={`absolute ${
               compactTrigger ? 'bottom-[4.5rem]' : 'bottom-16 sm:bottom-[4.5rem]'
-            } right-2.5 sm:right-5 z-50 w-[min(calc(100vw-1.25rem),412px)] max-h-[min(80dvh,660px)] overflow-y-auto velum-thin-scroll rounded-[16px] velum-glass-surface p-4 sm:p-5 text-[var(--velum-ink)] velum-animate-in shadow-2xl pointer-events-auto`}
+            } right-2.5 sm:right-5 z-50 w-[min(calc(100vw-1.25rem),412px)] max-h-[min(80dvh,660px)] overflow-y-auto velum-thin-scroll rounded-[16px] velum-glass-surface p-4 sm:p-5 text-[var(--velum-ink)] velum-animate-in shadow-[0_12px_32px_rgba(0,0,0,0.18)] pointer-events-auto`}
           >
           <div className="flex items-start justify-between gap-3 pb-3 border-b border-[var(--velum-border)]">
             <div>
@@ -486,7 +486,7 @@ export function StudioStyleDrawer({
           </div>
 
           {/* Segmented Tab Switcher: Layout & Comfort vs Look & Fonts */}
-          <div className="mt-3 grid grid-cols-2 gap-1 p-1 rounded-[10px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+          <div className="mt-3 grid grid-cols-2 gap-1 p-1 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
             <button
               type="button"
               data-testid="customizer-tab-workspace"
@@ -527,7 +527,7 @@ export function StudioStyleDrawer({
                         key={kit.id}
                         type="button"
                         onClick={() => onApplyBoardLook(kit.id)}
-                        className="w-full px-3 py-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                        className="w-full px-3 py-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
                       >
                         <div className="min-w-0">
                           <div className="text-xs font-semibold truncate">{kit.label}</div>
@@ -676,7 +676,7 @@ export function StudioStyleDrawer({
                 <div className="text-xs font-semibold text-[var(--velum-ink)]">
                   Accessibility &amp; Readability
                 </div>
-                <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[10px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)]/80 text-xs">
+                <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)]/80 text-xs">
                   <div>
                     <div className="font-medium text-[var(--velum-ink)]">High-Contrast Mode</div>
                     <div className="text-[11px] text-[var(--velum-ink-muted)]">
@@ -792,7 +792,7 @@ export function StudioStyleDrawer({
                       key={f.id}
                       type="button"
                       onClick={() => updatePref('displayFont', f.id)}
-                      className={`p-2.5 rounded-[10px] border text-left transition-all cursor-pointer ${
+                      className={`p-2.5 rounded-[8px] border text-left transition-all cursor-pointer ${
                         active
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-ink)]'
                           : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-border-strong)]'
@@ -831,7 +831,7 @@ export function StudioStyleDrawer({
                       key={c.id}
                       type="button"
                       onClick={() => updatePref('cursiveFont', c.id)}
-                      className={`p-2.5 rounded-[10px] border text-left transition-all cursor-pointer ${
+                      className={`p-2.5 rounded-[8px] border text-left transition-all cursor-pointer ${
                         active
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-ink)]'
                           : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-border-strong)]'
@@ -865,7 +865,7 @@ export function StudioStyleDrawer({
                 <button
                   type="button"
                   onClick={onToggleTheme}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[7px] text-xs font-semibold bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-semibold bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] cursor-pointer"
                 >
                   {theme === 'dark' ? <IconSun size={13} /> : <IconMoon size={13} />}
                   {theme === 'dark' ? 'Switch to Light' : 'Switch to Dark'}
@@ -879,7 +879,7 @@ export function StudioStyleDrawer({
                       key={p.id}
                       type="button"
                       onClick={() => updatePref('palette', p.id)}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-[10px] border text-left transition-all cursor-pointer ${
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-[8px] border text-left transition-all cursor-pointer ${
                         active
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)]'
                           : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 hover:border-[var(--velum-border-strong)]'
@@ -940,7 +940,7 @@ export function StudioStyleDrawer({
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[10px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)]/80 text-xs">
+                <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)]/80 text-xs">
                   <span className="font-medium text-[var(--velum-ink)]">
                     Live SVG connector data pulses
                   </span>
@@ -963,7 +963,7 @@ export function StudioStyleDrawer({
                     />
                   </button>
                 </div>
-                <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[10px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)]/80 text-xs">
+                <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)]/80 text-xs">
                   <span className="font-medium text-[var(--velum-ink)]">
                     Interactive canvas cursor ink trail
                   </span>

@@ -62,7 +62,7 @@ export function OverviewTypographySpecimen({
               value={sampleText}
               onChange={(e) => setSampleText(e.target.value)}
               placeholder="Type your headline phrase..."
-              className="h-10 px-3.5 rounded-[9px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-sm text-[var(--velum-ink)] shadow-[var(--velum-shadow-xs)] focus:outline-none focus:ring-2 focus:ring-[var(--velum-accent-ring)] focus:border-[var(--velum-accent)] w-full sm:w-64 min-w-0"
+              className="h-10 px-3.5 rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-sm text-[var(--velum-ink)] shadow-[var(--velum-shadow-xs)] focus:outline-none focus:ring-2 focus:ring-[var(--velum-accent-ring)] focus:border-[var(--velum-accent)] w-full sm:w-64 min-w-0"
             />
             <div className="velum-instrument-rail inline-flex flex-wrap items-center gap-0.5 p-0.5">
               {OVERVIEW_SPECIMEN_PRESETS.slice(0, 3).map((preset) => (
@@ -71,7 +71,7 @@ export function OverviewTypographySpecimen({
                   type="button"
                   data-active={sampleText === preset ? 'true' : 'false'}
                   onClick={() => setSampleText(preset)}
-                  className={`velum-instrument-btn px-2.5 py-2 rounded-[7px] text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`velum-instrument-btn px-2.5 py-2 rounded-[8px] text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     sampleText === preset
                       ? 'text-[var(--velum-accent)]'
                       : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'

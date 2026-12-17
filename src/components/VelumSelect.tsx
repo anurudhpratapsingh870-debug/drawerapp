@@ -201,7 +201,7 @@ export function VelumSelect({
               minWidth: `${coords.minWidth}px`,
               maxWidth: `${coords.maxWidth}px`,
             }}
-            className={`z-[90] max-h-56 overflow-y-auto velum-thin-scroll rounded-[12px] p-1.5 ${
+            className={`z-[90] max-h-56 overflow-y-auto velum-thin-scroll rounded-[16px] p-1.5 ${
               isDarkTone
                 ? 'bg-[#141416] border border-[#2a2a2e] shadow-[0_12px_32px_rgba(0,0,0,0.45)] text-[#ffffff] velum-animate-in'
                 : 'bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] shadow-[0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] text-[#000000] dark:text-[#ffffff] velum-animate-in'

@@ -170,7 +170,7 @@ export function FlowDmnView({
 
         {/* Table Switcher Tabs */}
         {tables.length === 0 ? (
-          <div className="rounded-[12px] border border-dashed border-[#e6e6e6] dark:border-[#2a2a2e] p-8 text-center space-y-3">
+          <div className="rounded-[16px] border border-dashed border-[#e6e6e6] dark:border-[#2a2a2e] p-8 text-center space-y-3">
             <p className="text-[13.5px] opacity-75">
               No DMN decision tables yet. Create one to govern XOR gateways or Business Rule Tasks with testable input rules.
             </p>
@@ -210,7 +210,7 @@ export function FlowDmnView({
                 {/* Decision Table Matrix (2/3 width) */}
                 <div className="lg:col-span-2 space-y-4">
                   {/* Table Metadata Controls */}
-                  <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/60 dark:bg-[#141416] p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                  <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/60 dark:bg-[#141416] p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
                     <label className="sm:col-span-2 block space-y-1">
                       <span className="font-mono text-[10px] uppercase opacity-65">Table Name</span>
                       <input
@@ -264,7 +264,7 @@ export function FlowDmnView({
                   </div>
 
                   {/* Decision Table Grid */}
-                  <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-x-auto bg-[#ffffff] dark:bg-[#141416]">
+                  <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-x-auto bg-[#ffffff] dark:bg-[#141416]">
                     <table className="w-full min-w-[600px] text-left text-[12px] border-collapse">
                       <thead>
                         <tr className="border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[10px] uppercase">
@@ -498,7 +498,7 @@ export function FlowDmnView({
                 </div>
 
                 {/* Live Interactive Rule Test Evaluator (1/3 width) */}
-                <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-4 space-y-4">
+                <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-4 space-y-4">
                   <div className="space-y-0.5">
                     <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
                       Interactive Test Bench
@@ -551,7 +551,7 @@ export function FlowDmnView({
                     {evalResult && evalResult.outputs.length > 0 ? (
                       <div
                         data-testid="dmn-eval-output"
-                        className="rounded-[10px] border border-[#16a34a]/40 bg-[#dcfce7]/60 dark:bg-[#14532d]/30 p-3 space-y-1.5"
+                        className="rounded-[8px] border border-[#16a34a]/40 bg-[#dcfce7]/60 dark:bg-[#14532d]/30 p-3 space-y-1.5"
                       >
                         <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#166534] dark:text-[#86efac]">
                           <IconCheck size={13} />
@@ -572,7 +572,7 @@ export function FlowDmnView({
                         ))}
                       </div>
                     ) : (
-                      <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] p-3 text-[12px] opacity-70">
+                      <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] p-3 text-[12px] opacity-70">
                         No rule matched current test inputs. Adjust inputs or add a wildcard fallback (`*`).
                       </div>
                     )}

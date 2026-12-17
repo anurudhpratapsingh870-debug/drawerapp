@@ -85,7 +85,7 @@ export function AtlasDecisionMatrixView({
         {winnerRow && (
           <div
             data-testid="atlas-matrix-winner"
-            className="rounded-[12px] border border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#141416] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            className="rounded-[16px] border border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#141416] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
             <div className="space-y-1">
               <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-70 flex items-center gap-1.5">
@@ -121,7 +121,7 @@ export function AtlasDecisionMatrixView({
         )}
 
         {/* WEIGHTED SCORING TABLE */}
-        <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden">
+        <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden">
           <div className="px-4 py-3 bg-[#f7f7f5] dark:bg-[#141416] border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-[13px] font-semibold">Weighted Decision Matrix</div>
@@ -169,7 +169,7 @@ export function AtlasDecisionMatrixView({
                           onChange={(e) =>
                             onUpdateWeight(crit.id, Number(e.target.value) || 0)
                           }
-                          className="w-11 h-6 px-1 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[10.5px] tabular-nums"
+                          className="w-11 h-6 px-1 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[10.5px] tabular-nums"
                         />
                         <span className="tabular-nums text-[10px]">
                           ({matrix.normalizedWeights[crit.id] ?? 0}%)
@@ -272,7 +272,7 @@ export function AtlasDecisionMatrixView({
         {state.criteria.length > 0 && (
           <div
             data-testid="atlas-matrix-sensitivity"
-            className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/60 dark:bg-[#141416] p-4 space-y-3"
+            className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/60 dark:bg-[#141416] p-4 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -296,7 +296,7 @@ export function AtlasDecisionMatrixView({
                   value={sensitivity.criterionId}
                   aria-label="Criterion to stress-test"
                   onChange={(e) => setSensCritId(e.target.value)}
-                  className="h-8 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[12px]"
+                  className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[12px]"
                 >
                   {state.criteria.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -324,7 +324,7 @@ export function AtlasDecisionMatrixView({
         {/* ADD NEW CRITERION BAR */}
         <form
           onSubmit={handleAddCriterionSubmit}
-          className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-4 flex flex-wrap items-center gap-3"
+          className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-4 flex flex-wrap items-center gap-3"
         >
           <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
             Add Criterion

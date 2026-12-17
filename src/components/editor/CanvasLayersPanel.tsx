@@ -37,7 +37,7 @@ export function CanvasLayersPanel({
     <aside
       aria-label="Layers and Outline"
       onPointerDown={(e) => e.stopPropagation()}
-      className="velum-instrument-rail !rounded-[14px] fixed top-18 sm:top-20 right-2.5 sm:right-3.5 z-40 w-[min(19rem,calc(100vw-1.25rem))] max-h-[calc(100dvh-140px)] flex flex-col overflow-hidden velum-animate-in shadow-2xl border border-[var(--velum-border-strong)]"
+      className="velum-instrument-rail !rounded-[16px] fixed top-18 sm:top-20 right-2.5 sm:right-3.5 z-40 w-[min(19rem,calc(100vw-1.25rem))] max-h-[calc(100dvh-140px)] flex flex-col overflow-hidden velum-animate-in shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-[var(--velum-border-strong)]"
     >
       <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--velum-border)]/80">
         <div className="flex items-center gap-2 text-xs font-semibold">

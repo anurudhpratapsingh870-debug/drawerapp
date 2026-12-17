@@ -689,7 +689,7 @@ export function WorkspaceTeamPlanView({
         </div>
         <div className="flex flex-wrap items-center gap-3 text-xs text-[#000000]/70 dark:text-white/70 font-mono-tabular">
           {onSelectActiveMember && (
-            <label className="inline-flex items-center gap-2 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] px-2.5 py-1.5">
+            <label className="inline-flex items-center gap-2 rounded-[50px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] px-3 py-1.5">
               <span className="text-[10.5px] uppercase tracking-[0.06em] text-[#000000]/65 dark:text-white/65">
                 Acting As
               </span>
@@ -719,14 +719,14 @@ export function WorkspaceTeamPlanView({
       {!canManageMembers && (
         <div
           role="alert"
-          className="rounded-[12px] border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200 font-medium"
+          className="rounded-[16px] border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200 font-medium"
         >
           Acting with <strong>{activeMemberRole}</strong> permissions. Member invitations, role changes, security policies, and API token controls require <strong>Admin</strong> or <strong>Owner</strong> access.
         </div>
       )}
 
       {govError && (
-        <div className="rounded-[12px] border border-[var(--velum-danger)]/40 bg-[var(--velum-danger)]/10 px-4 py-3 text-xs text-[var(--velum-danger)]">
+        <div className="rounded-[16px] border border-[var(--velum-danger)]/40 bg-[var(--velum-danger)]/10 px-4 py-3 text-xs text-[var(--velum-danger)]">
           {govError}
         </div>
       )}
@@ -989,7 +989,7 @@ export function WorkspaceTeamPlanView({
           {(gov?.teams || []).map((team) => (
             <div
               key={team.id}
-              className="rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-4 flex items-start justify-between gap-3"
+              className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-4 flex items-start justify-between gap-3"
             >
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold text-[#000000] dark:text-[#ffffff]">{team.name}</div>
@@ -1171,7 +1171,7 @@ export function WorkspaceTeamPlanView({
               </VelumButton>
             </div>
             {gov?.policies.domainVerificationToken && (
-              <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3 space-y-1">
+              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3 space-y-1">
                 <div className="text-[11px] font-semibold text-[#000000] dark:text-[#ffffff]">
                   Required DNS TXT Record (checked via live DNS lookup)
                 </div>
@@ -1223,7 +1223,7 @@ export function WorkspaceTeamPlanView({
           </p>
 
           {gov?.twoFactor.enabled ? (
-            <div className="rounded-[14px] border border-[#1ea64a]/40 bg-[#c8e6cd]/35 dark:bg-[#1ea64a]/15 p-4 space-y-2">
+            <div className="rounded-[16px] border border-[#1ea64a]/40 bg-[#c8e6cd]/35 dark:bg-[#1ea64a]/15 p-4 space-y-2">
               <div className="text-xs font-semibold text-[#000000] dark:text-[#ffffff]">
                 TOTP active · {gov.twoFactor.backupCodesRemaining} backup codes remaining
               </div>
@@ -1237,7 +1237,7 @@ export function WorkspaceTeamPlanView({
               </VelumButton>
             </div>
           ) : totpSetup ? (
-            <form onSubmit={handleVerifyTwoFactor} className="space-y-3 rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-4">
+            <form onSubmit={handleVerifyTwoFactor} className="space-y-3 rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-4">
               <div className="text-[11.5px] font-semibold text-[#000000] dark:text-[#ffffff]">
                 1. Add secret key to your authenticator app:
               </div>
@@ -1269,7 +1269,7 @@ export function WorkspaceTeamPlanView({
           )}
 
           {totpBackupCodes && totpBackupCodes.length > 0 && (
-            <div className="rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f4ecd6] dark:bg-[#1f1f23] p-4 space-y-2">
+            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f4ecd6] dark:bg-[#1f1f23] p-4 space-y-2">
               <div className="text-xs font-semibold text-[#000000] dark:text-[#ffffff]">
                 Save your 6 single-use backup codes (shown once):
               </div>
@@ -1325,7 +1325,7 @@ export function WorkspaceTeamPlanView({
           </form>
 
           {revealedPlainToken && (
-            <div className="rounded-[12px] border border-[#000000] dark:border-[#ffffff] bg-[#dceeb1] dark:bg-[#1f1f23] p-3.5 space-y-1.5">
+            <div className="rounded-[16px] border border-[#000000] dark:border-[#ffffff] bg-[#dceeb1] dark:bg-[#1f1f23] p-3.5 space-y-1.5">
               <div className="text-[11px] font-semibold text-[#000000] dark:text-[#ffffff]">
                 Copy secret token now — it will never be displayed again:
               </div>
@@ -1349,7 +1349,7 @@ export function WorkspaceTeamPlanView({
             {(gov?.apiTokens || []).map((tok) => (
               <div
                 key={tok.id}
-                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] text-xs"
+                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] text-xs"
               >
                 <div className="min-w-0">
                   <div className="font-semibold text-[#000000] dark:text-[#ffffff] truncate">{tok.name}</div>
@@ -1404,7 +1404,7 @@ export function WorkspaceTeamPlanView({
           </form>
 
           {revealedWebhookSecret && (
-            <div className="rounded-[12px] border border-[#000000] dark:border-[#ffffff] bg-[#dceeb1] dark:bg-[#1f1f23] p-3.5 space-y-1.5">
+            <div className="rounded-[16px] border border-[#000000] dark:border-[#ffffff] bg-[#dceeb1] dark:bg-[#1f1f23] p-3.5 space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#000000] dark:text-[#ffffff]">
                 <span>Signing secret for {revealedWebhookSecret.name} (shown once)</span>
                 <button
@@ -1444,7 +1444,7 @@ export function WorkspaceTeamPlanView({
               (gov?.webhooks || []).map((wh) => (
                 <div
                   key={wh.id}
-                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] text-xs"
+                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] text-xs"
                 >
                   <div className="min-w-0">
                     <div className="font-semibold text-[#000000] dark:text-[#ffffff] truncate">
@@ -1689,7 +1689,7 @@ export function WorkspaceTeamPlanView({
           <form
             onSubmit={handleSubmitTwoFactorChallenge}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] p-6 space-y-4 shadow-[0_12px_32px_rgba(0,0,0,0.18)]"
           >
             <div className="flex items-center gap-2 text-[15px] font-semibold">
               <IconShield size={16} />

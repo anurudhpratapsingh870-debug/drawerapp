@@ -58,17 +58,17 @@ export function NotificationInboxDrawer({
       role="dialog"
       aria-modal="true"
       aria-label="Notification Inbox"
-      className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs animate-fade-in"
+      className="fixed inset-0 z-50 flex justify-end bg-black/60 animate-fade-in"
     >
       <div
-        className="w-full max-w-md bg-white dark:bg-[#121214] border-l border-[#e6e6e6] dark:border-[#2a2a2e] shadow-2xl flex flex-col h-full text-neutral-900 dark:text-neutral-100"
+        className="w-full max-w-md bg-white dark:bg-[#141416] border-l border-[#e6e6e6] dark:border-[#27272a] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col h-full text-[#000000] dark:text-[#ffffff]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#e6e6e6] dark:border-[#27272a]">
           <div className="flex items-center gap-2.5">
-            <h3 className="font-semibold text-sm">Inbox &amp; Activity</h3>
+            <h3 className="font-semibold text-sm tracking-[-0.01em]">Inbox &amp; Activity</h3>
             {unreadCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white font-mono text-[11px] font-bold">
+              <span className="px-2 py-0.5 rounded-[50px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] font-mono text-[11px] font-semibold">
                 {unreadCount}
               </span>
             )}
@@ -78,7 +78,7 @@ export function NotificationInboxDrawer({
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-medium cursor-pointer"
+                className="px-2.5 py-1 rounded-[50px] text-xs font-medium bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#27272a] transition-colors cursor-pointer"
               >
                 Mark all read
               </button>
@@ -86,24 +86,24 @@ export function NotificationInboxDrawer({
             <button
               onClick={onClose}
               aria-label="Close notifications"
-              className="p-1 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#e6e6e6] dark:hover:bg-[#27272a] text-[#000000] dark:text-[#ffffff] flex items-center justify-center transition-colors cursor-pointer"
             >
-              <IconClose className="w-5 h-5" />
+              <IconClose className="w-4 h-4" />
             </button>
           </div>
         </div>
 
         {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 px-5 py-2.5 bg-neutral-50 dark:bg-[#18181b] border-b border-[#e6e6e6] dark:border-[#2a2a2e] text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 px-5 py-2.5 bg-[#f7f7f5] dark:bg-[#1b1b1f] border-b border-[#e6e6e6] dark:border-[#27272a] text-xs">
           {FILTER_OPTIONS.map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => setFilter(opt.id)}
-              className={`px-2.5 py-1 rounded-md font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              className={`px-3 py-1 rounded-[50px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 filter === opt.id
-                  ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200/60 dark:hover:bg-neutral-800'
+                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                  : 'text-[#52525b] dark:text-[#a1a1aa] hover:bg-[#e6e6e6]/60 dark:hover:bg-[#27272a]'
               }`}
             >
               {opt.label}
@@ -112,7 +112,7 @@ export function NotificationInboxDrawer({
         </div>
 
         {/* List */}
-        <div className="flex-1 overflow-y-auto divide-y divide-[#e6e6e6] dark:divide-[#2a2a2e]">
+        <div className="flex-1 overflow-y-auto divide-y divide-[#e6e6e6] dark:divide-[#27272a]">
           {filtered.length === 0 ? (
             <div className="text-center py-16 px-4 text-neutral-400">
               <p className="text-sm font-medium">No notifications in this view</p>
@@ -123,14 +123,14 @@ export function NotificationInboxDrawer({
               <div
                 key={item.id}
                 onClick={() => handleClickItem(item)}
-                className={`p-4 transition-colors cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-900/60 flex items-start gap-3 ${
-                  !item.read ? 'bg-indigo-50/40 dark:bg-indigo-950/20' : ''
+                className={`p-4 transition-colors cursor-pointer hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] flex items-start gap-3 ${
+                  !item.read ? 'bg-[#f7f7f5]/80 dark:bg-[#1b1b1f]/80' : ''
                 }`}
               >
                 {/* Author Avatar */}
                 <div
-                  style={{ backgroundColor: item.avatarColor || '#6366f1' }}
-                  className="w-8 h-8 rounded-full text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs"
+                  style={{ backgroundColor: item.avatarColor || '#000000' }}
+                  className="w-8 h-8 rounded-full text-white font-semibold text-xs flex items-center justify-center shrink-0"
                 >
                   {item.author.slice(0, 2).toUpperCase()}
                 </div>
@@ -139,18 +139,18 @@ export function NotificationInboxDrawer({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1">
                     <span className="font-semibold text-xs truncate">{item.title}</span>
-                    <span className="text-[10px] text-neutral-400 shrink-0 font-mono">
+                    <span className="text-[10px] text-[#71717a] dark:text-[#a1a1aa] shrink-0 font-mono uppercase tracking-[0.04em]">
                       {item.timestamp}
                     </span>
                   </div>
-                  <p className="text-xs text-neutral-600 dark:text-neutral-300 mt-0.5 line-clamp-2">
+                  <p className="text-xs text-[#3f3f46] dark:text-[#d4d4d8] mt-0.5 line-clamp-2">
                     {item.body}
                   </p>
                   <div className="flex items-center gap-2 mt-1.5">
-                    <span className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-[10px] font-mono text-neutral-500 truncate max-w-[190px]">
+                    <span className="px-1.5 py-0.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] text-[10px] font-mono text-[#52525b] dark:text-[#a1a1aa] truncate max-w-[190px]">
                       {item.boardTitle}
                     </span>
-                    <span className="text-[10px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">
+                    <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.05em] text-[#000000] dark:text-[#ffffff] shrink-0">
                       {formatNotificationTypeLabel(item.type)}
                     </span>
                   </div>
@@ -158,7 +158,7 @@ export function NotificationInboxDrawer({
 
                 {/* Read indicator */}
                 {!item.read && (
-                  <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0 mt-1" />
+                  <span className="w-2 h-2 rounded-full bg-[#ff3d8b] shrink-0 mt-1" />
                 )}
               </div>
             ))

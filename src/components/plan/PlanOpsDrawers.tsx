@@ -177,7 +177,7 @@ export const PlanTriageDrawer: React.FC<PlanTriageDrawerProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]">
-      <div className="w-full max-w-xl bg-white dark:bg-[#141416] border-l border-[#e6e6e6] dark:border-[#2a2a2e] h-full flex flex-col shadow-2xl">
+      <div className="w-full max-w-xl bg-white dark:bg-[#141416] border-l border-[#e6e6e6] dark:border-[#2a2a2e] h-full flex flex-col shadow-[0_12px_32px_rgba(0,0,0,0.18)]">
         {/* Header */}
         <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -605,7 +605,7 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <div className="w-full max-w-3xl max-h-[86vh] bg-white dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-3xl max-h-[86vh] bg-white dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden">
         {/* Modal Header + Tabs */}
         <div className="px-5 py-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[#f2f2ef] dark:bg-[#1c1c20] border border-[#e6e6e6] dark:border-[#2a2a2e]">

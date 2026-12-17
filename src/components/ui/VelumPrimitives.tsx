@@ -13,13 +13,13 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
     'bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] border border-[#000000] dark:bg-[#ffffff] dark:hover:bg-[#ededed] dark:text-[#000000] dark:border-[#ffffff]',
   secondary:
-    'bg-[#ffffff] hover:bg-[#f7f7f5] text-[#000000] border border-[#e6e6e6] dark:bg-[#141416] dark:hover:bg-[#1e1e22] dark:text-[#ffffff] dark:border-[#2a2a2e]',
+    'bg-[#ffffff] hover:bg-[#f7f7f5] text-[#000000] border border-[#e6e6e6] dark:bg-[#141416] dark:hover:bg-[#1e1e22] dark:text-[#ffffff] dark:border-[#27272a]',
   magenta:
     'bg-[#ff3d8b] hover:bg-[#e82c78] text-[#ffffff] border border-transparent',
   inverse:
     'bg-[#ffffff] hover:bg-[#f7f7f5] text-[#000000] border border-transparent',
   subtle:
-    'bg-[#f7f7f5] hover:bg-[#ebebea] text-[#000000] border border-[#e6e6e6] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] dark:text-[#ffffff] dark:border-[#2a2a2e]',
+    'bg-[#f7f7f5] hover:bg-[#f1f1f1] text-[#000000] border border-[#e6e6e6] dark:bg-[#1b1b1f] dark:hover:bg-[#252529] dark:text-[#ffffff] dark:border-[#27272a]',
   ghost:
     'bg-transparent hover:bg-[#f7f7f5] text-[#000000] border border-transparent dark:hover:bg-[#1e1e22] dark:text-[#ffffff]',
   danger:
@@ -27,9 +27,9 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  xs: 'min-h-[32px] px-3.5 text-[12px] font-medium tracking-[-0.01em] rounded-[50px] gap-1.5',
-  sm: 'min-h-[36px] px-4 text-[13.5px] font-medium tracking-[-0.01em] rounded-[50px] gap-1.5',
-  md: 'min-h-[40px] px-5 text-[15px] font-medium tracking-[-0.01em] rounded-[50px] gap-2',
+  xs: 'h-8 px-3.5 text-[12px] font-medium tracking-[-0.01em] rounded-[50px] gap-1.5',
+  sm: 'h-9 px-4 text-[13px] font-medium tracking-[-0.01em] rounded-[50px] gap-1.5',
+  md: 'h-10 px-5 text-[14px] font-medium tracking-[-0.01em] rounded-[50px] gap-2',
   lg: 'min-h-[44px] px-[22px] py-2.5 text-[16px] font-medium tracking-[-0.10px] rounded-[50px] gap-2',
 };
 
@@ -63,7 +63,7 @@ export function VelumIconButton({
   type = 'button',
   ...props
 }: VelumIconButtonProps) {
-  const dims = size === 'sm' ? 'w-8 h-8 rounded-full' : 'w-10 h-10 sm:w-9 sm:h-9 rounded-full';
+  const dims = size === 'sm' ? 'w-8 h-8 rounded-full' : 'w-9 h-9 rounded-full';
   return (
     <button
       type={type}
@@ -73,7 +73,7 @@ export function VelumIconButton({
           ? 'bg-white/16 hover:bg-white/24 text-white'
           : active
           ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-          : 'bg-transparent text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22]'
+          : 'bg-[#f7f7f5] text-[#000000] dark:bg-[#1b1b1f] dark:text-[#ffffff] hover:bg-[#f1f1f1] dark:hover:bg-[#252529]'
       } ${className}`}
       {...props}
     />
@@ -104,7 +104,7 @@ export function VelumThemeToggle({
 
 export function VelumKbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="inline-flex items-center justify-center min-w-[20px] px-1.5 py-0.5 text-[10px] font-mono-tabular font-medium rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[#000000] dark:text-[#ffffff] leading-none">
+    <kbd className="inline-flex items-center justify-center min-w-[20px] h-[18px] px-1.5 text-[10px] font-mono-tabular font-medium rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] text-[#000000] dark:text-[#ffffff] leading-none">
       {children}
     </kbd>
   );
@@ -140,10 +140,10 @@ export function getVelumPaperClass(surface: VelumPaperSurface): string {
 export type VelumPlateVariant = 'satin' | 'chamfer' | 'layered' | 'asymmetric' | 'obsidian';
 
 const PLATE_VARIANT_CLASSES: Record<VelumPlateVariant, string> = {
-  satin: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden',
-  chamfer: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden relative',
-  layered: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden',
-  asymmetric: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden',
+  satin: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden',
+  chamfer: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden relative',
+  layered: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden',
+  asymmetric: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden',
   obsidian: 'rounded-[24px] bg-[#1f1d3d] text-[#ffffff] border border-white/10 overflow-hidden',
 };
 

@@ -122,7 +122,7 @@ export function FlowRightPanel({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12.5px]">
-          <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 bg-[#f7f7f5] dark:bg-[#1b1b1f] space-y-2.5">
+          <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 bg-[#f7f7f5] dark:bg-[#1b1b1f] space-y-2.5">
             <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
               <span>{lint.errorCount} Errors</span>
               <span>{lint.warningCount} Warnings</span>
@@ -174,7 +174,7 @@ export function FlowRightPanel({
             {lint.issues.map((issue) => (
               <div
                 key={issue.id}
-                className={`rounded-[10px] border p-3 space-y-1.5 ${
+                className={`rounded-[8px] border p-3 space-y-1.5 ${
                   issue.severity === 'error'
                     ? 'border-[#dc2626]/40 bg-[#f3c9b6]/25 dark:bg-[#7f1d1d]/20'
                     : 'border-[#d97706]/35 bg-[#f4ecd6]/50 dark:bg-[#78350f]/20'
@@ -279,7 +279,7 @@ export function FlowRightPanel({
                         arrivalRatePerHour: Math.max(1, Number(e.target.value) || 1),
                       })
                     }
-                    className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[12px] tabular-nums"
+                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[12px] tabular-nums"
                   />
                 </label>
                 <label className="block space-y-1">
@@ -294,29 +294,29 @@ export function FlowRightPanel({
                         slaTargetMinutes: Math.max(10, Number(e.target.value) || 120),
                       })
                     }
-                    className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[12px] tabular-nums"
+                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[12px] tabular-nums"
                   />
                 </label>
               </div>
 
               {/* P50 / P90 / P99 Lead Time Grid */}
               <div className="grid grid-cols-3 gap-2 font-mono text-center tabular-nums">
-                <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
+                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
                   <div className="text-[15px] font-bold">{monteCarlo.p50Minutes}m</div>
                   <div className="text-[9.5px] uppercase opacity-60 mt-0.5">P50 Median</div>
                 </div>
-                <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
+                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
                   <div className="text-[15px] font-bold">{monteCarlo.p90Minutes}m</div>
                   <div className="text-[9.5px] uppercase opacity-60 mt-0.5">P90 Tail</div>
                 </div>
-                <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
+                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
                   <div className="text-[15px] font-bold">{monteCarlo.p99Minutes}m</div>
                   <div className="text-[9.5px] uppercase opacity-60 mt-0.5">P99 Worst</div>
                 </div>
               </div>
 
               {/* SLA Pass %, Throughput & Flow Efficiency */}
-              <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2 font-mono text-[11.5px] tabular-nums">
+              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2 font-mono text-[11.5px] tabular-nums">
                 <div className="flex justify-between">
                   <span className="opacity-70">SLA Pass Rate (&le;{mcCfg.slaTargetMinutes}m)</span>
                   <span
@@ -353,7 +353,7 @@ export function FlowRightPanel({
                 <div className="font-mono text-[10px] uppercase opacity-65">
                   Lead-Time Distribution ({monteCarlo.trials} Trials)
                 </div>
-                <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 bg-[#ffffff] dark:bg-[#141416]">
+                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 bg-[#ffffff] dark:bg-[#141416]">
                   <svg viewBox="0 0 280 78" className="w-full h-20" aria-label="Monte Carlo histogram">
                     {monteCarlo.histogram.map((bucket, idx) => {
                       const barW = 28;
@@ -420,7 +420,7 @@ export function FlowRightPanel({
                 {baseline ? (
                   <div
                     data-testid="flow-mc-diff-card"
-                    className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-1.5 font-mono text-[11px] tabular-nums"
+                    className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-1.5 font-mono text-[11px] tabular-nums"
                   >
                     <div className="text-[10px] opacity-65">
                       Baseline: {baseline.label} ({baseline.capturedAt})
@@ -564,15 +564,15 @@ export function FlowRightPanel({
                 data-testid="flow-sim-metrics"
                 className="grid grid-cols-3 gap-2 font-mono text-center tabular-nums"
               >
-                <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
+                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
                   <div className="text-[15px] font-bold">{simulation.totalDurationMinutes}m</div>
                   <div className="text-[9.5px] uppercase opacity-60 mt-0.5">Cycle Time</div>
                 </div>
-                <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
+                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
                   <div className="text-[15px] font-bold">${simulation.totalCost}</div>
                   <div className="text-[9.5px] uppercase opacity-60 mt-0.5">Run Cost</div>
                 </div>
-                <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
+                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
                   <div className="text-[15px] font-bold">{simulation.automationPct}%</div>
                   <div className="text-[9.5px] uppercase opacity-60 mt-0.5">Automated</div>
                 </div>
@@ -581,7 +581,7 @@ export function FlowRightPanel({
               {bottleneckNode && (
                 <div
                   data-testid="flow-sim-bottleneck"
-                  className="rounded-[10px] border border-[#dc2626]/40 bg-[#f3c9b6]/30 dark:bg-[#7f1d1d]/25 p-3 space-y-1"
+                  className="rounded-[8px] border border-[#dc2626]/40 bg-[#f3c9b6]/30 dark:bg-[#7f1d1d]/25 p-3 space-y-1"
                 >
                   <div className="font-mono text-[10px] uppercase font-bold text-[#991b1b] dark:text-[#fca5a5]">
                     Primary Bottleneck
@@ -639,7 +639,7 @@ export function FlowRightPanel({
                         onClick={() => onSelectNode(step.nodeId)}
                         className={`w-full text-left px-2.5 py-2 rounded-[8px] border text-[11.5px] flex items-center justify-between gap-2 cursor-pointer ${
                           isActive
-                            ? 'border-[#2563eb] bg-[#d8e6f8]/40 dark:bg-[#1e3a8a]/35 font-semibold'
+                            ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-semibold'
                             : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
                         }`}
                       >
@@ -875,7 +875,7 @@ export function FlowRightPanel({
 
             {/* Boundary Event Host Docking Controls */}
             {(selectedNode.type === 'boundary_sla_event' || selectedNode.type === 'timer_event') && (
-              <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2 bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60">
+              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2 bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60">
                 <span className="font-mono text-[10px] uppercase opacity-65">
                   Boundary Host Task Docking
                 </span>
@@ -892,7 +892,7 @@ export function FlowRightPanel({
                       ...(host ? { laneId: host.laneId, x: Math.round(host.x + 128) } : {}),
                     });
                   }}
-                  className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[12px]"
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[12px]"
                 >
                   <option value="">Standalone (Undocked)</option>
                   {state.nodes
@@ -923,7 +923,7 @@ export function FlowRightPanel({
             {(selectedNode.type === 'business_rule_task' ||
               selectedNode.type === 'xor_gateway' ||
               selectedNode.type === 'or_gateway') && (
-              <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2 bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60">
+              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2 bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10px] uppercase opacity-65">Linked DMN Table</span>
                   <button
@@ -939,7 +939,7 @@ export function FlowRightPanel({
                   onChange={(e) =>
                     onUpdateNode(selectedNode.id, { dmnTableId: e.target.value || undefined })
                   }
-                  className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[12px]"
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[12px]"
                 >
                   <option value="">None linked</option>
                   {(state.dmnTables || []).map((t) => (
@@ -952,7 +952,7 @@ export function FlowRightPanel({
             )}
 
             {selectedNode.type === 'call_subprocess' && (
-              <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2 bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60">
+              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2 bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60">
                 <span className="font-mono text-[10px] uppercase opacity-65">
                   Linked Child Process Board
                 </span>
@@ -963,7 +963,7 @@ export function FlowRightPanel({
                       subProcessSceneId: e.target.value || undefined,
                     })
                   }
-                  className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[12px]"
+                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[12px]"
                 >
                   <option value="">Select Flow board…</option>
                   {flowBoards.map((b) => (
@@ -976,7 +976,7 @@ export function FlowRightPanel({
                   <button
                     type="button"
                     onClick={() => onDrillSubProcess(selectedNode.subProcessSceneId!)}
-                    className="w-full h-7 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold cursor-pointer"
+                    className="w-full h-7 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold cursor-pointer"
                   >
                     Drill Into Sub-Process →
                   </button>
@@ -995,7 +995,7 @@ export function FlowRightPanel({
                   onChange={(e) =>
                     onUpdateNode(selectedNode.id, { riskLevel: e.target.value as FlowRiskLevel })
                   }
-                  className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-1.5 py-1"
+                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-1.5 py-1"
                 >
                   <option value="none">No Risk</option>
                   <option value="low">Low</option>
@@ -1009,7 +1009,7 @@ export function FlowRightPanel({
                       regulationTag: e.target.value as FlowRegulationTag,
                     })
                   }
-                  className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-1.5 py-1"
+                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-1.5 py-1"
                 >
                   <option value="none">No Reg</option>
                   <option value="SOX">SOX</option>
@@ -1023,7 +1023,7 @@ export function FlowRightPanel({
                   placeholder="CTRL-ID"
                   value={selectedNode.controlId || ''}
                   onChange={(e) => onUpdateNode(selectedNode.id, { controlId: e.target.value })}
-                  className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1"
+                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1"
                 />
               </div>
 
@@ -1034,7 +1034,7 @@ export function FlowRightPanel({
                 onChange={(e) =>
                   onUpdateNode(selectedNode.id, { stepGuideCaption: e.target.value })
                 }
-                className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[11.5px]"
+                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[11.5px]"
               />
               <div className="flex items-center gap-2">
                 <input
@@ -1047,7 +1047,7 @@ export function FlowRightPanel({
                 <button
                   type="button"
                   onClick={() => guideImgRef.current?.click()}
-                  className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
+                  className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
                 >
                   {selectedNode.stepGuideImageUrl ? 'Replace Screenshot' : '+ Attach Step Screenshot'}
                 </button>
@@ -1084,7 +1084,7 @@ export function FlowRightPanel({
                         },
                       })
                     }
-                    className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-1.5 py-1 font-mono text-[11px]"
+                    className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-1.5 py-1 font-mono text-[11px]"
                   >
                     <option value="POST">POST</option>
                     <option value="PUT">PUT</option>
@@ -1104,7 +1104,7 @@ export function FlowRightPanel({
                         },
                       })
                     }
-                    className="flex-1 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 font-mono text-[11px]"
+                    className="flex-1 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 font-mono text-[11px]"
                   />
                 </div>
               </div>
@@ -1127,7 +1127,7 @@ export function FlowRightPanel({
                     return (
                       <div
                         key={edge.id}
-                        className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2"
+                        className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2 text-[11.5px]">
                           <span className="font-semibold truncate">

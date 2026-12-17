@@ -212,7 +212,7 @@ export function UnifiedCommandPalette({
                     type="button"
                     onMouseEnter={() => setSelectedIdx(idx)}
                     onClick={row.onSelect}
-                    className={`w-full px-3 py-2 rounded-[10px] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                    className={`w-full px-3 py-2 rounded-[8px] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                         : 'text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23]'

@@ -390,7 +390,7 @@ export function PlanItemInspector({
         </div>
 
         {/* Sub-Tasks Checklist */}
-        <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-2.5">
+        <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-70">
               Sub-Tasks ({subtaskProg.done}/{subtaskProg.total})
@@ -415,7 +415,7 @@ export function PlanItemInspector({
             {(item.subtasks || []).map((st) => (
               <div
                 key={st.id}
-                className="flex items-center justify-between gap-2 text-[12px] bg-[#ffffff] dark:bg-[#141416] rounded-[7px] px-2.5 py-1.5 border border-[#e6e6e6] dark:border-[#2a2a2e]"
+                className="flex items-center justify-between gap-2 text-[12px] bg-[#ffffff] dark:bg-[#141416] rounded-[8px] px-2.5 py-1.5 border border-[#e6e6e6] dark:border-[#2a2a2e]"
               >
                 <label className="flex items-center gap-2 cursor-pointer min-w-0 flex-1">
                   <input
@@ -447,13 +447,13 @@ export function PlanItemInspector({
               value={newSubtaskTitle}
               onChange={(e) => setNewSubtaskTitle(e.target.value)}
               placeholder="Add sub-task checklist item…"
-              className="flex-1 min-w-0 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2.5 py-1.5 text-[12px]"
+              className="flex-1 min-w-0 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2.5 py-1.5 text-[12px]"
             />
             <button
               type="submit"
               data-testid="inspector-subtask-add"
               disabled={!newSubtaskTitle.trim()}
-              className="h-8 px-2.5 rounded-[7px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold disabled:opacity-40 cursor-pointer"
+              className="h-8 px-2.5 rounded-[8px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold disabled:opacity-40 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
@@ -461,7 +461,7 @@ export function PlanItemInspector({
         </div>
 
         {/* Customer Requests & ARR */}
-        <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-2.5">
+        <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-70 inline-flex items-center gap-1">
               <DollarSign className="w-3 h-3 text-[#16a34a]" /> Customer Demand
@@ -476,7 +476,7 @@ export function PlanItemInspector({
               {(item.customerRequests || []).map((req) => (
                 <div
                   key={req.id}
-                  className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-2 text-[11.5px]"
+                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-2 text-[11.5px]"
                 >
                   <div className="flex items-center justify-between gap-2 font-semibold">
                     <span>{req.accountName}</span>
@@ -498,14 +498,14 @@ export function PlanItemInspector({
                 value={newAccountName}
                 onChange={(e) => setNewAccountName(e.target.value)}
                 placeholder="Account name"
-                className="col-span-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
+                className="col-span-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
               />
               <input
                 type="number"
                 value={newAccountArr}
                 onChange={(e) => setNewAccountArr(e.target.value)}
                 placeholder="ARR $"
-                className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 font-mono text-[11.5px]"
+                className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 font-mono text-[11.5px]"
               />
             </div>
             <div className="flex items-center gap-1.5">
@@ -514,13 +514,13 @@ export function PlanItemInspector({
                 value={newAccountQuote}
                 onChange={(e) => setNewAccountQuote(e.target.value)}
                 placeholder="Customer quote or deal blocker..."
-                className="flex-1 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
+                className="flex-1 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
               />
               <button
                 type="submit"
                 data-testid="inspector-customer-add"
                 disabled={!newAccountName.trim()}
-                className="h-7 px-2.5 rounded-[7px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] text-[11px] font-semibold disabled:opacity-40 cursor-pointer"
+                className="h-7 px-2.5 rounded-[8px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] text-[11px] font-semibold disabled:opacity-40 cursor-pointer"
               >
                 Add
               </button>
@@ -529,7 +529,7 @@ export function PlanItemInspector({
         </div>
 
         {/* Schedule Window Controls */}
-        <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-3">
+        <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-3">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10.5px] uppercase opacity-70">Schedule Window</span>
             <span className="font-mono text-[11px] font-medium">
@@ -632,7 +632,7 @@ export function PlanItemInspector({
               {branchCopied ? 'Copied' : 'Copy Branch'}
             </button>
           </div>
-          <div className="px-2.5 py-1.5 rounded-[7px] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] truncate opacity-80">
+          <div className="px-2.5 py-1.5 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] truncate opacity-80">
             {gitBranch}
           </div>
 
@@ -644,7 +644,7 @@ export function PlanItemInspector({
                 placeholder="v2.4.0"
                 value={item.releaseVersion || ''}
                 onChange={(e) => onUpdate({ releaseVersion: e.target.value || undefined })}
-                className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 font-mono text-[12px]"
+                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 font-mono text-[12px]"
               />
             </label>
             <label className="space-y-1">
@@ -652,7 +652,7 @@ export function PlanItemInspector({
               <select
                 value={item.recurrence || 'none'}
                 onChange={(e) => onUpdate({ recurrence: e.target.value as PlanRecurrence })}
-                className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[12px]"
+                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[12px]"
               >
                 <option value="none" className="text-[#000000]">One-time</option>
                 <option value="weekly" className="text-[#000000]">Weekly</option>
@@ -669,7 +669,7 @@ export function PlanItemInspector({
               placeholder="https://github.com/org/repo/pull/..."
               value={item.prUrl || ''}
               onChange={(e) => onUpdate({ prUrl: e.target.value || undefined })}
-              className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
+              className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
             />
           </label>
         </div>
@@ -688,7 +688,7 @@ export function PlanItemInspector({
                         customFields: { ...(item.customFields || {}), [cf.id]: e.target.value },
                       })
                     }
-                    className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[12px]"
+                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[12px]"
                   >
                     <option value="" className="text-[#000000]">—</option>
                     {cf.options.map((opt) => (
@@ -709,7 +709,7 @@ export function PlanItemInspector({
                         },
                       })
                     }
-                    className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[12px]"
+                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[12px]"
                   />
                 )}
               </label>

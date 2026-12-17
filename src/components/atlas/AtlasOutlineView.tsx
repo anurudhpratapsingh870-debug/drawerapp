@@ -118,7 +118,7 @@ export function AtlasOutlineView({
                         onToggleCollapse(node.id);
                       }}
                       aria-label={node.collapsed ? 'Expand branch' : 'Collapse branch'}
-                      className="w-5 h-5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10px] font-mono flex items-center justify-center shrink-0 cursor-pointer"
+                      className="w-5 h-5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10px] font-mono flex items-center justify-center shrink-0 cursor-pointer"
                     >
                       {node.collapsed ? '+' : '−'}
                     </button>
@@ -191,7 +191,7 @@ export function AtlasOutlineView({
                       }}
                       title="Move up (Alt+Up)"
                       aria-label={`Move ${node.title} up`}
-                      className="w-6 h-6 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10px] font-mono cursor-pointer"
+                      className="w-6 h-6 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10px] font-mono cursor-pointer"
                     >
                       ↑
                     </button>
@@ -203,7 +203,7 @@ export function AtlasOutlineView({
                       }}
                       title="Move down (Alt+Down)"
                       aria-label={`Move ${node.title} down`}
-                      className="w-6 h-6 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10px] font-mono cursor-pointer"
+                      className="w-6 h-6 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10px] font-mono cursor-pointer"
                     >
                       ↓
                     </button>
@@ -215,7 +215,7 @@ export function AtlasOutlineView({
                       }}
                       title="Nest under previous sibling"
                       aria-label={`Indent ${node.title}`}
-                      className="w-6 h-6 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10px] font-mono cursor-pointer"
+                      className="w-6 h-6 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10px] font-mono cursor-pointer"
                     >
                       →
                     </button>
@@ -228,7 +228,7 @@ export function AtlasOutlineView({
                         }}
                         title="Outdent (Shift+Tab)"
                         aria-label={`Outdent ${node.title}`}
-                        className="w-6 h-6 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10px] font-mono cursor-pointer"
+                        className="w-6 h-6 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10px] font-mono cursor-pointer"
                       >
                         ←
                       </button>

@@ -194,7 +194,7 @@ export function FloatingTextToolbar({
             title="Font family"
             aria-label={`Font family: ${currentFont.label}`}
             aria-expanded={openMenu === 'font'}
-            className="h-7 px-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+            className="h-7 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
           >
             <span style={{ fontFamily: currentFont.previewFont }}>{currentFont.label}</span>
             <IconChevronDown size={11} className="opacity-65" />
@@ -204,7 +204,7 @@ export function FloatingTextToolbar({
               role="listbox"
               aria-label="Select font family"
               onMouseDown={preventBlur}
-              className="absolute top-9 left-0 z-50 w-44 rounded-[11px] velum-menu-surface p-1 space-y-0.5"
+              className="absolute top-9 left-0 z-50 w-44 rounded-[8px] velum-menu-surface p-1 space-y-0.5"
             >
               {FONT_CHOICES.map((fc) => {
                 const active = currentFontId === fc.id;
@@ -218,7 +218,7 @@ export function FloatingTextToolbar({
                       onPatchElement({ fontFamily: fc.id }, `Font ${fc.label}`);
                       setOpenMenu(null);
                     }}
-                    className={`w-full px-2.5 py-1.5 rounded-[7px] text-left text-[12px] flex items-center justify-between cursor-pointer ${
+                    className={`w-full px-2.5 py-1.5 rounded-[8px] text-left text-[12px] flex items-center justify-between cursor-pointer ${
                       active
                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                         : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
@@ -234,7 +234,7 @@ export function FloatingTextToolbar({
         </div>
 
         {/* Font Size Stepper */}
-        <div className="relative inline-flex items-center rounded-[7px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]/70 px-0.5">
+        <div className="relative inline-flex items-center rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]/70 px-0.5">
           <button
             type="button"
             data-testid="ftb-size-dec"
@@ -242,7 +242,7 @@ export function FloatingTextToolbar({
             onClick={() => stepFontSize(-2)}
             title="Decrease font size"
             aria-label="Decrease font size"
-            className="w-5.5 h-6 rounded-[5px] hover:bg-[var(--velum-surface)] text-[12px] font-semibold flex items-center justify-center cursor-pointer"
+            className="w-5.5 h-6 rounded-[6px] hover:bg-[var(--velum-surface)] text-[12px] font-semibold flex items-center justify-center cursor-pointer"
           >
             −
           </button>
@@ -264,7 +264,7 @@ export function FloatingTextToolbar({
             onClick={() => stepFontSize(2)}
             title="Increase font size"
             aria-label="Increase font size"
-            className="w-5.5 h-6 rounded-[5px] hover:bg-[var(--velum-surface)] text-[12px] font-semibold flex items-center justify-center cursor-pointer"
+            className="w-5.5 h-6 rounded-[6px] hover:bg-[var(--velum-surface)] text-[12px] font-semibold flex items-center justify-center cursor-pointer"
           >
             +
           </button>
@@ -272,7 +272,7 @@ export function FloatingTextToolbar({
           {openMenu === 'size' && (
             <div
               onMouseDown={preventBlur}
-              className="absolute top-8.5 left-1/2 -translate-x-1/2 z-50 w-44 rounded-[11px] velum-menu-surface p-2 space-y-1.5"
+              className="absolute top-8.5 left-1/2 -translate-x-1/2 z-50 w-44 rounded-[8px] velum-menu-surface p-2 space-y-1.5"
             >
               <div className="grid grid-cols-5 gap-1">
                 {SIZE_PRESETS.map((p) => (
@@ -304,7 +304,7 @@ export function FloatingTextToolbar({
                       onPatchElement({ fontSize: sz }, `Font Size ${sz}px`);
                       setOpenMenu(null);
                     }}
-                    className="px-1.5 py-0.5 rounded-[5px] text-[10.5px] font-mono-tabular hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
+                    className="px-1.5 py-0.5 rounded-[6px] text-[10.5px] font-mono-tabular hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] cursor-pointer"
                   >
                     {sz}px
                   </button>
@@ -318,7 +318,7 @@ export function FloatingTextToolbar({
           <>
             <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
             <div
-              className="inline-flex items-center rounded-[7px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]/70 p-0.5 gap-0.5"
+              className="inline-flex items-center rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]/70 p-0.5 gap-0.5"
               role="group"
               aria-label="Heading level"
             >
@@ -340,7 +340,7 @@ export function FloatingTextToolbar({
                     onClick={() => onToggleHeading(item.level)}
                     title={item.title}
                     aria-pressed={active}
-                    className={`h-6 px-1.5 rounded-[5px] text-[10.5px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
+                    className={`h-6 px-1.5 rounded-[6px] text-[10.5px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
                       active
                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                         : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)]'
@@ -371,7 +371,7 @@ export function FloatingTextToolbar({
           title="Bold (⌘B)"
           aria-label="Bold"
           aria-pressed={!isEditing && element.fontWeight === 'bold'}
-          className={`w-7 h-7 rounded-[7px] text-[12px] font-bold flex items-center justify-center transition-colors cursor-pointer ${
+          className={`w-7 h-7 rounded-[8px] text-[12px] font-bold flex items-center justify-center transition-colors cursor-pointer ${
             !isEditing && element.fontWeight === 'bold'
               ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
               : 'hover:bg-[var(--velum-surface-muted)]'
@@ -394,7 +394,7 @@ export function FloatingTextToolbar({
           title="Italic (⌘I)"
           aria-label="Italic"
           aria-pressed={!isEditing && element.fontStyle === 'italic'}
-          className={`w-7 h-7 rounded-[7px] text-[12px] italic font-serif font-semibold flex items-center justify-center transition-colors cursor-pointer ${
+          className={`w-7 h-7 rounded-[8px] text-[12px] italic font-serif font-semibold flex items-center justify-center transition-colors cursor-pointer ${
             !isEditing && element.fontStyle === 'italic'
               ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
               : 'hover:bg-[var(--velum-surface-muted)]'
@@ -410,7 +410,7 @@ export function FloatingTextToolbar({
           onClick={() => onApplyInlineFormat('underline')}
           title="Underline (⌘U)"
           aria-label="Underline"
-          className="w-7 h-7 rounded-[7px] text-[12px] underline font-semibold hover:bg-[var(--velum-surface-muted)] flex items-center justify-center cursor-pointer"
+          className="w-7 h-7 rounded-[8px] text-[12px] underline font-semibold hover:bg-[var(--velum-surface-muted)] flex items-center justify-center cursor-pointer"
         >
           U
         </button>
@@ -422,7 +422,7 @@ export function FloatingTextToolbar({
           onClick={() => onApplyInlineFormat('strike')}
           title="Strikethrough (⌘⇧X)"
           aria-label="Strikethrough"
-          className="w-7 h-7 rounded-[7px] text-[12px] line-through font-semibold hover:bg-[var(--velum-surface-muted)] flex items-center justify-center cursor-pointer"
+          className="w-7 h-7 rounded-[8px] text-[12px] line-through font-semibold hover:bg-[var(--velum-surface-muted)] flex items-center justify-center cursor-pointer"
         >
           S
         </button>
@@ -434,7 +434,7 @@ export function FloatingTextToolbar({
           onClick={() => onApplyInlineFormat('code')}
           title="Inline code pill"
           aria-label="Inline code"
-          className="h-7 px-1.5 rounded-[7px] text-[10.5px] font-mono-tabular font-semibold hover:bg-[var(--velum-surface-muted)] flex items-center justify-center cursor-pointer"
+          className="h-7 px-1.5 rounded-[8px] text-[10.5px] font-mono-tabular font-semibold hover:bg-[var(--velum-surface-muted)] flex items-center justify-center cursor-pointer"
         >
           {'</>'}
         </button>
@@ -563,7 +563,7 @@ export function FloatingTextToolbar({
             }}
             title="Add link (⌘K)"
             aria-label="Insert hyperlink"
-            className={`w-7 h-7 rounded-[7px] flex items-center justify-center cursor-pointer ${
+            className={`w-7 h-7 rounded-[8px] flex items-center justify-center cursor-pointer ${
               openMenu === 'link'
                 ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                 : 'hover:bg-[var(--velum-surface-muted)]'
@@ -574,7 +574,7 @@ export function FloatingTextToolbar({
           {openMenu === 'link' && (
             <form
               onSubmit={handleSubmitLink}
-              className="absolute top-9 right-0 z-50 w-64 rounded-[12px] velum-menu-surface p-2 space-y-1.5"
+              className="absolute top-9 right-0 z-50 w-64 rounded-[16px] velum-menu-surface p-2 space-y-1.5"
             >
               <label className="block text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Link URL (https://)
@@ -590,12 +590,12 @@ export function FloatingTextToolbar({
                     setLinkError('');
                   }}
                   placeholder="https://velum.dev"
-                  className="flex-1 h-7 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                  className="flex-1 h-7 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                 />
                 <button
                   type="submit"
                   data-testid="ftb-link-apply-btn"
-                  className="h-7 px-2.5 rounded-[7px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer"
+                  className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer"
                 >
                   Apply
                 </button>
@@ -614,7 +614,7 @@ export function FloatingTextToolbar({
             onClick={() => setOpenMenu((m) => (m === 'highlight' ? null : 'highlight'))}
             title="Highlight background pill"
             aria-label="Highlight color"
-            className="w-7 h-7 rounded-[7px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center cursor-pointer"
+            className="w-7 h-7 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center cursor-pointer"
           >
             <span
               className="w-4 h-4 rounded-[4px] border border-black/20 flex items-center justify-center text-[9.5px] font-bold"
@@ -630,7 +630,7 @@ export function FloatingTextToolbar({
           {openMenu === 'highlight' && (
             <div
               onMouseDown={preventBlur}
-              className="absolute top-9 right-0 z-50 w-44 rounded-[11px] velum-menu-surface p-2 space-y-1.5"
+              className="absolute top-9 right-0 z-50 w-44 rounded-[8px] velum-menu-surface p-2 space-y-1.5"
             >
               <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Highlight Pill
@@ -647,7 +647,7 @@ export function FloatingTextToolbar({
                     }}
                     title={sw.label}
                     aria-label={`Highlight ${sw.label}`}
-                    className={`w-5.5 h-5.5 rounded-[5px] border cursor-pointer ${
+                    className={`w-5.5 h-5.5 rounded-[6px] border cursor-pointer ${
                       currentHighlight === sw.color
                         ? 'ring-2 ring-[var(--velum-accent)] border-transparent'
                         : 'border-black/15'
@@ -687,7 +687,7 @@ export function FloatingTextToolbar({
             onClick={() => setOpenMenu((m) => (m === 'color' ? null : 'color'))}
             title="Text ink color"
             aria-label="Text color"
-            className="w-7 h-7 rounded-[7px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center cursor-pointer"
+            className="w-7 h-7 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center cursor-pointer"
           >
             <span
               className="w-4 h-4 rounded-full border border-black/15 dark:border-white/25"
@@ -697,7 +697,7 @@ export function FloatingTextToolbar({
           {openMenu === 'color' && (
             <div
               onMouseDown={preventBlur}
-              className="absolute top-9 right-0 z-50 w-40 rounded-[11px] velum-menu-surface p-2"
+              className="absolute top-9 right-0 z-50 w-40 rounded-[8px] velum-menu-surface p-2"
             >
               <div className="grid grid-cols-4 gap-1.5">
                 {COLOR_DOT_STROKES.slice(0, 12).map((sw) => (

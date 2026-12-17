@@ -395,7 +395,7 @@ export function DeckInspectorPanel({
                 data-testid={`deck-polish-${mode}`}
                 disabled={aiPolishing !== null}
                 onClick={() => void handleAiPolish(mode)}
-                className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium disabled:opacity-45 cursor-pointer"
+                className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium disabled:opacity-45 cursor-pointer"
               >
                 {aiPolishing === mode ? 'Polishing…' : label}
               </button>

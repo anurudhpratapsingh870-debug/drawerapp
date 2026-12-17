@@ -308,7 +308,7 @@ export function WorkspaceShareModal({
                     type="button"
                     disabled={disabled}
                     onClick={() => applyMode(mode.id)}
-                    className={`text-left p-3.5 rounded-[14px] transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                    className={`text-left p-3.5 rounded-[16px] transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                       active
                         ? 'border-2 border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1f1f23]'
                         : 'border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000]/45 dark:hover:border-white/40'
@@ -440,7 +440,7 @@ export function WorkspaceShareModal({
                 </div>
 
                 {/* Server-Enforced Passcode & Link Expiration */}
-                <div className="rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5 space-y-2.5">
+                <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[12px] font-semibold text-[#000000] dark:text-[#ffffff]">
                       Server Passcode &amp; Expiration

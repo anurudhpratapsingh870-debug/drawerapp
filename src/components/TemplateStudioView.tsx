@@ -512,7 +512,7 @@ export function TemplateStudioView({
             <div
               role="tablist"
               aria-label="Template placement mode"
-              className="inline-flex items-center p-0.5 rounded-xl bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]"
+              className="inline-flex items-center p-0.5 rounded-[50px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]"
             >
               <button
                 type="button"
@@ -520,9 +520,9 @@ export function TemplateStudioView({
                 aria-selected={actionMode === 'insert'}
                 data-testid="template-mode-insert"
                 onClick={() => setActionMode('insert')}
-                className={`px-3 py-1.5 rounded-[10px] text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[50px] text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   actionMode === 'insert'
-                    ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--velum-shadow-xs)]'
+                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                     : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -534,9 +534,9 @@ export function TemplateStudioView({
                 aria-selected={actionMode === 'create'}
                 data-testid="template-mode-create"
                 onClick={() => setActionMode('create')}
-                className={`px-3 py-1.5 rounded-[10px] text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[50px] text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   actionMode === 'create'
-                    ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--velum-shadow-xs)]'
+                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                     : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -1443,7 +1443,7 @@ export function TemplateStudioView({
                       <div
                         role="radiogroup"
                         aria-label="Template starter content variant"
-                        className="grid grid-cols-2 p-0.5 rounded-xl bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]"
+                        className="grid grid-cols-2 p-0.5 rounded-[50px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]"
                       >
                         <button
                           type="button"
@@ -1451,9 +1451,9 @@ export function TemplateStudioView({
                           aria-checked={variant === 'populated'}
                           data-testid="template-variant-populated"
                           onClick={() => setVariant('populated')}
-                          className={`py-1.5 px-2.5 rounded-[10px] text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                          className={`py-1.5 px-2.5 rounded-[50px] text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                             variant === 'populated'
-                              ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--velum-shadow-xs)]'
+                              ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                               : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                           }`}
                         >
@@ -1465,9 +1465,9 @@ export function TemplateStudioView({
                           aria-checked={variant === 'skeleton'}
                           data-testid="template-variant-skeleton"
                           onClick={() => setVariant('skeleton')}
-                          className={`py-1.5 px-2.5 rounded-[10px] text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                          className={`py-1.5 px-2.5 rounded-[50px] text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                             variant === 'skeleton'
-                              ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--velum-shadow-xs)]'
+                              ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                               : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                           }`}
                         >
@@ -1668,7 +1668,7 @@ export function TemplateStudioView({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[1040px] h-[min(760px,88dvh)] rounded-2xl border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-2xl flex flex-col overflow-hidden"
+            className="w-full max-w-[1040px] h-[min(760px,88dvh)] rounded-2xl border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
           >
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--velum-border)]">
               <div className="min-w-0">

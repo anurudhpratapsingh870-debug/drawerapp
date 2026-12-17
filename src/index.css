@@ -158,7 +158,7 @@
     --font-cursive: 'Caveat', 'Dancing Script', cursive;
     --font-hand: 'Caveat', 'Kalam', cursive;
 
-    /* Border Radius Tokens */
+    /* Exact Figma DESIGN.md Border Radius Tokens */
     --radius-xs: 2px;
     --radius-sm: 6px;
     --radius-md: 8px;
@@ -183,7 +183,7 @@
     --shadow-l2: 0 4px 16px rgba(0, 0, 0, 0.06);
     --shadow-l3: 0 12px 32px rgba(0, 0, 0, 0.18);
 
-    /* Unified Velum Semantic Tokens Mapped Strictly to Figma Design System */
+    /* Unified Calque Light Tokens — Exact Figma Monochrome Chrome + Paper Surfaces */
     --velum-bg: #ffffff;
     --velum-canvas-bg: #ffffff;
     --velum-surface: #ffffff;
@@ -199,13 +199,13 @@
     --velum-ink-secondary: #262626;
     --velum-ink-muted: #525252;
 
-    /* Primary Monochrome Action & Semantic Tokens */
+    /* Primary Monochrome Action & Figma Semantic Accents */
     --velum-accent: #000000;
-    --velum-accent-hover: #1f1f1f;
+    --velum-accent-hover: #1a1a1a;
     --velum-accent-soft: #f7f7f5;
     --velum-accent-ink: #000000;
     --velum-on-accent: #ffffff;
-    --velum-accent-ring: rgba(0, 0, 0, 0.14);
+    --velum-accent-ring: rgba(0, 0, 0, 0.16);
     --velum-selection-halo: #000000;
     --velum-snap-guide: #ff3d8b;
     --velum-nib: #ff3d8b;
@@ -214,7 +214,7 @@
     --velum-pine: #1ea64a;
     --velum-danger: #dc2626;
 
-    /* Restraint Elevation Shadows */
+    /* Figma DESIGN.md Restraint Elevation Shadows (L0 Flat -> L3 Modal) */
     --velum-shadow-xs: none;
     --velum-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.04);
     --velum-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.06);
@@ -226,9 +226,9 @@
     --velum-scroll-thumb: rgba(0, 0, 0, 0.16);
     --velum-scroll-thumb-hover: rgba(0, 0, 0, 0.34);
 
-    /* Segmented Control Tokens */
-    --velum-segment-track: #ecece8;
-    --velum-segment-active: #ffffff;
+    /* Segmented Control Tokens (Figma Selected = Primary Black Surface) */
+    --velum-segment-track: #f7f7f5;
+    --velum-segment-active: #000000;
 
     /* Motion Tokens */
     --velum-ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -247,10 +247,11 @@
     --inverse-ink: #000000;
     --on-inverse-soft: rgba(255, 255, 255, 0.16);
 
+    /* High-Contrast Monochrome Dark Mode Layering */
     --velum-bg: #0a0a0b;
     --velum-canvas-bg: #0e0e10;
     --velum-surface: #141416;
-    --velum-surface-muted: #1c1c20;
+    --velum-surface-muted: #1b1b1f;
     --velum-surface-hover: #252529;
     --velum-surface-elevated: rgba(20, 20, 22, 0.98);
     --velum-surface-rail: rgba(20, 20, 22, 0.98);
@@ -263,8 +264,8 @@
     --velum-ink-muted: #a1a1aa;
 
     --velum-accent: #ffffff;
-    --velum-accent-hover: #e4e4e7;
-    --velum-accent-soft: rgba(255, 255, 255, 0.1);
+    --velum-accent-hover: #ededed;
+    --velum-accent-soft: #1b1b1f;
     --velum-accent-ink: #ffffff;
     --velum-on-accent: #000000;
     --velum-accent-ring: rgba(255, 255, 255, 0.24);
@@ -278,7 +279,7 @@
 
     --velum-shadow-xs: none;
     --velum-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.35);
-    --velum-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.48);
+    --velum-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
     --velum-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.65);
     --velum-plate-shadow: none;
     --velum-plate-shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.5);
@@ -287,11 +288,11 @@
     --velum-scroll-thumb-hover: rgba(255, 255, 255, 0.34);
 
     --velum-segment-track: #161618;
-    --velum-segment-active: #27272a;
+    --velum-segment-active: #ffffff;
   }
 
   /* ============================================================================
-   * UNIFIED EDITORIAL MONOCHROME WORKSPACE MODES (Sketch, Workshop, Architect)
+   * UNIFIED FIGMA MONOCHROME WORKSPACE MODES (Sketch, Workshop, Architect)
    * ============================================================================ */
   [data-workspace-mode="sketch"] {
     --velum-bg: #ffffff;
@@ -299,8 +300,10 @@
     --velum-surface: #ffffff;
     --velum-border: #e6e6e6;
     --velum-accent: #000000;
-    --velum-accent-hover: #262626;
+    --velum-accent-hover: #1a1a1a;
     --velum-accent-soft: #f7f7f5;
+    --velum-accent-ink: #000000;
+    --velum-on-accent: #ffffff;
     --velum-selection-halo: #000000;
   }
 
@@ -313,6 +316,7 @@
     --velum-accent: #c5b0f4;
     --velum-accent-hover: #d8c8fa;
     --velum-accent-soft: rgba(197, 176, 244, 0.16);
+    --velum-accent-ink: #d8c8fa;
     --velum-on-accent: #0a0a0b;
     --velum-selection-halo: #c5b0f4;
   }
@@ -334,8 +338,10 @@
     --velum-surface: #ffffff;
     --velum-border: #e6e6e6;
     --velum-accent: #000000;
-    --velum-accent-hover: #262626;
+    --velum-accent-hover: #1a1a1a;
     --velum-accent-soft: #f7f7f5;
+    --velum-accent-ink: #000000;
+    --velum-on-accent: #ffffff;
     --velum-selection-halo: #000000;
   }
 
@@ -344,17 +350,19 @@
     --velum-bg: #0a0a0b;
     --velum-canvas-bg: #0e0e10;
     --velum-surface: #141416;
+    --velum-surface-muted: #1b1b1f;
     --velum-border: #27272a;
     --velum-accent: #dceeb1;
     --velum-accent-hover: #eaf5cc;
-    --velum-accent-soft: rgba(220, 238, 177, 0.15);
+    --velum-accent-soft: rgba(220, 238, 177, 0.16);
+    --velum-accent-ink: #dceeb1;
     --velum-on-accent: #0a0a0b;
     --velum-selection-halo: #dceeb1;
   }
 
   [data-workspace-mode="workshop"] .velum-instrument-rail {
     border-radius: 16px;
-    box-shadow: var(--shadow-l2);
+    box-shadow: var(--velum-shadow-md);
   }
 
   [data-workspace-mode="pro"] {
@@ -363,8 +371,10 @@
     --velum-surface: #ffffff;
     --velum-border: #e6e6e6;
     --velum-accent: #000000;
-    --velum-accent-hover: #262626;
+    --velum-accent-hover: #1a1a1a;
     --velum-accent-soft: #f7f7f5;
+    --velum-accent-ink: #000000;
+    --velum-on-accent: #ffffff;
     --velum-selection-halo: #000000;
   }
 
@@ -373,10 +383,12 @@
     --velum-bg: #0a0a0b;
     --velum-canvas-bg: #0e0e10;
     --velum-surface: #141416;
+    --velum-surface-muted: #1b1b1f;
     --velum-border: #27272a;
     --velum-accent: #f3c9b6;
     --velum-accent-hover: #f8ddd0;
     --velum-accent-soft: rgba(243, 201, 182, 0.16);
+    --velum-accent-ink: #f3c9b6;
     --velum-on-accent: #0a0a0b;
     --velum-selection-halo: #f3c9b6;
   }
@@ -1077,9 +1089,172 @@
   .dark .velum-instrument-rail {
     background-color: var(--velum-surface-elevated);
     border-color: var(--velum-border);
-    box-shadow:
-      var(--velum-shadow-sm),
-      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    box-shadow: var(--velum-shadow-md);
+  }
+
+  /* Unified V3 Figma DESIGN.md Primitives Across Studios (48px / 8px Grid / Pill CTAs / Hairline L1) */
+  .calque-header {
+    height: 48px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 12px;
+    background-color: var(--velum-surface);
+    border-bottom: 1px solid var(--velum-border);
+    position: relative;
+    z-index: 40;
+  }
+
+  .calque-segment-track {
+    height: 32px;
+    padding: 2px;
+    border-radius: 50px;
+    background-color: var(--velum-segment-track);
+    border: 1px solid var(--velum-border);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .calque-segment-btn {
+    height: 26px;
+    padding: 0 12px;
+    border-radius: 50px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+    cursor: pointer;
+    color: var(--velum-ink-secondary);
+    transition: background-color 140ms var(--velum-ease), color 140ms var(--velum-ease), transform 110ms var(--velum-ease);
+  }
+
+  .calque-segment-btn:hover {
+    color: var(--velum-ink);
+  }
+
+  .calque-segment-btn[data-active="true"] {
+    background-color: var(--velum-accent);
+    color: var(--velum-on-accent);
+    font-weight: 600;
+  }
+
+  .calque-dock {
+    border-radius: 16px;
+    background-color: var(--velum-surface-elevated);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--velum-border);
+    box-shadow: var(--velum-shadow-md);
+    padding: 4px;
+  }
+
+  .calque-tool-btn {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    color: var(--velum-ink-secondary);
+    transition: background-color 130ms var(--velum-ease), color 130ms var(--velum-ease), transform 110ms var(--velum-ease);
+  }
+
+  .calque-tool-btn:hover {
+    background-color: var(--velum-surface-muted);
+    color: var(--velum-ink);
+  }
+
+  .calque-tool-btn[data-active="true"] {
+    background-color: var(--velum-accent);
+    color: var(--velum-on-accent);
+  }
+
+  .calque-inspector {
+    border-radius: 16px;
+    background-color: var(--velum-surface);
+    border: 1px solid var(--velum-border);
+    box-shadow: var(--velum-shadow-md);
+  }
+
+  .calque-btn-primary {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 50px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    background-color: var(--velum-accent);
+    color: var(--velum-on-accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 140ms var(--velum-ease), transform 110ms var(--velum-ease);
+  }
+
+  .calque-btn-primary:hover {
+    background-color: var(--velum-accent-hover);
+  }
+
+  .calque-btn-primary:active {
+    transform: scale(0.97);
+  }
+
+  .calque-btn-secondary {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 50px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    background-color: var(--velum-surface);
+    color: var(--velum-ink);
+    border: 1px solid var(--velum-border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 140ms var(--velum-ease), border-color 140ms var(--velum-ease), transform 110ms var(--velum-ease);
+  }
+
+  .calque-btn-secondary:hover {
+    background-color: var(--velum-surface-muted);
+    border-color: var(--velum-border-strong);
+  }
+
+  .calque-icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9999px;
+    background-color: var(--velum-surface-muted);
+    color: var(--velum-ink);
+    border: 1px solid var(--velum-border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 140ms var(--velum-ease), transform 110ms var(--velum-ease);
+  }
+
+  .calque-icon-btn:hover {
+    background-color: var(--velum-surface-hover);
   }
 }
 

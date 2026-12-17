@@ -355,7 +355,7 @@ export function InspectorSidebar({
       {/* 3-Tab Bar for Shape(s) */}
       {primary && !isConnectorOnly && (
         <div className="px-2.5 pt-2 pb-1.5 border-b border-[var(--velum-border)]">
-          <div className="grid grid-cols-3 gap-1 p-0.5 rounded-[9px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+          <div className="grid grid-cols-3 gap-1 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
             {(['style', 'text', 'arrange'] as InspectorTab[]).map((tab) => {
               const active = activeTab === tab;
               return (
@@ -364,7 +364,7 @@ export function InspectorSidebar({
                   type="button"
                   data-testid={`inspector-tab-${tab}`}
                   onClick={() => setActiveTab(tab)}
-                  className={`h-7 rounded-[7px] text-[11.5px] font-semibold capitalize transition-all cursor-pointer ${
+                  className={`h-7 rounded-[8px] text-[11.5px] font-semibold capitalize transition-all cursor-pointer ${
                     active
                       ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
                       : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -399,7 +399,7 @@ export function InspectorSidebar({
                           type="button"
                           data-testid={`sketch-palette-${pal.id}`}
                           onClick={() => onApplySketchPalette?.(pal.id)}
-                          className={`w-full p-2 rounded-[10px] border text-left transition-all cursor-pointer ${
+                          className={`w-full p-2 rounded-[8px] border text-left transition-all cursor-pointer ${
                             active
                               ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)]/55'
                               : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)]'
@@ -649,7 +649,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="inspector-timer-toggle"
                       onClick={() => onToggleTimerRunning?.()}
-                      className={`h-8 rounded-[9px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                      className={`h-8 rounded-[8px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
                         workshopTimerRunning
                           ? 'bg-amber-500 hover:bg-amber-600 text-white'
                           : 'bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)]'
@@ -661,7 +661,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="inspector-timer-reset"
                       onClick={() => onResetTimer?.()}
-                      className="h-8 rounded-[9px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
+                      className="h-8 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
                     >
                       Reset
                     </button>
@@ -689,7 +689,7 @@ export function InspectorSidebar({
                     data-testid="workshop-inspector-voting-toggle"
                     aria-pressed={Boolean(votingSession?.active)}
                     onClick={() => onToggleVotingSession?.()}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[10px] border transition-colors cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[8px] border transition-colors cursor-pointer ${
                       votingSession?.active
                         ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                         : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
@@ -721,7 +721,7 @@ export function InspectorSidebar({
                           type="button"
                           data-testid={`workshop-vote-budget-${n}`}
                           onClick={() => onChangeVoteBudget?.(n)}
-                          className={`h-7 rounded-[7px] border text-[11px] font-semibold cursor-pointer transition-colors ${
+                          className={`h-7 rounded-[8px] border text-[11px] font-semibold cursor-pointer transition-colors ${
                             (votingSession?.budgetPerUser ?? 5) === n
                               ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                               : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -738,7 +738,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="workshop-highlight-top-voted"
                       onClick={() => onHighlightTopVoted?.()}
-                      className="h-8 px-2 rounded-[9px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors truncate"
+                      className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors truncate"
                     >
                       Highlight Top
                     </button>
@@ -746,7 +746,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="workshop-reset-votes"
                       onClick={() => onResetVotes?.()}
-                      className="h-8 px-2 rounded-[9px] border border-[var(--velum-border)] hover:bg-rose-500/10 hover:text-rose-600 hover:border-rose-400/40 text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer transition-colors truncate"
+                      className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] hover:bg-rose-500/10 hover:text-rose-600 hover:border-rose-400/40 text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer transition-colors truncate"
                     >
                       Reset Votes
                     </button>
@@ -766,7 +766,7 @@ export function InspectorSidebar({
                     data-testid="workshop-inspector-private-toggle"
                     aria-pressed={privateBrainstormActive}
                     onClick={() => onTogglePrivateBrainstorm?.()}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[10px] border transition-colors cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[8px] border transition-colors cursor-pointer ${
                       privateBrainstormActive
                         ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                         : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
@@ -790,7 +790,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="workshop-inspector-reveal-all"
                       onClick={() => onRevealAllBrainstorm?.()}
-                      className="w-full h-8 rounded-[9px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer transition-colors"
+                      className="w-full h-8 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer transition-colors"
                     >
                       Reveal All Stickies
                     </button>
@@ -807,14 +807,14 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="workshop-board-cluster-btn"
                       onClick={() => onAutoClusterByColor?.()}
-                      className="h-8 px-2 rounded-[9px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors truncate"
+                      className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors truncate"
                     >
                       Cluster Colors
                     </button>
                     <button
                       type="button"
                       onClick={() => onSetGridStyle(gridStyle === 'grid' ? 'dots' : gridStyle === 'dots' ? 'none' : 'grid')}
-                      className="h-8 px-2 rounded-[9px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer transition-colors truncate"
+                      className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer transition-colors truncate"
                     >
                       Grid: {gridStyle === 'grid' ? 'Open' : gridStyle === 'dots' ? 'Dots' : 'Off'}
                     </button>
@@ -1137,7 +1137,7 @@ export function InspectorSidebar({
                 onClick={() =>
                   onPatchSelected({ animatedFlow: !primary.animatedFlow }, 'Toggle Animated Data Flow')
                 }
-                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[9px] border transition-colors cursor-pointer ${
+                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[8px] border transition-colors cursor-pointer ${
                   primary.animatedFlow
                     ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                     : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
@@ -1191,7 +1191,7 @@ export function InspectorSidebar({
                       key={sw.id}
                       type="button"
                       onClick={() => onPatchSelected({ strokeWidth: sw.width }, 'Change Width')}
-                      className={`h-7 rounded-[7px] border text-[11px] font-semibold cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[11px] font-semibold cursor-pointer ${
                         Math.abs((primary.strokeWidth || 2) - sw.width) < 0.6
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -1212,7 +1212,7 @@ export function InspectorSidebar({
                       key={ds}
                       type="button"
                       onClick={() => onPatchSelected({ strokeStyle: ds }, 'Change Dash Style')}
-                      className={`h-7 rounded-[7px] border text-[10px] font-semibold capitalize cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[10px] font-semibold capitalize cursor-pointer ${
                         (primary.strokeStyle || 'solid') === ds
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -1245,7 +1245,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="inspector-edit-erd-btn"
                       onClick={() => onEditErdTable(primary)}
-                      className="h-6 px-2 rounded-[5px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] font-mono text-[10px] font-semibold cursor-pointer transition-colors"
+                      className="h-6 px-2 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] font-mono text-[10px] font-semibold cursor-pointer transition-colors"
                     >
                       Edit ERD Rows
                     </button>
@@ -1344,7 +1344,7 @@ export function InspectorSidebar({
                         type="button"
                         data-testid="workshop-tidy-grid-btn"
                         onClick={() => onTidyGrid?.()}
-                        className="h-8 px-2 rounded-[9px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)]/50 hover:border-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-accent)] cursor-pointer transition-colors"
+                        className="h-8 px-2 rounded-[8px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)]/50 hover:border-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-accent)] cursor-pointer transition-colors"
                       >
                         Tidy Grid
                       </button>
@@ -1352,7 +1352,7 @@ export function InspectorSidebar({
                         type="button"
                         data-testid="workshop-auto-cluster-btn"
                         onClick={() => onAutoClusterByColor?.()}
-                        className="h-8 px-2 rounded-[9px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)]/50 hover:border-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-accent)] cursor-pointer transition-colors truncate"
+                        className="h-8 px-2 rounded-[8px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)]/50 hover:border-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-accent)] cursor-pointer transition-colors truncate"
                       >
                         Auto-Cluster
                       </button>
@@ -1654,7 +1654,7 @@ export function InspectorSidebar({
                           );
                         }
                       }}
-                      className={`h-7.5 rounded-[7px] border text-[10.5px] font-semibold cursor-pointer ${
+                      className={`h-7.5 rounded-[8px] border text-[10.5px] font-semibold cursor-pointer ${
                         currentFillPattern === fp.id
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -1713,7 +1713,7 @@ export function InspectorSidebar({
                           );
                         }
                       }}
-                      className={`h-7 rounded-[7px] border text-[10px] font-semibold cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[10px] font-semibold cursor-pointer ${
                         currentFillPattern === fp.id
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -1738,7 +1738,7 @@ export function InspectorSidebar({
                       key={sw.id}
                       type="button"
                       onClick={() => onPatchSelected({ strokeWidth: sw.width }, 'Change Stroke Width')}
-                      className={`h-7 rounded-[7px] border text-[11px] font-semibold cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[11px] font-semibold cursor-pointer ${
                         Math.abs((primary.strokeWidth || 2) - sw.width) < 0.6
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -1759,7 +1759,7 @@ export function InspectorSidebar({
                       key={ds}
                       type="button"
                       onClick={() => onPatchSelected({ strokeStyle: ds }, 'Change Dash')}
-                      className={`h-7 rounded-[7px] border text-[10.5px] font-semibold cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[10.5px] font-semibold cursor-pointer ${
                         (primary.strokeStyle || 'solid') === ds
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -1789,7 +1789,7 @@ export function InspectorSidebar({
                           `Set ${c.label} Corners`
                         )
                       }
-                      className={`h-7 rounded-[7px] border text-[10px] font-semibold cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[10px] font-semibold cursor-pointer ${
                         currentCorners === c.id
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -1816,7 +1816,7 @@ export function InspectorSidebar({
                       key={mode.id}
                       type="button"
                       onClick={() => onPatchSelected({ roughness: mode.id }, `Set ${mode.label} Feel`)}
-                      className={`h-7 rounded-[7px] border text-[10px] font-semibold cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[10px] font-semibold cursor-pointer ${
                         (primary.roughness ?? 0) === mode.id
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -1840,7 +1840,7 @@ export function InspectorSidebar({
                     key={sh}
                     type="button"
                     onClick={() => onPatchSelected({ shadow: sh }, `Set ${sh} Shadow`)}
-                    className={`h-7 rounded-[7px] border text-[11px] font-semibold capitalize cursor-pointer ${
+                    className={`h-7 rounded-[8px] border text-[11px] font-semibold capitalize cursor-pointer ${
                       (primary.shadow || 'none') === sh
                         ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                         : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -1916,7 +1916,7 @@ export function InspectorSidebar({
                 <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Size
                 </span>
-                <div className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-1 py-0.5">
+                <div className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-1 py-0.5">
                   <button
                     type="button"
                     data-testid="inspector-size-dec"
@@ -1927,7 +1927,7 @@ export function InspectorSidebar({
                         'Decrease Font Size'
                       )
                     }
-                    className="w-5 h-5 rounded-[5px] hover:bg-[var(--velum-surface)] text-[12px] font-bold flex items-center justify-center cursor-pointer"
+                    className="w-5 h-5 rounded-[6px] hover:bg-[var(--velum-surface)] text-[12px] font-bold flex items-center justify-center cursor-pointer"
                   >
                     −
                   </button>
@@ -1944,7 +1944,7 @@ export function InspectorSidebar({
                         'Increase Font Size'
                       )
                     }
-                    className="w-5 h-5 rounded-[5px] hover:bg-[var(--velum-surface)] text-[12px] font-bold flex items-center justify-center cursor-pointer"
+                    className="w-5 h-5 rounded-[6px] hover:bg-[var(--velum-surface)] text-[12px] font-bold flex items-center justify-center cursor-pointer"
                   >
                     +
                   </button>
@@ -2046,21 +2046,21 @@ export function InspectorSidebar({
                   <button
                     type="button"
                     onClick={() => onToggleListPrefix('bullet')}
-                    className="h-7 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer"
+                    className="h-7 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer"
                   >
                     • Bullet
                   </button>
                   <button
                     type="button"
                     onClick={() => onToggleListPrefix('numbered')}
-                    className="h-7 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer"
+                    className="h-7 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer"
                   >
                     1. List
                   </button>
                   <button
                     type="button"
                     onClick={() => onToggleListPrefix('checkbox')}
-                    className="h-7 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer"
+                    className="h-7 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer"
                   >
                     ☑ Check
                   </button>
@@ -2114,7 +2114,7 @@ export function InspectorSidebar({
                       key={al}
                       type="button"
                       onClick={() => onPatchSelected({ textAlign: al }, `Align Text ${al}`)}
-                      className={`h-7 rounded-[7px] border text-[10px] font-semibold uppercase cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[10px] font-semibold uppercase cursor-pointer ${
                         (primary.textAlign || 'center') === al
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -2135,7 +2135,7 @@ export function InspectorSidebar({
                       key={va}
                       type="button"
                       onClick={() => onPatchSelected({ verticalAlign: va }, `Vertical Align ${va}`)}
-                      className={`h-7 rounded-[7px] border text-[10px] font-semibold uppercase cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[10px] font-semibold uppercase cursor-pointer ${
                         (primary.verticalAlign || 'middle') === va
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -2193,7 +2193,7 @@ export function InspectorSidebar({
                                 'Set Health Status'
                               )
                             }
-                            className={`h-7 rounded-[7px] border text-[9.5px] font-semibold capitalize cursor-pointer ${
+                            className={`h-7 rounded-[8px] border text-[9.5px] font-semibold capitalize cursor-pointer ${
                               primary.healthStatus === hs
                                 ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                                 : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -2256,7 +2256,7 @@ export function InspectorSidebar({
                           key={p}
                           type="button"
                           onClick={() => onPatchSelected({ priority: p }, `Set Priority ${p}`)}
-                          className={`h-7 rounded-[7px] border text-[11px] font-bold cursor-pointer ${
+                          className={`h-7 rounded-[8px] border text-[11px] font-bold cursor-pointer ${
                             (primary.priority || 'P1') === p
                               ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                               : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -2354,7 +2354,7 @@ export function InspectorSidebar({
                     key={l.id}
                     type="button"
                     onClick={() => onReorderLayer(l.id)}
-                    className="h-7 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[10.5px] font-semibold cursor-pointer"
+                    className="h-7 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[10.5px] font-semibold cursor-pointer"
                   >
                     {l.label}
                   </button>
@@ -2382,7 +2382,7 @@ export function InspectorSidebar({
                     key={a.id}
                     type="button"
                     onClick={() => onAlign(a.id)}
-                    className="h-7 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[10.5px] font-medium cursor-pointer"
+                    className="h-7 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[10.5px] font-medium cursor-pointer"
                   >
                     {a.label}
                   </button>

@@ -68,20 +68,20 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
       role="dialog"
       aria-modal="true"
       aria-labelledby="cloud-scanner-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-fade-in"
     >
       <div
-        className="w-full max-w-3xl bg-white dark:bg-[#121214] border border-[#e6e6e6] dark:border-[#2a2a2e] rounded-xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-neutral-900 dark:text-neutral-100"
+        className="w-full max-w-3xl bg-white dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] rounded-[24px] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col max-h-[90vh] overflow-hidden text-[#000000] dark:text-[#ffffff]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#e6e6e6] dark:border-[#27272a]">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-sky-600/10 text-sky-600 dark:text-sky-400 flex items-center justify-center font-mono font-bold text-sm">
+            <div className="w-8 h-8 rounded-full bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[#000000] dark:text-[#ffffff] flex items-center justify-center">
               <IconCloud className="w-4 h-4" />
             </div>
             <div>
-              <h2 id="cloud-scanner-title" className="text-base font-semibold">Live Cloud & Enterprise Infrastructure Scanner</h2>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              <h2 id="cloud-scanner-title" className="text-base font-semibold tracking-[-0.01em]">Live Cloud &amp; Enterprise Infrastructure Scanner</h2>
+              <p className="text-xs text-[#52525b] dark:text-[#a1a1aa]">
                 Auto-discover cloud topology, CMDB assets, and detect architecture drift
               </p>
             </div>
@@ -89,16 +89,16 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
           <button
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#e6e6e6] dark:hover:bg-[#27272a] text-[#000000] dark:text-[#ffffff] flex items-center justify-center transition-colors cursor-pointer"
           >
-            <IconClose className="w-5 h-5" />
+            <IconClose className="w-4 h-4" />
           </button>
         </div>
 
         {/* Configuration toolbar */}
-        <div className="px-6 py-3 bg-neutral-50 dark:bg-[#18181b] border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="px-6 py-3 bg-[#f7f7f5] dark:bg-[#1b1b1f] border-b border-[#e6e6e6] dark:border-[#27272a] flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-neutral-500 uppercase tracking-wider">Provider:</span>
+            <span className="font-mono text-[#52525b] dark:text-[#a1a1aa] uppercase tracking-[0.05em]">Provider:</span>
             <div className="flex items-center gap-1">
               {PROVIDERS.map((p) => (
                 <button
@@ -109,10 +109,10 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
                     setInventory(null);
                     setDriftReport(null);
                   }}
-                  className={`px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold transition-colors cursor-pointer ${
+                  className={`px-3 py-1 rounded-[50px] font-mono text-[11px] font-medium transition-colors cursor-pointer ${
                     selectedProvider === p.id
-                      ? 'bg-sky-600 text-white shadow-sm'
-                      : 'bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100'
+                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                      : 'bg-white dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6]/50 dark:hover:bg-[#27272a]'
                   }`}
                 >
                   {p.icon}
@@ -122,11 +122,11 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="font-mono text-neutral-500 uppercase tracking-wider">Region:</span>
+            <span className="font-mono text-[#52525b] dark:text-[#a1a1aa] uppercase tracking-[0.05em]">Region:</span>
             <select
               value={selectedRegion}
               onChange={(e) => setSelectedRegion(e.target.value)}
-              className="px-2.5 py-1 rounded-md bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 font-mono text-xs focus:outline-none"
+              className="px-2.5 py-1 rounded-[8px] bg-white dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] font-mono text-xs focus:outline-none focus:ring-1 focus:ring-[#000000] dark:focus:ring-[#ffffff]"
             >
               <option value="us-east-1">us-east-1 (N. Virginia)</option>
               <option value="us-west-2">us-west-2 (Oregon)</option>
@@ -138,7 +138,7 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
               type="button"
               disabled={isScanning}
               onClick={handleScan}
-              className="px-3.5 py-1 rounded-md bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-1.5 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 font-medium text-xs transition-opacity disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
             >
               <IconCloud className="w-3.5 h-3.5" />
               {isScanning ? 'Querying APIs…' : 'Scan Infrastructure'}
@@ -162,8 +162,8 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
 
           {isScanning && (
             <div className="text-center py-14">
-              <div className="w-8 h-8 rounded-full border-2 border-sky-500/20 border-t-sky-600 animate-spin mx-auto mb-3" />
-              <p className="text-xs font-mono text-neutral-500">
+              <div className="w-8 h-8 rounded-full border-2 border-[#e6e6e6] border-t-[#000000] dark:border-[#27272a] dark:border-t-[#ffffff] animate-spin mx-auto mb-3" />
+              <p className="text-xs font-mono text-[#52525b] dark:text-[#a1a1aa]">
                 Scanning {selectedProvider.toUpperCase()} resource inventory in {selectedRegion}…
               </p>
             </div>
@@ -173,31 +173,31 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
             <div className="space-y-4 animate-fade-in text-xs">
               {/* Metrics strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
-                  <div className="font-mono text-[10px] text-neutral-500 uppercase">Resources</div>
-                  <div className="text-xl font-bold font-mono text-neutral-900 dark:text-neutral-100 mt-0.5">
+                <div className="p-3 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a]">
+                  <div className="font-mono text-[10px] text-[#52525b] dark:text-[#a1a1aa] uppercase tracking-[0.05em]">Resources</div>
+                  <div className="text-xl font-bold font-mono text-[#000000] dark:text-[#ffffff] mt-0.5">
                     {inventory.resources.length}
                   </div>
                 </div>
-                <div className="p-3 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
-                  <div className="font-mono text-[10px] text-neutral-500 uppercase">Monthly Cost</div>
-                  <div className="text-xl font-bold font-mono text-neutral-900 dark:text-neutral-100 mt-0.5">
+                <div className="p-3 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a]">
+                  <div className="font-mono text-[10px] text-[#52525b] dark:text-[#a1a1aa] uppercase tracking-[0.05em]">Monthly Cost</div>
+                  <div className="text-xl font-bold font-mono text-[#000000] dark:text-[#ffffff] mt-0.5">
                     ${inventory.totalMonthlyCost.toLocaleString()}
                   </div>
                 </div>
-                <div className="p-3 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
-                  <div className="font-mono text-[10px] text-neutral-500 uppercase">Drift Count</div>
+                <div className="p-3 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a]">
+                  <div className="font-mono text-[10px] text-[#52525b] dark:text-[#a1a1aa] uppercase tracking-[0.05em]">Drift Count</div>
                   <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-0.5">
                     {driftReport?.driftItems.length || 0}
                   </div>
                 </div>
-                <div className="p-3 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
-                  <div className="font-mono text-[10px] text-neutral-500 uppercase">Drift Status</div>
+                <div className="p-3 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a]">
+                  <div className="font-mono text-[10px] text-[#52525b] dark:text-[#a1a1aa] uppercase tracking-[0.05em]">Drift Status</div>
                   <div
                     className={`text-sm font-semibold font-mono uppercase mt-1 ${
                       driftReport && driftReport.driftItems.length > 0
                         ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-[#1ea64a]'
                     }`}
                   >
                     {driftReport && driftReport.driftItems.length > 0 ? 'Drift Found' : 'In Sync'}
@@ -207,12 +207,12 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
 
               {/* Drift details if present */}
               {driftReport && driftReport.driftItems.length > 0 && (
-                <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200">
+                <div className="p-3 rounded-[8px] bg-[#f4ecd6] dark:bg-amber-950/30 border border-[#e6e6e6] dark:border-amber-800 text-[#000000] dark:text-amber-200">
                   <div className="font-semibold text-xs mb-1.5">Architecture Drift Detected:</div>
                   <ul className="space-y-1 text-[11px] font-mono">
                     {driftReport.driftItems.map((item) => (
                       <li key={item.resourceId} className="flex items-start gap-2">
-                        <span className="px-1.5 py-0.5 rounded bg-amber-200/70 dark:bg-amber-900/70 text-[10px] uppercase shrink-0">
+                        <span className="px-1.5 py-0.5 rounded-[6px] bg-white/80 dark:bg-amber-900/70 text-[10px] uppercase shrink-0">
                           {item.driftType === 'missing_in_diagram'
                             ? 'Missing in Diagram'
                             : item.driftType === 'config_mismatch'
@@ -229,24 +229,24 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
               )}
 
               {/* Resource Table */}
-              <div className="border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-hidden">
-                <div className="px-3 py-2 bg-neutral-100 dark:bg-neutral-900 font-mono text-[11px] font-semibold text-neutral-600 dark:text-neutral-400 flex items-center justify-between">
+              <div className="border border-[#e6e6e6] dark:border-[#27272a] rounded-[8px] overflow-hidden">
+                <div className="px-3 py-2 bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] font-semibold text-[#52525b] dark:text-[#a1a1aa] flex items-center justify-between">
                   <span>Discovered Cloud Assets ({inventory.resources.length})</span>
                   <span>{inventory.providerLabel}</span>
                 </div>
-                <div className="divide-y divide-neutral-200 dark:divide-neutral-800 max-h-48 overflow-y-auto">
+                <div className="divide-y divide-[#f0f0ed] dark:divide-[#27272a] max-h-48 overflow-y-auto">
                   {inventory.resources.map((res) => (
-                    <div key={res.id} className="px-3 py-2 flex items-center justify-between hover:bg-neutral-50 dark:hover:bg-neutral-800/40">
+                    <div key={res.id} className="px-3 py-2 flex items-center justify-between hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f]/60">
                       <div className="flex items-center gap-2">
-                        <span className="px-1.5 py-0.5 rounded bg-neutral-200 dark:bg-neutral-800 font-mono text-[10px] uppercase">
+                        <span className="px-1.5 py-0.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] font-mono text-[10px] uppercase">
                           {res.category}
                         </span>
-                        <span className="font-medium text-neutral-900 dark:text-neutral-100">{res.name}</span>
-                        <span className="text-neutral-500 font-mono text-[11px]">({res.type})</span>
+                        <span className="font-medium text-[#000000] dark:text-[#ffffff]">{res.name}</span>
+                        <span className="text-[#52525b] dark:text-[#a1a1aa] font-mono text-[11px]">({res.type})</span>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="font-mono text-neutral-600 dark:text-neutral-400">${res.estimatedMonthlyCost}/mo</span>
-                        <span className="w-2 h-2 rounded-full bg-emerald-500" title={res.status} />
+                        <span className="font-mono text-[#52525b] dark:text-[#a1a1aa]">${res.estimatedMonthlyCost}/mo</span>
+                        <span className="w-2 h-2 rounded-full bg-[#1ea64a]" title={res.status} />
                       </div>
                     </div>
                   ))}
@@ -256,23 +256,23 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
           )}
 
           {importSuccess && (
-            <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs flex items-center gap-2">
-              <IconCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+            <div className="p-3 rounded-[8px] bg-[#c8e6cd] dark:bg-emerald-950/40 border border-[#e6e6e6] dark:border-emerald-800 text-[#000000] dark:text-emerald-200 text-xs flex items-center gap-2">
+              <IconCheck className="w-4 h-4 text-[#1ea64a] shrink-0" />
               <span>Scanned infrastructure nodes successfully imported to canvas!</span>
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-3.5 bg-neutral-50 dark:bg-[#18181b] border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-          <div className="text-xs text-neutral-500 font-mono">
+        <div className="flex items-center justify-between px-6 py-3.5 bg-[#f7f7f5] dark:bg-[#1b1b1f] border-t border-[#e6e6e6] dark:border-[#27272a]">
+          <div className="text-xs text-[#52525b] dark:text-[#a1a1aa] font-mono">
             {inventory ? `${inventory.resources.length} resources discovered` : 'No scan active'}
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-medium transition-colors cursor-pointer"
+              className="px-4 py-1.5 rounded-[50px] bg-white dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/40 dark:hover:bg-[#27272a] text-xs font-medium transition-colors cursor-pointer"
             >
               Close
             </button>
@@ -280,7 +280,7 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
               type="button"
               disabled={!inventory || isScanning || importSuccess}
               onClick={handleImport}
-              className="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer"
+              className="px-4 py-1.5 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-xs font-medium transition-opacity flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               <IconPlus className="w-3.5 h-3.5" />
               Import Assets to Canvas

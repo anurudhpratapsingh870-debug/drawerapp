@@ -76,7 +76,7 @@ export function FrameAccessibilityPanel({
       data-testid="frame-a11y-panel"
       role="dialog"
       aria-label="WCAG Accessibility Auditor and Vision Simulator"
-      className="fixed inset-y-14 right-0 z-40 w-full max-w-[390px] border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl flex flex-col overflow-hidden"
+      className="fixed inset-y-14 right-0 z-40 w-full max-w-[390px] border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
         <div>
@@ -89,7 +89,7 @@ export function FrameAccessibilityPanel({
           type="button"
           onClick={onClose}
           aria-label="Close Accessibility panel"
-          className="w-7 h-7 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+          className="w-7 h-7 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
         >
           <IconClose size={14} />
         </button>
@@ -98,7 +98,7 @@ export function FrameAccessibilityPanel({
       <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
         {/* Score Summary */}
         {report && (
-          <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-2.5">
+          <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[10.5px] uppercase opacity-65">Compliance Score</span>
               <span
@@ -134,7 +134,7 @@ export function FrameAccessibilityPanel({
 
         {/* Cross-Studio Handoff Actions */}
         {onPromoteBoard && (
-          <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2">
+          <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2">
             <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
               Cross-Studio Handoff
             </div>
@@ -179,7 +179,7 @@ export function FrameAccessibilityPanel({
               data-testid="frame-a11y-tab-order-toggle"
               aria-pressed={Boolean(state.showTabOrder)}
               onClick={() => onUpdateState({ ...state, showTabOrder: !state.showTabOrder })}
-              className={`h-7 px-3 rounded-[7px] border text-[11px] font-medium cursor-pointer ${
+              className={`h-7 px-3 rounded-[8px] border text-[11px] font-medium cursor-pointer ${
                 state.showTabOrder
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
                   : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
@@ -272,7 +272,7 @@ export function FrameAccessibilityPanel({
                         type="button"
                         data-testid={`frame-a11y-fix-${item.nodeId}`}
                         onClick={() => handleFixNode(item.nodeId)}
-                        className="px-2 py-0.5 rounded-[5px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-mono text-[10px] font-semibold cursor-pointer"
+                        className="px-2 py-0.5 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-mono text-[10px] font-semibold cursor-pointer"
                       >
                         Auto-Fix
                       </button>

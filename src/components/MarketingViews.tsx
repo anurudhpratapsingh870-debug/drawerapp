@@ -367,7 +367,7 @@ export function HomeMarketingView({
             className="p-5 sm:p-6 bg-[var(--velum-surface)]"
           >
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-              <div className="lg:col-span-4 p-5 rounded-[14px] border border-[var(--velum-border)] velum-paper-vellum flex flex-col items-center justify-center gap-3">
+              <div className="lg:col-span-4 p-5 rounded-[16px] border border-[var(--velum-border)] velum-paper-vellum flex flex-col items-center justify-center gap-3">
                 <VelumPencilLoader
                   size={132}
                   durationSec={pencilDurationSec}
@@ -403,7 +403,7 @@ export function HomeMarketingView({
                 </p>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[var(--velum-segment-track)]">
+                  <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-[8px] bg-[var(--velum-segment-track)]">
                     {(
                       [
                         { label: 'Precision 4.8s', sec: 4.8 },
@@ -421,7 +421,7 @@ export function HomeMarketingView({
                             setPencilPaused(false);
                             setPencilDurationSec(opt.sec);
                           }}
-                          className={`px-2.5 py-1 rounded-[7px] text-[11.5px] font-medium transition-colors cursor-pointer ${
+                          className={`px-2.5 py-1 rounded-[8px] text-[11.5px] font-medium transition-colors cursor-pointer ${
                             active
                               ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-[var(--velum-shadow-xs)]'
                               : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -435,7 +435,7 @@ export function HomeMarketingView({
                       type="button"
                       data-testid="pencil-toggle-pause"
                       onClick={() => setPencilPaused((p) => !p)}
-                      className={`px-2.5 py-1 rounded-[7px] text-[11.5px] font-medium transition-colors cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-[8px] text-[11.5px] font-medium transition-colors cursor-pointer ${
                         pencilPaused
                           ? 'bg-[var(--velum-segment-active)] text-[var(--velum-nib)] font-semibold shadow-[var(--velum-shadow-xs)]'
                           : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -1316,8 +1316,8 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
-              <div className="w-10 h-10 rounded-[12px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+            <div className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
+              <div className="w-10 h-10 rounded-[16px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
                 <TrustCredentialIcon credential="soc2" size={20} />
               </div>
               <div>
@@ -1330,8 +1330,8 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               </div>
             </div>
 
-            <div className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
-              <div className="w-10 h-10 rounded-[12px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+            <div className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
+              <div className="w-10 h-10 rounded-[16px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
                 <TrustCredentialIcon credential="encryption" size={20} />
               </div>
               <div>
@@ -1344,8 +1344,8 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               </div>
             </div>
 
-            <div className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
-              <div className="w-10 h-10 rounded-[12px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+            <div className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
+              <div className="w-10 h-10 rounded-[16px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
                 <TrustCredentialIcon credential="local-first" size={20} />
               </div>
               <div>
@@ -1358,8 +1358,8 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               </div>
             </div>
 
-            <div className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
-              <div className="w-10 h-10 rounded-[12px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+            <div className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
+              <div className="w-10 h-10 rounded-[16px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
                 <TrustCredentialIcon credential="realtime" size={20} />
               </div>
               <div>
@@ -1707,7 +1707,7 @@ export function RoadmapMarketingView() {
                     return (
                       <div
                         key={item.id}
-                        className="p-4 rounded-[12px] bg-[#ffffff] text-[#000000] border border-[#e6e6e6] flex items-start justify-between gap-3"
+                        className="p-4 rounded-[16px] bg-[#ffffff] text-[#000000] border border-[#e6e6e6] flex items-start justify-between gap-3"
                       >
                         <div className="min-w-0">
                           <div className="text-[15px] font-semibold leading-snug">{item.title}</div>

@@ -49,7 +49,7 @@ export function DeckSlashCommandModal({
         aria-label="Slash Quick Insert Slide"
         data-testid="deck-slash-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+        className="w-full max-w-md rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
       >
         <div className="p-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center gap-2">
           <input
@@ -83,7 +83,7 @@ export function DeckSlashCommandModal({
               type="button"
               data-testid={`deck-slash-cmd-${item.command.slice(1)}`}
               onClick={() => onSelectCommand(item.command)}
-              className="w-full text-left px-3 py-2.5 rounded-[9px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between gap-3 cursor-pointer"
+              className="w-full text-left px-3 py-2.5 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between gap-3 cursor-pointer"
             >
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold">{item.label}</div>
@@ -130,7 +130,7 @@ export function DeckBrandKitModal({
         aria-label="Brand Kit and Team Master Slides"
         data-testid="deck-brand-masters-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+        className="w-full max-w-2xl rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden flex flex-col max-h-[85vh]"
       >
         <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
           <h2 className="text-[15px] font-semibold">Brand Kit &amp; Team Master Slides</h2>
@@ -217,7 +217,7 @@ export function DeckBrandKitModal({
                 <div
                   key={m.id}
                   data-testid={`deck-master-item-${m.id}`}
-                  className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-center justify-between gap-3"
+                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <div className="font-mono text-[10px] uppercase opacity-60">
@@ -279,7 +279,7 @@ export function DeckReadabilityModal({
         aria-label="Deck Readability Audit"
         data-testid="deck-readability-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden flex flex-col max-h-[80vh]"
+        className="w-full max-w-lg rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden flex flex-col max-h-[80vh]"
       >
         <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
           <div>
@@ -301,7 +301,7 @@ export function DeckReadabilityModal({
         </div>
         <div className="p-4 overflow-y-auto space-y-2 text-[12.5px]">
           {issues.length === 0 ? (
-            <div className="rounded-[10px] border border-[#16a34a] bg-[#dcfce7] text-[#000000] p-4 font-medium">
+            <div className="rounded-[8px] border border-[#16a34a] bg-[#dcfce7] text-[#000000] p-4 font-medium">
               All slides are crisp, scannable, and presenter-ready.
             </div>
           ) : (
@@ -313,7 +313,7 @@ export function DeckReadabilityModal({
                   onSelectSlide(issue.slideId);
                   onClose();
                 }}
-                className="w-full text-left rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] p-3 space-y-1 cursor-pointer"
+                className="w-full text-left rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] p-3 space-y-1 cursor-pointer"
               >
                 <div className="flex items-center justify-between font-mono text-[10px] uppercase">
                   <span
@@ -459,7 +459,7 @@ export function DeckNarrationRecorder({
   return (
     <div
       data-testid="deck-narration-bar"
-      className="w-full max-w-4xl rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-wrap items-center justify-between gap-3"
+      className="w-full max-w-4xl rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-wrap items-center justify-between gap-3"
     >
       <div className="space-y-0.5 min-w-0">
         <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
@@ -684,7 +684,7 @@ export function DeckAnalyticsAndRoomView({
           ].map(([label, val]) => (
             <div
               key={label}
-              className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4"
+              className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4"
             >
               <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-60">
                 {label}
@@ -697,7 +697,7 @@ export function DeckAnalyticsAndRoomView({
         </div>
 
         {/* Per-Slide Retention & Dwell Table */}
-        <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden">
+        <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden">
           <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
             Per-Slide Views, Avg Dwell &amp; Drop-Off
           </div>
@@ -737,7 +737,7 @@ export function DeckAnalyticsAndRoomView({
         {/* Branded Review Room Publisher */}
         <div
           data-testid="deck-review-room-publisher"
-          className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-4"
+          className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -753,7 +753,7 @@ export function DeckAnalyticsAndRoomView({
               data-testid="deck-publish-room-btn"
               disabled={publishing}
               onClick={() => void handlePublishReviewRoom()}
-              className="h-9 px-4 rounded-[9px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12.5px] font-semibold cursor-pointer disabled:opacity-45"
+              className="h-9 px-4 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12.5px] font-semibold cursor-pointer disabled:opacity-45"
             >
               {publishing ? 'Publishing…' : 'Publish Review Room'}
             </button>
@@ -803,7 +803,7 @@ export function DeckAnalyticsAndRoomView({
                           : [...prev, b.id];
                         onUpdateReviewRoom({ ...deckState.reviewRoom, linkedBoardIds: next });
                       }}
-                      className={`h-7 px-2.5 rounded-[7px] border text-[11.5px] cursor-pointer ${
+                      className={`h-7 px-2.5 rounded-[8px] border text-[11.5px] cursor-pointer ${
                         selected
                           ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent font-semibold'
                           : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
@@ -820,7 +820,7 @@ export function DeckAnalyticsAndRoomView({
           {publishedUrl && (
             <div
               data-testid="deck-published-room-banner"
-              className="rounded-[9px] border border-[#16a34a] bg-[#dcfce7] text-[#000000] p-3 flex flex-wrap items-center justify-between gap-2 text-[12px]"
+              className="rounded-[8px] border border-[#16a34a] bg-[#dcfce7] text-[#000000] p-3 flex flex-wrap items-center justify-between gap-2 text-[12px]"
             >
               <span className="font-mono truncate">{publishedUrl}</span>
               <div className="flex items-center gap-2 shrink-0">

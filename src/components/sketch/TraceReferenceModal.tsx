@@ -219,7 +219,7 @@ export function TraceReferenceModal({
       <div
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-2xl overflow-hidden text-[var(--velum-ink)]"
+        className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden text-[var(--velum-ink)]"
       >
         <div className="h-12 px-4 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2">
@@ -232,7 +232,7 @@ export function TraceReferenceModal({
             type="button"
             aria-label="Close Trace Modal"
             onClick={onClose}
-            className="w-7 h-7 rounded-[7px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+            className="w-7 h-7 rounded-[8px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
           >
             <IconClose className="w-4 h-4" />
           </button>
@@ -252,7 +252,7 @@ export function TraceReferenceModal({
           />
 
           {/* Dropzone / Loader */}
-          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-[10px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/45">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-[8px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/45">
             <div className="space-y-0.5">
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">
                 {bitmap
@@ -268,7 +268,7 @@ export function TraceReferenceModal({
                 type="button"
                 data-testid="trace-load-sample-btn"
                 onClick={handleLoadSample}
-                className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer"
+                className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer"
               >
                 Load Sample
               </button>
@@ -276,7 +276,7 @@ export function TraceReferenceModal({
                 type="button"
                 data-testid="trace-upload-file-btn"
                 onClick={() => fileInputRef.current?.click()}
-                className="h-8 px-3 rounded-[7px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-3 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <IconUpload className="w-3.5 h-3.5" />
                 <span>Choose Image</span>
@@ -291,12 +291,12 @@ export function TraceReferenceModal({
           )}
 
           {/* Mode Tabs */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[9px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
             <button
               type="button"
               data-testid="trace-mode-vectorize"
               onClick={() => setMode('vectorize')}
-              className={`h-8 rounded-[7px] text-[12px] font-medium cursor-pointer transition-colors ${
+              className={`h-8 rounded-[8px] text-[12px] font-medium cursor-pointer transition-colors ${
                 mode === 'vectorize'
                   ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -308,7 +308,7 @@ export function TraceReferenceModal({
               type="button"
               data-testid="trace-mode-underlay"
               onClick={() => setMode('underlay')}
-              className={`h-8 rounded-[7px] text-[12px] font-medium cursor-pointer transition-colors ${
+              className={`h-8 rounded-[8px] text-[12px] font-medium cursor-pointer transition-colors ${
                 mode === 'underlay'
                   ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -321,7 +321,7 @@ export function TraceReferenceModal({
           {/* Controls & Live Preview */}
           {mode === 'vectorize' ? (
             <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-[10px] bg-[var(--velum-surface-muted)]/45 border border-[var(--velum-border)]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-[8px] bg-[var(--velum-surface-muted)]/45 border border-[var(--velum-border)]">
                 <div className="space-y-1">
                   <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                     Edge Detection
@@ -390,7 +390,7 @@ export function TraceReferenceModal({
                 </div>
               </div>
 
-              <div className="h-52 rounded-[10px] border border-[var(--velum-border)] bg-white dark:bg-[#111318] flex items-center justify-center overflow-hidden p-3">
+              <div className="h-52 rounded-[8px] border border-[var(--velum-border)] bg-white dark:bg-[#111318] flex items-center justify-center overflow-hidden p-3">
                 {bitmap ? (
                   previewStrokes.length > 0 ? (
                     <div
@@ -415,7 +415,7 @@ export function TraceReferenceModal({
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="p-3 rounded-[10px] bg-[var(--velum-surface-muted)]/45 border border-[var(--velum-border)] space-y-1.5">
+              <div className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)]/45 border border-[var(--velum-border)] space-y-1.5">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                     Tracing Paper Opacity
@@ -434,7 +434,7 @@ export function TraceReferenceModal({
                 />
               </div>
 
-              <div className="h-52 rounded-[10px] border border-[var(--velum-border)] bg-[#FAF7F2] dark:bg-[#111318] flex items-center justify-center overflow-hidden p-3">
+              <div className="h-52 rounded-[8px] border border-[var(--velum-border)] bg-[#FAF7F2] dark:bg-[#111318] flex items-center justify-center overflow-hidden p-3">
                 {bitmap ? (
                   <img
                     src={bitmap.dataUrl}
@@ -464,7 +464,7 @@ export function TraceReferenceModal({
                   onClose();
                   onOpenAiPhotoToCanvas();
                 }}
-                className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <IconSpark className="w-3.5 h-3.5 text-[var(--velum-accent)]" />
                 <span>AI Photo → Shapes</span>
@@ -476,7 +476,7 @@ export function TraceReferenceModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-8 px-3 rounded-[7px] border border-[var(--velum-border)] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+              className="h-8 px-3 rounded-[8px] border border-[var(--velum-border)] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
             >
               Cancel
             </button>
@@ -491,7 +491,7 @@ export function TraceReferenceModal({
                   onInsertVectorStrokes(previewStrokes);
                   onClose();
                 }}
-                className="h-8 px-3.5 rounded-[7px] bg-[var(--velum-accent)] hover:opacity-95 disabled:opacity-45 text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer"
+                className="h-8 px-3.5 rounded-[8px] bg-[var(--velum-accent)] hover:opacity-95 disabled:opacity-45 text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer"
               >
                 Insert {previewStrokes.length > 0 ? `${previewStrokes.length} Ink Strokes` : 'Vectors'}
               </button>
@@ -512,7 +512,7 @@ export function TraceReferenceModal({
                   onInsertUnderlay(underlay);
                   onClose();
                 }}
-                className="h-8 px-3.5 rounded-[7px] bg-[var(--velum-accent)] hover:opacity-95 disabled:opacity-45 text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer"
+                className="h-8 px-3.5 rounded-[8px] bg-[var(--velum-accent)] hover:opacity-95 disabled:opacity-45 text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer"
               >
                 Place Locked Tracing Sheet
               </button>

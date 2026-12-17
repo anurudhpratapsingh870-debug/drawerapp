@@ -87,7 +87,7 @@ export function BulkStickyModal({
       onPointerDown={(e) => e.stopPropagation()}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]"
     >
-      <div className="w-full max-w-[520px] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-2xl p-5 space-y-4 velum-animate-in">
+      <div className="w-full max-w-[520px] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-5 space-y-4 velum-animate-in">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--velum-border)] pb-3">
           <div className="flex items-center gap-2">
@@ -123,7 +123,7 @@ export function BulkStickyModal({
               key={p.label}
               type="button"
               onClick={() => setText(p.text)}
-              className="h-5.5 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-muted)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
+              className="h-5.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-surface-muted)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
             >
               {p.label}
             </button>
@@ -225,7 +225,7 @@ export function BulkStickyModal({
           <button
             type="button"
             onClick={onClose}
-            className="h-8 px-3 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer"
+            className="h-8 px-3 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer"
           >
             Cancel
           </button>
@@ -234,7 +234,7 @@ export function BulkStickyModal({
             data-testid="bulk-sticky-spawn-btn"
             disabled={lineCount === 0}
             onClick={handleSpawn}
-            className="h-8 px-4 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] disabled:opacity-40 text-[var(--velum-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm transition-colors"
+            className="h-8 px-4 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] disabled:opacity-40 text-[var(--velum-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm transition-colors"
           >
             <IconSpark className="w-3.5 h-3.5" />
             <span>Spawn {lineCount} Sticky {lineCount === 1 ? 'Note' : 'Notes'}</span>

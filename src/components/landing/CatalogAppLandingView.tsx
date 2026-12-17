@@ -62,7 +62,7 @@ function InteractiveCatalogModeCanvas({
           ].map((col) => (
             <div
               key={col.lane}
-              className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 flex flex-col gap-2.5"
+              className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 flex flex-col gap-2.5"
             >
               <div className="flex items-center justify-between text-[12px] font-medium">
                 <span>{col.lane}</span>
@@ -71,7 +71,7 @@ function InteractiveCatalogModeCanvas({
               {col.cards.map((c) => (
                 <div
                   key={c.title}
-                  className="rounded-[10px] border border-[#000000]/12 p-3 text-[#000000]"
+                  className="rounded-[8px] border border-[#000000]/12 p-3 text-[#000000]"
                   style={{ backgroundColor: c.bg }}
                 >
                   <div className="text-[13px] font-semibold leading-snug">{c.title}</div>
@@ -123,7 +123,7 @@ function InteractiveCatalogModeCanvas({
 
     if (activeModeId === 'table') {
       return (
-        <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden text-[12.5px]">
+        <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden text-[12.5px]">
           <div className="grid grid-cols-12 gap-2 px-3.5 py-2 bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-70">
             <span className="col-span-5">Work Item</span>
             <span className="col-span-2">Owner</span>
@@ -183,11 +183,11 @@ function InteractiveCatalogModeCanvas({
     if (activeModeId === 'inspect') {
       return (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-          <div className="md:col-span-5 rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-4 flex flex-col justify-between">
+          <div className="md:col-span-5 rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-4 flex flex-col justify-between">
             <div className="font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-65">
               Selected Layer · Primary CTA
             </div>
-            <div className="my-4 p-4 rounded-[12px] border border-dashed border-[#6D28D9] flex items-center justify-center bg-[#ffffff] dark:bg-[#141416]">
+            <div className="my-4 p-4 rounded-[16px] border border-dashed border-[#6D28D9] flex items-center justify-center bg-[#ffffff] dark:bg-[#141416]">
               <span className="px-5 py-2.5 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[13px] font-medium">
                 Continue to Checkout
               </span>
@@ -196,7 +196,7 @@ function InteractiveCatalogModeCanvas({
               W 232px · H 44px · Radius 50px · Pad 12/20
             </div>
           </div>
-          <div className="md:col-span-7 rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#141416] text-[#ffffff] p-4 font-mono text-[12px] leading-relaxed overflow-x-auto">
+          <div className="md:col-span-7 rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#141416] text-[#ffffff] p-4 font-mono text-[12px] leading-relaxed overflow-x-auto">
             <div className="text-[#c5b0f4] text-[10.5px] uppercase tracking-[0.06em] mb-2">
               React + Tailwind Output
             </div>
@@ -217,14 +217,14 @@ function InteractiveCatalogModeCanvas({
         ].map((screen) => (
           <div
             key={screen.title}
-            className="rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] p-3.5 space-y-3"
+            className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] p-3.5 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12.5px] font-semibold truncate">{screen.title}</span>
               <span className="font-mono text-[10px] opacity-65 shrink-0">{screen.badge}</span>
             </div>
             <div
-              className="h-20 rounded-[10px] p-2.5 flex flex-col justify-between text-[#000000]"
+              className="h-20 rounded-[8px] p-2.5 flex flex-col justify-between text-[#000000]"
               style={{ backgroundColor: screen.bg }}
             >
               <div className="w-2/3 h-2.5 rounded-full bg-[#000000]/20" />
@@ -253,7 +253,7 @@ function InteractiveCatalogModeCanvas({
           ].map((item) => (
             <div
               key={item.msg}
-              className="rounded-[10px] px-4 py-3 flex items-center justify-between gap-3 text-[#000000]"
+              className="rounded-[8px] px-4 py-3 flex items-center justify-between gap-3 text-[#000000]"
               style={{ backgroundColor: item.bg }}
             >
               <span className="font-medium">{item.msg}</span>
@@ -266,7 +266,7 @@ function InteractiveCatalogModeCanvas({
 
     if (activeModeId === 'sop') {
       return (
-        <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-4 space-y-2 text-[13px]">
+        <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-4 space-y-2 text-[13px]">
           <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
             Auto-Compiled SOP · Order-to-Cash v2.4
           </div>
@@ -282,7 +282,7 @@ function InteractiveCatalogModeCanvas({
 
     return (
       <div className="space-y-3">
-        <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 flex flex-wrap items-center gap-2.5 text-[12px]">
+        <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 flex flex-wrap items-center gap-2.5 text-[12px]">
           <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-65 w-24 shrink-0">
             Billing
           </span>
@@ -296,7 +296,7 @@ function InteractiveCatalogModeCanvas({
             XOR: &gt;$10k?
           </span>
         </div>
-        <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 flex flex-wrap items-center gap-2.5 text-[12px]">
+        <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 flex flex-wrap items-center gap-2.5 text-[12px]">
           <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-65 w-24 shrink-0">
             Risk &amp; Ops
           </span>
@@ -325,7 +325,7 @@ function InteractiveCatalogModeCanvas({
   if (app === 'atlas') {
     if (activeModeId === 'decision') {
       return (
-        <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden text-[12.5px]">
+        <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden text-[12.5px]">
           <div className="grid grid-cols-12 gap-2 px-3.5 py-2 bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-70">
             <span className="col-span-4">Option</span>
             <span className="col-span-2">Impact (40%)</span>
@@ -357,7 +357,7 @@ function InteractiveCatalogModeCanvas({
 
     if (activeModeId === 'outline') {
       return (
-        <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-4 font-mono text-[12.5px] space-y-1.5">
+        <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-4 font-mono text-[12.5px] space-y-1.5">
           <div className="font-semibold"># 2026 Product Expansion Strategy</div>
           <div className="pl-4">- 01. Core Suite Depth (Trace, Huddle, Schema)</div>
           <div className="pl-8 opacity-75">• Preserve zero-clutter dedicated navbars</div>
@@ -370,24 +370,24 @@ function InteractiveCatalogModeCanvas({
     return (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
         <div className="space-y-2.5">
-          <div className="rounded-[10px] bg-[#dceeb1] text-[#000000] p-3 text-[12.5px] font-medium">
+          <div className="rounded-[8px] bg-[#dceeb1] text-[#000000] p-3 text-[12.5px] font-medium">
             01 · Core Suite Depth
           </div>
-          <div className="rounded-[10px] bg-[#f4ecd6] text-[#000000] p-3 text-[12.5px] font-medium">
+          <div className="rounded-[8px] bg-[#f4ecd6] text-[#000000] p-3 text-[12.5px] font-medium">
             02 · Offline Vault &amp; RBAC
           </div>
         </div>
-        <div className="rounded-[14px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] p-4 text-center">
+        <div className="rounded-[16px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] p-4 text-center">
           <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-70">
             {activeModeId === 'tree' ? 'Root Org Node' : 'Central Topic'}
           </div>
           <div className="text-[14px] font-semibold mt-1">2026 Product Strategy</div>
         </div>
         <div className="space-y-2.5">
-          <div className="rounded-[10px] bg-[#e4dcf7] text-[#000000] p-3 text-[12.5px] font-medium">
+          <div className="rounded-[8px] bg-[#e4dcf7] text-[#000000] p-3 text-[12.5px] font-medium">
             03 · Live Cross-App Links
           </div>
-          <div className="rounded-[10px] bg-[#d8e6f8] text-[#000000] p-3 text-[12.5px] font-medium">
+          <div className="rounded-[8px] bg-[#d8e6f8] text-[#000000] p-3 text-[12.5px] font-medium">
             04 · Weighted Decisions
           </div>
         </div>
@@ -409,7 +409,7 @@ function InteractiveCatalogModeCanvas({
         ].map((slide) => (
           <div
             key={slide.num}
-            className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 text-[#000000] flex flex-col justify-between h-28"
+            className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 text-[#000000] flex flex-col justify-between h-28"
             style={{ backgroundColor: slide.bg }}
           >
             <span className="font-mono text-[10.5px] font-semibold">{slide.num}</span>
@@ -422,12 +422,12 @@ function InteractiveCatalogModeCanvas({
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-      <div className="md:col-span-8 rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] p-4 flex flex-col justify-between gap-3">
+      <div className="md:col-span-8 rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] p-4 flex flex-col justify-between gap-3">
         <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.05em] opacity-70">
           <span>Slide 02 / 06 · Live Board Portal</span>
           <span>{activeModeId === 'present' ? 'Presenter Mode · 04:12' : '16:9 Canvas'}</span>
         </div>
-        <div className="rounded-[10px] bg-[#d8e6f8] text-[#000000] p-4 space-y-2">
+        <div className="rounded-[8px] bg-[#d8e6f8] text-[#000000] p-4 space-y-2">
           <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-75">
             Live Embedded Board · Calque Schema
           </div>
@@ -437,7 +437,7 @@ function InteractiveCatalogModeCanvas({
           </div>
         </div>
       </div>
-      <div className="md:col-span-4 rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-4 flex flex-col justify-between">
+      <div className="md:col-span-4 rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-4 flex flex-col justify-between">
         <div>
           <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
             Speaker Notes
@@ -654,7 +654,7 @@ export function CatalogAppLandingView({
           {spec.subFeatures.map((feat) => (
             <article
               key={feat.code}
-              className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-7 space-y-3"
+              className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-7 space-y-3"
             >
               <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
                 {feat.code}
@@ -704,7 +704,7 @@ export function CatalogAppLandingView({
                 type="button"
                 data-testid={`catalog-template-${tpl.id}`}
                 onClick={() => onLaunchTemplate(app, tpl.id, tpl.title)}
-                className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group"
+                className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group"
               >
                 <div className="space-y-3">
                   <div

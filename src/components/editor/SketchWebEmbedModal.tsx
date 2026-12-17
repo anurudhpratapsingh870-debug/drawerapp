@@ -93,7 +93,7 @@ export function SketchWebEmbedModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[460px] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-2xl text-[var(--velum-ink)] overflow-hidden"
+        className="w-full max-w-[460px] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[var(--velum-ink)] overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-[var(--velum-border)] flex items-center justify-between gap-3">
           <div>
@@ -130,7 +130,7 @@ export function SketchWebEmbedModal({
                 if (error) setError('');
               }}
               placeholder="https://www.youtube.com/watch?v=... or https://figma.com/..."
-              className="w-full h-10 px-3 rounded-[9px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border-strong)] text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+              className="w-full h-10 px-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border-strong)] text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
             />
           </div>
 
@@ -145,7 +145,7 @@ export function SketchWebEmbedModal({
               value={titleInput}
               onChange={(e) => setTitleInput(e.target.value)}
               placeholder="e.g. Onboarding Prototype or Demo Video"
-              className="w-full h-9 px-3 rounded-[9px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12.5px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+              className="w-full h-9 px-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12.5px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
             />
           </div>
 
@@ -159,7 +159,7 @@ export function SketchWebEmbedModal({
           )}
 
           {preview && preview.ok && (
-            <div className="px-3 py-2.5 rounded-[9px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] flex items-center justify-between gap-2 text-[12px]">
+            <div className="px-3 py-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] flex items-center justify-between gap-2 text-[12px]">
               <div className="min-w-0">
                 <div className="font-semibold text-[var(--velum-ink)] truncate">
                   {preview.providerLabel} · {preview.displayHost}
@@ -200,14 +200,14 @@ export function SketchWebEmbedModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 px-4 rounded-[9px] border border-[var(--velum-border)] text-[12.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+              className="h-9 px-4 rounded-[50px] border border-[var(--velum-border)] text-[12.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               data-testid="sketch-embed-submit-btn"
-              className="h-9 px-4 rounded-[9px] bg-[#6965db] hover:bg-[#5b57d1] text-white text-[12.5px] font-semibold cursor-pointer transition-colors"
+              className="h-9 px-4 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[12.5px] font-medium cursor-pointer transition-opacity"
             >
               {editingElementId ? 'Update Embed' : 'Embed on Canvas'}
             </button>

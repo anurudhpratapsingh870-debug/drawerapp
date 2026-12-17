@@ -216,7 +216,7 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
               <div
                 key={card.id}
                 data-testid={`connector-card-${card.id}`}
-                className="rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-4 flex flex-col justify-between gap-3"
+                className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-4 flex flex-col justify-between gap-3"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -266,7 +266,7 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
         </div>
 
         {oauthFeedback && (
-          <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] px-3.5 py-2 text-xs font-medium text-[#000000] dark:text-[#ffffff]">
+          <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] px-3.5 py-2 text-xs font-medium text-[#000000] dark:text-[#ffffff]">
             {oauthFeedback}
           </div>
         )}
@@ -384,7 +384,7 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5">
+            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5">
               <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[#000000]/60 dark:text-white/60">
                 API Requests
               </div>
@@ -395,7 +395,7 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
                 {metrics.requests.status4xx + metrics.requests.status5xx} errors
               </div>
             </div>
-            <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5">
+            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5">
               <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[#000000]/60 dark:text-white/60">
                 p50 / p95 Latency
               </div>
@@ -406,7 +406,7 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
                 Avg {metrics.requests.avgLatencyMs} ms
               </div>
             </div>
-            <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5">
+            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5">
               <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[#000000]/60 dark:text-white/60">
                 Realtime WS
               </div>
@@ -417,7 +417,7 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
                 {metrics.realtime.wsMessagesProcessed} msgs
               </div>
             </div>
-            <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5">
+            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5">
               <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[#000000]/60 dark:text-white/60">
                 Sync &amp; Blobs
               </div>

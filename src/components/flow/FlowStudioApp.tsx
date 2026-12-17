@@ -39,14 +39,19 @@ import {
 import { resolveSceneSubApp } from '../../utils/subAppEngine';
 import { CrossAppBridgeId } from '../../utils/crossAppBridgeEngine';
 import {
+  IconArrowLeft,
+  IconArrowRight,
   IconCheck,
+  IconChevronDown,
   IconClose,
   IconDownload,
   IconMoon,
   IconPlay,
   IconPlus,
+  IconRedo,
   IconSpark,
   IconSun,
+  IconUndo,
   VelumStudioEmblem,
 } from '../icons/VelumIcons';
 import { FlowSwimlaneCanvas } from './FlowSwimlaneCanvas';
@@ -883,21 +888,21 @@ export function FlowStudioApp({
   return (
     <div
       data-testid="flow-studio-app"
-      className="h-screen w-screen overflow-hidden flex flex-col bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff]"
+      className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      {/* DEDICATED CALQUE FLOW STUDIO TOP NAVBAR */}
-      <header className="h-14 shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-3 sm:px-4 flex items-center justify-between gap-2 relative z-40">
+      {/* DEDICATED CALQUE FLOW STUDIO TOP NAVBAR (48px Unified Chrome) */}
+      <header className="calque-header sm:px-4">
         {/* Left: Workspace Back, Flow Board Switcher & Editable Title */}
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0 shrink">
           <button
             type="button"
             onClick={onBackToWorkspace}
             data-testid="flow-back-workspace"
             aria-label="Back to Workspace"
-            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5"
+            className="calque-btn-secondary !px-2.5 shrink-0"
           >
-            <span aria-hidden="true">←</span>
-            <span className="hidden md:inline">Workspace</span>
+            <IconArrowLeft size={14} />
+            <span className="hidden 2xl:inline">Workspace</span>
           </button>
 
           <div className="relative flex items-center gap-1 min-w-0" ref={boardMenuRef}>
@@ -906,7 +911,7 @@ export function FlowStudioApp({
               onClick={() => setBoardMenuOpen((v) => !v)}
               aria-expanded={boardMenuOpen}
               aria-label="Switch Calque Flow process"
-              className="flex items-center gap-1.5 h-8 px-2 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 h-8 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <VelumStudioEmblem
                 app="flow"
@@ -916,17 +921,15 @@ export function FlowStudioApp({
               <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold hidden sm:inline">
                 Flow
               </span>
-              <span className="text-[10px] opacity-60" aria-hidden="true">
-                ▾
-              </span>
+              <IconChevronDown size={12} className="opacity-60" />
             </button>
 
             {boardMenuOpen && (
               <div
                 role="menu"
-                className="absolute left-0 top-10 w-64 rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-xl p-1.5 z-50"
+                className="calque-inspector absolute left-0 top-10 w-64 p-1.5 z-50"
               >
-                <div className="px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+                <div className="px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Flow Processes ({flowBoards.length})
                 </div>
                 <div className="max-h-56 overflow-y-auto space-y-0.5">
@@ -938,10 +941,10 @@ export function FlowStudioApp({
                         setBoardMenuOpen(false);
                         if (board.id !== scene.id) onSwitchScene(board.id);
                       }}
-                      className={`w-full text-left px-2.5 py-2 rounded-[8px] text-[12.5px] flex items-center justify-between gap-2 cursor-pointer ${
+                      className={`w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                         board.id === scene.id
-                          ? 'bg-[#f7f7f5] dark:bg-[#1f1f23] font-semibold'
-                          : 'hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f]'
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                          : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
                       }`}
                     >
                       <span className="truncate">{board.title}</span>
@@ -949,22 +952,22 @@ export function FlowStudioApp({
                     </button>
                   ))}
                 </div>
-                <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
+                <div className="my-1 border-t border-[var(--velum-border)]" />
                 <button
                   type="button"
                   onClick={() => {
                     setBoardMenuOpen(false);
                     onCreateFlowBoard();
                   }}
-                  className="w-full text-left px-2.5 py-2 rounded-[8px] text-[12.5px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center gap-2 cursor-pointer"
+                  className="w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center gap-2 cursor-pointer"
                 >
                   <IconPlus size={14} />
                   <span>New Process Flow</span>
                 </button>
                 {onPromoteBoard && (
                   <>
-                    <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
-                    <div className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+                    <div className="my-1 border-t border-[var(--velum-border)]" />
+                    <div className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                       Promote To…
                     </div>
                     <button
@@ -974,10 +977,10 @@ export function FlowStudioApp({
                         setBoardMenuOpen(false);
                         onPromoteBoard('flow-to-schema');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
                     >
                       <span>Graduate to Schema</span>
-                      <span className="opacity-55">→</span>
+                      <IconArrowRight size={12} className="opacity-60" />
                     </button>
                     <button
                       type="button"
@@ -986,10 +989,10 @@ export function FlowStudioApp({
                         setBoardMenuOpen(false);
                         onPromoteBoard('flow-to-atlas-sre');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
                     >
-                      <span>Seed Atlas SRE Services →</span>
-                      <span className="opacity-55">→</span>
+                      <span>Seed Atlas SRE Services</span>
+                      <IconArrowRight size={12} className="opacity-60" />
                     </button>
                     <button
                       type="button"
@@ -998,21 +1001,21 @@ export function FlowStudioApp({
                         setBoardMenuOpen(false);
                         onPromoteBoard('board-to-deck');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
                     >
                       <span>Present Live in Deck</span>
-                      <span className="opacity-55">→</span>
+                      <IconArrowRight size={12} className="opacity-60" />
                     </button>
                   </>
                 )}
-                <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
+                <div className="my-1 border-t border-[var(--velum-border)]" />
                 <button
                   type="button"
                   onClick={() => {
                     setBoardMenuOpen(false);
                     onBackToMarketing();
                   }}
-                  className="w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] opacity-75 hover:opacity-100 hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+                  className="w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                 >
                   Calque Flow Overview
                 </button>
@@ -1028,7 +1031,7 @@ export function FlowStudioApp({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
               }}
-              className="hidden sm:block w-48 lg:w-56 xl:w-64 min-w-0 bg-transparent px-2 py-1 rounded-[6px] text-[13.5px] font-semibold truncate border border-transparent hover:border-[#e6e6e6] dark:hover:border-[#2a2a2e] focus:border-[#000000] dark:focus:border-[#ffffff] focus:bg-[#f7f7f5] dark:focus:bg-[#1b1b1f] focus:outline-none"
+              className="hidden sm:block w-28 xl:w-36 2xl:w-56 min-w-0 bg-transparent px-2 h-8 rounded-[8px] text-[13px] font-semibold truncate border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface-muted)] focus:outline-none"
             />
           </div>
         </div>
@@ -1036,7 +1039,7 @@ export function FlowStudioApp({
         {/* Center: 6-Mode Switcher (Model · Lint · Simulate · DMN · RACI · SOP) */}
         <nav
           aria-label="Calque Flow Modes"
-          className="hidden lg:flex items-center p-1 rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] shrink-0"
+          className="hidden lg:inline-flex calque-segment-track"
         >
           {MODE_TABS.map((tab) => {
             const active = flowState.mode === tab.id;
@@ -1046,13 +1049,10 @@ export function FlowStudioApp({
                 key={tab.id}
                 type="button"
                 data-testid={`flow-mode-tab-${tab.id}`}
+                data-active={active ? 'true' : 'false'}
                 aria-pressed={active}
                 onClick={() => handleSetMode(tab.id)}
-                className={`h-7 px-2.5 rounded-[7px] text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                    : 'text-[#000000]/70 dark:text-[#ffffff]/70 hover:text-[#000000] dark:hover:text-[#ffffff]'
-                }`}
+                className="calque-segment-btn"
               >
                 <span>{tab.label}</span>
                 {showLintBadge ? (
@@ -1069,7 +1069,7 @@ export function FlowStudioApp({
 
         {/* Right: Undo/Redo, Heatmap, Approvals, AI Flow, Import/Export, Run Sim (Primary CTA), Theme */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="hidden 2xl:inline font-mono text-[10.5px] opacity-55 whitespace-nowrap">
+          <span className="hidden 2xl:inline font-mono text-[10.5px] text-[var(--velum-ink-muted)] whitespace-nowrap">
             {saveLabel}
           </span>
 
@@ -1081,9 +1081,9 @@ export function FlowStudioApp({
               disabled={undoStack.length === 0}
               title="Undo (Cmd+Z)"
               aria-label="Undo"
-              className="w-7 h-8 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] disabled:opacity-35 text-[12px] font-mono flex items-center justify-center cursor-pointer"
+              className="w-8 h-8 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 flex items-center justify-center cursor-pointer transition-colors"
             >
-              ↶
+              <IconUndo size={14} />
             </button>
             <button
               type="button"
@@ -1092,9 +1092,9 @@ export function FlowStudioApp({
               disabled={redoStack.length === 0}
               title="Redo (Cmd+Shift+Z)"
               aria-label="Redo"
-              className="w-7 h-8 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] disabled:opacity-35 text-[12px] font-mono flex items-center justify-center cursor-pointer"
+              className="w-8 h-8 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 flex items-center justify-center cursor-pointer transition-colors"
             >
-              ↷
+              <IconRedo size={14} />
             </button>
           </div>
 
@@ -1103,10 +1103,10 @@ export function FlowStudioApp({
             data-testid="flow-heatmap-toggle"
             onClick={handleCycleHeatmap}
             aria-pressed={activeHeatmap !== 'off'}
-            className={`hidden sm:inline-flex items-center h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`hidden sm:inline-flex calque-btn-secondary ${
               activeHeatmap !== 'off'
-                ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1f1f23]'
-                : 'border-[#e6e6e6] dark:border-[#2a2a2e] opacity-80 hover:opacity-100'
+                ? '!border-[var(--velum-accent)] !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-ink)]'
+                : ''
             }`}
           >
             {activeHeatmap === 'off' ? 'Heatmap' : `Heat: ${activeHeatmap.toUpperCase()}`}
@@ -1117,10 +1117,10 @@ export function FlowStudioApp({
             data-testid="flow-governance-toggle"
             onClick={() => setGovernanceOpen((v) => !v)}
             aria-pressed={governanceOpen}
-            className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
+            className={`calque-btn-secondary ${
               governanceOpen
-                ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1f1f23]'
-                : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23]'
+                ? '!border-[var(--velum-accent)] !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-ink)]'
+                : ''
             }`}
           >
             <span className="hidden md:inline">Approvals</span>
@@ -1137,9 +1137,9 @@ export function FlowStudioApp({
               setAiModalOpen(true);
             }}
             data-testid="flow-ai-open-btn"
-            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="calque-btn-secondary !bg-[var(--velum-surface-muted)]/70"
           >
-            <IconSpark size={13} />
+            <IconSpark size={13} className="text-[var(--velum-accent)]" />
             <span className="hidden md:inline">AI Flow</span>
           </button>
 
@@ -1151,17 +1151,17 @@ export function FlowStudioApp({
             }}
             data-testid="flow-export-open-btn"
             aria-label="Import or Export BPMN, DMN, RACI, SOP"
-            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="calque-btn-secondary"
           >
             <IconDownload size={13} />
-            <span className="hidden xl:inline">Import / Export</span>
+            <span className="hidden 2xl:inline">Import / Export</span>
           </button>
 
           <button
             type="button"
             onClick={handleRunSimulation}
             data-testid="flow-run-sim-btn"
-            className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[12px] font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="calque-btn-primary"
           >
             <IconPlay size={13} />
             <span className="hidden sm:inline">Simulate</span>
@@ -1171,7 +1171,7 @@ export function FlowStudioApp({
             type="button"
             onClick={onToggleTheme}
             aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="w-8 h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center shrink-0 cursor-pointer"
+            className="w-8 h-8 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
           >
             {appTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
           </button>
@@ -1187,7 +1187,7 @@ export function FlowStudioApp({
               type="button"
               onClick={() => handleSetMode(tab.id)}
               aria-pressed={flowState.mode === tab.id}
-              className={`h-7 px-2.5 rounded-[7px] text-[11.5px] font-medium whitespace-nowrap cursor-pointer ${
+              className={`h-7 px-2.5 rounded-[8px] text-[11.5px] font-medium whitespace-nowrap cursor-pointer ${
                 flowState.mode === tab.id
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'opacity-75'
@@ -1478,7 +1478,7 @@ export function FlowStudioApp({
             aria-labelledby="flow-ai-title"
             data-testid="flow-ai-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+            className="w-full max-w-lg rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
           >
             <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1532,7 +1532,7 @@ export function FlowStudioApp({
 
             <div className="p-5 space-y-3 text-[13px] max-h-[70vh] overflow-y-auto">
               {aiError && (
-                <div className="rounded-[9px] border border-[#dc2626]/40 bg-[#f3c9b6]/35 dark:bg-[#7f1d1d]/25 px-3 py-2 text-[12px] text-[#991b1b] dark:text-[#fca5a5]">
+                <div className="rounded-[8px] border border-[#dc2626]/40 bg-[#f3c9b6]/35 dark:bg-[#7f1d1d]/25 px-3 py-2 text-[12px] text-[#991b1b] dark:text-[#fca5a5]">
                   {aiError}
                 </div>
               )}
@@ -1547,7 +1547,7 @@ export function FlowStudioApp({
                       type="button"
                       onClick={handleGeminiOptimize}
                       disabled={aiLoading}
-                      className="h-7 px-3 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[11.5px] font-medium cursor-pointer disabled:opacity-50"
+                      className="h-7 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[11.5px] font-medium cursor-pointer disabled:opacity-50"
                     >
                       {aiLoading ? 'Analyzing…' : 'Deep AI Scan'}
                     </button>
@@ -1561,7 +1561,7 @@ export function FlowStudioApp({
                     (geminiOptimizations || localOptimizations).map((opt) => (
                       <div
                         key={opt.id}
-                        className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 flex items-center justify-between gap-3"
+                        className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0">
                           <div className="font-semibold">{opt.title}</div>
@@ -1626,7 +1626,7 @@ export function FlowStudioApp({
                   <button
                     type="submit"
                     disabled={aiLoading}
-                    className="w-full h-9 rounded-[9px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+                    className="w-full h-9 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
                   >
                     {aiLoading ? 'Synthesizing BPMN Graph…' : 'Generate Multi-Lane BPMN Flow'}
                   </button>
@@ -1649,7 +1649,7 @@ export function FlowStudioApp({
             aria-labelledby="flow-export-title"
             data-testid="flow-export-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+            className="w-full max-w-md rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
           >
             <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
               <h2 id="flow-export-title" className="text-[15px] font-semibold">
@@ -1697,7 +1697,7 @@ export function FlowStudioApp({
                   type="button"
                   onClick={handleDownloadBpmnXml}
                   data-testid="flow-export-bpmn-btn"
-                  className="w-full h-10 px-4 rounded-[9px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold flex items-center justify-between cursor-pointer"
+                  className="w-full h-10 px-4 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold flex items-center justify-between cursor-pointer"
                 >
                   <span>BPMN 2.0 XML (.bpmn)</span>
                   <IconDownload size={14} />
@@ -1707,7 +1707,7 @@ export function FlowStudioApp({
                     type="button"
                     onClick={handleDownloadSvg}
                     data-testid="flow-export-svg-btn"
-                    className="h-9 px-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer text-[12px]"
+                    className="h-9 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer text-[12px]"
                   >
                     <span>Vector SVG (.svg)</span>
                     <IconDownload size={13} />
@@ -1716,7 +1716,7 @@ export function FlowStudioApp({
                     type="button"
                     onClick={handleDownloadPng}
                     data-testid="flow-export-png-btn"
-                    className="h-9 px-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer text-[12px]"
+                    className="h-9 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer text-[12px]"
                   >
                     <span>2× PNG (.png)</span>
                     <IconDownload size={13} />
@@ -1732,7 +1732,7 @@ export function FlowStudioApp({
                     );
                     showToast('Downloaded DMN 1.3 XML');
                   }}
-                  className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+                  className="w-full h-9 px-4 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
                 >
                   <span>DMN 1.3 Decision Tables (.dmn)</span>
                   <IconDownload size={14} />
@@ -1743,7 +1743,7 @@ export function FlowStudioApp({
                     triggerDownload(`${slug}-raci.csv`, exportRaciCsv(flowState), 'text/csv;charset=utf-8');
                     showToast('Downloaded RACI Matrix CSV');
                   }}
-                  className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+                  className="w-full h-9 px-4 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
                 >
                   <span>RACI Matrix (.csv)</span>
                   <IconDownload size={14} />
@@ -1758,7 +1758,7 @@ export function FlowStudioApp({
                     );
                     showToast('Downloaded Compliance Audit CSV');
                   }}
-                  className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+                  className="w-full h-9 px-4 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
                 >
                   <span>Risk &amp; Compliance Audit (.csv)</span>
                   <IconDownload size={14} />
@@ -1766,7 +1766,7 @@ export function FlowStudioApp({
                 <button
                   type="button"
                   onClick={handleDownloadSopMarkdown}
-                  className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+                  className="w-full h-9 px-4 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
                 >
                   <span>SOP Runbook (.md)</span>
                   <IconDownload size={14} />
@@ -1781,7 +1781,7 @@ export function FlowStudioApp({
                     );
                     showToast('Downloaded Print-Ready SOP HTML');
                   }}
-                  className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+                  className="w-full h-9 px-4 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
                 >
                   <span>Print-Ready SOP Handout (.html)</span>
                   <IconDownload size={14} />
@@ -1796,7 +1796,7 @@ export function FlowStudioApp({
                     );
                     showToast('Downloaded Flow JSON');
                   }}
-                  className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+                  className="w-full h-9 px-4 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
                 >
                   <span>Flow JSON Backup</span>
                   <IconDownload size={14} />
@@ -1818,7 +1818,7 @@ export function FlowStudioApp({
                   type="button"
                   data-testid="flow-import-file-btn"
                   onClick={() => importFileRef.current?.click()}
-                  className="w-full h-10 px-4 rounded-[9px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold cursor-pointer"
+                  className="w-full h-10 px-4 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold cursor-pointer"
                 >
                   Choose .bpmn / .drawio / .json File
                 </button>
@@ -1842,7 +1842,7 @@ export function FlowStudioApp({
                     setExportModalOpen(false);
                     showToast(`Parsed BPMN 2.0 XML (${res.state.nodes.length} steps)`);
                   }}
-                  className="w-full h-9 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium cursor-pointer"
+                  className="w-full h-9 px-4 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium cursor-pointer"
                 >
                   Test Round-Trip BPMN 2.0 XML Import
                 </button>

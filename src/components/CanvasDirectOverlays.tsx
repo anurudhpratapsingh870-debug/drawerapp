@@ -534,7 +534,7 @@ export function CanvasDirectOverlays({
                 }}
                 title={`Jump to ${el.linkTarget.label}`}
                 style={{ left: `${sx}px`, top: `${sy - 8}px` }}
-                className="pointer-events-auto absolute -translate-x-full -translate-y-full h-6 px-2 rounded-[7px] velum-menu-surface border border-[var(--velum-accent)]/40 text-[10.5px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                className="pointer-events-auto absolute -translate-x-full -translate-y-full h-6 px-2 rounded-[8px] velum-menu-surface border border-[var(--velum-accent)]/40 text-[10.5px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>↗</span>
                 <span className="max-w-[110px] truncate">{el.linkTarget.label}</span>
@@ -579,7 +579,7 @@ export function CanvasDirectOverlays({
                 onClick={(e) => e.stopPropagation()}
                 title={`Open ${el.docsUrl}`}
                 style={{ left: `${sx}px`, top: `${sy - 6}px` }}
-                className="pointer-events-auto absolute -translate-x-full -translate-y-full h-5.5 px-2 rounded-[6px] bg-[var(--velum-surface)] border border-[#6965db]/40 shadow-xs text-[10px] font-semibold text-[#6965db] hover:bg-[#6965db] hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                className="pointer-events-auto absolute -translate-x-full -translate-y-full h-5.5 px-2.5 rounded-[50px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] shadow-[0_4px_16px_rgba(0,0,0,0.06)] text-[10px] font-medium text-[#000000] dark:text-[#ffffff] hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>↗</span>
                 <span className="max-w-[116px] truncate">{host}</span>
@@ -627,7 +627,7 @@ export function CanvasDirectOverlays({
               {activeRadiusDrag && (
                 <div
                   style={{ left: `${hx + 16}px`, top: `${hy - 18}px` }}
-                  className="absolute px-2 py-0.5 rounded-[7px] velum-menu-surface text-[11px] font-mono-tabular font-semibold text-[var(--velum-accent)]"
+                  className="absolute px-2 py-0.5 rounded-[8px] velum-menu-surface text-[11px] font-mono-tabular font-semibold text-[var(--velum-accent)]"
                 >
                   {activeRadiusDrag.radius}px
                 </div>
@@ -824,7 +824,7 @@ export function CanvasDirectOverlays({
         <div
           data-testid="smart-paste-banner"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`pointer-events-auto fixed left-1/2 -translate-x-1/2 ${topBannerOffset} z-30 max-w-[calc(100vw-1.5rem)] px-3 py-2 rounded-[14px] velum-menu-surface flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--velum-ink)]`}
+          className={`pointer-events-auto fixed left-1/2 -translate-x-1/2 ${topBannerOffset} z-30 max-w-[calc(100vw-1.5rem)] px-3 py-2 rounded-[16px] velum-menu-surface flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--velum-ink)]`}
         >
           <span className="font-semibold text-[var(--velum-ink)] mr-1">
             Paste {smartPaste.summary} as:
@@ -902,7 +902,7 @@ export function CanvasDirectOverlays({
             type="button"
             aria-label="Dismiss smart paste"
             onClick={onDismissSmartPaste}
-            className="w-6 h-6 ml-0.5 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] flex items-center justify-center cursor-pointer"
+            className="w-6 h-6 ml-0.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] flex items-center justify-center cursor-pointer"
           >
             <IconClose size={14} />
           </button>
@@ -914,7 +914,7 @@ export function CanvasDirectOverlays({
         <div
           data-testid="ghost-starter-cards"
           onPointerDown={(e) => e.stopPropagation()}
-          className="pointer-events-auto fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(560px,calc(100vw-2rem))] rounded-[20px] velum-glass-surface p-5 sm:p-6"
+          className="pointer-events-auto fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(560px,calc(100vw-2rem))] rounded-[24px] velum-glass-surface p-5 sm:p-6"
         >
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>
@@ -1006,7 +1006,7 @@ export function CanvasDirectOverlays({
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-accent)] shrink-0" />
           <span className="font-medium">{activeNudge.message}</span>
           {activeNudge.shortcut && (
-            <kbd className="px-1.5 py-0.5 rounded-[5px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[10.5px] font-mono-tabular text-[var(--velum-ink-secondary)]">
+            <kbd className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[10.5px] font-mono-tabular text-[var(--velum-ink-secondary)]">
               {activeNudge.shortcut}
             </kbd>
           )}

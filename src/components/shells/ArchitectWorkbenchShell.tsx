@@ -493,14 +493,14 @@ export function ArchitectWorkbenchShell({
         <div
           data-testid="architect-stage1-subheader"
           onPointerDown={(e) => e.stopPropagation()}
-          className="h-9 px-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/55 flex items-center justify-between gap-2 shrink-0 select-none z-25"
+          className="h-10 px-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-center justify-between gap-2 shrink-0 select-none z-25"
         >
           {/* Left: Layout Mode Switch + Drill-Down Breadcrumbs */}
           <div className="flex items-center gap-2 min-w-0">
             <div
               role="group"
               aria-label="Document and Canvas Layout"
-              className="inline-flex items-center p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0"
+              className="calque-segment-track !h-8"
             >
               {(
                 [
@@ -513,12 +513,9 @@ export function ArchitectWorkbenchShell({
                   key={m.id}
                   type="button"
                   data-testid={`architect-layout-${m.id}`}
+                  data-active={layoutMode === m.id ? 'true' : 'false'}
                   onClick={() => onChangeLayoutMode(m.id)}
-                  className={`h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors ${
-                    layoutMode === m.id
-                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
-                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                  }`}
+                  className="calque-segment-btn"
                 >
                   {m.label}
                 </button>
@@ -529,11 +526,11 @@ export function ArchitectWorkbenchShell({
               <nav
                 aria-label="Architecture View Breadcrumbs"
                 data-testid="architect-drill-breadcrumbs"
-                className="hidden md:flex items-center gap-1 text-[11.5px] text-[var(--velum-ink-muted)] truncate"
+                className="hidden md:flex items-center gap-1 text-[12px] text-[var(--velum-ink-muted)] truncate"
               >
                 {drillBreadcrumbs.map((crumb, idx) => (
                   <React.Fragment key={`${crumb.id}_${idx}`}>
-                    {idx > 0 && <span>/</span>}
+                    {idx > 0 && <IconChevronRight className="w-3 h-3 shrink-0 opacity-65" />}
                     <button
                       type="button"
                       onClick={() => onNavigateBreadcrumb(crumb.id)}
@@ -556,7 +553,7 @@ export function ArchitectWorkbenchShell({
             <div
               role="group"
               aria-label="C4 Architecture Level"
-              className="hidden lg:inline-flex items-center p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0"
+              className="hidden lg:inline-flex calque-segment-track !h-8 shrink-0"
             >
               {(
                 [
@@ -569,12 +566,9 @@ export function ArchitectWorkbenchShell({
                   key={lvl.id}
                   type="button"
                   data-testid={`architect-c4-level-${lvl.id}`}
+                  data-active={c4Level === lvl.id ? 'true' : 'false'}
                   onClick={() => onChangeC4Level(lvl.id)}
-                  className={`h-6 px-2 rounded-[5px] text-[10.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                    c4Level === lvl.id
-                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
-                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                  }`}
+                  className="calque-segment-btn !px-2 !text-[11.5px]"
                 >
                   {lvl.label}
                 </button>
@@ -584,29 +578,23 @@ export function ArchitectWorkbenchShell({
             <div
               role="group"
               aria-label="Architecture Map Interaction Mode"
-              className="inline-flex items-center p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0"
+              className="calque-segment-track !h-8 shrink-0"
             >
               <button
                 type="button"
                 data-testid="architect-mode-edit"
+                data-active={!presentMode ? 'true' : 'false'}
                 onClick={() => onChangePresentMode(false)}
-                className={`h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors ${
-                  !presentMode
-                    ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
-                    : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                }`}
+                className="calque-segment-btn"
               >
                 Edit
               </button>
               <button
                 type="button"
                 data-testid="architect-mode-present"
+                data-active={presentMode ? 'true' : 'false'}
                 onClick={() => onChangePresentMode(true)}
-                className={`h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors ${
-                  presentMode
-                    ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold shadow-xs'
-                    : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                }`}
+                className="calque-segment-btn"
               >
                 Present
               </button>
@@ -776,7 +764,7 @@ export function ArchitectWorkbenchShell({
                               `Insert ${item.label}`
                             )
                           }
-                          className="h-[66px] px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                          className="h-[66px] px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
                         >
                           <ArchitectStencilBadge iconKey={item.iconKey} id={item.id} theme={theme} />
                           <span className="text-[11px] font-medium text-[var(--velum-ink)] truncate max-w-full leading-none">
@@ -805,7 +793,7 @@ export function ArchitectWorkbenchShell({
                             'Insert ERD Table'
                           )
                         }
-                        className="h-[66px] px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                        className="h-[66px] px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
                       >
                         <ArchitectStencilBadge id="erd-table" theme={theme} />
                         <span className="text-[11px] font-medium text-[var(--velum-ink)] leading-none">
@@ -818,7 +806,7 @@ export function ArchitectWorkbenchShell({
                         data-testid="arch-stencil-subnet"
                         title="Private Subnet Zone"
                         onClick={insertSubnet}
-                        className="h-[66px] px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+                        className="h-[66px] px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
                       >
                         <ArchitectStencilBadge iconKey="vpc" id="subnet" theme={theme} />
                         <span className="text-[11px] font-medium text-[var(--velum-ink)] leading-none">
@@ -835,7 +823,7 @@ export function ArchitectWorkbenchShell({
                     type="button"
                     data-testid="architect-more-stencils-btn"
                     onClick={() => setShowAllStencils((v) => !v)}
-                    className="w-full h-8 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
+                    className="w-full h-8 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
                   >
                     {showAllStencils ? 'Show fewer stencils' : 'More C4 & Cloud stencils'}
                   </button>
@@ -859,7 +847,7 @@ export function ArchitectWorkbenchShell({
                               `Insert ${item.label}`
                             )
                           }
-                          className="h-[64px] px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all"
+                          className="h-[64px] px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all"
                         >
                           <ArchitectStencilBadge iconKey={item.iconKey} id={item.id} theme={theme} />
                           <span className="text-[10.5px] font-medium text-[var(--velum-ink)] truncate max-w-full leading-none">
@@ -881,7 +869,7 @@ export function ArchitectWorkbenchShell({
                             'Insert Protocol Pill'
                           )
                         }
-                        className="h-[64px] px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all"
+                        className="h-[64px] px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all"
                       >
                         <ArchitectStencilBadge id="protocol-pill" theme={theme} />
                         <span className="text-[10.5px] font-medium text-[var(--velum-ink)] leading-none">
@@ -902,7 +890,7 @@ export function ArchitectWorkbenchShell({
                             'Insert Status Badge'
                           )
                         }
-                        className="h-[64px] px-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all"
+                        className="h-[64px] px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all"
                       >
                         <ArchitectStencilBadge id="status-badge" theme={theme} />
                         <span className="text-[10.5px] font-medium text-[var(--velum-ink)] leading-none">
@@ -1125,19 +1113,19 @@ export function ArchitectWorkbenchShell({
             aria-label="C4 Drill-Down Breadcrumbs"
             data-testid="architect-c4-breadcrumb-bar"
             onPointerDown={(e) => e.stopPropagation()}
-            className={`pointer-events-auto absolute ${presentMode ? 'top-13' : 'top-3'} left-1/2 -translate-x-1/2 z-30 h-8 px-3 rounded-full bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border-strong)] shadow-md flex items-center gap-2 text-[11.5px] text-[var(--velum-ink)] max-w-[calc(100%-32px)]`}
+            className={`calque-dock pointer-events-auto absolute ${presentMode ? 'top-13' : 'top-3'} left-1/2 -translate-x-1/2 z-30 h-9 !px-3 !rounded-[8px] flex items-center gap-2 text-[12px] text-[var(--velum-ink)] max-w-[calc(100%-32px)]`}
           >
-            <span className="px-1.5 py-0.5 rounded bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-mono text-[10px] font-bold shrink-0">
+            <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-mono-tabular text-[10px] font-bold shrink-0">
               {c4Level}
             </span>
             <div className="flex items-center gap-1 min-w-0 truncate">
               {drillBreadcrumbs.map((crumb, idx) => (
                 <React.Fragment key={`bar-${crumb.id}_${idx}`}>
-                  {idx > 0 && <span className="text-[var(--velum-ink-muted)]">›</span>}
+                  {idx > 0 && <IconChevronRight className="w-3 h-3 shrink-0 text-[var(--velum-ink-muted)]" />}
                   <button
                     type="button"
                     onClick={() => onNavigateBreadcrumb(crumb.id)}
-                    className={`truncate cursor-pointer hover:text-[var(--velum-accent)] ${
+                    className={`truncate cursor-pointer hover:text-[var(--velum-accent-ink)] ${
                       idx === drillBreadcrumbs.length - 1 ? 'font-semibold text-[var(--velum-ink)]' : 'text-[var(--velum-ink-secondary)]'
                     }`}
                   >
@@ -1151,7 +1139,7 @@ export function ArchitectWorkbenchShell({
                 type="button"
                 data-testid="architect-drill-up-btn"
                 onClick={onStepUpDrill}
-                className="h-5.5 px-2 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[10.5px] font-semibold shrink-0 cursor-pointer transition-colors"
+                className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent-ink)] text-[11px] font-semibold shrink-0 cursor-pointer transition-colors"
               >
                 Up 1 Level
               </button>
@@ -1199,14 +1187,14 @@ export function ArchitectWorkbenchShell({
               <div
                 data-testid="architect-blast-radius-card"
                 onPointerDown={(e) => e.stopPropagation()}
-                className="pointer-events-auto max-w-[min(780px,calc(100%-24px))] rounded-[12px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border-strong)] shadow-xl px-3.5 py-2.5 flex flex-wrap items-center gap-2.5 text-[11.5px]"
+                className="pointer-events-auto max-w-[min(780px,calc(100%-24px))] rounded-[16px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border-strong)] shadow-[0_4px_16px_rgba(0,0,0,0.06)] px-3.5 py-2.5 flex flex-wrap items-center gap-2.5 text-[11.5px]"
               >
                 <div className="flex items-center gap-1.5 font-semibold text-[var(--velum-ink)]">
                   <span className="w-2 h-2 rounded-full bg-[var(--velum-accent)]" />
                   <span>Blast Radius: {blastRadius.focusName}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 font-mono text-[10px] font-semibold">
+                  <span className="px-2 py-0.5 rounded-[50px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] text-[#000000] dark:text-[#ffffff] font-mono text-[10px] font-semibold">
                     {blastRadius.upstreamList.length} Upstream
                   </span>
                   {blastRadius.upstreamList.slice(0, 3).map((u) => (
@@ -1217,7 +1205,7 @@ export function ArchitectWorkbenchShell({
                         onSelectIds([u.id]);
                         onFocusElement(u.id);
                       }}
-                      className="px-1.5 py-0.5 rounded border border-sky-500/30 text-[10.5px] text-sky-700 dark:text-sky-300 hover:bg-sky-500/10 cursor-pointer"
+                      className="px-2 py-0.5 rounded-[50px] border border-[#e6e6e6] dark:border-[#27272a] text-[10.5px] text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] cursor-pointer"
                     >
                       {u.name}
                     </button>
@@ -1243,7 +1231,7 @@ export function ArchitectWorkbenchShell({
                   type="button"
                   data-testid="architect-blast-radius-clear"
                   onClick={onClearBlastRadius}
-                  className="ml-auto h-6 px-2 rounded-[5px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[10.5px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer"
+                  className="ml-auto h-6 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[10.5px] font-semibold text-[var(--velum-ink-secondary)] cursor-pointer"
                 >
                   Clear
                 </button>
@@ -1285,7 +1273,7 @@ export function ArchitectWorkbenchShell({
               aria-label="Architect Engineering Actions"
               data-testid="architect-bottom-action-pill"
               onPointerDown={(e) => e.stopPropagation()}
-              className="pointer-events-auto mx-auto flex items-center gap-0.5 p-1 rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_6px_24px_rgba(15,23,42,0.10)] select-none min-w-0 overflow-x-auto no-scrollbar"
+              className="pointer-events-auto mx-auto flex items-center gap-0.5 p-1 rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_6px_24px_rgba(15,23,42,0.10)] select-none min-w-0 overflow-x-auto no-scrollbar"
             >
               <button
                 type="button"
@@ -1411,7 +1399,7 @@ export function ArchitectWorkbenchShell({
             <div
               data-testid="architect-zoom-strip"
               onPointerDown={(e) => e.stopPropagation()}
-              className="pointer-events-auto hidden xl:flex shrink-0 h-8 px-1 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-sm items-center gap-0.5 text-[11.5px] select-none"
+              className="pointer-events-auto hidden xl:flex shrink-0 h-8 px-1 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-sm items-center gap-0.5 text-[11.5px] select-none"
             >
               <button
                 type="button"
@@ -1533,7 +1521,7 @@ export function ArchitectWorkbenchShell({
 
           {/* Top Tabs: [ DSL Code | Spec ] + Collapse (clean Eraser-style engineering panel) */}
           <div className="h-9 px-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--velum-surface)]">
-            <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+            <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
               {(
                 [
                   { id: 'dsl' as ArchitectRightTab, label: 'Code & Schema' },
@@ -1545,7 +1533,7 @@ export function ArchitectWorkbenchShell({
                   type="button"
                   data-testid={`architect-right-tab-${tab.id}`}
                   onClick={() => onChangeRightTab(tab.id)}
-                  className={`h-6 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-all truncate ${
+                  className={`h-6 rounded-[6px] text-[11.5px] font-medium cursor-pointer transition-all truncate ${
                     rightTab === tab.id
                       ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
                       : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -1920,7 +1908,7 @@ export function ArchitectWorkbenchShell({
                           value={primary.text || ''}
                           placeholder="HTTPS · gRPC · SQL · Kafka"
                           onChange={(e) => onPatchSelected({ text: e.target.value }, 'Protocol Label')}
-                          className="w-full h-8 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                          className="w-full h-8 px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                         />
                       </label>
                     </section>
@@ -1936,7 +1924,7 @@ export function ArchitectWorkbenchShell({
                     <button
                       type="button"
                       onClick={onToggleSnapToPort}
-                      className={`w-full h-8 px-2.5 rounded-[7px] border flex items-center justify-between text-[12px] font-medium cursor-pointer ${
+                      className={`w-full h-8 px-2.5 rounded-[8px] border flex items-center justify-between text-[12px] font-medium cursor-pointer ${
                         snapToPort
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'

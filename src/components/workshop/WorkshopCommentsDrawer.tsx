@@ -56,7 +56,7 @@ export function WorkshopCommentsDrawer({
     <aside
       data-testid="canvas-comments-drawer"
       onPointerDown={(e) => e.stopPropagation()}
-      className="fixed top-[46px] right-0 bottom-0 z-40 w-[min(22rem,calc(100vw-1rem))] bg-[var(--velum-surface)] border-l border-[var(--velum-border)] shadow-xl flex flex-col"
+      className="fixed top-[46px] right-0 bottom-0 z-40 w-[min(22rem,calc(100vw-1rem))] bg-[var(--velum-surface)] border-l border-[var(--velum-border)] shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex flex-col"
     >
       <div className="h-11 px-3.5 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2 text-[12.5px] font-semibold">
@@ -83,7 +83,7 @@ export function WorkshopCommentsDrawer({
             data-testid="close-comments-drawer-btn"
             aria-label="Close Comments Drawer"
             onClick={onClose}
-            className="w-7 h-7 rounded-[7px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+            className="w-7 h-7 rounded-[8px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
           >
             <IconClose className="w-3.5 h-3.5" />
           </button>
@@ -160,7 +160,7 @@ export function WorkshopCommentsDrawer({
                       onSelectAndFocusComment(notif.targetId);
                     }
                   }}
-                  className={`w-full text-left p-2.5 rounded-[10px] border transition-colors cursor-pointer space-y-1 ${
+                  className={`w-full text-left p-2.5 rounded-[8px] border transition-colors cursor-pointer space-y-1 ${
                     notif.read
                       ? 'border-[var(--velum-border)] bg-[var(--velum-surface)] opacity-75'
                       : 'border-[var(--velum-accent)]/50 bg-[var(--velum-accent-soft)]/35'
@@ -195,7 +195,7 @@ export function WorkshopCommentsDrawer({
             <div
               key={cmt.id}
               data-testid={`drawer-comment-card-${cmt.id}`}
-              className={`p-2.5 rounded-[10px] border text-[12px] space-y-2 ${
+              className={`p-2.5 rounded-[8px] border text-[12px] space-y-2 ${
                 cmt.resolved
                   ? 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 opacity-80'
                   : 'border-[var(--velum-border)] bg-[var(--velum-surface)]'
@@ -277,12 +277,12 @@ export function WorkshopCommentsDrawer({
                   value={drawerReplyDrafts[cmt.id] || ''}
                   onChange={(e) => onChangeReplyDraft(cmt.id, e.target.value)}
                   placeholder="Reply or @mention..."
-                  className="flex-1 h-7 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)]"
+                  className="flex-1 h-7 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)]"
                 />
                 <button
                   type="submit"
                   data-testid={`drawer-reply-submit-${cmt.id}`}
-                  className="h-7 px-2 rounded-[7px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer"
+                  className="h-7 px-2 rounded-[8px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer"
                 >
                   Reply
                 </button>

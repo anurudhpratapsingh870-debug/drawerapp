@@ -272,7 +272,7 @@ export function IssueSyncModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-[20px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] p-6 shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[#000000] dark:text-[#ffffff]"
+        className="w-full max-w-lg rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] p-6 shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[#000000] dark:text-[#ffffff]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between pb-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
@@ -296,12 +296,12 @@ export function IssueSyncModal({
 
         <div className="py-4 space-y-4">
           {/* Direction Switch: Push vs Pull */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[10px] bg-[#f7f7f5] dark:bg-[#1a1a1e] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1a1a1e] border border-[#e6e6e6] dark:border-[#2a2a2e]">
             <button
               type="button"
               data-testid="sync-mode-push-btn"
               onClick={() => setDirection('push')}
-              className={`py-1.5 rounded-[7px] text-xs font-semibold cursor-pointer transition-colors ${
+              className={`py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer transition-colors ${
                 direction === 'push'
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'text-[#000000]/70 dark:text-white/70 hover:text-[#000000] dark:hover:text-[#ffffff]'
@@ -313,7 +313,7 @@ export function IssueSyncModal({
               type="button"
               data-testid="sync-mode-pull-btn"
               onClick={() => setDirection('pull')}
-              className={`py-1.5 rounded-[7px] text-xs font-semibold cursor-pointer transition-colors ${
+              className={`py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer transition-colors ${
                 direction === 'pull'
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'text-[#000000]/70 dark:text-white/70 hover:text-[#000000] dark:hover:text-[#ffffff]'
@@ -324,7 +324,7 @@ export function IssueSyncModal({
           </div>
 
           {/* Provider Selector */}
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-[10px] bg-[#f7f7f5] dark:bg-[#1a1a1e] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1a1a1e] border border-[#e6e6e6] dark:border-[#2a2a2e]">
             {(
               [
                 { id: 'github', label: 'GitHub Issues' },
@@ -341,7 +341,7 @@ export function IssueSyncModal({
                   setError(null);
                   setInfoMsg(null);
                 }}
-                className={`py-1.5 rounded-[7px] text-xs font-semibold cursor-pointer transition-colors ${
+                className={`py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer transition-colors ${
                   provider === tab.id
                     ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                     : 'text-[#000000]/70 dark:text-white/70 hover:text-[#000000] dark:hover:text-[#ffffff]'
@@ -353,7 +353,7 @@ export function IssueSyncModal({
           </div>
 
           {/* OAuth 2.0 Connection Strip */}
-          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e]">
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e]">
             <div className="min-w-0">
               <div className="text-xs font-semibold text-[#000000] dark:text-[#ffffff]">
                 {activeOAuth?.connected

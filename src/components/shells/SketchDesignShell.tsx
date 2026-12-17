@@ -277,6 +277,34 @@ const QUICK_FILL_SWATCHES = [
   '#d0bfff',    // Soft Purple
 ];
 
+const QUICK_FILL_SWATCHES_DARK = [
+  'transparent', // Transparent
+  '#5a2c2c',    // Dark Crimson Tint
+  '#043b0c',    // Dark Forest Tint
+  '#154162',    // Dark Cobalt Tint
+  '#453408',    // Dark Ochre Tint
+  '#352459',    // Dark Violet Tint
+];
+
+// tldraw-inspired 1-click Stroke -> Harmonized Translucent Fill pairs
+const HARMONY_FILL_PAIR_LIGHT: Record<string, string> = {
+  '#1e1e1e': '#f1f3f6',
+  '#e03131': '#ffc9c9',
+  '#2f9e44': '#b2f2bb',
+  '#1971c2': '#a5d8ff',
+  '#f08c00': '#ffec99',
+  '#e8590c': '#ffd8a8',
+};
+
+const HARMONY_FILL_PAIR_DARK: Record<string, string> = {
+  '#f5f2eb': '#24262b',
+  '#ff6b6b': '#5a2c2c',
+  '#51cf66': '#043b0c',
+  '#4dabf7': '#154162',
+  '#fcc419': '#453408',
+  '#ff922b': '#4a2b12',
+};
+
 function IconFillHachure({ className = 'w-4 h-4' }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" className={className} fill="none" stroke="currentColor">
@@ -688,6 +716,7 @@ export function SketchDesignShell({
   const [showCollaboratorsPop, setShowCollaboratorsPop] = useState(false);
   const [showHelpShortcutsPop, setShowHelpShortcutsPop] = useState(false);
   const [manualStyleOpen, setManualStyleOpen] = useState(false);
+  const [autoHarmonyFill, setAutoHarmonyFill] = useState(true);
   const [libraryTab, setLibraryTab] = useState<'library' | 'slides' | 'templates' | 'layers'>('library');
   const [assetQuery, setAssetQuery] = useState('');
   const [linkEditorOpen, setLinkEditorOpen] = useState(false);
@@ -1296,14 +1325,14 @@ export function SketchDesignShell({
             onPointerDown={(e) => e.stopPropagation()}
             className="pointer-events-auto justify-self-start flex items-center gap-1.5 min-w-0 max-w-full"
           >
-            <div className="h-10 px-1.5 rounded-[11px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_2px_10px_rgba(15,23,42,0.06)] flex items-center gap-0.5 min-w-0">
+            <div className="calque-dock h-11 px-1 flex items-center gap-0.5 min-w-0">
               <button
                 type="button"
                 data-testid="sketch-overview-btn"
                 title="Back to Calque Overview"
                 aria-label="Back to Calque Overview"
                 onClick={onBackToOverview}
-                className="h-8 px-2 rounded-[8px] flex items-center gap-1.5 text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors shrink-0"
+                className="h-9 px-2 rounded-[8px] flex items-center gap-1.5 text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors shrink-0"
               >
                 <VelumBrandMark className="w-4 h-4 shrink-0" />
                 <span className="hidden 2xl:inline">Overview</span>
@@ -1321,11 +1350,10 @@ export function SketchDesignShell({
                   closeOtherTransient('library');
                   setShowLibraryDrawer(next);
                 }}
-                className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
-                  showLibraryDrawer
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                    : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                className={`calque-tool-btn ${
+                  showLibraryDrawer ? 'ring-1 ring-[var(--velum-accent)]/30 font-semibold' : ''
                 }`}
+                data-active={showLibraryDrawer ? 'true' : 'false'}
               >
                 <IconSidebarToggle className="w-4 h-4" />
               </button>
@@ -1340,10 +1368,8 @@ export function SketchDesignShell({
                   closeOtherTransient();
                   onToggleMainMenu();
                 }}
-                className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
-                  showMainMenu
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                    : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                className={`calque-tool-btn ${
+                  showMainMenu ? 'ring-1 ring-[var(--velum-accent)]/30 font-semibold' : ''
                 }`}
               >
                 <IconMenu className="w-4 h-4" />
@@ -1356,13 +1382,14 @@ export function SketchDesignShell({
                 title={boardTitle}
                 value={boardTitle}
                 onChange={(e) => onChangeBoardTitle(e.target.value)}
-                className="bg-transparent font-medium text-[12.5px] text-[var(--velum-ink)] w-28 md:w-36 lg:w-44 xl:w-48 min-w-0 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/60 rounded-[7px] px-2 h-8 transition-colors"
+                className="bg-transparent font-medium text-[12px] text-[var(--velum-ink)] w-20 md:w-28 xl:w-32 2xl:w-48 min-w-0 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/70 rounded-[8px] px-2 h-9 transition-colors"
               />
             </div>
 
             <button
               type="button"
               data-testid="sketch-style-toggle-btn"
+              data-active={showLeftStylePanel ? 'true' : 'false'}
               title="Toggle Sketch Style & Properties"
               aria-label="Toggle Sketch Style & Properties"
               onClick={() => {
@@ -1370,21 +1397,21 @@ export function SketchDesignShell({
                 closeOtherTransient('style');
                 setManualStyleOpen(next);
               }}
-              className={`h-10 px-2.5 rounded-[11px] border shadow-[0_2px_10px_rgba(15,23,42,0.06)] text-[12px] font-medium inline-flex items-center gap-2 cursor-pointer transition-colors shrink-0 ${
+              className={`calque-dock h-11 px-3 text-[12px] font-medium inline-flex items-center gap-2 cursor-pointer transition-colors shrink-0 ${
                 showLeftStylePanel
-                  ? 'bg-[#000000] border-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:border-[#ffffff] dark:text-[#000000]'
-                  : 'bg-[var(--velum-surface)] border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                  ? '!bg-[var(--velum-accent-soft)] !border-[var(--velum-accent)]/35 text-[var(--velum-accent-ink)]'
+                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
               }`}
             >
               <span
-                className="w-3.5 h-3.5 rounded-[5px] border border-black/25 dark:border-white/35 shadow-xs shrink-0"
+                className="w-3.5 h-3.5 rounded-[4px] border border-black/20 dark:border-white/30 shadow-xs shrink-0"
                 style={{ backgroundColor: primary?.strokeColor || sketchStrokeColor }}
               />
               <span className="hidden 2xl:inline">Style</span>
             </button>
           </div>
 
-          {/* TOP-CENTER FLOATING EXCALIDRAW TOOL DOCK (ALL CORE TOOLS & SHAPES) */}
+          {/* TOP-CENTER FLOATING EXCALIDRAW TOOL DOCK (UNIFIED 44px HEIGHT, 36x36 TOOLS) */}
           <div
             className="pointer-events-auto justify-self-center flex flex-col items-center select-none"
             onPointerDown={(e) => e.stopPropagation()}
@@ -1393,7 +1420,7 @@ export function SketchDesignShell({
               role="toolbar"
               aria-label="Excalidraw Sketch Tools"
               data-testid="sketch-excalidraw-toolbar"
-              className="flex items-center gap-1 p-1.5 rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_4px_20px_rgba(15,23,42,0.08)]"
+              className="calque-dock h-11 flex items-center gap-0 2xl:gap-0.5 !px-1"
             >
             {/* Lock Tool */}
             <button
@@ -1405,13 +1432,11 @@ export function SketchDesignShell({
                 closeOtherTransient();
                 onToggleToolLocked();
               }}
-              className={`w-8 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
-                toolLocked
-                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                  : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+              className={`calque-tool-btn ${
+                toolLocked ? 'ring-1 ring-[var(--velum-accent)]/30 font-semibold' : ''
               }`}
             >
-              {toolLocked ? <IconLock className="w-3.5 h-3.5" /> : <IconUnlock className="w-3.5 h-3.5" />}
+              {toolLocked ? <IconLock className="w-4 h-4" /> : <IconUnlock className="w-4 h-4" />}
             </button>
 
             <div className="w-px h-5 bg-[var(--velum-border)] mx-0.5" />
@@ -1430,14 +1455,12 @@ export function SketchDesignShell({
                     closeOtherTransient();
                     onSelectTool(item.id);
                   }}
-                  className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                      : 'text-[var(--velum-ink)]/80 hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  className={`calque-tool-btn ${
+                    active ? 'ring-1 ring-[var(--velum-accent)]/30 font-semibold' : ''
                   }`}
                 >
-                  <Icon className="w-[17px] h-[17px] -translate-x-[1px] -translate-y-[1px]" />
-                  <span className="absolute bottom-[3px] right-[4px] text-[8px] font-mono opacity-55 leading-none">
+                  <Icon className="w-4 h-4" />
+                  <span className="absolute bottom-[2px] right-[4px] text-[8.5px] font-mono-tabular opacity-50 leading-none">
                     {item.shortcut}
                   </span>
                 </button>
@@ -1458,21 +1481,19 @@ export function SketchDesignShell({
                   if (!wasPen) onSelectTool('freedraw');
                   setShowBrushPop(nextPop);
                 }}
-                className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
-                  tool === 'freedraw' || tool === 'highlighter'
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                    : 'text-[var(--velum-ink)]/80 hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                className={`calque-tool-btn ${
+                  tool === 'freedraw' || tool === 'highlighter' ? 'ring-1 ring-[var(--velum-accent)]/30 font-semibold' : ''
                 }`}
               >
-                <IconPen className="w-[17px] h-[17px] -translate-x-[1px] -translate-y-[1px]" />
-                <span className="absolute bottom-[3px] right-[4px] text-[8px] font-mono opacity-55 leading-none">
+                <IconPen className="w-4 h-4" />
+                <span className="absolute bottom-[2px] right-[4px] text-[8.5px] font-mono-tabular opacity-50 leading-none">
                   7
                 </span>
               </button>
               {showBrushPop && (
                 <div
                   data-testid="sketch-brush-popover"
-                  className="absolute top-11 left-1/2 -translate-x-1/2 z-50 p-2 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-xl space-y-2 min-w-[292px]"
+                  className="calque-inspector absolute top-11 left-1/2 -translate-x-1/2 z-50 p-2.5 space-y-2 min-w-[292px]"
                 >
                   <div className="grid grid-cols-3 gap-1">
                     {(
@@ -1494,7 +1515,7 @@ export function SketchDesignShell({
                         }}
                         className={`h-7 px-2 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                           sketchBrushStyle === b.id
-                            ? 'bg-[#000000] text-[#ffffff] font-semibold dark:bg-[#ffffff] dark:text-[#000000]'
+                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] ring-1 ring-[var(--velum-accent)]/30 font-semibold'
                             : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
                         }`}
                       >
@@ -1520,9 +1541,9 @@ export function SketchDesignShell({
                             type="button"
                             data-testid={`sketch-washi-pattern-${pat.id}`}
                             onClick={() => onChangeWashiPattern(pat.id)}
-                            className={`h-6.5 px-1.5 rounded-[5px] text-[10.5px] font-medium cursor-pointer transition-colors ${
+                            className={`h-6.5 px-1.5 rounded-[4px] text-[10.5px] font-medium cursor-pointer transition-colors ${
                               sketchWashiPattern === pat.id
-                                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 font-semibold'
+                                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] border border-[var(--velum-accent)]/40 font-semibold'
                                 : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
                             }`}
                           >
@@ -1551,7 +1572,7 @@ export function SketchDesignShell({
                         step={5}
                         value={inkSmoothing}
                         onChange={(e) => onChangeInkSmoothing(Number(e.target.value))}
-                        className="w-full accent-[#2563eb] cursor-pointer"
+                        className="w-full accent-[var(--velum-accent)] cursor-pointer"
                       />
                     </div>
                   )}
@@ -1569,14 +1590,12 @@ export function SketchDesignShell({
                 closeOtherTransient();
                 onSelectTool('text');
               }}
-              className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
-                tool === 'text'
-                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                  : 'text-[var(--velum-ink)]/80 hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+              className={`calque-tool-btn ${
+                tool === 'text' ? 'ring-1 ring-[var(--velum-accent)]/30 font-semibold' : ''
               }`}
             >
-              <IconText className="w-[17px] h-[17px] -translate-x-[1px] -translate-y-[1px]" />
-              <span className="absolute bottom-[3px] right-[4px] text-[8px] font-mono opacity-55 leading-none">
+              <IconText className="w-4 h-4" />
+              <span className="absolute bottom-[2px] right-[4px] text-[8.5px] font-mono-tabular opacity-50 leading-none">
                 8
               </span>
             </button>
@@ -1590,10 +1609,10 @@ export function SketchDesignShell({
                 closeOtherTransient();
                 onTriggerImageUpload();
               }}
-              className="relative w-9 h-9 rounded-[8px] flex items-center justify-center text-[var(--velum-ink)]/80 hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
+              className="calque-tool-btn"
             >
-              <IconImage className="w-[17px] h-[17px] -translate-x-[1px] -translate-y-[1px]" />
-              <span className="absolute bottom-[3px] right-[4px] text-[8px] font-mono opacity-55 leading-none">
+              <IconImage className="w-4 h-4" />
+              <span className="absolute bottom-[2px] right-[4px] text-[8.5px] font-mono-tabular opacity-50 leading-none">
                 9
               </span>
             </button>
@@ -1608,14 +1627,12 @@ export function SketchDesignShell({
                 closeOtherTransient();
                 onSelectTool('eyedropper');
               }}
-              className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
-                tool === 'eyedropper'
-                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                  : 'text-[var(--velum-ink)]/80 hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+              className={`calque-tool-btn ${
+                tool === 'eyedropper' ? 'ring-1 ring-[var(--velum-accent)]/30 font-semibold' : ''
               }`}
             >
-              <IconEyedropper className="w-[17px] h-[17px] -translate-x-[1px] -translate-y-[1px]" />
-              <span className="absolute bottom-[3px] right-[4px] text-[8px] font-mono opacity-55 leading-none">
+              <IconEyedropper className="w-4 h-4" />
+              <span className="absolute bottom-[2px] right-[4px] text-[8.5px] font-mono-tabular opacity-50 leading-none">
                 I
               </span>
             </button>
@@ -1634,21 +1651,19 @@ export function SketchDesignShell({
                   if (!wasEraser) onSelectTool('eraser');
                   setShowEraserPop(nextPop);
                 }}
-                className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
-                  tool === 'eraser'
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                    : 'text-[var(--velum-ink)]/80 hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                className={`calque-tool-btn ${
+                  tool === 'eraser' ? 'ring-1 ring-[var(--velum-accent)]/30 font-semibold' : ''
                 }`}
               >
-                <IconEraser className="w-[17px] h-[17px] -translate-x-[1px] -translate-y-[1px]" />
-                <span className="absolute bottom-[3px] right-[4px] text-[8px] font-mono opacity-55 leading-none">
+                <IconEraser className="w-4 h-4" />
+                <span className="absolute bottom-[2px] right-[4px] text-[8.5px] font-mono-tabular opacity-50 leading-none">
                   0
                 </span>
               </button>
               {showEraserPop && onChangeEraserMode && (
                 <div
                   data-testid="sketch-eraser-popover"
-                  className="absolute top-11 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 p-1 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-xl whitespace-nowrap"
+                  className="calque-inspector absolute top-11 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1 p-1 whitespace-nowrap"
                 >
                   {(
                     [
@@ -1664,9 +1679,9 @@ export function SketchDesignShell({
                         onChangeEraserMode(m.id);
                         setShowEraserPop(false);
                       }}
-                      className={`h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium cursor-pointer transition-colors ${
+                      className={`h-7 px-2.5 rounded-[6px] text-[12px] font-medium cursor-pointer transition-colors ${
                         eraserMode === m.id
-                          ? 'bg-[#000000] text-[#ffffff] font-semibold dark:bg-[#ffffff] dark:text-[#000000]'
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] ring-1 ring-[var(--velum-accent)]/30 font-semibold'
                           : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
                       }`}
                     >
@@ -1692,10 +1707,8 @@ export function SketchDesignShell({
                   closeOtherTransient('more');
                   setShowMoreShapesPop(next);
                 }}
-                className={`w-9 h-9 rounded-[8px] inline-flex items-center justify-center text-[11.5px] font-medium cursor-pointer transition-colors ${
-                  showMoreShapesPop
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                    : 'text-[var(--velum-ink)]/80 hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                className={`calque-tool-btn ${
+                  showMoreShapesPop ? 'ring-1 ring-[var(--velum-accent)]/30 font-semibold' : ''
                 }`}
               >
                 <IconMoreHorizontal className="w-4 h-4" />
@@ -1704,7 +1717,7 @@ export function SketchDesignShell({
               {showMoreShapesPop && (
                 <div
                   data-testid="sketch-more-shapes-popover"
-                  className="absolute top-10 right-0 z-50 w-72 p-2.5 rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-xl space-y-2.5"
+                  className="absolute top-10 right-0 z-50 w-72 p-2.5 rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_4px_16px_rgba(0,0,0,0.06)] space-y-2.5"
                 >
                   <div className="text-[11px] font-semibold text-[var(--velum-ink-secondary)] px-1">
                     Extra Tools
@@ -1817,7 +1830,7 @@ export function SketchDesignShell({
                         className="w-full h-8 px-2.5 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center justify-between text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
                       >
                         <span className="flex items-center gap-2">
-                          <IconSpark className="w-3.5 h-3.5 text-[#6965db]" />
+                          <IconSpark className="w-3.5 h-3.5 text-[var(--velum-ink)]" />
                           <span>Text to Diagram</span>
                         </span>
                         <span className="text-[10px] text-[var(--velum-ink-muted)]">AI</span>
@@ -1872,7 +1885,7 @@ export function SketchDesignShell({
                             );
                             setShowMoreShapesPop(false);
                           }}
-                          className="h-14 px-1 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] flex flex-col items-center justify-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] cursor-pointer transition-colors"
+                          className="h-14 px-1 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] flex flex-col items-center justify-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] cursor-pointer transition-colors"
                         >
                           <SketchAssetGlyph id={b.id} />
                           <span className="text-[10px] font-medium leading-none truncate max-w-full">
@@ -1968,7 +1981,7 @@ export function SketchDesignShell({
                   data-testid="sketch-tool-lock-badge"
                   onClick={onToggleToolLocked}
                   title="Tool Lock Active (Press Q to unlock)"
-                  className="pointer-events-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[10.5px] font-semibold shadow-xs cursor-pointer"
+                  className="pointer-events-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] border border-[var(--velum-accent)]/25 text-[10.5px] font-semibold shadow-xs cursor-pointer"
                 >
                   <IconLock className="w-2.5 h-2.5" />
                   <span>Q · Tool Locked</span>
@@ -1998,21 +2011,21 @@ export function SketchDesignShell({
                   closeOtherTransient('pages');
                   setShowPagesPop(next);
                 }}
-                className={`h-9 px-2.5 rounded-[10px] border shadow-sm text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`calque-dock h-11 px-3 text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   showPagesPop
-                    ? 'bg-[var(--velum-accent-soft)] border-[var(--velum-accent)] text-[var(--velum-accent)]'
-                    : 'bg-[var(--velum-surface)] border-[var(--velum-border)] text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                    ? '!bg-[var(--velum-accent-soft)] !border-[var(--velum-accent)]/35 text-[var(--velum-accent-ink)]'
+                    : 'text-[var(--velum-ink)] hover:text-[var(--velum-ink)]'
                 }`}
               >
                 <IconLayers className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
-                <span className="max-w-[78px] truncate">{activePage?.name || 'Page 1'}</span>
+                <span className="max-w-[56px] 2xl:max-w-[78px] truncate">{activePage?.name || 'Page 1'}</span>
                 <IconChevronDown className="w-3 h-3 opacity-60" />
               </button>
 
               {showPagesPop && (
                 <div
                   data-testid="sketch-pages-popover"
-                  className="absolute top-11 right-0 z-50 w-56 p-2 rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-xl space-y-2"
+                  className="calque-inspector absolute top-12 right-0 z-50 w-56 p-2 space-y-2"
                 >
                   <div className="flex items-center justify-between px-1">
                     <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
@@ -2083,19 +2096,19 @@ export function SketchDesignShell({
                   closeOtherTransient('themeGrid');
                   setShowThemeGridPop(next);
                 }}
-                className={`h-9 w-9 rounded-[10px] border shadow-sm flex items-center justify-center cursor-pointer transition-colors ${
+                className={`calque-dock h-11 w-11 flex items-center justify-center cursor-pointer transition-colors ${
                   showThemeGridPop
-                    ? 'bg-[var(--velum-accent-soft)] border-[var(--velum-accent)] text-[var(--velum-accent)]'
-                    : 'bg-[var(--velum-surface)] border-[var(--velum-border)] text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                    ? '!bg-[var(--velum-accent-soft)] !border-[var(--velum-accent)]/35 text-[var(--velum-accent-ink)]'
+                    : 'text-[var(--velum-ink)]'
                 }`}
               >
-                {theme === 'dark' ? <IconMoon className="w-4 h-4 text-sky-400" /> : <IconSun className="w-4 h-4 text-amber-500" />}
+                {theme === 'dark' ? <IconMoon className="w-4 h-4 text-[var(--velum-ink)]" /> : <IconSun className="w-4 h-4 text-[var(--velum-ink)]" />}
               </button>
 
               {showThemeGridPop && (
                 <div
                   data-testid="sketch-theme-grid-popover"
-                  className="absolute top-11 right-0 z-50 w-64 p-3 rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-xl space-y-3"
+                  className="calque-inspector absolute top-12 right-0 z-50 w-64 p-3 space-y-3"
                 >
                   <div className="flex items-center justify-between pb-1.5 border-b border-[var(--velum-border)]">
                     <span className="text-[11px] font-semibold text-[var(--velum-ink)]">Theme &amp; Canvas</span>
@@ -2106,7 +2119,7 @@ export function SketchDesignShell({
                         onClick={onToggleTheme}
                         className="px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10.5px] font-semibold text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer transition-colors"
                       >
-                        {theme === 'dark' ? <IconSun className="w-3 h-3 text-amber-400" /> : <IconMoon className="w-3 h-3 text-indigo-500" />}
+                        {theme === 'dark' ? <IconSun className="w-3 h-3 text-[var(--velum-ink)]" /> : <IconMoon className="w-3 h-3 text-[var(--velum-ink)]" />}
                         <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
                       </button>
                     )}
@@ -2192,7 +2205,7 @@ export function SketchDesignShell({
                 {showCollaboratorsPop && (
                   <div
                     data-testid="sketch-collaborators-popover"
-                    className="absolute top-11 right-0 z-50 w-52 p-2 rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-xl space-y-1 text-[11.5px]"
+                    className="absolute top-11 right-0 z-50 w-52 p-2 rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_4px_16px_rgba(0,0,0,0.06)] space-y-1 text-[11.5px]"
                   >
                     <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
                       Active Collaborators
@@ -2226,14 +2239,14 @@ export function SketchDesignShell({
                 closeOtherTransient();
                 onOpenShare();
               }}
-              className="h-9 px-4 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-all active:scale-[0.97]"
+              className="calque-btn-primary !h-11 !px-3 2xl:!px-4 rounded-[50px] shadow-[var(--velum-shadow-md)] active:scale-[0.97]"
             >
               <IconShare className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Share</span>
+              <span className="hidden 2xl:inline">Share</span>
             </button>
 
             {/* Right Panel Segmented Cluster: Library | Comments | Present */}
-            <div className="h-9 px-1 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-sm flex items-center gap-0.5">
+            <div className="calque-dock h-11 flex items-center gap-0.5">
               <button
                 type="button"
                 data-testid="sketch-library-btn"
@@ -2243,14 +2256,14 @@ export function SketchDesignShell({
                   closeOtherTransient('library');
                   setShowLibraryDrawer(next);
                 }}
-                className={`h-7 px-2 rounded-[7px] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`h-9 px-2.5 rounded-[8px] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   showLibraryDrawer
-                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
                     : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
                 }`}
               >
                 <IconLibrary className="w-3.5 h-3.5" />
-                <span className="hidden lg:inline">Library</span>
+                <span className="hidden 2xl:inline">Library</span>
               </button>
 
               <button
@@ -2262,15 +2275,15 @@ export function SketchDesignShell({
                   closeOtherTransient('comments');
                   setShowCommentsPanel(next);
                 }}
-                className={`h-7 px-2 rounded-[7px] text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                className={`h-9 px-2.5 rounded-[8px] text-[12px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
                   showCommentsPanel
-                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
                     : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
                 }`}
               >
                 <IconComment className="w-3.5 h-3.5" />
                 {unresolvedCommentCount > 0 && (
-                  <span className="font-mono-tabular text-[10px] font-semibold px-1 rounded bg-[var(--velum-accent)] text-[var(--velum-on-accent)]">
+                  <span className="font-mono-tabular text-[10px] font-semibold px-1 rounded-[4px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)]">
                     {unresolvedCommentCount}
                   </span>
                 )}
@@ -2284,7 +2297,7 @@ export function SketchDesignShell({
                   closeOtherTransient();
                   onStartPresent();
                 }}
-                className="h-7 px-2 rounded-[7px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                className="h-9 px-2.5 rounded-[8px] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <IconPlay className="w-3.5 h-3.5" />
               </button>
@@ -2293,13 +2306,13 @@ export function SketchDesignShell({
           </div>
         )}
 
-        {/* LEFT FLOATING EXCALIDRAW PROPERTIES & SKETCH STYLE PANEL (NON-BLOCKING) */}
+        {/* LEFT FLOATING EXCALIDRAW PROPERTIES & SKETCH STYLE PANEL (212px PROGRESSIVE INSPECTOR) */}
         {showLeftStylePanel && (
           <aside
             data-testid="sketch-excalidraw-inspector"
             aria-label="Excalidraw Sketch Style Properties"
             onPointerDown={(e) => e.stopPropagation()}
-            className="hidden sm:flex absolute top-16 left-3.5 z-30 w-[260px] max-h-[calc(100dvh-124px)] flex-col rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_8px_28px_rgba(15,23,42,0.12)] select-none overflow-hidden"
+            className="calque-inspector hidden sm:flex absolute top-[68px] left-3.5 z-30 w-[212px] max-h-[calc(100dvh-132px)] flex-col select-none overflow-hidden"
           >
             <div className="h-9 px-3 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
               <span className="text-[11.5px] font-semibold text-[var(--velum-ink)]">
@@ -2402,7 +2415,7 @@ export function SketchDesignShell({
                                     onChangeWashiPattern(pat.id);
                                   }
                                 }}
-                                className={`h-6.5 rounded-[5px] text-[10px] font-medium cursor-pointer transition-colors ${
+                                className={`h-6.5 rounded-[6px] text-[10px] font-medium cursor-pointer transition-colors ${
                                   activePat === pat.id
                                     ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40 font-semibold'
                                     : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -2442,7 +2455,7 @@ export function SketchDesignShell({
                             'Reset Image Size'
                           );
                         }}
-                        className="px-1.5 py-0.5 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium cursor-pointer transition-colors"
+                        className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium cursor-pointer transition-colors"
                       >
                         Reset
                       </button>
@@ -2511,7 +2524,7 @@ export function SketchDesignShell({
                           'Crop Image'
                         );
                       }}
-                      className="w-full accent-[#6965db] cursor-pointer"
+                      className="w-full accent-[#000000] dark:accent-[#ffffff] cursor-pointer"
                     />
                   </div>
                   <button
@@ -2536,39 +2549,70 @@ export function SketchDesignShell({
                 </div>
               )}
 
-              {/* Stroke Color */}
+              {/* Stroke Color + tldraw Auto-Harmony Toggle */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-1">
                   <span className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                     Stroke
                   </span>
-                  {mixedStroke && (
-                    <span
-                      data-testid="sketch-mixed-stroke"
-                      className="px-1.5 py-0.2 rounded bg-[var(--velum-surface-muted)] text-[9.5px] font-medium text-[var(--velum-ink-muted)]"
-                    >
-                      Mixed
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1">
+                    {mixedStroke && (
+                      <span
+                        data-testid="sketch-mixed-stroke"
+                        className="px-1.5 py-0.2 rounded-[4px] bg-[var(--velum-surface-muted)] text-[9.5px] font-medium text-[var(--velum-ink-muted)]"
+                      >
+                        Mixed
+                      </span>
+                    )}
+                    {hasFillableShape && (
+                      <button
+                        type="button"
+                        data-testid="sketch-auto-harmony-toggle"
+                        aria-pressed={autoHarmonyFill}
+                        title="Auto-Harmony Fill (pairs stroke with matching soft fill in 1 click)"
+                        onClick={() => setAutoHarmonyFill((v) => !v)}
+                        className={`px-1.5 py-0.2 rounded-[4px] text-[9.5px] font-semibold cursor-pointer transition-colors ${
+                          autoHarmonyFill
+                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
+                            : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                        }`}
+                      >
+                        Harmony
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center justify-between gap-1">
                   {(theme === 'dark' ? QUICK_STROKE_SWATCHES_DARK : QUICK_STROKE_SWATCHES_LIGHT).map((hex) => {
                     const active =
                       !mixedStroke &&
                       (primary?.strokeColor || sketchStrokeColor).toLowerCase() === hex.toLowerCase();
+                    const pairedFill =
+                      theme === 'dark'
+                        ? HARMONY_FILL_PAIR_DARK[hex.toLowerCase()]
+                        : HARMONY_FILL_PAIR_LIGHT[hex.toLowerCase()];
                     return (
                       <button
                         key={hex}
                         type="button"
                         title={hex}
                         onClick={() => {
+                          if (autoHarmonyFill && hasFillableShape && pairedFill) {
+                            if (primary) {
+                              onPatchSelected({ strokeColor: hex, backgroundColor: pairedFill }, 'Harmonized Style');
+                            } else {
+                              onSelectSketchStrokeColor(hex);
+                              onSelectSketchFillColor(pairedFill);
+                            }
+                            return;
+                          }
                           if (primary) {
                             onPatchSelected({ strokeColor: hex }, 'Stroke Color');
                           } else {
                             onSelectSketchStrokeColor(hex);
                           }
                         }}
-                        className={`w-6 h-6 rounded-[6px] border cursor-pointer transition-transform ${
+                        className={`w-[22px] h-[22px] rounded-[4px] border cursor-pointer transition-transform ${
                           active
                             ? 'border-[var(--velum-accent)] ring-1 ring-[var(--velum-accent)] scale-110'
                             : 'border-black/15 dark:border-white/25 hover:scale-105'
@@ -2624,7 +2668,7 @@ export function SketchDesignShell({
                       )}
                     </div>
                     <div className="flex items-center justify-between gap-1">
-                      {QUICK_FILL_SWATCHES.map((hex) => {
+                      {(theme === 'dark' ? QUICK_FILL_SWATCHES_DARK : QUICK_FILL_SWATCHES).map((hex) => {
                         const active =
                           !mixedFill &&
                           (primary?.backgroundColor ?? sketchFillColor).toLowerCase() === hex.toLowerCase();
@@ -2640,7 +2684,7 @@ export function SketchDesignShell({
                                 onSelectSketchFillColor(hex);
                               }
                             }}
-                            className={`w-6 h-6 rounded-[6px] border cursor-pointer transition-transform ${
+                            className={`w-[22px] h-[22px] rounded-[4px] border cursor-pointer transition-transform ${
                               active
                                 ? 'border-[var(--velum-accent)] ring-1 ring-[var(--velum-accent)] scale-110'
                                 : 'border-black/15 dark:border-white/25 hover:scale-105'
@@ -2683,7 +2727,8 @@ export function SketchDesignShell({
                     </div>
                   </div>
 
-                  {/* Fill Texture: Hachure / Cross-Hatch / Solid */}
+                  {/* Progressive Fill Texture: hidden when Background is Transparent (Excalidraw ergonomics) */}
+                  {(mixedFill || (primary?.backgroundColor ?? sketchFillColor).toLowerCase() !== 'transparent') && (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
@@ -2749,6 +2794,7 @@ export function SketchDesignShell({
                       </button>
                     </div>
                   </div>
+                  )}
                 </>
               )}
 
@@ -3214,7 +3260,7 @@ export function SketchDesignShell({
                       if (primary) onPatchSelected({ opacity: val }, 'Opacity');
                       else onChangeSketchOpacity(val);
                     }}
-                    className="flex-1 accent-[#6965db] cursor-pointer"
+                    className="flex-1 accent-[#000000] dark:accent-[#ffffff] cursor-pointer"
                   />
                   <span className="font-mono-tabular text-[10.5px] font-medium text-[var(--velum-ink)]">
                     {mixedOpacity ? '—' : Math.round(activeOpacity)}
@@ -3282,7 +3328,7 @@ export function SketchDesignShell({
                           type="button"
                           title="Align Left"
                           onClick={() => onAlign('left')}
-                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          className="h-6.5 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                         >
                           <IconAlignLeft className="w-3.5 h-3.5" />
                         </button>
@@ -3290,7 +3336,7 @@ export function SketchDesignShell({
                           type="button"
                           title="Align Center H"
                           onClick={() => onAlign('center')}
-                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          className="h-6.5 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                         >
                           <IconAlignCenterH className="w-3.5 h-3.5" />
                         </button>
@@ -3298,7 +3344,7 @@ export function SketchDesignShell({
                           type="button"
                           title="Align Right"
                           onClick={() => onAlign('right')}
-                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          className="h-6.5 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                         >
                           <IconAlignRight className="w-3.5 h-3.5" />
                         </button>
@@ -3306,7 +3352,7 @@ export function SketchDesignShell({
                           type="button"
                           title="Align Top"
                           onClick={() => onAlign('top')}
-                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          className="h-6.5 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                         >
                           <IconAlignTop className="w-3.5 h-3.5" />
                         </button>
@@ -3314,7 +3360,7 @@ export function SketchDesignShell({
                           type="button"
                           title="Align Middle V"
                           onClick={() => onAlign('middle')}
-                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          className="h-6.5 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                         >
                           <IconAlignMiddleV className="w-3.5 h-3.5" />
                         </button>
@@ -3322,7 +3368,7 @@ export function SketchDesignShell({
                           type="button"
                           title="Align Bottom"
                           onClick={() => onAlign('bottom')}
-                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          className="h-6.5 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                         >
                           <IconAlignBottom className="w-3.5 h-3.5" />
                         </button>
@@ -3330,7 +3376,7 @@ export function SketchDesignShell({
                           type="button"
                           title="Distribute Horizontally"
                           onClick={() => onDistribute('horizontal')}
-                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          className="h-6.5 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                         >
                           <IconDistributeHorizontal className="w-3.5 h-3.5" />
                         </button>
@@ -3338,7 +3384,7 @@ export function SketchDesignShell({
                           type="button"
                           title="Distribute Vertically"
                           onClick={() => onDistribute('vertical')}
-                          className="h-6.5 rounded-[5px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          className="h-6.5 rounded-[6px] flex items-center justify-center bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                         >
                           <IconDistributeVertical className="w-3.5 h-3.5" />
                         </button>
@@ -3359,7 +3405,7 @@ export function SketchDesignShell({
                                   type="button"
                                   data-testid={`sketch-match-size-${item.id}`}
                                   onClick={() => onMatchSize(item.id)}
-                                  className="h-6 rounded-[5px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
+                                  className="h-6 rounded-[6px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
                                 >
                                   {item.label}
                                 </button>
@@ -3372,7 +3418,7 @@ export function SketchDesignShell({
                                 type="button"
                                 data-testid="sketch-uniform-gap-h"
                                 onClick={() => onUniformSpacing('horizontal', 24)}
-                                className="h-6 rounded-[5px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
+                                className="h-6 rounded-[6px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
                               >
                                 24px Row Gap
                               </button>
@@ -3380,7 +3426,7 @@ export function SketchDesignShell({
                                 type="button"
                                 data-testid="sketch-uniform-gap-v"
                                 onClick={() => onUniformSpacing('vertical', 24)}
-                                className="h-6 rounded-[5px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
+                                className="h-6 rounded-[6px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
                               >
                                 24px Col Gap
                               </button>
@@ -3410,7 +3456,7 @@ export function SketchDesignShell({
                             type="button"
                             data-testid={`sketch-select-similar-${item.id}`}
                             onClick={() => onSelectSimilar(item.id)}
-                            className="h-6 rounded-[5px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
+                            className="h-6 rounded-[6px] bg-[var(--velum-surface-muted)]/70 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer transition-colors"
                           >
                             {item.label}
                           </button>
@@ -3474,7 +3520,7 @@ export function SketchDesignShell({
                         type="button"
                         data-testid="sketch-selection-wireframe-to-code"
                         onClick={() => onOpenSketchAI('wireframe')}
-                        className="w-full h-7 px-2.5 rounded-[7px] bg-[var(--velum-accent-soft)] hover:bg-[var(--velum-accent)] text-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] border border-[var(--velum-accent)]/35 text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        className="w-full h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] hover:bg-[var(--velum-accent)] text-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] border border-[var(--velum-accent)]/35 text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <IconFrame className="w-3.5 h-3.5" />
                         <span>AI Wireframe-to-Code</span>
@@ -3523,7 +3569,7 @@ export function SketchDesignShell({
                                 setLinkUrlDraft('');
                                 setLinkEditorOpen(false);
                               }}
-                              className="h-6.5 px-2 rounded-[5px] border border-[var(--velum-border)] text-[10.5px] text-[var(--velum-danger)] cursor-pointer"
+                              className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] text-[10.5px] text-[var(--velum-danger)] cursor-pointer"
                             >
                               Clear
                             </button>
@@ -3609,7 +3655,7 @@ export function SketchDesignShell({
                           key={hf.id}
                           type="button"
                           onClick={() => onChangeSketchHeadingFont(hf.id)}
-                          className={`h-6.5 rounded-[5px] text-[10.5px] font-medium cursor-pointer ${
+                          className={`h-6.5 rounded-[6px] text-[10.5px] font-medium cursor-pointer ${
                             sketchHeadingFont === hf.id
                               ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                               : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -3637,7 +3683,7 @@ export function SketchDesignShell({
                           key={g.id}
                           type="button"
                           onClick={() => onSetGridStyle(g.id)}
-                          className={`h-6.5 rounded-[5px] text-[10.5px] font-medium cursor-pointer ${
+                          className={`h-6.5 rounded-[6px] text-[10.5px] font-medium cursor-pointer ${
                             gridStyle === g.id
                               ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                               : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
@@ -3660,7 +3706,7 @@ export function SketchDesignShell({
                           type="button"
                           title={sw.label}
                           onClick={() => onSetCanvasBackground(sw.hex)}
-                          className={`h-6 rounded-[5px] border cursor-pointer ${
+                          className={`h-6 rounded-[6px] border cursor-pointer ${
                             canvasBackground.toLowerCase() === sw.hex.toLowerCase()
                               ? 'border-[var(--velum-accent)] ring-1 ring-[var(--velum-accent)]'
                               : 'border-[var(--velum-border-strong)]'
@@ -3682,7 +3728,7 @@ export function SketchDesignShell({
             data-testid="sketch-library-drawer"
             aria-label="Sketch Shapes and Library"
             onPointerDown={(e) => e.stopPropagation()}
-            className="hidden sm:flex absolute top-16 right-3.5 z-30 w-[280px] max-h-[calc(100dvh-130px)] flex-col rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_8px_30px_rgba(15,23,42,0.14)] select-none overflow-hidden"
+            className="hidden sm:flex absolute top-16 right-3.5 z-30 w-[280px] max-h-[calc(100dvh-130px)] flex-col rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_8px_30px_rgba(15,23,42,0.14)] select-none overflow-hidden"
           >
             {/* Header Tabs: Library | Slides | Templates | Layers */}
             <div className="h-10 px-2 border-b border-[var(--velum-border)] flex items-center justify-between gap-1 shrink-0">
@@ -3717,7 +3763,7 @@ export function SketchDesignShell({
                   aria-pressed={pinLibraryOpen}
                   title={pinLibraryOpen ? 'Pinned open (click to auto-close on insert)' : 'Pin Library open'}
                   onClick={() => setPinLibraryOpen((v) => !v)}
-                  className={`h-6 px-1.5 rounded-[5px] text-[10px] font-semibold cursor-pointer transition-colors ${
+                  className={`h-6 px-1.5 rounded-[6px] text-[10px] font-semibold cursor-pointer transition-colors ${
                     pinLibraryOpen
                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                       : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)]'
@@ -3896,7 +3942,7 @@ export function SketchDesignShell({
                       <div className="flex items-center gap-1">
                         <label
                           data-testid="sketch-import-lib-btn"
-                          className="h-6 px-1.5 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[10px] font-medium cursor-pointer inline-flex items-center"
+                          className="h-6 px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[10px] font-medium cursor-pointer inline-flex items-center"
                         >
                           Import
                           <input
@@ -3934,7 +3980,7 @@ export function SketchDesignShell({
                             a.click();
                             setTimeout(() => URL.revokeObjectURL(url), 1000);
                           }}
-                          className="h-6 px-1.5 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[10px] font-medium cursor-pointer"
+                          className="h-6 px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] text-[10px] font-medium cursor-pointer"
                         >
                           Export
                         </button>
@@ -3974,7 +4020,7 @@ export function SketchDesignShell({
                           type="button"
                           data-testid="sketch-save-selection-lib-btn"
                           onClick={() => setShowSaveKitForm(true)}
-                          className="w-full h-7 rounded-[7px] border border-dashed border-[var(--velum-accent)]/50 bg-[var(--velum-accent-soft)]/35 hover:bg-[var(--velum-accent-soft)] text-[11px] font-semibold text-[var(--velum-accent)] cursor-pointer"
+                          className="w-full h-7 rounded-[8px] border border-dashed border-[var(--velum-accent)]/50 bg-[var(--velum-accent-soft)]/35 hover:bg-[var(--velum-accent-soft)] text-[11px] font-semibold text-[var(--velum-accent)] cursor-pointer"
                         >
                           + Save Selection ({selectedElements.length}) to Kits
                         </button>
@@ -4029,7 +4075,7 @@ export function SketchDesignShell({
                         type="button"
                         data-testid={`sketch-add-frame-${preset.id}`}
                         onClick={() => onInsertPresetFrame?.(preset.id)}
-                        className="px-2 py-1.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/55 text-left cursor-pointer transition-colors"
+                        className="px-2 py-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/55 text-left cursor-pointer transition-colors"
                       >
                         <div className="text-[11px] font-semibold text-[var(--velum-ink)] leading-tight">
                           + {preset.label}
@@ -4044,7 +4090,7 @@ export function SketchDesignShell({
 
                 <div className="flex-1 overflow-y-auto velum-thin-scroll p-2.5 space-y-2">
                   {orderedSlides.length === 0 ? (
-                    <div className="py-5 px-2.5 text-center space-y-2.5 rounded-[10px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/35">
+                    <div className="py-5 px-2.5 text-center space-y-2.5 rounded-[8px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/35">
                       <div className="text-[12px] font-semibold text-[var(--velum-ink)]">
                         No slide frames yet
                       </div>
@@ -4069,7 +4115,7 @@ export function SketchDesignShell({
                         <div
                           key={frame.id}
                           data-testid={`sketch-slide-card-${idx + 1}`}
-                          className="p-2 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 space-y-1.5"
+                          className="p-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 space-y-1.5"
                         >
                           <div className="flex items-center gap-1.5">
                             <span className="font-mono-tabular text-[10.5px] font-bold text-[var(--velum-accent)] w-5 shrink-0">
@@ -4082,7 +4128,7 @@ export function SketchDesignShell({
                               onChange={(e) =>
                                 onUpdateFrameMeta?.(frame.id, { frameName: e.target.value })
                               }
-                              className="flex-1 min-w-0 h-6.5 px-1.5 rounded-[5px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                              className="flex-1 min-w-0 h-6.5 px-1.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                             />
                             <button
                               type="button"
@@ -4091,7 +4137,7 @@ export function SketchDesignShell({
                                 onSelectIds([frame.id]);
                                 onFocusElement(frame.id);
                               }}
-                              className="h-6 px-1.5 rounded-[5px] text-[10px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface)] cursor-pointer"
+                              className="h-6 px-1.5 rounded-[6px] text-[10px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface)] cursor-pointer"
                             >
                               Go
                             </button>
@@ -4174,7 +4220,7 @@ export function SketchDesignShell({
                         type="button"
                         data-testid="sketch-slides-export-pdf"
                         onClick={onExportPDF}
-                        className="h-7.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors"
+                        className="h-7.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors"
                       >
                         Export PDF
                       </button>
@@ -4184,7 +4230,7 @@ export function SketchDesignShell({
                         type="button"
                         data-testid="sketch-slides-export-pptx"
                         onClick={onExportPPTX}
-                        className="h-7.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors"
+                        className="h-7.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink)] cursor-pointer transition-colors"
                       >
                         Export PPTX
                       </button>
@@ -4203,7 +4249,7 @@ export function SketchDesignShell({
                       onApplySketchTemplate?.(tpl.id);
                       setShowLibraryDrawer(false);
                     }}
-                    className="w-full p-2.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-left space-y-0.5 cursor-pointer transition-colors"
+                    className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-left space-y-0.5 cursor-pointer transition-colors"
                   >
                     <div className="text-[12px] font-semibold text-[var(--velum-ink)]">
                       {tpl.title}
@@ -4262,7 +4308,7 @@ export function SketchDesignShell({
             data-testid="sketch-comments-drawer"
             aria-label="Sketch Comments"
             onPointerDown={(e) => e.stopPropagation()}
-            className="hidden sm:flex absolute top-14 right-3 z-30 w-[296px] max-h-[calc(100dvh-160px)] flex-col rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_8px_30px_rgba(15,23,42,0.14)] select-none overflow-hidden"
+            className="hidden sm:flex absolute top-14 right-3 z-30 w-[296px] max-h-[calc(100dvh-160px)] flex-col rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_8px_30px_rgba(15,23,42,0.14)] select-none overflow-hidden"
           >
             <div className="h-10 px-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--velum-ink)]">
@@ -4312,7 +4358,7 @@ export function SketchDesignShell({
                   <button
                     type="button"
                     onClick={() => setCommentsSort('date')}
-                    className={`px-2 py-0.5 rounded-[5px] cursor-pointer ${
+                    className={`px-2 py-0.5 rounded-[6px] cursor-pointer ${
                       commentsSort === 'date'
                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-medium'
                         : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -4323,7 +4369,7 @@ export function SketchDesignShell({
                   <button
                     type="button"
                     onClick={() => setCommentsSort('unread')}
-                    className={`px-2 py-0.5 rounded-[5px] cursor-pointer ${
+                    className={`px-2 py-0.5 rounded-[6px] cursor-pointer ${
                       commentsSort === 'unread'
                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-medium'
                         : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -4361,7 +4407,7 @@ export function SketchDesignShell({
                     <div
                       key={cmt.id}
                       data-testid={`sketch-comment-thread-${cmt.id}`}
-                      className={`p-2.5 rounded-[9px] border space-y-2 transition-colors ${
+                      className={`p-2.5 rounded-[8px] border space-y-2 transition-colors ${
                         isActiveThread
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)]/25'
                           : cmt.resolved
@@ -4381,7 +4427,7 @@ export function SketchDesignShell({
                           type="button"
                           title={cmt.resolved ? 'Reopen thread' : 'Resolve thread'}
                           onClick={() => onToggleResolveComment(cmt.id)}
-                          className="h-5 px-1.5 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] inline-flex items-center gap-1 cursor-pointer shrink-0"
+                          className="h-5 px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] inline-flex items-center gap-1 cursor-pointer shrink-0"
                         >
                           <IconCheck className="w-2.5 h-2.5" />
                           <span>{cmt.resolved ? 'Reopen' : 'Resolve'}</span>
@@ -4436,25 +4482,25 @@ export function SketchDesignShell({
         {!zenMode && (
           <div
             onPointerDown={(e) => e.stopPropagation()}
-            className="hidden sm:flex absolute bottom-3 left-3 z-30 items-center gap-1.5 select-none"
+            className="hidden sm:flex absolute bottom-3.5 left-3.5 z-30 items-center gap-1.5 select-none"
           >
             <div
               data-testid="sketch-zoom-strip"
-              className="h-8 px-1 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-sm flex items-center gap-0.5 text-[11.5px]"
+              className="calque-dock h-9 !px-1 !rounded-[8px] flex items-center gap-0.5 text-[12px]"
             >
               <button
                 type="button"
                 aria-label="Zoom out"
                 onClick={onZoomOut}
-                className="w-6.5 h-6.5 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
               >
-                <IconMinus className="w-3 h-3" />
+                <IconMinus className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={onResetZoom}
                 title="Reset zoom to 100%"
-                className="px-1.5 h-6.5 rounded-[6px] font-mono-tabular font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                className="px-1.5 h-7 rounded-[6px] font-mono-tabular font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
               >
                 {zoomPct}%
               </button>
@@ -4462,15 +4508,15 @@ export function SketchDesignShell({
                 type="button"
                 aria-label="Zoom in"
                 onClick={onZoomIn}
-                className="w-6.5 h-6.5 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
               >
-                <IconPlus className="w-3 h-3" />
+                <IconPlus className="w-3.5 h-3.5" />
               </button>
               <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
               <button
                 type="button"
                 onClick={onFitCanvas}
-                className="px-1.5 h-6.5 rounded-[6px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="px-2 h-7 rounded-[6px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 Fit
               </button>
@@ -4478,9 +4524,9 @@ export function SketchDesignShell({
                 type="button"
                 data-testid="sketch-toggle-map-btn"
                 onClick={onToggleMinimap}
-                className={`px-1.5 h-6.5 rounded-[6px] font-medium cursor-pointer transition-colors ${
+                className={`px-2 h-7 rounded-[6px] font-medium cursor-pointer transition-colors ${
                   showMinimap
-                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
                     : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -4488,14 +4534,14 @@ export function SketchDesignShell({
               </button>
             </div>
 
-            <div className="h-8 px-1 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-sm flex items-center gap-0.5">
+            <div className="calque-dock h-9 !px-1 !rounded-[8px] flex items-center gap-0.5">
               <button
                 type="button"
                 aria-label="Undo"
                 title="Undo (⌘Z)"
                 disabled={!canUndo}
                 onClick={onUndo}
-                className="w-6.5 h-6.5 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 cursor-pointer"
+                className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 cursor-pointer"
               >
                 <IconUndo className="w-3.5 h-3.5" />
               </button>
@@ -4505,7 +4551,7 @@ export function SketchDesignShell({
                 title="Redo (⇧⌘Z)"
                 disabled={!canRedo}
                 onClick={onRedo}
-                className="w-6.5 h-6.5 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 cursor-pointer"
+                className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 cursor-pointer"
               >
                 <IconRedo className="w-3.5 h-3.5" />
               </button>
@@ -4519,9 +4565,9 @@ export function SketchDesignShell({
                   closeOtherTransient('comments');
                   setShowCommentsPanel(next);
                 }}
-                className={`w-6.5 h-6.5 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
+                className={`w-7 h-7 rounded-[6px] flex items-center justify-center cursor-pointer transition-colors ${
                   showCommentsPanel
-                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
                     : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
                 }`}
               >
@@ -4536,7 +4582,7 @@ export function SketchDesignShell({
           <div
             data-testid="sketch-convert-shape-chip"
             onPointerDown={(e) => e.stopPropagation()}
-            className="hidden sm:flex absolute bottom-3 left-1/2 -translate-x-1/2 z-30 h-8 px-2.5 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-md items-center gap-2 text-[11.5px] select-none"
+            className="hidden sm:flex absolute bottom-3 left-1/2 -translate-x-1/2 z-30 h-8 px-2.5 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-md items-center gap-2 text-[11.5px] select-none"
           >
             <IconSpark className="w-3.5 h-3.5 text-[var(--velum-accent)] shrink-0" />
             <span className="text-[var(--velum-ink-secondary)]">Recognized stroke:</span>
@@ -4572,7 +4618,7 @@ export function SketchDesignShell({
               data-testid="sketch-history-btn"
               onClick={onOpenHistory}
               title="Version History"
-              className="h-8 px-2.5 rounded-[9px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-sm text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-8 px-3 rounded-[50px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_4px_16px_rgba(0,0,0,0.06)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <IconHistory className="w-3.5 h-3.5" />
               <span>History</span>
@@ -4584,9 +4630,9 @@ export function SketchDesignShell({
                 aria-pressed={zenFocusActive}
                 title="Zen Focus (Z / Alt+Z / Esc)"
                 onClick={onToggleZenFocus}
-                className={`h-8 px-2.5 rounded-[9px] border shadow-sm text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                className={`h-8 px-3 rounded-[50px] border shadow-[0_4px_16px_rgba(0,0,0,0.06)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
                   zenFocusActive
-                    ? 'bg-[var(--velum-accent-soft)] border-[var(--velum-accent)] text-[var(--velum-accent)]'
+                    ? 'bg-[#000000] text-[#ffffff] border-[#000000] dark:bg-[#ffffff] dark:text-[#000000] dark:border-[#ffffff]'
                     : 'bg-[var(--velum-surface)] border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
                 }`}
               >
@@ -4607,9 +4653,9 @@ export function SketchDesignShell({
                   closeOtherTransient('help');
                   setShowHelpShortcutsPop(next);
                 }}
-                className={`w-8 h-8 rounded-[9px] border shadow-sm flex items-center justify-center cursor-pointer transition-colors ${
+                className={`w-8 h-8 rounded-full border shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex items-center justify-center cursor-pointer transition-colors ${
                   showHelpShortcutsPop
-                    ? 'bg-[var(--velum-accent-soft)] border-[var(--velum-accent)] text-[var(--velum-accent)]'
+                    ? 'bg-[#000000] text-[#ffffff] border-[#000000] dark:bg-[#ffffff] dark:text-[#000000] dark:border-[#ffffff]'
                     : 'bg-[var(--velum-surface)] border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
                 }`}
               >
@@ -4619,7 +4665,7 @@ export function SketchDesignShell({
               {showHelpShortcutsPop && (
                 <div
                   data-testid="sketch-help-popover"
-                  className="absolute bottom-11 right-0 z-50 w-72 p-3 rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-2xl space-y-2 text-[11px]"
+                  className="absolute bottom-11 right-0 z-50 w-72 p-3 rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] space-y-2 text-[11px]"
                 >
                   <div className="flex items-center justify-between pb-1 border-b border-[var(--velum-border)] font-semibold text-[var(--velum-ink)]">
                     <span>Keyboard Shortcuts</span>

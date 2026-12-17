@@ -328,7 +328,7 @@ export function DeckLiveAudiencePage({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-[9px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] shrink-0">
+        <div className="flex items-center gap-1 p-1 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] shrink-0">
           <button
             type="button"
             data-testid="deck-live-tab-audience"
@@ -433,7 +433,7 @@ export function DeckLiveAudiencePage({
         {tab === 'remote' ? (
           <section
             data-testid="deck-live-remote-panel"
-            className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-4"
+            className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
@@ -454,7 +454,7 @@ export function DeckLiveAudiencePage({
                     activeSlideIndex: Math.max(0, session.activeSlideIndex - 1),
                   })
                 }
-                className="h-12 rounded-[10px] border border-[#d4d4d8] dark:border-[#3f3f46] dark:bg-[#1b1b1f] dark:text-[#e4e4e7] font-semibold text-[14px] disabled:border-[#e4e4e7] dark:disabled:border-[#2e2e34] disabled:bg-[#f4f4f5] dark:disabled:bg-[#141416] disabled:text-[#71717a] dark:disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                className="h-12 rounded-[8px] border border-[#d4d4d8] dark:border-[#3f3f46] dark:bg-[#1b1b1f] dark:text-[#e4e4e7] font-semibold text-[14px] disabled:border-[#e4e4e7] dark:disabled:border-[#2e2e34] disabled:bg-[#f4f4f5] dark:disabled:bg-[#141416] disabled:text-[#71717a] dark:disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed cursor-pointer transition-colors"
               >
                 ← Prev Slide
               </button>
@@ -471,13 +471,13 @@ export function DeckLiveAudiencePage({
                     ),
                   })
                 }
-                className="h-12 rounded-[10px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold text-[14px] disabled:bg-[#e4e4e7] dark:disabled:bg-[#27272a] disabled:text-[#71717a] dark:disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                className="h-12 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold text-[14px] disabled:bg-[#e4e4e7] dark:disabled:bg-[#27272a] disabled:text-[#71717a] dark:disabled:text-[#a1a1aa] disabled:opacity-80 disabled:cursor-not-allowed cursor-pointer transition-colors"
               >
                 Next Slide →
               </button>
             </div>
             {activeSlide?.speakerNotes && (
-              <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-1">
+              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-1">
                 <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
                   Speaker Notes
                 </div>
@@ -492,7 +492,7 @@ export function DeckLiveAudiencePage({
                 onClick={() =>
                   void sendPresenterOp({ op: 'reveal-quiz', slideId: activeSlide.id })
                 }
-                className="w-full h-10 rounded-[9px] border border-[#000000] dark:border-[#ffffff] text-[12.5px] font-semibold cursor-pointer"
+                className="w-full h-10 rounded-[8px] border border-[#000000] dark:border-[#ffffff] text-[12.5px] font-semibold cursor-pointer"
               >
                 {activeSlide.poll.revealed ? 'Hide Quiz Answer' : 'Reveal Quiz Answer'}
               </button>
@@ -501,7 +501,7 @@ export function DeckLiveAudiencePage({
         ) : (
           <div className="space-y-4">
             {/* Live Reactions Bar */}
-            <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-3.5 flex items-center justify-between gap-2 flex-wrap">
+            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-3.5 flex items-center justify-between gap-2 flex-wrap">
               <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
                 Live Reactions
               </span>
@@ -539,7 +539,7 @@ export function DeckLiveAudiencePage({
                     `Submitted "${clean}"`
                   );
                 }}
-                className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-2.5"
+                className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-2.5"
               >
                 <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
                   Submit to Live Word Cloud
@@ -564,7 +564,7 @@ export function DeckLiveAudiencePage({
             )}
 
             {/* Audience Q&A Queue */}
-            <section className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-3">
+            <section className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
                   Audience Q&A ({sortedQuestions.length})
@@ -615,7 +615,7 @@ export function DeckLiveAudiencePage({
                   <div
                     key={q.id}
                     data-testid={`deck-live-qa-item-${q.id}`}
-                    className={`rounded-[9px] border p-3 flex items-start justify-between gap-3 ${
+                    className={`rounded-[8px] border p-3 flex items-start justify-between gap-3 ${
                       q.pinned
                         ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f]'
                         : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
@@ -635,7 +635,7 @@ export function DeckLiveAudiencePage({
                       onClick={() =>
                         void sendInteraction({ kind: 'upvote-question', questionId: q.id })
                       }
-                      className="h-8 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] font-mono text-[11px] tabular-nums shrink-0 cursor-pointer"
+                      className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] font-mono text-[11px] tabular-nums shrink-0 cursor-pointer"
                     >
                       ▲ {q.upvotes}
                     </button>
@@ -968,7 +968,7 @@ export function DeckReviewRoomPage({
               <span>{deckState.brandKit.logoLabel || 'CALQUE'} · Branded Review Room</span>
               <span
                 data-testid="deck-room-approval-status"
-                className={`px-2 py-0.5 rounded-[5px] text-[10px] font-bold uppercase tracking-[0.05em] ${
+                className={`px-2 py-0.5 rounded-[6px] text-[10px] font-bold uppercase tracking-[0.05em] ${
                   approvalStatus === 'approved'
                     ? 'bg-[#dcfce7] text-[#166534] dark:bg-[#14532d]/50 dark:text-[#86efac]'
                     : approvalStatus === 'changes_requested'
@@ -1067,9 +1067,9 @@ export function DeckReviewRoomPage({
                 <div
                   data-testid="deck-room-pin-overlay"
                   onClick={handleStagePinClick}
-                  className="absolute inset-0 z-20 cursor-crosshair bg-[#2563eb]/5 border-2 border-dashed border-[#2563eb] rounded-[12px] flex items-start justify-center pt-3"
+                  className="absolute inset-0 z-20 cursor-crosshair bg-[#000000]/5 border-2 border-dashed border-[#000000] dark:border-[#ffffff] rounded-[16px] flex items-start justify-center pt-3"
                 >
-                  <span className="px-3 py-1 rounded-[7px] bg-[#2563eb] text-[#ffffff] font-mono text-[11px] font-semibold shadow-sm">
+                  <span className="px-3.5 py-1 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-mono text-[11px] font-semibold shadow-sm">
                     Click anywhere on the slide to place a comment pin
                   </span>
                 </div>
@@ -1088,7 +1088,7 @@ export function DeckReviewRoomPage({
                     c.resolved
                       ? 'bg-[#16a34a] text-[#ffffff] opacity-75'
                       : selectedCommentId === c.id
-                        ? 'bg-[#2563eb] text-[#ffffff] scale-110'
+                        ? 'bg-[#ff3d8b] text-[#ffffff] scale-110'
                         : 'bg-[#000000] text-[#ffffff] hover:scale-105'
                   }`}
                 >
@@ -1101,7 +1101,7 @@ export function DeckReviewRoomPage({
                 <div
                   data-testid="deck-room-pending-pin"
                   style={{ left: `${pendingPin.xPct}%`, top: `${pendingPin.yPct}%` }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 z-30 h-7 w-7 rounded-full bg-[#2563eb] text-[#ffffff] border-2 border-[#ffffff] shadow-md flex items-center justify-center font-mono text-[12px] font-bold pointer-events-none"
+                  className="absolute -translate-x-1/2 -translate-y-1/2 z-30 h-7 w-7 rounded-full bg-[#ff3d8b] text-[#ffffff] border-2 border-[#ffffff] shadow-md flex items-center justify-center font-mono text-[12px] font-bold pointer-events-none"
                 >
                   +
                 </div>
@@ -1117,9 +1117,9 @@ export function DeckReviewRoomPage({
                   type="button"
                   data-testid="deck-room-pin-mode-btn"
                   onClick={() => setPinMode((v) => !v)}
-                  className={`h-8 px-3 rounded-[8px] border text-[12px] font-medium cursor-pointer ${
+                  className={`h-8 px-3.5 rounded-[50px] border text-[12px] font-medium cursor-pointer transition-colors ${
                     pinMode
-                      ? 'bg-[#2563eb] text-[#ffffff] border-[#2563eb]'
+                      ? 'bg-[#000000] text-[#ffffff] border-[#000000] dark:bg-[#ffffff] dark:text-[#000000] dark:border-[#ffffff]'
                       : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff]'
                   }`}
                 >
@@ -1150,7 +1150,7 @@ export function DeckReviewRoomPage({
           {/* Stakeholder Comments Sidebar */}
           <aside
             data-testid="deck-room-comments-panel"
-            className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-3"
+            className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
@@ -1170,7 +1170,7 @@ export function DeckReviewRoomPage({
                 onChange={(e) => setCommentAuthor(e.target.value)}
                 aria-label="Comment author"
                 placeholder="Your name"
-                className="w-full h-8 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12px]"
+                className="w-full h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12px]"
               />
               {pendingPin && (
                 <div className="flex items-center justify-between px-2 py-1 rounded-[6px] bg-[#eff6ff] dark:bg-[#1e3a8a]/30 text-[#1d4ed8] dark:text-[#93c5fd] font-mono text-[10.5px]">
@@ -1192,13 +1192,13 @@ export function DeckReviewRoomPage({
                   value={commentDraft}
                   onChange={(e) => setCommentDraft(e.target.value)}
                   placeholder="Add slide feedback…"
-                  className="flex-1 min-w-0 h-8 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12px]"
+                  className="flex-1 min-w-0 h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12px]"
                 />
                 <button
                   type="submit"
                   data-testid="deck-room-comment-submit"
                   disabled={commentSaving || !commentDraft.trim()}
-                  className="h-8 px-3 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold disabled:opacity-40 cursor-pointer shrink-0"
+                  className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold disabled:opacity-40 cursor-pointer shrink-0"
                 >
                   Post
                 </button>
@@ -1218,9 +1218,9 @@ export function DeckReviewRoomPage({
                       key={c.id}
                       data-testid={`deck-room-comment-${c.id}`}
                       onClick={() => setSelectedCommentId(c.id)}
-                      className={`rounded-[9px] border p-2.5 space-y-1.5 cursor-pointer ${
+                      className={`rounded-[8px] border p-2.5 space-y-1.5 cursor-pointer ${
                         selectedCommentId === c.id
-                          ? 'border-[#2563eb] bg-[#eff6ff]/60 dark:bg-[#1e3a8a]/20'
+                          ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f]'
                           : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
                       } ${c.resolved ? 'opacity-60' : ''}`}
                     >
@@ -1240,7 +1240,7 @@ export function DeckReviewRoomPage({
                             ev.stopPropagation();
                             void handleToggleResolve(c.id);
                           }}
-                          className="font-mono text-[10px] px-1.5 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] cursor-pointer shrink-0"
+                          className="font-mono text-[10px] px-1.5 py-0.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] cursor-pointer shrink-0"
                         >
                           {c.resolved ? 'Reopen' : 'Resolve'}
                         </button>
@@ -1268,7 +1268,7 @@ export function DeckReviewRoomPage({
                   key={board.id}
                   type="button"
                   onClick={() => onOpenBoard(board.id)}
-                  className="text-left rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-3.5 space-y-1 cursor-pointer"
+                  className="text-left rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-3.5 space-y-1 cursor-pointer"
                 >
                   <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-60">
                     {board.appName}

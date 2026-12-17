@@ -167,7 +167,7 @@ export function ShortcutsModal({
               {filtered.map((item) => (
                 <div
                   key={item.id}
-                  className="p-3 rounded-[11px] bg-[var(--velum-surface-muted)]/55 hover:bg-[var(--velum-surface-muted)] transition-colors flex items-start justify-between gap-3"
+                  className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)]/55 hover:bg-[var(--velum-surface-muted)] transition-colors flex items-start justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <div className="text-[12px] font-semibold text-[var(--velum-ink)] leading-snug">
@@ -181,7 +181,7 @@ export function ShortcutsModal({
                     {item.keys.map((k, idx) => (
                       <kbd
                         key={`${item.id}_k_${idx}`}
-                        className="px-1.5 py-0.5 rounded-[5px] border border-[var(--velum-border-strong)] border-b-2 bg-[var(--velum-surface)] text-[10px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap"
+                        className="px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border-strong)] border-b-2 bg-[var(--velum-surface)] text-[10px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap"
                       >
                         {k}
                       </kbd>

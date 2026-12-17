@@ -71,9 +71,9 @@ export function SketchWebEmbedOverlay({
               width: `${width}px`,
               height: `${height}px`,
             }}
-            className={`absolute top-0 left-0 rounded-[12px] overflow-hidden border bg-[var(--velum-surface)] shadow-md flex flex-col ${
+            className={`absolute top-0 left-0 rounded-[16px] overflow-hidden border bg-[var(--velum-surface)] shadow-[0_4px_16px_rgba(0,0,0,0.06)] flex flex-col ${
               isSelected
-                ? 'border-[#6965db] ring-2 ring-[#6965db]/30'
+                ? 'border-[#000000] dark:border-[#ffffff] ring-2 ring-black/15 dark:ring-white/20'
                 : 'border-[var(--velum-border-strong)]'
             }`}
           >
@@ -103,9 +103,9 @@ export function SketchWebEmbedOverlay({
                     onSelectElement(el.id);
                     onToggleInteractive(el.id);
                   }}
-                  className={`h-5.5 px-2 rounded-[5px] text-[10.5px] font-semibold cursor-pointer transition-colors ${
+                  className={`h-5.5 px-2.5 rounded-[50px] text-[10.5px] font-medium cursor-pointer transition-colors ${
                     interactive
-                      ? 'bg-[#6965db] text-white'
+                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                       : 'bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                   }`}
                 >
@@ -115,7 +115,7 @@ export function SketchWebEmbedOverlay({
                   type="button"
                   data-testid={`embed-edit-url-${el.id}`}
                   onClick={() => onEditEmbed(el)}
-                  className="h-5.5 px-2 rounded-[5px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                  className="h-5.5 px-2.5 rounded-[50px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                 >
                   URL
                 </button>
@@ -123,7 +123,7 @@ export function SketchWebEmbedOverlay({
                   type="button"
                   aria-label="Delete web embed"
                   onClick={() => onDeleteElement(el.id)}
-                  className="w-5.5 h-5.5 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
+                  className="w-5.5 h-5.5 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-red-500 hover:bg-red-500/10 cursor-pointer"
                 >
                   <IconTrash className="w-3 h-3" />
                 </button>

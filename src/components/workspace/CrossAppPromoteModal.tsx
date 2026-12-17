@@ -45,7 +45,7 @@ export function CrossAppPromoteModal({
       }}
       className="fixed inset-0 z-[115] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
     >
-      <div className="w-full max-w-xl rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] shadow-2xl overflow-hidden">
+      <div className="w-full max-w-xl rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
           <div className="min-w-0">
@@ -87,9 +87,9 @@ export function CrossAppPromoteModal({
                   onRunBridge(scene, bridge.id);
                   onClose();
                 }}
-                className="w-full text-left p-4 rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60 hover:bg-[#ffffff] dark:hover:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] transition-all group flex items-start gap-3.5 cursor-pointer"
+                className="w-full text-left p-4 rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60 hover:bg-[#ffffff] dark:hover:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] transition-all group flex items-start gap-3.5 cursor-pointer"
               >
-                <div className="w-10 h-10 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-10 h-10 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex items-center justify-center shrink-0 mt-0.5">
                   <VelumStudioEmblem app={bridge.targetApp} size={20} />
                 </div>
                 <div className="min-w-0 flex-1">

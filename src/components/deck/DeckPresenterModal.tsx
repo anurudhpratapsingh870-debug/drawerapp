@@ -532,7 +532,7 @@ export function DeckPresenterModal({
               type="button"
               data-testid="deck-presenter-timer-toggle"
               onClick={() => setTimerRunning((v) => !v)}
-              className="h-6 px-2 rounded-[5px] border border-[#2a2a2e] hover:border-[#ffffff] text-[10.5px] font-mono cursor-pointer"
+              className="h-6 px-2 rounded-[6px] border border-[#2a2a2e] hover:border-[#ffffff] text-[10.5px] font-mono cursor-pointer"
             >
               {timerRunning ? 'Pause' : 'Resume'}
             </button>
@@ -543,7 +543,7 @@ export function DeckPresenterModal({
                 setElapsedSec(0);
                 setTimerRunning(true);
               }}
-              className="h-6 px-2 rounded-[5px] border border-[#2a2a2e] hover:border-[#ffffff] text-[10.5px] font-mono cursor-pointer"
+              className="h-6 px-2 rounded-[6px] border border-[#2a2a2e] hover:border-[#ffffff] text-[10.5px] font-mono cursor-pointer"
             >
               Reset
             </button>
@@ -602,7 +602,7 @@ export function DeckPresenterModal({
           </button>
 
           {drawEnabled && (
-            <div className="hidden md:flex items-center gap-1 px-1.5 py-1 rounded-[7px] bg-[#1b1b1f] border border-[#2a2a2e]">
+            <div className="hidden md:flex items-center gap-1 px-1.5 py-1 rounded-[8px] bg-[#1b1b1f] border border-[#2a2a2e]">
               {['#dc2626', '#2563eb', '#16a34a', '#ffffff'].map((hex) => (
                 <button
                   key={hex}
@@ -660,7 +660,7 @@ export function DeckPresenterModal({
           <div
             ref={slideStageBoxRef}
             key={`${currentSlide.id}_${slideIdx}`}
-            className={`w-full max-w-5xl mx-auto my-auto relative overflow-hidden rounded-[14px] ${transitionClass}`}
+            className={`w-full max-w-5xl mx-auto my-auto relative overflow-hidden rounded-[16px] ${transitionClass}`}
           >
             <DeckSlideStage
               slide={mergedCurrentSlide}
@@ -762,7 +762,7 @@ export function DeckPresenterModal({
                 onPointerDown={handleDrawPointerDown}
                 onPointerMove={handleDrawPointerMove}
                 onPointerUp={handleDrawPointerUp}
-                className={`absolute inset-0 w-full h-full rounded-[14px] ${
+                className={`absolute inset-0 w-full h-full rounded-[16px] ${
                   drawEnabled ? 'cursor-crosshair pointer-events-auto' : 'pointer-events-none'
                 }`}
               >
@@ -823,7 +823,7 @@ export function DeckPresenterModal({
 
             <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
               {/* QR Code Card + Audience Window Link */}
-              <div className="rounded-[10px] border border-[#2a2a2e] bg-[#1b1b1f] p-3 flex items-center gap-3">
+              <div className="rounded-[8px] border border-[#2a2a2e] bg-[#1b1b1f] p-3 flex items-center gap-3">
                 <div className="bg-[#ffffff] p-1.5 rounded-[6px] shrink-0" data-testid="deck-live-qr-svg">
                   <svg
                     width="76"
@@ -864,7 +864,7 @@ export function DeckPresenterModal({
               </div>
 
               {/* Presenter Console: Launch / Update Live Poll on Current Slide */}
-              <div className="rounded-[10px] border border-[#2a2a2e] bg-[#1b1b1f] p-3 space-y-2">
+              <div className="rounded-[8px] border border-[#2a2a2e] bg-[#1b1b1f] p-3 space-y-2">
                 <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
                   Launch Live Poll on Slide {slideIdx + 1}
                 </div>
@@ -929,7 +929,7 @@ export function DeckPresenterModal({
                   .map((q) => (
                     <div
                       key={q.id}
-                      className={`rounded-[9px] border p-2.5 space-y-2 ${
+                      className={`rounded-[8px] border p-2.5 space-y-2 ${
                         q.pinned
                           ? 'border-[#d97706] bg-[#261d0d]'
                           : 'border-[#2a2a2e] bg-[#1b1b1f]'
@@ -976,7 +976,7 @@ export function DeckPresenterModal({
                     );
                     downloadTextFile('engagement-report.csv', csv, 'text/csv;charset=utf-8');
                   }}
-                  className="h-8 px-2 rounded-[7px] border border-[#2a2a2e] hover:border-[#ffffff] flex items-center justify-center gap-1 text-[11px] cursor-pointer"
+                  className="h-8 px-2 rounded-[8px] border border-[#2a2a2e] hover:border-[#ffffff] flex items-center justify-center gap-1 text-[11px] cursor-pointer"
                 >
                   <IconDownload size={11} />
                   <span>Q&amp;A CSV</span>
@@ -991,7 +991,7 @@ export function DeckPresenterModal({
                     );
                     downloadTextFile('engagement-summary.md', md, 'text/markdown;charset=utf-8');
                   }}
-                  className="h-8 px-2 rounded-[7px] border border-[#2a2a2e] hover:border-[#ffffff] flex items-center justify-center gap-1 text-[11px] cursor-pointer"
+                  className="h-8 px-2 rounded-[8px] border border-[#2a2a2e] hover:border-[#ffffff] flex items-center justify-center gap-1 text-[11px] cursor-pointer"
                 >
                   <IconDownload size={11} />
                   <span>Summary MD</span>

@@ -52,7 +52,10 @@ import {
 import { resolveSceneSubApp } from '../../utils/subAppEngine';
 import { CrossAppBridgeId } from '../../utils/crossAppBridgeEngine';
 import {
+  IconArrowLeft,
+  IconArrowRight,
   IconCheck,
+  IconChevronDown,
   IconClose,
   IconCopy,
   IconDownload,
@@ -1186,10 +1189,10 @@ export function FrameStudioApp({
   return (
     <div
       data-testid="frame-studio-app"
-      className="h-screen w-screen overflow-hidden flex flex-col bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff]"
+      className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      {/* DEDICATED CALQUE FRAME STUDIO TOP NAVBAR */}
-      <header className="h-14 shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-3 sm:px-4 flex items-center justify-between gap-2 relative z-40">
+      {/* DEDICATED CALQUE FRAME STUDIO TOP NAVBAR (48px Unified Chrome) */}
+      <header className="calque-header sm:px-4">
         {/* Left: Workspace Back, Frame Board Switcher & Editable Title */}
         <div className="flex items-center gap-2 min-w-0">
           <button
@@ -1197,9 +1200,9 @@ export function FrameStudioApp({
             onClick={onBackToWorkspace}
             data-testid="frame-back-workspace"
             aria-label="Back to Workspace"
-            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5"
+            className="calque-btn-secondary !px-2.5"
           >
-            <span aria-hidden="true">←</span>
+            <IconArrowLeft size={14} />
             <span className="hidden md:inline">Workspace</span>
           </button>
 
@@ -1209,7 +1212,7 @@ export function FrameStudioApp({
               onClick={() => setBoardMenuOpen((v) => !v)}
               aria-expanded={boardMenuOpen}
               aria-label="Switch Calque Frame file"
-              className="flex items-center gap-2 h-8 px-2 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 h-8 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <VelumStudioEmblem
                 app="frame"
@@ -1219,17 +1222,15 @@ export function FrameStudioApp({
               <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold hidden sm:inline">
                 Frame
               </span>
-              <span className="text-[10px] opacity-60" aria-hidden="true">
-                ▾
-              </span>
+              <IconChevronDown size={12} className="opacity-60" />
             </button>
 
             {boardMenuOpen && (
               <div
                 role="menu"
-                className="absolute left-0 top-10 w-64 rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-xl p-1.5 z-50"
+                className="calque-inspector absolute left-0 top-10 w-64 p-1.5 z-50"
               >
-                <div className="px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+                <div className="px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Frame Files ({frameBoards.length})
                 </div>
                 <div className="max-h-56 overflow-y-auto space-y-0.5">
@@ -1241,10 +1242,10 @@ export function FrameStudioApp({
                         setBoardMenuOpen(false);
                         if (board.id !== scene.id) onSwitchScene(board.id);
                       }}
-                      className={`w-full text-left px-2.5 py-2 rounded-[8px] text-[12.5px] flex items-center justify-between gap-2 cursor-pointer ${
+                      className={`w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                         board.id === scene.id
-                          ? 'bg-[#f7f7f5] dark:bg-[#1f1f23] font-semibold'
-                          : 'hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f]'
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                          : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
                       }`}
                     >
                       <span className="truncate">{board.title}</span>
@@ -1252,22 +1253,22 @@ export function FrameStudioApp({
                     </button>
                   ))}
                 </div>
-                <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
+                <div className="my-1 border-t border-[var(--velum-border)]" />
                 <button
                   type="button"
                   onClick={() => {
                     setBoardMenuOpen(false);
                     onCreateFrameBoard();
                   }}
-                  className="w-full text-left px-2.5 py-2 rounded-[8px] text-[12.5px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center gap-2 cursor-pointer"
+                  className="w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center gap-2 cursor-pointer"
                 >
                   <IconPlus size={14} />
                   <span>New Frame File</span>
                 </button>
                 {onPromoteBoard && (
                   <>
-                    <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
-                    <div className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+                    <div className="my-1 border-t border-[var(--velum-border)]" />
+                    <div className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                       Promote To…
                     </div>
                     <button
@@ -1277,10 +1278,10 @@ export function FrameStudioApp({
                         setBoardMenuOpen(false);
                         onPromoteBoard('frame-to-trace');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
                     >
                       <span>Promote to Sketch &amp; Annotate</span>
-                      <span className="opacity-55">→</span>
+                      <IconArrowRight size={12} className="opacity-60" />
                     </button>
                     <button
                       type="button"
@@ -1289,10 +1290,10 @@ export function FrameStudioApp({
                         setBoardMenuOpen(false);
                         onPromoteBoard('frame-to-plan');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
                     >
                       <span>Create Frontend Tasks</span>
-                      <span className="opacity-55">→</span>
+                      <IconArrowRight size={12} className="opacity-60" />
                     </button>
                     <button
                       type="button"
@@ -1301,10 +1302,10 @@ export function FrameStudioApp({
                         setBoardMenuOpen(false);
                         onPromoteBoard('board-to-deck');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
                     >
                       <span>Present Live in Deck</span>
-                      <span className="opacity-55">→</span>
+                      <IconArrowRight size={12} className="opacity-60" />
                     </button>
                     <button
                       type="button"
@@ -1313,21 +1314,21 @@ export function FrameStudioApp({
                         setBoardMenuOpen(false);
                         onPromoteBoard('board-to-atlas');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
                     >
                       <span>Map Screens in Atlas</span>
-                      <span className="opacity-55">→</span>
+                      <IconArrowRight size={12} className="opacity-60" />
                     </button>
                   </>
                 )}
-                <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
+                <div className="my-1 border-t border-[var(--velum-border)]" />
                 <button
                   type="button"
                   onClick={() => {
                     setBoardMenuOpen(false);
                     onBackToMarketing();
                   }}
-                  className="w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] opacity-75 hover:opacity-100 hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+                  className="w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                 >
                   Calque Frame Overview
                 </button>
@@ -1343,7 +1344,7 @@ export function FrameStudioApp({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
               }}
-              className="w-24 sm:w-40 lg:w-44 min-w-0 bg-transparent px-2 py-1 rounded-[6px] text-[13.5px] font-semibold truncate border border-transparent hover:border-[#e6e6e6] dark:hover:border-[#2a2a2e] focus:border-[#000000] dark:focus:border-[#ffffff] focus:bg-[#f7f7f5] dark:focus:bg-[#1b1b1f] focus:outline-none"
+              className="w-24 sm:w-40 lg:w-44 min-w-0 bg-transparent px-2 h-8 rounded-[8px] text-[13px] font-semibold truncate border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface-muted)] focus:outline-none"
             />
           </div>
         </div>
@@ -1351,7 +1352,7 @@ export function FrameStudioApp({
         {/* Center: 3-Mode Switcher (Design · Prototype · Dev Inspect) */}
         <nav
           aria-label="Calque Frame Modes"
-          className="hidden lg:flex items-center p-1 rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] shrink-0"
+          className="hidden lg:inline-flex calque-segment-track"
         >
           {MODE_TABS.map((tab) => {
             const active = frameState.mode === tab.id;
@@ -1360,13 +1361,10 @@ export function FrameStudioApp({
                 key={tab.id}
                 type="button"
                 data-testid={`frame-mode-tab-${tab.id}`}
+                data-active={active ? 'true' : 'false'}
                 aria-pressed={active}
                 onClick={() => handleSetMode(tab.id)}
-                className={`h-7 px-3 rounded-[7px] text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                    : 'text-[#000000]/70 dark:text-[#ffffff]/70 hover:text-[#000000] dark:hover:text-[#ffffff]'
-                }`}
+                className="calque-segment-btn !px-3"
               >
                 <span>{tab.label}</span>
                 <span className="font-mono text-[10px] opacity-55">{tab.shortcut}</span>
@@ -1377,7 +1375,7 @@ export function FrameStudioApp({
 
         {/* Right: Tokens, A11y, AI UI, Export, Play Prototype (Primary CTA), Theme */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="hidden 2xl:inline font-mono text-[10.5px] opacity-55 whitespace-nowrap">
+          <span className="hidden 2xl:inline font-mono text-[10.5px] text-[var(--velum-ink-muted)] whitespace-nowrap">
             {saveLabel}
           </span>
 
@@ -1389,10 +1387,8 @@ export function FrameStudioApp({
             }}
             data-testid="frame-tokens-toggle"
             aria-pressed={tokensDrawerOpen}
-            className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
-              tokensDrawerOpen
-                ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1f1f23]'
-                : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23]'
+            className={`calque-btn-secondary ${
+              tokensDrawerOpen ? '!border-[var(--velum-accent)] !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-ink)]' : ''
             }`}
           >
             <IconGridPattern size={13} />
@@ -1407,10 +1403,8 @@ export function FrameStudioApp({
             }}
             data-testid="frame-a11y-toggle"
             aria-pressed={a11yDrawerOpen}
-            className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
-              a11yDrawerOpen
-                ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1f1f23]'
-                : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23]'
+            className={`calque-btn-secondary ${
+              a11yDrawerOpen ? '!border-[var(--velum-accent)] !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-ink)]' : ''
             }`}
           >
             <span>A11y</span>
@@ -1428,9 +1422,9 @@ export function FrameStudioApp({
               setAiModalOpen(true);
             }}
             data-testid="frame-ai-open-btn"
-            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="calque-btn-secondary !bg-[var(--velum-surface-muted)]/70"
           >
-            <IconSpark size={13} />
+            <IconSpark size={13} className="text-[var(--velum-accent)]" />
             <span className="hidden md:inline">AI UI</span>
           </button>
 
@@ -1439,7 +1433,7 @@ export function FrameStudioApp({
             onClick={() => setExportModalOpen(true)}
             data-testid="frame-export-open-btn"
             aria-label="Export HTML, SVG, React, or Tokens"
-            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="calque-btn-secondary"
           >
             <IconDownload size={13} />
             <span className="hidden xl:inline">Export</span>
@@ -1449,7 +1443,7 @@ export function FrameStudioApp({
             type="button"
             onClick={() => setPlayerOpen(true)}
             data-testid="frame-play-prototype-btn"
-            className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[12px] font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="calque-btn-primary"
           >
             <IconPlay size={13} />
             <span className="hidden sm:inline">Play</span>
@@ -1475,7 +1469,7 @@ export function FrameStudioApp({
               type="button"
               onClick={() => handleSetMode(tab.id)}
               aria-pressed={frameState.mode === tab.id}
-              className={`h-7 px-3 rounded-[7px] text-[12px] font-medium whitespace-nowrap cursor-pointer ${
+              className={`h-7 px-3 rounded-[8px] text-[12px] font-medium whitespace-nowrap cursor-pointer ${
                 frameState.mode === tab.id
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'opacity-75'
@@ -1650,7 +1644,7 @@ export function FrameStudioApp({
             aria-labelledby="frame-ai-title"
             data-testid="frame-ai-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+            className="w-full max-w-md rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
           >
             <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1785,7 +1779,7 @@ export function FrameStudioApp({
             aria-labelledby="frame-export-title"
             data-testid="frame-export-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+            className="w-full max-w-lg rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
           >
             <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
               <div>
@@ -1808,7 +1802,7 @@ export function FrameStudioApp({
             </div>
             <div className="p-5 space-y-3 text-[12.5px]">
               {/* Standalone Clickable HTML Prototype */}
-              <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 flex items-center justify-between gap-3">
+              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 flex items-center justify-between gap-3">
                 <div>
                   <div className="font-semibold">Standalone Clickable Prototype (.html)</div>
                   <div className="text-[11.5px] opacity-65">
@@ -1833,7 +1827,7 @@ export function FrameStudioApp({
               </div>
 
               {/* React + Tailwind Component */}
-              <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 space-y-2.5">
+              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 space-y-2.5">
                 <div className="font-semibold">React + Tailwind Component &amp; Vector Assets</div>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -1916,7 +1910,7 @@ export function FrameStudioApp({
               </div>
 
               {/* W3C Tokens & Open JSON */}
-              <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="font-semibold">W3C Design Tokens &amp; Open JSON</div>
                 <div className="flex items-center gap-2">
                   <button

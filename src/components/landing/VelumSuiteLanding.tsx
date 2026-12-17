@@ -534,7 +534,7 @@ function SuiteHeroPreviewStage({
               ].map((s) => (
                 <div
                   key={s.label}
-                  className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-2.5"
+                  className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-2.5"
                 >
                   <div className="flex items-center justify-between text-[11.5px] font-semibold">
                     <span>{s.label}</span>
@@ -574,7 +574,7 @@ function SuiteHeroPreviewStage({
               </span>
             </div>
             <div className="space-y-2.5 my-2">
-              <div className="rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
+              <div className="rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
                 <span className="font-mono text-[10px] uppercase opacity-65 w-16 shrink-0">Billing</span>
                 <span className="px-2.5 py-1 rounded-full bg-[#c8e6cd] text-[#000000] font-medium shrink-0">Start</span>
                 <span>→</span>
@@ -582,7 +582,7 @@ function SuiteHeroPreviewStage({
                 <span>→</span>
                 <span className="px-2.5 py-1 rounded-[6px] bg-[#f4ecd6] text-[#000000] font-medium shrink-0">XOR &gt;$10k?</span>
               </div>
-              <div className="rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
+              <div className="rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
                 <span className="font-mono text-[10px] uppercase opacity-65 w-16 shrink-0">Risk Ops</span>
                 <span className="px-2.5 py-1 rounded-[6px] bg-[#f3c9b6] text-[#000000] font-semibold shrink-0">Risk Sign-off (45m)</span>
                 <span>→</span>
@@ -624,7 +624,7 @@ function SuiteHeroPreviewStage({
                 <div className="rounded-[8px] bg-[#dceeb1] text-[#000000] p-2.5 text-[12px] font-medium">01 · Core Depth</div>
                 <div className="rounded-[8px] bg-[#f4ecd6] text-[#000000] p-2.5 text-[12px] font-medium">02 · Offline Vault</div>
               </div>
-              <div className="rounded-[12px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] p-3.5 text-center">
+              <div className="rounded-[16px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] p-3.5 text-center">
                 <div className="font-mono text-[9.5px] uppercase opacity-70">Root Node</div>
                 <div className="text-[13px] font-semibold mt-0.5">Product Strategy</div>
               </div>
@@ -662,12 +662,12 @@ function SuiteHeroPreviewStage({
               </span>
             </div>
             <div className="grid grid-cols-12 gap-3 my-2 flex-1 items-stretch">
-              <div className="col-span-8 rounded-[10px] bg-[#d8e6f8] text-[#000000] p-3.5 flex flex-col justify-between">
+              <div className="col-span-8 rounded-[8px] bg-[#d8e6f8] text-[#000000] p-3.5 flex flex-col justify-between">
                 <span className="font-mono text-[10px] uppercase opacity-75">Embedded Live Schema Board</span>
                 <div className="text-[14px] font-semibold">Payments VPC Failover Architecture</div>
                 <div className="text-[11.5px] font-light">Interactive zoom &amp; pan enabled inside slide</div>
               </div>
-              <div className="col-span-4 rounded-[10px] bg-[#f3c9b6] text-[#000000] p-3 flex flex-col justify-between">
+              <div className="col-span-4 rounded-[8px] bg-[#f3c9b6] text-[#000000] p-3 flex flex-col justify-between">
                 <span className="font-mono text-[10px] uppercase opacity-75">Speaker Cue</span>
                 <div className="text-[11.5px] font-medium leading-snug">Highlight 99.98% SLA &amp; Aug 12 GA milestone.</div>
               </div>
@@ -890,12 +890,12 @@ export function VelumSuiteLanding({
               <article
                 key={appId}
                 data-testid={`suite-catalog-card-${appId}`}
-                className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-5 flex flex-col justify-between gap-5 transition-colors"
+                className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-5 flex flex-col justify-between gap-5 transition-colors"
               >
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="w-10 h-10 rounded-[10px] border border-[#000000]/10 flex items-center justify-center text-[#000000] shrink-0"
+                      className="w-10 h-10 rounded-[8px] border border-[#000000]/10 flex items-center justify-center text-[#000000] shrink-0"
                       style={{ backgroundColor: def.blockBg }}
                     >
                       <VelumStudioEmblem app={appId} size={22} />
@@ -1134,7 +1134,7 @@ export function VelumSuiteLanding({
               </span>
             </div>
 
-            <div className="divide-y divide-[#f1f1f1] rounded-[12px] border border-[#e6e6e6] bg-[#ffffff] overflow-hidden">
+            <div className="divide-y divide-[#f1f1f1] rounded-[16px] border border-[#e6e6e6] bg-[#ffffff] overflow-hidden">
               {previewScenes.length > 0 ? (
                 previewScenes.map((scene) => {
                   const sub = resolveSceneSubApp(scene);
@@ -1202,18 +1202,18 @@ export function VelumSuiteLanding({
               type="button"
               data-testid={`workflow-app-card-${wf.id}`}
               onClick={() => onLaunchSubApp(wf.studio)}
-              className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group"
+              className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-2">
                     <span
-                      className="w-9 h-9 rounded-[10px] border border-[#000000]/12 flex items-center justify-center text-[#000000]"
+                      className="w-9 h-9 rounded-[8px] border border-[#000000]/12 flex items-center justify-center text-[#000000]"
                       style={{ backgroundColor: wf.swatch }}
                     >
                       <RealAppIcon app={wf.apps[0]} size={18} />
                     </span>
-                    <span className="w-9 h-9 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+                    <span className="w-9 h-9 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
                       <RealAppIcon app={wf.apps[1]} size={18} />
                     </span>
                   </div>
@@ -1244,11 +1244,11 @@ export function VelumSuiteLanding({
         {/* Verified Security & Reliability Strip */}
         <div
           data-testid="suite-trust-credentials"
-          className="rounded-[20px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
+          className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
         >
           {VERIFIED_TRUST_CREDENTIALS.map((cred) => (
             <div key={cred.id} className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-[10px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center shrink-0 text-[#000000] dark:text-[#ffffff]">
+              <div className="w-10 h-10 rounded-[8px] bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center shrink-0 text-[#000000] dark:text-[#ffffff]">
                 <TrustCredentialIcon credential={cred.id} size={20} />
               </div>
               <div className="min-w-0">

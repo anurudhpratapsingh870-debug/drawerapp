@@ -204,7 +204,7 @@ export function CanvasMinimapOverlay({
               onClick={onResetZoom}
               title="Reset zoom to 100%"
               aria-label="Reset canvas zoom to 100%"
-              className="hidden sm:inline-flex px-1.5 py-0.5 rounded-[5px] text-[10px] font-mono-tabular font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+              className="hidden sm:inline-flex px-1.5 py-0.5 rounded-[6px] text-[10px] font-mono-tabular font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
             >
               {zoomPct}%
             </button>

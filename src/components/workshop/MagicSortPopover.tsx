@@ -78,7 +78,7 @@ export function MagicSortPopover({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[340px] rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-2xl p-4 space-y-3 velum-animate-in"
+        className="w-full max-w-[340px] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 space-y-3 velum-animate-in"
       >
         <div className="flex items-center justify-between border-b border-[var(--velum-border)] pb-2.5">
           <div className="flex items-center gap-2">

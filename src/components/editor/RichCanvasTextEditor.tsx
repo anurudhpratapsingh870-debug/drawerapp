@@ -672,7 +672,7 @@ export function RichCanvasTextEditor({
           left: `${Math.max(12, screenLeft)}px`,
           top: `${Math.max(12, screenTop + geometry.boxH * zoom + 6)}px`,
         }}
-        className="absolute z-50 w-56 rounded-[11px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+        className="absolute z-50 w-56 rounded-[8px] velum-menu-surface p-1.5 space-y-0.5 text-left"
       >
         <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
           Mention teammate
@@ -690,7 +690,7 @@ export function RichCanvasTextEditor({
                 e.stopPropagation();
                 insertSelectedMention(cand);
               }}
-              className={`w-full px-2 py-1.5 rounded-[7px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors ${
+              className={`w-full px-2 py-1.5 rounded-[8px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors ${
                 active
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'

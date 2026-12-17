@@ -125,12 +125,12 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
       </div>
 
       {/* Segmented Switcher */}
-      <div className="grid grid-cols-2 gap-1 p-1 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] mb-3">
+      <div className="grid grid-cols-2 gap-1 p-1 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] mb-3">
         <button
           type="button"
           data-testid="randomizer-tab-idea"
           onClick={() => setActiveTab('idea')}
-          className={`h-7 rounded-[7px] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+          className={`h-7 rounded-[8px] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
             activeTab === 'idea'
               ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-sm'
               : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -143,7 +143,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
           type="button"
           data-testid="randomizer-tab-groups"
           onClick={() => setActiveTab('groups')}
-          className={`h-7 rounded-[7px] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+          className={`h-7 rounded-[8px] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
             activeTab === 'groups'
               ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-sm'
               : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -164,7 +164,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
               id="randomizer-color-filter"
               value={colorFilter}
               onChange={(e) => setColorFilter(e.target.value)}
-              className="h-7 px-2 rounded-[7px] text-[11px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] outline-none"
+              className="h-7 px-2 rounded-[8px] text-[11px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] outline-none"
             >
               <option value="all">All Colors ({stickyPoolCount})</option>
               {WORKSHOP_STICKY_PALETTE.map((swatch) => {
@@ -192,7 +192,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
             type="button"
             data-testid="randomizer-pick-idea-btn"
             onClick={handlePickRandomIdea}
-            className="w-full h-9 rounded-[9px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity cursor-pointer"
+            className="w-full h-9 rounded-[8px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity cursor-pointer"
           >
             <Shuffle className="w-3.5 h-3.5" />
             <span>Pick Random Idea</span>
@@ -207,7 +207,7 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
           {lastPick && (
             <div
               data-testid="randomizer-picked-card"
-              className="p-2.5 rounded-[10px] border border-[var(--velum-accent)]/40 bg-[var(--velum-surface-muted)] space-y-1.5"
+              className="p-2.5 rounded-[8px] border border-[var(--velum-accent)]/40 bg-[var(--velum-surface-muted)] space-y-1.5"
             >
               <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 <span>Selected Spotlight · Pool {lastPick.poolSize}</span>

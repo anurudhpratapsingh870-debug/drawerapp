@@ -73,7 +73,7 @@ export function FindReplacePanel({
       data-testid="find-replace-panel"
       role="region"
       aria-label="Find and replace on canvas"
-      className="fixed top-18 sm:top-20 right-2.5 sm:right-3.5 z-40 w-[min(320px,calc(100vw-1.25rem))] rounded-[16px] velum-menu-surface text-[var(--velum-ink)] p-3.5 space-y-2.5 select-none shadow-2xl border border-[var(--velum-border-strong)]"
+      className="fixed top-18 sm:top-20 right-2.5 sm:right-3.5 z-40 w-[min(320px,calc(100vw-1.25rem))] rounded-[16px] velum-menu-surface text-[var(--velum-ink)] p-3.5 space-y-2.5 select-none shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-[var(--velum-border-strong)]"
       onPointerDown={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between gap-2">
@@ -88,7 +88,7 @@ export function FindReplacePanel({
             type="button"
             onClick={onClose}
             aria-label="Close Find and Replace"
-            className="w-6.5 h-6.5 rounded-[7px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
+            className="w-6.5 h-6.5 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
           >
             <IconClose size={14} />
           </button>
@@ -106,14 +106,14 @@ export function FindReplacePanel({
             if (nextMatches[0]) onJumpToElement(nextMatches[0].elementId);
           }}
           placeholder="Find text in shapes, frames, tables..."
-          className="w-full h-8.5 px-2.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
+          className="w-full h-8.5 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
         />
         <input
           type="text"
           value={replaceWith}
           onChange={(e) => setReplaceWith(e.target.value)}
           placeholder="Replace with..."
-          className="w-full h-8.5 px-2.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
+          className="w-full h-8.5 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
         />
       </div>
 

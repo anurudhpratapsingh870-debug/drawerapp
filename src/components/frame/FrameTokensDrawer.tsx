@@ -155,7 +155,7 @@ export function FrameTokensDrawer({
       data-testid="frame-tokens-drawer"
       role="dialog"
       aria-label="Design Tokens and Variables"
-      className="fixed inset-y-14 right-0 z-40 w-full max-w-[390px] border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl flex flex-col overflow-hidden"
+      className="fixed inset-y-14 right-0 z-40 w-full max-w-[390px] border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
         <div>
@@ -166,7 +166,7 @@ export function FrameTokensDrawer({
           type="button"
           onClick={onClose}
           aria-label="Close Design Tokens drawer"
-          className="w-7 h-7 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+          className="w-7 h-7 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
         >
           <IconClose size={14} />
         </button>
@@ -186,7 +186,7 @@ export function FrameTokensDrawer({
             type="button"
             data-testid={`frame-tokens-tab-${tab.id}`}
             onClick={() => setActiveTab(tab.id)}
-            className={`h-7 px-3 rounded-[7px] text-[11.5px] font-medium cursor-pointer whitespace-nowrap ${
+            className={`h-7 px-3 rounded-[8px] text-[11.5px] font-medium cursor-pointer whitespace-nowrap ${
               activeTab === tab.id
                 ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                 : 'opacity-70 hover:opacity-100'
@@ -343,7 +343,7 @@ export function FrameTokensDrawer({
             </div>
 
             {/* Design System Adoption Audit */}
-            <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-2">
+            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-2">
               <div className="font-mono text-[10px] uppercase opacity-65">
                 Design System Coverage
               </div>
@@ -374,7 +374,7 @@ export function FrameTokensDrawer({
               <button
                 type="button"
                 onClick={() => handleCopyText(cssCode, 'CSS Variables')}
-                className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                className="h-7 px-2.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
               >
                 {copiedCode ? <IconCheck size={12} /> : <IconCopy size={12} />}
                 <span>{copiedCode ? 'Copied' : 'Copy CSS'}</span>
@@ -382,7 +382,7 @@ export function FrameTokensDrawer({
             </div>
             <pre
               data-testid="frame-tokens-css-output"
-              className="p-3 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#0a0a0b] font-mono text-[11px] leading-relaxed overflow-x-auto"
+              className="p-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#0a0a0b] font-mono text-[11px] leading-relaxed overflow-x-auto"
             >
               {cssCode}
             </pre>
@@ -399,7 +399,7 @@ export function FrameTokensDrawer({
                 <button
                   type="button"
                   onClick={() => handleCopyText(w3cJson, 'W3C JSON')}
-                  className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                  className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium flex items-center gap-1 cursor-pointer"
                 >
                   <IconCopy size={12} />
                   <span>Copy</span>
@@ -407,7 +407,7 @@ export function FrameTokensDrawer({
                 <button
                   type="button"
                   onClick={handleDownloadW3c}
-                  className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                  className="h-7 px-2.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                 >
                   <IconDownload size={12} />
                   <span>Export</span>
@@ -416,7 +416,7 @@ export function FrameTokensDrawer({
             </div>
             <pre
               data-testid="frame-tokens-w3c-output"
-              className="p-3 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#0a0a0b] font-mono text-[10.5px] leading-relaxed overflow-x-auto max-h-56"
+              className="p-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#0a0a0b] font-mono text-[10.5px] leading-relaxed overflow-x-auto max-h-56"
             >
               {w3cJson}
             </pre>

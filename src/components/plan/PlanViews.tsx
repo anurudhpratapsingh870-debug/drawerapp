@@ -830,7 +830,7 @@ export function PlanKanbanView({
     >
       {/* Kanban Swimlane Grouping Bar + Sprint Capacity Meter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-[9px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+        <div className="inline-flex flex-wrap items-center gap-1 p-0.5 rounded-[8px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e]">
           <span className="px-2 font-mono text-[10px] uppercase opacity-60 whitespace-nowrap">Swimlanes</span>
           {(
             [
@@ -846,7 +846,7 @@ export function PlanKanbanView({
               type="button"
               data-testid={`kanban-swimlane-${mode}`}
               onClick={() => handleSwimlaneChange(mode)}
-              className={`px-2.5 py-1 rounded-[7px] text-[11.5px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-[8px] text-[11.5px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 swimlane === mode
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'text-[#5c5c5c] dark:text-[#a1a1aa] hover:text-[#000000] dark:hover:text-[#ffffff]'
@@ -898,7 +898,7 @@ export function PlanKanbanView({
             return (
               <div
                 key={status}
-                className={`rounded-[12px] border bg-[#ffffff] dark:bg-[#141416] px-3 py-2.5 space-y-1.5 ${
+                className={`rounded-[16px] border bg-[#ffffff] dark:bg-[#141416] px-3 py-2.5 space-y-1.5 ${
                   wipExceeded ? 'border-[#d97706]' : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
                 }`}
               >
@@ -926,7 +926,7 @@ export function PlanKanbanView({
                       data-testid={`kanban-wip-${status}`}
                       title="Cycle WIP limit"
                       onClick={() => onUpdateWipLimit(status, getNextWipLimit(wipLimit))}
-                      className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap"
+                      className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap"
                     >
                       {wipLimit === null ? 'No WIP' : `WIP ${wipLimit}`}
                     </button>
@@ -942,7 +942,7 @@ export function PlanKanbanView({
                   </div>
                 </div>
                 {wipExceeded && (
-                  <div className="rounded-[7px] bg-[#fef3c7] dark:bg-[#451a03]/60 border border-[#f59e0b]/40 text-[#92400e] dark:text-[#fcd34d] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.04em] whitespace-nowrap">
+                  <div className="rounded-[8px] bg-[#fef3c7] dark:bg-[#451a03]/60 border border-[#f59e0b]/40 text-[#92400e] dark:text-[#fcd34d] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.04em] whitespace-nowrap">
                     WIP cap exceeded ({globalColCount} / {wipLimit})
                   </div>
                 )}
@@ -1039,7 +1039,7 @@ export function PlanKanbanView({
                             data-testid={`kanban-wip-${status}`}
                             title="Cycle WIP limit"
                             onClick={() => onUpdateWipLimit(status, getNextWipLimit(wipLimit))}
-                            className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap"
+                            className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap"
                           >
                             {wipLimit === null ? 'No WIP' : `WIP ${wipLimit}`}
                           </button>
@@ -1120,7 +1120,7 @@ export function PlanKanbanView({
                             setDragOverCardId(null);
                           }}
                           onClick={() => onSelectItem(item.id)}
-                          className={`rounded-[12px] border p-3 sm:p-3.5 space-y-2 bg-[#ffffff] dark:bg-[#1b1b1f] cursor-pointer transition-all ${
+                          className={`rounded-[16px] border p-3 sm:p-3.5 space-y-2 bg-[#ffffff] dark:bg-[#1b1b1f] cursor-pointer transition-all ${
                             isSelected
                               ? 'border-[#000000] dark:border-[#ffffff] ring-1 ring-[#000000] dark:ring-[#ffffff]'
                               : isConflict
@@ -1190,7 +1190,7 @@ export function PlanKanbanView({
                                       ? 'bg-[#16a34a]'
                                       : milestoneEval.status === 'overdue'
                                       ? 'bg-[#dc2626]'
-                                      : 'bg-[#000000] dark:bg-[#ffffff]'
+                                      : 'bg-[var(--velum-accent)]'
                                   }`}
                                   style={{ width: `${milestoneEval.readinessPct}%` }}
                                 />
@@ -1239,7 +1239,7 @@ export function PlanKanbanView({
                                     e.stopPropagation();
                                     onUpdateItem(item.id, { status: PLAN_STATUS_ORDER[statusIdx - 1] });
                                   }}
-                                  className="px-1.5 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#2a2a2e] cursor-pointer"
+                                  className="px-1.5 py-0.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#2a2a2e] cursor-pointer"
                                 >
                                   ←
                                 </button>
@@ -1253,7 +1253,7 @@ export function PlanKanbanView({
                                     e.stopPropagation();
                                     onUpdateItem(item.id, { status: PLAN_STATUS_ORDER[statusIdx + 1] });
                                   }}
-                                  className="px-1.5 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#2a2a2e] cursor-pointer"
+                                  className="px-1.5 py-0.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#2a2a2e] cursor-pointer"
                                 >
                                   →
                                 </button>
@@ -1452,7 +1452,7 @@ export function PlanDependencyGridView({
             return (
               <div
                 key={`${edge.fromId}-${edge.toId}`}
-                className={`rounded-[12px] border p-3.5 flex items-center justify-between gap-3 text-[12.5px] ${
+                className={`rounded-[16px] border p-3.5 flex items-center justify-between gap-3 text-[12.5px] ${
                   edge.isConflict
                     ? 'border-[#dc2626] bg-[#f3c9b6]/25'
                     : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f]'
@@ -1617,7 +1617,7 @@ export function PlanTableView({
       {selectedArray.length > 0 && (
         <div
           data-testid="table-bulk-toolbar"
-          className="rounded-[12px] border border-[#000000] dark:border-[#ffffff] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[12px]"
+          className="rounded-[16px] border border-[#000000] dark:border-[#ffffff] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[12px]"
         >
           <span className="font-semibold tabular-nums">
             {selectedArray.length} item{selectedArray.length === 1 ? '' : 's'} selected

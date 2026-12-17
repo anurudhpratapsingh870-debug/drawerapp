@@ -252,7 +252,7 @@ export function ArchitectProposalsView({
                     key={item.id}
                     type="button"
                     onClick={() => onJumpToMap(item.elementId)}
-                    className="w-full text-left px-2.5 py-2 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/40 hover:bg-[var(--velum-accent-soft)]/50 transition-colors cursor-pointer"
+                    className="w-full text-left px-2.5 py-2 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/40 hover:bg-[var(--velum-accent-soft)]/50 transition-colors cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[12px] font-semibold text-[var(--velum-ink)] truncate">

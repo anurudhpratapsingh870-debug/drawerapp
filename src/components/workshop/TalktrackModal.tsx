@@ -281,7 +281,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-[680px] rounded-[16px] velum-menu-surface overflow-hidden shadow-2xl border border-[var(--velum-border)] flex flex-col max-h-[86vh]">
+      <div className="w-full max-w-[680px] rounded-[16px] velum-menu-surface overflow-hidden shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-[var(--velum-border)] flex flex-col max-h-[86vh]">
         <div className="h-12 px-4 border-b border-[var(--velum-border)] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <Film className="w-4 h-4 text-[var(--velum-accent)]" />
@@ -297,7 +297,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
             data-testid="talktrack-close-btn"
             aria-label="Close Talktracks"
             onClick={onClose}
-            className="w-7 h-7 rounded-[7px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+            className="w-7 h-7 rounded-[8px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -305,7 +305,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
 
         <div className="p-4 overflow-y-auto velum-thin-scroll space-y-4">
           {/* Record Section */}
-          <div className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 p-3.5 space-y-3">
+          <div className="rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Record Walkthrough
@@ -409,7 +409,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
             {talktracks.length === 0 ? (
               <div
                 data-testid="talktrack-empty-state"
-                className="rounded-[12px] border border-dashed border-[var(--velum-border)] p-5 text-center text-[12px] text-[var(--velum-ink-muted)]"
+                className="rounded-[16px] border border-dashed border-[var(--velum-border)] p-5 text-center text-[12px] text-[var(--velum-ink-muted)]"
               >
                 Record an async Talktrack to bundle voice narration and viewport chapters right inside this board.
               </div>
@@ -422,7 +422,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
                       <div
                         key={track.id}
                         data-testid={`talktrack-item-${track.id}`}
-                        className={`p-2.5 rounded-[10px] border transition-colors flex items-start justify-between gap-2 ${
+                        className={`p-2.5 rounded-[8px] border transition-colors flex items-start justify-between gap-2 ${
                           selected
                             ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)]/55'
                             : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)]'
@@ -463,7 +463,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
                 {activeTrack && (
                   <div
                     data-testid="talktrack-player-panel"
-                    className="md:col-span-7 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-3 space-y-3"
+                    className="md:col-span-7 rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-3 space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
@@ -529,7 +529,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
                               }
                               onNavigateChapter(ch);
                             }}
-                            className={`w-full px-2.5 py-1.5 rounded-[7px] border text-left flex items-center justify-between gap-2 text-[11.5px] cursor-pointer transition-colors ${
+                            className={`w-full px-2.5 py-1.5 rounded-[8px] border text-left flex items-center justify-between gap-2 text-[11.5px] cursor-pointer transition-colors ${
                               isCurrent
                                 ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)]/50 text-[var(--velum-ink)] font-medium'
                                 : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] text-[var(--velum-ink-secondary)]'

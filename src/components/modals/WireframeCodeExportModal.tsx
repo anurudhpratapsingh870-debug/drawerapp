@@ -99,7 +99,7 @@ export function WireframeCodeExportModal({
             <div
               role="group"
               aria-label="Preview viewport width"
-              className="inline-flex items-center p-0.5 rounded-[10px] bg-[#f4f4f5] dark:bg-[#1f1f23] border border-[#e4e4e7] dark:border-[#2a2a2e]"
+              className="inline-flex items-center p-0.5 rounded-[8px] bg-[#f4f4f5] dark:bg-[#1f1f23] border border-[#e4e4e7] dark:border-[#2a2a2e]"
             >
               {WIDTH_PRESETS.map((preset) => (
                 <button
@@ -122,7 +122,7 @@ export function WireframeCodeExportModal({
             <div
               role="group"
               aria-label="Preview theme"
-              className="inline-flex items-center p-0.5 rounded-[10px] bg-[#f4f4f5] dark:bg-[#1f1f23] border border-[#e4e4e7] dark:border-[#2a2a2e]"
+              className="inline-flex items-center p-0.5 rounded-[8px] bg-[#f4f4f5] dark:bg-[#1f1f23] border border-[#e4e4e7] dark:border-[#2a2a2e]"
             >
               {(['light', 'dark'] as const).map((t) => (
                 <button
@@ -154,7 +154,7 @@ export function WireframeCodeExportModal({
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
           {/* Left: Generated React + Tailwind TSX */}
-          <div className="flex flex-col rounded-[14px] border border-[#2a2a2e] bg-[#0a0a0b] overflow-hidden">
+          <div className="flex flex-col rounded-[16px] border border-[#2a2a2e] bg-[#0a0a0b] overflow-hidden">
             <div className="flex items-center justify-between px-3.5 py-2 border-b border-[#242429] text-[11px] font-mono text-[#a1a1aa]">
               <span>{activeCompiled.componentName}.tsx</span>
               <span>React + Tailwind CSS</span>
@@ -168,7 +168,7 @@ export function WireframeCodeExportModal({
           </div>
 
           {/* Right: CSP-Safe Offline Deterministic Live Preview */}
-          <div className="flex flex-col rounded-[14px] border border-[#e4e4e7] dark:border-[#2a2a2e] bg-[#f4f4f5] dark:bg-[#0b0d12] overflow-hidden">
+          <div className="flex flex-col rounded-[16px] border border-[#e4e4e7] dark:border-[#2a2a2e] bg-[#f4f4f5] dark:bg-[#0b0d12] overflow-hidden">
             <div className="flex items-center justify-between px-3.5 py-2 border-b border-[#e4e4e7] dark:border-[#2a2a2e] text-[11px] text-[#52525b] dark:text-[#a1a1aa]">
               <span className="font-semibold text-[#18181b] dark:text-[#f4f4f5]">
                 Live Interactive Preview
@@ -192,7 +192,7 @@ export function WireframeCodeExportModal({
                       : '100%',
                   maxWidth: '100%',
                 }}
-                className="h-full min-h-[310px] rounded-[10px] border border-[#e4e4e7] dark:border-[#2a2a2e] bg-white shadow-sm transition-all duration-200"
+                className="h-full min-h-[310px] rounded-[8px] border border-[#e4e4e7] dark:border-[#2a2a2e] bg-white shadow-sm transition-all duration-200"
               />
             </div>
           </div>

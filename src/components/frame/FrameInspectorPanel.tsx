@@ -240,7 +240,7 @@ function ScrubNumberInput({
           const next = Number.isFinite(parsed) ? parsed : min;
           onChange(Math.max(min, Math.min(max, next)));
         }}
-        className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px] font-mono tabular-nums"
+        className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px] font-mono tabular-nums"
       />
     </label>
   );
@@ -423,7 +423,7 @@ export function FrameInspectorPanel({
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
           {/* Dev Baseline Snapshot & Diff Control */}
-          <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+          <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[10px] uppercase opacity-65">
                 Baseline Diff ({baselineDiff?.capturedAt || 'No snapshot'})
@@ -433,7 +433,7 @@ export function FrameInspectorPanel({
                   type="button"
                   data-testid="frame-capture-baseline-btn"
                   onClick={() => onCaptureBaseline(artboard.id)}
-                  className="px-2 py-0.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] font-mono text-[10px] cursor-pointer"
+                  className="px-2 py-0.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] font-mono text-[10px] cursor-pointer"
                 >
                   Snapshot
                 </button>
@@ -442,7 +442,7 @@ export function FrameInspectorPanel({
                     type="button"
                     data-testid="frame-toggle-diff-btn"
                     onClick={() => setShowDiffPanel((v) => !v)}
-                    className="px-2 py-0.5 rounded-[5px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-mono text-[10px] font-semibold cursor-pointer tabular-nums"
+                    className="px-2 py-0.5 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-mono text-[10px] font-semibold cursor-pointer tabular-nums"
                   >
                     Diff ({baselineDiff.totalChanges})
                   </button>
@@ -487,7 +487,7 @@ export function FrameInspectorPanel({
 
           {/* CSS Box-Model Visual Diagram */}
           {inspectTarget && guides && (
-            <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2.5">
+            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold truncate">{inspectTarget.label}</span>
                 {targetContrast && (
@@ -517,7 +517,7 @@ export function FrameInspectorPanel({
                     Padding {inspectTarget.padding ?? state.tokens.spacingUnit}px · Radius{' '}
                     {inspectTarget.radius ?? state.tokens.radiusScale}px
                   </div>
-                  <div className="rounded-[5px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] py-1 font-semibold">
+                  <div className="rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] py-1 font-semibold">
                     {inspectTarget.width} × {inspectTarget.height}px
                   </div>
                 </div>
@@ -525,7 +525,7 @@ export function FrameInspectorPanel({
 
               {/* Code Connect Snippet */}
               {inspectTarget.codeConnect && (
-                <div className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2 space-y-1">
+                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2 space-y-1">
                   <div className="font-mono text-[9.5px] uppercase opacity-60">
                     Code Connect (Repo)
                   </div>
@@ -623,7 +623,7 @@ export function FrameInspectorPanel({
           </div>
 
           {/* Emitted Code Output */}
-          <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden">
+          <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden">
             <div className="px-3 py-2 bg-[#f7f7f5] dark:bg-[#1b1b1f] border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
               <span className="font-mono text-[10.5px] opacity-70 truncate">
                 {codeScope === 'artboard'
@@ -679,7 +679,7 @@ export function FrameInspectorPanel({
 
           {/* Structured Dev Mode Spec Annotations */}
           {inspectTarget && (
-            <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2">
+            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2">
               <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
                 Dev Spec Annotations
               </div>
@@ -696,7 +696,7 @@ export function FrameInspectorPanel({
                     },
                   })
                 }
-                className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 font-mono text-[11px]"
+                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 font-mono text-[11px]"
               />
               <textarea
                 rows={2}
@@ -711,7 +711,7 @@ export function FrameInspectorPanel({
                     },
                   })
                 }
-                className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[11.5px]"
+                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[11.5px]"
               />
             </div>
           )}
@@ -771,7 +771,7 @@ export function FrameInspectorPanel({
 
         <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
           {node ? (
-            <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 space-y-3 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 space-y-3 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="font-mono text-[10px] uppercase opacity-60">Selected Trigger</div>
@@ -786,7 +786,7 @@ export function FrameInspectorPanel({
                       setEdgeTrigger('hover');
                       setEdgeTransition('fade');
                     }}
-                    className="h-6 px-2 rounded-[6px] border border-[#2563eb]/40 text-[#2563eb] font-mono text-[10px] font-semibold cursor-pointer whitespace-nowrap"
+                    className="h-6 px-2.5 rounded-[50px] border border-[#000000] dark:border-[#ffffff] text-[#000000] dark:text-[#ffffff] font-mono text-[10px] font-semibold cursor-pointer whitespace-nowrap hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] transition-colors"
                   >
                     + Add Wire
                   </button>
@@ -806,9 +806,9 @@ export function FrameInspectorPanel({
                           setCreatingNewWire(false);
                           onSelectEdge?.(ne.id, ne.sourceArtboardId, ne.sourceNodeId);
                         }}
-                        className={`px-2 py-0.5 rounded-[5px] font-mono text-[10px] cursor-pointer ${
+                        className={`px-2.5 py-0.5 rounded-[50px] font-mono text-[10px] cursor-pointer transition-colors ${
                           active
-                            ? 'bg-[#2563eb] text-[#ffffff]'
+                            ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                             : 'bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e]'
                         }`}
                       >
@@ -916,7 +916,7 @@ export function FrameInspectorPanel({
                           setVariable: name ? { name, op: 'toggle' } : undefined,
                         });
                       }}
-                      className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
+                      className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
                     >
                       <option value="">None</option>
                       {variables.map((v) => (
@@ -938,7 +938,7 @@ export function FrameInspectorPanel({
                             },
                           })
                         }
-                        className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
+                        className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
                       >
                         <option value="toggle">Toggle</option>
                         <option value="set">Set True</option>
@@ -974,7 +974,7 @@ export function FrameInspectorPanel({
                             fallbackTargetArtboardId: vName ? otherArtboards[1]?.id : undefined,
                           });
                         }}
-                        className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
+                        className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
                       >
                         <option value="">Always Navigate</option>
                         {variables.map((v) => (
@@ -994,7 +994,7 @@ export function FrameInspectorPanel({
                         onChange={(e) =>
                           saveEdgePatch({ fallbackTargetArtboardId: e.target.value })
                         }
-                        className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[11px]"
+                        className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[11px]"
                       >
                         {otherArtboards.map((t) => (
                           <option key={t.id} value={t.id}>
@@ -1012,7 +1012,7 @@ export function FrameInspectorPanel({
                   <button
                     type="button"
                     onClick={() => saveEdgePatch({})}
-                    className="flex-1 h-8 rounded-[8px] bg-[#2563eb] text-[#ffffff] text-[12px] font-semibold cursor-pointer"
+                    className="flex-1 h-8 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium cursor-pointer hover:opacity-90 transition-opacity"
                   >
                     {creatingNewWire ? 'Save Additional Wire' : 'Wire Interaction'}
                   </button>
@@ -1053,7 +1053,7 @@ export function FrameInspectorPanel({
               {variables.map((v) => (
                 <div
                   key={v.id}
-                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[11px]"
+                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[11px]"
                 >
                   <span className="truncate">
                     {v.name} <span className="opacity-55">= {String(v.initialValue)}</span>
@@ -1076,7 +1076,7 @@ export function FrameInspectorPanel({
                 value={newVarName}
                 onChange={(e) => setNewVarName(e.target.value)}
                 placeholder="e.g. cartItems"
-                className="flex-1 min-w-0 h-7 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 font-mono text-[11px]"
+                className="flex-1 min-w-0 h-7 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 font-mono text-[11px]"
               />
               <select
                 aria-label="New prototype variable type"
@@ -1084,7 +1084,7 @@ export function FrameInspectorPanel({
                 onChange={(e) =>
                   setNewVarType(e.target.value as 'boolean' | 'number' | 'string')
                 }
-                className="h-7 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-1.5 font-mono text-[10.5px]"
+                className="h-7 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-1.5 font-mono text-[10.5px]"
               >
                 <option value="boolean">bool</option>
                 <option value="number">num</option>
@@ -1102,7 +1102,7 @@ export function FrameInspectorPanel({
                   });
                   setNewVarName('');
                 }}
-                className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer"
+                className="h-7 px-2.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer"
               >
                 +
               </button>
@@ -1250,7 +1250,7 @@ export function FrameInspectorPanel({
                 aria-label={btn.title}
                 disabled={alignTargetIds.length === 0 || !onAlignNodes}
                 onClick={() => onAlignNodes?.(artboard.id, alignTargetIds, btn.id)}
-                className="h-6 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] disabled:opacity-35 font-mono text-[11px] cursor-pointer"
+                className="h-6 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] disabled:opacity-35 font-mono text-[11px] cursor-pointer"
               >
                 {btn.label}
               </button>
@@ -1269,7 +1269,7 @@ export function FrameInspectorPanel({
                 type="button"
                 disabled={selectedNodeIds.length < 2 || !onDistributeNodes}
                 onClick={() => onDistributeNodes?.(artboard.id, selectedNodeIds, dist.id)}
-                className="h-6 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] disabled:opacity-35 font-mono text-[10px] cursor-pointer whitespace-nowrap"
+                className="h-6 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] disabled:opacity-35 font-mono text-[10px] cursor-pointer whitespace-nowrap"
               >
                 {dist.label}
               </button>
@@ -1283,7 +1283,7 @@ export function FrameInspectorPanel({
           <>
             <div
               data-testid="frame-batch-export-panel"
-              className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-3"
+              className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-3"
             >
               <div>
                 <div className="font-mono text-[10px] uppercase opacity-65">
@@ -1347,7 +1347,7 @@ export function FrameInspectorPanel({
         ) : node ? (
           <>
             {/* Component Master / Instance Actions + Multi-Edit */}
-            <div className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5 space-y-2">
+            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[10px] uppercase opacity-70">
                   {node.isMaster
@@ -1384,7 +1384,7 @@ export function FrameInspectorPanel({
                     type="button"
                     data-testid="frame-create-master-btn"
                     onClick={() => onPromoteMaster(artboard.id, node.id)}
-                    className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                    className="h-7 px-2.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                   >
                     Create Master ◆
                   </button>
@@ -1394,7 +1394,7 @@ export function FrameInspectorPanel({
                       type="button"
                       data-testid="frame-sync-master-btn"
                       onClick={() => onPropagateMaster(node.masterId!, node)}
-                      className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                      className="h-7 px-2.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                     >
                       {node.isMaster ? 'Sync to Instances' : 'Push to Instances'}
                     </button>
@@ -1403,7 +1403,7 @@ export function FrameInspectorPanel({
                         type="button"
                         data-testid="frame-reset-overrides-btn"
                         onClick={() => onResetInstanceOverrides(artboard.id, node.id)}
-                        className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer whitespace-nowrap"
+                        className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer whitespace-nowrap"
                       >
                         Reset Overrides
                       </button>
@@ -1411,7 +1411,7 @@ export function FrameInspectorPanel({
                     <button
                       type="button"
                       onClick={() => onDetachInstance(artboard.id, node.id)}
-                      className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer whitespace-nowrap"
+                      className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer whitespace-nowrap"
                     >
                       Detach
                     </button>
@@ -1421,7 +1421,7 @@ export function FrameInspectorPanel({
                   type="button"
                   data-testid="frame-select-matching-btn"
                   onClick={() => onSelectMatchingNodes(node)}
-                  className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer whitespace-nowrap"
+                  className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer whitespace-nowrap"
                 >
                   Select Matching
                 </button>
@@ -1435,7 +1435,7 @@ export function FrameInspectorPanel({
                         height: fixed.height,
                       });
                     }}
-                    className="h-7 px-2 rounded-[7px] bg-[#dc2626] text-[#ffffff] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                    className="h-7 px-2 rounded-[8px] bg-[#dc2626] text-[#ffffff] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                   >
                     Fix Contrast
                   </button>
@@ -1486,7 +1486,7 @@ export function FrameInspectorPanel({
                       onClick={() =>
                         onUpdateNode(artboard.id, node.id, { stateVariant: st.id })
                       }
-                      className={`rounded-[7px] border p-1.5 text-center transition cursor-pointer ${
+                      className={`rounded-[8px] border p-1.5 text-center transition cursor-pointer ${
                         active
                           ? 'border-[#2563eb] bg-[#2563eb]/10'
                           : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000]/40'
@@ -1721,7 +1721,7 @@ export function FrameInspectorPanel({
                   onChange={(e) =>
                     onUpdateNode(artboard.id, node.id, { fontFamily: e.target.value })
                   }
-                  className="rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
+                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
                 >
                   {FONT_FAMILIES.map((ff) => (
                     <option key={ff} value={ff}>
@@ -1729,7 +1729,7 @@ export function FrameInspectorPanel({
                     </option>
                   ))}
                 </select>
-                <div className="grid grid-cols-4 gap-0.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-0.5 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+                <div className="grid grid-cols-4 gap-0.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-0.5 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
                   {FONT_WEIGHT_OPTIONS.map((fw) => (
                     <button
                       key={fw.id}
@@ -1737,7 +1737,7 @@ export function FrameInspectorPanel({
                       onClick={() =>
                         onUpdateNode(artboard.id, node.id, { fontWeight: fw.id })
                       }
-                      className={`rounded-[5px] font-mono text-[10px] cursor-pointer ${
+                      className={`rounded-[6px] font-mono text-[10px] cursor-pointer ${
                         (node.fontWeight || 'semibold') === fw.id
                           ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                           : 'opacity-70'
@@ -1914,7 +1914,7 @@ export function FrameInspectorPanel({
             {/* Multi-Scale Asset Slicing (Node Selection) */}
             <div
               data-testid="frame-asset-slicing"
-              className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2"
+              className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2"
             >
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[10px] uppercase opacity-65">
@@ -1956,7 +1956,7 @@ export function FrameInspectorPanel({
                 onClick={() => {
                   activeSlices.forEach((s) => exportNodeAssetSlice(node, state.tokens, s));
                 }}
-                className="w-full h-7 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
+                className="w-full h-7 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
               >
                 <IconDownload size={12} />
                 <span>Export {activeSlices.length} Asset Slice{activeSlices.length === 1 ? '' : 's'}</span>
@@ -2058,7 +2058,7 @@ export function FrameInspectorPanel({
             {/* Persistent Artboard Asset Slicing Export */}
             <div
               data-testid="frame-asset-slicing"
-              className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2"
+              className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2"
             >
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[10px] uppercase opacity-65">
@@ -2101,7 +2101,7 @@ export function FrameInspectorPanel({
                 onClick={() => {
                   artboardSlices.forEach((s) => exportArtboardAssetSlice(artboard, state.tokens, s));
                 }}
-                className="w-full h-7 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
+                className="w-full h-7 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
               >
                 <IconDownload size={12} />
                 <span>

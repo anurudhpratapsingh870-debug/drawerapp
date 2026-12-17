@@ -90,7 +90,7 @@ export function ColorStudioPopover({
     <div
       ref={popoverRef}
       data-testid="color-studio-popover"
-      className="w-full max-w-[284px] sm:w-[280px] rounded-[16px] velum-menu-surface text-[var(--velum-ink)] p-3.5 sm:p-4 space-y-3.5 select-none max-h-[min(76dvh,540px)] overflow-y-auto velum-thin-scroll shadow-2xl border border-[var(--velum-border-strong)]"
+      className="w-full max-w-[284px] sm:w-[280px] rounded-[16px] velum-menu-surface text-[var(--velum-ink)] p-3.5 sm:p-4 space-y-3.5 select-none max-h-[min(76dvh,540px)] overflow-y-auto velum-thin-scroll shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-[var(--velum-border-strong)]"
       onPointerDown={(e) => e.stopPropagation()}
     >
       {/* Header */}
@@ -115,7 +115,7 @@ export function ColorStudioPopover({
             type="button"
             onClick={onClose}
             aria-label="Close Color Studio"
-            className="w-7 h-7 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
+            className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
           >
             <IconClose size={14} />
           </button>
@@ -123,7 +123,7 @@ export function ColorStudioPopover({
       </div>
 
       {/* Palette Set Recessed Segmented Tabs */}
-      <div className="grid grid-cols-4 gap-0.5 bg-[var(--velum-segment-track)] p-0.5 rounded-[9px]">
+      <div className="grid grid-cols-4 gap-0.5 bg-[var(--velum-segment-track)] p-0.5 rounded-[50px]">
         {CURATED_COLOR_GROUPS.map((g) => {
           const shortLabel = g.id === 'architect' ? 'Studio' : g.label.split(' ')[0];
           return (
@@ -131,7 +131,7 @@ export function ColorStudioPopover({
               key={g.id}
               type="button"
               onClick={() => setActiveGroupId(g.id)}
-              className={`py-1.5 px-1 text-[11px] rounded-[7px] truncate transition-all cursor-pointer ${
+              className={`py-1.5 px-1 text-[11px] rounded-[8px] truncate transition-all cursor-pointer ${
                 activeGroupId === g.id
                   ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-[var(--velum-shadow-xs)]'
                   : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] font-medium'
@@ -325,7 +325,7 @@ export function ColorStudioPopover({
                 <div className="flex items-center gap-2.5">
                   <label
                     title="Gradient end color"
-                    className="relative w-6.5 h-6.5 rounded-[7px] border border-black/15 dark:border-white/20 shrink-0 cursor-pointer overflow-hidden"
+                    className="relative w-6.5 h-6.5 rounded-[8px] border border-black/15 dark:border-white/20 shrink-0 cursor-pointer overflow-hidden"
                     style={{ backgroundColor: gradientEndColor || '#ffffff' }}
                   >
                     <input

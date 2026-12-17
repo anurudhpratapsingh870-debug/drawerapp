@@ -278,7 +278,7 @@ export function MarketingNavbar({
                     setProductsMenuOpen(false);
                     onNavigate('home');
                   }}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-[10px] text-left hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22] transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] text-left hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22] transition-colors cursor-pointer"
                 >
                   <div>
                     <div className="text-[14px] font-medium text-[#000000] dark:text-[#ffffff]">
@@ -307,14 +307,14 @@ export function MarketingNavbar({
                           setProductsMenuOpen(false);
                           onNavigate(spec.view);
                         }}
-                        className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-[10px] text-left transition-colors cursor-pointer ${
+                        className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-[8px] text-left transition-colors cursor-pointer ${
                           isCurrent
                             ? 'bg-[#f7f7f5] dark:bg-[#1e1e22]'
                             : 'hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22]'
                         }`}
                       >
                         <span
-                          className="mt-0.5 w-7 h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[#000000]"
+                          className="mt-0.5 w-7 h-7 rounded-[8px] flex items-center justify-center shrink-0 text-[#000000]"
                           style={{ backgroundColor: spec.blockBg }}
                         >
                           <ProductGlyph app={appId} className="w-4 h-4" />
@@ -349,7 +349,7 @@ export function MarketingNavbar({
                     setProductsMenuOpen(false);
                     onNavigate('workspace', { workspaceLens: 'all' });
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-[13px] font-medium text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22] transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-[13px] font-medium text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22] transition-colors cursor-pointer"
                 >
                   <IconLayers size={14} />
                   <span>Unified Workspace (All 8 Studios)</span>
@@ -513,12 +513,17 @@ export function MarketingNavbar({
     },
   ];
 
+  const isWorkspaceNav = activeView === 'workspace';
   return (
     <header
       data-testid="suite-top-navbar"
-      className="sticky top-0 z-40 bg-[#ffffff] dark:bg-[#0a0a0b] border-b border-[#e6e6e6] dark:border-[#2a2a2e] transition-colors"
+      className="sticky top-0 z-40 bg-[var(--velum-surface)] border-b border-[var(--velum-border)] transition-colors"
     >
-      <div className="max-w-[1440px] mx-auto flex min-[960px]:grid min-[960px]:grid-cols-[1fr_auto_1fr] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12 h-16">
+      <div
+        className={`max-w-[1440px] mx-auto flex min-[960px]:grid min-[960px]:grid-cols-[1fr_auto_1fr] items-center justify-between gap-4 px-5 sm:px-8 ${
+          isWorkspaceNav ? 'lg:px-6 h-[52px]' : 'lg:px-12 h-16'
+        }`}
+      >
         {/* Zone 1: Single-line Calque Brand Wordmark */}
         <button
           type="button"
@@ -551,7 +556,9 @@ export function MarketingNavbar({
               aria-expanded={productsMenuOpen}
               aria-haspopup="menu"
               onClick={() => setProductsMenuOpen((v) => !v)}
-              className="relative py-2 inline-flex items-center gap-1.5 text-[16px] font-normal tracking-[-0.01em] text-[#000000] dark:text-[#ffffff] hover:opacity-70 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+              className={`relative py-2 inline-flex items-center gap-1.5 tracking-[-0.01em] text-[var(--velum-ink)] hover:opacity-75 transition-opacity whitespace-nowrap shrink-0 cursor-pointer ${
+                isWorkspaceNav ? 'text-[13px] font-medium' : 'text-[16px] font-normal'
+              }`}
             >
               <span>Products</span>
               <IconChevronDown
@@ -590,10 +597,10 @@ export function MarketingNavbar({
                                 setProductsMenuOpen(false);
                                 onNavigate(spec.view);
                               }}
-                              className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-[10px] text-left hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22] transition-colors cursor-pointer"
+                              className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-[8px] text-left hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22] transition-colors cursor-pointer"
                             >
                               <span
-                                className="mt-0.5 w-7 h-7 rounded-[7px] flex items-center justify-center shrink-0 text-[#000000]"
+                                className="mt-0.5 w-7 h-7 rounded-[8px] flex items-center justify-center shrink-0 text-[#000000]"
                                 style={{ backgroundColor: spec.blockBg }}
                               >
                                 <ProductGlyph app={appId} className="w-4 h-4" />
@@ -623,8 +630,10 @@ export function MarketingNavbar({
               type="button"
               data-testid={item.testId}
               onClick={item.onClick}
-              className={`relative py-2 text-[16px] tracking-[-0.01em] text-[#000000] dark:text-[#ffffff] hover:opacity-70 transition-opacity whitespace-nowrap shrink-0 cursor-pointer group ${
-                item.isActive ? 'font-medium' : 'font-normal'
+              className={`relative py-2 tracking-[-0.01em] text-[var(--velum-ink)] hover:opacity-75 transition-opacity whitespace-nowrap shrink-0 cursor-pointer group ${
+                isWorkspaceNav ? 'text-[13px]' : 'text-[16px]'
+              } ${
+                item.isActive ? 'font-semibold' : isWorkspaceNav ? 'font-medium' : 'font-normal'
               }`}
             >
               {item.label}
@@ -639,8 +648,12 @@ export function MarketingNavbar({
         </nav>
 
         {/* Zone 3: Theme Toggle + Right-Anchored Pill CTAs */}
-        <div className="flex items-center justify-self-end gap-2 sm:gap-2.5 shrink-0">
-          <VelumThemeToggle theme={theme} onToggle={onToggleTheme} />
+        <div className="flex items-center justify-self-end gap-2 shrink-0">
+          <VelumThemeToggle
+            theme={theme}
+            onToggle={onToggleTheme}
+            className={isWorkspaceNav ? '!w-8 !h-8 !rounded-[8px]' : ''}
+          />
 
           {activeView === 'workspace' ? (
             <button
@@ -654,7 +667,7 @@ export function MarketingNavbar({
                   onNavigate('editor', { subApp: activeSubApp || 'sketch' });
                 }
               }}
-              className="min-h-[40px] sm:min-h-[44px] px-4 sm:px-5 rounded-[50px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] hover:bg-[#f7f7f5] dark:bg-[#141416] dark:hover:bg-[#1e1e22] text-[#000000] dark:text-[#ffffff] text-[14px] sm:text-[15px] font-medium tracking-[-0.10px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.97]"
+              className="calque-btn-primary active:scale-[0.97]"
             >
               <span>Open Studio</span>
             </button>
@@ -805,7 +818,7 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
               <button
                 type="button"
                 onClick={() => onNavigate('pricing', { hash: '#security' })}
-                className="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-[10px] bg-[#f7f7f5] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-[8px] bg-[#f7f7f5] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] transition-colors cursor-pointer"
               >
                 <TrustCredentialIcon credential="soc2" size={20} className="text-[#000000] dark:text-[#ffffff]" />
                 <div className="text-left">
@@ -818,7 +831,7 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
                 </div>
               </button>
 
-              <div className="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-[10px] bg-[#f7f7f5] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <div className="inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-[8px] bg-[#f7f7f5] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e]">
                 <TrustCredentialIcon credential="local-first" size={20} className="text-[#000000] dark:text-[#ffffff]" />
                 <div className="text-left">
                   <div className="font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[#000000] dark:text-[#ffffff] leading-tight">

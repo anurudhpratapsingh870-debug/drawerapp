@@ -105,7 +105,7 @@ export function ArchitectFilterBar({
     <div
       data-testid="architect-map-filter-bar"
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto mx-auto max-w-[min(920px,calc(100%-24px))] rounded-[12px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border-strong)] shadow-lg px-3 py-2 flex flex-wrap items-center gap-2 text-[11.5px]"
+      className="pointer-events-auto mx-auto max-w-[min(920px,calc(100%-24px))] rounded-[16px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border-strong)] shadow-lg px-3 py-2 flex flex-wrap items-center gap-2 text-[11.5px]"
     >
       <div className="flex items-center gap-1.5 font-semibold text-[var(--velum-ink)] shrink-0">
         <IconFilter className="w-3.5 h-3.5 text-[var(--velum-accent)]" />
@@ -151,9 +151,9 @@ export function ArchitectFilterBar({
               type="button"
               data-testid={`map-filter-tier-${tier.toLowerCase().replace(/\s+/g, '-')}`}
               onClick={() => toggleTier(tier)}
-              className={`h-6 px-2 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
+              className={`h-6 px-2.5 rounded-[50px] border text-[11px] font-medium cursor-pointer transition-colors ${
                 active
-                  ? 'border-indigo-600 bg-indigo-600 text-white'
+                  ? 'border-[#000000] bg-[#000000] text-[#ffffff] dark:border-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -174,9 +174,9 @@ export function ArchitectFilterBar({
                   key={owner}
                   type="button"
                   onClick={() => toggleOwner(owner)}
-                  className={`h-6 px-2 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
+                  className={`h-6 px-2.5 rounded-[50px] border text-[11px] font-medium cursor-pointer transition-colors ${
                     active
-                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      ? 'border-[#000000] bg-[#000000] text-[#ffffff] dark:border-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                       : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
                   }`}
                 >
@@ -200,9 +200,9 @@ export function ArchitectFilterBar({
                   type="button"
                   data-testid={`map-filter-tag-${entry.tag}`}
                   onClick={() => toggleTag(entry.tag)}
-                  className={`h-6 px-2 rounded-[6px] border font-mono text-[10.5px] font-medium cursor-pointer transition-colors ${
+                  className={`h-6 px-2.5 rounded-[50px] border font-mono text-[10.5px] font-medium cursor-pointer transition-colors ${
                     active
-                      ? 'border-sky-600 bg-sky-600 text-white'
+                      ? 'border-[#000000] bg-[#000000] text-[#ffffff] dark:border-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                       : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
                   }`}
                 >
@@ -272,7 +272,7 @@ export function ArchitectFlowPlayerBar({
     <div
       data-testid="architect-flow-player-bar"
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto mx-auto max-w-[min(780px,calc(100%-24px))] rounded-[13px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-accent)]/45 shadow-xl px-3.5 py-2.5 space-y-2"
+      className="pointer-events-auto mx-auto max-w-[min(780px,calc(100%-24px))] rounded-[8px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-accent)]/45 shadow-[0_4px_16px_rgba(0,0,0,0.06)] px-3.5 py-2.5 space-y-2"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -445,7 +445,7 @@ export function ArchitectRecordDrawer({
       data-testid="architect-record-drawer"
       onPointerDown={(e) => e.stopPropagation()}
       style={{ right: `${16 + rightOffsetPx}px` }}
-      className="fixed top-[92px] z-40 w-[330px] max-h-[calc(100vh-112px)] rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-2xl flex flex-col overflow-hidden"
+      className="fixed top-[92px] z-40 w-[330px] max-h-[calc(100vh-112px)] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -540,7 +540,7 @@ export function ArchitectRecordDrawer({
                   key={item.edgeId}
                   type="button"
                   onClick={() => item.peer && onFocusElement(item.peer.elementId)}
-                  className="w-full px-2.5 py-1.5 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-left cursor-pointer"
+                  className="w-full px-2.5 py-1.5 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-left cursor-pointer"
                 >
                   <span className="font-medium text-[var(--velum-ink)] truncate">
                     {item.peer?.name || 'Upstream'}
@@ -567,7 +567,7 @@ export function ArchitectRecordDrawer({
                   key={item.edgeId}
                   type="button"
                   onClick={() => item.peer && onFocusElement(item.peer.elementId)}
-                  className="w-full px-2.5 py-1.5 rounded-[7px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-left cursor-pointer"
+                  className="w-full px-2.5 py-1.5 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-left cursor-pointer"
                 >
                   <span className="font-medium text-[var(--velum-ink)] truncate">
                     {item.peer?.name || 'Downstream'}
@@ -654,7 +654,7 @@ export function ArchitectVerifyDrawer({
       data-testid="architect-verify-drawer"
       onPointerDown={(e) => e.stopPropagation()}
       style={{ right: `${16 + rightOffsetPx}px` }}
-      className="fixed top-[84px] z-40 w-[336px] max-h-[calc(100vh-176px)] rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-2xl flex flex-col overflow-hidden"
+      className="fixed top-[84px] z-40 w-[336px] max-h-[calc(100vh-176px)] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -789,7 +789,7 @@ export function ArchitectVerifyDrawer({
             <div
               key={item.id}
               data-testid={`verify-finding-${item.id}`}
-              className={`rounded-[10px] border border-[var(--velum-border)] p-3 space-y-1.5 transition-opacity ${
+              className={`rounded-[8px] border border-[var(--velum-border)] p-3 space-y-1.5 transition-opacity ${
                 item.dismissed ? 'opacity-50' : ''
               }`}
             >

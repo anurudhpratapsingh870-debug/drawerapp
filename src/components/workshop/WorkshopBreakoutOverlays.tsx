@@ -58,7 +58,7 @@ export function WorkshopBreakoutOverlays({
       {breakoutSession?.active && (
         <div
           data-testid="workshop-breakout-bar"
-          className="pointer-events-auto rounded-[10px] velum-menu-surface px-2.5 py-1.5 shadow-lg border border-[var(--velum-border)] flex flex-wrap lg:flex-nowrap items-center gap-1.5 text-[11px]"
+          className="pointer-events-auto rounded-[8px] velum-menu-surface px-2.5 py-1.5 shadow-lg border border-[var(--velum-border)] flex flex-wrap lg:flex-nowrap items-center gap-1.5 text-[11px]"
         >
           <div className="flex items-center gap-1 pr-1.5 border-r border-[var(--velum-border)] overflow-x-auto max-w-[38vw]">
             <button
@@ -137,7 +137,7 @@ export function WorkshopBreakoutOverlays({
       {activeBreakoutAnnouncement && (
         <div
           data-testid="workshop-breakout-announcement"
-          className="pointer-events-auto rounded-[10px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] px-3 py-1.5 shadow-lg flex items-center gap-2.5 text-[11.5px] font-medium"
+          className="pointer-events-auto rounded-[8px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] px-3 py-1.5 shadow-lg flex items-center gap-2.5 text-[11.5px] font-medium"
         >
           <span>
             <strong>{activeBreakoutAnnouncement.from}:</strong> {activeBreakoutAnnouncement.text}
@@ -156,7 +156,7 @@ export function WorkshopBreakoutOverlays({
       {spotlightPeerId && (
         <div
           data-testid="workshop-spotlight-banner"
-          className="pointer-events-auto rounded-[10px] velum-menu-surface px-3 py-1.5 shadow-md border border-[var(--velum-accent)]/40 flex items-center gap-2.5 text-[11.5px]"
+          className="pointer-events-auto rounded-[8px] velum-menu-surface px-3 py-1.5 shadow-md border border-[var(--velum-accent)]/40 flex items-center gap-2.5 text-[11.5px]"
         >
           <span className="font-semibold text-[var(--velum-ink)]">
             Spotlight:{' '}

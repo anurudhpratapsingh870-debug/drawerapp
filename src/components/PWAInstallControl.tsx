@@ -19,7 +19,7 @@ export function PWAInstallButton({ compact = false, className = '' }: PWAInstall
         type="button"
         onClick={() => void install()}
         title="Install Calque Studio for offline desktop and mobile use"
-        className={`inline-flex items-center gap-1.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[var(--velum-ink)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+        className={`inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[var(--velum-ink)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
           compact ? 'h-8 px-2.5' : 'h-9 px-3'
         } ${className}`}
       >
@@ -35,14 +35,14 @@ export function PWAInstallButton({ compact = false, className = '' }: PWAInstall
         <button
           type="button"
           onClick={() => setShowIOSHint((v) => !v)}
-          className={`inline-flex items-center gap-1.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
             compact ? 'h-8 px-2.5' : 'h-9 px-3'
           } ${className}`}
         >
           <span>Add to Home</span>
         </button>
         {showIOSHint && (
-          <div className="absolute right-0 top-11 z-50 w-60 p-3 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--velum-shadow-lg)] text-xs text-[var(--velum-ink-secondary)]">
+          <div className="absolute right-0 top-11 z-50 w-60 p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--velum-shadow-lg)] text-xs text-[var(--velum-ink-secondary)]">
             Tap Share in Safari, then choose <strong className="text-[var(--velum-ink)]">Add to Home Screen</strong> for full offline use.
           </div>
         )}
@@ -61,7 +61,7 @@ export function OfflineIndicator() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[120] inline-flex items-center gap-2 px-3.5 py-2 rounded-[10px] border border-amber-500/40 bg-[#1a1815] text-amber-100 text-xs font-medium shadow-lg"
+      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[120] inline-flex items-center gap-2 px-3.5 py-2 rounded-[8px] border border-amber-500/40 bg-[#1a1815] text-amber-100 text-xs font-medium shadow-lg"
     >
       <span className="w-2 h-2 rounded-full bg-amber-400" />
       <span>Offline Mode — All edits are saved safely in your local IndexedDB vault</span>

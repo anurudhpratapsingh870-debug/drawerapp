@@ -40,11 +40,11 @@ export function InteractiveEmbedViewer({
     return (
       <div
         data-testid="interactive-embed-loading"
-        className="w-screen h-screen bg-[#0d0f12] text-neutral-200 flex items-center justify-center font-sans"
+        className="w-screen h-screen bg-[#0a0a0b] text-[#ffffff] flex items-center justify-center font-sans"
       >
         <div className="text-center space-y-2">
-          <div className="w-7 h-7 rounded-full border-2 border-indigo-500/25 border-t-indigo-500 animate-spin mx-auto" />
-          <p className="text-xs font-mono text-neutral-400">Loading embedded board…</p>
+          <div className="w-7 h-7 rounded-full border-2 border-[#27272a] border-t-[#ffffff] animate-spin mx-auto" />
+          <p className="text-xs font-mono text-[#a1a1aa]">Loading embedded board…</p>
         </div>
       </div>
     );
@@ -54,18 +54,18 @@ export function InteractiveEmbedViewer({
     return (
       <div
         data-testid="interactive-embed-not-found"
-        className="w-screen h-screen bg-[#0d0f12] text-neutral-100 flex items-center justify-center p-6 font-sans"
+        className="w-screen h-screen bg-[#0a0a0b] text-[#ffffff] flex items-center justify-center p-6 font-sans"
       >
-        <div className="max-w-md w-full rounded-2xl border border-neutral-800 bg-[#14161c] p-8 text-center space-y-4 shadow-2xl">
+        <div className="max-w-md w-full rounded-[24px] border border-[#27272a] bg-[#141416] p-8 text-center space-y-4 shadow-[0_12px_32px_rgba(0,0,0,0.18)]">
           <div className="font-mono text-xs font-semibold uppercase tracking-widest text-amber-400">
             404 · Embed Unavailable
           </div>
           <h1 className="text-2xl font-bold tracking-tight">404 Board Not Found</h1>
-          <p className="text-xs text-neutral-400 leading-relaxed">
+          <p className="text-xs text-[#a1a1aa] leading-relaxed">
             {errorMessage || (
               <>
                 No active or embeddable board matches{' '}
-                <code className="px-1.5 py-0.5 rounded bg-neutral-900 text-neutral-200 font-mono">
+                <code className="px-1.5 py-0.5 rounded-[6px] bg-[#1b1b1f] text-[#ffffff] font-mono">
                   {requestedSceneId || 'unknown'}
                 </code>
                 . The board may have been deleted, switched to private, or moved.
@@ -76,7 +76,7 @@ export function InteractiveEmbedViewer({
             <button
               type="button"
               onClick={onBackToWorkspace || onOpenFullEditor}
-              className="px-4 py-2 rounded-lg bg-white text-neutral-900 text-xs font-semibold hover:bg-neutral-200 transition-colors cursor-pointer"
+              className="px-5 py-2 rounded-[50px] bg-[#ffffff] text-[#000000] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
             >
               Return to Workspace
             </button>
@@ -158,7 +158,7 @@ export function InteractiveEmbedViewer({
     <div
       data-testid="interactive-embed-viewer"
       className={`relative w-screen h-screen overflow-hidden flex flex-col font-sans select-none ${
-        isLightEmbed ? 'bg-[#f7f7f5]' : 'bg-neutral-900'
+        isLightEmbed ? 'bg-[#f7f7f5]' : 'bg-[#0a0a0b]'
       }`}
     >
       {/* Interactive Pan/Zoom Canvas Viewport */}
@@ -170,7 +170,7 @@ export function InteractiveEmbedViewer({
         onPointerCancel={handlePointerUp}
         onWheel={handleWheel}
         className={`flex-1 w-full h-full relative overflow-hidden flex items-center justify-center p-8 ${
-          isLightEmbed ? 'bg-[#f2f2ef]' : 'bg-[#0d0f12]'
+          isLightEmbed ? 'bg-[#f7f7f5]' : 'bg-[#0a0a0b]'
         } ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`}
       >
         <div
@@ -179,14 +179,14 @@ export function InteractiveEmbedViewer({
             transformOrigin: 'center center',
             transition: isPanning ? 'none' : 'transform 0.12s ease-out',
           }}
-          className={`w-full max-w-6xl aspect-[16/10] rounded-xl shadow-2xl border overflow-hidden flex items-center justify-center pointer-events-none ${
-            isLightEmbed ? 'bg-white border-neutral-200' : 'bg-[#12151c] border-neutral-800'
+          className={`w-full max-w-6xl aspect-[16/10] rounded-[24px] shadow-[0_4px_16px_rgba(0,0,0,0.06)] border overflow-hidden flex items-center justify-center pointer-events-none ${
+            isLightEmbed ? 'bg-[#ffffff] border-[#e6e6e6]' : 'bg-[#141416] border-[#27272a]'
           }`}
         >
           <SceneThumbnailSVG
             elements={scene.elements}
             theme={embedTheme}
-            backgroundColor={isLightEmbed ? '#ffffff' : '#12151c'}
+            backgroundColor={isLightEmbed ? '#ffffff' : '#141416'}
             className="w-full h-full"
           />
         </div>
@@ -195,18 +195,18 @@ export function InteractiveEmbedViewer({
       {/* Floating Toolbar Controls */}
       <div className="absolute top-4 right-4 flex items-center gap-2 z-20">
         <div
-          className={`flex items-center rounded-lg backdrop-blur-md border p-1 shadow-lg text-xs font-mono ${
+          className={`flex items-center rounded-[50px] border p-1 shadow-[0_4px_16px_rgba(0,0,0,0.06)] text-xs font-mono ${
             isLightEmbed
-              ? 'bg-white/95 border-neutral-300 text-neutral-900'
-              : 'bg-neutral-900/92 border-neutral-700/70 text-white'
+              ? 'bg-[#ffffff] border-[#e6e6e6] text-[#000000]'
+              : 'bg-[#141416] border-[#27272a] text-[#ffffff]'
           }`}
         >
           <button
             type="button"
             onClick={handleZoomOut}
             aria-label="Zoom out"
-            className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-              isLightEmbed ? 'hover:bg-neutral-100' : 'hover:bg-neutral-800'
+            className={`w-7 h-7 rounded-full transition-colors cursor-pointer flex items-center justify-center ${
+              isLightEmbed ? 'hover:bg-[#f7f7f5]' : 'hover:bg-[#1b1b1f]'
             }`}
           >
             -
@@ -216,8 +216,8 @@ export function InteractiveEmbedViewer({
             onClick={handleResetView}
             aria-label="Reset view"
             title="Reset zoom and pan"
-            className={`px-2 py-1 rounded transition-colors min-w-[54px] text-center tabular-nums cursor-pointer ${
-              isLightEmbed ? 'hover:bg-neutral-100' : 'hover:bg-neutral-800'
+            className={`px-2 py-1 rounded-[50px] transition-colors min-w-[54px] text-center tabular-nums cursor-pointer ${
+              isLightEmbed ? 'hover:bg-[#f7f7f5]' : 'hover:bg-[#1b1b1f]'
             }`}
           >
             {Math.round(zoom * 100)}%
@@ -226,8 +226,8 @@ export function InteractiveEmbedViewer({
             type="button"
             onClick={handleZoomIn}
             aria-label="Zoom in"
-            className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-              isLightEmbed ? 'hover:bg-neutral-100' : 'hover:bg-neutral-800'
+            className={`w-7 h-7 rounded-full transition-colors cursor-pointer flex items-center justify-center ${
+              isLightEmbed ? 'hover:bg-[#f7f7f5]' : 'hover:bg-[#1b1b1f]'
             }`}
           >
             +
@@ -236,10 +236,10 @@ export function InteractiveEmbedViewer({
             <button
               type="button"
               onClick={handleResetView}
-              className={`px-2 py-1 ml-0.5 text-[11px] rounded transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 ml-0.5 text-[11px] rounded-[50px] transition-colors cursor-pointer font-medium ${
                 isLightEmbed
-                  ? 'text-indigo-700 hover:bg-neutral-100'
-                  : 'text-indigo-300 hover:bg-neutral-800'
+                  ? 'bg-[#f7f7f5] text-[#000000] hover:bg-[#e6e6e6]'
+                  : 'bg-[#1b1b1f] text-[#ffffff] hover:bg-[#27272a]'
               }`}
             >
               Reset
@@ -250,10 +250,10 @@ export function InteractiveEmbedViewer({
         <button
           type="button"
           onClick={() => setShowEmbedModal(true)}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg backdrop-blur-md border text-xs font-medium shadow-lg transition-colors cursor-pointer ${
+          className={`flex items-center gap-1.5 px-4 py-2 rounded-[50px] border text-xs font-medium shadow-[0_4px_16px_rgba(0,0,0,0.06)] transition-colors cursor-pointer ${
             isLightEmbed
-              ? 'bg-white/95 border-neutral-300 hover:bg-neutral-100 text-neutral-900'
-              : 'bg-neutral-900/92 border-neutral-700/70 hover:bg-neutral-800 text-neutral-100'
+              ? 'bg-[#ffffff] border-[#e6e6e6] hover:bg-[#f7f7f5] text-[#000000]'
+              : 'bg-[#141416] border-[#27272a] hover:bg-[#1b1b1f] text-[#ffffff]'
           }`}
         >
           <IconCopy className="w-3.5 h-3.5" />
@@ -265,10 +265,10 @@ export function InteractiveEmbedViewer({
       <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between pointer-events-none z-20">
         <div
           data-testid="embed-footer-card"
-          className={`pointer-events-auto flex items-center gap-3 px-3.5 py-2 rounded-lg backdrop-blur-md border shadow-xl ${
+          className={`pointer-events-auto flex items-center gap-3 px-4 py-2 rounded-[50px] border shadow-[0_4px_16px_rgba(0,0,0,0.06)] ${
             isLightEmbed
-              ? 'bg-white/95 border-neutral-300 text-neutral-900'
-              : 'bg-neutral-950/92 border-neutral-800 text-white'
+              ? 'bg-[#ffffff] border-[#e6e6e6] text-[#000000]'
+              : 'bg-[#141416] border-[#27272a] text-[#ffffff]'
           }`}
         >
           <div className="flex flex-col">
@@ -276,7 +276,7 @@ export function InteractiveEmbedViewer({
             <span
               data-testid="embed-footer-subtitle"
               className={`text-[10.5px] font-mono tabular-nums ${
-                isLightEmbed ? 'text-neutral-700' : 'text-neutral-300'
+                isLightEmbed ? 'text-[#52525b]' : 'text-[#a1a1aa]'
               }`}
             >
               Calque Interactive Embed • {scene.elements.filter((e) => !e.isDeleted).length} elements • Drag to pan
@@ -288,7 +288,9 @@ export function InteractiveEmbedViewer({
           <button
             type="button"
             onClick={onOpenFullEditor}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium shadow-xl transition-colors cursor-pointer"
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-[50px] text-xs font-medium shadow-[0_4px_16px_rgba(0,0,0,0.06)] transition-opacity hover:opacity-90 cursor-pointer ${
+              isLightEmbed ? 'bg-[#000000] text-[#ffffff]' : 'bg-[#ffffff] text-[#000000]'
+            }`}
           >
             <IconLink className="w-3.5 h-3.5" />
             Open in Calque Studio
@@ -306,13 +308,13 @@ export function InteractiveEmbedViewer({
           onClick={() => setShowEmbedModal(false)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-neutral-800 bg-[#14161c] text-neutral-100 shadow-2xl overflow-hidden"
+            className="w-full max-w-lg rounded-[24px] border border-[#27272a] bg-[#141416] text-[#ffffff] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-800">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#27272a]">
               <div>
                 <h2 className="text-sm font-semibold">Embed &lt;iframe&gt; Configurator</h2>
-                <p className="text-[11px] text-neutral-400 mt-0.5">
+                <p className="text-[11px] text-[#a1a1aa] mt-0.5">
                   Customize dimensions and theme for Notion, Linear, or Confluence
                 </p>
               </div>
@@ -320,7 +322,7 @@ export function InteractiveEmbedViewer({
                 type="button"
                 onClick={() => setShowEmbedModal(false)}
                 aria-label="Close embed configurator"
-                className="p-1.5 rounded-lg hover:bg-neutral-800 text-neutral-400 cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[#1b1b1f] hover:bg-[#27272a] text-[#ffffff] flex items-center justify-center cursor-pointer"
               >
                 <IconClose className="w-4 h-4" />
               </button>
@@ -328,7 +330,7 @@ export function InteractiveEmbedViewer({
             <div className="p-5 space-y-4 text-xs">
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-mono text-[10px] uppercase text-neutral-400 mb-1">
+                  <label className="block font-mono text-[10px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
                     Width
                   </label>
                   <input
@@ -336,11 +338,11 @@ export function InteractiveEmbedViewer({
                     value={embedWidth}
                     onChange={(e) => setEmbedWidth(e.target.value)}
                     aria-label="Embed width"
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-700 font-mono text-xs text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full px-2.5 py-1.5 rounded-[8px] bg-[#1b1b1f] border border-[#27272a] font-mono text-xs text-white focus:outline-none focus:ring-1 focus:ring-white"
                   />
                 </div>
                 <div>
-                  <label className="block font-mono text-[10px] uppercase text-neutral-400 mb-1">
+                  <label className="block font-mono text-[10px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
                     Height (px)
                   </label>
                   <input
@@ -348,18 +350,18 @@ export function InteractiveEmbedViewer({
                     value={embedHeight}
                     onChange={(e) => setEmbedHeight(e.target.value)}
                     aria-label="Embed height"
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-700 font-mono text-xs text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full px-2.5 py-1.5 rounded-[8px] bg-[#1b1b1f] border border-[#27272a] font-mono text-xs text-white focus:outline-none focus:ring-1 focus:ring-white"
                   />
                 </div>
                 <div>
-                  <label className="block font-mono text-[10px] uppercase text-neutral-400 mb-1">
+                  <label className="block font-mono text-[10px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
                     Theme
                   </label>
                   <select
                     value={embedTheme}
                     onChange={(e) => setEmbedTheme(e.target.value === 'light' ? 'light' : 'dark')}
                     aria-label="Embed theme"
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-900 border border-neutral-700 font-mono text-xs text-white focus:outline-none focus:border-indigo-500"
+                    className="w-full px-2.5 py-1.5 rounded-[8px] bg-[#1b1b1f] border border-[#27272a] font-mono text-xs text-white focus:outline-none focus:ring-1 focus:ring-white"
                   >
                     <option value="dark">Dark</option>
                     <option value="light">Light</option>
@@ -367,26 +369,26 @@ export function InteractiveEmbedViewer({
                 </div>
               </div>
               <div>
-                <div className="font-mono text-[10px] uppercase text-neutral-400 mb-1">
+                <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
                   HTML Snippet
                 </div>
-                <pre className="p-3 rounded-lg bg-neutral-950 border border-neutral-800 font-mono text-[11px] text-neutral-200 whitespace-pre-wrap break-all">
+                <pre className="p-3 rounded-[8px] bg-[#0a0a0b] border border-[#27272a] font-mono text-[11px] text-[#ffffff] whitespace-pre-wrap break-all">
                   {iframeCode}
                 </pre>
               </div>
             </div>
-            <div className="flex items-center justify-end gap-2 px-5 py-3.5 bg-neutral-900/70 border-t border-neutral-800">
+            <div className="flex items-center justify-end gap-2 px-5 py-3.5 bg-[#1b1b1f] border-t border-[#27272a]">
               <button
                 type="button"
                 onClick={() => setShowEmbedModal(false)}
-                className="px-3 py-1.5 rounded-lg border border-neutral-700 text-xs text-neutral-300 hover:bg-neutral-800 cursor-pointer"
+                className="px-4 py-1.5 rounded-[50px] border border-[#27272a] text-xs text-[#ffffff] hover:bg-[#27272a] cursor-pointer"
               >
                 Close
               </button>
               <button
                 type="button"
                 onClick={() => void handleCopyIframe()}
-                className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-1.5 rounded-[50px] bg-[#ffffff] text-[#000000] hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 {copied ? <IconCheck className="w-3.5 h-3.5" /> : <IconCopy className="w-3.5 h-3.5" />}
                 {copied ? 'Copied Snippet' : 'Copy Snippet'}

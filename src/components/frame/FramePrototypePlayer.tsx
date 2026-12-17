@@ -276,7 +276,7 @@ export function FramePrototypePlayer({
       {/* Top Prototype Player Chrome */}
       <header className="h-14 shrink-0 border-b border-[#2a2a2e] bg-[#141416] px-4 flex items-center justify-between gap-2 overflow-x-auto">
         <div className="flex items-center gap-2 min-w-0 shrink-0">
-          <span className="font-mono text-[11px] uppercase tracking-[0.06em] px-2 py-0.5 rounded bg-[#2563eb] text-[#ffffff] shrink-0 whitespace-nowrap">
+          <span className="font-mono text-[11px] uppercase tracking-[0.06em] px-2.5 py-0.5 rounded-[50px] bg-[#ffffff] text-[#000000] shrink-0 whitespace-nowrap font-semibold">
             Prototype
           </span>
           <select
@@ -352,9 +352,9 @@ export function FramePrototypePlayer({
             type="button"
             onClick={() => setShowHotspots((v) => !v)}
             aria-pressed={showHotspots}
-            className={`h-8 px-2.5 rounded-[8px] border text-[12px] cursor-pointer hidden sm:inline-flex items-center whitespace-nowrap ${
+            className={`h-8 px-3 rounded-[50px] border text-[12px] cursor-pointer hidden sm:inline-flex items-center whitespace-nowrap transition-colors ${
               showHotspots
-                ? 'border-[#2563eb] bg-[#2563eb]/20 text-[#93c5fd]'
+                ? 'border-[#ffffff] bg-[#ffffff] text-[#000000] font-medium'
                 : 'border-[#2a2a2e] opacity-75'
             }`}
           >
@@ -365,9 +365,9 @@ export function FramePrototypePlayer({
             data-testid="player-comments-toggle"
             onClick={() => setShowComments((v) => !v)}
             aria-pressed={showComments}
-            className={`h-8 px-2.5 rounded-[8px] border text-[12px] cursor-pointer inline-flex items-center whitespace-nowrap tabular-nums ${
+            className={`h-8 px-3 rounded-[50px] border text-[12px] cursor-pointer inline-flex items-center whitespace-nowrap tabular-nums transition-colors ${
               showComments
-                ? 'border-[#2563eb] bg-[#2563eb]/20 text-[#93c5fd]'
+                ? 'border-[#ffffff] bg-[#ffffff] text-[#000000] font-medium'
                 : 'border-[#2a2a2e] opacity-80 hover:opacity-100'
             }`}
           >
@@ -450,7 +450,7 @@ export function FramePrototypePlayer({
               transformOrigin: 'top left',
               backgroundColor: palette.surface,
             }}
-            className={`relative rounded-[22px] shadow-2xl border-4 border-[#2a2a2e] ${
+            className={`relative rounded-[24px] shadow-[0_12px_32px_rgba(0,0,0,0.18)] border-4 border-[#2a2a2e] ${
               isScrollable ? 'overflow-y-auto overflow-x-hidden' : 'overflow-hidden'
             } ${commentPinMode ? 'cursor-crosshair' : ''} ${
               lastTransition === 'modal-sheet' || lastTransition === 'smart-morph'
@@ -558,7 +558,7 @@ export function FramePrototypePlayer({
                     <div className="w-6 h-6 rounded-full bg-[#2563eb] text-[#ffffff] border-2 border-[#ffffff] font-mono text-[10px] font-bold flex items-center justify-center shadow">
                       {idx + 1}
                     </div>
-                    <div className="hidden group-hover:block absolute left-7 top-0 w-56 rounded-[10px] bg-[#141416] text-[#ffffff] border border-[#2a2a2e] p-2.5 shadow-xl text-[11.5px]">
+                    <div className="hidden group-hover:block absolute left-7 top-0 w-56 rounded-[8px] bg-[#141416] text-[#ffffff] border border-[#2a2a2e] p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.06)] text-[11.5px]">
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <span className="font-semibold">{comment.author}</span>
                         <button
@@ -588,7 +588,7 @@ export function FramePrototypePlayer({
                 <div
                   onClick={(e) => e.stopPropagation()}
                   style={{ backgroundColor: palette.surface, color: palette.textPrimary }}
-                  className="w-full max-h-[82%] rounded-[18px] border border-[#2a2a2e] shadow-2xl p-4 overflow-y-auto space-y-3 frame-transition-modal-sheet"
+                  className="w-full max-h-[82%] rounded-[24px] border border-[#2a2a2e] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 overflow-y-auto space-y-3 frame-transition-modal-sheet"
                 >
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
                     <span className="text-[13px] font-semibold">{overlayArtboard.name}</span>
@@ -638,7 +638,7 @@ export function FramePrototypePlayer({
                   left: `${Math.min(62, Math.max(8, pendingPin.xPct))}%`,
                   top: `${Math.min(72, Math.max(10, pendingPin.yPct))}%`,
                 }}
-                className="absolute z-40 w-60 rounded-[12px] bg-[#141416] text-[#ffffff] border border-[#2a2a2e] p-3 shadow-2xl space-y-2"
+                className="absolute z-40 w-60 rounded-[16px] bg-[#141416] text-[#ffffff] border border-[#2a2a2e] p-3 shadow-[0_12px_32px_rgba(0,0,0,0.18)] space-y-2"
               >
                 <div className="font-mono text-[10px] uppercase opacity-65">
                   Pin Review Comment
@@ -650,7 +650,7 @@ export function FramePrototypePlayer({
                   value={commentDraft}
                   onChange={(e) => setCommentDraft(e.target.value)}
                   placeholder="Leave feedback on this screen…"
-                  className="w-full rounded-[7px] border border-[#2a2a2e] bg-[#1b1b1f] px-2.5 py-1.5 text-[12px] text-[#ffffff]"
+                  className="w-full rounded-[8px] border border-[#2a2a2e] bg-[#1b1b1f] px-2.5 py-1.5 text-[12px] text-[#ffffff]"
                 />
                 <div className="flex items-center justify-end gap-1.5">
                   <button
@@ -663,7 +663,7 @@ export function FramePrototypePlayer({
                   <button
                     type="submit"
                     data-testid="player-comment-submit"
-                    className="px-2.5 py-1 rounded-[6px] bg-[#2563eb] text-[#ffffff] text-[11px] font-semibold cursor-pointer"
+                    className="px-3 py-1 rounded-[50px] bg-[#ffffff] text-[#000000] text-[11px] font-medium cursor-pointer hover:opacity-90"
                   >
                     Post
                   </button>

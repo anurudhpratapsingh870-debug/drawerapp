@@ -81,7 +81,7 @@ export function CanvasSlashMenu({
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
       style={{ left: `${left}px`, top: `${top}px`, width: `${menuW}px` }}
-      className="fixed z-50 rounded-[14px] velum-menu-surface overflow-hidden text-[var(--velum-ink)] velum-animate-in"
+      className="fixed z-50 rounded-[16px] velum-menu-surface overflow-hidden text-[var(--velum-ink)] velum-animate-in"
     >
       {mode === 'standalone' && (
         <div className="px-3 py-2 border-b border-[var(--velum-border)]/80 bg-[var(--velum-surface-muted)]/50">
@@ -153,7 +153,7 @@ export function CanvasSlashMenu({
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActiveIdx(idx)}
                 onClick={() => onSelectCommand(cmd.id, rawArgs)}
-                className={`w-full px-2.5 py-2 rounded-[9px] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                className={`w-full px-2.5 py-2 rounded-[8px] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                   active
                     ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                     : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'

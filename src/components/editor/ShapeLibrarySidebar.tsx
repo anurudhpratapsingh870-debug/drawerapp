@@ -173,7 +173,7 @@ function ArchServiceSvg({ iconKey, id }: { iconKey?: string; id: string }) {
   const k = (iconKey || id).toLowerCase();
   return (
     <span
-      className="w-7 h-7 rounded-[7px] flex items-center justify-center shrink-0 shadow-xs"
+      className="w-7 h-7 rounded-[8px] flex items-center justify-center shrink-0 shadow-xs"
       style={{ backgroundColor: accent.bg, color: accent.fg }}
     >
       <svg className="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -691,7 +691,7 @@ export function ShapeLibrarySidebar({
                   ? 'Search wireframes, bubbles, pins...'
                   : 'Search C4, Kafka, Redis, ERD, VPC...'
               }
-              className="w-full h-7.5 pl-7.5 pr-7 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)]"
+              className="w-full h-7.5 pl-7.5 pr-7 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)]"
             />
             {query && (
               <button
@@ -746,7 +746,7 @@ export function ShapeLibrarySidebar({
                 onApplySketchTemplate?.(tpl.id);
                 onClose();
               }}
-              className="w-full p-2.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/35 text-left transition-all cursor-pointer space-y-1"
+              className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/35 text-left transition-all cursor-pointer space-y-1"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[12px] font-semibold text-[var(--velum-ink)] leading-snug">
@@ -1019,7 +1019,7 @@ export function ShapeLibrarySidebar({
                                 `${swatch.label} Sticky`
                               )
                             }
-                            className="h-8 rounded-[7px] border hover:scale-105 transition-transform cursor-pointer flex items-end justify-end overflow-hidden"
+                            className="h-8 rounded-[8px] border hover:scale-105 transition-transform cursor-pointer flex items-end justify-end overflow-hidden"
                             style={{
                               backgroundColor: theme === 'dark' ? swatch.darkBg : swatch.lightBg,
                               borderColor: theme === 'dark' ? swatch.darkStroke : swatch.lightStroke,
@@ -1377,7 +1377,7 @@ export function ShapeLibrarySidebar({
                           `${badge.label} Badge`
                         )
                       }
-                      className="h-7.5 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
+                      className="h-7.5 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
                     >
                       <span
                         className="w-2 h-2 rounded-full shrink-0"
@@ -1519,7 +1519,7 @@ export function ShapeLibrarySidebar({
                         key={item.id}
                         draggable
                         onDragStart={(e) => startDrag(e, { kind: 'scratchpad', id: item.id })}
-                        className="group relative flex items-center gap-1.5 px-2 py-1.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] transition-colors cursor-grab active:cursor-grabbing"
+                        className="group relative flex items-center gap-1.5 px-2 py-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] transition-colors cursor-grab active:cursor-grabbing"
                       >
                         <button
                           type="button"
@@ -1571,7 +1571,7 @@ export function ShapeLibrarySidebar({
                       className={tileBaseClass}
                     >
                       <span
-                        className="w-7 h-7 rounded-[7px] flex items-center justify-center text-white"
+                        className="w-7 h-7 rounded-[8px] flex items-center justify-center text-white"
                         style={{ backgroundColor: preset.stroke }}
                       >
                         <IconSpark size={13} />

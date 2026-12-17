@@ -70,7 +70,7 @@ export function AtlasTreeMatrixView({
             {teamRollups.slice(0, 4).map((team) => (
               <div
                 key={team.team}
-                className="rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/80 dark:bg-[#141416] px-3 py-2 flex items-center justify-between gap-2"
+                className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/80 dark:bg-[#141416] px-3 py-2 flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
                   <div className="text-[12px] font-semibold truncate">{team.team}</div>
@@ -80,7 +80,7 @@ export function AtlasTreeMatrixView({
                   </div>
                 </div>
                 <span
-                  className={`px-1.5 py-0.5 rounded-[5px] font-mono text-[10px] font-bold shrink-0 tabular-nums ${
+                  className={`px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] font-bold shrink-0 tabular-nums ${
                     team.avgReadinessPct >= 80
                       ? 'bg-[#fef3c7] text-[#92400e] dark:bg-[#451a03] dark:text-[#fde68a]'
                       : team.avgReadinessPct >= 50
@@ -95,7 +95,7 @@ export function AtlasTreeMatrixView({
           </div>
         )}
 
-        <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden">
+        <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -206,7 +206,7 @@ export function AtlasTreeMatrixView({
                       <td className="py-2.5 px-2 whitespace-nowrap">
                         {readiness ? (
                           <span
-                            className={`px-1.5 py-0.5 rounded-[5px] font-mono text-[10px] font-semibold tabular-nums ${
+                            className={`px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] font-semibold tabular-nums ${
                               readiness.tier === 'Gold'
                                 ? 'bg-[#fef3c7] text-[#92400e] dark:bg-[#451a03] dark:text-[#fde68a]'
                                 : readiness.tier === 'Silver'

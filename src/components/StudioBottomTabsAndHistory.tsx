@@ -51,7 +51,7 @@ function HistoryMiniPreview({ checkpoint }: { checkpoint: HistoryCheckpoint | un
   return (
     <div
       data-testid="history-mini-preview"
-      className="rounded-[10px] border border-[var(--velum-border-strong)] velum-paper-vellum overflow-hidden shadow-[var(--velum-shadow-xs)]"
+      className="rounded-[8px] border border-[var(--velum-border-strong)] velum-paper-vellum overflow-hidden shadow-[var(--velum-shadow-xs)]"
     >
       <div className="h-[88px] w-full flex items-center justify-center relative">
         {previewData ? (
@@ -247,7 +247,7 @@ export function StudioBottomTabsAndHistory({
                     setEditingPageId(null);
                   }
                 }}
-                className="h-7 w-24 px-2 rounded-[5px] border-[1.5px] border-[var(--velum-accent)] bg-[var(--velum-surface-muted)] text-[11.5px] font-medium focus:outline-none"
+                className="h-7 w-24 px-2 rounded-[6px] border-[1.5px] border-[var(--velum-accent)] bg-[var(--velum-surface-muted)] text-[11.5px] font-medium focus:outline-none"
               />
             );
           }
@@ -339,7 +339,7 @@ export function StudioBottomTabsAndHistory({
         {historyOpen && (
           <div
             data-testid="history-timeline-popover"
-            className="absolute bottom-10 left-0 w-[336px] velum-glass-surface rounded-[14px] p-3.5 space-y-3"
+            className="absolute bottom-10 left-0 w-[336px] velum-glass-surface rounded-[16px] p-3.5 space-y-3"
           >
             <div className="flex items-center justify-between">
               <div>
@@ -354,7 +354,7 @@ export function StudioBottomTabsAndHistory({
                 type="button"
                 aria-label="Close history timeline"
                 onClick={() => setHistoryOpen(false)}
-                className="w-6 h-6 rounded-[7px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                className="w-6 h-6 rounded-[8px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
               >
                 <IconClose size={14} />
               </button>
@@ -369,11 +369,11 @@ export function StudioBottomTabsAndHistory({
                   value={milestoneLabel}
                   onChange={(e) => setMilestoneLabel(e.target.value)}
                   placeholder="Name a milestone (e.g., v1 API Review)"
-                  className="flex-1 h-7.5 px-2.5 rounded-[7px] border border-[var(--velum-border-strong)] bg-[var(--velum-bg)] text-[11.5px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+                  className="flex-1 h-7.5 px-2.5 rounded-[8px] border border-[var(--velum-border-strong)] bg-[var(--velum-bg)] text-[11.5px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
                 />
                 <button
                   type="submit"
-                  className="h-7.5 px-2.5 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  className="h-7.5 px-2.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Save Milestone
                 </button>

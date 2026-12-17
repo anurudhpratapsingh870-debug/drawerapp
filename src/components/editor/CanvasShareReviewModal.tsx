@@ -81,7 +81,7 @@ export function CanvasShareReviewModal({
           </button>
         </div>
 
-        <div className="p-3.5 rounded-[10px] border border-[var(--velum-accent)]/35 bg-[var(--velum-accent-soft)]/35 flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-[8px] border border-[var(--velum-accent)]/35 bg-[var(--velum-accent-soft)]/35 flex items-center justify-between gap-3">
           <div className="space-y-0.5">
             <div className="text-[13px] font-semibold text-[var(--velum-ink)]">
               Distraction-Free Customer Review Mode
@@ -94,7 +94,7 @@ export function CanvasShareReviewModal({
             type="button"
             data-testid="enter-customer-review-btn"
             onClick={onLaunchCustomerReview}
-            className="px-3 h-8 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="px-3 h-8 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             Launch Review
           </button>
@@ -203,11 +203,11 @@ export function CanvasShareReviewModal({
             <span className="text-[12px] font-semibold text-[var(--velum-ink)]">
               Shareable Link
             </span>
-            <div className="inline-flex p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] text-[11px]">
+            <div className="inline-flex p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] text-[11px]">
               <button
                 type="button"
                 onClick={() => onChangeShareAccess('view')}
-                className={`px-2 py-0.5 rounded-[5px] cursor-pointer ${
+                className={`px-2 py-0.5 rounded-[6px] cursor-pointer ${
                   shareAccess === 'view'
                     ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold'
                     : 'text-[var(--velum-ink-secondary)]'
@@ -218,7 +218,7 @@ export function CanvasShareReviewModal({
               <button
                 type="button"
                 onClick={() => onChangeShareAccess('edit')}
-                className={`px-2 py-0.5 rounded-[5px] cursor-pointer ${
+                className={`px-2 py-0.5 rounded-[6px] cursor-pointer ${
                   shareAccess === 'edit'
                     ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold'
                     : 'text-[var(--velum-ink-secondary)]'

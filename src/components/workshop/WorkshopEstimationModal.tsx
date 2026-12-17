@@ -88,7 +88,7 @@ export function WorkshopEstimationModal({
       onPointerDown={(e) => e.stopPropagation()}
       className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-2xl rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-2xl overflow-hidden flex flex-col max-h-[88dvh]">
+      <div className="w-full max-w-2xl rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden flex flex-col max-h-[88dvh]">
         {/* Header */}
         <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -126,7 +126,7 @@ export function WorkshopEstimationModal({
             type="button"
             aria-label="Close estimation modal"
             onClick={onClose}
-            className="w-7 h-7 rounded-[7px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+            className="w-7 h-7 rounded-[8px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
           >
             <IconClose className="w-4 h-4" />
           </button>
@@ -136,7 +136,7 @@ export function WorkshopEstimationModal({
         <div className="p-4 overflow-y-auto velum-thin-scroll space-y-4">
           {activeTab === 'poker' ? (
             <>
-              <div className="px-3 py-2 rounded-[10px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] flex items-center justify-between gap-2">
+              <div className="px-3 py-2 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Estimating Target
@@ -149,7 +149,7 @@ export function WorkshopEstimationModal({
                   type="button"
                   data-testid="poker-reveal-toggle"
                   onClick={() => setRevealed((r) => !r)}
-                  className="h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] font-semibold text-[var(--velum-ink)] hover:border-[var(--velum-accent)] cursor-pointer shrink-0"
+                  className="h-7 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] font-semibold text-[var(--velum-ink)] hover:border-[var(--velum-accent)] cursor-pointer shrink-0"
                 >
                   {revealed ? 'Hide Votes' : 'Reveal Votes'}
                 </button>
@@ -169,7 +169,7 @@ export function WorkshopEstimationModal({
                         type="button"
                         data-testid={`poker-card-${val === '?' ? 'unknown' : val}`}
                         onClick={() => setVotes((prev) => ({ ...prev, [peers[0]]: val }))}
-                        className={`h-11 rounded-[9px] border font-mono-tabular text-[14px] font-bold transition-all cursor-pointer ${
+                        className={`h-11 rounded-[8px] border font-mono-tabular text-[14px] font-bold transition-all cursor-pointer ${
                           active
                             ? 'bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] border-transparent shadow-sm'
                             : 'bg-[var(--velum-surface)] border-[var(--velum-border)] text-[var(--velum-ink)] hover:border-[var(--velum-accent)]'
@@ -183,7 +183,7 @@ export function WorkshopEstimationModal({
               </div>
 
               {/* Participant Estimates Table */}
-              <div className="rounded-[10px] border border-[var(--velum-border)] divide-y divide-[var(--velum-border)]">
+              <div className="rounded-[8px] border border-[var(--velum-border)] divide-y divide-[var(--velum-border)]">
                 {peers.map((peer, idx) => {
                   const pVote = votes[peer] || '';
                   return (
@@ -218,7 +218,7 @@ export function WorkshopEstimationModal({
 
               {/* Consensus Bar */}
               <div className="grid grid-cols-3 gap-2">
-                <div className="p-2.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40">
+                <div className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Average
                   </div>
@@ -226,7 +226,7 @@ export function WorkshopEstimationModal({
                     {revealed && pokerSummary.average !== null ? `${pokerSummary.average} pts` : '—'}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40">
+                <div className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Nearest Card
                   </div>
@@ -234,7 +234,7 @@ export function WorkshopEstimationModal({
                     {revealed ? `${pokerSummary.nearestFibonacci} pts` : '—'}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40">
+                <div className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Alignment
                   </div>
@@ -258,7 +258,7 @@ export function WorkshopEstimationModal({
                 Score initiatives using <span className="font-mono-tabular font-semibold text-[var(--velum-ink)]">(Reach × Impact × Confidence%) / Effort</span>. Rows rank highest to lowest automatically.
               </div>
 
-              <div className="rounded-[10px] border border-[var(--velum-border)] overflow-x-auto">
+              <div className="rounded-[8px] border border-[var(--velum-border)] overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[11.5px]">
                   <thead>
                     <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
@@ -359,7 +359,7 @@ export function WorkshopEstimationModal({
                                 type="button"
                                 aria-label="Remove initiative"
                                 onClick={() => setRiceRows((prev) => prev.filter((_, i) => i !== idx))}
-                                className="w-6 h-6 rounded-[5px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-rose-600 cursor-pointer"
+                                className="w-6 h-6 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-rose-600 cursor-pointer"
                               >
                                 <IconTrash className="w-3.5 h-3.5" />
                               </button>
@@ -388,7 +388,7 @@ export function WorkshopEstimationModal({
                     },
                   ])
                 }
-                className="h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center gap-1 cursor-pointer"
+                className="h-7 px-2.5 rounded-[8px] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] inline-flex items-center gap-1 cursor-pointer"
               >
                 <IconPlus className="w-3.5 h-3.5" />
                 <span>Add Initiative</span>

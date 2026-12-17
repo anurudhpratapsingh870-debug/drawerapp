@@ -438,10 +438,10 @@ export function GeometryInspectorSection({
             Table structure
           </div>
           <div className="grid grid-cols-2 gap-1">
-            <button type="button" onClick={() => onTableAction('addRow')} className="py-1.5 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium cursor-pointer">+ Row</button>
-            <button type="button" onClick={() => onTableAction('addCol')} className="py-1.5 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium cursor-pointer">+ Col</button>
-            <button type="button" onClick={() => onTableAction('removeRow')} className="py-1.5 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-danger)]/10 hover:text-[var(--velum-danger)] text-[11px] font-medium cursor-pointer">− Row</button>
-            <button type="button" onClick={() => onTableAction('removeCol')} className="py-1.5 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-danger)]/10 hover:text-[var(--velum-danger)] text-[11px] font-medium cursor-pointer">− Col</button>
+            <button type="button" onClick={() => onTableAction('addRow')} className="py-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium cursor-pointer">+ Row</button>
+            <button type="button" onClick={() => onTableAction('addCol')} className="py-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium cursor-pointer">+ Col</button>
+            <button type="button" onClick={() => onTableAction('removeRow')} className="py-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-danger)]/10 hover:text-[var(--velum-danger)] text-[11px] font-medium cursor-pointer">− Row</button>
+            <button type="button" onClick={() => onTableAction('removeCol')} className="py-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-danger)]/10 hover:text-[var(--velum-danger)] text-[11px] font-medium cursor-pointer">− Col</button>
           </div>
         </div>
       )}
@@ -457,7 +457,7 @@ export function GeometryInspectorSection({
             value={single.speakerNotes || ''}
             onChange={(e) => onCommitSinglePatch({ speakerNotes: e.target.value })}
             placeholder="Private talking points shown during Presentation mode..."
-            className="w-full p-2 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] resize-none transition-colors"
+            className="w-full p-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] resize-none transition-colors"
           />
         </div>
       )}

@@ -40,7 +40,9 @@ import {
 } from '../../utils/deckEngine';
 import { resolveSceneSubApp, SUB_APP_DEFINITIONS } from '../../utils/subAppEngine';
 import {
+  IconArrowLeft,
   IconCheck,
+  IconChevronDown,
   IconClose,
   IconDownload,
   IconMoon,
@@ -579,18 +581,19 @@ export function DeckStudioApp({
   return (
     <div
       data-testid="deck-studio-app"
-      className="h-screen w-screen overflow-hidden flex flex-col bg-[#ffffff] text-[#000000] dark:bg-[#0a0a0b] dark:text-[#f5f5f5]"
+      className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      {/* DEDICATED CALQUE DECK TOP NAVBAR */}
-      <header className="deck-no-print h-14 shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-3 flex items-center justify-between gap-2 relative z-40">
+      {/* DEDICATED CALQUE DECK TOP NAVBAR (48px Unified Chrome) */}
+      <header className="deck-no-print calque-header">
         {/* Zone 1: Back, Deck Board Switcher & Title */}
         <div className="flex items-center gap-1.5 flex-1 min-w-0">
           <button
             type="button"
             onClick={onBackToWorkspace}
-            className="h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            className="calque-btn-secondary !px-2.5"
           >
-            ← Workspace
+            <IconArrowLeft size={14} />
+            <span className="hidden md:inline">Workspace</span>
           </button>
 
           <div className="relative shrink-0" ref={boardMenuRef}>
@@ -598,16 +601,16 @@ export function DeckStudioApp({
               type="button"
               onClick={() => setBoardMenuOpen((v) => !v)}
               aria-expanded={boardMenuOpen}
-              className="h-8 px-2 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#ecece9] dark:hover:bg-[#25252a] flex items-center gap-1.5 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-8 px-2 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] flex items-center gap-1.5 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               <VelumStudioEmblem size={15} app="deck" />
               <span className="font-mono text-[10px] uppercase tracking-[0.06em]">Deck</span>
-              <span className="opacity-50 text-[10px]">▾</span>
+              <IconChevronDown size={12} className="opacity-60" />
             </button>
 
             {boardMenuOpen && (
-              <div className="absolute left-0 top-10 w-72 rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-xl p-2 z-50">
-                <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+              <div className="calque-inspector absolute left-0 top-10 w-72 p-2 z-50">
+                <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Calque Decks ({deckBoards.length})
                 </div>
                 <div className="max-h-40 overflow-y-auto space-y-0.5 my-1">
@@ -619,10 +622,10 @@ export function DeckStudioApp({
                         setBoardMenuOpen(false);
                         onSwitchScene(b.id);
                       }}
-                      className={`w-full text-left px-2.5 py-2 rounded-[8px] text-[12.5px] flex items-center justify-between gap-2 cursor-pointer ${
+                      className={`w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                         b.id === scene.id
-                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold'
-                          : 'hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23]'
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                          : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
                       }`}
                     >
                       <span className="truncate">{b.title}</span>
@@ -631,7 +634,7 @@ export function DeckStudioApp({
                   ))}
                 </div>
 
-                <div className="px-2 pt-2 pb-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+                <div className="px-2 pt-2 pb-1 border-t border-[var(--velum-border)] font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Load Deck Starter Template
                 </div>
                 <div className="space-y-0.5 mb-1">
@@ -646,21 +649,21 @@ export function DeckStudioApp({
                         setActiveSlideId(next.slides[0]?.id || '');
                         showToast(`Loaded "${tpl.label}"`);
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[11.5px] cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] cursor-pointer"
                     >
                       <div className="font-medium truncate">{tpl.label}</div>
                     </button>
                   ))}
                 </div>
 
-                <div className="border-t border-[#e6e6e6] dark:border-[#2a2a2e] pt-1.5 mt-1 space-y-1">
+                <div className="border-t border-[var(--velum-border)] pt-1.5 mt-1 space-y-1">
                   <button
                     type="button"
                     onClick={() => {
                       setBoardMenuOpen(false);
                       onCreateDeckBoard();
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
+                    className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
                   >
                     <IconPlus size={12} />
                     <span>New Presentation Deck</span>
@@ -671,7 +674,7 @@ export function DeckStudioApp({
                       setBoardMenuOpen(false);
                       onBackToMarketing();
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] opacity-75 cursor-pointer"
+                    className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] text-[12px] text-[var(--velum-ink-secondary)] cursor-pointer"
                   >
                     Deck Overview Page
                   </button>
@@ -690,7 +693,7 @@ export function DeckStudioApp({
             }}
             aria-label="Deck title"
             title={titleDraft}
-            className="hidden sm:block flex-1 min-w-[140px] max-w-[300px] h-8 px-2 rounded-[7px] bg-transparent hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] focus:bg-[#f7f7f5] dark:focus:bg-[#1f1f23] text-[13px] font-semibold focus:outline-none"
+            className="hidden sm:block flex-1 min-w-[140px] max-w-[300px] h-8 px-2 rounded-[8px] bg-transparent hover:bg-[var(--velum-surface-muted)] focus:bg-[var(--velum-surface-muted)] text-[13px] font-semibold border border-transparent focus:border-[var(--velum-accent)] focus:outline-none"
           />
         </div>
 
@@ -698,7 +701,7 @@ export function DeckStudioApp({
         <div
           role="tablist"
           aria-label="Calque Deck Modes"
-          className="hidden lg:flex items-center gap-0.5 p-1 rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] shrink-0"
+          className="hidden lg:inline-flex calque-segment-track"
         >
           {MODE_TABS.map((tab) => {
             const active = deckState.mode === tab.id;
@@ -709,12 +712,9 @@ export function DeckStudioApp({
                 role="tab"
                 aria-selected={active}
                 data-testid={`deck-mode-tab-${tab.id}`}
+                data-active={active ? 'true' : 'false'}
                 onClick={() => commitDeckState({ ...deckState, mode: tab.id })}
-                className={`h-7 px-2 rounded-[7px] text-[11.5px] font-medium whitespace-nowrap flex items-center gap-1 cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] shadow-xs'
-                    : 'bg-transparent text-[#52525b] dark:text-[#a1a1aa] hover:text-[#000000] dark:hover:text-[#ffffff]'
-                }`}
+                className="calque-segment-btn"
               >
                 <span>{tab.label}</span>
                 <span className="hidden 2xl:inline font-mono text-[10px] opacity-60">{tab.shortcut}</span>
@@ -724,8 +724,8 @@ export function DeckStudioApp({
         </div>
 
         {/* Zone 3: Slash Insert, Portal, Brand/Masters, Audit, Record, AI, Export, Present */}
-        <div className="flex items-center gap-1 shrink-0">
-          <span className="hidden 2xl:inline font-mono text-[11px] opacity-55 mr-1">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="hidden 2xl:inline font-mono text-[11px] text-[var(--velum-ink-muted)] mr-1">
             {syncLabel}
           </span>
 
@@ -733,7 +733,7 @@ export function DeckStudioApp({
             type="button"
             data-testid="deck-slash-open-btn"
             onClick={() => setSlashModalOpen(true)}
-            className="hidden sm:inline-flex items-center h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] font-mono text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden sm:inline-flex calque-btn-secondary font-mono !text-[11px] !px-2"
             title="Quick insert slide (/)"
           >
             / Insert
@@ -743,7 +743,7 @@ export function DeckStudioApp({
             type="button"
             data-testid="deck-insert-portal-btn"
             onClick={() => setPortalModalOpen(true)}
-            className="hidden md:inline-flex items-center h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden md:inline-flex calque-btn-secondary !px-2"
           >
             + Portal
           </button>
@@ -752,7 +752,7 @@ export function DeckStudioApp({
             type="button"
             data-testid="deck-brand-open-btn"
             onClick={() => setBrandModalOpen(true)}
-            className="hidden xl:inline-flex items-center h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden xl:inline-flex calque-btn-secondary !px-2"
           >
             <span>Brand</span>
             <span className="hidden 2xl:inline">&nbsp;· Masters</span>
@@ -762,7 +762,7 @@ export function DeckStudioApp({
             type="button"
             data-testid="deck-audit-open-btn"
             onClick={() => setAuditModalOpen(true)}
-            className="hidden xl:inline-flex items-center gap-1 h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden xl:inline-flex calque-btn-secondary !px-2"
           >
             <span>Audit</span>
             {readabilityIssues.length > 0 && (
@@ -776,10 +776,8 @@ export function DeckStudioApp({
             type="button"
             data-testid="deck-record-btn"
             onClick={handleToggleWalkthroughRecord}
-            className={`hidden 2xl:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] border text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-              isRecording
-                ? 'bg-[#dc2626] text-[#ffffff] border-[#dc2626]'
-                : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff]'
+            className={`hidden 2xl:inline-flex calque-btn-secondary ${
+              isRecording ? '!bg-[#dc2626] !text-[#ffffff] !border-[#dc2626]' : ''
             }`}
           >
             <span className="tabular-nums">
@@ -793,9 +791,9 @@ export function DeckStudioApp({
             data-testid="deck-ai-open-btn"
             aria-label="AI Storyteller"
             title="AI Storyteller"
-            className="h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1 cursor-pointer"
+            className="calque-btn-secondary !bg-[var(--velum-surface-muted)]/70 !px-2.5"
           >
-            <IconSpark size={12} />
+            <IconSpark size={12} className="text-[var(--velum-accent)]" />
             <span className="hidden xl:inline 2xl:hidden">AI</span>
             <span className="hidden 2xl:inline">Storyteller</span>
           </button>
@@ -805,7 +803,7 @@ export function DeckStudioApp({
             onClick={() => setExportModalOpen(true)}
             data-testid="deck-export-open-btn"
             aria-label="Export PPTX, HTML, PDF or Markdown"
-            className="h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[11.5px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1 cursor-pointer"
+            className="calque-btn-secondary !px-2.5"
           >
             <IconDownload size={12} />
             <span className="hidden lg:inline">Export</span>
@@ -815,7 +813,7 @@ export function DeckStudioApp({
             type="button"
             data-testid="deck-present-btn"
             onClick={() => setPresenterOpen(true)}
-            className="h-8 px-2.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[11.5px] font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="calque-btn-primary"
           >
             <IconPlay size={11} />
             <span>Present</span>
@@ -825,7 +823,7 @@ export function DeckStudioApp({
             type="button"
             onClick={onToggleTheme}
             aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="w-8 h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center shrink-0 cursor-pointer"
+            className="w-8 h-8 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
           >
             {appTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
           </button>
@@ -840,7 +838,7 @@ export function DeckStudioApp({
               key={tab.id}
               type="button"
               onClick={() => commitDeckState({ ...deckState, mode: tab.id })}
-              className={`h-7 px-3 rounded-[7px] text-[12px] font-medium whitespace-nowrap cursor-pointer ${
+              className={`h-7 px-3 rounded-[8px] text-[12px] font-medium whitespace-nowrap cursor-pointer ${
                 deckState.mode === tab.id
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'bg-transparent text-[#52525b] dark:text-[#a1a1aa]'
@@ -854,7 +852,7 @@ export function DeckStudioApp({
           <button
             type="button"
             onClick={() => setSlashModalOpen(true)}
-            className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[11px] whitespace-nowrap cursor-pointer"
+            className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[11px] whitespace-nowrap cursor-pointer"
           >
             / Insert
           </button>
@@ -892,7 +890,7 @@ export function DeckStudioApp({
 
                 {/* Workflow Status Filter + Quick Add */}
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-1 p-1 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416]">
+                  <div className="flex items-center gap-1 p-1 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416]">
                     {(['all', 'draft', 'review', 'approved'] as const).map((st) => (
                       <button
                         key={st}
@@ -970,7 +968,7 @@ export function DeckStudioApp({
                         handleSelectSlide(slide.id);
                         commitDeckState({ ...deckState, mode: 'edit' });
                       }}
-                      className={`rounded-[12px] border bg-[#ffffff] dark:bg-[#141416] p-3 space-y-2.5 cursor-grab active:cursor-grabbing transition-all ${
+                      className={`rounded-[16px] border bg-[#ffffff] dark:bg-[#141416] p-3 space-y-2.5 cursor-grab active:cursor-grabbing transition-all ${
                         isDropTarget
                           ? 'border-[#2563eb] ring-2 ring-[#2563eb]'
                           : isActive
@@ -1083,7 +1081,7 @@ export function DeckStudioApp({
                 {addSlideMenuOpen && (
                   <div
                     data-testid="deck-add-slide-menu"
-                    className="absolute left-2 right-2 top-10 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-xl p-1.5 z-40 space-y-0.5 max-h-72 overflow-y-auto"
+                    className="absolute left-2 right-2 top-10 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_4px_16px_rgba(0,0,0,0.06)] p-1.5 z-40 space-y-0.5 max-h-72 overflow-y-auto"
                   >
                     {DECK_LAYOUT_META.map((item) => (
                       <button
@@ -1094,7 +1092,7 @@ export function DeckStudioApp({
                           setAddSlideMenuOpen(false);
                           handleAddSlide(item.id);
                         }}
-                        className="w-full text-left px-2 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[11.5px] cursor-pointer"
+                        className="w-full text-left px-2 py-1.5 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[11.5px] cursor-pointer"
                       >
                         <div className="font-semibold">{item.label}</div>
                       </button>
@@ -1190,7 +1188,7 @@ export function DeckStudioApp({
                       {showBarBefore && (
                         <div
                           data-testid="deck-thumb-drop-indicator"
-                          className="h-1.5 -my-0.5 rounded-full bg-[#2563eb] shadow-xs transition-all"
+                          className="h-1.5 -my-0.5 rounded-full bg-[#000000] dark:bg-[#ffffff] transition-all"
                         />
                       )}
                       <button
@@ -1211,7 +1209,7 @@ export function DeckStudioApp({
                         }}
                         data-testid={`deck-thumb-${slide.id}`}
                         onClick={() => handleSelectSlide(slide.id)}
-                        className={`w-full text-left p-2 rounded-[10px] border transition-all cursor-grab active:cursor-grabbing ${
+                        className={`w-full text-left p-2 rounded-[8px] border transition-all cursor-grab active:cursor-grabbing ${
                           isDragging
                             ? 'opacity-45 border-[#2563eb] border-dashed'
                             : isSelected
@@ -1327,7 +1325,7 @@ export function DeckStudioApp({
                       data-testid="deck-speaker-notes-view"
                       className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-3 gap-4"
                     >
-                      <div className="lg:col-span-2 rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-2.5">
+                      <div className="lg:col-span-2 rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-2.5">
                         <div className="flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
                           <span>Speaker Notes · Slide {activeSlideIndex + 1}</span>
                           <span className="tabular-nums">
@@ -1345,11 +1343,11 @@ export function DeckStudioApp({
                             )
                           }
                           placeholder="Write clear speaking cues, transitions, and anticipated Q&A..."
-                          className="w-full p-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[13.5px] leading-relaxed"
+                          className="w-full p-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[13.5px] leading-relaxed"
                         />
                       </div>
 
-                      <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-2.5">
+                      <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-2.5">
                         <div className="flex items-center justify-between">
                           <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
                             Walkthrough Chapters ({deckState.walkthroughChapters.length})
@@ -1526,7 +1524,7 @@ export function DeckStudioApp({
             aria-labelledby="deck-portal-modal-title"
             data-testid="deck-portal-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+            className="w-full max-w-lg rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
           >
             <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
               <h2 id="deck-portal-modal-title" className="text-[15px] font-semibold">
@@ -1552,7 +1550,7 @@ export function DeckStudioApp({
                   return (
                     <div
                       key={board.id}
-                      className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-center justify-between gap-3"
+                      className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-60">
@@ -1564,14 +1562,14 @@ export function DeckStudioApp({
                         <button
                           type="button"
                           onClick={() => handleAttachPortal(board, false)}
-                          className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium cursor-pointer"
+                          className="h-7 px-3 rounded-[50px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium cursor-pointer"
                         >
                           Embed Here
                         </button>
                         <button
                           type="button"
                           onClick={() => handleAttachPortal(board, true)}
-                          className="h-7 px-2.5 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold cursor-pointer"
+                          className="h-7 px-3 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-medium cursor-pointer"
                         >
                           New Slide
                         </button>
@@ -1597,7 +1595,7 @@ export function DeckStudioApp({
             aria-labelledby="deck-ai-title"
             data-testid="deck-ai-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden"
+            className="w-full max-w-lg rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
           >
             <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1626,7 +1624,7 @@ export function DeckStudioApp({
                   value={aiBrief}
                   onChange={(e) => setAiBrief(e.target.value)}
                   placeholder="Describe the narrative, target audience, KPIs, or paste your PRD summary…"
-                  className="w-full p-2.5 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12.5px]"
+                  className="w-full p-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12.5px]"
                 />
               </label>
 
@@ -1648,7 +1646,7 @@ export function DeckStudioApp({
                               active ? prev.filter((id) => id !== b.id) : [...prev, b.id]
                             )
                           }
-                          className={`h-7 px-2.5 rounded-[7px] border text-[11.5px] cursor-pointer ${
+                          className={`h-7 px-2.5 rounded-[8px] border text-[11.5px] cursor-pointer ${
                             active
                               ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent font-semibold'
                               : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
@@ -1674,7 +1672,7 @@ export function DeckStudioApp({
                   data-testid="deck-ai-gemini-btn"
                   disabled={aiGenerating}
                   onClick={() => void handleRunGeminiStoryteller()}
-                  className="h-10 rounded-[9px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold cursor-pointer disabled:opacity-45"
+                  className="h-10 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold cursor-pointer disabled:opacity-45"
                 >
                   {aiGenerating ? 'Synthesizing…' : 'Generate with Gemini AI'}
                 </button>
@@ -1682,7 +1680,7 @@ export function DeckStudioApp({
                   type="button"
                   data-testid="deck-ai-compile-btn"
                   onClick={handleQuickWorkspaceDeck}
-                  className="h-10 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] font-semibold cursor-pointer"
+                  className="h-10 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] font-semibold cursor-pointer"
                 >
                   Instant Board Compile
                 </button>
@@ -1704,7 +1702,7 @@ export function DeckStudioApp({
             aria-labelledby="deck-export-title"
             data-testid="deck-export-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+            className="w-full max-w-lg rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden flex flex-col max-h-[85vh]"
           >
             <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
               <h2 id="deck-export-title" className="text-[15px] font-semibold">
@@ -1735,7 +1733,7 @@ export function DeckStudioApp({
                   );
                   showToast('Downloaded real PowerPoint (.pptx) deck');
                 }}
-                className="w-full h-10 px-4 rounded-[9px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold flex items-center justify-between cursor-pointer"
+                className="w-full h-10 px-4 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold flex items-center justify-between cursor-pointer"
               >
                 <span>Download PowerPoint Deck (.pptx)</span>
                 <IconDownload size={14} />
@@ -1753,7 +1751,7 @@ export function DeckStudioApp({
                   );
                   showToast('Downloaded standalone interactive HTML deck');
                 }}
-                className="w-full h-10 px-4 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
+                className="w-full h-10 px-4 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between cursor-pointer"
               >
                 <span>Download Interactive HTML Deck (.html)</span>
                 <IconDownload size={14} />
@@ -1773,7 +1771,7 @@ export function DeckStudioApp({
                   );
                   showToast('Downloaded multi-page 16:9 Vector PDF (.pdf)');
                 }}
-                className="w-full h-10 px-4 rounded-[9px] border border-[#000000] dark:border-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-semibold flex items-center justify-between cursor-pointer"
+                className="w-full h-10 px-4 rounded-[8px] border border-[#000000] dark:border-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-semibold flex items-center justify-between cursor-pointer"
               >
                 <span>Download 16:9 Multi-Page PDF (.pdf)</span>
                 <IconDownload size={14} />
@@ -1787,7 +1785,7 @@ export function DeckStudioApp({
                     setExportModalOpen(false);
                     window.setTimeout(() => window.print(), 120);
                   }}
-                  className="h-9 px-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between text-[12px] cursor-pointer"
+                  className="h-9 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between text-[12px] cursor-pointer"
                 >
                   <span>Print 16:9 Pages</span>
                   <IconDownload size={13} />
@@ -1805,7 +1803,7 @@ export function DeckStudioApp({
                     );
                     showToast('Downloaded Markdown Handout');
                   }}
-                  className="h-9 px-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between text-[12px] cursor-pointer"
+                  className="h-9 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between text-[12px] cursor-pointer"
                 >
                   <span>Markdown Handout (.md)</span>
                   <IconDownload size={13} />
@@ -1817,7 +1815,7 @@ export function DeckStudioApp({
                 <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
                   Import .PPTX or Markdown Slides
                 </div>
-                <label className="block rounded-[9px] border border-dashed border-[#d4d4d8] dark:border-[#3f3f46] p-3 text-center cursor-pointer hover:border-[#000000] dark:hover:border-[#ffffff]">
+                <label className="block rounded-[8px] border border-dashed border-[#d4d4d8] dark:border-[#3f3f46] p-3 text-center cursor-pointer hover:border-[#000000] dark:hover:border-[#ffffff]">
                   <span className="text-[12px] font-medium">
                     Choose PowerPoint (.pptx) File to Import…
                   </span>

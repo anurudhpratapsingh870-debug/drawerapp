@@ -714,7 +714,7 @@ export function HeroInteractiveCanvas({
   return (
     <div
       data-hero-modified={isModified ? 'true' : 'false'}
-      className="relative rounded-[22px] border border-[var(--velum-border)]/75 bg-[var(--velum-surface)] shadow-[var(--velum-plate-shadow)] overflow-hidden text-left velum-ambient-sheen"
+      className="relative rounded-[24px] border border-[var(--velum-border)]/75 bg-[var(--velum-surface)] shadow-[var(--velum-plate-shadow)] overflow-hidden text-left velum-ambient-sheen"
     >
       {/* Tactile Drafting Instrument Chrome */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 px-4 py-2.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]">
@@ -736,7 +736,7 @@ export function HeroInteractiveCanvas({
               title={t.label}
               aria-label={t.label}
               onClick={() => setTool(t.id)}
-              className={`velum-instrument-btn w-7.5 h-7.5 rounded-[7px] flex items-center justify-center shrink-0 cursor-pointer ${
+              className={`velum-instrument-btn w-7.5 h-7.5 rounded-[8px] flex items-center justify-center shrink-0 cursor-pointer ${
                 tool === t.id
                   ? 'font-semibold text-[var(--velum-accent)]'
                   : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
@@ -754,7 +754,7 @@ export function HeroInteractiveCanvas({
             aria-pressed={explodedLayers}
             onClick={() => setExplodedLayers((v) => !v)}
             title="Toggle exploded layer projection & coordinate calipers"
-            className={`velum-instrument-btn h-7.5 px-2.5 rounded-[7px] inline-flex items-center gap-1.5 text-[10.5px] font-mono-tabular uppercase tracking-wider shrink-0 cursor-pointer ${
+            className={`velum-instrument-btn h-7.5 px-2.5 rounded-[8px] inline-flex items-center gap-1.5 text-[10.5px] font-mono-tabular uppercase tracking-wider shrink-0 cursor-pointer ${
               explodedLayers
                 ? 'text-[var(--velum-accent)] font-semibold'
                 : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
@@ -775,7 +775,7 @@ export function HeroInteractiveCanvas({
               setExplodedLayers(false);
               onSketchChange?.(HERO_SEED_ELEMENTS, false);
             }}
-            className="w-7.5 h-7.5 rounded-[7px] flex items-center justify-center shrink-0 text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+            className="w-7.5 h-7.5 rounded-[8px] flex items-center justify-center shrink-0 text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
           >
             <IconRotateCcw size={13} />
           </button>
@@ -828,7 +828,7 @@ export function HeroInteractiveCanvas({
           <button
             type="button"
             onClick={() => setNotesOpen((v) => !v)}
-            className={`h-8 px-3 rounded-[9px] border text-[11px] font-mono-tabular font-semibold inline-flex items-center gap-1.5 shadow-[var(--velum-shadow-sm)] transition-colors cursor-pointer ${
+            className={`h-8 px-3 rounded-[8px] border text-[11px] font-mono-tabular font-semibold inline-flex items-center gap-1.5 shadow-[var(--velum-shadow-sm)] transition-colors cursor-pointer ${
               notesOpen
                 ? 'bg-[var(--velum-accent-soft)] border-[var(--velum-accent)] text-[var(--velum-accent)]'
                 : 'bg-[var(--velum-surface)]/95 border-[var(--velum-border-strong)] text-[var(--velum-ink)] hover:border-[var(--velum-accent)]'
@@ -839,7 +839,7 @@ export function HeroInteractiveCanvas({
           </button>
 
           {notesOpen && (
-            <div className="mt-2 w-72 rounded-[14px] velum-glass-surface p-3.5 space-y-2.5 text-xs">
+            <div className="mt-2 w-72 rounded-[16px] velum-glass-surface p-3.5 space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-wider text-[var(--velum-ink)]">
                   Review Threads

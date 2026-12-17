@@ -701,7 +701,7 @@ model Team {
                     compileSource(preset.code, true, `Loaded ${preset.label} blueprint`);
                     setImportStatus(`Loaded "${preset.label}" (${DIAGRAM_TYPE_LABELS[preset.diagramType]}).`);
                   }}
-                  className="h-5.5 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer transition-colors"
+                  className="h-5.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer transition-colors"
                 >
                   {preset.label}
                 </button>
@@ -717,7 +717,7 @@ model Team {
                     setImportStatus(res.summary);
                   }
                 }}
-                className="h-5.5 px-2 rounded-[5px] border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/18 text-[10.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                className="h-5.5 px-2 rounded-[6px] border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/18 text-[10.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
               >
                 OpenAPI 3.0
               </button>
@@ -726,7 +726,7 @@ model Team {
                 data-testid="architect-file-import-btn"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isAnalyzingImage}
-                className="h-5.5 px-2 rounded-[5px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:opacity-90 text-[10.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-opacity"
+                className="h-5.5 px-2 rounded-[6px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:opacity-90 text-[10.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-opacity"
               >
                 <IconUpload className="w-3 h-3" />
                 <span>{isAnalyzingImage ? 'Parsing...' : 'Import'}</span>
@@ -747,7 +747,7 @@ model Team {
 
             {/* Eraser Style Controls: Color Mode & Style Mode */}
             <div className="flex items-center justify-between gap-2 pt-0.5">
-              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[5px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
                 {(['pastel', 'bold', 'outline'] as const).map((cm) => (
                   <button
                     key={cm}
@@ -764,7 +764,7 @@ model Team {
                 ))}
               </div>
 
-              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[5px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
                 {(['shadow', 'plain', 'watercolor'] as const).map((sm) => (
                   <button
                     key={sm}
@@ -877,7 +877,7 @@ model Team {
                   onResetLayoutOverrides();
                   compileSource(dslCode, true);
                 }}
-                className="px-2 py-0.5 rounded-[5px] bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer shrink-0"
+                className="px-2 py-0.5 rounded-[6px] bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer shrink-0"
               >
                 Reset Layout
               </button>
@@ -1267,7 +1267,7 @@ model Team {
               type="button"
               data-testid="drift-load-tf-btn"
               onClick={() => setInfraDefinitionText(SAMPLE_TERRAFORM_DRIFT_HCL)}
-              className="h-6 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface)] text-[10.5px] font-medium text-[var(--velum-ink)] cursor-pointer"
+              className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface)] text-[10.5px] font-medium text-[var(--velum-ink)] cursor-pointer"
             >
               Load Sample .tf
             </button>
@@ -1288,7 +1288,7 @@ model Team {
                       : 'All diagram nodes match deployed infra cleanly.'
                   );
                 }}
-                className="h-6 px-2.5 rounded-[5px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[10.5px] font-semibold cursor-pointer"
+                className="h-6 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[10.5px] font-semibold cursor-pointer"
               >
                 Highlight Drift on Map
               </button>
@@ -1390,7 +1390,7 @@ model Team {
                   .join('\n');
                 handleDownload(csvHeader + csvRows, `${boardTitle || 'cloud'}-bom.csv`, 'text/csv');
               }}
-              className="h-6 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface)] text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
+              className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface)] text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
             >
               <IconDownload className="w-3 h-3" />
               <span>Export CSV</span>

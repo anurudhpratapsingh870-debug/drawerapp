@@ -98,15 +98,15 @@ export function StencilLibraryDrawer({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search database, cloud, browser, table..."
-          className="w-full h-8.5 px-2.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
+          className="w-full h-8.5 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
         />
-        <div className="flex items-center gap-0.5 p-0.5 rounded-[9px] bg-[var(--velum-segment-track)]/90 overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)]/90 overflow-x-auto no-scrollbar">
           {categories.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCategory(cat)}
-              className={`px-2 py-1 rounded-[7px] text-[11px] whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              className={`px-2 py-1 rounded-[8px] text-[11px] whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 category === cat
                   ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-[var(--velum-shadow-xs)]'
                   : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'
@@ -131,7 +131,7 @@ export function StencilLibraryDrawer({
                 type="button"
                 data-testid="insert-native-table-btn"
                 onClick={onInsertTable}
-                className="p-2.5 rounded-[10px] border border-[var(--velum-border)]/80 hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface)] text-left transition-colors cursor-pointer"
+                className="p-2.5 rounded-[8px] border border-[var(--velum-border)]/80 hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface)] text-left transition-colors cursor-pointer"
               >
                 <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Editable table</div>
                 <div className="text-[10.5px] text-[var(--velum-ink-muted)] mt-0.5">3×3 grid · click cells</div>
@@ -140,7 +140,7 @@ export function StencilLibraryDrawer({
                 type="button"
                 data-testid="insert-checklist-sticky-btn"
                 onClick={onInsertChecklistSticky}
-                className="p-2.5 rounded-[10px] border border-[var(--velum-border)]/80 hover:border-[var(--velum-accent)] bg-[#fff3bf]/55 dark:bg-amber-950/35 text-left transition-colors cursor-pointer"
+                className="p-2.5 rounded-[8px] border border-[var(--velum-border)]/80 hover:border-[var(--velum-accent)] bg-[#fff3bf]/55 dark:bg-amber-950/35 text-left transition-colors cursor-pointer"
               >
                 <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Checklist note</div>
                 <div className="text-[10.5px] text-[var(--velum-ink-muted)] mt-0.5">Clickable tasks</div>
@@ -151,7 +151,7 @@ export function StencilLibraryDrawer({
                 type="button"
                 data-testid="insert-kinetic-pencil-stencil-btn"
                 onClick={onInsertKineticPencilStamp}
-                className="w-full p-2.5 rounded-[10px] border border-[var(--velum-border)]/80 hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface)] flex items-center gap-3 text-left transition-colors cursor-pointer"
+                className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)]/80 hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface)] flex items-center gap-3 text-left transition-colors cursor-pointer"
               >
                 <VelumPencilLoader size={36} label="Kinetic Drafting Pencil Stamp" />
                 <div className="min-w-0">
@@ -185,7 +185,7 @@ export function StencilLibraryDrawer({
                     type="button"
                     data-testid={`stencil-shape-${item.variant}`}
                     onClick={() => onInsertShapeVariant(item.variant)}
-                    className="p-2 rounded-[10px] border border-[var(--velum-border)]/75 hover:border-[var(--velum-accent)] bg-[var(--velum-surface)]/75 hover:bg-[var(--velum-surface)] flex flex-col items-center gap-1 transition-all cursor-pointer"
+                    className="p-2 rounded-[8px] border border-[var(--velum-border)]/75 hover:border-[var(--velum-accent)] bg-[var(--velum-surface)]/75 hover:bg-[var(--velum-surface)] flex flex-col items-center gap-1 transition-all cursor-pointer"
                   >
                     <svg viewBox="0 0 80 54" className="w-15 h-9.5">
                       <path
@@ -231,7 +231,7 @@ export function StencilLibraryDrawer({
                   key={lib.id}
                   type="button"
                   onClick={() => onInsertCustomLibrary(lib)}
-                  className="w-full px-2.5 py-2 rounded-[9px] border border-[var(--velum-border)]/75 hover:border-[var(--velum-accent)] bg-[var(--velum-surface)]/75 hover:bg-[var(--velum-surface)] flex items-center justify-between text-left transition-colors cursor-pointer"
+                  className="w-full px-2.5 py-2 rounded-[8px] border border-[var(--velum-border)]/75 hover:border-[var(--velum-accent)] bg-[var(--velum-surface)]/75 hover:bg-[var(--velum-surface)] flex items-center justify-between text-left transition-colors cursor-pointer"
                 >
                   <span className="text-[12px] font-medium truncate">{lib.name}</span>
                   <span className="text-[10.5px] font-mono-tabular text-[var(--velum-ink-muted)] shrink-0">

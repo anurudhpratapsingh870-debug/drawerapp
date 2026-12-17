@@ -235,12 +235,12 @@ export function ArchitectModelsView({
             <p className="text-[12.5px] text-[var(--velum-ink-secondary)]">
               Live inventory extracted from your active Map. Edit runtime stack specs, team ownership, or deployment status directly and jump back to any component.
             </p>
-            <div className="pt-1.5 inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+            <div className="pt-1.5 inline-flex items-center gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
               <button
                 type="button"
                 data-testid="models-tab-registry"
                 onClick={() => setViewMode('registry')}
-                className={`h-7 px-3 rounded-[5px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                className={`h-7 px-3 rounded-[6px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
                   viewMode === 'registry'
                     ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
                     : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -252,7 +252,7 @@ export function ArchitectModelsView({
                 type="button"
                 data-testid="models-tab-dictionary"
                 onClick={() => setViewMode('dictionary')}
-                className={`h-7 px-3 rounded-[5px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                className={`h-7 px-3 rounded-[6px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
                   viewMode === 'dictionary'
                     ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
                     : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -267,7 +267,7 @@ export function ArchitectModelsView({
               type="button"
               data-testid="architect-datalink-toggle-btn"
               onClick={() => setShowDataLinkPanel((v) => !v)}
-              className={`h-8 px-3 rounded-[7px] text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+              className={`h-8 px-3 rounded-[8px] text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                 showDataLinkPanel
                   ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                   : 'border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:opacity-90'
@@ -281,7 +281,7 @@ export function ArchitectModelsView({
               data-testid="architect-export-models-csv"
               disabled={models.length === 0}
               onClick={handleExportCsv}
-              className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-40 cursor-pointer"
+              className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-40 cursor-pointer"
             >
               <IconDownload className="w-3.5 h-3.5" />
               <span>Export CSV</span>
@@ -291,7 +291,7 @@ export function ArchitectModelsView({
               data-testid="architect-export-models-json"
               disabled={models.length === 0}
               onClick={handleExportJson}
-              className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-40 cursor-pointer"
+              className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-40 cursor-pointer"
             >
               <IconDownload className="w-3.5 h-3.5" />
               <span>Export JSON</span>
@@ -300,7 +300,7 @@ export function ArchitectModelsView({
               <button
                 type="button"
                 onClick={onLoadSample}
-                className="h-8 px-3.5 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold whitespace-nowrap cursor-pointer"
+                className="h-8 px-3.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold whitespace-nowrap cursor-pointer"
               >
                 Load Sample Topology
               </button>
@@ -312,7 +312,7 @@ export function ArchitectModelsView({
         {showDataLinkPanel && (
           <div
             data-testid="architect-datalink-panel"
-            className="rounded-[10px] border border-[var(--velum-accent)]/35 bg-[var(--velum-surface)] p-4 space-y-3.5"
+            className="rounded-[8px] border border-[var(--velum-accent)]/35 bg-[var(--velum-surface)] p-4 space-y-3.5"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -389,7 +389,7 @@ export function ArchitectModelsView({
                   {rules.map((rule) => (
                     <label
                       key={rule.id}
-                      className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 hover:bg-[var(--velum-surface-muted)]/75 cursor-pointer text-[11.5px]"
+                      className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 hover:bg-[var(--velum-surface-muted)]/75 cursor-pointer text-[11.5px]"
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         <input
@@ -443,7 +443,7 @@ export function ArchitectModelsView({
                 type="button"
                 data-testid="architect-datalink-apply-btn"
                 onClick={handleApplyDataLink}
-                className="h-8 px-4 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer transition-colors"
+                className="h-8 px-4 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer transition-colors"
               >
                 Bind &amp; Format Canvas
               </button>
@@ -488,14 +488,14 @@ export function ArchitectModelsView({
                   value={dictSearchQuery}
                   onChange={(e) => setDictSearchQuery(e.target.value)}
                   placeholder="Filter column, table, type, or FK..."
-                  className="w-full h-8 pl-8 pr-2.5 rounded-[7px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+                  className="w-full h-8 pl-8 pr-2.5 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
                 />
               </div>
             </div>
 
             <div
               data-testid="architect-dictionary-table"
-              className="rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto"
+              className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto"
             >
               {filteredDictionaryRows.length === 0 ? (
                 <div className="py-12 px-6 text-center space-y-2">
@@ -543,7 +543,7 @@ export function ArchitectModelsView({
                           <button
                             type="button"
                             onClick={() => onJumpToMap(row.tableId)}
-                            className="h-7 px-2.5 rounded-[5px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                           >
                             <IconFlowGraph className="w-3 h-3" />
                             <span>Open on Map</span>
@@ -596,7 +596,7 @@ export function ArchitectModelsView({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter services, tech, or owners..."
-              className="w-full h-8 pl-8 pr-2.5 rounded-[7px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+              className="w-full h-8 pl-8 pr-2.5 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
             />
           </div>
         </div>
@@ -604,7 +604,7 @@ export function ArchitectModelsView({
         {/* Registry Table */}
         <div
           data-testid="architect-models-table"
-          className="rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto"
+          className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto"
         >
           {filteredModels.length === 0 ? (
             <div className="py-12 px-6 text-center space-y-2">
@@ -687,7 +687,7 @@ export function ArchitectModelsView({
                               `Update ${model.name} spec`
                             )
                           }
-                          className="w-full min-w-[140px] h-7 px-2 rounded-[5px] bg-[var(--velum-surface-muted)]/60 border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none"
+                          className="w-full min-w-[140px] h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)]/60 border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none"
                         />
                       </td>
                       <td className="py-2 px-3">
@@ -703,7 +703,7 @@ export function ArchitectModelsView({
                               `Assign ${model.name} owner`
                             )
                           }
-                          className="w-full min-w-[120px] h-7 px-2 rounded-[5px] bg-[var(--velum-surface-muted)]/60 border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)] focus:outline-none"
+                          className="w-full min-w-[120px] h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)]/60 border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] text-[12px] text-[var(--velum-ink)] focus:outline-none"
                         />
                       </td>
                       <td className="py-2 px-3 whitespace-nowrap">
@@ -719,7 +719,7 @@ export function ArchitectModelsView({
                               `Set ${model.name} status`
                             )
                           }
-                          className={`h-7 px-2 rounded-[5px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11.5px] font-semibold focus:outline-none focus:border-[var(--velum-accent)] cursor-pointer ${statusTone}`}
+                          className={`h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11.5px] font-semibold focus:outline-none focus:border-[var(--velum-accent)] cursor-pointer ${statusTone}`}
                         >
                           {STATUS_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -735,7 +735,7 @@ export function ArchitectModelsView({
                         <button
                           type="button"
                           onClick={() => onJumpToMap(model.elementId)}
-                          className="h-7 px-2.5 rounded-[5px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                          className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <IconFlowGraph className="w-3 h-3" />
                           <span>Open on Map</span>

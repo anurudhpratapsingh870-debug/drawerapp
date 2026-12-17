@@ -117,7 +117,7 @@ export function FlowRaciComplianceView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex p-1 rounded-[9px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="inline-flex p-1 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
               <button
                 type="button"
                 data-testid="flow-raci-subtab-raci"
@@ -206,7 +206,7 @@ export function FlowRaciComplianceView({
         </div>
 
         {subTab === 'raci' ? (
-          <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-x-auto bg-[#ffffff] dark:bg-[#141416]">
+          <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-x-auto bg-[#ffffff] dark:bg-[#141416]">
             <table className="w-full min-w-[680px] text-left text-[12.5px] border-collapse">
               <thead>
                 <tr className="bg-[#f7f7f5] dark:bg-[#1b1b1f] border-b border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10.5px] uppercase">
@@ -242,7 +242,7 @@ export function FlowRaciComplianceView({
                             type="button"
                             data-testid={`raci-cell-${row.nodeId}-${lane.id}`}
                             onClick={() => handleCycleRaciCell(row.nodeId, lane.id, code)}
-                            className={`w-9 h-8 rounded-[7px] font-mono text-[12px] cursor-pointer transition-colors ${raciToneClass(
+                            className={`w-9 h-8 rounded-[8px] font-mono text-[12px] cursor-pointer transition-colors ${raciToneClass(
                               code
                             )}`}
                             title="Click to cycle R / A / C / I"
@@ -275,7 +275,7 @@ export function FlowRaciComplianceView({
                   key={tag}
                   type="button"
                   onClick={() => setFilterReg(tag)}
-                  className={`h-7 px-2.5 rounded-[7px] font-mono text-[11px] cursor-pointer ${
+                  className={`h-7 px-2.5 rounded-[8px] font-mono text-[11px] cursor-pointer ${
                     filterReg === tag
                       ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold'
                       : 'border border-[#e6e6e6] dark:border-[#2a2a2e] opacity-75'
@@ -286,7 +286,7 @@ export function FlowRaciComplianceView({
               ))}
             </div>
 
-            <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-x-auto bg-[#ffffff] dark:bg-[#141416]">
+            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-x-auto bg-[#ffffff] dark:bg-[#141416]">
               <table className="w-full min-w-[780px] text-left text-[12px] border-collapse">
                 <thead>
                   <tr className="bg-[#f7f7f5] dark:bg-[#1b1b1f] border-b border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] uppercase">

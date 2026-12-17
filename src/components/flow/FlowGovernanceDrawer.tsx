@@ -161,7 +161,7 @@ export function FlowGovernanceDrawer({
     <aside
       data-testid="flow-governance-drawer"
       aria-label="Approvals, Glossary, and Process Mining Drawer"
-      className="fixed top-14 right-0 bottom-0 w-full max-w-[420px] z-35 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl flex flex-col overflow-hidden"
+      className="fixed top-14 right-0 bottom-0 w-full max-w-[420px] z-35 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
     >
       {/* Header */}
       <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
@@ -195,7 +195,7 @@ export function FlowGovernanceDrawer({
             type="button"
             data-testid={`flow-gov-tab-${t.id}`}
             onClick={() => setTab(t.id)}
-            className={`flex-1 h-7 rounded-[7px] text-[11.5px] font-medium cursor-pointer ${
+            className={`flex-1 h-7 rounded-[8px] text-[11.5px] font-medium cursor-pointer ${
               tab === t.id
                 ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                 : 'bg-[#f7f7f5] dark:bg-[#1b1b1f] opacity-75'
@@ -209,7 +209,7 @@ export function FlowGovernanceDrawer({
       <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12.5px]">
         {tab === 'approvals' && (
           <>
-            <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-3">
+            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[10.5px] uppercase opacity-65">Lifecycle Stage</span>
                 <span className="font-mono text-[11px] font-semibold">
@@ -312,7 +312,7 @@ export function FlowGovernanceDrawer({
               {state.lanes.map((lane) => (
                 <div
                   key={lane.id}
-                  className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2"
+                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2"
                 >
                   <div className="flex items-center gap-2">
                     <span
@@ -409,19 +409,19 @@ export function FlowGovernanceDrawer({
                   placeholder="System (e.g. NetSuite)"
                   value={newSysName}
                   onChange={(e) => setNewSysName(e.target.value)}
-                  className="flex-1 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[12px]"
+                  className="flex-1 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[12px]"
                 />
                 <input
                   type="text"
                   placeholder="Category"
                   value={newSysCat}
                   onChange={(e) => setNewSysCat(e.target.value)}
-                  className="w-24 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
+                  className="w-24 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
                 />
                 <button
                   type="button"
                   onClick={handleAddSystem}
-                  className="w-8 h-8 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] flex items-center justify-center cursor-pointer shrink-0"
+                  className="w-8 h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] flex items-center justify-center cursor-pointer shrink-0"
                   aria-label="Add system"
                 >
                   <IconPlus size={13} />
@@ -431,7 +431,7 @@ export function FlowGovernanceDrawer({
                 {(state.systemGlossary || []).map((sys) => (
                   <div
                     key={sys.id}
-                    className="flex items-center justify-between px-2.5 py-1.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px]"
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px]"
                   >
                     <span className="font-medium">{sys.name}</span>
                     <span className="font-mono text-[10.5px] opacity-60">{sys.category}</span>
@@ -444,7 +444,7 @@ export function FlowGovernanceDrawer({
 
         {tab === 'mining' && (
           <div className="space-y-4">
-            <div className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-2.5">
+            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-2.5">
               <div className="font-semibold">Event-Log CSV Conformance Overlay</div>
               <p className="text-[11.5px] opacity-75 leading-relaxed">
                 Upload a CSV (`case_id, activity, timestamp, duration_min`) to overlay real case counts, observed timings, and off-model conformance deviations directly onto your BPMN canvas.
@@ -478,7 +478,7 @@ export function FlowGovernanceDrawer({
             {state.miningOverlay && (
               <div
                 data-testid="flow-mining-summary"
-                className="rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 space-y-3"
+                className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[11px] font-semibold truncate">

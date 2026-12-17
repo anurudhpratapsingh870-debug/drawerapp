@@ -221,7 +221,7 @@ export function ArchitectDocSplitPane({
               type="button"
               data-testid="architect-doc-outline-toggle"
               onClick={() => setShowOutline((v) => !v)}
-              className={`h-6 px-2 rounded-[5px] border text-[10.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+              className={`h-6 px-2 rounded-[6px] border text-[10.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
                 showOutline
                   ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -384,7 +384,7 @@ export function ArchitectDocSplitPane({
                   <div
                     key={idx}
                     data-testid={`doc-callout-${block.kind}`}
-                    className={`my-3 rounded-[10px] border ${st.border} ${st.bg} px-3.5 py-2.5 space-y-1`}
+                    className={`my-3 rounded-[8px] border ${st.border} ${st.bg} px-3.5 py-2.5 space-y-1`}
                   >
                     <div className="flex items-center gap-2">
                       <span className={`font-mono text-[10px] font-bold tracking-[0.06em] ${st.badge}`}>
@@ -410,7 +410,7 @@ export function ArchitectDocSplitPane({
                   <div
                     key={idx}
                     data-testid={`doc-code-block-${block.language}`}
-                    className="my-3 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-bg)] overflow-hidden"
+                    className="my-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-bg)] overflow-hidden"
                   >
                     <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-center justify-between gap-2">
                       <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wide text-[var(--velum-ink-muted)]">
@@ -422,7 +422,7 @@ export function ArchitectDocSplitPane({
                             type="button"
                             data-testid={`doc-compile-dsl-btn-${idx}`}
                             onClick={() => onCompileDslSnippet?.(block.code)}
-                            className="h-5.5 px-2 rounded-[5px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                            className="h-5.5 px-2 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                           >
                             <IconPlay className="w-2.5 h-2.5" />
                             <span>Compile to Canvas</span>
@@ -431,7 +431,7 @@ export function ArchitectDocSplitPane({
                         <button
                           type="button"
                           onClick={() => void handleCopyText(block.code, copyKey)}
-                          className="h-5.5 px-2 rounded-[5px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 cursor-pointer"
+                          className="h-5.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 cursor-pointer"
                         >
                           {copiedId === copyKey ? (
                             <>
@@ -493,7 +493,7 @@ export function ArchitectDocSplitPane({
                 return (
                   <div
                     key={idx}
-                    className="overflow-x-auto rounded-[10px] border border-[var(--velum-border)] my-3"
+                    className="overflow-x-auto rounded-[8px] border border-[var(--velum-border)] my-3"
                   >
                     <table className="w-full text-left border-collapse text-[12px]">
                       <thead>
@@ -535,7 +535,7 @@ export function ArchitectDocSplitPane({
                   <div
                     key={idx}
                     data-testid={`doc-diagram-embed-${block.pageId}`}
-                    className="my-3 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden"
+                    className="my-3 rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden"
                   >
                     <div className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--velum-ink)] truncate">

@@ -2191,6 +2191,100 @@ export function IconBell({ size = 16, className, ...rest }: VelumIconProps) {
   );
 }
 
+/* ============================================================================
+ * 5. PRECISION WORKSPACE & STUDIO MICRO-GLYPHS (1.6px Optical Stroke)
+ * ============================================================================ */
+
+export function IconArrowLeft({ size = 16, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <path
+        d="M16 10H4M4 10L8.5 5.5M4 10L8.5 14.5"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function IconChevronUp({ size = 16, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <path d="M5 12.2L10 7.2L15 12.2" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconEditPencil({ size = 15, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <path
+        d="M13.2 3.8L16.2 6.8L7.4 15.6H4.4V12.6L13.2 3.8Z"
+        stroke="currentColor"
+        strokeWidth="1.55"
+        strokeLinejoin="round"
+      />
+      <path d="M11.2 5.8L14.2 8.8" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconClock({ size = 15, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <circle cx="10" cy="10" r="6.8" stroke="currentColor" strokeWidth="1.55" />
+      <path d="M10 6.2V10L12.6 11.6" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconSliders({ size = 16, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <path d="M3.5 6H16.5M3.5 14H16.5" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" />
+      <circle cx="7.5" cy="6" r="2" fill="var(--velum-surface)" stroke="currentColor" strokeWidth="1.55" />
+      <circle cx="12.5" cy="14" r="2" fill="var(--velum-surface)" stroke="currentColor" strokeWidth="1.55" />
+    </svg>
+  );
+}
+
+export function IconBpmnStart({ size = 18, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <circle cx="10" cy="10" r="6.6" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+export function IconBpmnTimer({ size = 18, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.35" />
+      <circle cx="10" cy="10" r="5" stroke="currentColor" strokeWidth="1.25" />
+      <path d="M10 7.2V10L11.8 11.2" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconBpmnEnd({ size = 18, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <circle cx="10" cy="10" r="6.4" stroke="currentColor" strokeWidth="2.6" />
+    </svg>
+  );
+}
+
+export function IconBpmnGateway({ size = 18, className, ...rest }: VelumIconProps) {
+  return (
+    <svg {...baseProps(size, className)} {...rest}>
+      <path d="M10 2.8L17.2 10L10 17.2L2.8 10L10 2.8Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M7.6 7.6L12.4 12.4M12.4 7.6L7.6 12.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 
 
 

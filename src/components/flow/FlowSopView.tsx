@@ -215,7 +215,7 @@ export function FlowSopView({
 
         {/* Sub-Mode Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex p-1 rounded-[9px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+          <div className="inline-flex p-1 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
             {(
               [
                 { id: 'handbook', label: 'Runbook Handbook' },
@@ -247,7 +247,7 @@ export function FlowSopView({
         {(subMode === 'handbook' || subMode === 'portal') && (
           <div className="space-y-8">
             {subMode === 'portal' && (
-              <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-4 flex items-center justify-between gap-3">
+              <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-4 flex items-center justify-between gap-3">
                 <div className="text-[12.5px]">
                   <strong>Employee Read-Only SOP Portal Preview</strong> — Clean step-by-step operating guide ready for team execution.
                 </div>
@@ -266,7 +266,7 @@ export function FlowSopView({
                 <h2 className="font-mono text-[11.5px] uppercase tracking-[0.06em] opacity-65">
                   01 · Role Responsibility Matrix
                 </h2>
-                <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-x-auto">
+                <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-x-auto">
                   <table className="w-full min-w-[560px] text-left text-[13px] border-collapse">
                     <thead>
                       <tr className="bg-[#f7f7f5] dark:bg-[#141416] border-b border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10.5px] uppercase">
@@ -317,7 +317,7 @@ export function FlowSopView({
                   return (
                     <article
                       key={node.id}
-                      className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-2.5"
+                      className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-2.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5">
@@ -338,7 +338,7 @@ export function FlowSopView({
                         {node.description || 'Execute this step according to team standard policy.'}
                       </p>
                       {(node.stepGuideCaption || node.stepGuideImageUrl || node.runbookUrl) && (
-                        <div className="rounded-[9px] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-2 text-[12px]">
+                        <div className="rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-2 text-[12px]">
                           {node.stepGuideCaption && (
                             <div className="font-medium">Visual Guide: {node.stepGuideCaption}</div>
                           )}
@@ -368,7 +368,7 @@ export function FlowSopView({
                             return (
                               <span
                                 key={edge.id}
-                                className="px-2.5 py-1 rounded-[7px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]"
+                                className="px-2.5 py-1 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]"
                               >
                                 {edge.conditionLabel ? `${edge.conditionLabel} (${edge.probabilityPct}%) → ` : 'Next → '}
                                 <strong>{target?.label || edge.targetId}</strong>
@@ -392,7 +392,7 @@ export function FlowSopView({
         {subMode === 'runner' && (
           <div data-testid="flow-sop-runner" className="space-y-6">
             {/* Launch New Run Bar */}
-            <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-4 flex flex-col sm:flex-row gap-3 items-end">
+            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-4 flex flex-col sm:flex-row gap-3 items-end">
               <label className="flex-1 w-full space-y-1">
                 <span className="font-mono text-[10px] uppercase opacity-65">New Checklist Run Name</span>
                 <input
@@ -452,7 +452,7 @@ export function FlowSopView({
                     return (
                       <div
                         key={sl.nodeId}
-                        className={`rounded-[10px] border p-3.5 space-y-2 ${
+                        className={`rounded-[8px] border p-3.5 space-y-2 ${
                           sl.completed
                             ? 'border-[#16a34a]/35 bg-[#dcfce7]/35 dark:bg-[#14532d]/20'
                             : activeRun.currentNodeId === sl.nodeId
@@ -506,7 +506,7 @@ export function FlowSopView({
                               notes: e.target.value,
                             })
                           }
-                          className="w-full rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2.5 py-1 text-[12px]"
+                          className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2.5 py-1 text-[12px]"
                         />
 
                         {outs.length > 1 && (
@@ -536,7 +536,7 @@ export function FlowSopView({
                 </div>
               </div>
             ) : (
-              <div className="rounded-[12px] border border-dashed border-[#e6e6e6] dark:border-[#2a2a2e] p-8 text-center text-[13px] opacity-75">
+              <div className="rounded-[16px] border border-dashed border-[#e6e6e6] dark:border-[#2a2a2e] p-8 text-center text-[13px] opacity-75">
                 Start your first SOP checklist run above to track step completions, dynamic gateway decisions, and actual elapsed times.
               </div>
             )}
@@ -549,7 +549,7 @@ export function FlowSopView({
         {subMode === 'diff' && (
           <div data-testid="flow-sop-diff" className="space-y-4">
             {!latestSnapshot ? (
-              <div className="rounded-[12px] border border-dashed border-[#e6e6e6] dark:border-[#2a2a2e] p-8 text-center space-y-2">
+              <div className="rounded-[16px] border border-dashed border-[#e6e6e6] dark:border-[#2a2a2e] p-8 text-center space-y-2">
                 <div className="font-semibold">No Published Baseline Snapshot Yet</div>
                 <p className="text-[12.5px] opacity-75">
                   Open <strong>Approvals</strong> in the top header and mark a version as <strong>Published SOP</strong> to capture a baseline for structural diffing.
@@ -560,7 +560,7 @@ export function FlowSopView({
                 <div className="font-mono text-[11px] opacity-70">
                   Comparing live working process against <strong>{latestSnapshot.versionLabel}</strong> ({latestSnapshot.createdAt})
                 </div>
-                <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] divide-y divide-[#e6e6e6] dark:divide-[#2a2a2e]">
+                <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] divide-y divide-[#e6e6e6] dark:divide-[#2a2a2e]">
                   {versionDiff.map((item) => (
                     <div
                       key={`${item.nodeId}-${item.change}`}

@@ -22,7 +22,7 @@ export function SceneHistoryDrawer({
   return (
     <div
       onPointerDown={(e) => e.stopPropagation()}
-      className="fixed top-18 sm:top-20 right-2.5 sm:right-3.5 z-40 w-[min(20rem,calc(100vw-1.25rem))] max-h-[calc(100dvh-140px)] flex flex-col rounded-[16px] velum-glass-surface overflow-hidden velum-animate-in shadow-2xl border border-[var(--velum-border-strong)]"
+      className="fixed top-18 sm:top-20 right-2.5 sm:right-3.5 z-40 w-[min(20rem,calc(100vw-1.25rem))] max-h-[calc(100dvh-140px)] flex flex-col rounded-[16px] velum-glass-surface overflow-hidden velum-animate-in shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-[var(--velum-border-strong)]"
     >
       <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--velum-border)]/80">
         <div className="flex items-center gap-2 text-xs font-semibold">
@@ -44,12 +44,12 @@ export function SceneHistoryDrawer({
           value={snapshotLabel}
           onChange={(e) => onChangeSnapshotLabel(e.target.value)}
           placeholder="Checkpoint label (e.g. v2 Arch)"
-          className="flex-1 min-w-0 text-xs px-2.5 py-1.5 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
+          className="flex-1 min-w-0 text-xs px-2.5 py-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
         />
         <button
           type="button"
           onClick={onSaveSnapshot}
-          className="px-3 py-1.5 rounded-[9px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-xs font-semibold whitespace-nowrap cursor-pointer"
+          className="px-3 py-1.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-xs font-semibold whitespace-nowrap cursor-pointer"
         >
           Save
         </button>

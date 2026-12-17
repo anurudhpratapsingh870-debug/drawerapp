@@ -170,7 +170,7 @@ export function StudioFlowControls({
         {openMenu === 'polish' && (
           <div
             data-testid="board-polish-popover"
-            className="fixed top-14 inset-x-3 sm:inset-x-auto sm:absolute sm:top-11 sm:right-0 z-50 w-auto sm:w-[316px] max-h-[min(74vh,560px)] overflow-y-auto velum-thin-scroll velum-glass-surface rounded-[14px] p-3.5 space-y-3"
+            className="fixed top-14 inset-x-3 sm:inset-x-auto sm:absolute sm:top-11 sm:right-0 z-50 w-auto sm:w-[316px] max-h-[min(74vh,560px)] overflow-y-auto velum-thin-scroll velum-glass-surface rounded-[16px] p-3.5 space-y-3"
           >
             {/* 0. Zero-Skill 1-Click "Make It Clean" (Auto-Beautify) & Board Looks */}
             {(onAutoBeautify || onApplyBoardLook) && (
@@ -183,7 +183,7 @@ export function StudioFlowControls({
                       onAutoBeautify();
                       setOpenMenu(null);
                     }}
-                    className="w-full h-9 px-3 rounded-[9px] border border-[var(--velum-accent-hover)] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+                    className="w-full h-9 px-3 rounded-[8px] border border-[var(--velum-accent-hover)] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
                   >
                     <IconSpark size={14} className="shrink-0" />
                     <span>Make It Clean (Auto-Beautify)</span>
@@ -210,7 +210,7 @@ export function StudioFlowControls({
                             onApplyBoardLook(kit.id);
                             setOpenMenu(null);
                           }}
-                          className="w-full px-2.5 py-2 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/35 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                          className="w-full px-2.5 py-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/35 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
                         >
                           <div className="min-w-0">
                             <div className="text-[11.5px] font-semibold text-[var(--velum-ink)] truncate">
@@ -287,7 +287,7 @@ export function StudioFlowControls({
                     onUntangleBoard('LR');
                     setOpenMenu(null);
                   }}
-                  className={`h-8 px-2.5 rounded-[9px] border text-[11.5px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`h-8 px-2.5 rounded-[8px] border text-[11.5px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     polishPrefs.untangleDirection === 'LR'
                       ? 'border-[var(--velum-accent)]/60 bg-[var(--velum-accent-soft)]/50 text-[var(--velum-accent)] font-semibold'
                       : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)]'
@@ -303,7 +303,7 @@ export function StudioFlowControls({
                     onUntangleBoard('TB');
                     setOpenMenu(null);
                   }}
-                  className={`h-8 px-2.5 rounded-[9px] border text-[11.5px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`h-8 px-2.5 rounded-[8px] border text-[11.5px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     polishPrefs.untangleDirection === 'TB'
                       ? 'border-[var(--velum-accent)]/60 bg-[var(--velum-accent-soft)]/50 text-[var(--velum-accent)] font-semibold'
                       : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)]'
@@ -412,7 +412,7 @@ export function StudioFlowControls({
                   data-testid="toggle-smart-snap"
                   aria-pressed={polishPrefs.smartSnap}
                   onClick={() => onUpdatePolishPrefs({ smartSnap: !polishPrefs.smartSnap })}
-                  className={`h-6 px-2.5 rounded-[7px] border text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                  className={`h-6 px-2.5 rounded-[8px] border text-[10.5px] font-semibold transition-colors cursor-pointer ${
                     polishPrefs.smartSnap
                       ? 'bg-[var(--velum-accent-soft)] border-[var(--velum-accent)]/50 text-[var(--velum-accent)]'
                       : 'bg-[var(--velum-segment-track)] border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -431,7 +431,7 @@ export function StudioFlowControls({
                   data-testid="toggle-auto-split-arrows"
                   aria-pressed={polishPrefs.autoSplitArrows}
                   onClick={() => onUpdatePolishPrefs({ autoSplitArrows: !polishPrefs.autoSplitArrows })}
-                  className={`h-6 px-2.5 rounded-[7px] border text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                  className={`h-6 px-2.5 rounded-[8px] border text-[10.5px] font-semibold transition-colors cursor-pointer ${
                     polishPrefs.autoSplitArrows
                       ? 'bg-[var(--velum-accent-soft)] border-[var(--velum-accent)]/50 text-[var(--velum-accent)]'
                       : 'bg-[var(--velum-segment-track)] border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -467,7 +467,7 @@ export function StudioFlowControls({
                       onApplyPalette(pal.id);
                       setOpenMenu(null);
                     }}
-                    className="w-full px-2.5 py-2 rounded-[9px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-[12px] font-medium text-[var(--velum-ink)] transition-colors cursor-pointer"
+                    className="w-full px-2.5 py-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between text-[12px] font-medium text-[var(--velum-ink)] transition-colors cursor-pointer"
                   >
                     <span>{pal.label}</span>
                     <span className="flex items-center gap-1">
@@ -513,7 +513,7 @@ export function StudioFlowControls({
           {openMenu === 'bookmarks' && (
             <div
               data-testid="camera-bookmarks-popover"
-              className="fixed top-14 inset-x-3 sm:inset-x-auto sm:absolute sm:top-11 sm:right-0 z-50 w-auto sm:w-[264px] velum-glass-surface rounded-[14px] p-3.5 space-y-2.5"
+              className="fixed top-14 inset-x-3 sm:inset-x-auto sm:absolute sm:top-11 sm:right-0 z-50 w-auto sm:w-[264px] velum-glass-surface rounded-[16px] p-3.5 space-y-2.5"
             >
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">
                 Camera views

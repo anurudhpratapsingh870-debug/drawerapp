@@ -110,7 +110,7 @@ export function EraserbotGitSyncModal({
       boardId: activeScene.id,
       boardTitle: activeScene.title,
       author: 'calque-eraserbot',
-      avatarColor: '#6366f1',
+      avatarColor: '#000000',
       read: false,
       timestamp: 'Just now',
     };
@@ -122,20 +122,20 @@ export function EraserbotGitSyncModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="eraserbot-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-fade-in"
     >
       <div
-        className="w-full max-w-3xl bg-white dark:bg-[#121214] border border-[#e6e6e6] dark:border-[#2a2a2e] rounded-xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-neutral-900 dark:text-neutral-100"
+        className="w-full max-w-3xl bg-white dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] rounded-[24px] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col max-h-[90vh] overflow-hidden text-[#000000] dark:text-[#ffffff]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#e6e6e6] dark:border-[#27272a]">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-mono font-bold text-sm">
+            <div className="w-8 h-8 rounded-full bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[#000000] dark:text-[#ffffff] flex items-center justify-center">
               <IconTerminal className="w-4 h-4" />
             </div>
             <div>
-              <h2 id="eraserbot-modal-title" className="text-base font-semibold">Eraserbot CI Git Sync</h2>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              <h2 id="eraserbot-modal-title" className="text-base font-semibold tracking-[-0.01em]">Eraserbot CI Git Sync</h2>
+              <p className="text-xs text-[#52525b] dark:text-[#a1a1aa]">
                 Bidirectional diagram-as-code sync for GitHub, GitLab, and CI pipelines
               </p>
             </div>
@@ -143,9 +143,9 @@ export function EraserbotGitSyncModal({
           <button
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#e6e6e6] dark:hover:bg-[#27272a] text-[#000000] dark:text-[#ffffff] flex items-center justify-center transition-colors cursor-pointer"
           >
-            <IconClose className="w-5 h-5" />
+            <IconClose className="w-4 h-4" />
           </button>
         </div>
 
@@ -156,7 +156,7 @@ export function EraserbotGitSyncModal({
             <div>
               <label
                 htmlFor="eraserbot-board-select"
-                className="block text-xs font-mono uppercase tracking-wider text-neutral-500 mb-1"
+                className="block text-xs font-mono uppercase tracking-[0.05em] text-[#52525b] dark:text-[#a1a1aa] mb-1"
               >
                 Target Workspace Board
               </label>
@@ -168,7 +168,7 @@ export function EraserbotGitSyncModal({
                   setSyncStatus('idle');
                   setSyncResultMsg('');
                 }}
-                className="w-full px-3 py-2 text-xs font-medium rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full px-3 py-2 text-xs font-medium rounded-[8px] border border-[#e6e6e6] dark:border-[#27272a] bg-white dark:bg-[#1b1b1f] text-[#000000] dark:text-[#ffffff] focus:outline-none focus:ring-1 focus:ring-[#000000] dark:focus:ring-[#ffffff]"
               >
                 {availableScenes.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -184,7 +184,7 @@ export function EraserbotGitSyncModal({
             <div>
               <label
                 htmlFor="eraserbot-branch-input"
-                className="block text-xs font-mono uppercase tracking-wider text-neutral-500 mb-1"
+                className="block text-xs font-mono uppercase tracking-[0.05em] text-[#52525b] dark:text-[#a1a1aa] mb-1"
               >
                 Target Git Branch
               </label>
@@ -193,13 +193,13 @@ export function EraserbotGitSyncModal({
                 type="text"
                 value={targetBranch}
                 onChange={(e) => setTargetBranch(e.target.value)}
-                className="w-full px-3 py-1.5 font-mono text-xs rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full px-3 py-2 font-mono text-xs rounded-[8px] border border-[#e6e6e6] dark:border-[#27272a] bg-white dark:bg-[#1b1b1f] text-[#000000] dark:text-[#ffffff] focus:outline-none focus:ring-1 focus:ring-[#000000] dark:focus:ring-[#ffffff]"
               />
             </div>
             <div className="sm:col-span-2">
               <label
                 htmlFor="eraserbot-path-input"
-                className="block text-xs font-mono uppercase tracking-wider text-neutral-500 mb-1"
+                className="block text-xs font-mono uppercase tracking-[0.05em] text-[#52525b] dark:text-[#a1a1aa] mb-1"
               >
                 Repository File Path
               </label>
@@ -208,21 +208,21 @@ export function EraserbotGitSyncModal({
                 type="text"
                 value={filePath}
                 onChange={(e) => setFilePath(e.target.value)}
-                className="w-full px-3 py-1.5 font-mono text-xs rounded-lg border border-neutral-300 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full px-3 py-2 font-mono text-xs rounded-[8px] border border-[#e6e6e6] dark:border-[#27272a] bg-white dark:bg-[#1b1b1f] text-[#000000] dark:text-[#ffffff] focus:outline-none focus:ring-1 focus:ring-[#000000] dark:focus:ring-[#ffffff]"
               />
             </div>
           </div>
 
           {/* Sync mode switcher */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="inline-flex rounded-lg border border-neutral-300 dark:border-neutral-700 p-0.5 bg-neutral-100 dark:bg-neutral-800 text-xs">
+            <div className="inline-flex rounded-[50px] border border-[#e6e6e6] dark:border-[#27272a] p-0.5 bg-[#f7f7f5] dark:bg-[#1b1b1f] text-xs">
               <button
                 type="button"
                 onClick={() => setSyncMode('eraserdiagram')}
-                className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-[50px] font-medium transition-colors cursor-pointer ${
                   syncMode === 'eraserdiagram'
-                    ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-sm'
-                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
+                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                    : 'text-[#52525b] dark:text-[#a1a1aa] hover:text-[#000000] dark:hover:text-[#ffffff]'
                 }`}
               >
                 .eraserdiagram File
@@ -230,10 +230,10 @@ export function EraserbotGitSyncModal({
               <button
                 type="button"
                 onClick={() => setSyncMode('markdown')}
-                className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-[50px] font-medium transition-colors cursor-pointer ${
                   syncMode === 'markdown'
-                    ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white shadow-sm'
-                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
+                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                    : 'text-[#52525b] dark:text-[#a1a1aa] hover:text-[#000000] dark:hover:text-[#ffffff]'
                 }`}
               >
                 Markdown Embed
@@ -241,7 +241,7 @@ export function EraserbotGitSyncModal({
             </div>
 
             <div className="flex items-center gap-2 text-xs">
-              <span className={`inline-flex items-center gap-1 font-mono ${validation.valid ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-500'}`}>
+              <span className={`inline-flex items-center gap-1 font-mono ${validation.valid ? 'text-[#1ea64a]' : 'text-amber-500'}`}>
                 <IconCheck className="w-3.5 h-3.5" />
                 {validation.valid ? `Valid Schema (${elementsCount} elements)` : 'Invalid'}
               </span>
@@ -250,23 +250,23 @@ export function EraserbotGitSyncModal({
 
           {/* Code preview area */}
           <div className="relative">
-            <pre className="p-3 bg-neutral-950 text-neutral-200 font-mono text-xs rounded-lg max-h-52 overflow-auto border border-neutral-800 leading-relaxed">
+            <pre className="p-3 bg-[#0a0a0b] text-[#ffffff] font-mono text-xs rounded-[8px] max-h-52 overflow-auto border border-[#27272a] leading-relaxed">
               <code>{activeContent}</code>
             </pre>
             <div className="absolute top-2 right-2 flex items-center gap-1">
               <button
                 type="button"
                 onClick={handleCopy}
-                className="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-mono flex items-center gap-1 transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-[50px] bg-[#1b1b1f] hover:bg-[#27272a] text-[#ffffff] text-xs font-mono flex items-center gap-1 transition-colors cursor-pointer"
                 title="Copy code"
               >
-                {copied ? <IconCheck className="w-3 h-3 text-emerald-400" /> : <IconCopy className="w-3 h-3" />}
+                {copied ? <IconCheck className="w-3 h-3 text-[#1ea64a]" /> : <IconCopy className="w-3 h-3" />}
                 {copied ? 'Copied' : 'Copy'}
               </button>
               <button
                 type="button"
                 onClick={handleDownload}
-                className="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-mono flex items-center gap-1 transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-[50px] bg-[#1b1b1f] hover:bg-[#27272a] text-[#ffffff] text-xs font-mono flex items-center gap-1 transition-colors cursor-pointer"
                 title="Download file"
               >
                 <IconDownload className="w-3 h-3" />
@@ -277,28 +277,28 @@ export function EraserbotGitSyncModal({
 
           {/* Sync Result Banner */}
           {syncStatus === 'success' && (
-            <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs flex items-center gap-2">
-              <IconCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <div className="p-3 rounded-[8px] bg-[#c8e6cd] dark:bg-emerald-950/40 border border-[#e6e6e6] dark:border-emerald-800 text-[#000000] dark:text-emerald-200 text-xs flex items-center gap-2">
+              <IconCheck className="w-4 h-4 text-[#1ea64a] shrink-0" />
               <span>{syncResultMsg}</span>
             </div>
           )}
           {syncStatus === 'error' && (
-            <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 text-xs">
+            <div className="p-3 rounded-[8px] bg-[#efd4d4] dark:bg-red-950/40 border border-[#e6e6e6] dark:border-red-800 text-[#000000] dark:text-red-200 text-xs">
               {syncResultMsg}
             </div>
           )}
         </div>
 
         {/* Footer actions */}
-        <div className="flex items-center justify-between px-6 py-3.5 bg-neutral-50 dark:bg-[#18181b] border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-          <div className="text-xs text-neutral-500 font-mono truncate max-w-[320px]">
-            Synced scene: <span className="font-semibold text-neutral-800 dark:text-neutral-200">{activeScene.title}</span>
+        <div className="flex items-center justify-between px-6 py-3.5 bg-[#f7f7f5] dark:bg-[#1b1b1f] border-t border-[#e6e6e6] dark:border-[#27272a]">
+          <div className="text-xs text-[#52525b] dark:text-[#a1a1aa] font-mono truncate max-w-[320px]">
+            Synced scene: <span className="font-semibold text-[#000000] dark:text-[#ffffff]">{activeScene.title}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-medium transition-colors cursor-pointer"
+              className="px-4 py-1.5 rounded-[50px] bg-white dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/40 dark:hover:bg-[#27272a] text-xs font-medium transition-colors cursor-pointer"
             >
               Close
             </button>
@@ -306,7 +306,7 @@ export function EraserbotGitSyncModal({
               type="button"
               disabled={syncStatus === 'syncing'}
               onClick={() => void handleTriggerSync()}
-              className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer"
+              className="px-4 py-1.5 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-xs font-medium transition-opacity flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               <IconTerminal className="w-3.5 h-3.5" />
               {syncStatus === 'syncing' ? 'Syncing with CI…' : 'Trigger Eraserbot PR'}

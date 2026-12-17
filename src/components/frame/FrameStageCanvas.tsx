@@ -850,17 +850,17 @@ export function FrameStageCanvas({
                 <div className="h-8 flex items-center justify-between gap-2 px-1 mb-1">
                   <div className="flex items-center gap-1.5 min-w-0">
                     {ab.isStartScreen && (
-                      <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[5px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold shrink-0">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold shrink-0">
                         Start
                       </span>
                     )}
                     {ab.devStatus === 'ready-for-dev' && (
-                      <span className="font-mono text-[9.5px] uppercase tracking-[0.04em] px-1.5 py-0.5 rounded-[5px] bg-[#16a34a]/15 text-[#16a34a] font-semibold shrink-0">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.04em] px-1.5 py-0.5 rounded-[6px] bg-[#16a34a]/15 text-[#16a34a] font-semibold shrink-0">
                         Ready
                       </span>
                     )}
                     {ab.devStatus === 'in-review' && (
-                      <span className="font-mono text-[9.5px] uppercase tracking-[0.04em] px-1.5 py-0.5 rounded-[5px] bg-[#d97706]/15 text-[#d97706] font-semibold shrink-0">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.04em] px-1.5 py-0.5 rounded-[6px] bg-[#d97706]/15 text-[#d97706] font-semibold shrink-0">
                         Review
                       </span>
                     )}
@@ -926,7 +926,7 @@ export function FrameStageCanvas({
                         width: multiBox.right - multiBox.x + 4,
                         height: multiBox.bottom - multiBox.y + 4,
                       }}
-                      className="absolute border border-dashed border-[#2563eb] bg-[#2563eb]/5 rounded-[10px] pointer-events-none z-20"
+                      className="absolute border border-dashed border-[#2563eb] bg-[#2563eb]/5 rounded-[8px] pointer-events-none z-20"
                     />
                   )}
 
@@ -1133,7 +1133,7 @@ export function FrameStageCanvas({
                         } ${draggingNodeId === node.id ? 'z-30 opacity-90' : 'z-10'}`}
                       >
                         <div
-                          className={`w-full h-full rounded-[10px] ${
+                          className={`w-full h-full rounded-[8px] ${
                             isNodeSelected
                               ? state.mode === 'inspect'
                                 ? 'ring-2 ring-[#dc2626]'
@@ -1268,7 +1268,7 @@ export function FrameStageCanvas({
           role="menu"
           onClick={(e) => e.stopPropagation()}
           style={{ left: contextMenu.x, top: contextMenu.y }}
-          className="fixed z-50 w-52 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl p-1 text-[12px]"
+          className="fixed z-50 w-52 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-1 text-[12px]"
         >
           {contextMenu.nodeId && (
             <>

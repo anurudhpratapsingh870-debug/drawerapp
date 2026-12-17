@@ -212,7 +212,7 @@ export function SmartExportModal({
             </div>
             <div
               data-testid="export-live-preview"
-              className="relative h-[168px] w-full rounded-[12px] border border-[var(--velum-border)] overflow-hidden flex items-center justify-center transition-all"
+              className="relative h-[168px] w-full rounded-[16px] border border-[var(--velum-border)] overflow-hidden flex items-center justify-center transition-all"
               style={
                 transparent
                   ? {
@@ -256,7 +256,7 @@ export function SmartExportModal({
             <div
               role="tablist"
               aria-label="Export region"
-              className="grid grid-cols-3 gap-1 p-1 rounded-[11px] bg-[var(--velum-segment-track)]/90"
+              className="grid grid-cols-3 gap-1 p-1 rounded-[8px] bg-[var(--velum-segment-track)]/90"
             >
               {(
                 [
@@ -311,7 +311,7 @@ export function SmartExportModal({
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.15fr_auto] gap-3.5 sm:gap-4 items-end">
             <div className="space-y-1.5">
               <div className="text-[12px] font-medium text-[var(--velum-ink-secondary)]">Scale</div>
-              <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[9px] bg-[var(--velum-segment-track)]/90">
+              <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)]/90">
                 {([1, 2, 3] as const).map((s) => {
                   const active = scale === s;
                   return (
@@ -319,7 +319,7 @@ export function SmartExportModal({
                       key={s}
                       type="button"
                       onClick={() => setScale(s)}
-                      className={`h-7 rounded-[7px] text-[12px] font-mono-tabular transition-all cursor-pointer ${
+                      className={`h-7 rounded-[8px] text-[12px] font-mono-tabular transition-all cursor-pointer ${
                         active
                           ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-[var(--velum-shadow-xs)]'
                           : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'
@@ -383,7 +383,7 @@ export function SmartExportModal({
               <button
                 type="button"
                 onClick={() => onExportPNG(cfg)}
-                className="h-10 px-4 rounded-[10px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-[var(--velum-shadow-xs)] transition-colors cursor-pointer whitespace-nowrap"
+                className="h-10 px-4 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-[var(--velum-shadow-xs)] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <IconDownload size={16} />
                 <span>Download PNG ({scale}×)</span>
@@ -391,7 +391,7 @@ export function SmartExportModal({
               <button
                 type="button"
                 onClick={() => onCopyPNG(cfg)}
-                className="h-10 px-3.5 rounded-[10px] bg-[var(--velum-surface-muted)]/90 hover:bg-[var(--velum-border)]/75 text-[var(--velum-ink)] text-[12.5px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-10 px-3.5 rounded-[8px] bg-[var(--velum-surface-muted)]/90 hover:bg-[var(--velum-border)]/75 text-[var(--velum-ink)] text-[12.5px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <IconCopy size={14} className="text-[var(--velum-ink-secondary)]" />
                 <span>Copy PNG</span>
@@ -404,7 +404,7 @@ export function SmartExportModal({
                   type="button"
                   data-testid="export-jpg-btn"
                   onClick={() => onExportJPG(cfg)}
-                  className="h-9 px-2.5 rounded-[9px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <IconDownload size={13} className="opacity-75 shrink-0" />
                   <span>JPG ({scale}×)</span>
@@ -413,7 +413,7 @@ export function SmartExportModal({
               <button
                 type="button"
                 onClick={() => onExportSVG(cfg)}
-                className="h-9 px-2.5 rounded-[9px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <IconVectorCurve size={14} className="opacity-75 shrink-0" />
                 <span>SVG</span>
@@ -421,7 +421,7 @@ export function SmartExportModal({
               <button
                 type="button"
                 onClick={() => onCopySVG(cfg)}
-                className="h-9 px-2.5 rounded-[9px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                className="h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <IconCode size={14} className="opacity-75 shrink-0" />
                 <span>Copy SVG</span>
@@ -431,7 +431,7 @@ export function SmartExportModal({
 
           {/* Multi-Page Poster Print Tiling */}
           {(onPrintTiledPoster || onDownloadTiledHtml) && (
-            <div className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 p-3 space-y-2.5">
+            <div className="rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11.5px] font-semibold text-[var(--velum-ink)]">
                   Multi-Page Poster Print Tiling
@@ -445,7 +445,7 @@ export function SmartExportModal({
                   aria-label="Print paper size"
                   value={paperSize}
                   onChange={(e) => setPaperSize(e.target.value as PrintPaperSize)}
-                  className="h-8 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
+                  className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
                 >
                   <option value="A4">A4</option>
                   <option value="Letter">Letter</option>
@@ -454,7 +454,7 @@ export function SmartExportModal({
                   aria-label="Print orientation"
                   value={orientation}
                   onChange={(e) => setOrientation(e.target.value as PrintOrientation)}
-                  className="h-8 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
+                  className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
                 >
                   <option value="landscape">Landscape</option>
                   <option value="portrait">Portrait</option>
@@ -463,7 +463,7 @@ export function SmartExportModal({
                   aria-label="Poster columns"
                   value={tileCols}
                   onChange={(e) => setTileCols(Number(e.target.value))}
-                  className="h-8 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
+                  className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
                 >
                   {[1, 2, 3, 4].map((n) => (
                     <option key={n} value={n}>{n} Col{n > 1 ? 's' : ''}</option>
@@ -473,7 +473,7 @@ export function SmartExportModal({
                   aria-label="Poster rows"
                   value={tileRows}
                   onChange={(e) => setTileRows(Number(e.target.value))}
-                  className="h-8 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
+                  className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] text-[var(--velum-ink)]"
                 >
                   {[1, 2, 3, 4].map((n) => (
                     <option key={n} value={n}>{n} Row{n > 1 ? 's' : ''}</option>
@@ -534,7 +534,7 @@ export function SmartExportModal({
                   type="button"
                   data-testid="export-canvas-json-btn"
                   onClick={onExportCanvasJSON}
-                  className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] hover:brightness-95 transition-all cursor-pointer"
+                  className="h-7 px-2.5 rounded-[8px] text-[11.5px] font-semibold text-[var(--velum-accent)] bg-[var(--velum-accent-soft)] hover:brightness-95 transition-all cursor-pointer"
                 >
                   .canvas.json
                 </button>
@@ -542,7 +542,7 @@ export function SmartExportModal({
               <button
                 type="button"
                 onClick={onExportJSON}
-                className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-[8px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
               >
                 .excalidraw
               </button>
@@ -551,7 +551,7 @@ export function SmartExportModal({
                   type="button"
                   data-testid="export-drawio-btn"
                   onClick={onExportDrawioXml}
-                  className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-sky-700 dark:text-sky-300 bg-sky-500/12 hover:bg-sky-500/20 transition-colors cursor-pointer"
+                  className="h-7 px-3 rounded-[50px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/70 dark:hover:bg-[#27272a] transition-colors cursor-pointer"
                 >
                   .drawio XML
                 </button>
@@ -561,7 +561,7 @@ export function SmartExportModal({
                   type="button"
                   data-testid="export-mermaid-btn"
                   onClick={onExportMermaid}
-                  className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+                  className="h-7 px-3 rounded-[50px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#c8e6cd]/60 dark:bg-emerald-500/15 border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#c8e6cd] transition-colors cursor-pointer"
                 >
                   Mermaid .mmd
                 </button>
@@ -571,7 +571,7 @@ export function SmartExportModal({
                   type="button"
                   data-testid="copy-mermaid-btn"
                   onClick={onCopyMermaid}
-                  className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+                  className="h-7 px-3 rounded-[50px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
                 >
                   Copy Mermaid
                 </button>
@@ -590,7 +590,7 @@ export function SmartExportModal({
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-500/12 hover:bg-blue-500/20 transition-colors cursor-pointer"
+                className="h-7 px-3 rounded-[50px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/70 dark:hover:bg-[#27272a] transition-colors cursor-pointer"
               >
                 SQL DDL .sql
               </button>
@@ -608,7 +608,7 @@ export function SmartExportModal({
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-500/12 hover:bg-indigo-500/20 transition-colors cursor-pointer"
+                className="h-7 px-3 rounded-[50px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/70 dark:hover:bg-[#27272a] transition-colors cursor-pointer"
               >
                 Prisma .prisma
               </button>
@@ -626,7 +626,7 @@ export function SmartExportModal({
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-violet-700 dark:text-violet-300 bg-violet-500/12 hover:bg-violet-500/20 transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-[8px] text-[11.5px] font-semibold text-violet-700 dark:text-violet-300 bg-violet-500/12 hover:bg-violet-500/20 transition-colors cursor-pointer"
               >
                 DBML .dbml
               </button>
@@ -644,7 +644,7 @@ export function SmartExportModal({
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-teal-700 dark:text-teal-300 bg-teal-500/12 hover:bg-teal-500/20 transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-[8px] text-[11.5px] font-semibold text-teal-700 dark:text-teal-300 bg-teal-500/12 hover:bg-teal-500/20 transition-colors cursor-pointer"
               >
                 Drizzle .ts
               </button>
@@ -661,14 +661,14 @@ export function SmartExportModal({
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-500/12 hover:bg-purple-500/20 transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-[8px] text-[11.5px] font-semibold text-purple-700 dark:text-purple-300 bg-purple-500/12 hover:bg-purple-500/20 transition-colors cursor-pointer"
               >
                 Terraform .tf
               </button>
               <button
                 type="button"
                 onClick={onExportMarkdown}
-                className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-[8px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
               >
                 Markdown
               </button>
@@ -677,7 +677,7 @@ export function SmartExportModal({
                   type="button"
                   data-testid="export-pdf-btn"
                   onClick={onExportPDF}
-                  className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                  className="h-7 px-2.5 rounded-[8px] text-[11.5px] font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/15 transition-colors cursor-pointer"
                 >
                   PDF Slides
                 </button>
@@ -687,7 +687,7 @@ export function SmartExportModal({
                   type="button"
                   data-testid="export-pptx-btn"
                   onClick={onExportPPTX}
-                  className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/12 hover:bg-amber-500/20 transition-colors cursor-pointer"
+                  className="h-7 px-2.5 rounded-[8px] text-[11.5px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-500/12 hover:bg-amber-500/20 transition-colors cursor-pointer"
                 >
                   PowerPoint .pptx
                 </button>
@@ -695,7 +695,7 @@ export function SmartExportModal({
               <button
                 type="button"
                 onClick={onExportDeck}
-                className="h-7 px-2.5 rounded-[7px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-[8px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
               >
                 Slide deck HTML
               </button>

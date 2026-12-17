@@ -584,6 +584,7 @@ import {
   IconFlowGraph,
   IconLibrary,
   IconSidebarRight,
+  IconChevronDown,
 } from './icons/VelumIcons';
 
 interface WhiteboardEditorProps {
@@ -14744,7 +14745,7 @@ export function WhiteboardEditor({
             type="button"
             aria-label="Dismiss link preview"
             onClick={() => setActiveLinkPreview(null)}
-            className="w-5 h-5 rounded-[5px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center text-[var(--velum-ink-muted)] cursor-pointer"
+            className="w-5 h-5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center text-[var(--velum-ink-muted)] cursor-pointer"
           >
             ×
           </button>
@@ -14911,7 +14912,7 @@ export function WhiteboardEditor({
                   data-testid="canvas-comment-popover"
                   className={`absolute z-30 ${openUp ? 'bottom-full mb-2' : 'top-full mt-2'} ${
                     openLeft ? 'right-0' : 'left-0'
-                  } w-[min(18.5rem,calc(100vw-2rem))] rounded-[12px] velum-menu-surface p-3 text-left shadow-xl`}
+                  } w-[min(18.5rem,calc(100vw-2rem))] rounded-[16px] velum-menu-surface p-3 text-left shadow-[0_4px_16px_rgba(0,0,0,0.06)]`}
                 >
                   <div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--velum-border)]">
                     <div className="min-w-0">
@@ -15292,7 +15293,7 @@ export function WhiteboardEditor({
                 {isOpen && (
                   <div
                     data-testid="audit-finding-popover"
-                    className="mt-1.5 w-72 rounded-[12px] p-3 bg-[var(--velum-surface)]/95 border border-[var(--velum-border-strong)] shadow-[var(--velum-shadow-lg)] backdrop-blur-md text-[11.5px] space-y-2 z-50"
+                    className="mt-1.5 w-72 rounded-[16px] p-3 bg-[var(--velum-surface)]/95 border border-[var(--velum-border-strong)] shadow-[var(--velum-shadow-lg)] backdrop-blur-md text-[11.5px] space-y-2 z-50"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -15323,7 +15324,7 @@ export function WhiteboardEditor({
                           );
                           setActiveAuditFindingId(null);
                         }}
-                        className="px-2.5 py-1 rounded-[7px] border border-[var(--velum-border-strong)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium cursor-pointer"
+                        className="px-2.5 py-1 rounded-[8px] border border-[var(--velum-border-strong)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium cursor-pointer"
                       >
                         Dismiss
                       </button>
@@ -15339,7 +15340,7 @@ export function WhiteboardEditor({
                           setActiveAuditFindingId(null);
                           triggerToast(`Applied suggested fix: ${finding.fixLabel}`);
                         }}
-                        className="px-2.5 py-1 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
+                        className="px-2.5 py-1 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
                       >
                         Apply Suggested Fix
                       </button>
@@ -15457,7 +15458,7 @@ export function WhiteboardEditor({
           <div
             data-testid="workshop-phase-action-strip"
             onPointerDown={(e) => e.stopPropagation()}
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-[12px] velum-floating-rail absolute top-3 left-1/2 -translate-x-1/2 z-30 shadow-[var(--velum-shadow-md)]"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-[16px] velum-floating-rail absolute top-3 left-1/2 -translate-x-1/2 z-30 shadow-[var(--velum-shadow-md)]"
           >
             {workshopStage === 'cluster' ? (
               <>
@@ -15468,7 +15469,7 @@ export function WhiteboardEditor({
                   type="button"
                   data-testid="workshop-phase-cluster-color"
                   onClick={() => handleClusterStickiesBy('color')}
-                  className="h-7 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
+                  className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
                 >
                   By Color
                 </button>
@@ -15476,7 +15477,7 @@ export function WhiteboardEditor({
                   type="button"
                   data-testid="workshop-phase-cluster-theme"
                   onClick={() => handleClusterStickiesBy('sentiment')}
-                  className="h-7 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
+                  className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
                 >
                   By Theme
                 </button>
@@ -15484,7 +15485,7 @@ export function WhiteboardEditor({
                   type="button"
                   data-testid="workshop-phase-cluster-votes"
                   onClick={() => handleClusterStickiesBy('votes')}
-                  className="h-7 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
+                  className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
                 >
                   By Votes
                 </button>
@@ -15492,7 +15493,7 @@ export function WhiteboardEditor({
                   type="button"
                   data-testid="workshop-phase-summarize-btn"
                   onClick={handleSummarizeWorkshop}
-                  className="h-7 px-2.5 rounded-[7px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer transition-colors"
+                  className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer transition-colors"
                 >
                   Summarize
                 </button>
@@ -15506,7 +15507,7 @@ export function WhiteboardEditor({
                   type="button"
                   data-testid="workshop-phase-dotvote-btn"
                   onClick={handleToggleWorkshopVoting}
-                  className={`h-7 px-2.5 rounded-[7px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                  className={`h-7 px-2.5 rounded-[8px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
                     votingSession.active
                       ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                       : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)]'
@@ -15518,7 +15519,7 @@ export function WhiteboardEditor({
                   type="button"
                   data-testid="workshop-phase-results-btn"
                   onClick={() => setShowVotingResultsModal(true)}
-                  className="h-7 px-2.5 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
+                  className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink)] cursor-pointer transition-colors"
                 >
                   Results
                 </button>
@@ -15534,7 +15535,7 @@ export function WhiteboardEditor({
                       : 'Blur teammates’ sticky notes (Blind Brainstorm)'
                   }
                   onClick={handleTogglePrivateBrainstorm}
-                  className={`h-7 px-2.5 rounded-[7px] text-[11.5px] font-medium transition-colors ${
+                  className={`h-7 px-2.5 rounded-[8px] text-[11.5px] font-medium transition-colors ${
                     privateBrainstormActive && !facilitatorMode
                       ? 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] opacity-60 cursor-not-allowed'
                       : 'bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink)] cursor-pointer'
@@ -15607,7 +15608,7 @@ export function WhiteboardEditor({
               top: `${Math.max(20, Math.min(viewportSize.height - 96, cursorChatPos.y - 12))}px`,
               opacity: fadeOpacity,
             }}
-            className="pointer-events-none absolute z-40 max-w-[240px] px-3 py-1.5 rounded-2xl rounded-bl-xs bg-indigo-600 text-white shadow-lg border border-indigo-400/50 transition-opacity duration-200"
+            className="pointer-events-none absolute z-40 max-w-[240px] px-3.5 py-1.5 rounded-[50px] rounded-bl-[6px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-[#e6e6e6]/30 transition-opacity duration-200"
           >
             <span className="text-[10.5px] font-bold opacity-85 mr-1.5">{bubble.userName}:</span>
             <span className="text-[12px] font-medium break-words">{bubble.message}</span>
@@ -15620,7 +15621,7 @@ export function WhiteboardEditor({
         <div
           data-testid="workshop-armed-stamp-pill"
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute bottom-20 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-slate-900 border border-slate-700/80 text-white shadow-[var(--velum-shadow-lg)]"
+          className="absolute bottom-20 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-[#000000] border border-[#27272a] text-[#ffffff] shadow-[0_12px_32px_rgba(0,0,0,0.18)]"
         >
           <span className="text-[16px] leading-none">{armedStamp}</span>
           <span className="text-[12px] font-semibold">
@@ -15712,7 +15713,7 @@ export function WhiteboardEditor({
           <div
             data-testid="workshop-voting-results-panel"
             onPointerDown={(e) => e.stopPropagation()}
-            className="absolute top-14 right-4 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-[14px] velum-menu-surface p-3.5 space-y-3"
+            className="absolute top-14 right-4 z-40 w-[min(22rem,calc(100vw-2rem))] rounded-[16px] velum-menu-surface p-3.5 space-y-3"
           >
             <div className="flex items-center justify-between pb-2 border-b border-[var(--velum-border)]">
               <div>
@@ -15753,7 +15754,7 @@ export function WhiteboardEditor({
                         focusElementInViewport(target);
                       }
                     }}
-                    className="w-full text-left p-2 rounded-[10px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-soft)]/50 transition-colors cursor-pointer space-y-1"
+                    className="w-full text-left p-2 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-soft)]/50 transition-colors cursor-pointer space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 min-w-0">
@@ -15822,7 +15823,7 @@ export function WhiteboardEditor({
                   type="button"
                   data-testid="voting-export-csv-btn"
                   onClick={handleExportVotingCsv}
-                  className="h-7 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                  className="h-7 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
                 >
                   Export CSV
                 </button>
@@ -15830,7 +15831,7 @@ export function WhiteboardEditor({
                   type="button"
                   data-testid="voting-export-md-btn"
                   onClick={handleExportWorkshopReportMd}
-                  className="h-7 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                  className="h-7 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
                 >
                   Report .md
                 </button>
@@ -15838,7 +15839,7 @@ export function WhiteboardEditor({
                   type="button"
                   data-testid="voting-copy-md-btn"
                   onClick={() => void handleCopyWorkshopReportMd()}
-                  className="h-7 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                  className="h-7 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
                 >
                   Copy MD
                 </button>
@@ -15853,7 +15854,7 @@ export function WhiteboardEditor({
         <div
           data-testid="workshop-summary-card-panel"
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute top-14 left-1/2 -translate-x-1/2 z-40 w-[min(25rem,calc(100vw-2rem))] rounded-[14px] velum-menu-surface p-3.5 space-y-2.5"
+          className="absolute top-14 left-1/2 -translate-x-1/2 z-40 w-[min(25rem,calc(100vw-2rem))] rounded-[16px] velum-menu-surface p-3.5 space-y-2.5"
         >
           <div className="flex items-center justify-between pb-1.5 border-b border-[var(--velum-border)]">
             <div>
@@ -16065,7 +16066,7 @@ export function WhiteboardEditor({
               left: Math.max(180, Math.min(viewportSize.width - 180, topPos.x)),
               top: Math.max(14, topPos.y - 46),
             }}
-            className="absolute -translate-x-1/2 z-40 flex items-center gap-1 px-2 py-1 rounded-[10px] velum-floating-rail shadow-[var(--velum-shadow-md)]"
+            className="absolute -translate-x-1/2 z-40 flex items-center gap-1 px-2 py-1 rounded-[8px] velum-floating-rail shadow-[var(--velum-shadow-md)]"
           >
             <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
               Crop
@@ -16395,7 +16396,7 @@ export function WhiteboardEditor({
           onPointerDown={(e) => e.stopPropagation()}
           className={`fixed ${
             workspaceMode === 'sketch' ? 'top-[54px]' : 'top-[48px]'
-          } left-3 z-50 w-[min(16.5rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-4.5rem)] overflow-y-auto velum-thin-scroll rounded-[10px] velum-menu-surface p-1.5 text-[12px]`}
+          } left-3 z-50 w-[min(16.5rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-4.5rem)] overflow-y-auto velum-thin-scroll rounded-[8px] velum-menu-surface p-1.5 text-[12px]`}
         >
           <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-[var(--velum-border)] mb-1">
             <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
@@ -16623,7 +16624,7 @@ export function WhiteboardEditor({
         <div
           data-testid="theme-grid-popover"
           onPointerDown={(e) => e.stopPropagation()}
-          className="fixed top-[48px] right-3 z-50 w-64 rounded-[10px] velum-menu-surface p-3 space-y-3 text-[12px]"
+          className="fixed top-[48px] right-3 z-50 w-64 rounded-[8px] velum-menu-surface p-3 space-y-3 text-[12px]"
         >
           <div className="flex items-center justify-between pb-1.5 border-b border-[var(--velum-border)]">
             <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
@@ -16689,7 +16690,7 @@ export function WhiteboardEditor({
                       gridSize: g.id === 'none' ? null : scene.appState.gridSize || 20,
                     })
                   }
-                  className={`h-7 px-2 rounded-[7px] border text-[11.5px] font-medium cursor-pointer transition-colors ${
+                  className={`h-7 px-2 rounded-[8px] border text-[11.5px] font-medium cursor-pointer transition-colors ${
                     activeGridStyle === g.id
                       ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                       : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -16708,18 +16709,18 @@ export function WhiteboardEditor({
         <header
           data-testid="workshop-top-bar"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`hidden sm:flex shrink-0 relative h-[44px] z-[45] bg-[var(--velum-surface)] border-b border-[var(--velum-border)] px-2 items-center justify-between gap-1.5 transition-opacity duration-200 ${
+          className={`hidden sm:flex calque-header !px-2.5 transition-opacity duration-200 ${
             zenFadeActive ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
         >
-          <div className="relative flex items-center gap-0.5 min-w-0 shrink-0">
+          <div className="relative flex items-center gap-1 min-w-0 shrink-0">
             <button
               type="button"
               data-testid="top-velum-home-btn"
               onClick={() => onBackToWorkspace()}
               title="Back to Overview (switch apps)"
               aria-label="Back to Overview"
-              className="w-7 2xl:w-auto 2xl:px-1.5 h-7 rounded-[6px] flex items-center justify-center gap-1.5 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 transition-colors"
+              className="w-8 2xl:w-auto 2xl:px-2 h-8 rounded-[8px] flex items-center justify-center gap-1.5 text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 transition-colors"
             >
               <VelumBrandMark className="w-4 h-4 shrink-0" />
               <span className="hidden 2xl:inline">Overview</span>
@@ -16732,9 +16733,9 @@ export function WhiteboardEditor({
               onClick={() => toggleMainMenu()}
               title="Board Menu"
               aria-label="Open Board Menu"
-              className={`w-7 h-7 rounded-[6px] flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+              className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
                 showMainMenu
-                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -16750,7 +16751,7 @@ export function WhiteboardEditor({
                   title={scene.title}
                   value={scene.title}
                   onChange={(e) => onUpdateScene({ ...scene, title: e.target.value })}
-                  className="bg-transparent font-semibold text-[12px] text-[var(--velum-ink)] w-20 lg:w-36 xl:w-44 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 h-7 transition-colors"
+                  className="bg-transparent font-semibold text-[12.5px] text-[var(--velum-ink)] w-24 lg:w-36 xl:w-44 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/70 rounded-[8px] px-2 h-8 transition-colors"
                 />
                 <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
                 <div className="flex items-center gap-0.5 shrink-0">
@@ -16760,7 +16761,7 @@ export function WhiteboardEditor({
                     title="Undo (⌘Z)"
                     disabled={undoStack.length === 0}
                     onClick={handleUndo}
-                    className="w-6.5 h-7 rounded-[6px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
+                    className="w-8 h-8 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
                   >
                     <IconUndo className="w-4 h-4" />
                   </button>
@@ -16770,7 +16771,7 @@ export function WhiteboardEditor({
                     title="Redo (⇧⌘Z)"
                     disabled={redoStack.length === 0}
                     onClick={handleRedo}
-                    className="w-6.5 h-7 rounded-[6px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
+                    className="w-8 h-8 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
                   >
                     <IconRedo className="w-4 h-4" />
                   </button>
@@ -16784,7 +16785,7 @@ export function WhiteboardEditor({
               <div
                 role="tablist"
                 aria-label="Workshop Phases"
-                className="flex items-center gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]"
+                className="calque-segment-track"
               >
                 {(['ideate', 'cluster', 'decide'] as WorkshopStage[]).map((stage) => {
                   const active = workshopStage === stage;
@@ -16799,11 +16800,8 @@ export function WhiteboardEditor({
                         updateAppState({ workshopStage: stage });
                         triggerToast(`Workshop phase → ${stage[0].toUpperCase() + stage.slice(1)}`);
                       }}
-                      className={`h-6.5 px-2 rounded-[6px] text-[10.5px] capitalize cursor-pointer transition-all ${
-                        active
-                          ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
-                          : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'
-                      }`}
+                      className="calque-segment-btn capitalize"
+                      data-active={active ? 'true' : 'false'}
                     >
                       {stage}
                     </button>
@@ -16915,7 +16913,7 @@ export function WhiteboardEditor({
                     <div
                       data-testid="workshop-header-timer-popover"
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="fixed top-[48px] right-[180px] z-50 w-72 rounded-[10px] velum-menu-surface p-3 space-y-2.5 text-[12px]"
+                      className="fixed top-[48px] right-[180px] z-50 w-72 rounded-[8px] velum-menu-surface p-3 space-y-2.5 text-[12px]"
                     >
                       <div className="flex items-center justify-between pb-1.5 border-b border-[var(--velum-border)]">
                         <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
@@ -17033,7 +17031,7 @@ export function WhiteboardEditor({
                                       setLofiActive(item.id === 'lofi');
                                     }
                                   }}
-                                  className={`h-7 px-2 rounded-[5px] text-[10.5px] font-semibold border cursor-pointer transition-colors ${
+                                  className={`h-7 px-2 rounded-[6px] text-[10.5px] font-semibold border cursor-pointer transition-colors ${
                                     focusSoundMode === item.id
                                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border-[var(--velum-accent)]'
                                       : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] border-[var(--velum-border)] hover:text-[var(--velum-ink)]'
@@ -17069,7 +17067,7 @@ export function WhiteboardEditor({
                               type="button"
                               data-testid="workshop-timer-toggle-btn"
                               onClick={handleToggleWorkshopTimer}
-                              className="flex-1 h-8 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer"
+                              className="flex-1 h-8 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer"
                             >
                               {timerRunning ? 'Pause' : 'Start Timer'}
                             </button>
@@ -17077,7 +17075,7 @@ export function WhiteboardEditor({
                               type="button"
                               data-testid="workshop-timer-reset-btn"
                               onClick={handleResetWorkshopTimer}
-                              className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium cursor-pointer"
+                              className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium cursor-pointer"
                             >
                               Reset
                             </button>
@@ -17098,7 +17096,7 @@ export function WhiteboardEditor({
                               type="button"
                               data-testid="workshop-stopwatch-toggle-btn"
                               onClick={() => setStopwatchRunning((r) => !r)}
-                              className="flex-1 h-8 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer"
+                              className="flex-1 h-8 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer"
                             >
                               {stopwatchRunning ? 'Pause' : stopwatchSeconds > 0 ? 'Resume' : 'Start'}
                             </button>
@@ -17106,7 +17104,7 @@ export function WhiteboardEditor({
                               type="button"
                               data-testid="workshop-stopwatch-lap-btn"
                               onClick={handleCaptureStopwatchLap}
-                              className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border-strong)] text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-semibold cursor-pointer"
+                              className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border-strong)] text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-semibold cursor-pointer"
                             >
                               Lap
                             </button>
@@ -17114,7 +17112,7 @@ export function WhiteboardEditor({
                               type="button"
                               data-testid="workshop-stopwatch-reset-btn"
                               onClick={handleResetStopwatch}
-                              className="h-8 px-2.5 rounded-[7px] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium cursor-pointer"
+                              className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium cursor-pointer"
                             >
                               Reset
                             </button>
@@ -17176,7 +17174,7 @@ export function WhiteboardEditor({
                     <div
                       data-testid="workshop-header-voting-popover"
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="fixed top-[48px] right-[120px] z-50 w-72 rounded-[10px] velum-menu-surface p-3 space-y-2.5 text-[12px]"
+                      className="fixed top-[48px] right-[120px] z-50 w-72 rounded-[8px] velum-menu-surface p-3 space-y-2.5 text-[12px]"
                     >
                       <div className="flex items-center justify-between pb-1.5 border-b border-[var(--velum-border)]">
                         <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
@@ -17210,7 +17208,7 @@ export function WhiteboardEditor({
                             })
                           }
                           placeholder="e.g. Which bet ships first?"
-                          className="w-full h-7.5 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                          className="w-full h-7.5 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
                         />
                       </div>
 
@@ -17218,7 +17216,7 @@ export function WhiteboardEditor({
                         type="button"
                         data-testid="workshop-voting-toggle-btn"
                         onClick={handleToggleWorkshopVoting}
-                        className={`w-full h-8 rounded-[7px] text-[12px] font-semibold cursor-pointer transition-colors ${
+                        className={`w-full h-8 rounded-[8px] text-[12px] font-semibold cursor-pointer transition-colors ${
                           votingSession.active
                             ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                             : 'bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)]'
@@ -17270,7 +17268,7 @@ export function WhiteboardEditor({
                         type="button"
                         data-testid="workshop-voting-end-results-btn"
                         onClick={handleEndVotingAndShowResults}
-                        className="w-full h-8 rounded-[7px] border border-[var(--velum-accent)]/45 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer transition-colors"
+                        className="w-full h-8 rounded-[8px] border border-[var(--velum-accent)]/45 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer transition-colors"
                       >
                         End Voting &amp; View Results
                       </button>
@@ -17280,7 +17278,7 @@ export function WhiteboardEditor({
                           type="button"
                           data-testid="workshop-voting-rank-btn"
                           onClick={handleHighlightTopVoted}
-                          className="h-7.5 rounded-[7px] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink)] hover:border-[var(--velum-accent)] cursor-pointer"
+                          className="h-7.5 rounded-[8px] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink)] hover:border-[var(--velum-accent)] cursor-pointer"
                         >
                           Group Top
                         </button>
@@ -17288,7 +17286,7 @@ export function WhiteboardEditor({
                           type="button"
                           data-testid="workshop-voting-reset-btn"
                           onClick={handleResetWorkshopVotes}
-                          className="h-7.5 rounded-[7px] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-danger)] cursor-pointer"
+                          className="h-7.5 rounded-[8px] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-danger)] cursor-pointer"
                         >
                           Reset Votes
                         </button>
@@ -17321,7 +17319,7 @@ export function WhiteboardEditor({
                     <div
                       data-testid="workshop-playbook-popover"
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="fixed top-[48px] right-[180px] z-50 w-76 rounded-[12px] velum-menu-surface p-3 space-y-2.5 text-[12px]"
+                      className="fixed top-[48px] right-[180px] z-50 w-76 rounded-[16px] velum-menu-surface p-3 space-y-2.5 text-[12px]"
                     >
                       <div className="flex items-center justify-between pb-1.5 border-b border-[var(--velum-border)]">
                         <div>
@@ -17382,7 +17380,7 @@ export function WhiteboardEditor({
                             handleExportWorkshopReportMd();
                             setWorkshopHeaderPopover(null);
                           }}
-                          className="flex-1 h-7.5 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer"
+                          className="flex-1 h-7.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer"
                         >
                           Export Action Report (.md)
                         </button>
@@ -17393,7 +17391,7 @@ export function WhiteboardEditor({
                             setShowVotingResultsModal(true);
                             setWorkshopHeaderPopover(null);
                           }}
-                          className="h-7.5 px-2.5 rounded-[7px] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink)] hover:border-[var(--velum-accent)] cursor-pointer"
+                          className="h-7.5 px-2.5 rounded-[8px] border border-[var(--velum-border)] text-[11.5px] font-medium text-[var(--velum-ink)] hover:border-[var(--velum-accent)] cursor-pointer"
                         >
                           Results
                         </button>
@@ -17495,7 +17493,7 @@ export function WhiteboardEditor({
                   <span className="hidden 2xl:inline">{privateBrainstormActive ? 'Reveal' : 'Private'}</span>
                 </button>
 
-                <div className="hidden xl:flex items-center gap-0.5">
+                <div className="hidden 2xl:flex items-center gap-0.5">
                 <button
                   type="button"
                   data-testid="workshop-header-spotlight-btn"
@@ -17586,7 +17584,7 @@ export function WhiteboardEditor({
                     <div
                       data-testid="workshop-header-audio-popover"
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="fixed top-[48px] right-[120px] z-50 w-80 rounded-[12px] velum-menu-surface p-3 space-y-2.5 text-[12px]"
+                      className="fixed top-[48px] right-[120px] z-50 w-80 rounded-[16px] velum-menu-surface p-3 space-y-2.5 text-[12px]"
                     >
                       <div className="flex items-center justify-between pb-1.5 border-b border-[var(--velum-border)]">
                         <div className="flex items-center gap-2">
@@ -17636,7 +17634,7 @@ export function WhiteboardEditor({
                           type="button"
                           data-testid="workshop-rtc-mic-btn"
                           onClick={() => void handleToggleHuddleAudio()}
-                          className="h-8 px-2 rounded-[7px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                          className="h-8 px-2 rounded-[8px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                         >
                           {localMediaActive ? (audioMuted ? 'Unmute' : 'Mute') : 'Join Mic'}
                         </button>
@@ -17644,7 +17642,7 @@ export function WhiteboardEditor({
                           type="button"
                           data-testid="workshop-rtc-screen-btn"
                           onClick={() => void handleToggleHuddleScreen()}
-                          className="h-8 px-2 rounded-[7px] border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
+                          className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer whitespace-nowrap"
                         >
                           {screenSharing ? 'Stop Share' : 'Share'}
                         </button>
@@ -17652,7 +17650,7 @@ export function WhiteboardEditor({
                           type="button"
                           data-testid="workshop-huddle-captions-btn"
                           onClick={handleToggleCaptions}
-                          className={`h-8 px-2 rounded-[7px] border text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
+                          className={`h-8 px-2 rounded-[8px] border text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
                             captionsEnabled
                               ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                               : 'border-[var(--velum-border)] text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
@@ -17724,12 +17722,12 @@ export function WhiteboardEditor({
                             value={captionDraft}
                             onChange={(e) => setCaptionDraft(e.target.value)}
                             placeholder="Add live caption / decision..."
-                            className="flex-1 h-7 px-2 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)]"
+                            className="flex-1 h-7 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)]"
                           />
                           <button
                             type="submit"
                             data-testid="workshop-huddle-caption-submit"
-                            className="h-7 px-2 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
+                            className="h-7 px-2 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
                           >
                             Log
                           </button>
@@ -17747,8 +17745,8 @@ export function WhiteboardEditor({
                       )}
                     </div>
                   )}
-                {/* Compact Session & Room menu for mid-width screens (< 1280px) */}
-                <div className="relative xl:hidden">
+                {/* Compact Session & Room menu for mid-width screens (< 1536px) */}
+                <div className="relative 2xl:hidden">
                   <button
                     type="button"
                     data-testid="workshop-header-room-compact-btn"
@@ -17758,19 +17756,20 @@ export function WhiteboardEditor({
                       closeAllTransientPopovers();
                       setWorkshopHeaderPopover(next);
                     }}
-                    className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`h-8 px-2 rounded-[8px] text-[12px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                       spotlightPeerId || localMediaActive || raisedHands.length > 0 || workshopHeaderPopover === 'room-compact'
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
                         : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                     }`}
                   >
-                    <span>Room ▾</span>
+                    <span>Room</span>
+                    <IconChevronDown className="w-3 h-3 opacity-65" />
                   </button>
                   {workshopHeaderPopover === 'room-compact' && (
                     <div
                       data-testid="workshop-header-room-compact-popover"
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="fixed top-[48px] right-[110px] z-50 w-52 rounded-[10px] velum-menu-surface p-1.5 space-y-0.5 text-[12px]"
+                      className="fixed top-[48px] right-[110px] z-50 w-52 rounded-[8px] velum-menu-surface p-1.5 space-y-0.5 text-[12px]"
                     >
                       <button
                         type="button"
@@ -17836,7 +17835,7 @@ export function WhiteboardEditor({
                   closeAllTransientPopovers();
                   setShowCommandPalette(true);
                 }}
-                className="h-7 px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent-ink)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <IconSearch className="w-3.5 h-3.5 shrink-0" />
                 <kbd className="font-mono-tabular text-[10px] opacity-75">⌘K</kbd>
@@ -17849,15 +17848,15 @@ export function WhiteboardEditor({
                 title={`Comments & Notification Inbox (${workshopNotifications.unreadCount} unread) (C)`}
                 aria-label="Comments and Inbox"
                 onClick={() => toggleCommentsDrawer()}
-                className={`h-7 px-1.5 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`h-8 px-2 rounded-[8px] text-[12px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   tool === 'comment' || showCommentsDrawer
-                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
                     : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
                 <IconComment className="w-4 h-4" />
                 {(scene.comments.filter((c) => !c.resolved).length > 0 || workshopNotifications.unreadCount > 0) && (
-                  <span className="font-mono-tabular text-[10.5px] font-semibold px-1 rounded bg-[var(--velum-accent)] text-[var(--velum-on-accent)]">
+                  <span className="font-mono-tabular text-[10px] font-semibold px-1 rounded-[4px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)]">
                     {scene.comments.filter((c) => !c.resolved).length || workshopNotifications.unreadCount}
                   </span>
                 )}
@@ -17874,9 +17873,9 @@ export function WhiteboardEditor({
                   closeAllTransientPopovers();
                   setShowThemeGridPopover(next);
                 }}
-                className={`w-7 h-7 rounded-[6px] flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+                className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
                   showThemeGridPopover
-                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
                     : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -17892,7 +17891,7 @@ export function WhiteboardEditor({
                   closeAllTransientPopovers();
                   setShowShareModal(true);
                 }}
-                className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium text-[var(--velum-ink)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="calque-btn-secondary"
               >
                 <IconShare className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" />
                 <span className="hidden lg:inline">Share</span>
@@ -17909,7 +17908,7 @@ export function WhiteboardEditor({
                   setShowSlideOverview(false);
                   setIsPresenting(true);
                 }}
-                className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="calque-btn-primary"
               >
                 <IconPlay className="w-3.5 h-3.5" />
                 <span>Present</span>
@@ -17924,7 +17923,7 @@ export function WhiteboardEditor({
         <header
           data-testid="architect-top-bar"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`hidden sm:flex shrink-0 relative h-[44px] z-[45] bg-[var(--velum-surface)] border-b border-[var(--velum-border)] px-3 items-center justify-between gap-2 transition-opacity duration-200 ${
+          className={`hidden sm:flex calque-header transition-opacity duration-200 ${
             zenFadeActive ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
         >
@@ -17935,10 +17934,10 @@ export function WhiteboardEditor({
               onClick={() => onBackToWorkspace()}
               title="Back to Overview (switch apps)"
               aria-label="Back to Overview"
-              className="h-7 px-2 rounded-[6px] flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 transition-colors"
+              className="h-8 px-2 rounded-[8px] flex items-center gap-1.5 text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 transition-colors"
             >
               <VelumBrandMark className="w-4 h-4 shrink-0" />
-              <span className="hidden lg:inline">Overview</span>
+              <span className="hidden 2xl:inline">Overview</span>
             </button>
 
             <button
@@ -17948,9 +17947,9 @@ export function WhiteboardEditor({
               onClick={() => toggleMainMenu()}
               title="Architecture Menu"
               aria-label="Open Architecture Menu"
-              className={`w-7 h-7 rounded-[6px] flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+              className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
                 showMainMenu
-                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                  ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -17966,7 +17965,7 @@ export function WhiteboardEditor({
                   title={scene.title}
                   value={scene.title}
                   onChange={(e) => onUpdateScene({ ...scene, title: e.target.value })}
-                  className="bg-transparent font-semibold text-[13px] text-[var(--velum-ink)] w-36 md:w-44 xl:w-56 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 h-7 transition-colors"
+                  className="bg-transparent font-semibold text-[13px] text-[var(--velum-ink)] w-28 lg:w-32 2xl:w-56 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/70 rounded-[8px] px-2 h-8 transition-colors"
                 />
                 {architectView === 'maps' && (
                   <>
@@ -17978,7 +17977,7 @@ export function WhiteboardEditor({
                         title="Undo (⌘Z)"
                         disabled={undoStack.length === 0}
                         onClick={handleUndo}
-                        className="w-7 h-7 rounded-[6px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
+                        className="w-8 h-8 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
                       >
                         <IconUndo className="w-4 h-4" />
                       </button>
@@ -17988,7 +17987,7 @@ export function WhiteboardEditor({
                         title="Redo (⇧⌘Z)"
                         disabled={redoStack.length === 0}
                         onClick={handleRedo}
-                        className="w-7 h-7 rounded-[6px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
+                        className="w-8 h-8 rounded-[8px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] disabled:opacity-35 cursor-pointer"
                       >
                         <IconRedo className="w-4 h-4" />
                       </button>
@@ -18050,10 +18049,10 @@ export function WhiteboardEditor({
                   closeAllTransientPopovers();
                   setShowCommandPalette(true);
                 }}
-                className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] hover:border-[var(--velum-accent)]/40 text-[12px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent-ink)] hover:border-[var(--velum-accent)]/40 text-[12px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <IconSearch className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden xl:inline">Search</span>
+                <span className="hidden 2xl:inline">Search</span>
                 <kbd className="font-mono-tabular text-[10px] opacity-75">⌘K</kbd>
               </button>
 
@@ -18065,15 +18064,15 @@ export function WhiteboardEditor({
                   title="Comments & Pinned Review Threads (C)"
                   aria-label="Comments"
                   onClick={() => toggleCommentsDrawer()}
-                  className={`h-7 px-2 rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  className={`h-8 px-2 rounded-[8px] text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     tool === 'comment' || showCommentsDrawer
-                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
                       : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                   }`}
                 >
                   <IconComment className="w-4 h-4" />
                   {scene.comments.filter((c) => !c.resolved).length > 0 && (
-                    <span className="font-mono-tabular text-[10.5px] font-semibold px-1 rounded bg-[var(--velum-accent)] text-[var(--velum-on-accent)]">
+                    <span className="font-mono-tabular text-[10px] font-semibold px-1 rounded-[4px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)]">
                       {scene.comments.filter((c) => !c.resolved).length}
                     </span>
                   )}
@@ -18091,9 +18090,9 @@ export function WhiteboardEditor({
                   closeAllTransientPopovers();
                   setShowThemeGridPopover(next);
                 }}
-                className={`w-8 h-8 rounded-[6px] flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+                className={`w-8 h-8 rounded-[8px] flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
                   showThemeGridPopover
-                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
                     : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -18109,7 +18108,7 @@ export function WhiteboardEditor({
                   closeAllTransientPopovers();
                   setShowShareModal(true);
                 }}
-                className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium text-[var(--velum-ink)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="calque-btn-secondary"
               >
                 <IconShare className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" />
                 <span>Share</span>
@@ -18126,7 +18125,7 @@ export function WhiteboardEditor({
                   setShowSlideOverview(false);
                   setIsPresenting(true);
                 }}
-                className="h-7 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="calque-btn-primary"
               >
                 <IconPlay className="w-3.5 h-3.5" />
                 <span>Present</span>
@@ -18142,14 +18141,14 @@ export function WhiteboardEditor({
                     title="Toggle Diagram-as-Code & Spec Panel"
                     aria-label="Toggle Diagram-as-Code and Spec Panel"
                     onClick={() => setArchRightOpen((v) => !v)}
-                    className={`h-7 px-2.5 rounded-[7px] border text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       archRightOpen
-                        ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                        ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
                         : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                     }`}
                   >
                     <IconSidebarRight className="w-3.5 h-3.5" />
-                    <span>Code &amp; Spec</span>
+                    <span>Code<span className="hidden 2xl:inline"> &amp; Spec</span></span>
                   </button>
                 </>
               )}
@@ -19054,7 +19053,7 @@ export function WhiteboardEditor({
                   setShowMainMenu(false);
                   onOpenTemplateStudio({ mode: 'insert' });
                 }}
-                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[10px] hover:bg-[var(--velum-accent-soft)] font-semibold text-[var(--velum-accent)] cursor-pointer"
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[8px] hover:bg-[var(--velum-accent-soft)] font-semibold text-[var(--velum-accent)] cursor-pointer"
               >
                 <IconFlowGraph className="w-4 h-4" />
                 <span>Insert Diagram Template</span>
@@ -19068,7 +19067,7 @@ export function WhiteboardEditor({
                   setShowMainMenu(false);
                   onOpenNewCanvasModal();
                 }}
-                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[10px] hover:bg-[var(--velum-accent-soft)] font-semibold text-[var(--velum-accent)] cursor-pointer"
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[8px] hover:bg-[var(--velum-accent-soft)] font-semibold text-[var(--velum-accent)] cursor-pointer"
               >
                 <IconPlus className="w-4 h-4" />
                 <span>New Canvas from Template</span>
@@ -19080,7 +19079,7 @@ export function WhiteboardEditor({
                 setShowMainMenu(false);
                 onBackToWorkspace();
               }}
-              className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[10px] hover:bg-[var(--velum-accent-soft)] font-semibold text-[var(--velum-accent)] cursor-pointer"
+              className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[8px] hover:bg-[var(--velum-accent-soft)] font-semibold text-[var(--velum-accent)] cursor-pointer"
             >
               <IconFolder className="w-4 h-4" />
               <span>Back to Calque Workspace</span>
@@ -19091,7 +19090,7 @@ export function WhiteboardEditor({
                 setShowMainMenu(false);
                 onBackToMarketing();
               }}
-              className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[10px] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer"
+              className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[8px] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer"
             >
               <VelumBrandMark className="w-4 h-4" />
               <span>Calque Overview</span>
@@ -19102,7 +19101,7 @@ export function WhiteboardEditor({
                 setShowMainMenu(false);
                 void handleOpenLocalFile();
               }}
-              className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[10px] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer"
+              className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[8px] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer"
             >
               <IconUpload className="w-4 h-4 text-[var(--velum-ink-muted)]" />
               <span>Open Local .excalidraw</span>
@@ -19113,7 +19112,7 @@ export function WhiteboardEditor({
                 setShowMainMenu(false);
                 void handleSaveLocalFile();
               }}
-              className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[10px] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer"
+              className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[8px] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer"
             >
               <IconDownload className="w-4 h-4 text-[var(--velum-pine)]" />
               <span>Save to Local File</span>
@@ -19126,7 +19125,7 @@ export function WhiteboardEditor({
                 setShowMainMenu(false);
                 triggerToast('Canvas cleared (Undo to restore)');
               }}
-              className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[10px] text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 font-medium cursor-pointer"
+              className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[8px] text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 font-medium cursor-pointer"
             >
               <IconTrash className="w-4 h-4" />
               <span>Clear Canvas</span>
@@ -19204,7 +19203,7 @@ export function WhiteboardEditor({
           {showSlideOverview && frames.length > 0 && (
             <div
               data-testid="presentation-slide-overview"
-              className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[min(36rem,calc(100vw-2rem))] rounded-[16px] bg-[#161a23]/95 text-[#f1f5f9] border border-white/12 shadow-2xl p-3.5 backdrop-blur-md"
+              className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[min(36rem,calc(100vw-2rem))] rounded-[16px] bg-[#161a23]/95 text-[#f1f5f9] border border-white/12 shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-3.5 backdrop-blur-md"
             >
               <div className="flex items-center justify-between mb-2.5">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-white/65">
@@ -19229,10 +19228,10 @@ export function WhiteboardEditor({
                         setActiveSlideIndex(idx);
                         setShowSlideOverview(false);
                       }}
-                      className={`p-2.5 rounded-[10px] border text-left transition-all cursor-pointer ${
+                      className={`p-2.5 rounded-[8px] border text-left transition-all cursor-pointer ${
                         active
-                          ? 'border-[#6366F1] bg-[#6366F1]/20 text-white'
-                          : 'border-white/10 bg-white/5 hover:bg-white/10 text-white/80'
+                          ? 'border-[#ffffff] bg-[#ffffff] text-[#000000]'
+                          : 'border-white/10 bg-white/5 hover:bg-white/10 text-white/85'
                       }`}
                     >
                       <div className="text-[10px] font-mono text-white/50">SLIDE {idx + 1}</div>
@@ -19249,7 +19248,7 @@ export function WhiteboardEditor({
           {showSpeakerNotes && frames[activeSlideIndex] && (
             <div
               data-testid="presentation-speaker-notes"
-              className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[min(36rem,calc(100vw-2rem))] rounded-[14px] bg-[#161a23]/95 text-[#f1f5f9] border border-white/12 shadow-2xl p-3.5 backdrop-blur-md space-y-2"
+              className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[min(36rem,calc(100vw-2rem))] rounded-[24px] bg-[#141416] text-[#ffffff] border border-[#27272a] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 space-y-2"
             >
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-semibold uppercase tracking-[0.06em] text-white/65">
@@ -19273,21 +19272,21 @@ export function WhiteboardEditor({
                   })
                 }
                 placeholder="Type talking points for this slide..."
-                className="w-full p-2.5 rounded-[9px] bg-white/8 border border-white/15 text-[12.5px] text-white placeholder:text-white/40 focus:outline-none focus:border-[#818CF8] resize-none"
+                className="w-full p-2.5 rounded-[8px] bg-white/8 border border-white/15 text-[12.5px] text-white placeholder:text-white/40 focus:outline-none focus:border-[#818CF8] resize-none"
               />
             </div>
           )}
 
           <div
             data-testid="presentation-control-bar"
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-3.5 py-2 rounded-[14px] bg-[#161a23]/94 text-[#f1f5f9] shadow-2xl border border-white/12 backdrop-blur-md max-w-[calc(100vw-24px)] overflow-x-auto"
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-3.5 py-2 rounded-[50px] bg-[#141416] text-[#ffffff] shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-[#27272a] max-w-[calc(100vw-24px)] overflow-x-auto"
           >
             <button
               type="button"
               aria-label="Previous Slide"
               disabled={activeSlideIndex <= 0}
               onClick={() => setActiveSlideIndex((i) => Math.max(0, i - 1))}
-              className="p-1.5 rounded-[8px] hover:bg-white/10 disabled:opacity-30 cursor-pointer shrink-0"
+              className="w-7 h-7 rounded-full hover:bg-white/10 flex items-center justify-center disabled:opacity-30 cursor-pointer shrink-0"
             >
               <IconChevronLeft className="w-4 h-4" />
             </button>
@@ -19304,7 +19303,7 @@ export function WhiteboardEditor({
                   handleAutoWrapBoardAsSlide();
                   setActiveSlideIndex(0);
                 }}
-                className="px-2.5 py-1 rounded-[8px] bg-[#6366F1] hover:bg-[#4F46E5] text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3 py-1 rounded-[50px] bg-[#ffffff] text-[#000000] hover:opacity-90 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
               >
                 + Auto-Frame Slide 1
               </button>
@@ -19314,7 +19313,7 @@ export function WhiteboardEditor({
               aria-label="Next Slide"
               disabled={activeSlideIndex >= Math.max(0, frames.length - 1)}
               onClick={() => setActiveSlideIndex((i) => Math.min(frames.length - 1, i + 1))}
-              className="p-1.5 rounded-[8px] hover:bg-white/10 disabled:opacity-30 cursor-pointer shrink-0"
+              className="w-7 h-7 rounded-full hover:bg-white/10 flex items-center justify-center disabled:opacity-30 cursor-pointer shrink-0"
             >
               <IconChevronRight className="w-4 h-4" />
             </button>
@@ -19328,8 +19327,8 @@ export function WhiteboardEditor({
                 setShowSpeakerNotes(false);
                 setShowSlideOverview((v) => !v);
               }}
-              className={`px-2.5 py-1 rounded-[8px] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                showSlideOverview ? 'bg-[#6366F1] text-white' : 'bg-white/10 hover:bg-white/20'
+              className={`px-3 py-1 rounded-[50px] text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                showSlideOverview ? 'bg-[#ffffff] text-[#000000]' : 'bg-white/10 hover:bg-white/20'
               }`}
             >
               Overview
@@ -19341,8 +19340,8 @@ export function WhiteboardEditor({
                 setShowSlideOverview(false);
                 setShowSpeakerNotes((v) => !v);
               }}
-              className={`px-2.5 py-1 rounded-[8px] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                showSpeakerNotes ? 'bg-[#6366F1] text-white' : 'bg-white/10 hover:bg-white/20'
+              className={`px-3 py-1 rounded-[50px] text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                showSpeakerNotes ? 'bg-[#ffffff] text-[#000000]' : 'bg-white/10 hover:bg-white/20'
               }`}
             >
               Notes
@@ -19352,8 +19351,8 @@ export function WhiteboardEditor({
               data-testid="presentation-spotlight-btn"
               onClick={() => setSpotlightEnabled((v) => !v)}
               title="Dim everything outside the active slide frame (S)"
-              className={`px-2.5 py-1 rounded-[8px] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                spotlightEnabled ? 'bg-[#6366F1] text-white' : 'bg-white/10 hover:bg-white/20'
+              className={`px-3 py-1 rounded-[50px] text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                spotlightEnabled ? 'bg-[#ffffff] text-[#000000]' : 'bg-white/10 hover:bg-white/20'
               }`}
             >
               Spotlight
@@ -19433,7 +19432,7 @@ export function WhiteboardEditor({
       {ghostPreview && (
         <div
           data-testid="ghost-preview-banner"
-          className="fixed top-[160px] xl:top-[108px] left-1/2 -translate-x-1/2 z-40 flex items-center gap-2.5 px-3.5 py-2 rounded-[12px] bg-[var(--velum-surface)]/95 border border-[var(--velum-accent)] shadow-[var(--velum-shadow-md)] backdrop-blur-md text-xs max-w-[92vw]"
+          className="fixed top-[160px] xl:top-[108px] left-1/2 -translate-x-1/2 z-40 flex items-center gap-2.5 px-3.5 py-2 rounded-[16px] bg-[var(--velum-surface)]/95 border border-[var(--velum-accent)] shadow-[var(--velum-shadow-md)] backdrop-blur-md text-xs max-w-[92vw]"
         >
           <span className="font-semibold text-[var(--velum-ink)] truncate max-w-[340px]">
             Ghost Preview: {ghostPreview.summary}
@@ -19445,7 +19444,7 @@ export function WhiteboardEditor({
             type="button"
             data-testid="accept-ghost-preview-btn"
             onClick={handleAcceptGhostPreview}
-            className="px-2.5 py-1 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            className="px-2.5 py-1 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0"
           >
             Accept &amp; Commit
           </button>
@@ -19456,7 +19455,7 @@ export function WhiteboardEditor({
               setGhostPreview(null);
               triggerToast('Discarded ghost preview');
             }}
-            className="px-2 py-1 rounded-[7px] border border-[var(--velum-border-strong)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            className="px-2 py-1 rounded-[8px] border border-[var(--velum-border-strong)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0"
           >
             Discard
           </button>
@@ -19465,7 +19464,7 @@ export function WhiteboardEditor({
 
       {/* Phase 3 (P2.3): Floating Visual Diff Inspection Banner */}
       {activeDiff && activeDiffCheckpoint && (
-        <div className="fixed top-[160px] xl:top-[108px] left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 px-3.5 py-2 rounded-[12px] bg-[var(--velum-surface)]/95 border border-[var(--velum-border-strong)] shadow-[var(--velum-shadow-md)] backdrop-blur-md text-xs">
+        <div className="fixed top-[160px] xl:top-[108px] left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 px-3.5 py-2 rounded-[16px] bg-[var(--velum-surface)]/95 border border-[var(--velum-border-strong)] shadow-[var(--velum-shadow-md)] backdrop-blur-md text-xs">
           <span className="font-semibold text-[var(--velum-ink)]">
             Diff vs &ldquo;{activeDiffCheckpoint.label}&rdquo;
           </span>
@@ -19475,7 +19474,7 @@ export function WhiteboardEditor({
           <button
             type="button"
             onClick={() => setDiffCheckpointId(null)}
-            className="px-2 py-1 rounded-[7px] border border-[var(--velum-border-strong)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer transition-colors"
+            className="px-2 py-1 rounded-[8px] border border-[var(--velum-border-strong)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer transition-colors"
           >
             Exit Diff
           </button>
@@ -19972,7 +19971,7 @@ export function WhiteboardEditor({
         <div
           data-testid="studio-toast"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`fixed left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-xl bg-[var(--velum-ink)] text-[var(--velum-surface)] text-xs font-medium shadow-xl velum-animate-in inline-flex items-center gap-2.5 ${
+          className={`fixed left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-xl bg-[var(--velum-ink)] text-[var(--velum-surface)] text-xs font-medium shadow-[0_4px_16px_rgba(0,0,0,0.06)] velum-animate-in inline-flex items-center gap-2.5 ${
             toastAction ? 'pointer-events-auto' : 'pointer-events-none'
           } ${
             isPresenting

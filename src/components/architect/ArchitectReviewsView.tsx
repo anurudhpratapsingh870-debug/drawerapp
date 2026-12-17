@@ -161,7 +161,7 @@ export function ArchitectReviewsView({
                 <div
                   key={rule.id}
                   data-testid={`architect-rule-${rule.id}`}
-                  className="rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-2"
+                  className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-2"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-0.5 min-w-0">
@@ -206,7 +206,7 @@ export function ArchitectReviewsView({
                           key={elId}
                           type="button"
                           onClick={() => onJumpToMap(elId)}
-                          className="h-6 px-2 rounded-[5px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/50 text-[11px] font-medium text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer"
+                          className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/50 text-[11px] font-medium text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer"
                         >
                           <IconFlowGraph className="w-3 h-3 text-[var(--velum-accent)]" />
                           <span>{elementNameById.get(elId) || elId}</span>
@@ -225,7 +225,7 @@ export function ArchitectReviewsView({
           data-testid="architect-review-signoff"
           className="lg:col-span-4 space-y-4"
         >
-          <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-4">
+          <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--velum-border)] pb-3">
               <div className="flex items-center gap-2 text-[12px] font-semibold">
                 <IconCheckCircle className="w-4 h-4 text-[var(--velum-accent)]" />
@@ -269,7 +269,7 @@ export function ArchitectReviewsView({
                 type="button"
                 data-testid="architect-review-approve-btn"
                 onClick={() => commitReviewDecision('approved', 'approved')}
-                className="w-full h-8 rounded-[7px] bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full h-8 rounded-[8px] bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <IconCheck className="w-3.5 h-3.5" />
                 <span>Approve Architecture</span>
@@ -279,7 +279,7 @@ export function ArchitectReviewsView({
                   type="button"
                   data-testid="architect-review-inreview-btn"
                   onClick={() => commitReviewDecision('in_review', 'pending')}
-                  className="h-8 rounded-[7px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer"
+                  className="h-8 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium cursor-pointer"
                 >
                   Mark In Review
                 </button>
@@ -289,7 +289,7 @@ export function ArchitectReviewsView({
                   onClick={() =>
                     commitReviewDecision('changes_requested', 'changes_requested')
                   }
-                  className="h-8 rounded-[7px] border border-rose-500/35 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-[11.5px] font-medium cursor-pointer"
+                  className="h-8 rounded-[8px] border border-rose-500/35 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-[11.5px] font-medium cursor-pointer"
                 >
                   Request Changes
                 </button>

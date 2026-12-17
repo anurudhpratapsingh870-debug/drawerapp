@@ -126,7 +126,7 @@ export function LocalVaultPanel({
       {importNotice && (
         <div
           role={importNotice.ok ? 'status' : 'alert'}
-          className={`px-4 py-3 rounded-[11px] border text-xs flex items-center gap-2 ${
+          className={`px-4 py-3 rounded-[8px] border text-xs flex items-center gap-2 ${
             importNotice.ok
               ? 'border-[var(--velum-pine)]/40 bg-[var(--velum-surface)] text-[var(--velum-pine)]'
               : 'border-[var(--velum-danger)]/50 bg-[var(--velum-surface)] text-[var(--velum-danger)]'
@@ -138,7 +138,7 @@ export function LocalVaultPanel({
       )}
 
       {quarantinedCount > 0 && (
-        <div className="px-4 py-3 rounded-[11px] border border-[var(--velum-danger)]/45 bg-[var(--velum-surface)] text-xs text-[var(--velum-danger)]">
+        <div className="px-4 py-3 rounded-[8px] border border-[var(--velum-danger)]/45 bg-[var(--velum-surface)] text-xs text-[var(--velum-danger)]">
           Recovered workspace safely: {quarantinedCount} malformed record{quarantinedCount === 1 ? '' : 's'} quarantined so your valid boards stayed intact.
         </div>
       )}

@@ -193,7 +193,7 @@ export function FrameNodeRenderer({
             {tabs.map((tab, idx) => (
               <div
                 key={`${tab}-${idx}`}
-                className="flex-1 min-w-0 h-full rounded-[7px] flex items-center justify-center text-[11px] font-medium overflow-hidden px-1.5"
+                className="flex-1 min-w-0 h-full rounded-[8px] flex items-center justify-center text-[11px] font-medium overflow-hidden px-1.5"
                 style={
                   idx === 0
                     ? { backgroundColor: palette.accent, color: palette.accentText }
@@ -269,7 +269,7 @@ export function FrameNodeRenderer({
               {navItems.map((item, idx) => (
                 <div
                   key={`${item}-${idx}`}
-                  className="px-2.5 py-1.5 rounded-[7px] text-[12px] font-medium truncate"
+                  className="px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium truncate"
                   style={
                     idx === 0
                       ? { backgroundColor: palette.accent, color: palette.accentText }
@@ -337,7 +337,7 @@ export function FrameNodeRenderer({
             {items.map((tab, idx) => (
               <div
                 key={`${tab}-${idx}`}
-                className="flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-[7px]"
+                className="flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-[8px]"
                 style={{ opacity: idx === 0 ? 1 : 0.6 }}
               >
                 <span
