@@ -167,6 +167,19 @@ interface CollabRoom {
 }
 
 const collabRooms = new Map<string, CollabRoom>();
+const deckLiveWsRooms = new Map<string, Set<WebSocket>>();
+
+function broadcastDeckLiveRoom(sessionId: string, payload: unknown, excludeWs?: WebSocket) {
+  const peers = deckLiveWsRooms.get(sessionId);
+  if (!peers || peers.size === 0) return;
+  const serialized = JSON.stringify(payload);
+  for (const peerWs of peers) {
+    if (peerWs === excludeWs) continue;
+    if (peerWs.readyState === WebSocket.OPEN) {
+      peerWs.send(serialized);
+    }
+  }
+}
 
 function broadcastToRoom(roomId: string, payload: unknown, excludeClientId?: string) {
   const room = collabRooms.get(roomId);
@@ -4116,6 +4129,7 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
       author: string;
       createdAt: number;
     }>;
+    pollVotes?: Record<string, Record<string, string>>;
     participantCount: number;
     updatedAt: string;
   }
@@ -4133,6 +4147,18 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
     }>;
   }
 
+  interface ServerReviewRoomComment {
+    id: string;
+    slideId: string;
+    slideIdx?: number;
+    author: string;
+    text: string;
+    xPct?: number;
+    yPct?: number;
+    resolved?: boolean;
+    createdAt: string;
+  }
+
   interface ServerReviewRoomRecord {
     roomId: string;
     deckSceneId: string;
@@ -4140,6 +4166,13 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
     config: Record<string, unknown>;
     deckState: Record<string, unknown>;
     linkedBoards: Array<Record<string, unknown>>;
+    comments?: ServerReviewRoomComment[];
+    approval?: {
+      status: 'pending' | 'approved' | 'changes_requested';
+      reviewer?: string;
+      note?: string;
+      updatedAt: string;
+    };
     updatedAt: string;
   }
 
@@ -4155,9 +4188,15 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
 
   async function writeJsonMap<T>(filePath: string, map: Record<string, T>): Promise<void> {
     await fs.mkdir(dataDir, { recursive: true });
-    const tmp = `${filePath}.${Date.now()}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(map, null, 2), 'utf-8');
-    await fs.rename(tmp, filePath);
+    const serialized = JSON.stringify(map, null, 2);
+    const tmp = `${filePath}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}.tmp`;
+    await fs.writeFile(tmp, serialized, 'utf-8');
+    try {
+      await fs.rename(tmp, filePath);
+    } catch {
+      await fs.writeFile(filePath, serialized, 'utf-8');
+      await fs.unlink(tmp).catch(() => undefined);
+    }
   }
 
   // Create or sync a live audience session
@@ -4192,12 +4231,14 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
           },
         ],
         reactions: existing?.reactions || [],
+        pollVotes: existing?.pollVotes || {},
         participantCount: Math.max(1, existing?.participantCount || 1),
         updatedAt: new Date().toISOString(),
       };
       sessions[sessionId] = next;
       await writeJsonMap(deckLiveFile, sessions);
       broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session: next });
+      broadcastDeckLiveRoom(sessionId, { type: 'deck-live:update', session: next });
       res.status(201).json({ ok: true, session: next });
     } catch (err) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to start live session.' });
@@ -4227,29 +4268,57 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
     const kind = typeof req.body?.kind === 'string' ? req.body.kind : '';
     const slideId = typeof req.body?.slideId === 'string' ? req.body.slideId : '';
 
+    let alreadyVoted = false;
     if (kind === 'vote' && slideId && typeof req.body?.optionId === 'string') {
       const optionId = req.body.optionId;
-      session.slides = session.slides.map((s) => {
-        if (s.id !== slideId || !s.poll || typeof s.poll !== 'object') return s;
-        const poll = s.poll as {
-          enabled?: boolean;
-          question?: string;
-          options?: Array<{ id: string; label: string; votes: number }>;
-          ratingScores?: number[];
-        };
-        const options = Array.isArray(poll.options) ? poll.options : [];
-        const optIdx = options.findIndex((o) => o.id === optionId);
-        return {
-          ...s,
-          poll: {
-            ...poll,
-            options: options.map((o) => (o.id === optionId ? { ...o, votes: (Number(o.votes) || 0) + 1 } : o)),
-            ratingScores: Array.isArray(poll.ratingScores)
-              ? poll.ratingScores.map((c, i) => (i === optIdx ? (Number(c) || 0) + 1 : c))
-              : undefined,
-          },
-        };
-      });
+      const voterId =
+        typeof req.body?.voterId === 'string' && req.body.voterId.trim()
+          ? req.body.voterId.trim().slice(0, 64)
+          : '';
+      session.pollVotes = session.pollVotes || {};
+      const slideVotes = session.pollVotes[slideId] || {};
+      const prevOptionId = voterId ? slideVotes[voterId] : undefined;
+
+      if (voterId && prevOptionId === optionId) {
+        alreadyVoted = true;
+      } else {
+        if (voterId) {
+          slideVotes[voterId] = optionId;
+          session.pollVotes[slideId] = slideVotes;
+        }
+        session.slides = session.slides.map((s) => {
+          if (s.id !== slideId || !s.poll || typeof s.poll !== 'object') return s;
+          const poll = s.poll as {
+            enabled?: boolean;
+            question?: string;
+            options?: Array<{ id: string; label: string; votes: number }>;
+            ratingScores?: number[];
+          };
+          const options = Array.isArray(poll.options) ? poll.options : [];
+          const optIdx = options.findIndex((o) => o.id === optionId);
+          const prevIdx = prevOptionId ? options.findIndex((o) => o.id === prevOptionId) : -1;
+          return {
+            ...s,
+            poll: {
+              ...poll,
+              options: options.map((o) => {
+                if (o.id === optionId) return { ...o, votes: (Number(o.votes) || 0) + 1 };
+                if (prevOptionId && o.id === prevOptionId) {
+                  return { ...o, votes: Math.max(0, (Number(o.votes) || 0) - 1) };
+                }
+                return o;
+              }),
+              ratingScores: Array.isArray(poll.ratingScores)
+                ? poll.ratingScores.map((c, i) => {
+                    if (i === optIdx) return (Number(c) || 0) + 1;
+                    if (prevIdx >= 0 && i === prevIdx) return Math.max(0, (Number(c) || 0) - 1);
+                    return c;
+                  })
+                : undefined,
+            },
+          };
+        });
+      }
     } else if (kind === 'word' && slideId && typeof req.body?.word === 'string') {
       const cleanWord = req.body.word.trim().replace(/\s+/g, ' ').slice(0, 32);
       if (cleanWord) {
@@ -4307,7 +4376,8 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
     sessions[sessionId] = session;
     await writeJsonMap(deckLiveFile, sessions);
     broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session });
-    res.json({ ok: true, session });
+    broadcastDeckLiveRoom(sessionId, { type: 'deck-live:update', session });
+    res.json({ ok: true, alreadyVoted, session });
   });
 
   app.post('/api/deck-live/:sessionId/presenter', async (req, res) => {
@@ -4353,6 +4423,42 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
         const poll = s.poll as Record<string, unknown>;
         return { ...s, poll: { ...poll, revealed: !poll.revealed } };
       });
+    } else if (op === 'launch-poll' && typeof req.body?.slideId === 'string') {
+      const question = String(req.body?.question || 'Quick Pulse: Where should we focus next?').trim().slice(0, 180);
+      const rawOptions = Array.isArray(req.body?.options) ? req.body.options : ['Velocity', 'Reliability', 'Ecosystem'];
+      const cleanOpts = rawOptions
+        .map((o: unknown, idx: number) => ({
+          id: `lp_${Date.now().toString(36)}_${idx}`,
+          label: String(o || `Option ${idx + 1}`).trim().slice(0, 80),
+          votes: 0,
+        }))
+        .filter((o: { label: string }) => Boolean(o.label))
+        .slice(0, 5);
+      if (cleanOpts.length >= 2) {
+        session.pollVotes = session.pollVotes || {};
+        delete session.pollVotes[req.body.slideId];
+        session.slides = session.slides.map((s) => {
+          if (s.id !== req.body.slideId) return s;
+          return {
+            ...s,
+            layout: 'comparison',
+            leftColumnTitle: (s.leftColumnTitle as string) || 'Approach A',
+            leftColumnBullets: Array.isArray(s.leftColumnBullets) && s.leftColumnBullets.length > 0
+              ? s.leftColumnBullets
+              : ['Fast initial rollout', 'Lower upfront cost'],
+            rightColumnTitle: (s.rightColumnTitle as string) || 'Approach B',
+            rightColumnBullets: Array.isArray(s.rightColumnBullets) && s.rightColumnBullets.length > 0
+              ? s.rightColumnBullets
+              : ['Higher long-term scale', 'Enterprise ready'],
+            poll: {
+              enabled: true,
+              kind: 'multiple',
+              question,
+              options: cleanOpts,
+            },
+          };
+        });
+      }
     } else {
       res.status(400).json({ ok: false, error: 'Unsupported presenter operation.' });
       return;
@@ -4362,6 +4468,7 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
     sessions[sessionId] = session;
     await writeJsonMap(deckLiveFile, sessions);
     broadcastToRoom(`deck-live:${sessionId}`, { type: 'deck-live:update', session });
+    broadcastDeckLiveRoom(sessionId, { type: 'deck-live:update', session });
     res.json({ ok: true, session });
   });
 
@@ -4452,8 +4559,13 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
 
     const totalDwellAll = Array.from(viewersMap.values()).reduce((sum, v) => sum + v.dwellSec, 0);
     const avgTotalDwellSec = uniqueViewers > 0 ? Math.round(totalDwellAll / uniqueViewers) : 0;
+    const expectedSlidesForCompletion = Math.max(
+      1,
+      perSlideRaw.length > 0 ? maxSlideIdx + 1 : 0,
+      Number(req.query.totalSlides) || 0
+    );
     const completedViewers = Array.from(viewersMap.values()).filter(
-      (v) => v.slideSet.size >= Math.max(1, maxSlideIdx)
+      (v) => v.slideSet.size >= expectedSlidesForCompletion
     ).length;
 
     res.json({
@@ -4462,7 +4574,7 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
         deckId,
         totalViews: rec.events.length,
         uniqueViewers,
-        completionRatePct: uniqueViewers > 0 ? Math.round((completedViewers / uniqueViewers) * 100) : 0,
+        completionRatePct: uniqueViewers > 0 ? Math.min(100, Math.round((completedViewers / uniqueViewers) * 100)) : 0,
         avgTotalDwellSec,
         perSlide,
         recentSessions: Array.from(viewersMap.values())
@@ -4494,6 +4606,7 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
       const roomId = String(req.body?.roomId || `room_${Date.now().toString(36)}`)
         .replace(/[^a-zA-Z0-9_-]/g, '')
         .slice(0, 64);
+      const existing = rooms[roomId];
       const record: ServerReviewRoomRecord = {
         roomId,
         deckSceneId: String(req.body?.deckSceneId || '').slice(0, 100),
@@ -4501,6 +4614,8 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
         config: (req.body?.config && typeof req.body.config === 'object' ? req.body.config : {}) as Record<string, unknown>,
         deckState: (req.body?.deckState && typeof req.body.deckState === 'object' ? req.body.deckState : {}) as Record<string, unknown>,
         linkedBoards: Array.isArray(req.body?.linkedBoards) ? req.body.linkedBoards.slice(0, 12) : [],
+        comments: existing?.comments || [],
+        approval: existing?.approval || { status: 'pending', updatedAt: new Date().toISOString() },
         updatedAt: new Date().toISOString(),
       };
       rooms[roomId] = record;
@@ -4519,7 +4634,76 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
       res.status(404).json({ ok: false, error: 'Review Room not found.' });
       return;
     }
-    res.json({ ok: true, room: found });
+    res.json({
+      ok: true,
+      room: {
+        ...found,
+        comments: found.comments || [],
+        approval: found.approval || { status: 'pending', updatedAt: found.updatedAt },
+      },
+    });
+  });
+
+  app.post('/api/deck-rooms/:roomId/comment', async (req, res) => {
+    const roomId = String(req.params.roomId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+    const rooms = await readJsonMap<ServerReviewRoomRecord>(deckRoomsFile);
+    const room = rooms[roomId];
+    if (!room) {
+      res.status(404).json({ ok: false, error: 'Review Room not found.' });
+      return;
+    }
+    room.comments = room.comments || [];
+    if (req.body?.action === 'toggle-resolve' && typeof req.body?.commentId === 'string') {
+      room.comments = room.comments.map((c) =>
+        c.id === req.body.commentId ? { ...c, resolved: !c.resolved } : c
+      );
+    } else {
+      const text = String(req.body?.text || '').trim().slice(0, 400);
+      if (!text) {
+        res.status(400).json({ ok: false, error: 'Comment text is required.' });
+        return;
+      }
+      const nextComment: ServerReviewRoomComment = {
+        id: `rmc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+        slideId: String(req.body?.slideId || 'slide_1').slice(0, 64),
+        slideIdx: Number.isFinite(Number(req.body?.slideIdx)) ? Number(req.body.slideIdx) : undefined,
+        author: String(req.body?.author || 'Stakeholder').trim().slice(0, 60) || 'Stakeholder',
+        text,
+        xPct: Number.isFinite(Number(req.body?.xPct)) ? Math.max(4, Math.min(96, Number(req.body.xPct))) : undefined,
+        yPct: Number.isFinite(Number(req.body?.yPct)) ? Math.max(6, Math.min(94, Number(req.body.yPct))) : undefined,
+        resolved: false,
+        createdAt: new Date().toISOString(),
+      };
+      room.comments = [...room.comments, nextComment].slice(-120);
+    }
+    room.updatedAt = new Date().toISOString();
+    rooms[roomId] = room;
+    await writeJsonMap(deckRoomsFile, rooms);
+    res.json({ ok: true, room });
+  });
+
+  app.post('/api/deck-rooms/:roomId/approval', async (req, res) => {
+    const roomId = String(req.params.roomId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+    const rooms = await readJsonMap<ServerReviewRoomRecord>(deckRoomsFile);
+    const room = rooms[roomId];
+    if (!room) {
+      res.status(404).json({ ok: false, error: 'Review Room not found.' });
+      return;
+    }
+    const status =
+      req.body?.status === 'approved' || req.body?.status === 'changes_requested'
+        ? req.body.status
+        : 'pending';
+    room.approval = {
+      status,
+      reviewer: String(req.body?.reviewer || 'Executive Reviewer').trim().slice(0, 60) || 'Executive Reviewer',
+      note: typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 240) : '',
+      updatedAt: new Date().toISOString(),
+    };
+    room.updatedAt = new Date().toISOString();
+    rooms[roomId] = room;
+    await writeJsonMap(deckRoomsFile, rooms);
+    res.json({ ok: true, room });
   });
 
   // Return JSON 404 for unknown /api/* routes instead of falling through to SPA HTML
@@ -4544,8 +4728,72 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
 
   const server = http.createServer(app);
 
-  // Real-time WebSocket Collaboration Rooms (/ws/collab) with Firebase/Session auth + persistent Yjs CRDT state
-  const wss = new WebSocketServer({ server, path: '/ws/collab' });
+  // Real-time WebSocket Collaboration Rooms (/ws/collab) & Live Deck Channel (/ws/deck-live)
+  const wss = new WebSocketServer({ noServer: true });
+  const deckLiveWss = new WebSocketServer({ noServer: true });
+
+  server.on('upgrade', (request, socket, head) => {
+    const reqUrl = new URL(request.url || '/', 'http://localhost');
+    if (reqUrl.pathname === '/ws/collab') {
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        wss.emit('connection', ws, request);
+      });
+    } else if (reqUrl.pathname === '/ws/deck-live') {
+      deckLiveWss.handleUpgrade(request, socket, head, (ws) => {
+        deckLiveWss.emit('connection', ws, request);
+      });
+    } else {
+      socket.destroy();
+    }
+  });
+
+  deckLiveWss.on('connection', async (ws, req) => {
+    const reqUrl = new URL(req.url || '/ws/deck-live', 'http://localhost');
+    const sessionId = String(reqUrl.searchParams.get('sessionId') || '')
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 48);
+    if (!sessionId) {
+      ws.close(4400, 'Missing sessionId');
+      return;
+    }
+    if (!deckLiveWsRooms.has(sessionId)) {
+      deckLiveWsRooms.set(sessionId, new Set());
+    }
+    deckLiveWsRooms.get(sessionId)!.add(ws);
+
+    try {
+      const sessions = await readJsonMap<ServerDeckLiveSession>(deckLiveFile);
+      const found = sessions[sessionId];
+      if (found && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'deck-live:update', session: found }));
+      }
+    } catch {
+      // ignore initial load error
+    }
+
+    ws.on('message', (raw) => {
+      try {
+        const msg = JSON.parse(raw.toString()) as { type?: string; points?: unknown };
+        if (msg.type === 'deck-live:laser') {
+          broadcastDeckLiveRoom(
+            sessionId,
+            { type: 'deck-live:laser', points: Array.isArray(msg.points) ? msg.points.slice(-36) : null },
+            ws
+          );
+        }
+      } catch {
+        // ignore malformed packets
+      }
+    });
+
+    ws.on('close', () => {
+      const set = deckLiveWsRooms.get(sessionId);
+      if (set) {
+        set.delete(ws);
+        if (set.size === 0) deckLiveWsRooms.delete(sessionId);
+      }
+    });
+  });
 
   wss.on('connection', async (ws, req) => {
     const reqUrl = new URL(req.url || '/ws/collab', 'http://localhost');

@@ -19,9 +19,11 @@ import {
   deleteTeamMasterSlide,
   duplicateDeckSlide,
   exportDeckToMarkdownHandout,
+  exportDeckToPdfBytes,
   exportDeckToPptxBytes,
   exportDeckToStandaloneHtml,
   generateDeckFromWorkspaceScenes,
+  getPresentableSlides,
   hydrateDeckState,
   importMarkdownToDeck,
   importPptxBytesToDeck,
@@ -125,6 +127,8 @@ export function DeckStudioApp({
   // Grid filter & drag reorder
   const [gridStatusFilter, setGridStatusFilter] = useState<'all' | DeckSlideStatus>('all');
   const [dragSlideId, setDragSlideId] = useState<string | null>(null);
+  const [dragOverSlideId, setDragOverSlideId] = useState<string | null>(null);
+  const [addSlideMenuOpen, setAddSlideMenuOpen] = useState(false);
 
   // Team Master Slides
   const [masters, setMasters] = useState<TeamMasterSlide[]>(() => loadTeamMasterSlides());
@@ -148,7 +152,12 @@ export function DeckStudioApp({
   const [mdImportDraft, setMdImportDraft] = useState('');
 
   const sceneIdRef = useRef(scene.id);
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
+  const deckStateRef = useRef(deckState);
+  deckStateRef.current = deckState;
   const boardMenuRef = useRef<HTMLDivElement | null>(null);
+  const addSlideMenuRef = useRef<HTMLDivElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -171,15 +180,18 @@ export function DeckStudioApp({
   }, [scene.title]);
 
   useEffect(() => {
-    if (!boardMenuOpen) return;
+    if (!boardMenuOpen && !addSlideMenuOpen) return;
     const onPointerDown = (e: PointerEvent) => {
-      if (boardMenuRef.current && !boardMenuRef.current.contains(e.target as Node)) {
+      if (boardMenuOpen && boardMenuRef.current && !boardMenuRef.current.contains(e.target as Node)) {
         setBoardMenuOpen(false);
+      }
+      if (addSlideMenuOpen && addSlideMenuRef.current && !addSlideMenuRef.current.contains(e.target as Node)) {
+        setAddSlideMenuOpen(false);
       }
     };
     window.addEventListener('pointerdown', onPointerDown);
     return () => window.removeEventListener('pointerdown', onPointerDown);
-  }, [boardMenuOpen]);
+  }, [addSlideMenuOpen, boardMenuOpen]);
 
   useEffect(() => {
     if (!isRecording) return;
@@ -201,21 +213,23 @@ export function DeckStudioApp({
 
   const commitDeckState = useCallback(
     (nextState: DeckState, overrideTitle?: string) => {
-      const nextTitle = overrideTitle !== undefined ? overrideTitle : scene.title;
+      const latestScene = sceneRef.current;
+      const nextTitle = overrideTitle !== undefined ? overrideTitle : latestScene.title;
+      deckStateRef.current = nextState;
       setDeckState(nextState);
       const previewElements = syncDeckToPreviewElements(nextTitle, nextState);
       onUpdateScene({
-        ...scene,
+        ...latestScene,
         title: nextTitle,
         updatedAt: 'Just now',
         elements: previewElements,
         studioData: {
-          ...(scene.studioData || {}),
+          ...(latestScene.studioData || {}),
           deck: nextState,
         },
       });
     },
-    [onUpdateScene, scene]
+    [onUpdateScene]
   );
 
   const deckBoards = useMemo(
@@ -287,7 +301,8 @@ export function DeckStudioApp({
           target.isContentEditable);
 
       if (e.key === 'Escape') {
-        if (slashModalOpen) setSlashModalOpen(false);
+        if (addSlideMenuOpen) setAddSlideMenuOpen(false);
+        else if (slashModalOpen) setSlashModalOpen(false);
         else if (brandModalOpen) setBrandModalOpen(false);
         else if (auditModalOpen) setAuditModalOpen(false);
         else if (portalModalOpen) setPortalModalOpen(false);
@@ -301,6 +316,24 @@ export function DeckStudioApp({
       if (e.key === '/') {
         e.preventDefault();
         setSlashModalOpen(true);
+        return;
+      }
+      if (
+        (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') &&
+        (deckState.mode === 'edit' || deckState.mode === 'notes' || deckState.mode === 'grid') &&
+        !slashModalOpen &&
+        !brandModalOpen &&
+        !auditModalOpen &&
+        !portalModalOpen &&
+        !aiModalOpen &&
+        !exportModalOpen
+      ) {
+        e.preventDefault();
+        const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+        const nextIdx = Math.max(0, Math.min(deckState.slides.length - 1, activeSlideIndex + delta));
+        if (deckState.slides[nextIdx]) {
+          setActiveSlideId(deckState.slides[nextIdx].id);
+        }
         return;
       }
       const byKey: Record<string, DeckStudioMode> = {
@@ -317,6 +350,8 @@ export function DeckStudioApp({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    activeSlideIndex,
+    addSlideMenuOpen,
     aiModalOpen,
     auditModalOpen,
     boardMenuOpen,
@@ -420,7 +455,12 @@ export function DeckStudioApp({
   };
 
   const handleQuickWorkspaceDeck = () => {
-    const generated = generateDeckFromWorkspaceScenes(scene.title, allScenes, scene.id);
+    const generated = generateDeckFromWorkspaceScenes(
+      scene.title,
+      allScenes,
+      scene.id,
+      aiSelectedBoardIds
+    );
     commitDeckState(generated);
     setActiveSlideId(generated.slides[0]?.id || '');
     setAiModalOpen(false);
@@ -532,26 +572,26 @@ export function DeckStudioApp({
       className="h-screen w-screen overflow-hidden flex flex-col bg-[#ffffff] text-[#000000] dark:bg-[#0a0a0b] dark:text-[#f5f5f5]"
     >
       {/* DEDICATED CALQUE DECK TOP NAVBAR */}
-      <header className="h-14 shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-3 sm:px-4 flex items-center justify-between gap-2 relative z-40">
+      <header className="deck-no-print h-14 shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-3 flex items-center justify-between gap-2 relative z-40">
         {/* Zone 1: Back, Deck Board Switcher & Title */}
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 flex-1 min-w-0">
           <button
             type="button"
             onClick={onBackToWorkspace}
-            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
           >
             ← Workspace
           </button>
 
-          <div className="relative" ref={boardMenuRef}>
+          <div className="relative shrink-0" ref={boardMenuRef}>
             <button
               type="button"
               onClick={() => setBoardMenuOpen((v) => !v)}
               aria-expanded={boardMenuOpen}
-              className="h-8 px-2.5 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#ecece9] dark:hover:bg-[#25252a] flex items-center gap-1.5 text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-8 px-2 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#ecece9] dark:hover:bg-[#25252a] flex items-center gap-1.5 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <VelumStudioEmblem size={16} app="deck" />
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.06em]">Deck</span>
+              <VelumStudioEmblem size={15} app="deck" />
+              <span className="font-mono text-[10px] uppercase tracking-[0.06em]">Deck</span>
               <span className="opacity-50 text-[10px]">▾</span>
             </button>
 
@@ -639,7 +679,8 @@ export function DeckStudioApp({
               if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
             }}
             aria-label="Deck title"
-            className="hidden sm:block min-w-0 w-36 md:w-44 h-8 px-2 rounded-[7px] bg-transparent hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] focus:bg-[#f7f7f5] dark:focus:bg-[#1f1f23] text-[13px] font-semibold truncate focus:outline-none"
+            title={titleDraft}
+            className="hidden sm:block flex-1 min-w-[140px] max-w-[300px] h-8 px-2 rounded-[7px] bg-transparent hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] focus:bg-[#f7f7f5] dark:focus:bg-[#1f1f23] text-[13px] font-semibold focus:outline-none"
           />
         </div>
 
@@ -647,7 +688,7 @@ export function DeckStudioApp({
         <div
           role="tablist"
           aria-label="Calque Deck Modes"
-          className="hidden lg:flex items-center gap-1 p-1 rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] shrink-0"
+          className="hidden lg:flex items-center gap-0.5 p-1 rounded-[10px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] shrink-0"
         >
           {MODE_TABS.map((tab) => {
             const active = deckState.mode === tab.id;
@@ -659,21 +700,21 @@ export function DeckStudioApp({
                 aria-selected={active}
                 data-testid={`deck-mode-tab-${tab.id}`}
                 onClick={() => commitDeckState({ ...deckState, mode: tab.id })}
-                className={`h-7 px-2.5 rounded-[7px] text-[12px] font-medium whitespace-nowrap flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`h-7 px-2 rounded-[7px] text-[11.5px] font-medium whitespace-nowrap flex items-center gap-1 cursor-pointer transition-colors ${
                   active
                     ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] shadow-xs'
-                    : 'opacity-75 hover:opacity-100'
+                    : 'bg-transparent text-[#52525b] dark:text-[#a1a1aa] hover:text-[#000000] dark:hover:text-[#ffffff]'
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className="font-mono text-[10px] opacity-55">{tab.shortcut}</span>
+                <span className="hidden 2xl:inline font-mono text-[10px] opacity-60">{tab.shortcut}</span>
               </button>
             );
           })}
         </div>
 
         {/* Zone 3: Slash Insert, Portal, Brand/Masters, Audit, Record, AI, Export, Present */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <span className="hidden 2xl:inline font-mono text-[11px] opacity-55 mr-1">
             {syncLabel}
           </span>
@@ -682,7 +723,7 @@ export function DeckStudioApp({
             type="button"
             data-testid="deck-slash-open-btn"
             onClick={() => setSlashModalOpen(true)}
-            className="hidden sm:inline-flex items-center h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] font-mono text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden sm:inline-flex items-center h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] font-mono text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             title="Quick insert slide (/)"
           >
             / Insert
@@ -692,7 +733,7 @@ export function DeckStudioApp({
             type="button"
             data-testid="deck-insert-portal-btn"
             onClick={() => setPortalModalOpen(true)}
-            className="hidden md:inline-flex items-center h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden md:inline-flex items-center h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
           >
             + Portal
           </button>
@@ -701,16 +742,17 @@ export function DeckStudioApp({
             type="button"
             data-testid="deck-brand-open-btn"
             onClick={() => setBrandModalOpen(true)}
-            className="hidden xl:inline-flex items-center h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden xl:inline-flex items-center h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Brand · Masters
+            <span>Brand</span>
+            <span className="hidden 2xl:inline">&nbsp;· Masters</span>
           </button>
 
           <button
             type="button"
             data-testid="deck-audit-open-btn"
             onClick={() => setAuditModalOpen(true)}
-            className="hidden xl:inline-flex items-center gap-1 h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden xl:inline-flex items-center gap-1 h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>Audit</span>
             {readabilityIssues.length > 0 && (
@@ -724,7 +766,7 @@ export function DeckStudioApp({
             type="button"
             data-testid="deck-record-btn"
             onClick={handleToggleWalkthroughRecord}
-            className={`hidden 2xl:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`hidden 2xl:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] border text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
               isRecording
                 ? 'bg-[#dc2626] text-[#ffffff] border-[#dc2626]'
                 : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff]'
@@ -739,10 +781,11 @@ export function DeckStudioApp({
             type="button"
             onClick={() => setAiModalOpen(true)}
             data-testid="deck-ai-open-btn"
-            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1 cursor-pointer"
           >
-            <IconSpark size={13} />
-            <span className="hidden xl:inline">Storyteller</span>
+            <IconSpark size={12} />
+            <span className="hidden xl:inline 2xl:hidden">AI</span>
+            <span className="hidden 2xl:inline">Storyteller</span>
           </button>
 
           <button
@@ -750,9 +793,9 @@ export function DeckStudioApp({
             onClick={() => setExportModalOpen(true)}
             data-testid="deck-export-open-btn"
             aria-label="Export PPTX, HTML, PDF or Markdown"
-            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[11.5px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1 cursor-pointer"
           >
-            <IconDownload size={13} />
+            <IconDownload size={12} />
             <span className="hidden lg:inline">Export</span>
           </button>
 
@@ -760,9 +803,9 @@ export function DeckStudioApp({
             type="button"
             data-testid="deck-present-btn"
             onClick={() => setPresenterOpen(true)}
-            className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[12px] font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+            className="h-8 px-2.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[11.5px] font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
           >
-            <IconPlay size={12} />
+            <IconPlay size={11} />
             <span>Present</span>
           </button>
 
@@ -778,7 +821,7 @@ export function DeckStudioApp({
       </header>
 
       {/* MOBILE / TABLET MODE STRIP (< lg) */}
-      <div className="lg:hidden shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto">
+      <div className="deck-no-print lg:hidden shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] px-3 py-1.5 flex items-center justify-between gap-2 overflow-x-auto">
         <div className="flex items-center gap-1 shrink-0">
           {MODE_TABS.map((tab) => (
             <button
@@ -788,7 +831,7 @@ export function DeckStudioApp({
               className={`h-7 px-3 rounded-[7px] text-[12px] font-medium whitespace-nowrap cursor-pointer ${
                 deckState.mode === tab.id
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                  : 'opacity-75'
+                  : 'bg-transparent text-[#52525b] dark:text-[#a1a1aa]'
               }`}
             >
               {tab.shortLabel}
@@ -810,7 +853,7 @@ export function DeckStudioApp({
       </div>
 
       {/* MAIN BODY */}
-      <main className="flex-1 min-h-0 flex overflow-hidden relative z-10">
+      <main className="deck-no-print flex-1 min-h-0 flex overflow-hidden relative z-10">
         {deckState.mode === 'analytics' ? (
           <DeckAnalyticsAndRoomView
             scene={scene}
@@ -854,7 +897,9 @@ export function DeckStudioApp({
                       </button>
                     ))}
                   </div>
-                  {DECK_LAYOUT_META.slice(0, 4).map((l) => (
+                  {DECK_LAYOUT_META.filter((l) =>
+                    ['title', 'split', 'metrics', 'comparison'].includes(l.id)
+                  ).map((l) => (
                     <button
                       key={l.id}
                       type="button"
@@ -871,6 +916,7 @@ export function DeckStudioApp({
                 {filteredGridSlides.map((slide) => {
                   const idx = deckState.slides.findIndex((s) => s.id === slide.id);
                   const isActive = slide.id === activeSlide?.id;
+                  const isDropTarget = dragOverSlideId === slide.id && dragSlideId !== slide.id;
                   const statusColor =
                     slide.status === 'approved'
                       ? 'text-[#16a34a]'
@@ -881,22 +927,41 @@ export function DeckStudioApp({
                     <div
                       key={slide.id}
                       draggable
-                      onDragStart={() => setDragSlideId(slide.id)}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={() => {
-                        if (dragSlideId && dragSlideId !== slide.id) {
-                          commitDeckState(moveDeckSlideToIndex(deckState, dragSlideId, idx));
+                      onDragStart={(e) => {
+                        setDragSlideId(slide.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', slide.id);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverSlideId !== slide.id) setDragOverSlideId(slide.id);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverSlideId === slide.id) setDragOverSlideId(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const sourceId = dragSlideId || e.dataTransfer.getData('text/plain');
+                        if (sourceId && sourceId !== slide.id) {
+                          commitDeckState(moveDeckSlideToIndex(deckState, sourceId, idx));
                           showToast('Reordered slide');
                         }
                         setDragSlideId(null);
+                        setDragOverSlideId(null);
+                      }}
+                      onDragEnd={() => {
+                        setDragSlideId(null);
+                        setDragOverSlideId(null);
                       }}
                       data-testid={`deck-grid-card-${slide.id}`}
                       onClick={() => {
                         handleSelectSlide(slide.id);
                         commitDeckState({ ...deckState, mode: 'edit' });
                       }}
-                      className={`rounded-[12px] border bg-[#ffffff] dark:bg-[#141416] p-3 space-y-2.5 cursor-pointer transition-shadow ${
-                        isActive
+                      className={`rounded-[12px] border bg-[#ffffff] dark:bg-[#141416] p-3 space-y-2.5 cursor-grab active:cursor-grabbing transition-all ${
+                        isDropTarget
+                          ? 'border-[#2563eb] ring-2 ring-[#2563eb]'
+                          : isActive
                           ? 'border-[#000000] dark:border-[#ffffff] ring-1 ring-[#000000] dark:ring-[#ffffff]'
                           : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff]'
                       } ${slide.hidden ? 'opacity-55' : ''}`}
@@ -978,31 +1043,95 @@ export function DeckStudioApp({
           <>
             {/* LEFT VERTICAL SLIDE THUMBNAIL RAIL (Desktop & Tablet) */}
             <aside className="hidden md:flex w-[220px] shrink-0 border-r border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex-col overflow-hidden">
-              <div className="px-3 py-2.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+              <div className="px-3 py-2.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between relative" ref={addSlideMenuRef}>
                 <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
                   Slides ({deckState.slides.length})
                 </span>
-                <button
-                  type="button"
-                  data-testid="deck-add-slide-btn"
-                  onClick={() => handleAddSlide('split')}
-                  className="text-[11.5px] font-medium underline cursor-pointer"
-                >
-                  + Slide
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    data-testid="deck-add-slide-btn"
+                    onClick={() => handleAddSlide('split')}
+                    className="text-[11.5px] font-medium underline cursor-pointer"
+                  >
+                    + Slide
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="deck-add-slide-menu-btn"
+                    aria-label="Choose slide layout template"
+                    aria-expanded={addSlideMenuOpen}
+                    onClick={() => setAddSlideMenuOpen((v) => !v)}
+                    className="h-5 w-5 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10px] flex items-center justify-center cursor-pointer"
+                  >
+                    ▾
+                  </button>
+                </div>
+
+                {addSlideMenuOpen && (
+                  <div
+                    data-testid="deck-add-slide-menu"
+                    className="absolute left-2 right-2 top-10 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-xl p-1.5 z-40 space-y-0.5 max-h-72 overflow-y-auto"
+                  >
+                    {DECK_LAYOUT_META.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        data-testid={`deck-add-layout-${item.id}`}
+                        onClick={() => {
+                          setAddSlideMenuOpen(false);
+                          handleAddSlide(item.id);
+                        }}
+                        className="w-full text-left px-2 py-1.5 rounded-[7px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[11.5px] cursor-pointer"
+                      >
+                        <div className="font-semibold">{item.label}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
                 {deckState.slides.map((slide, idx) => {
                   const isSelected = slide.id === activeSlide?.id;
+                  const isDropTarget = dragOverSlideId === slide.id && dragSlideId !== slide.id;
                   return (
                     <button
                       key={slide.id}
                       type="button"
+                      draggable
+                      onDragStart={(e) => {
+                        setDragSlideId(slide.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', slide.id);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverSlideId !== slide.id) setDragOverSlideId(slide.id);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverSlideId === slide.id) setDragOverSlideId(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const sourceId = dragSlideId || e.dataTransfer.getData('text/plain');
+                        if (sourceId && sourceId !== slide.id) {
+                          commitDeckState(moveDeckSlideToIndex(deckState, sourceId, idx));
+                          showToast('Reordered slide');
+                        }
+                        setDragSlideId(null);
+                        setDragOverSlideId(null);
+                      }}
+                      onDragEnd={() => {
+                        setDragSlideId(null);
+                        setDragOverSlideId(null);
+                      }}
                       data-testid={`deck-thumb-${slide.id}`}
                       onClick={() => handleSelectSlide(slide.id)}
-                      className={`w-full text-left p-2 rounded-[10px] border transition-colors cursor-pointer ${
-                        isSelected
+                      className={`w-full text-left p-2 rounded-[10px] border transition-all cursor-grab active:cursor-grabbing ${
+                        isDropTarget
+                          ? 'border-[#2563eb] ring-2 ring-[#2563eb] bg-[#eff6ff] dark:bg-[#172554]/40'
+                          : isSelected
                           ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f]'
                           : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#737373]'
                       } ${slide.hidden ? 'opacity-50' : ''}`}
@@ -1211,13 +1340,36 @@ export function DeckStudioApp({
           initialSlideId={activeSlide?.id}
           allScenes={allScenes}
           onVotePoll={(sId, optId) =>
-            commitDeckState(voteDeckSlidePoll(deckState, sId, optId))
+            commitDeckState(voteDeckSlidePoll(deckStateRef.current, sId, optId))
           }
           onSubmitWord={(sId, word) =>
-            commitDeckState(submitWordCloudEntry(deckState, sId, word))
+            commitDeckState(submitWordCloudEntry(deckStateRef.current, sId, word))
           }
           onSyncLiveSlides={(liveSlides) => {
-            setDeckState((prev) => ({ ...prev, slides: liveSlides }));
+            const currentSlides = deckStateRef.current.slides;
+            const liveById = new Map(liveSlides.map((s) => [s.id, s]));
+            let changed = false;
+            const merged = currentSlides.map((orig) => {
+              const incoming = liveById.get(orig.id);
+              if (!incoming) return orig;
+              const nextPoll = incoming.poll !== undefined ? incoming.poll : orig.poll;
+              const nextWords = incoming.wordCloudEntries !== undefined ? incoming.wordCloudEntries : orig.wordCloudEntries;
+              if (
+                JSON.stringify(nextPoll) !== JSON.stringify(orig.poll) ||
+                JSON.stringify(nextWords) !== JSON.stringify(orig.wordCloudEntries)
+              ) {
+                changed = true;
+                return {
+                  ...orig,
+                  poll: nextPoll,
+                  wordCloudEntries: nextWords,
+                };
+              }
+              return orig;
+            });
+            if (changed) {
+              commitDeckState({ ...deckStateRef.current, slides: merged });
+            }
           }}
           onOpenPortalScene={onSwitchScene}
           onClose={() => setPresenterOpen(false)}
@@ -1388,15 +1540,16 @@ export function DeckStudioApp({
               {portalBoards.length > 0 && (
                 <div className="space-y-1.5">
                   <span className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
-                    Include Live Workspace Boards ({aiSelectedBoardIds.length || 'auto 3'})
+                    Include Live Workspace Boards ({aiSelectedBoardIds.length || `auto ${Math.min(8, portalBoards.length)}`})
                   </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {portalBoards.slice(0, 6).map((b) => {
+                  <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1">
+                    {portalBoards.map((b) => {
                       const active = aiSelectedBoardIds.includes(b.id);
                       return (
                         <button
                           key={b.id}
                           type="button"
+                          data-testid={`deck-ai-board-${b.id}`}
                           onClick={() =>
                             setAiSelectedBoardIds((prev) =>
                               active ? prev.filter((id) => id !== b.id) : [...prev, b.id]
@@ -1513,21 +1666,43 @@ export function DeckStudioApp({
                 <IconDownload size={14} />
               </button>
 
+              <button
+                type="button"
+                data-testid="deck-export-pdf-btn"
+                onClick={() => {
+                  const bytes = exportDeckToPdfBytes(scene.title, deckState, allScenes);
+                  const copy = new Uint8Array(bytes.byteLength);
+                  copy.set(bytes);
+                  triggerDownload(
+                    `${scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'calque-deck'}.pdf`,
+                    copy.buffer,
+                    'application/pdf'
+                  );
+                  showToast('Downloaded multi-page 16:9 Vector PDF (.pdf)');
+                }}
+                className="w-full h-10 px-4 rounded-[9px] border border-[#000000] dark:border-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-semibold flex items-center justify-between cursor-pointer"
+              >
+                <span>Download 16:9 Multi-Page PDF (.pdf)</span>
+                <IconDownload size={14} />
+              </button>
+
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
+                  data-testid="deck-print-pdf-btn"
                   onClick={() => {
                     setExportModalOpen(false);
                     window.setTimeout(() => window.print(), 120);
                   }}
                   className="h-9 px-3 rounded-[9px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium flex items-center justify-between text-[12px] cursor-pointer"
                 >
-                  <span>Print Multi-Page PDF</span>
+                  <span>Print 16:9 Pages</span>
                   <IconDownload size={13} />
                 </button>
 
                 <button
                   type="button"
+                  data-testid="deck-export-md-btn"
                   onClick={() => {
                     const md = exportDeckToMarkdownHandout(scene.title, deckState);
                     triggerDownload(
@@ -1587,6 +1762,22 @@ export function DeckStudioApp({
           </div>
         </div>
       )}
+
+      {/* DEDICATED 16:9 MULTI-PAGE PRINT CONTAINER (@media print) */}
+      <div data-testid="deck-print-container" className="deck-print-only">
+        {getPresentableSlides(deckState.slides).map((slide, idx, arr) => (
+          <div key={`print_${slide.id}`} className="deck-print-page">
+            <DeckSlideStage
+              slide={slide}
+              slideNumber={idx + 1}
+              totalSlides={arr.length}
+              allScenes={allScenes}
+              brandKit={deckState.brandKit}
+              viewFormat="slides"
+            />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

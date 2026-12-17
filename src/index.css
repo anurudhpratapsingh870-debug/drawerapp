@@ -2335,6 +2335,151 @@ textarea:focus-visible,
   animation: frame-proto-smart-morph 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* ============================================================================
+ * CALQUE DECK PRESENTER TRANSITIONS & MULTI-PAGE 16:9 PRINT CSS
+ * ============================================================================ */
+@keyframes deck-trans-fade-in {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes deck-trans-slide-fwd {
+  from {
+    opacity: 0.6;
+    transform: translate3d(42px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes deck-trans-slide-bwd {
+  from {
+    opacity: 0.6;
+    transform: translate3d(-42px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes deck-trans-push-fwd {
+  from {
+    opacity: 0.88;
+    transform: translate3d(96px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes deck-trans-push-bwd {
+  from {
+    opacity: 0.88;
+    transform: translate3d(-96px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes deck-trans-scale-in {
+  from {
+    opacity: 0.65;
+    transform: scale(0.955);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.deck-trans-fade {
+  animation: deck-trans-fade-in 240ms ease-out both;
+}
+
+.deck-trans-slide-forward {
+  animation: deck-trans-slide-fwd 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.deck-trans-slide-backward {
+  animation: deck-trans-slide-bwd 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.deck-trans-push-forward {
+  animation: deck-trans-push-fwd 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.deck-trans-push-backward {
+  animation: deck-trans-push-bwd 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.deck-trans-scale {
+  animation: deck-trans-scale-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.deck-print-only {
+  display: none;
+}
+
+@page {
+  size: 11in 6.1875in;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .deck-no-print {
+    display: none !important;
+  }
+
+  [data-testid='deck-studio-app'] {
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
+  }
+
+  .deck-print-only,
+  [data-testid='deck-print-container'] {
+    display: block !important;
+    width: 11in !important;
+  }
+
+  .deck-print-page {
+    width: 11in !important;
+    height: 6.1875in !important;
+    aspect-ratio: 16 / 9;
+    overflow: hidden !important;
+    break-after: page !important;
+    page-break-after: always !important;
+    box-sizing: border-box !important;
+  }
+
+  .deck-print-page:last-child {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+}
+
+
 
 
 

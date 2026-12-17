@@ -11,6 +11,7 @@ import {
   deleteDeckSlide,
   duplicateDeckSlide,
   exportDeckToMarkdownHandout,
+  exportDeckToPdfBytes,
   exportDeckToPptxBytes,
   exportDeckToStandaloneHtml,
   exportEngagementToCsv,
@@ -46,7 +47,7 @@ function makeMockScene(partial: Partial<SceneDocument>): SceneDocument {
     isFavorite: false,
     author: 'Tester',
     collaboratorsCount: 1,
-    elements: [],
+    elements: partial.elements || [],
     comments: [],
     appType: partial.appType || 'plan',
     studioData: partial.studioData,
@@ -243,4 +244,88 @@ test('QR Code SVG generator and Markdown / Standalone HTML deck exports emit val
 
   const preview = syncDeckToPreviewElements('Q3 Review', state);
   assert.ok(preview.length >= 6);
+});
+
+test('Positional kicker numbering, /title slash command, multi-board + Trace AI Storyteller, and multi-page 16:9 PDF export work reliably', () => {
+  // 1. Positional slide kicker numbering on insert
+  const base = createDefaultDeckState();
+  const inserted = addDeckSlide(base, 'metrics', 'ds_1');
+  const insertedSlide = inserted.state.slides[1];
+  assert.ok(insertedSlide.kicker.startsWith('02 ·'), `Expected positional kicker "02 · ...", got "${insertedSlide.kicker}"`);
+
+  // 2. /title slash command creates a cover slide
+  const titled = applySlashCommand(inserted.state, '/title', 'ds_1');
+  const titleSlide = titled.state.slides.find((s) => s.id === titled.newSlideId);
+  assert.ok(titleSlide);
+  assert.equal(titleSlide!.layout, 'title');
+
+  // 3. Enriched resolveLivePortalSummary on architect, workshop, and sketch (Trace)
+  const archScene = makeMockScene({
+    id: 'scene_arch_1',
+    title: 'Core System C4',
+    appType: 'architect',
+    elements: [
+      { id: 'a1', type: 'rectangle', x: 0, y: 0, width: 100, height: 60 } as never,
+      { id: 'a2', type: 'arrow', x: 0, y: 0, width: 50, height: 10 } as never,
+    ],
+    studioData: {
+      architect: {
+        activePageId: 'pg1',
+        pages: [{ id: 'pg1', name: 'Context', elements: [{ id: 'n1', label: 'API Gateway' }] }],
+      },
+    } as never,
+  });
+  const workshopScene = makeMockScene({
+    id: 'scene_wk_1',
+    title: 'Sprint Retro',
+    appType: 'workshop',
+    elements: [{ id: 'w1', type: 'sticky', x: 0, y: 0, width: 100, height: 100, text: 'Ship faster' } as never],
+    studioData: { workshop: { dotVotes: { w1: ['u1', 'u2'] } } } as never,
+  });
+  const traceScene = makeMockScene({
+    id: 'scene_trace_1',
+    title: 'Checkout Wireframe Trace',
+    appType: 'sketch',
+    elements: [
+      { id: 't1', type: 'rectangle', x: 0, y: 0, width: 120, height: 80 } as never,
+      { id: 't2', type: 'text', x: 10, y: 10, width: 80, height: 20, text: 'Payment Flow' } as never,
+      { id: 't3', type: 'arrow', x: 120, y: 40, width: 40, height: 0 } as never,
+    ],
+  });
+
+  const archSummary = resolveLivePortalSummary(archScene)!;
+  const wkSummary = resolveLivePortalSummary(workshopScene)!;
+  const traceSummary = resolveLivePortalSummary(traceScene)!;
+  assert.equal(archSummary.appName, 'Schema');
+  assert.equal(wkSummary.appName, 'Huddle');
+  assert.equal(traceSummary.appName, 'Trace');
+  assert.ok(traceSummary.previewItems.some((p) => p.label.includes('Payment Flow')));
+
+  // 4. AI Storyteller respects explicit selectedBoardIds including Trace and >3 boards
+  const planScene = makeMockScene({
+    id: 'scene_plan_ai',
+    title: 'Roadmap',
+    appType: 'plan',
+    studioData: { plan: createDefaultPlanState() },
+  });
+  const storyDeck = generateDeckFromWorkspaceScenes(
+    'Multi-Board Exec Readout',
+    [archScene, workshopScene, traceScene, planScene],
+    'scene_deck_self',
+    [archScene.id, workshopScene.id, traceScene.id, planScene.id]
+  );
+  const portalIds = storyDeck.slides.map((s) => s.portal?.sceneId).filter(Boolean);
+  assert.equal(portalIds.length, 4);
+  assert.ok(portalIds.includes('scene_trace_1'));
+
+  // 5. Real multi-page 16:9 vector PDF export skips hidden slides and writes valid PDF structure
+  const hiddenState = toggleSlideHidden(base, base.slides[4].id);
+  const pdfBytes = exportDeckToPdfBytes('Exec Brief', hiddenState, [traceScene]);
+  const pdfText = Buffer.from(pdfBytes).toString('latin1');
+  assert.ok(pdfText.startsWith('%PDF-1.4'));
+  assert.ok(pdfText.includes('/Type /Pages'));
+  assert.ok(pdfText.includes('/Count 4'));
+  assert.ok(pdfText.includes('/MediaBox [0 0 960 540]'));
+  assert.ok(pdfText.includes('xref'));
+  assert.ok(pdfText.trimEnd().endsWith('%%EOF'));
 });

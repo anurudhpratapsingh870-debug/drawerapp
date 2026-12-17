@@ -71,11 +71,22 @@ export function DeckPresenterModal({
   );
 
   const [slideIdx, setSlideIdx] = useState(startIdx);
+  const [slideDirection, setSlideDirection] = useState<'forward' | 'backward'>('forward');
   const [buildStep, setBuildStep] = useState(1);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [timerRunning, setTimerRunning] = useState(true);
   const [showNotes, setShowNotes] = useState(true);
-  const [laserEnabled, setLaserEnabled] = useState(false);
+  const [laserLatched, setLaserLatched] = useState(false);
+  const [laserHeld, setLaserHeld] = useState(false);
   const [laserPos, setLaserPos] = useState<{ x: number; y: number } | null>(null);
+  const [laserTrail, setLaserTrail] = useState<{ x: number; y: number; ts: number }[]>([]);
+  const laserKeyDownAtRef = useRef<number>(0);
+  const laserMovedWhileHeldRef = useRef(false);
+  const laserTrailRef = useRef<{ x: number; y: number; ts: number }[]>([]);
+  const lastLaserWsSentRef = useRef<number>(0);
+  const slideStageBoxRef = useRef<HTMLDivElement | null>(null);
+
+  const isLaserActive = laserLatched || laserHeld;
 
   // Temporary Drawing Pen (D toggle, X clear)
   const [drawEnabled, setDrawEnabled] = useState(false);
@@ -84,13 +95,16 @@ export function DeckPresenterModal({
   const drawingStrokeRef = useRef<InkStroke | null>(null);
   const stageOverlayRef = useRef<SVGSVGElement | null>(null);
 
-  // Transition visual cue
-  const [transitionActive, setTransitionActive] = useState(false);
-
   // Live Audience Participation + QR Session
   const [liveSession, setLiveSession] = useState<DeckLiveSessionState | null>(null);
   const [liveDrawerOpen, setLiveDrawerOpen] = useState(false);
   const [startingLive, setStartingLive] = useState(false);
+  const [pollQuestionDraft, setPollQuestionDraft] = useState('Which initiative should we prioritize next?');
+  const [pollOptionsDraft, setPollOptionsDraft] = useState('Velocity, Reliability, Ecosystem');
+  const liveWsRef = useRef<WebSocket | null>(null);
+  const ignoreRemoteSlideUntilRef = useRef<number>(0);
+  const slideIdxRef = useRef(slideIdx);
+  slideIdxRef.current = slideIdx;
 
   // Viewer dwell analytics tracking
   const viewerIdRef = useRef(`pr_${Math.random().toString(36).slice(2, 8)}`);
@@ -121,6 +135,7 @@ export function DeckPresenterModal({
       );
       void fetch(`/api/deck-analytics/${encodeURIComponent(deckId)}/event`, {
         method: 'POST',
+        keepalive: true,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           viewerId: viewerIdRef.current,
@@ -150,11 +165,6 @@ export function DeckPresenterModal({
       title: currentSlide.title,
       idx: slideIdx,
     };
-
-    // Subtle transition entrance
-    setTransitionActive(true);
-    const tid = window.setTimeout(() => setTransitionActive(false), 180);
-    return () => window.clearTimeout(tid);
   }, [currentSlide, emitDwellBeacon, slideIdx]);
 
   useEffect(() => {
@@ -170,44 +180,111 @@ export function DeckPresenterModal({
   }, [emitDwellBeacon]);
 
   useEffect(() => {
+    if (!timerRunning) return;
     const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [timerRunning]);
 
-  // Poll active live session for audience votes, words, Q&A, reactions, and remote nav
+  // Fade out SVG laser trail smoothly over 750ms
   useEffect(() => {
-    if (!liveSession) return;
+    if (laserTrail.length === 0) return;
+    const raf = window.requestAnimationFrame(() => {
+      const cutoff = Date.now() - 750;
+      const alive = laserTrailRef.current.filter((p) => p.ts >= cutoff);
+      if (alive.length !== laserTrailRef.current.length) {
+        laserTrailRef.current = alive;
+        setLaserTrail(alive);
+      } else if (alive.length > 0) {
+        setLaserTrail([...alive]);
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [laserTrail]);
+
+  // Clear remote laser when deactivated
+  useEffect(() => {
+    if (!isLaserActive && liveWsRef.current && liveWsRef.current.readyState === WebSocket.OPEN) {
+      liveWsRef.current.send(JSON.stringify({ type: 'deck-live:laser', points: null }));
+    }
+  }, [isLaserActive]);
+
+  const applyLiveSessionUpdate = useCallback(
+    (incoming: DeckLiveSessionState) => {
+      setLiveSession(incoming);
+      onSyncLiveSlides?.(incoming.slides);
+      if (
+        Date.now() > ignoreRemoteSlideUntilRef.current &&
+        typeof incoming.activeSlideIndex === 'number' &&
+        incoming.activeSlideIndex !== slideIdxRef.current &&
+        incoming.activeSlideIndex < presentable.length
+      ) {
+        setSlideDirection(incoming.activeSlideIndex >= slideIdxRef.current ? 'forward' : 'backward');
+        setSlideIdx(incoming.activeSlideIndex);
+        setBuildStep(1);
+      }
+    },
+    [onSyncLiveSlides, presentable.length]
+  );
+
+  // Real-time WebSocket sync + 8s safety fallback poll for live session
+  const liveSessionId = liveSession?.sessionId || '';
+  useEffect(() => {
+    if (!liveSessionId) return;
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    let cancelled = false;
+    let ws: WebSocket | null = null;
+    try {
+      ws = new WebSocket(`${proto}//${window.location.host}/ws/deck-live?sessionId=${encodeURIComponent(liveSessionId)}`);
+      liveWsRef.current = ws;
+      ws.onopen = () => {
+        if (cancelled) ws?.close();
+      };
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(String(ev.data)) as { type?: string; session?: DeckLiveSessionState };
+          if (msg.type === 'deck-live:update' && msg.session) {
+            applyLiveSessionUpdate(msg.session);
+          }
+        } catch {
+          // ignore malformed frames
+        }
+      };
+    } catch {
+      liveWsRef.current = null;
+    }
+
     const id = window.setInterval(async () => {
       try {
-        const resp = await fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}`);
+        const resp = await fetch(`/api/deck-live/${encodeURIComponent(liveSessionId)}`);
         const payload = (await resp.json().catch(() => ({}))) as {
           ok?: boolean;
           session?: DeckLiveSessionState;
         };
         if (resp.ok && payload.ok && payload.session) {
-          setLiveSession(payload.session);
-          onSyncLiveSlides?.(payload.session.slides);
-          if (
-            typeof payload.session.activeSlideIndex === 'number' &&
-            payload.session.activeSlideIndex !== slideIdx &&
-            payload.session.activeSlideIndex < presentable.length
-          ) {
-            setSlideIdx(payload.session.activeSlideIndex);
-            setBuildStep(1);
-          }
+          applyLiveSessionUpdate(payload.session);
         }
       } catch {
         // ignore transient poll errors
       }
-    }, 2000);
-    return () => window.clearInterval(id);
-  }, [liveSession, onSyncLiveSlides, presentable.length, slideIdx]);
+    }, 8000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.close();
+      }
+      if (liveWsRef.current === ws) liveWsRef.current = null;
+    };
+  }, [applyLiveSessionUpdate, liveSessionId]);
 
   const stepBy = useCallback(
     (delta: 1 | -1) => {
       const next = advancePresenterStep(presentable, slideIdx, buildStep, delta);
       if (next.slideIdx !== slideIdx) {
+        setSlideDirection(next.slideIdx >= slideIdx ? 'forward' : 'backward');
         setStrokes([]); // clear temporary ink on slide advance
+        ignoreRemoteSlideUntilRef.current = Date.now() + 1200;
         if (liveSession) {
           void fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}/presenter`, {
             method: 'POST',
@@ -240,18 +317,36 @@ export function DeckPresenterModal({
         stepBy(-1);
       } else if (e.key.toLowerCase() === 'n') {
         setShowNotes((v) => !v);
-      } else if (e.key.toLowerCase() === 'l') {
-        setLaserEnabled((v) => !v);
+      } else if (e.key.toLowerCase() === 'l' && !e.repeat) {
+        laserKeyDownAtRef.current = Date.now();
+        laserMovedWhileHeldRef.current = false;
+        setLaserHeld(true);
         setDrawEnabled(false);
       } else if (e.key.toLowerCase() === 'd') {
         setDrawEnabled((v) => !v);
-        setLaserEnabled(false);
+        setLaserLatched(false);
+        setLaserHeld(false);
       } else if (e.key.toLowerCase() === 'x') {
         setStrokes([]);
       }
     };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'l') return;
+      const heldDuration = Date.now() - laserKeyDownAtRef.current;
+      const moved = laserMovedWhileHeldRef.current;
+      setLaserHeld(false);
+      if (!moved && heldDuration < 220) {
+        setLaserLatched((v) => !v);
+      }
+    };
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
   }, [onClose, stepBy]);
 
   const handleToggleLiveSession = async () => {
@@ -338,22 +433,62 @@ export function DeckPresenterModal({
 
   if (!currentSlide || !mergedCurrentSlide) return null;
 
-  const transitionClass = transitionActive
-    ? currentSlide.transition === 'scale'
-      ? 'scale-[0.985] opacity-85'
+  const transitionClass =
+    currentSlide.transition === 'scale'
+      ? 'deck-trans-scale'
+      : currentSlide.transition === 'push'
+      ? slideDirection === 'forward'
+        ? 'deck-trans-push-forward'
+        : 'deck-trans-push-backward'
       : currentSlide.transition === 'slide'
-      ? 'translate-x-2 opacity-85'
-      : 'opacity-80'
-    : 'scale-100 translate-x-0 opacity-100';
+      ? slideDirection === 'forward'
+        ? 'deck-trans-slide-forward'
+        : 'deck-trans-slide-backward'
+      : 'deck-trans-fade';
 
   const recentReactions = (liveSession?.reactions || []).slice(-5);
+
+  const handlePresenterPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isLaserActive) return;
+    if (laserHeld) laserMovedWhileHeldRef.current = true;
+    setLaserPos({ x: e.clientX, y: e.clientY });
+
+    const box = slideStageBoxRef.current?.getBoundingClientRect();
+    if (!box || box.width <= 0 || box.height <= 0) return;
+    const xNorm = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width));
+    const yNorm = Math.max(0, Math.min(1, (e.clientY - box.top) / box.height));
+    const now = Date.now();
+    const cutoff = now - 750;
+    const nextTrail = [
+      ...laserTrailRef.current.filter((p) => p.ts >= cutoff),
+      { x: xNorm * 1000, y: yNorm * 562.5, ts: now },
+    ].slice(-36);
+    laserTrailRef.current = nextTrail;
+    setLaserTrail(nextTrail);
+
+    if (
+      liveWsRef.current &&
+      liveWsRef.current.readyState === WebSocket.OPEN &&
+      now - lastLaserWsSentRef.current >= 40
+    ) {
+      lastLaserWsSentRef.current = now;
+      liveWsRef.current.send(
+        JSON.stringify({
+          type: 'deck-live:laser',
+          points: nextTrail.map((p) => ({
+            x: Number((p.x / 10).toFixed(2)),
+            y: Number(((p.y / 562.5) * 100).toFixed(2)),
+            ts: p.ts,
+          })),
+        })
+      );
+    }
+  };
 
   return (
     <div
       data-testid="deck-presenter-modal"
-      onPointerMove={(e) => {
-        if (laserEnabled) setLaserPos({ x: e.clientX, y: e.clientY });
-      }}
+      onPointerMove={handlePresenterPointerMove}
       className="fixed inset-0 z-50 bg-[#0a0a0b] text-[#ffffff] flex flex-col overflow-hidden"
     >
       {/* Top Presenter HUD */}
@@ -367,12 +502,33 @@ export function DeckPresenterModal({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <span
-            data-testid="deck-presenter-timer"
-            className="font-mono text-[12px] tabular-nums px-2.5 py-1 rounded-[7px] bg-[#1b1b1f] border border-[#2a2a2e] whitespace-nowrap"
-          >
-            {formatTimer(elapsedSec)}
-          </span>
+          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-[8px] bg-[#1b1b1f] border border-[#2a2a2e] shrink-0">
+            <span
+              data-testid="deck-presenter-timer"
+              className="font-mono text-[12px] tabular-nums px-1.5 py-0.5 whitespace-nowrap"
+            >
+              {formatTimer(elapsedSec)}
+            </span>
+            <button
+              type="button"
+              data-testid="deck-presenter-timer-toggle"
+              onClick={() => setTimerRunning((v) => !v)}
+              className="h-6 px-2 rounded-[5px] border border-[#2a2a2e] hover:border-[#ffffff] text-[10.5px] font-mono cursor-pointer"
+            >
+              {timerRunning ? 'Pause' : 'Resume'}
+            </button>
+            <button
+              type="button"
+              data-testid="deck-presenter-timer-reset"
+              onClick={() => {
+                setElapsedSec(0);
+                setTimerRunning(true);
+              }}
+              className="h-6 px-2 rounded-[5px] border border-[#2a2a2e] hover:border-[#ffffff] text-[10.5px] font-mono cursor-pointer"
+            >
+              Reset
+            </button>
+          </div>
 
           <button
             type="button"
@@ -396,11 +552,12 @@ export function DeckPresenterModal({
             type="button"
             data-testid="deck-presenter-laser-btn"
             onClick={() => {
-              setLaserEnabled((v) => !v);
+              setLaserLatched((v) => !v);
+              setLaserHeld(false);
               setDrawEnabled(false);
             }}
             className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
-              laserEnabled
+              isLaserActive
                 ? 'bg-[#dc2626] border-[#dc2626] text-[#ffffff]'
                 : 'border-[#2a2a2e] hover:border-[#ffffff]'
             }`}
@@ -413,7 +570,8 @@ export function DeckPresenterModal({
             data-testid="deck-presenter-draw-btn"
             onClick={() => {
               setDrawEnabled((v) => !v);
-              setLaserEnabled(false);
+              setLaserLatched(false);
+              setLaserHeld(false);
             }}
             className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium whitespace-nowrap cursor-pointer ${
               drawEnabled
@@ -478,9 +636,13 @@ export function DeckPresenterModal({
       </div>
 
       {/* Presenter Stage + Drawers */}
-      <div className="flex-1 min-h-0 flex overflow-hidden relative">
-        <div className="flex-1 min-w-0 flex items-center justify-center p-4 sm:p-8 overflow-auto">
-          <div className={`w-full max-w-5xl relative transition-all duration-200 ${transitionClass}`}>
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
+        <div className="flex-1 min-w-0 min-h-[260px] flex flex-col p-3 sm:p-5 overflow-y-auto overflow-x-hidden">
+          <div
+            ref={slideStageBoxRef}
+            key={`${currentSlide.id}_${slideIdx}`}
+            className={`w-full max-w-5xl mx-auto my-auto relative ${transitionClass}`}
+          >
             <DeckSlideStage
               slide={mergedCurrentSlide}
               slideNumber={slideIdx + 1}
@@ -496,7 +658,12 @@ export function DeckPresenterModal({
                   void fetch(`/api/deck-live/${encodeURIComponent(liveSession.sessionId)}/interact`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ kind: 'vote', slideId: currentSlide.id, optionId: optId }),
+                    body: JSON.stringify({
+                      kind: 'vote',
+                      slideId: currentSlide.id,
+                      optionId: optId,
+                      voterId: viewerIdRef.current,
+                    }),
                   }).catch(() => undefined);
                 }
               }}
@@ -508,6 +675,51 @@ export function DeckPresenterModal({
                 onOpenPortalScene(sceneId);
               }}
             />
+
+            {/* Fading SVG Laser Trail Overlay */}
+            {(isLaserActive || laserTrail.length > 0) && (
+              <svg
+                data-testid="deck-presenter-laser-layer"
+                viewBox="0 0 1000 562.5"
+                className="absolute inset-0 w-full h-full pointer-events-none z-20"
+              >
+                {laserTrail.map((pt, i) => {
+                  if (i === 0) return null;
+                  const prev = laserTrail[i - 1];
+                  const ratio = (i + 1) / laserTrail.length;
+                  return (
+                    <line
+                      key={`${pt.ts}_${i}`}
+                      x1={prev.x}
+                      y1={prev.y}
+                      x2={pt.x}
+                      y2={pt.y}
+                      stroke="#ef4444"
+                      strokeWidth={3 + ratio * 5}
+                      strokeLinecap="round"
+                      strokeOpacity={Math.max(0.12, ratio * 0.85)}
+                    />
+                  );
+                })}
+                {laserTrail.length > 0 && (
+                  <>
+                    <circle
+                      cx={laserTrail[laserTrail.length - 1].x}
+                      cy={laserTrail[laserTrail.length - 1].y}
+                      r="12"
+                      fill="#ef4444"
+                      fillOpacity="0.28"
+                    />
+                    <circle
+                      cx={laserTrail[laserTrail.length - 1].x}
+                      cy={laserTrail[laserTrail.length - 1].y}
+                      r="5.5"
+                      fill="#dc2626"
+                    />
+                  </>
+                )}
+              </svg>
+            )}
 
             {/* Temporary Drawing Pen Ink Overlay */}
             {(drawEnabled || strokes.length > 0) && (
@@ -558,11 +770,11 @@ export function DeckPresenterModal({
           </div>
         )}
 
-        {/* Live QR + Q&A Moderation Drawer */}
+        {/* Live QR + Poll Launcher + Q&A Moderation Drawer */}
         {liveSession && liveDrawerOpen && (
           <aside
             data-testid="deck-presenter-live-drawer"
-            className="w-[340px] shrink-0 border-l border-[#2a2a2e] bg-[#141416] flex flex-col overflow-hidden"
+            className="w-full h-44 shrink-0 border-t border-[#2a2a2e] bg-[#141416] flex flex-col overflow-hidden lg:w-[270px] xl:w-[300px] lg:h-auto lg:border-t-0 lg:border-l"
           >
             <div className="px-4 py-3 border-b border-[#2a2a2e] flex items-center justify-between">
               <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-75">
@@ -578,7 +790,7 @@ export function DeckPresenterModal({
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
-              {/* QR Code Card */}
+              {/* QR Code Card + Audience Window Link */}
               <div className="rounded-[10px] border border-[#2a2a2e] bg-[#1b1b1f] p-3 flex items-center gap-3">
                 <div className="bg-[#ffffff] p-1.5 rounded-[6px] shrink-0" data-testid="deck-live-qr-svg">
                   <svg
@@ -614,9 +826,51 @@ export function DeckPresenterModal({
                     data-testid="deck-live-join-link"
                     className="block font-mono text-[11px] underline break-all text-[#93c5fd]"
                   >
-                    /deck-live/{liveSession.sessionId}
+                    Audience Window (/deck-live/{liveSession.sessionId}) ↗
                   </a>
                 </div>
+              </div>
+
+              {/* Presenter Console: Launch / Update Live Poll on Current Slide */}
+              <div className="rounded-[10px] border border-[#2a2a2e] bg-[#1b1b1f] p-3 space-y-2">
+                <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
+                  Launch Live Poll on Slide {slideIdx + 1}
+                </div>
+                <input
+                  type="text"
+                  data-testid="deck-live-poll-question-input"
+                  value={pollQuestionDraft}
+                  onChange={(e) => setPollQuestionDraft(e.target.value)}
+                  placeholder="Poll question…"
+                  className="w-full h-7 px-2 rounded-[6px] border border-[#3f3f46] bg-[#141416] text-[11.5px]"
+                />
+                <input
+                  type="text"
+                  data-testid="deck-live-poll-options-input"
+                  value={pollOptionsDraft}
+                  onChange={(e) => setPollOptionsDraft(e.target.value)}
+                  placeholder="Comma-separated options…"
+                  className="w-full h-7 px-2 rounded-[6px] border border-[#3f3f46] bg-[#141416] text-[11.5px]"
+                />
+                <button
+                  type="button"
+                  data-testid="deck-live-launch-poll-btn"
+                  onClick={() => {
+                    const opts = pollOptionsDraft
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    void handlePresenterOp({
+                      op: 'launch-poll',
+                      slideId: currentSlide.id,
+                      question: pollQuestionDraft.trim() || 'Live Pulse Poll',
+                      options: opts.length >= 2 ? opts : ['Option A', 'Option B'],
+                    });
+                  }}
+                  className="w-full h-7 rounded-[6px] bg-[#ffffff] text-[#000000] text-[11.5px] font-semibold cursor-pointer"
+                >
+                  Push Poll to Audience
+                </button>
               </div>
 
               {/* Quiz Reveal or Word Cloud Moderation if applicable */}
@@ -718,7 +972,7 @@ export function DeckPresenterModal({
         {showNotes && (
           <aside
             data-testid="deck-presenter-notes-drawer"
-            className="hidden lg:flex w-[300px] shrink-0 border-l border-[#2a2a2e] bg-[#141416] flex-col p-5 gap-4"
+            className="flex w-full h-32 shrink-0 border-t border-[#2a2a2e] bg-[#141416] flex-col p-3.5 gap-2 lg:w-[240px] xl:w-[270px] lg:h-auto lg:border-t-0 lg:border-l lg:p-5 lg:gap-4"
           >
             <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-60">
               Speaker Notes · Slide {slideIdx + 1} of {presentable.length}
@@ -727,7 +981,7 @@ export function DeckPresenterModal({
               {currentSlide.speakerNotes.trim() || 'No speaker notes for this slide.'}
             </div>
             {presentable[slideIdx + 1] && (
-              <div className="pt-3 border-t border-[#2a2a2e]">
+              <div className="pt-2.5 border-t border-[#2a2a2e] hidden lg:block">
                 <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
                   Up Next
                 </div>
@@ -745,6 +999,7 @@ export function DeckPresenterModal({
         <div className="font-mono text-[11.5px] opacity-65 tabular-nums">
           Slide {slideIdx + 1} / {presentable.length}
           {maxBuild > 1 ? ` · Build step ${buildStep} / ${maxBuild}` : ''}
+          {isLaserActive ? ' · Laser active' : ''}
           {drawEnabled ? ' · Pen active (press X to clear)' : ''}
         </div>
         <div className="flex items-center gap-2">
@@ -769,14 +1024,15 @@ export function DeckPresenterModal({
         </div>
       </div>
 
-      {/* Live Laser Pointer Dot */}
-      {laserEnabled && laserPos && (
+      {/* Live Laser Pointer Dot (viewport-wide fallback) */}
+      {isLaserActive && laserPos && (
         <div
           aria-hidden="true"
+          data-testid="deck-presenter-laser-dot"
           style={{
-            transform: `translate3d(${laserPos.x - 8}px, ${laserPos.y - 8}px, 0)`,
+            transform: `translate3d(${laserPos.x - 7}px, ${laserPos.y - 7}px, 0)`,
           }}
-          className="fixed top-0 left-0 w-4 h-4 rounded-full bg-[#dc2626] shadow-[0_0_16px_4px_rgba(220,38,38,0.85)] pointer-events-none z-[60]"
+          className="fixed top-0 left-0 w-3.5 h-3.5 rounded-full bg-[#dc2626] shadow-[0_0_16px_4px_rgba(220,38,38,0.85)] pointer-events-none z-[60]"
         />
       )}
     </div>

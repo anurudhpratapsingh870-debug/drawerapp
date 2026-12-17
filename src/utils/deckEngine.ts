@@ -15,7 +15,7 @@ export type DeckSlideLayout =
   | 'word-cloud'
   | 'code-quote'
   | 'closing';
-export type DeckSlideTransition = 'fade' | 'slide' | 'scale';
+export type DeckSlideTransition = 'fade' | 'slide' | 'push' | 'scale';
 export type DeckSlideSurface = 'paper' | 'cream' | 'ink';
 export type DeckSlideStatus = 'draft' | 'review' | 'approved';
 export type DeckChartType = 'bar' | 'stacked_bar' | 'line' | 'donut' | 'funnel';
@@ -833,11 +833,12 @@ export function addDeckSlide(
   layout: DeckSlideLayout = 'split',
   insertAfterId?: string
 ): { state: DeckState; newSlideId: string } {
-  const newSlide = buildSlideTemplateDefaults(layout, state.slides.length + 1);
   const slides = [...state.slides];
   const afterIdx = insertAfterId ? slides.findIndex((s) => s.id === insertAfterId) : -1;
+  const insertAt = afterIdx >= 0 ? afterIdx + 1 : slides.length;
+  const newSlide = buildSlideTemplateDefaults(layout, insertAt + 1);
   if (afterIdx >= 0) {
-    slides.splice(afterIdx + 1, 0, newSlide);
+    slides.splice(insertAt, 0, newSlide);
   } else {
     slides.push(newSlide);
   }
@@ -1043,6 +1044,7 @@ export function toggleWordCloudHidden(
 // ============================================================================
 
 export type DeckSlashCommandId =
+  | '/title'
   | '/metric'
   | '/chart'
   | '/portal'
@@ -1058,6 +1060,7 @@ export const DECK_SLASH_COMMANDS: {
   label: string;
   description: string;
 }[] = [
+  { command: '/title', label: 'Title Cover', description: 'Editorial cover slide with headline, subtitle & themes' },
   { command: '/metric', label: 'Metric KPI Grid', description: 'Insert 3 tabular KPI metric cards' },
   { command: '/chart', label: 'Live Data Chart', description: 'Bar, Line, Donut, or Funnel SVG chart' },
   { command: '/portal', label: 'Live Calque Portal', description: 'Embed a live Plan, Frame, Flow, or Atlas board' },
@@ -1075,6 +1078,7 @@ export function applySlashCommand(
   insertAfterId?: string
 ): { state: DeckState; newSlideId: string } {
   const layoutMap: Record<DeckSlashCommandId, DeckSlideLayout> = {
+    '/title': 'title',
     '/metric': 'metrics',
     '/chart': 'chart',
     '/portal': 'portal',
@@ -1089,7 +1093,13 @@ export function applySlashCommand(
   let nextState = added.state;
   const sid = added.newSlideId;
 
-  if (command === '/poll') {
+  if (command === '/title') {
+    nextState = updateDeckSlide(nextState, sid, {
+      title: 'Section Title & Narrative Shift',
+      subtitle: 'Introduce the core thesis before diving into supporting boards.',
+      bullets: ['Key Theme 01', 'Key Theme 02', 'Live Workspace Sync'],
+    });
+  } else if (command === '/poll') {
     nextState = updateDeckSlide(nextState, sid, {
       title: 'Live Audience Poll',
       poll: {
@@ -1581,10 +1591,68 @@ export function resolveLivePortalSummary(scene: SceneDocument | undefined): Live
         color: n.color || '#f4ecd6',
       });
     }
+  } else if (appId === 'architect') {
+    const shapes = (scene.elements || []).filter((e) => !e.isDeleted);
+    const nodes = shapes.filter((e) => e.c4Title?.trim() || (e.type !== 'arrow' && e.type !== 'line' && e.text?.trim()));
+    const connectors = shapes.filter((e) => e.type === 'arrow' || e.type === 'line');
+    const pageCount = Array.isArray(scene.pages) && scene.pages.length > 0 ? scene.pages.length : 1;
+    headlineStats.push(
+      `${nodes.length} C4/cloud nodes`,
+      `${connectors.length} links`,
+      `${pageCount} ${pageCount === 1 ? 'diagram' : 'diagrams'}`
+    );
+    for (const el of nodes.slice(0, 6)) {
+      const label = (el.c4Title || el.text || 'Service Node').split('\n')[0].slice(0, 42);
+      const extra = el as unknown as { cloudService?: string; c4Kind?: string };
+      const tech = el.c4Technology || extra.cloudService || extra.c4Kind || el.type;
+      previewItems.push({
+        label,
+        meta: tech,
+        color:
+          el.backgroundColor && el.backgroundColor !== 'transparent'
+            ? el.backgroundColor
+            : '#f3c9b6',
+      });
+    }
+  } else if (appId === 'workshop') {
+    const shapes = (scene.elements || []).filter((e) => !e.isDeleted);
+    const stickies = shapes.filter((e) => e.type === 'sticky' || (e.text?.trim() && e.backgroundColor && e.backgroundColor !== 'transparent'));
+    const totalVotes = shapes.reduce((sum, e) => sum + (Number((e as any).votes) || 0), 0);
+    headlineStats.push(`${stickies.length} sticky cards`, `${totalVotes} dot votes`, `${shapes.length} objects`);
+    for (const el of (stickies.length > 0 ? stickies : shapes.filter((e) => e.text?.trim())).slice(0, 6)) {
+      previewItems.push({
+        label: (el.text || 'Sticky Note').split('\n')[0].slice(0, 42),
+        meta: (el as any).votes ? `${(el as any).votes} votes` : el.type,
+        color:
+          el.backgroundColor && el.backgroundColor !== 'transparent'
+            ? el.backgroundColor
+            : '#fef3c7',
+      });
+    }
+  } else if (appId === 'sketch') {
+    const shapes = (scene.elements || []).filter((e) => !e.isDeleted);
+    const framesOrBoxes = shapes.filter((e) => e.type === 'rectangle' || e.type === 'diamond' || e.type === 'ellipse' || e.type === 'frame');
+    const connectors = shapes.filter((e) => e.type === 'arrow' || e.type === 'line');
+    const labeled = shapes.filter((e) => e.text?.trim());
+    headlineStats.push(
+      `${framesOrBoxes.length} wireframe shapes`,
+      `${connectors.length} connectors`,
+      `${labeled.length} labeled notes`
+    );
+    for (const el of labeled.slice(0, 6)) {
+      previewItems.push({
+        label: el.text!.split('\n')[0].slice(0, 42),
+        meta: el.type === 'text' ? 'Callout' : el.type,
+        color:
+          el.backgroundColor && el.backgroundColor !== 'transparent'
+            ? el.backgroundColor
+            : '#dceeb1',
+      });
+    }
   } else {
     const shapes = (scene.elements || []).filter((e) => !e.isDeleted);
     headlineStats.push(`${shapes.length} live canvas objects`, `Updated ${scene.updatedAt}`);
-    for (const el of shapes.filter((e) => e.text?.trim()).slice(0, 5)) {
+    for (const el of shapes.filter((e) => e.text?.trim()).slice(0, 6)) {
       previewItems.push({
         label: el.text!.split('\n')[0].slice(0, 42),
         meta: el.type,
@@ -1615,11 +1683,18 @@ export function resolveLivePortalSummary(scene: SceneDocument | undefined): Live
 export function generateDeckFromWorkspaceScenes(
   deckTitle: string,
   allScenes: SceneDocument[],
-  currentSceneId: string
+  currentSceneId: string,
+  selectedBoardIds?: string[]
 ): DeckState {
   const candidates = allScenes.filter(
     (s) => !s.isTrashed && s.id !== currentSceneId
   );
+  const chosenBoards =
+    selectedBoardIds && selectedBoardIds.length > 0
+      ? selectedBoardIds
+          .map((id) => candidates.find((c) => c.id === id))
+          .filter((b): b is SceneDocument => Boolean(b))
+      : candidates.slice(0, 8);
   const slides: DeckSlide[] = [
     {
       id: `ds_ai_cover_${Date.now().toString(36)}`,
@@ -1630,15 +1705,15 @@ export function generateDeckFromWorkspaceScenes(
       owner: 'Workspace Lead',
       kicker: 'AI Storyteller · Auto-Compiled From Live Workspace',
       title: deckTitle,
-      subtitle: `Connected directly to ${Math.min(4, candidates.length)} live Calque boards across your workspace.`,
-      bullets: candidates.slice(0, 3).map((s) => `${SUB_APP_DEFINITIONS[resolveSceneSubApp(s)].name}: ${s.title}`),
+      subtitle: `Connected directly to ${chosenBoards.length} live Calque boards across your workspace.`,
+      bullets: chosenBoards.slice(0, 5).map((s) => `${SUB_APP_DEFINITIONS[resolveSceneSubApp(s)].name}: ${s.title}`),
       metrics: [],
       speakerNotes: 'Auto-generated executive narrative pulling live snapshots from active workspace boards.',
       stepBuildEnabled: false,
     },
   ];
 
-  candidates.slice(0, 3).forEach((board, idx) => {
+  chosenBoards.forEach((board, idx) => {
     const appName = SUB_APP_DEFINITIONS[resolveSceneSubApp(board)].name;
     slides.push({
       id: `ds_ai_p_${idx + 1}_${Date.now().toString(36)}`,
@@ -1647,7 +1722,7 @@ export function generateDeckFromWorkspaceScenes(
       transition: 'scale',
       status: 'review',
       owner: 'Workspace Lead',
-      kicker: `0${idx + 1} · Live ${appName} Portal`,
+      kicker: `${String(idx + 1).padStart(2, '0')} · Live ${appName} Portal`,
       title: board.title,
       subtitle: `Live workspace portal synced with ${appName} · Updated ${board.updatedAt}.`,
       bullets: [],
@@ -1691,7 +1766,7 @@ export function generateDeckFromWorkspaceScenes(
       title: `${deckTitle} Review Room`,
       subtitle: 'Live workspace presentation & connected boards',
       ctaLabel: 'Open Workspace',
-      linkedBoardIds: candidates.slice(0, 3).map((b) => b.id),
+      linkedBoardIds: chosenBoards.map((b) => b.id),
     },
     slides,
     walkthroughChapters: [],
@@ -2636,3 +2711,333 @@ export function syncDeckToPreviewElements(
 
   return elements;
 }
+
+// ============================================================================
+// REAL MULTI-PAGE 16:9 VECTOR PDF EXPORT (%PDF-1.4, ZERO EXTERNAL DEPS)
+// ============================================================================
+
+function toPdfAscii(value: string): string {
+  return String(value || '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u2212/g, '-')
+    .replace(/\u00d7/g, 'x')
+    .replace(/\u2022/g, '*')
+    .replace(/[^\x20-\x7e]/g, ' ');
+}
+
+function pdfEscapeText(value: string): string {
+  return toPdfAscii(value)
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)');
+}
+
+function wrapPdfLines(text: string, maxChars: number): string[] {
+  const clean = toPdfAscii(text).trim();
+  if (!clean) return [];
+  const words = clean.split(/\s+/);
+  const lines: string[] = [];
+  let current = '';
+  for (const w of words) {
+    if (!current) {
+      current = w;
+    } else if (current.length + 1 + w.length <= maxChars) {
+      current += ` ${w}`;
+    } else {
+      lines.push(current);
+      current = w;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+export function exportDeckToPdfBytes(
+  title: string,
+  state: DeckState,
+  allScenes: SceneDocument[] = []
+): Uint8Array {
+  const slides = getPresentableSlides(state.slides);
+  const activeSlides = slides.length > 0 ? slides : createDefaultDeckState().slides;
+  const sceneById = new Map(allScenes.map((s) => [s.id, s]));
+
+  // PDF Objects:
+  // 1: Catalog
+  // 2: Pages
+  // 3: Helvetica (/F1)
+  // 4: Helvetica-Bold (/F2)
+  // 5: Courier (/F3)
+  // 6..: Pairs of (Page object, Content stream object) per slide
+  const objects: string[] = [];
+  const pageObjectIds: number[] = [];
+
+  // Placeholder slots 1..5
+  objects.push('');
+  objects.push('');
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>');
+
+  const W = 960;
+  const H = 540; // Exact 16:9
+
+  activeSlides.forEach((slide, idx) => {
+    const isInk = slide.surface === 'ink';
+    const bgRgb = isInk
+      ? '0.039 0.039 0.043'
+      : slide.surface === 'cream'
+      ? '0.969 0.969 0.961'
+      : '1.000 1.000 1.000';
+    const fgRgb = isInk ? '1.000 1.000 1.000' : '0.000 0.000 0.000';
+    const mutedRgb = isInk ? '0.680 0.680 0.720' : '0.420 0.420 0.450';
+    const cardRgb = isInk
+      ? '0.086 0.086 0.094'
+      : slide.surface === 'cream'
+      ? '1.000 1.000 1.000'
+      : '0.969 0.969 0.961';
+    const borderRgb = isInk ? '0.200 0.200 0.220' : '0.880 0.880 0.880';
+
+    const ops: string[] = [];
+    const drawText = (
+      font: 'F1' | 'F2' | 'F3',
+      size: number,
+      x: number,
+      y: number,
+      rgb: string,
+      text: string
+    ) => {
+      ops.push(`BT /${font} ${size} Tf ${rgb} rg 1 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)} Tm (${pdfEscapeText(text)}) Tj ET`);
+    };
+    const drawBox = (x: number, y: number, w: number, h: number, fill: string, stroke?: string) => {
+      ops.push(`${fill} rg ${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re f`);
+      if (stroke) {
+        ops.push(`0.75 w ${stroke} RG ${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re S`);
+      }
+    };
+
+    // Full 16:9 Slide background
+    drawBox(0, 0, W, H, bgRgb);
+
+    // Kicker + Brand + Counter
+    const logo = state.brandKit.logoLabel ? `${state.brandKit.logoLabel} / ` : '';
+    drawText('F3', 10, 56, 492, mutedRgb, `${logo}${slide.kicker || `SLIDE ${idx + 1}`}`.slice(0, 90));
+    drawText(
+      'F3',
+      10,
+      852,
+      492,
+      mutedRgb,
+      `${String(idx + 1).padStart(2, '0')} / ${String(activeSlides.length).padStart(2, '0')}`
+    );
+
+    // Headline
+    const titleSize = slide.layout === 'title' ? 30 : 24;
+    const titleLines = wrapPdfLines(slide.title, slide.layout === 'title' ? 46 : 56).slice(0, 3);
+    let cursorY = slide.layout === 'title' ? 370 : 448;
+    titleLines.forEach((line) => {
+      drawText('F2', titleSize, 56, cursorY, fgRgb, line);
+      cursorY -= titleSize * 1.25;
+    });
+
+    // Subtitle
+    if (slide.subtitle) {
+      const subLines = wrapPdfLines(slide.subtitle, 82).slice(0, 2);
+      cursorY -= 4;
+      subLines.forEach((line) => {
+        drawText('F1', 13, 56, cursorY, mutedRgb, line);
+        cursorY -= 18;
+      });
+    }
+
+    // Layout-specific structured body
+    if (slide.layout === 'metrics' && slide.metrics.length > 0) {
+      const cardY = cursorY - 125;
+      const cardW = 268;
+      slide.metrics.slice(0, 3).forEach((m, mi) => {
+        const cx = 56 + mi * 288;
+        drawBox(cx, cardY, cardW, 108, cardRgb, borderRgb);
+        drawText('F3', 9.5, cx + 16, cardY + 84, mutedRgb, m.label.slice(0, 32));
+        drawText('F2', 26, cx + 16, cardY + 46, fgRgb, m.value.slice(0, 14));
+        drawText('F3', 10, cx + 16, cardY + 18, mutedRgb, m.delta.slice(0, 34));
+      });
+      cursorY = cardY - 26;
+    } else if (slide.layout === 'comparison') {
+      const colH = slide.poll?.enabled ? 128 : 196;
+      const colY = cursorY - colH - 12;
+      drawBox(56, colY, 412, colH, cardRgb, borderRgb);
+      drawBox(492, colY, 412, colH, cardRgb, borderRgb);
+      drawText('F3', 10.5, 72, colY + colH - 24, fgRgb, (slide.leftColumnTitle || 'OPTION A').slice(0, 44));
+      (slide.leftColumnBullets || []).slice(0, 4).forEach((b, bi) => {
+        drawText('F1', 11.5, 72, colY + colH - 48 - bi * 20, fgRgb, `* ${b.slice(0, 56)}`);
+      });
+      drawText('F3', 10.5, 508, colY + colH - 24, fgRgb, (slide.rightColumnTitle || 'OPTION B').slice(0, 44));
+      (slide.rightColumnBullets || []).slice(0, 4).forEach((b, bi) => {
+        drawText('F1', 11.5, 508, colY + colH - 48 - bi * 20, fgRgb, `* ${b.slice(0, 56)}`);
+      });
+      if (slide.poll?.enabled) {
+        const pollY = colY - 96;
+        drawBox(56, pollY, 848, 82, cardRgb, borderRgb);
+        drawText('F2', 11, 72, pollY + 58, fgRgb, slide.poll.question.slice(0, 88));
+        const totalVotes = Math.max(1, slide.poll.options.reduce((s, o) => s + o.votes, 0));
+        slide.poll.options.slice(0, 4).forEach((opt, oi) => {
+          const pct = Math.round((opt.votes / totalVotes) * 100);
+          drawText(
+            'F1',
+            10,
+            72 + (oi % 2) * 420,
+            pollY + 34 - Math.floor(oi / 2) * 18,
+            mutedRgb,
+            `${opt.label.slice(0, 34)} - ${pct}% (${opt.votes})`
+          );
+        });
+      }
+    } else if (slide.layout === 'portal') {
+      const portalSummary = slide.portal?.sceneId
+        ? resolveLivePortalSummary(sceneById.get(slide.portal.sceneId))
+        : null;
+      const boxY = 86;
+      const boxH = Math.max(140, cursorY - boxY - 12);
+      drawBox(56, boxY, 848, boxH, cardRgb, borderRgb);
+      if (portalSummary) {
+        drawText(
+          'F3',
+          10,
+          74,
+          boxY + boxH - 24,
+          mutedRgb,
+          `LIVE ${portalSummary.appName.toUpperCase()} PORTAL · ${portalSummary.headlineStats.join(' · ')}`.slice(0, 96)
+        );
+        drawText('F2', 15, 74, boxY + boxH - 48, fgRgb, portalSummary.title.slice(0, 72));
+        portalSummary.previewItems.slice(0, 6).forEach((item, pi) => {
+          const col = pi % 2;
+          const row = Math.floor(pi / 2);
+          const ix = 74 + col * 412;
+          const iy = boxY + boxH - 102 - row * 56;
+          if (iy > boxY + 14) {
+            drawBox(ix, iy, 396, 46, bgRgb, borderRgb);
+            drawText('F2', 11, ix + 12, iy + 27, fgRgb, item.label.slice(0, 44));
+            drawText('F3', 9.5, ix + 12, iy + 10, mutedRgb, item.meta.slice(0, 48));
+          }
+        });
+      } else {
+        drawText('F1', 12, 74, boxY + boxH / 2, mutedRgb, slide.portal?.caption || 'Live Calque Board Portal');
+      }
+    } else if (slide.layout === 'chart' && slide.chartData) {
+      const boxY = 92;
+      const boxH = Math.max(140, cursorY - boxY - 12);
+      drawBox(56, boxY, 848, boxH, cardRgb, borderRgb);
+      drawText(
+        'F3',
+        10,
+        74,
+        boxY + boxH - 24,
+        mutedRgb,
+        `CHART (${slide.chartData.chartType.toUpperCase()}): ${slide.chartData.seriesNames.join(' / ')}`
+      );
+      slide.chartData.rows.slice(0, 6).forEach((r, ri) => {
+        drawText(
+          'F1',
+          12,
+          74,
+          boxY + boxH - 54 - ri * 28,
+          fgRgb,
+          `${r.label}: ${r.values.join(' / ')}${slide.chartData?.unit ? ` ${slide.chartData.unit}` : ''}`
+        );
+      });
+    } else if (slide.layout === 'word-cloud' && slide.wordCloudEntries) {
+      const boxY = 96;
+      const boxH = Math.max(120, cursorY - boxY - 12);
+      drawBox(56, boxY, 848, boxH, cardRgb, borderRgb);
+      const summary = slide.wordCloudEntries
+        .filter((e) => !e.hidden)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 12)
+        .map((e) => `${e.word} (${e.count})`)
+        .join('  |  ');
+      wrapPdfLines(summary, 78).forEach((line, li) => {
+        drawText('F2', 14, 76, boxY + boxH - 44 - li * 26, fgRgb, line);
+      });
+    } else if (slide.layout === 'code-quote') {
+      const boxY = 96;
+      const boxH = Math.max(120, cursorY - boxY - 12);
+      drawBox(56, boxY, 848, boxH, cardRgb, borderRgb);
+      let lineY = boxY + boxH - 36;
+      if (slide.quoteCallout?.quote) {
+        wrapPdfLines(`"${slide.quoteCallout.quote}"`, 74).slice(0, 3).forEach((l) => {
+          drawText('F2', 14, 76, lineY, fgRgb, l);
+          lineY -= 22;
+        });
+        drawText('F3', 10.5, 76, lineY, mutedRgb, `-- ${slide.quoteCallout.author}`);
+        lineY -= 26;
+      }
+      if (slide.codeBlock?.code) {
+        slide.codeBlock.code.split('\n').slice(0, 5).forEach((cl) => {
+          drawText('F3', 10.5, 76, lineY, fgRgb, cl.slice(0, 86));
+          lineY -= 16;
+        });
+      }
+    }
+
+    // Standard Bullets (for title / split / metrics / closing)
+    if (slide.bullets.length > 0 && slide.layout !== 'comparison') {
+      let by = Math.min(cursorY - 8, 250);
+      slide.bullets.slice(0, 5).forEach((b, bi) => {
+        if (by > 72) {
+          const text = slide.layout === 'title' ? b : `${String(bi + 1).padStart(2, '0')}.  ${b}`;
+          wrapPdfLines(text, 82).slice(0, 2).forEach((line) => {
+            if (by > 72) {
+              drawText('F1', 12.5, 56, by, fgRgb, line);
+              by -= 20;
+            }
+          });
+          by -= 4;
+        }
+      });
+    }
+
+    // Footer bar
+    const footerLeft = `${state.brandKit.footerText || title || 'Calque Deck'}`.slice(0, 72);
+    const footerRight = `${slide.owner ? `${slide.owner} · ` : ''}${slide.transition}`.slice(0, 32);
+    drawText('F3', 9.5, 56, 32, mutedRgb, footerLeft);
+    drawText('F3', 9.5, 760, 32, mutedRgb, footerRight);
+
+    const streamStr = ops.join('\n');
+    const pageObjId = objects.length + 1;
+    const streamObjId = objects.length + 2;
+    pageObjectIds.push(pageObjId);
+
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> /Contents ${streamObjId} 0 R >>`
+    );
+    objects.push(`<< /Length ${streamStr.length} >>\nstream\n${streamStr}\nendstream`);
+  });
+
+  objects[0] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objects[1] = `<< /Type /Pages /Kids [${pageObjectIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageObjectIds.length} >>`;
+
+  // Assemble PDF with exact byte offsets
+  const chunks: string[] = ['%PDF-1.4\n'];
+  const offsets: number[] = [0];
+  let bytePos = chunks[0].length;
+
+  objects.forEach((body, idx) => {
+    offsets.push(bytePos);
+    const entry = `${idx + 1} 0 obj\n${body}\nendobj\n`;
+    chunks.push(entry);
+    bytePos += entry.length;
+  });
+
+  const xrefOffset = bytePos;
+  const xrefLines = [
+    `xref\n0 ${objects.length + 1}\n`,
+    '0000000000 65535 f \n',
+    ...offsets.slice(1).map((off) => `${String(off).padStart(10, '0')} 00000 n \n`),
+  ];
+  const trailer = `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  chunks.push(xrefLines.join(''), trailer);
+
+  return strToU8(chunks.join(''));
+}
+

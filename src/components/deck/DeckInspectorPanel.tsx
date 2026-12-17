@@ -250,6 +250,22 @@ export function DeckInspectorPanel({
                   nextLayout === 'portal' && !slide.portal
                     ? { sceneId: portalCandidates[0]?.id || '', caption: 'Live Workspace Board', zoomPct: 100 }
                     : slide.portal,
+                leftColumnTitle:
+                  nextLayout === 'comparison' && !slide.leftColumnTitle
+                    ? 'Option A · Approach'
+                    : slide.leftColumnTitle,
+                leftColumnBullets:
+                  nextLayout === 'comparison' && (!slide.leftColumnBullets || slide.leftColumnBullets.length === 0)
+                    ? ['Fast initial rollout', 'Lower upfront complexity']
+                    : slide.leftColumnBullets,
+                rightColumnTitle:
+                  nextLayout === 'comparison' && !slide.rightColumnTitle
+                    ? 'Option B · Scale'
+                    : slide.rightColumnTitle,
+                rightColumnBullets:
+                  nextLayout === 'comparison' && (!slide.rightColumnBullets || slide.rightColumnBullets.length === 0)
+                    ? ['Higher long-term leverage', 'Enterprise governance ready']
+                    : slide.rightColumnBullets,
                 metrics:
                   nextLayout === 'metrics' && slide.metrics.length === 0
                     ? [
@@ -321,6 +337,7 @@ export function DeckInspectorPanel({
               Transition
             </span>
             <select
+              data-testid="deck-transition-select"
               value={slide.transition}
               onChange={(e) =>
                 onUpdateSlide({ transition: e.target.value as DeckSlideTransition })
@@ -329,6 +346,7 @@ export function DeckInspectorPanel({
             >
               <option value="fade">Fade</option>
               <option value="slide">Slide</option>
+              <option value="push">Smooth Push</option>
               <option value="scale">Subtle Scale</option>
             </select>
           </label>
@@ -629,15 +647,74 @@ export function DeckInspectorPanel({
           </div>
         )}
 
-        {/* Comparison Poll / Rating / Quiz Settings */}
+        {/* Comparison Columns + Poll / Rating / Quiz Settings */}
         {slide.layout === 'comparison' && (
-          <div className="space-y-2.5 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-            <div className="flex items-center justify-between">
+          <div className="space-y-3 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
+              Comparison Columns
+            </div>
+            <div className="space-y-2">
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] opacity-60">Option A Heading</span>
+                <input
+                  type="text"
+                  data-testid="deck-comp-left-title-input"
+                  value={slide.leftColumnTitle || ''}
+                  placeholder="Option A"
+                  onChange={(e) => onUpdateSlide({ leftColumnTitle: e.target.value })}
+                  className="w-full h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12px]"
+                />
+              </label>
+              <textarea
+                rows={2}
+                data-testid="deck-comp-left-bullets-input"
+                value={(slide.leftColumnBullets || []).join('\n')}
+                placeholder="Option A points (one per line)"
+                onChange={(e) =>
+                  onUpdateSlide({
+                    leftColumnBullets: e.target.value
+                      .split('\n')
+                      .map((l) => l.trim())
+                      .filter(Boolean),
+                  })
+                }
+                className="w-full p-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+              />
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] opacity-60">Option B Heading</span>
+                <input
+                  type="text"
+                  data-testid="deck-comp-right-title-input"
+                  value={slide.rightColumnTitle || ''}
+                  placeholder="Option B"
+                  onChange={(e) => onUpdateSlide({ rightColumnTitle: e.target.value })}
+                  className="w-full h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12px]"
+                />
+              </label>
+              <textarea
+                rows={2}
+                data-testid="deck-comp-right-bullets-input"
+                value={(slide.rightColumnBullets || []).join('\n')}
+                placeholder="Option B points (one per line)"
+                onChange={(e) =>
+                  onUpdateSlide({
+                    rightColumnBullets: e.target.value
+                      .split('\n')
+                      .map((l) => l.trim())
+                      .filter(Boolean),
+                  })
+                }
+                className="w-full p-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-1 border-t border-[#e6e6e6]/70 dark:border-[#2a2a2e]">
               <span className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-60">
                 Audience Poll / Rating / Quiz
               </span>
               <input
                 type="checkbox"
+                data-testid="deck-poll-enabled-checkbox"
                 checked={Boolean(slide.poll?.enabled)}
                 onChange={(e) => updatePoll({ enabled: e.target.checked })}
               />
@@ -677,10 +754,64 @@ export function DeckInspectorPanel({
                 </select>
                 <input
                   type="text"
+                  data-testid="deck-poll-question-input"
                   value={slide.poll.question}
                   onChange={(e) => updatePoll({ question: e.target.value })}
                   className="w-full h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[12px]"
                 />
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between font-mono text-[10px] opacity-60">
+                    <span>Poll Options</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updatePoll({
+                          options: [
+                            ...(slide.poll?.options || []),
+                            {
+                              id: `${slide.id}_o${Date.now().toString(36).slice(-3)}`,
+                              label: `Option ${String.fromCharCode(65 + (slide.poll?.options.length || 0))}`,
+                              votes: 0,
+                            },
+                          ],
+                        })
+                      }
+                      className="underline cursor-pointer"
+                    >
+                      + Add Option
+                    </button>
+                  </div>
+                  {slide.poll.options.map((opt, idx) => (
+                    <div key={opt.id} className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={opt.label}
+                        onChange={(e) =>
+                          updatePoll({
+                            options: slide.poll!.options.map((o, i) =>
+                              i === idx ? { ...o, label: e.target.value } : o
+                            ),
+                          })
+                        }
+                        className="flex-1 h-7 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[11.5px]"
+                      />
+                      {slide.poll!.options.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updatePoll({
+                              options: slide.poll!.options.filter((_, i) => i !== idx),
+                            })
+                          }
+                          aria-label={`Remove option ${opt.label}`}
+                          className="h-7 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] opacity-70 hover:opacity-100 cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
                 {slide.poll.kind === 'quiz' && (
                   <div className="flex items-center gap-2">
                     <select

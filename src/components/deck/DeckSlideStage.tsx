@@ -385,7 +385,7 @@ export function DeckSlideStage({
   return (
     <div
       data-testid={`deck-slide-stage-${slide.id}`}
-      className={`w-full rounded-[14px] border shadow-sm flex flex-col justify-between p-5 sm:p-10 transition-colors relative ${containerSizingClass} ${surfaceClass}`}
+      className={`w-full rounded-[14px] border shadow-sm flex flex-col justify-between gap-2 p-5 sm:p-7 lg:p-8 transition-colors relative ${containerSizingClass} ${surfaceClass}`}
     >
       {/* Top Kicker & Brand Kit Row */}
       <div className="flex items-center justify-between gap-4 font-mono text-[11px] uppercase tracking-[0.07em] opacity-65 shrink-0">
@@ -439,9 +439,11 @@ export function DeckSlideStage({
       {/* Main Content Stage by Layout */}
       <div
         className={`flex-1 min-h-0 flex flex-col ${
-          slide.layout === 'portal' ? 'justify-start py-2.5' : 'justify-center py-4'
-        } ${
-          viewFormat === 'fluid' ? '' : 'sm:overflow-hidden'
+          slide.layout === 'portal'
+            ? 'justify-start py-1 overflow-hidden'
+            : viewFormat === 'fluid'
+              ? 'justify-center py-2'
+              : 'py-1 sm:overflow-y-auto'
         }`}
       >
         {slide.layout === 'title' && (
@@ -668,14 +670,14 @@ export function DeckSlideStage({
         )}
 
         {slide.layout === 'portal' && (
-          <div className="h-full flex flex-col gap-3 min-h-0">
-            <div className="flex items-start justify-between gap-4 shrink-0">
+          <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+            <div className="flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0">
-                <h2 className={`text-[22px] sm:text-[26px] font-bold tracking-tight leading-tight truncate ${headingFontClass}`}>
+                <h2 className={`text-[19px] sm:text-[23px] font-bold tracking-tight leading-tight truncate ${headingFontClass}`}>
                   {slide.title}
                 </h2>
                 {slide.subtitle && (
-                  <p className="text-[12.5px] opacity-70 truncate mt-0.5">{slide.subtitle}</p>
+                  <p className="text-[12px] opacity-70 truncate mt-0.5">{slide.subtitle}</p>
                 )}
               </div>
               {portalSummary && onOpenPortalScene && (
@@ -683,7 +685,7 @@ export function DeckSlideStage({
                   type="button"
                   data-testid="deck-portal-open-source"
                   onClick={() => onOpenPortalScene(portalSummary.sceneId)}
-                  className={`h-8 px-3 rounded-[8px] border text-[11.5px] font-medium shrink-0 cursor-pointer ${
+                  className={`h-7 px-2.5 rounded-[8px] border text-[11px] font-medium shrink-0 cursor-pointer ${
                     isInk
                       ? 'border-[#3f3f46] hover:border-[#ffffff]'
                       : 'border-[#d4d4d8] hover:border-[#000000]'
@@ -697,7 +699,7 @@ export function DeckSlideStage({
             {/* LIVE CALQUE PORTAL FRAME */}
             <div
               data-testid="deck-live-portal-frame"
-              className={`flex-1 min-h-0 rounded-[12px] border p-3.5 flex flex-col justify-between gap-2 overflow-hidden ${subtleBorder} ${cardBg}`}
+              className={`flex-1 min-h-0 rounded-[12px] border p-3 flex flex-col justify-between gap-2 overflow-hidden ${subtleBorder} ${cardBg}`}
             >
               {portalSummary ? (
                 <>
@@ -763,40 +765,40 @@ export function DeckSlideStage({
         )}
 
         {slide.layout === 'comparison' && (
-          <div className="space-y-4">
+          <div className="my-auto space-y-2.5">
             <div>
-              <h2 className={`text-[22px] sm:text-[26px] font-bold tracking-tight leading-tight ${headingFontClass}`}>
+              <h2 className={`text-[20px] sm:text-[24px] font-bold tracking-tight leading-tight ${headingFontClass}`}>
                 {slide.title}
               </h2>
               {slide.subtitle && (
-                <p className="text-[12.5px] opacity-70 mt-0.5">{slide.subtitle}</p>
+                <p className="text-[12px] opacity-70 mt-0.5">{slide.subtitle}</p>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div
-                className={`rounded-[10px] border p-4 transition-opacity ${subtleBorder} ${cardBg} ${
+                className={`rounded-[10px] border p-3 transition-opacity ${subtleBorder} ${cardBg} ${
                   isRevealed(1) ? 'opacity-100' : 'opacity-15'
                 }`}
               >
                 <div className="font-mono text-[10.5px] uppercase tracking-[0.05em] font-bold">
                   {slide.leftColumnTitle || 'Option A'}
                 </div>
-                <ul className="mt-2 space-y-1.5 text-[12.5px] list-disc pl-4 opacity-85">
+                <ul className="mt-1.5 space-y-1 text-[12px] list-disc pl-4 opacity-85">
                   {(slide.leftColumnBullets || []).map((b, i) => (
                     <li key={i}>{b}</li>
                   ))}
                 </ul>
               </div>
               <div
-                className={`rounded-[10px] border p-4 transition-opacity ${subtleBorder} ${cardBg} ${
+                className={`rounded-[10px] border p-3 transition-opacity ${subtleBorder} ${cardBg} ${
                   isRevealed(2) ? 'opacity-100' : 'opacity-15'
                 }`}
               >
                 <div className="font-mono text-[10.5px] uppercase tracking-[0.05em] font-bold">
                   {slide.rightColumnTitle || 'Option B'}
                 </div>
-                <ul className="mt-2 space-y-1.5 text-[12.5px] list-disc pl-4 opacity-85">
+                <ul className="mt-1.5 space-y-1 text-[12px] list-disc pl-4 opacity-85">
                   {(slide.rightColumnBullets || []).map((b, i) => (
                     <li key={i}>{b}</li>
                   ))}
@@ -807,11 +809,11 @@ export function DeckSlideStage({
             {slide.poll?.enabled && (
               <div
                 data-testid="deck-slide-poll"
-                className={`rounded-[10px] border p-3.5 transition-opacity ${subtleBorder} ${cardBg} ${
+                className={`rounded-[10px] border p-2.5 sm:p-3 transition-opacity ${subtleBorder} ${cardBg} ${
                   isRevealed(3) ? 'opacity-100' : 'opacity-15'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
                   <span className="text-[12px] font-semibold">
                     {slide.poll.kind === 'quiz' ? 'Quiz: ' : slide.poll.kind === 'rating' ? 'Rating (1–5): ' : ''}
                     {slide.poll.question}
@@ -850,18 +852,18 @@ export function DeckSlideStage({
                             : 'border-[#d4d4d8] hover:border-[#000000] bg-[#ffffff]'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-1 text-[11.5px] font-medium">
-                          <span className="truncate">
+                        <div className="flex items-start justify-between gap-2 text-[11.5px] font-medium">
+                          <span className="leading-snug break-words text-left">
                             {isQuizCorrect ? '✓ ' : ''}
                             {opt.label}
                           </span>
-                          <span className="font-mono text-[10.5px] tabular-nums shrink-0">
+                          <span className="font-mono text-[10.5px] tabular-nums shrink-0 pt-0.5">
                             {pct}% ({opt.votes})
                           </span>
                         </div>
-                        <div className="h-1 rounded-full bg-[#e6e6e6] dark:bg-[#2a2a2e] mt-1.5 overflow-hidden">
+                        <div className="h-1.5 rounded-full bg-[#e6e6e6] dark:bg-[#2a2a2e] mt-1.5 overflow-hidden">
                           <div
-                            className={`h-full ${isQuizCorrect ? 'bg-[#16a34a]' : 'bg-[#000000] dark:bg-[#ffffff]'}`}
+                            className={`h-full rounded-full transition-[width] duration-500 ease-out ${isQuizCorrect ? 'bg-[#16a34a]' : 'bg-[#000000] dark:bg-[#ffffff]'}`}
                             style={{ width: `${pct}%` }}
                           />
                         </div>

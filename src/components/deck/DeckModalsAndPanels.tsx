@@ -565,7 +565,11 @@ export function DeckAnalyticsAndRoomView({
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
     try {
-      const resp = await fetch(`/api/deck-analytics/${encodeURIComponent(scene.id)}`);
+      const resp = await fetch(
+        `/api/deck-analytics/${encodeURIComponent(scene.id)}?totalSlides=${encodeURIComponent(
+          String(Math.max(1, deckState.slides.length))
+        )}`
+      );
       const payload = (await resp.json().catch(() => ({}))) as {
         ok?: boolean;
         summary?: DeckViewerAnalyticsSummary;
@@ -576,7 +580,7 @@ export function DeckAnalyticsAndRoomView({
     } finally {
       setLoading(false);
     }
-  }, [scene.id]);
+  }, [deckState.slides.length, scene.id]);
 
   useEffect(() => {
     void loadAnalytics();
