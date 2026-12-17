@@ -63,7 +63,7 @@ export function PlanRoadmapView({
 
   const dragStateRef = useRef<{
     itemId: string;
-    mode: 'move' | 'resize';
+    mode: 'move' | 'resize' | 'resize-left';
     startX: number;
     origStart: number;
     origDuration: number;
@@ -147,9 +147,10 @@ export function PlanRoadmapView({
   const handleBarPointerDown = (
     e: React.PointerEvent,
     item: PlanItem,
-    mode: 'move' | 'resize'
+    mode: 'move' | 'resize' | 'resize-left'
   ) => {
     e.stopPropagation();
+    e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     dragStateRef.current = {
       itemId: item.id,
@@ -165,7 +166,7 @@ export function PlanRoadmapView({
   const handleBarPointerMove = (e: React.PointerEvent) => {
     const drag = dragStateRef.current;
     if (!drag) return;
-    if (Math.abs(e.clientX - drag.startX) > 4) {
+    if (Math.abs(e.clientX - drag.startX) > 3) {
       drag.didMove = true;
       suppressNextClickRef.current = true;
     }
@@ -178,11 +179,20 @@ export function PlanRoadmapView({
         startWeek: nextStart,
         durationWeeks: drag.origDuration,
       });
-    } else {
-      const nextDuration = Math.max(1, Math.min(12, drag.origDuration + deltaWeeks));
+    } else if (drag.mode === 'resize') {
+      const nextDuration = Math.max(1, Math.min(16, drag.origDuration + deltaWeeks));
       setDragPreview({
         itemId: drag.itemId,
         startWeek: drag.origStart,
+        durationWeeks: nextDuration,
+      });
+    } else if (drag.mode === 'resize-left') {
+      const origEnd = drag.origStart + drag.origDuration;
+      const nextStart = Math.max(0, Math.min(origEnd - 1, drag.origStart + deltaWeeks));
+      const nextDuration = Math.max(1, origEnd - nextStart);
+      setDragPreview({
+        itemId: drag.itemId,
+        startWeek: nextStart,
         durationWeeks: nextDuration,
       });
     }
@@ -195,6 +205,11 @@ export function PlanRoadmapView({
         onUpdateItem(drag.itemId, { startWeek: dragPreview.startWeek });
       } else if (drag.mode === 'resize' && dragPreview.durationWeeks !== drag.origDuration) {
         onUpdateItem(drag.itemId, { durationWeeks: dragPreview.durationWeeks });
+      } else if (drag.mode === 'resize-left') {
+        onUpdateItem(drag.itemId, {
+          startWeek: dragPreview.startWeek,
+          durationWeeks: dragPreview.durationWeeks,
+        });
       }
     }
     dragStateRef.current = null;
@@ -522,7 +537,13 @@ export function PlanRoadmapView({
                           ? '#f3c9b6'
                           : squad?.color || '#c8e6cd',
                     }}
-                    onPointerDown={(e) => handleBarPointerDown(e, item, 'move')}
+                    onPointerDown={(e) => {
+                      const target = e.target as HTMLElement | null;
+                      if (target && target.closest('[data-testid*="resize"]')) {
+                        return;
+                      }
+                      handleBarPointerDown(e, item, 'move');
+                    }}
                     onPointerMove={handleBarPointerMove}
                     onPointerUp={handleBarPointerUp}
                     onClick={(e) => {
@@ -547,6 +568,34 @@ export function PlanRoadmapView({
                         : 'border border-[#000000]/18'
                     } ${isDragging ? 'opacity-90 shadow-lg' : isDimmed ? 'opacity-25' : ''}`}
                   >
+                    {/* Live Duration Tooltip Pill While Dragging */}
+                    {isDragging && dragPreview && dragPreview.itemId === item.id && (
+                      <div
+                        data-testid={`roadmap-duration-pill-${item.id}`}
+                        className="absolute -top-7 left-1/2 -translate-x-1/2 z-50 bg-[#000000] text-[#ffffff] text-[10.5px] font-mono font-semibold px-2 py-0.5 rounded shadow-lg pointer-events-none whitespace-nowrap"
+                      >
+                        W{dragPreview.startWeek + 1} → W{dragPreview.startWeek + dragPreview.durationWeeks} · {dragPreview.durationWeeks}w
+                      </div>
+                    )}
+
+                    {/* Left Edge Resize Handle (Trim Start Week) */}
+                    {item.kind !== 'milestone' && (
+                      <div
+                        data-testid={`roadmap-bar-resize-left-${item.id}`}
+                        title="Drag left edge to adjust start week"
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          handleBarPointerDown(e, item, 'resize-left');
+                        }}
+                        onPointerMove={handleBarPointerMove}
+                        onPointerUp={handleBarPointerUp}
+                        className="absolute left-0 top-0 bottom-0 w-2.5 hover:bg-[#000000]/25 cursor-ew-resize z-30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <div className="w-0.5 h-3.5 rounded-full bg-[#000000]/50" />
+                      </div>
+                    )}
+
                     <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
                       {item.kind === 'milestone' && (
                         <span className="text-[11px] font-bold shrink-0" aria-label="Milestone">
@@ -585,11 +634,21 @@ export function PlanRoadmapView({
                         {rect.w >= 115 && (
                           <span className="font-mono text-[10px] opacity-75 tabular-nums">{item.points}p</span>
                         )}
+                        {/* Right Edge Resize Handle (Duration) */}
                         <div
-                          title="Drag to resize duration"
-                          onPointerDown={(e) => handleBarPointerDown(e, item, 'resize')}
-                          className="w-2 h-5 rounded-full bg-[#000000]/20 hover:bg-[#000000]/55 cursor-ew-resize"
-                        />
+                          data-testid={`roadmap-bar-resize-${item.id}`}
+                          title="Drag right edge to resize duration"
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            handleBarPointerDown(e, item, 'resize');
+                          }}
+                          onPointerMove={handleBarPointerMove}
+                          onPointerUp={handleBarPointerUp}
+                          className="w-2.5 h-5 rounded-full bg-[#000000]/25 hover:bg-[#000000]/60 cursor-ew-resize shrink-0 flex items-center justify-center transition-colors"
+                        >
+                          <div className="w-0.5 h-3 rounded-full bg-[#000000]/50" />
+                        </div>
                       </div>
                     )}
 
@@ -677,6 +736,7 @@ export function PlanKanbanView({
 }: PlanKanbanViewProps) {
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
   const [dropHoverKey, setDropHoverKey] = useState<string | null>(null);
+  const [dragOverCardId, setDragOverCardId] = useState<string | null>(null);
   const [localSwimlane, setLocalSwimlane] = useState<PlanSwimlaneGroup>(state.kanbanSwimlane || 'none');
 
   const swimlane: PlanSwimlaneGroup = state.kanbanSwimlane ?? localSwimlane;
@@ -825,10 +885,11 @@ export function PlanKanbanView({
       {swimlane !== 'none' && (
         <div
           data-testid="kanban-swimlane-col-headers"
-          className="grid grid-cols-5 gap-3.5 min-w-[1320px]"
+          className="grid grid-cols-5 gap-2.5 sm:gap-3 w-full min-w-[960px] xl:min-w-0 max-w-full"
         >
           {PLAN_STATUS_ORDER.map((status) => {
             const globalColCount = globalActiveItems.filter((i) => i.status === status).length;
+            const colItems = activeItems.filter((i) => i.status === status);
             const matchedColItems = countedItems.filter((i) => i.status === status);
             const matchedPts = matchedColItems.reduce((s, i) => s + i.points, 0);
             const wipLimit = state.wipLimits[status] ?? null;
@@ -851,8 +912,12 @@ export function PlanKanbanView({
                         wipExceeded ? 'text-[#b45309] dark:text-[#fbbf24] font-bold' : 'opacity-65'
                       }`}
                     >
-                      {globalColCount}
-                      {wipLimit !== null ? `/${wipLimit}` : ''} · {matchedPts}p
+                      {matchedColItems.length}
+                      {dimNonMatching && matchedItemIds && matchedColItems.length !== colItems.length
+                        ? `/${colItems.length}`
+                        : wipLimit !== null
+                        ? `/${wipLimit}`
+                        : ''} · {matchedPts}p
                     </span>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -904,7 +969,7 @@ export function PlanKanbanView({
             </div>
           )}
 
-          <div className="grid grid-cols-5 gap-3.5 min-w-[1320px] items-start">
+          <div className="grid grid-cols-5 gap-2.5 sm:gap-3 w-full min-w-[960px] xl:min-w-0 max-w-full items-start">
             {PLAN_STATUS_ORDER.map((status) => {
               const colItems = lane.items.filter((i) => i.status === status);
               const matchedColItems =
@@ -934,8 +999,9 @@ export function PlanKanbanView({
                     if (id) onUpdateItem(id, { status });
                     setDraggedItemId(null);
                     setDropHoverKey(null);
+                    setDragOverCardId(null);
                   }}
-                  className={`rounded-[16px] border bg-[#ffffff] dark:bg-[#141416] p-3 flex flex-col gap-2.5 transition-colors ${
+                  className={`rounded-[16px] border bg-[#ffffff] dark:bg-[#141416] p-2.5 sm:p-3 flex flex-col gap-2.5 transition-colors ${
                     swimlane === 'none' ? 'min-h-[460px]' : 'min-h-[140px]'
                   } ${
                     dropHoverKey === hoverKey
@@ -959,7 +1025,11 @@ export function PlanKanbanView({
                             }`}
                           >
                             {matchedColItems.length}
-                            {wipLimit !== null ? `/${wipLimit}` : ''} · {colPoints}p
+                            {dimNonMatching && matchedItemIds && matchedColItems.length !== colItems.length
+                              ? `/${colItems.length}`
+                              : wipLimit !== null
+                              ? `/${wipLimit}`
+                              : ''} · {colPoints}p
                           </span>
                         </div>
 
@@ -1028,21 +1098,56 @@ export function PlanKanbanView({
                           onDragEnd={() => {
                             setDraggedItemId(null);
                             setDropHoverKey(null);
+                            setDragOverCardId(null);
+                          }}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (draggedItemId && draggedItemId !== item.id && dragOverCardId !== item.id) {
+                              setDragOverCardId(item.id);
+                            }
+                          }}
+                          onDragLeave={() => {
+                            if (dragOverCardId === item.id) setDragOverCardId(null);
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const id = e.dataTransfer.getData('text/plain') || draggedItemId;
+                            if (id) onUpdateItem(id, { status });
+                            setDraggedItemId(null);
+                            setDropHoverKey(null);
+                            setDragOverCardId(null);
                           }}
                           onClick={() => onSelectItem(item.id)}
-                          className={`rounded-[12px] border p-3.5 space-y-2.5 bg-[#ffffff] dark:bg-[#1b1b1f] cursor-pointer transition-all ${
+                          className={`rounded-[12px] border p-3 sm:p-3.5 space-y-2 bg-[#ffffff] dark:bg-[#1b1b1f] cursor-pointer transition-all ${
                             isSelected
                               ? 'border-[#000000] dark:border-[#ffffff] ring-1 ring-[#000000] dark:ring-[#ffffff]'
                               : isConflict
                               ? 'border-[#dc2626]'
                               : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000]/45 dark:hover:border-[#ffffff]/45'
-                          } ${isDimmed ? 'opacity-25' : ''}`}
+                          } ${isDimmed ? 'opacity-25' : ''} ${
+                            dragOverCardId === item.id ? 'border-t-2 border-t-[#000000] dark:border-t-[#ffffff]' : ''
+                          }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[10.5px] uppercase opacity-65">
-                              {item.key} · {item.priority.toUpperCase()}
-                            </span>
-                            <div className="flex items-center gap-1.5">
+                          <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-[4px] bg-[#000000]/6 dark:bg-[#ffffff]/10 shrink-0">
+                                {item.key}
+                              </span>
+                              <span
+                                className={`font-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-[4px] shrink-0 ${
+                                  item.priority === 'p0'
+                                    ? 'bg-[#dc2626]/12 text-[#dc2626] dark:bg-[#dc2626]/25 dark:text-[#fca5a5]'
+                                    : item.priority === 'p1'
+                                    ? 'bg-[#d97706]/12 text-[#d97706] dark:bg-[#d97706]/25 dark:text-[#fcd34d]'
+                                    : 'bg-[#000000]/6 text-[#5c5c5c] dark:bg-[#ffffff]/10 dark:text-[#a1a1aa]'
+                                }`}
+                              >
+                                {item.priority.toUpperCase()}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
                               {milestoneEval && (
                                 <span
                                   data-testid={`kanban-milestone-countdown-${item.id}`}
@@ -1065,7 +1170,10 @@ export function PlanKanbanView({
                             </div>
                           </div>
 
-                          <div className="text-[13.5px] font-semibold leading-snug">
+                          <div
+                            className="text-[13px] font-semibold leading-snug line-clamp-2 break-words"
+                            title={item.title}
+                          >
                             {item.kind === 'milestone' ? `◆ ${item.title}` : item.title}
                           </div>
 
@@ -1420,6 +1528,19 @@ export function PlanTableView({
   const [sortField, setSortField] = useState<TableSortField>('startWeek');
   const [sortAsc, setSortAsc] = useState(true);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(() => new Set());
+  const [editingTitleId, setEditingTitleId] = useState<string | null>(null);
+  const [editingTitleDraft, setEditingTitleDraft] = useState('');
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
+  const [expandedSubtaskIds, setExpandedSubtaskIds] = useState<Set<string>>(() => new Set());
+
+  const toggleSubtaskExpand = (id: string) => {
+    setExpandedSubtaskIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const activeItems = useMemo(() => items.filter((i) => i.status !== 'triage'), [items]);
 
@@ -1632,9 +1753,10 @@ export function PlanTableView({
               const subProg = computeSubtaskProgress(item);
               const arr = computeTotalCustomerArr(item);
               return (
-                <tr
-                  key={item.id}
-                  data-testid={`table-row-${item.id}`}
+                <React.Fragment key={item.id}>
+                  <tr
+                    key={item.id}
+                    data-testid={`table-row-${item.id}`}
                   onClick={() => onSelectItem(item.id)}
                   className={`transition-colors cursor-pointer ${
                     isSelected || isChecked
@@ -1662,11 +1784,61 @@ export function PlanTableView({
                   </td>
                   <td
                     data-testid={`table-title-${item.id}`}
-                    className="px-2.5 py-2 font-medium max-w-[230px]"
+                    className="px-2.5 py-2 font-medium max-w-[260px]"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (editingTitleId !== item.id) {
+                        setEditingTitleId(item.id);
+                        setEditingTitleDraft(item.title);
+                      }
+                    }}
                   >
-                    <div className="truncate hover:underline">
-                      {item.kind === 'milestone' ? `◆ ${item.title}` : item.title}
-                    </div>
+                    {editingTitleId === item.id ? (
+                      <input
+                        autoFocus
+                        data-testid={`table-title-input-${item.id}`}
+                        value={editingTitleDraft}
+                        onChange={(e) => setEditingTitleDraft(e.target.value)}
+                        onBlur={() => {
+                          const trimmed = editingTitleDraft.trim();
+                          if (trimmed && trimmed !== item.title) {
+                            onUpdateItem(item.id, { title: trimmed });
+                          }
+                          setEditingTitleId(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            const trimmed = editingTitleDraft.trim();
+                            if (trimmed && trimmed !== item.title) {
+                              onUpdateItem(item.id, { title: trimmed });
+                            }
+                            setEditingTitleId(null);
+                          } else if (e.key === 'Escape') {
+                            setEditingTitleId(null);
+                          }
+                        }}
+                        className="w-full bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#000000] dark:border-[#ffffff] rounded-[4px] px-2 py-1 text-[12px] font-medium outline-none"
+                      />
+                    ) : (
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {subProg.total > 0 && (
+                          <button
+                            type="button"
+                            aria-label={`Toggle subtasks for ${item.key}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleSubtaskExpand(item.id);
+                            }}
+                            className="text-[10px] text-[#5c5c5c] dark:text-[#a1a1aa] hover:text-black dark:hover:text-white shrink-0 cursor-pointer"
+                          >
+                            {expandedSubtaskIds.has(item.id) ? '▼' : '▶'}
+                          </button>
+                        )}
+                        <span className="truncate hover:underline" title="Click to edit title">
+                          {item.kind === 'milestone' ? `◆ ${item.title}` : item.title}
+                        </span>
+                      </div>
+                    )}
                     {item.kind === 'milestone' && (() => {
                       const cd = evaluateMilestoneCountdown(item, state.items, state.quarterStartIso);
                       return (
@@ -1676,9 +1848,16 @@ export function PlanTableView({
                       );
                     })()}
                     {subProg.total > 0 && (
-                      <div className="font-mono text-[10px] opacity-60 tabular-nums">
-                        ✓ {subProg.done}/{subProg.total} subtasks
-                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleSubtaskExpand(item.id);
+                        }}
+                        className="font-mono text-[10px] opacity-60 hover:opacity-100 tabular-nums cursor-pointer"
+                      >
+                        ✓ {subProg.done}/{subProg.total} subtasks {expandedSubtaskIds.has(item.id) ? '▾' : '▸'}
+                      </button>
                     )}
                   </td>
                   <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>
@@ -1728,8 +1907,46 @@ export function PlanTableView({
                       ))}
                     </select>
                   </td>
-                  <td className="px-2.5 py-2 font-mono text-[11.5px] whitespace-nowrap">
-                    {formatWeekLabel(item.startWeek)} ({item.durationWeeks}w)
+                  <td
+                    className="px-2.5 py-2 font-mono text-[11.5px] whitespace-nowrap cursor-pointer hover:bg-[#000000]/5 dark:hover:bg-[#ffffff]/5 rounded"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingScheduleId(editingScheduleId === item.id ? null : item.id);
+                    }}
+                    title="Click to edit schedule"
+                  >
+                    {editingScheduleId === item.id ? (
+                      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                        <span className="text-[10px] opacity-60">W</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={24}
+                          value={item.startWeek + 1}
+                          onChange={(e) =>
+                            onUpdateItem(item.id, {
+                              startWeek: Math.max(0, (parseInt(e.target.value || '1', 10) || 1) - 1),
+                            })
+                          }
+                          className="w-10 bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] rounded px-1 py-0.5 text-[11px]"
+                        />
+                        <span className="text-[10px] opacity-60">Dur</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={16}
+                          value={item.durationWeeks}
+                          onChange={(e) =>
+                            onUpdateItem(item.id, {
+                              durationWeeks: Math.max(1, parseInt(e.target.value || '1', 10) || 1),
+                            })
+                          }
+                          className="w-10 bg-[#ffffff] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] rounded px-1 py-0.5 text-[11px]"
+                        />
+                      </div>
+                    ) : (
+                      <span>{formatWeekLabel(item.startWeek)} ({item.durationWeeks}w)</span>
+                    )}
                   </td>
                   <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>
                     <input
@@ -1762,9 +1979,45 @@ export function PlanTableView({
                     />
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
+                {expandedSubtaskIds.has(item.id) && (item.subtasks || []).length > 0 && (
+                  <tr key={`${item.id}-subtasks-row`} className="bg-[#f7f7f5]/50 dark:bg-[#18181b]/50">
+                    <td />
+                    <td />
+                    <td colSpan={9} className="px-3 py-2 space-y-1.5">
+                      <div className="text-[10.5px] font-mono uppercase tracking-[0.05em] opacity-60">
+                        Sub-tasks ({subProg.done}/{subProg.total} completed)
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                        {(item.subtasks || []).map((st) => (
+                          <label
+                            key={st.id}
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex items-center gap-2 p-1.5 rounded-[6px] bg-[#ffffff] dark:bg-[#1f1f23] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px] cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={st.done}
+                              onChange={() => {
+                                const updated = (item.subtasks || []).map((s) =>
+                                  s.id === st.id ? { ...s, done: !s.done } : s
+                                );
+                                onUpdateItem(item.id, { subtasks: updated });
+                              }}
+                              className="accent-black dark:accent-white shrink-0"
+                            />
+                            <span className={st.done ? 'line-through opacity-50 truncate' : 'truncate'}>
+                              {st.title}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
+            );
+          })}
+        </tbody>
           <tfoot>
             <tr className="bg-[#f7f7f5] dark:bg-[#141416] border-t border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[11.5px]">
               <td colSpan={4} className="px-3.5 py-3 font-semibold">

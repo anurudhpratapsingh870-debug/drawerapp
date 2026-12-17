@@ -19,6 +19,7 @@ import {
   analyzePlanDependencies,
   applyPlanAutomationRules,
   autoResolveConflicts,
+  cascadeShiftDownstream,
   computePlanMetrics,
   computeTotalCustomerArr,
   createItemFromTemplate,
@@ -139,6 +140,8 @@ export function PlanStudioApp({
   const [importFeedback, setImportFeedback] = useState<string | null>(null);
   const [digestCopied, setDigestCopied] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [multiSelectedIds, setMultiSelectedIds] = useState<Set<string>>(() => new Set());
+  const undoActionRef = useRef<(() => void) | null>(null);
 
   const sceneIdRef = useRef(scene.id);
   const boardMenuRef = useRef<HTMLDivElement | null>(null);
@@ -153,6 +156,7 @@ export function PlanStudioApp({
       setPlanState(hydratePlanState(scene));
       setTitleDraft(scene.title);
       setSelectedItemId(null);
+      setMultiSelectedIds(new Set());
       setBoardMenuOpen(false);
       setTemplateMenuOpen(false);
     } else if (scene.title !== titleDraft) {
@@ -179,10 +183,14 @@ export function PlanStudioApp({
     return () => window.removeEventListener('pointerdown', onPointerDown);
   }, [boardMenuOpen, templateMenuOpen]);
 
-  const showToast = useCallback((msg: string) => {
+  const showToast = useCallback((msg: string, undoAction?: () => void) => {
     setToastMessage(msg);
+    undoActionRef.current = undoAction || null;
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 2800);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+      undoActionRef.current = null;
+    }, 4500);
   }, []);
 
   useEffect(() => {
@@ -284,6 +292,16 @@ export function PlanStudioApp({
     return parts.join(' · ') || 'Filtered';
   }, [activeSavedView, hasActiveFilters, ownerFilter, planState.squads, priorityFilter, searchQuery, squadFilter]);
 
+  const filteredMetrics = useMemo(
+    () => computePlanMetrics(hasActiveFilters ? filteredItems : planState.items, planState.wipLimits),
+    [filteredItems, hasActiveFilters, planState.items, planState.wipLimits]
+  );
+
+  const cascadePreview = useMemo(() => {
+    if (analysis.conflictEdges.length === 0) return null;
+    return cascadeShiftDownstream(planState.items);
+  }, [analysis.conflictEdges.length, planState.items]);
+
   const activeBoardItems = planState.items;
 
   const selectedItem = useMemo(
@@ -313,6 +331,7 @@ export function PlanStudioApp({
 
   const handleUpdateItem = useCallback(
     (id: string, patch: Partial<PlanItem>) => {
+      const previousState = planState;
       let triggeredNote = '';
       const nextItems = planState.items.map((item) => {
         if (item.id !== id) return item;
@@ -332,8 +351,19 @@ export function PlanStudioApp({
         totalWeeks: Math.max(planState.totalWeeks, maxEnd),
         items: nextItems,
       });
-      if (triggeredNote) {
-        showToast(`Rule fired: ${triggeredNote}`);
+      const targetItem = planState.items.find((i) => i.id === id);
+      if (patch.status) {
+        showToast(
+          `${targetItem?.key || 'Item'} → ${PLAN_STATUS_LABELS[patch.status]}`,
+          () => commitPlanState(previousState)
+        );
+      } else if (patch.priority) {
+        showToast(
+          `${targetItem?.key || 'Item'} → ${patch.priority.toUpperCase()}`,
+          () => commitPlanState(previousState)
+        );
+      } else if (triggeredNote) {
+        showToast(`Rule fired: ${triggeredNote}`, () => commitPlanState(previousState));
       }
     },
     [commitPlanState, planState, showToast]
@@ -341,18 +371,23 @@ export function PlanStudioApp({
 
   const handleBulkUpdateItems = useCallback(
     (ids: string[], patch: Partial<PlanItem>) => {
+      const previousState = planState;
       const idSet = new Set(ids);
       const nextItems = planState.items.map((item) =>
         idSet.has(item.id) ? applyPlanAutomationRules({ ...item, ...patch }, planState.rules).item : item
       );
       commitPlanState({ ...planState, items: nextItems });
-      showToast(`Updated ${ids.length} item${ids.length === 1 ? '' : 's'}`);
+      showToast(
+        `Updated ${ids.length} item${ids.length === 1 ? '' : 's'}`,
+        () => commitPlanState(previousState)
+      );
     },
     [commitPlanState, planState, showToast]
   );
 
   const handleBulkDeleteItems = useCallback(
     (ids: string[]) => {
+      const previousState = planState;
       const idSet = new Set(ids);
       const nextItems = planState.items
         .filter((it) => !idSet.has(it.id))
@@ -362,13 +397,18 @@ export function PlanStudioApp({
         }));
       if (selectedItemId && idSet.has(selectedItemId)) setSelectedItemId(null);
       commitPlanState({ ...planState, items: nextItems });
-      showToast(`Removed ${ids.length} item${ids.length === 1 ? '' : 's'}`);
+      showToast(
+        `Removed ${ids.length} item${ids.length === 1 ? '' : 's'}`,
+        () => commitPlanState(previousState)
+      );
     },
     [commitPlanState, planState, selectedItemId, showToast]
   );
 
   const handleDeleteItem = useCallback(
     (id: string) => {
+      const previousState = planState;
+      const targetItem = planState.items.find((it) => it.id === id);
       const nextItems = planState.items
         .filter((it) => it.id !== id)
         .map((it) => ({
@@ -377,7 +417,10 @@ export function PlanStudioApp({
         }));
       setSelectedItemId(null);
       commitPlanState({ ...planState, items: nextItems });
-      showToast('Work item removed');
+      showToast(
+        `Work item ${targetItem?.key || ''} removed`,
+        () => commitPlanState(previousState)
+      );
     },
     [commitPlanState, planState, showToast]
   );
@@ -413,7 +456,15 @@ export function PlanStudioApp({
     [commitPlanState, planState, showToast, squadFilter]
   );
 
-  // Power keyboard shortcuts: 1-6 views, C new item, T triage, P/S cycle on selected, Escape closes
+  const handleClearAllFilters = useCallback(() => {
+    setSearchQuery('');
+    setSquadFilter('all');
+    setPriorityFilter('all');
+    setOwnerFilter('all');
+    setActiveSavedViewId('sv_all');
+  }, []);
+
+  // Power keyboard shortcuts: 1-6 views, C new item, T triage, U ops hub, J/K cursor, X select, P/S cycle, Escape closes
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -425,6 +476,10 @@ export function PlanStudioApp({
           target.isContentEditable);
 
       if (e.key === 'Escape') {
+        if (multiSelectedIds.size > 0) {
+          setMultiSelectedIds(new Set());
+          return;
+        }
         if (aiModalOpen) setAiModalOpen(false);
         else if (exportModalOpen) setExportModalOpen(false);
         else if (opsHubOpen) setOpsHubOpen(false);
@@ -453,24 +508,72 @@ export function PlanStudioApp({
       }
 
       const lower = e.key.toLowerCase();
-      if (lower === 'c') {
+      if (lower === 'j' || lower === 'k') {
+        e.preventDefault();
+        if (filteredItems.length === 0) return;
+        const currentIdx = selectedItemId
+          ? filteredItems.findIndex((it) => it.id === selectedItemId)
+          : -1;
+        let nextIdx = currentIdx;
+        if (lower === 'j') {
+          nextIdx = currentIdx < filteredItems.length - 1 ? currentIdx + 1 : 0;
+        } else {
+          nextIdx = currentIdx > 0 ? currentIdx - 1 : filteredItems.length - 1;
+        }
+        const nextItem = filteredItems[nextIdx];
+        if (nextItem) {
+          setSelectedItemId(nextItem.id);
+        }
+      } else if (lower === 'x') {
+        e.preventDefault();
+        const targetId = selectedItemId || (filteredItems[0] ? filteredItems[0].id : null);
+        if (targetId) {
+          setMultiSelectedIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(targetId)) next.delete(targetId);
+            else next.add(targetId);
+            return next;
+          });
+        }
+      } else if (lower === 'c') {
         e.preventDefault();
         handleCreateItem();
       } else if (lower === 't') {
         e.preventDefault();
         setTriageOpen((v) => !v);
-      } else if (lower === 'p' && selectedItem) {
+      } else if (lower === 'u') {
+        e.preventDefault();
+        setOpsHubTab('updates');
+        setOpsHubOpen((v) => !v);
+      } else if (lower === 'p') {
         e.preventDefault();
         const order: PlanPriority[] = ['p0', 'p1', 'p2', 'p3'];
-        const nextP = order[(order.indexOf(selectedItem.priority) + 1) % order.length];
-        handleUpdateItem(selectedItem.id, { priority: nextP });
-        showToast(`${selectedItem.key} → ${nextP.toUpperCase()}`);
-      } else if (lower === 's' && selectedItem) {
+        if (multiSelectedIds.size > 0) {
+          const ids = Array.from(multiSelectedIds);
+          const first = planState.items.find((it) => it.id === ids[0]);
+          const nextP = order[((first ? order.indexOf(first.priority) : 0) + 1) % order.length];
+          handleBulkUpdateItems(ids, { priority: nextP });
+          showToast(`Set ${ids.length} items → ${nextP.toUpperCase()}`);
+        } else if (selectedItem) {
+          const nextP = order[(order.indexOf(selectedItem.priority) + 1) % order.length];
+          handleUpdateItem(selectedItem.id, { priority: nextP });
+          showToast(`${selectedItem.key} → ${nextP.toUpperCase()}`);
+        }
+      } else if (lower === 's') {
         e.preventDefault();
-        const idx = PLAN_STATUS_ORDER.indexOf(selectedItem.status);
-        const nextSt = PLAN_STATUS_ORDER[(idx + 1) % PLAN_STATUS_ORDER.length];
-        handleUpdateItem(selectedItem.id, { status: nextSt });
-        showToast(`${selectedItem.key} → ${PLAN_STATUS_LABELS[nextSt]}`);
+        if (multiSelectedIds.size > 0) {
+          const ids = Array.from(multiSelectedIds);
+          const first = planState.items.find((it) => it.id === ids[0]);
+          const currentIdx = first ? PLAN_STATUS_ORDER.indexOf(first.status) : 0;
+          const nextSt = PLAN_STATUS_ORDER[(currentIdx + 1) % PLAN_STATUS_ORDER.length];
+          handleBulkUpdateItems(ids, { status: nextSt });
+          showToast(`Set ${ids.length} items → ${PLAN_STATUS_LABELS[nextSt]}`);
+        } else if (selectedItem) {
+          const idx = PLAN_STATUS_ORDER.indexOf(selectedItem.status);
+          const nextSt = PLAN_STATUS_ORDER[(idx + 1) % PLAN_STATUS_ORDER.length];
+          handleUpdateItem(selectedItem.id, { status: nextSt });
+          showToast(`${selectedItem.key} → ${PLAN_STATUS_LABELS[nextSt]}`);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -480,8 +583,11 @@ export function PlanStudioApp({
     boardMenuOpen,
     commitPlanState,
     exportModalOpen,
+    filteredItems,
+    handleBulkUpdateItems,
     handleCreateItem,
     handleUpdateItem,
+    multiSelectedIds,
     opsHubOpen,
     planState,
     selectedItem,
@@ -505,6 +611,7 @@ export function PlanStudioApp({
   );
 
   const handleAutoResolveConflicts = useCallback(() => {
+    const previousState = planState;
     const result = autoResolveConflicts(planState.items);
     if (result.shiftedCount === 0) {
       showToast('All dependencies are already aligned');
@@ -520,9 +627,32 @@ export function PlanStudioApp({
       items: result.items,
     });
     showToast(
-      `Resolved ${result.shiftedCount} schedule conflict${result.shiftedCount === 1 ? '' : 's'}`
+      `Resolved ${result.shiftedCount} schedule conflict${result.shiftedCount === 1 ? '' : 's'}`,
+      () => commitPlanState(previousState)
     );
   }, [commitPlanState, planState, showToast]);
+
+  const handleCascadeShiftDownstream = useCallback(() => {
+    const previousState = planState;
+    const result = cascadeShiftDownstream(planState.items, selectedItemId || undefined);
+    if (result.shiftedCount === 0) {
+      showToast('Downstream dependencies already aligned');
+      return;
+    }
+    const maxEnd = result.items.reduce(
+      (max, it) => Math.max(max, it.startWeek + it.durationWeeks + 1),
+      planState.totalWeeks
+    );
+    commitPlanState({
+      ...planState,
+      totalWeeks: Math.max(planState.totalWeeks, maxEnd),
+      items: result.items,
+    });
+    showToast(
+      `Cascade shifted ${result.shiftedCount} item${result.shiftedCount === 1 ? '' : 's'} (+${result.maxShiftWeeks}w)`,
+      () => commitPlanState(previousState)
+    );
+  }, [commitPlanState, planState, selectedItemId, showToast]);
 
   const handleCommitTitle = useCallback(() => {
     const trimmed = titleDraft.trim() || 'Untitled Plan';
@@ -1190,13 +1320,7 @@ export function PlanStudioApp({
               <button
                 type="button"
                 data-testid="plan-filter-clear"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSquadFilter('all');
-                  setPriorityFilter('all');
-                  setOwnerFilter('all');
-                  setActiveSavedViewId('sv_all');
-                }}
+                onClick={handleClearAllFilters}
                 className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap"
               >
                 Clear ({filteredItems.length})
@@ -1241,6 +1365,7 @@ export function PlanStudioApp({
               onClick={handleToggleCriticalPath}
               data-testid="plan-critical-path-toggle"
               aria-pressed={planState.showCriticalPath}
+              title="Toggle Critical Path analysis on timeline"
               className={`h-7 px-2 rounded-[7px] border text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 planState.showCriticalPath
                   ? 'border-[#000000] dark:border-[#ffffff] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
@@ -1257,6 +1382,7 @@ export function PlanStudioApp({
           <button
             type="button"
             data-testid="plan-triage-open-btn"
+            title="Open Triage Inbox (Shortcut: T)"
             onClick={() => setTriageOpen(true)}
             className={`h-7 px-2.5 rounded-[7px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
               hasBreachedTriageSla
@@ -1274,7 +1400,7 @@ export function PlanStudioApp({
           <button
             type="button"
             data-testid="plan-ops-hub-btn"
-            title="Weekly Updates, Releases & Automation Rules"
+            title="Weekly Updates, Releases & Automation Rules (Shortcut: U)"
             onClick={() => {
               setOpsHubTab('updates');
               setOpsHubOpen(true);
@@ -1286,22 +1412,43 @@ export function PlanStudioApp({
           </button>
 
           <div
-            className="hidden 2xl:flex items-center gap-2 font-mono opacity-80 whitespace-nowrap tabular-nums"
+            className="hidden 2xl:flex items-center gap-2 font-mono opacity-80 whitespace-nowrap tabular-nums text-[11.5px]"
             data-testid="plan-metrics-strip"
           >
-            <span>{metrics.activeItems} active</span>
-            <span aria-hidden="true">·</span>
-            <span>{metrics.completionPct}% shipped</span>
+            {hasActiveFilters ? (
+              <>
+                <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                  {filteredMetrics.activeItems} / {metrics.activeItems} active ({filteredMetrics.totalPoints} pts)
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{filteredMetrics.completionPct}% shipped</span>
+              </>
+            ) : (
+              <>
+                <span>{metrics.activeItems} active ({metrics.totalPoints} pts)</span>
+                <span aria-hidden="true">·</span>
+                <span>{metrics.completionPct}% shipped</span>
+              </>
+            )}
           </div>
 
           {analysis.conflictEdges.length > 0 ? (
             <div
               data-testid="plan-conflict-banner"
-              className="flex items-center gap-2 px-2.5 py-0.5 h-7 rounded-[7px] border border-[#dc2626]/40 bg-[#f3c9b6]/45 dark:bg-[#7f1d1d]/30 text-[#991b1b] dark:text-[#fca5a5] font-mono shrink-0"
+              className="flex items-center gap-1.5 px-2 py-0.5 h-7 rounded-[7px] border border-[#dc2626]/40 bg-[#f3c9b6]/45 dark:bg-[#7f1d1d]/30 text-[#991b1b] dark:text-[#fca5a5] font-mono shrink-0"
             >
               <span className="font-semibold text-[11px] whitespace-nowrap tabular-nums">
                 {analysis.conflictEdges.length} conflicts
               </span>
+              <button
+                type="button"
+                onClick={handleCascadeShiftDownstream}
+                data-testid="plan-cascade-shift-btn"
+                title="Shift downstream blockers forward (+weeks)"
+                className="px-2 py-0.5 rounded-[5px] bg-[#dc2626] text-[#ffffff] text-[10.5px] font-semibold whitespace-nowrap cursor-pointer hover:bg-red-700 shrink-0"
+              >
+                Cascade Shift (+{cascadePreview?.maxShiftWeeks || 1}w)
+              </button>
               <button
                 type="button"
                 onClick={handleAutoResolveConflicts}
@@ -1325,86 +1472,173 @@ export function PlanStudioApp({
       {/* MAIN STUDIO WORKSPACE + RIGHT ITEM INSPECTOR */}
       <main className="flex-1 min-h-0 flex overflow-hidden relative z-10">
         <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-          {planState.viewMode === 'roadmap' && (
-            <PlanRoadmapView
-              state={planState}
-              items={hasActiveFilters && filterDisplayMode === 'dim' ? activeBoardItems : filteredItems}
-              analysis={analysis}
-              selectedItemId={selectedItemId}
-              matchedItemIds={hasActiveFilters ? matchedItemIds : null}
-              dimNonMatching={hasActiveFilters && filterDisplayMode === 'dim'}
-              onSelectItem={setSelectedItemId}
-              onUpdateItem={handleUpdateItem}
-              onQuickAdd={(squadId, startWeek) => handleCreateItem({ squadId, startWeek })}
-            />
-          )}
+          {hasActiveFilters && filteredItems.length === 0 ? (
+            <div
+              data-testid="plan-filter-empty-state"
+              className="flex-1 flex flex-col items-center justify-center p-8 text-center"
+            >
+              <div className="w-12 h-12 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center mb-3 text-neutral-400">
+                <IconSearch size={22} />
+              </div>
+              <h3 className="text-[14.5px] font-semibold mb-1">No tasks match active filters</h3>
+              <p className="text-[12.5px] text-neutral-500 max-w-sm mb-4">
+                Try adjusting or resetting your search term, priority, squad, or assignee filters.
+              </p>
+              <button
+                type="button"
+                data-testid="plan-reset-filters-btn"
+                onClick={handleClearAllFilters}
+                className="h-8 px-4 rounded-[7px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium hover:opacity-90 cursor-pointer"
+              >
+                Reset Filters ×
+              </button>
+            </div>
+          ) : (
+            <>
+              {planState.viewMode === 'roadmap' && (
+                <PlanRoadmapView
+                  state={planState}
+                  items={hasActiveFilters && filterDisplayMode === 'dim' ? activeBoardItems : filteredItems}
+                  analysis={analysis}
+                  selectedItemId={selectedItemId}
+                  matchedItemIds={hasActiveFilters ? matchedItemIds : null}
+                  dimNonMatching={hasActiveFilters && filterDisplayMode === 'dim'}
+                  onSelectItem={setSelectedItemId}
+                  onUpdateItem={handleUpdateItem}
+                  onQuickAdd={(squadId, startWeek) => handleCreateItem({ squadId, startWeek })}
+                />
+              )}
 
-          {planState.viewMode === 'kanban' && (
-            <PlanKanbanView
-              state={planState}
-              items={hasActiveFilters && filterDisplayMode === 'dim' ? activeBoardItems : filteredItems}
-              allBoardItems={activeBoardItems}
-              analysis={analysis}
-              selectedItemId={selectedItemId}
-              matchedItemIds={hasActiveFilters ? matchedItemIds : null}
-              dimNonMatching={hasActiveFilters && filterDisplayMode === 'dim'}
-              onSelectItem={setSelectedItemId}
-              onUpdateItem={handleUpdateItem}
-              onUpdateWipLimit={handleUpdateWipLimit}
-              onQuickAddInStatus={(status) => handleCreateItem({ status })}
-              onChangeSwimlane={(group: PlanSwimlaneGroup) =>
-                commitPlanState({ ...planState, kanbanSwimlane: group })
-              }
-            />
-          )}
+              {planState.viewMode === 'kanban' && (
+                <PlanKanbanView
+                  state={planState}
+                  items={hasActiveFilters && filterDisplayMode === 'dim' ? activeBoardItems : filteredItems}
+                  allBoardItems={activeBoardItems}
+                  analysis={analysis}
+                  selectedItemId={selectedItemId}
+                  matchedItemIds={hasActiveFilters ? matchedItemIds : null}
+                  dimNonMatching={hasActiveFilters && filterDisplayMode === 'dim'}
+                  onSelectItem={setSelectedItemId}
+                  onUpdateItem={handleUpdateItem}
+                  onUpdateWipLimit={handleUpdateWipLimit}
+                  onQuickAddInStatus={(status) => handleCreateItem({ status })}
+                  onChangeSwimlane={(group: PlanSwimlaneGroup) =>
+                    commitPlanState({ ...planState, kanbanSwimlane: group })
+                  }
+                />
+              )}
 
-          {planState.viewMode === 'dependencies' && (
-            <PlanDependencyGridView
-              state={planState}
-              items={filteredItems}
-              analysis={analysis}
-              selectedItemId={selectedItemId}
-              onSelectItem={setSelectedItemId}
-              onAutoResolve={handleAutoResolveConflicts}
-            />
-          )}
+              {planState.viewMode === 'dependencies' && (
+                <PlanDependencyGridView
+                  state={planState}
+                  items={filteredItems}
+                  analysis={analysis}
+                  selectedItemId={selectedItemId}
+                  onSelectItem={setSelectedItemId}
+                  onAutoResolve={handleAutoResolveConflicts}
+                />
+              )}
 
-          {planState.viewMode === 'table' && (
-            <PlanTableView
-              state={planState}
-              items={filteredItems}
-              analysis={analysis}
-              selectedItemId={selectedItemId}
-              onSelectItem={setSelectedItemId}
-              onUpdateItem={handleUpdateItem}
-              onBulkUpdateItems={handleBulkUpdateItems}
-              onBulkDeleteItems={handleBulkDeleteItems}
-              onPromoteToDeck={onPromoteBoard ? () => onPromoteBoard('board-to-deck') : undefined}
-            />
-          )}
+              {planState.viewMode === 'table' && (
+                <PlanTableView
+                  state={planState}
+                  items={filteredItems}
+                  analysis={analysis}
+                  selectedItemId={selectedItemId}
+                  onSelectItem={setSelectedItemId}
+                  onUpdateItem={handleUpdateItem}
+                  onBulkUpdateItems={handleBulkUpdateItems}
+                  onBulkDeleteItems={handleBulkDeleteItems}
+                  onPromoteToDeck={onPromoteBoard ? () => onPromoteBoard('board-to-deck') : undefined}
+                />
+              )}
 
-          {planState.viewMode === 'prioritize' && (
-            <PlanPrioritizeView
-              items={filteredItems}
-              squads={planState.squads}
-              selectedItemId={selectedItemId}
-              onSelectItem={setSelectedItemId}
-              onUpdateItem={handleUpdateItem}
-            />
-          )}
+              {planState.viewMode === 'prioritize' && (
+                <PlanPrioritizeView
+                  items={filteredItems}
+                  squads={planState.squads}
+                  selectedItemId={selectedItemId}
+                  onSelectItem={setSelectedItemId}
+                  onUpdateItem={handleUpdateItem}
+                />
+              )}
 
-          {planState.viewMode === 'insights' && (
-            <PlanInsightsView
-              planState={hasActiveFilters ? { ...planState, items: filteredItems } : planState}
-              activeFilterSummary={activeFilterSummary}
-              onSelectSprint={(sprintId) =>
-                commitPlanState({ ...planState, activeSprintId: sprintId })
-              }
-              onRolloverSprint={handleRolloverSprint}
-              onPromoteToDeck={onPromoteBoard ? () => onPromoteBoard('board-to-deck') : undefined}
-            />
+              {planState.viewMode === 'insights' && (
+                <PlanInsightsView
+                  planState={hasActiveFilters ? { ...planState, items: filteredItems } : planState}
+                  activeFilterSummary={activeFilterSummary}
+                  onSelectSprint={(sprintId) =>
+                    commitPlanState({ ...planState, activeSprintId: sprintId })
+                  }
+                  onRolloverSprint={handleRolloverSprint}
+                  onPromoteToDeck={onPromoteBoard ? () => onPromoteBoard('board-to-deck') : undefined}
+                />
+              )}
+            </>
           )}
         </div>
+
+        {/* FLOATING BULK TRIAGE / ACTIONS BAR */}
+        {multiSelectedIds.size >= 2 && (
+          <div
+            data-testid="plan-floating-bulk-bar"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-[12px] bg-[#111113] text-[#ffffff] shadow-2xl border border-neutral-700 flex items-center gap-3 text-[12px] animate-in fade-in slide-in-from-bottom-2 duration-150"
+          >
+            <span className="font-semibold">{multiSelectedIds.size} items selected</span>
+            <div className="h-4 w-px bg-neutral-700" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-neutral-400 text-[11px]">Priority:</span>
+              {(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => {
+                    const ids = Array.from(multiSelectedIds);
+                    handleBulkUpdateItems(ids, { priority: p });
+                    showToast(`Updated ${ids.length} items to ${p.toUpperCase()}`);
+                  }}
+                  className="px-2 py-0.5 rounded-[4px] bg-neutral-800 hover:bg-neutral-700 font-mono text-[10.5px] uppercase cursor-pointer"
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+            <div className="h-4 w-px bg-neutral-700" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-neutral-400 text-[11px]">Status:</span>
+              {(['planned', 'in_progress', 'review', 'done'] as PlanStatus[]).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => {
+                    const ids = Array.from(multiSelectedIds);
+                    handleBulkUpdateItems(ids, { status: st });
+                    showToast(`Moved ${ids.length} items to ${PLAN_STATUS_LABELS[st]}`);
+                  }}
+                  className="px-2 py-0.5 rounded-[4px] bg-neutral-800 hover:bg-neutral-700 text-[10.5px] cursor-pointer"
+                >
+                  {PLAN_STATUS_LABELS[st]}
+                </button>
+              ))}
+            </div>
+            <div className="h-4 w-px bg-neutral-700" />
+            <button
+              type="button"
+              onClick={() => handleBulkDeleteItems(Array.from(multiSelectedIds))}
+              className="px-2.5 py-1 rounded-[5px] bg-red-600 hover:bg-red-700 text-white font-medium text-[11px] cursor-pointer"
+            >
+              Delete
+            </button>
+            <button
+              type="button"
+              onClick={() => setMultiSelectedIds(new Set())}
+              className="p-1 hover:bg-neutral-800 rounded-full cursor-pointer ml-1"
+              aria-label="Clear selection"
+            >
+              <IconClose size={13} />
+            </button>
+          </div>
+        )}
 
         {/* RIGHT INSPECTOR DRAWER */}
         {selectedItem && (
@@ -1423,14 +1657,29 @@ export function PlanStudioApp({
           </div>
         )}
 
-        {/* TRANSIENT ACTION TOAST */}
+        {/* TRANSIENT ACTION TOAST WITH UNDO */}
         {toastMessage && (
           <div
             role="status"
             aria-live="polite"
-            className="fixed top-16 right-4 z-50 px-4 py-2 rounded-full bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12.5px] font-medium shadow-lg whitespace-nowrap"
+            data-testid="plan-toast"
+            className="fixed top-16 right-4 z-50 px-4 py-2 rounded-full bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12.5px] font-medium shadow-lg whitespace-nowrap flex items-center gap-3"
           >
-            {toastMessage}
+            <span>{toastMessage}</span>
+            {undoActionRef.current && (
+              <button
+                type="button"
+                data-testid="plan-toast-undo-btn"
+                onClick={() => {
+                  undoActionRef.current?.();
+                  undoActionRef.current = null;
+                  setToastMessage(null);
+                }}
+                className="px-2 py-0.5 rounded-full bg-white/20 dark:bg-black/20 hover:bg-white/30 dark:hover:bg-black/30 text-[11px] font-bold uppercase tracking-wider cursor-pointer"
+              >
+                Undo
+              </button>
+            )}
           </div>
         )}
       </main>

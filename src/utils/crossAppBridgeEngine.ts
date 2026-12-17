@@ -31,6 +31,7 @@ import { computeOrthogonalRouteWithClearance } from './connectorRouting';
 import {
   ATLAS_BRANCH_COLORS,
   AtlasNode,
+  AtlasServiceHealth,
   AtlasState,
   createDefaultAtlasState,
   evaluateDecisionMatrix,
@@ -1339,18 +1340,34 @@ export function promoteBoardToAtlas(
   const base = createDefaultAtlasState();
   const rootId = 'an_br_root';
 
-  const extractedLabels: Array<{ title: string; note: string; owner: string }> = [];
+  const extractedLabels: Array<{
+    title: string;
+    note: string;
+    owner: string;
+    tags?: string[];
+    healthStatus?: AtlasServiceHealth;
+    cons?: string[];
+  }> = [];
 
   const planData = source.studioData?.plan as PlanState | undefined;
   const flowData = source.studioData?.flow as FlowState | undefined;
   const frameData = source.studioData?.frame as FrameState | undefined;
 
   if (sourceApp === 'plan' && planData?.items?.length) {
-    planData.items.slice(0, 8).forEach((item) => {
+    const depAnalysis = analyzePlanDependencies(planData.items);
+    planData.items.slice(0, 10).forEach((item) => {
+      const isBlocked = depAnalysis.conflictItemIds.has(item.id);
+      const isP0 = item.priority === 'p0';
+      const riskPrefix = isBlocked ? `⚠️ Schedule Risk: ${item.key} blocked — ` : '';
       extractedLabels.push({
-        title: item.title,
-        note: item.description || `${item.key} · ${item.status} · ${item.points} pts`,
+        title: `${riskPrefix}${item.title}`,
+        note: isBlocked
+          ? `⚠️ Schedule Risk: ${item.key} is blocked by upstream schedule timing conflict.\n\nPriority: ${item.priority.toUpperCase()} · Status: ${item.status} · Points: ${item.points}\n${item.description || ''}`
+          : item.description || `${item.key} · ${item.status} · ${item.points} pts`,
         owner: item.owner || 'PM',
+        tags: isBlocked ? [item.priority.toUpperCase(), 'Schedule Risk', 'Blocked'] : [item.priority.toUpperCase()],
+        healthStatus: isBlocked ? (isP0 ? 'outage' : 'degraded') : 'healthy',
+        cons: isBlocked ? ['Blocked by upstream task schedule conflict on Calque Plan timeline'] : [],
       });
     });
   } else if (sourceApp === 'flow' && flowData?.nodes?.length) {
@@ -1450,18 +1467,19 @@ export function promoteBoardToAtlas(
       parentId: rootId,
       title: item.title,
       owner: item.owner,
-      status: (idx < 2 ? 'aligned' : 'exploring') as AtlasNode['status'],
-      color: ATLAS_BRANCH_COLORS[idx % ATLAS_BRANCH_COLORS.length],
-      tags: [appDef.name],
+      status: (item.healthStatus === 'outage' ? 'exploring' : idx < 2 ? 'aligned' : 'exploring') as AtlasNode['status'],
+      color: item.healthStatus === 'outage' ? '#dc2626' : ATLAS_BRANCH_COLORS[idx % ATLAS_BRANCH_COLORS.length],
+      tags: [appDef.name, ...(item.tags || [])],
       notesMarkdown: item.note,
       checklist: [],
       pros: ['Directly linked to live workspace board'],
-      cons: [],
+      cons: item.cons || [],
       scores: {
         crit_impact: 4,
         crit_speed: 3 + (idx % 2),
         crit_confidence: 4,
       },
+      healthStatus: item.healthStatus,
       backlinkSceneIds: [source.id],
       isDecisionOption: idx < 3,
     })),

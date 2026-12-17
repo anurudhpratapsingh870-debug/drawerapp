@@ -1160,6 +1160,75 @@ export function autoResolveConflicts(items: PlanItem[]): {
   return { items: next, shiftedCount: shifted.size, requiredWeeks };
 }
 
+/**
+ * Cascade-shifts downstream dependent tasks forward when an upstream blocker moves or is in conflict.
+ * If upstreamItemId is provided, only transitive dependents of that item are pushed forward.
+ * If upstreamItemId is omitted, all items that have blocker schedule conflicts are pushed forward.
+ */
+export function cascadeShiftDownstream(
+  items: PlanItem[],
+  upstreamItemId?: string
+): {
+  items: PlanItem[];
+  shiftedCount: number;
+  maxShiftWeeks: number;
+  requiredWeeks: number;
+} {
+  const next = items.map((item) => ({ ...item, dependencies: [...item.dependencies] }));
+  const byId = new Map<string, PlanItem>();
+  for (const item of next) byId.set(item.id, item);
+
+  let targetScope: Set<string> | null = null;
+  if (upstreamItemId) {
+    targetScope = new Set<string>();
+    const queue = [upstreamItemId];
+    while (queue.length > 0) {
+      const currentId = queue.shift()!;
+      for (const candidate of next) {
+        if (candidate.dependencies.includes(currentId) && !targetScope.has(candidate.id)) {
+          targetScope.add(candidate.id);
+          queue.push(candidate.id);
+        }
+      }
+    }
+  }
+
+  const shifted = new Set<string>();
+  let maxShiftWeeks = 0;
+  const maxPasses = next.length + 2;
+
+  for (let pass = 0; pass < maxPasses; pass++) {
+    let changed = false;
+    for (const item of next) {
+      if (targetScope && !targetScope.has(item.id)) continue;
+      let minStart = item.startWeek;
+      for (const depId of item.dependencies) {
+        const blocker = byId.get(depId);
+        if (!blocker) continue;
+        const blockerEnd = blocker.startWeek + blocker.durationWeeks;
+        if (blockerEnd > minStart) {
+          minStart = blockerEnd;
+        }
+      }
+      if (minStart > item.startWeek) {
+        const delta = minStart - item.startWeek;
+        if (delta > maxShiftWeeks) maxShiftWeeks = delta;
+        item.startWeek = minStart;
+        shifted.add(item.id);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  const requiredWeeks = next.reduce(
+    (maxW, item) => Math.max(maxW, item.startWeek + item.durationWeeks),
+    12
+  );
+
+  return { items: next, shiftedCount: shifted.size, maxShiftWeeks, requiredWeeks };
+}
+
 export function computeSquadSprintLoad(
   items: PlanItem[],
   squads: PlanSquad[],

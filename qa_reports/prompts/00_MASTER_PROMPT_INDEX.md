@@ -1,6 +1,6 @@
 # Calque Studio Suite — V2 Ultra-Complete Competitor-Parity Prompts (Master Index)
 
-Every prompt below targets **paid-SaaS 9.8/10 quality** against **20+ live audited industry competitors** (full pixel, font, radius, color, shadow & usability measurements are documented in [00_v3_DESIGN_SYSTEM_AND_UX_MASTER.md](file:///c:/Users/dextop/Downloads/claque/qa_reports/v3_ui_audit/00_v3_DESIGN_SYSTEM_AND_UX_MASTER.md)).  
+Every prompt below targets **paid-SaaS 9.8/10 quality** against **18 real industry competitors**.  
 Prompts **2 through 9** are structured into **4 strict execution phases** (**Phase A**: Verified Bugs & Micro-UI Polish → **Phase B**: Complete Bare-Minimum Competitor Parity → **Phase C**: "Above the Competition" Unified-Suite Moat → **Phase D**: Hard Unit & Playwright Verification Gates), while Prompt **1 (Trace)** covers Trace's core bugfixes, exports, and UX reworks.
 
 > **Critical Execution Rule for AI Studio**:  

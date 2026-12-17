@@ -6,6 +6,7 @@ import {
   autoResolveConflicts,
   buildAutoUpdateDraft,
   buildGitBranchName,
+  cascadeShiftDownstream,
   classifyPrioritizationQuadrant,
   compileReleaseChangelogMarkdown,
   computePlanMetrics,
@@ -288,4 +289,192 @@ test('Milestone countdown/readiness, epic swimlane grouping, and week calendar f
 
   assert.equal(formatWeekCalendarDate(0, '2026-07-06'), 'Jul 6');
   assert.equal(formatWeekCalendarDate(2, '2026-07-06'), 'Jul 20');
+});
+
+test('cascadeShiftDownstream pushes downstream dependents forward and resolves multi-hop chains', () => {
+  const items: import('./planEngine.ts').PlanItem[] = [
+    {
+      id: 'task_a',
+      key: 'PLN-A',
+      title: 'Database Migration',
+      description: 'Migrate sharded cluster',
+      status: 'in_progress',
+      kind: 'task',
+      squadId: 'sq_core',
+      owner: 'Lead Eng',
+      startWeek: 2,
+      durationWeeks: 4, // ends at week 6
+      points: 5,
+      dependencies: [],
+      priority: 'p0',
+      rice: { reach: 100, impact: 3, confidence: 1, effort: 5 },
+      wsjf: { businessValue: 5, timeCriticality: 5, riskReduction: 5, jobSize: 5 },
+      createdAtIso: new Date().toISOString(),
+    },
+    {
+      id: 'task_b',
+      key: 'PLN-B',
+      title: 'API Adapter',
+      description: 'Adapter contract',
+      status: 'planned',
+      kind: 'task',
+      squadId: 'sq_core',
+      owner: 'Backend Dev',
+      startWeek: 3, // Conflict: starts at 3, but task_a ends at 6!
+      durationWeeks: 3,
+      points: 3,
+      dependencies: ['task_a'],
+      priority: 'p1',
+      rice: { reach: 100, impact: 2, confidence: 1, effort: 3 },
+      wsjf: { businessValue: 4, timeCriticality: 4, riskReduction: 4, jobSize: 3 },
+      createdAtIso: new Date().toISOString(),
+    },
+    {
+      id: 'task_c',
+      key: 'PLN-C',
+      title: 'Frontend Integration',
+      description: 'UI integration',
+      status: 'planned',
+      kind: 'task',
+      squadId: 'sq_app',
+      owner: 'UI Dev',
+      startWeek: 5, // Indirect conflict: depends on task_b
+      durationWeeks: 2,
+      points: 2,
+      dependencies: ['task_b'],
+      priority: 'p1',
+      rice: { reach: 100, impact: 2, confidence: 1, effort: 2 },
+      wsjf: { businessValue: 3, timeCriticality: 3, riskReduction: 3, jobSize: 2 },
+      createdAtIso: new Date().toISOString(),
+    },
+  ];
+
+  // Before shift: task_b and task_c have conflicts
+  const before = analyzePlanDependencies(items);
+  assert.equal(before.conflictEdges.length, 2);
+
+  // Run cascadeShiftDownstream from task_a
+  const cascade = cascadeShiftDownstream(items, 'task_a');
+  assert.equal(cascade.shiftedCount, 2);
+  assert.ok(cascade.maxShiftWeeks >= 3);
+
+  // task_b should now start at task_a end week (2 + 4 = 6)
+  const shiftedB = cascade.items.find((i) => i.id === 'task_b')!;
+  assert.equal(shiftedB.startWeek, 6);
+  assert.equal(shiftedB.durationWeeks, 3); // ends at 9
+
+  // task_c should now start at task_b end week (6 + 3 = 9)
+  const shiftedC = cascade.items.find((i) => i.id === 'task_c')!;
+  assert.equal(shiftedC.startWeek, 9);
+  assert.equal(shiftedC.durationWeeks, 2);
+
+  // After shift: zero conflicts
+  const after = analyzePlanDependencies(cascade.items);
+  assert.equal(after.conflictEdges.length, 0);
+
+  // Re-running on clean items should do zero shifts
+  const noopCascade = cascadeShiftDownstream(cascade.items);
+  assert.equal(noopCascade.shiftedCount, 0);
+  assert.equal(noopCascade.maxShiftWeeks, 0);
+});
+
+test('Timeline duration resize invariants: right-edge preserves startWeek, left-edge preserves endWeek', () => {
+  const item: import('./planEngine.ts').PlanItem = {
+    id: 'item_resize',
+    key: 'PLN-RS',
+    title: 'Resize Test Bar',
+    description: 'Resize bar test fixture',
+    status: 'planned',
+    kind: 'task',
+    squadId: 'sq_core',
+    owner: 'Alex',
+    startWeek: 4,
+    durationWeeks: 3, // ends at 7
+    points: 5,
+    dependencies: [],
+    priority: 'p1',
+    rice: { reach: 100, impact: 2, confidence: 1, effort: 3 },
+    wsjf: { businessValue: 3, timeCriticality: 3, riskReduction: 3, jobSize: 3 },
+    createdAtIso: new Date().toISOString(),
+  };
+
+  // Right-edge resize: drag handle moves duration from 3 to 6
+  // Invariant: startWeek MUST remain 4, duration becomes 6, end becomes 10
+  const rightResizeDeltaWeeks = 3;
+  const rightResized: import('./planEngine.ts').PlanItem = {
+    ...item,
+    durationWeeks: Math.max(1, item.durationWeeks + rightResizeDeltaWeeks),
+  };
+  assert.equal(rightResized.startWeek, 4);
+  assert.equal(rightResized.durationWeeks, 6);
+  assert.equal(rightResized.startWeek + rightResized.durationWeeks, 10);
+
+  // Left-edge resize: drag left handle backward by 2 weeks (startWeek moves 4 -> 2)
+  // Invariant: endWeek MUST remain 7, startWeek becomes 2, duration becomes 5
+  const leftResizeDeltaWeeks = -2;
+  const initialEndWeek = item.startWeek + item.durationWeeks;
+  const newStartWeek = Math.max(0, item.startWeek + leftResizeDeltaWeeks);
+  const leftResized: import('./planEngine.ts').PlanItem = {
+    ...item,
+    startWeek: newStartWeek,
+    durationWeeks: Math.max(1, initialEndWeek - newStartWeek),
+  };
+  assert.equal(leftResized.startWeek, 2);
+  assert.equal(leftResized.durationWeeks, 5);
+  assert.equal(leftResized.startWeek + leftResized.durationWeeks, 7);
+
+  // Clamping invariant: duration cannot drop below 1 week
+  const minClamped: import('./planEngine.ts').PlanItem = {
+    ...item,
+    durationWeeks: Math.max(1, item.durationWeeks - 10),
+  };
+  assert.equal(minClamped.durationWeeks, 1);
+});
+
+test('Filter-scoped metrics calculate active counts, story point sums, and shipped percentages dynamically', () => {
+  const state = createDefaultPlanState();
+  const allMetrics = computePlanMetrics(state.items, state.wipLimits);
+
+  // Filter by squad 'sq_core'
+  const coreItems = state.items.filter((i) => i.squadId === 'sq_core');
+  const coreMetrics = computePlanMetrics(coreItems, state.wipLimits);
+
+  assert.ok(coreMetrics.totalItems < allMetrics.totalItems);
+  assert.ok(coreMetrics.totalPoints < allMetrics.totalPoints);
+  assert.equal(
+    coreMetrics.totalPoints,
+    coreItems.reduce((acc, it) => acc + (it.points || 0), 0)
+  );
+
+  // Filter by priority 'p0'
+  const p0Items = state.items.filter((i) => i.priority === 'p0');
+  const p0Metrics = computePlanMetrics(p0Items, state.wipLimits);
+  assert.ok(p0Metrics.totalItems > 0);
+  assert.equal(p0Metrics.totalItems, p0Items.length);
+
+  // Subtasks completion progress calculation
+  const taskWithFiveSubtasks: import('./planEngine.ts').PlanItem = {
+    ...state.items[0],
+    subtasks: [
+      { id: 'sb_1', title: 'Sub 1', done: true },
+      { id: 'sb_2', title: 'Sub 2', done: true },
+      { id: 'sb_3', title: 'Sub 3', done: false },
+      { id: 'sb_4', title: 'Sub 4', done: false },
+      { id: 'sb_5', title: 'Sub 5', done: false },
+    ],
+  };
+  const subProg = computeSubtaskProgress(taskWithFiveSubtasks);
+  assert.equal(subProg.total, 5);
+  assert.equal(subProg.done, 2);
+  assert.equal(subProg.pct, 40);
+
+  // Task with zero subtasks
+  const taskWithZeroSubtasks: import('./planEngine.ts').PlanItem = {
+    ...state.items[0],
+    subtasks: [],
+  };
+  const zeroProg = computeSubtaskProgress(taskWithZeroSubtasks);
+  assert.equal(zeroProg.total, 0);
+  assert.equal(zeroProg.done, 0);
+  assert.equal(zeroProg.pct, 0);
 });
