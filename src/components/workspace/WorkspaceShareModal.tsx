@@ -112,7 +112,7 @@ export function WorkspaceShareModal({
 
   if (!scene) return null;
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://velum.design';
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://calque.studio';
   const previewScene: SceneDocument = {
     ...scene,
     shareMode: selectedMode,
@@ -129,10 +129,37 @@ export function WorkspaceShareModal({
       ? '24h 0m left'
       : null;
 
+  const syncShareToServer = async (patch: BoardShareUpdate) => {
+    try {
+      const resp = await authorizedFetch('/api/share/open-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          shareId: scene.shareId || `share_${scene.id}`,
+          sceneId: scene.id,
+          mode: patch.shareMode || 'private',
+          token: patch.shareLinkToken || scene.shareLinkToken || scene.shareId,
+          allowEmbed: patch.allowEmbed !== false,
+          passwordHint: patch.sharePasswordHint,
+          expiresAt: patch.openSessionExpiresAt || null,
+          sceneSnapshot: patch.shareMode === 'private' ? undefined : scene,
+        }),
+      });
+      if (!resp.ok) {
+        const body = (await resp.json().catch(() => ({}))) as { error?: string };
+        setProtectionNote(body.error || 'Could not sync share policy with server.');
+      }
+    } catch {
+      // ignore offline
+    }
+  };
+
   const applyMode = (mode: 'private' | 'view' | 'edit' | 'open-session') => {
     setSelectedMode(mode);
     if (mode === 'private') {
-      onUpdateShare(scene.id, revokeBoardShareConfig());
+      const revoked = revokeBoardShareConfig();
+      onUpdateShare(scene.id, revoked);
+      void syncShareToServer(revoked);
       return;
     }
     const patch = createBoardShareConfig(scene, mode, {
@@ -140,31 +167,30 @@ export function WorkspaceShareModal({
       passwordHint,
     });
     onUpdateShare(scene.id, patch);
+    void syncShareToServer(patch);
   };
 
   const handleToggleEmbed = () => {
     const next = !allowEmbed;
     setAllowEmbed(next);
     if (selectedMode !== 'private') {
-      onUpdateShare(
-        scene.id,
-        createBoardShareConfig(scene, selectedMode, {
-          allowEmbed: next,
-          passwordHint,
-        })
-      );
+      const patch = createBoardShareConfig(scene, selectedMode, {
+        allowEmbed: next,
+        passwordHint,
+      });
+      onUpdateShare(scene.id, patch);
+      void syncShareToServer(patch);
     }
   };
 
   const handleSaveHint = () => {
     if (selectedMode === 'private') return;
-    onUpdateShare(
-      scene.id,
-      createBoardShareConfig(scene, selectedMode, {
-        allowEmbed,
-        passwordHint,
-      })
-    );
+    const patch = createBoardShareConfig(scene, selectedMode, {
+      allowEmbed,
+      passwordHint,
+    });
+    onUpdateShare(scene.id, patch);
+    void syncShareToServer(patch);
   };
 
   const handleSaveProtection = async (opts?: { clearPasscode?: boolean; nextExp?: 'none' | '24h' | '7d' }) => {
@@ -185,6 +211,11 @@ export function WorkspaceShareModal({
         body: JSON.stringify({
           shareId: shareProtectionKey,
           sceneId: scene.id,
+          mode: selectedMode,
+          token: scene.shareLinkToken || shareProtectionKey,
+          allowEmbed,
+          passwordHint: passwordHint || undefined,
+          sceneSnapshot: scene,
           passcode: opts?.clearPasscode ? undefined : passcodeInput.trim() || undefined,
           clearPasscode: Boolean(opts?.clearPasscode),
           expiresAt,

@@ -6,6 +6,8 @@ import {
   markAllNotificationsRead,
   filterNotifications,
   getUnreadNotificationCount,
+  formatNotificationTypeLabel,
+  mergeSuiteNotifications,
   SEED_SUITE_NOTIFICATIONS,
 } from './notificationInboxEngine';
 import { SceneDocument } from '../types/excalidraw';
@@ -81,11 +83,22 @@ test('notificationInboxEngine - Mark read and unread count', () => {
   assert.equal(getUnreadNotificationCount(notifs), 0);
 });
 
-test('notificationInboxEngine - Filter notifications', () => {
+test('notificationInboxEngine - Filter notifications including git_sync and mergeSuiteNotifications', () => {
   const notifs = [...SEED_SUITE_NOTIFICATIONS];
   const mentions = filterNotifications(notifs, 'mentions');
   assert.ok(mentions.every((n) => n.type === 'mention' || n.type === 'comment'));
 
   const alerts = filterNotifications(notifs, 'alerts');
   assert.ok(alerts.every((n) => n.type === 'sla_alert' || n.type === 'approval'));
+
+  const gitSync = filterNotifications(notifs, 'git_sync');
+  assert.ok(gitSync.length >= 1);
+  assert.ok(gitSync.every((n) => n.type === 'git_sync'));
+  assert.equal(formatNotificationTypeLabel('git_sync'), 'Git Sync');
+  assert.equal(formatNotificationTypeLabel('sla_alert'), 'SLA Alert');
+
+  const existing = [{ ...SEED_SUITE_NOTIFICATIONS[0], read: true }];
+  const merged = mergeSuiteNotifications(existing, SEED_SUITE_NOTIFICATIONS);
+  assert.equal(merged[0].read, true);
+  assert.equal(merged.length, SEED_SUITE_NOTIFICATIONS.length);
 });

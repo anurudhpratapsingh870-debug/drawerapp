@@ -2,9 +2,30 @@ import { auth } from '../firebase';
 
 const GUEST_TOKEN_STORAGE_KEY = 'velum_guest_session_token_v1';
 const TWO_FACTOR_SESSION_KEY = 'velum_2fa_elevation_token_v1';
+const ACTIVE_MEMBER_ID_KEY = 'calque_active_member_id_v1';
 
 let inMemoryGuestToken: string | null = null;
 let guestTokenPromise: Promise<string | null> | null = null;
+
+export function getActiveWorkspaceMemberId(): string {
+  try {
+    return sessionStorage.getItem(ACTIVE_MEMBER_ID_KEY) || 'owner_local';
+  } catch {
+    return 'owner_local';
+  }
+}
+
+export function setActiveWorkspaceMemberId(memberId: string | null): void {
+  try {
+    if (memberId && memberId !== 'owner_local') {
+      sessionStorage.setItem(ACTIVE_MEMBER_ID_KEY, memberId);
+    } else {
+      sessionStorage.removeItem(ACTIVE_MEMBER_ID_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function getStoredGuestToken(): string | null {
   if (inMemoryGuestToken) return inMemoryGuestToken;
@@ -119,6 +140,10 @@ export async function authorizedFetch(
     const twoFaToken = getTwoFactorSessionToken();
     if (twoFaToken && !headers.has('X-Velum-2FA-Session')) {
       headers.set('X-Velum-2FA-Session', twoFaToken);
+    }
+    const activeMemberId = getActiveWorkspaceMemberId();
+    if (activeMemberId && activeMemberId !== 'owner_local' && !headers.has('X-Calque-Member-Id')) {
+      headers.set('X-Calque-Member-Id', activeMemberId);
     }
     return headers;
   };

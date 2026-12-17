@@ -42,23 +42,80 @@ const sampleFolders: WorkspaceFolder[] = [
 const sampleLibraries: LibraryComponent[] = [];
 
 describe('offlineVault', () => {
-  it('round-trips a full .velum.json backup accurately', () => {
+  it('round-trips a full v2 .calque.json backup including members, spaces, notifications, and checkpoints', () => {
     const json = serializeVaultBackup({
       scenes: [sampleScene],
       folders: sampleFolders,
       libraries: sampleLibraries,
+      members: [
+        {
+          id: 'mem_1',
+          name: 'Maya',
+          email: 'maya@calque.dev',
+          role: 'Editor',
+          status: 'Active',
+          avatarColor: '#2563eb',
+          twoFactorEnabled: false,
+        },
+      ],
+      policies: { allowOpenSessions: false, verifiedDomain: 'calque.dev' },
+      projectSpaces: [
+        {
+          id: 'sp_1',
+          name: 'Platform',
+          slug: 'platform',
+          description: 'Core infra',
+          icon: 'P',
+          color: '#1b43c6',
+          owner: 'Alex',
+          boardIds: ['scene_vault_1'],
+          status: 'active',
+          createdAt: '2026-12-01',
+          updatedAt: '2026-12-01',
+        },
+      ],
+      notifications: [
+        {
+          id: 'n_1',
+          type: 'git_sync',
+          title: 'PR Synced',
+          body: 'Synced board',
+          boardId: 'scene_vault_1',
+          boardTitle: 'Offline System Blueprint',
+          author: 'bot',
+          read: false,
+          timestamp: 'Just now',
+        },
+      ],
+      checkpointsByScene: {
+        scene_vault_1: [
+          {
+            id: 'cp_1',
+            timestamp: 'Just now',
+            label: 'v1',
+            elementCount: 0,
+            elements: [],
+          },
+        ],
+      },
       recentColors: ['#254edb', '#168052'],
     });
     const parsed = parseVaultBackup(json);
     assert.ok(parsed);
-    assert.equal(parsed.format, 'velum-offline-vault');
+    assert.equal(parsed.format, 'calque-offline-vault');
     assert.equal(parsed.scenes.length, 1);
     assert.equal(parsed.scenes[0].title, 'Offline System Blueprint');
+    assert.equal(parsed.members?.length, 1);
+    assert.equal(parsed.policies?.allowOpenSessions, false);
+    assert.equal(parsed.projectSpaces?.length, 1);
+    assert.equal(parsed.notifications?.length, 1);
+    assert.equal(parsed.checkpointsByScene?.scene_vault_1?.length, 1);
     assert.deepEqual(parsed.recentColors, ['#254edb', '#168052']);
   });
 
   it('rejects malformed or non-vault JSON safely', () => {
     assert.equal(parseVaultBackup('not json'), null);
+    assert.equal(parseVaultBackup('{ malformed json !!!'), null);
     assert.equal(parseVaultBackup(JSON.stringify({ format: 'other' })), null);
   });
 

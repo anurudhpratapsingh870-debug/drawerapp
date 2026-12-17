@@ -6,15 +6,20 @@ import {
   HistoryCheckpoint,
   ExcalidrawElement,
 } from '../types/excalidraw';
+import type { ProjectSpace } from './projectSpacesEngine';
+import type { SuiteNotification } from './notificationInboxEngine';
 
 export interface OfflineVaultSnapshot {
-  format: 'velum-offline-vault';
+  format: 'velum-offline-vault' | 'calque-offline-vault';
   version: 1 | 2;
   exportedAt: string;
   scenes: SceneDocument[];
   folders: WorkspaceFolder[];
   libraries: LibraryComponent[];
   members?: WorkspaceMember[];
+  policies?: Record<string, unknown>;
+  projectSpaces?: ProjectSpace[];
+  notifications?: SuiteNotification[];
   recentColors: string[];
   folderContexts?: Record<string, string>;
   checkpointsByScene?: Record<string, HistoryCheckpoint[]>;
@@ -707,17 +712,74 @@ export async function loadVaultSnapshotFromIndexedDB(): Promise<OfflineVaultSnap
   };
 }
 
+export async function exportAllCheckpointsFromVault(): Promise<Record<string, HistoryCheckpoint[]>> {
+  if (!hasIndexedDB()) return {};
+  try {
+    const db = await openVaultV2DB();
+    const result = await new Promise<Record<string, HistoryCheckpoint[]>>((resolve) => {
+      const tx = db.transaction([STORE_CHECKPOINTS], 'readonly');
+      const store = tx.objectStore(STORE_CHECKPOINTS);
+      const keysReq = store.getAllKeys();
+      const valsReq = store.getAll();
+      tx.oncomplete = () => {
+        const out: Record<string, HistoryCheckpoint[]> = {};
+        const keys = keysReq.result || [];
+        const vals = valsReq.result || [];
+        for (let i = 0; i < keys.length; i++) {
+          const rec = vals[i] as { checkpoints?: HistoryCheckpoint[] } | undefined;
+          if (typeof keys[i] === 'string' && Array.isArray(rec?.checkpoints)) {
+            out[keys[i] as string] = rec.checkpoints;
+          }
+        }
+        resolve(out);
+      };
+      tx.onerror = () => resolve({});
+    });
+    db.close();
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+export async function importCheckpointsToVault(
+  checkpointsByScene: Record<string, HistoryCheckpoint[]> | undefined
+): Promise<void> {
+  if (!hasIndexedDB() || !checkpointsByScene || typeof checkpointsByScene !== 'object') return;
+  try {
+    const db = await openVaultV2DB();
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction([STORE_CHECKPOINTS], 'readwrite');
+      const store = tx.objectStore(STORE_CHECKPOINTS);
+      for (const [sceneId, checkpoints] of Object.entries(checkpointsByScene)) {
+        if (typeof sceneId === 'string' && Array.isArray(checkpoints)) {
+          store.put({ sceneId, checkpoints });
+        }
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+    db.close();
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function serializeVaultBackup(
   data: Omit<OfflineVaultSnapshot, 'format' | 'version' | 'exportedAt'>
 ): string {
   const payload: OfflineVaultSnapshot = {
-    format: 'velum-offline-vault',
+    format: 'calque-offline-vault',
     version: 2,
     exportedAt: new Date().toISOString(),
     scenes: data.scenes,
     folders: data.folders,
     libraries: data.libraries,
     recentColors: data.recentColors.slice(0, 16),
+    ...(data.members ? { members: data.members } : {}),
+    ...(data.policies ? { policies: data.policies } : {}),
+    ...(data.projectSpaces ? { projectSpaces: data.projectSpaces } : {}),
+    ...(data.notifications ? { notifications: data.notifications } : {}),
     ...(data.folderContexts ? { folderContexts: data.folderContexts } : {}),
     ...(data.checkpointsByScene ? { checkpointsByScene: data.checkpointsByScene } : {}),
   };
@@ -727,16 +789,41 @@ export function serializeVaultBackup(
 export function parseVaultBackup(rawJson: string): OfflineVaultSnapshot | null {
   try {
     const parsed = JSON.parse(rawJson) as Partial<OfflineVaultSnapshot>;
-    if (!parsed || parsed.format !== 'velum-offline-vault') return null;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      (parsed.format !== 'velum-offline-vault' && parsed.format !== 'calque-offline-vault')
+    ) {
+      return null;
+    }
     if (!Array.isArray(parsed.scenes) || !Array.isArray(parsed.folders)) return null;
     const { validScenes } = validateAndQuarantineScenes(parsed.scenes);
+    if (parsed.scenes.length > 0 && validScenes.length === 0) return null;
+
+    const validFolders = parsed.folders.filter(
+      (f): f is WorkspaceFolder =>
+        Boolean(f && typeof f === 'object' && typeof f.id === 'string' && typeof f.name === 'string')
+    );
+    if (parsed.folders.length > 0 && validFolders.length === 0) return null;
+
     return {
-      format: 'velum-offline-vault',
+      format: parsed.format,
       version: parsed.version === 2 ? 2 : 1,
       exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
       scenes: validScenes,
-      folders: parsed.folders,
+      folders: validFolders,
       libraries: Array.isArray(parsed.libraries) ? parsed.libraries : [],
+      members: Array.isArray(parsed.members) ? parsed.members : undefined,
+      policies:
+        parsed.policies && typeof parsed.policies === 'object' && !Array.isArray(parsed.policies)
+          ? parsed.policies
+          : undefined,
+      projectSpaces: Array.isArray(parsed.projectSpaces)
+        ? (parsed.projectSpaces.filter((s): s is ProjectSpace => Boolean(s && typeof s === 'object' && typeof (s as ProjectSpace).id === 'string')))
+        : undefined,
+      notifications: Array.isArray(parsed.notifications)
+        ? (parsed.notifications.filter((n): n is SuiteNotification => Boolean(n && typeof n === 'object' && typeof (n as SuiteNotification).id === 'string')))
+        : undefined,
       recentColors: Array.isArray(parsed.recentColors)
         ? parsed.recentColors.filter((c): c is string => typeof c === 'string').slice(0, 16)
         : [],

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   filterNotifications,
+  formatNotificationTypeLabel,
   getUnreadNotificationCount,
   markAllNotificationsRead,
   markNotificationRead,
@@ -8,7 +9,15 @@ import {
 } from '../../utils/notificationInboxEngine';
 import { IconClose } from '../icons/VelumIcons';
 
-export type NotificationDrawerFilter = 'all' | 'unread' | 'mentions' | 'alerts';
+export type NotificationDrawerFilter = 'all' | 'unread' | 'mentions' | 'alerts' | 'git_sync';
+
+const FILTER_OPTIONS: Array<{ id: NotificationDrawerFilter; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'unread', label: 'Unread' },
+  { id: 'mentions', label: 'Mentions' },
+  { id: 'alerts', label: 'Alerts' },
+  { id: 'git_sync', label: 'Git Sync' },
+];
 
 interface NotificationInboxDrawerProps {
   isOpen: boolean;
@@ -57,7 +66,7 @@ export function NotificationInboxDrawer({
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
           <div className="flex items-center gap-2.5">
-            <h3 className="font-semibold text-sm">Inbox & Activity</h3>
+            <h3 className="font-semibold text-sm">Inbox &amp; Activity</h3>
             {unreadCount > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white font-mono text-[11px] font-bold">
                 {unreadCount}
@@ -85,19 +94,19 @@ export function NotificationInboxDrawer({
         </div>
 
         {/* Filter Pills */}
-        <div className="flex items-center gap-1.5 px-5 py-2.5 bg-neutral-50 dark:bg-[#18181b] border-b border-[#e6e6e6] dark:border-[#2a2a2e] text-xs">
-          {(['all', 'unread', 'mentions', 'alerts'] as const).map((f) => (
+        <div className="flex flex-wrap items-center gap-1.5 px-5 py-2.5 bg-neutral-50 dark:bg-[#18181b] border-b border-[#e6e6e6] dark:border-[#2a2a2e] text-xs">
+          {FILTER_OPTIONS.map((opt) => (
             <button
-              key={f}
+              key={opt.id}
               type="button"
-              onClick={() => setFilter(f)}
-              className={`px-2.5 py-1 rounded-md capitalize font-medium transition-colors cursor-pointer ${
-                filter === f
+              onClick={() => setFilter(opt.id)}
+              className={`px-2.5 py-1 rounded-md font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                filter === opt.id
                   ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs'
                   : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200/60 dark:hover:bg-neutral-800'
               }`}
             >
-              {f}
+              {opt.label}
             </button>
           ))}
         </div>
@@ -138,11 +147,11 @@ export function NotificationInboxDrawer({
                     {item.body}
                   </p>
                   <div className="flex items-center gap-2 mt-1.5">
-                    <span className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-[10px] font-mono text-neutral-500">
+                    <span className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-[10px] font-mono text-neutral-500 truncate max-w-[190px]">
                       {item.boardTitle}
                     </span>
-                    <span className="text-[10px] uppercase font-mono text-indigo-500">
-                      {item.type}
+                    <span className="text-[10px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">
+                      {formatNotificationTypeLabel(item.type)}
                     </span>
                   </div>
                 </div>

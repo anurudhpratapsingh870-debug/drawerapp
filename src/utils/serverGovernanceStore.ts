@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { resolveTxt as nodeResolveTxt } from 'dns/promises';
 import fs from 'fs/promises';
 import path from 'path';
+import type { WorkspaceMember } from '../types/excalidraw.ts';
 import {
   type WorkspaceAiConfigPublic,
   type WorkspaceApiTokenSummary,
@@ -30,9 +31,14 @@ interface StoredAiConfig extends WorkspaceAiConfigPublic {
   customApiKey?: string;
 }
 
-interface StoredShareProtection {
+export interface StoredShareProtection {
   shareId: string;
   sceneId: string;
+  mode?: 'private' | 'view' | 'edit' | 'open-session';
+  token?: string;
+  allowEmbed?: boolean;
+  passwordHint?: string;
+  sceneSnapshot?: Record<string, unknown>;
   passcodeHash?: string;
   passcodeSalt?: string;
   expiresAt?: string | null;
@@ -42,6 +48,7 @@ interface StoredShareProtection {
 interface PersistedGovernanceRecord {
   version: 1;
   policies: WorkspaceSecurityPoliciesExtended;
+  members: WorkspaceMember[];
   teams: WorkspaceTeamGroup[];
   twoFactor: {
     enabled: boolean;
@@ -101,6 +108,26 @@ function createInitialGovernanceRecord(): PersistedGovernanceRecord {
   return {
     version: 1,
     policies: createDefaultWorkspacePolicies(),
+    members: [
+      {
+        id: 'mem_seed_editor',
+        name: 'Maya Lin',
+        email: 'maya@calque.dev',
+        role: 'Editor',
+        status: 'Active',
+        avatarColor: '#ec4899',
+        twoFactorEnabled: false,
+      },
+      {
+        id: 'mem_seed_viewer',
+        name: 'Sam Patel',
+        email: 'sam.viewer@calque.dev',
+        role: 'Viewer',
+        status: 'Active',
+        avatarColor: '#6366f1',
+        twoFactorEnabled: false,
+      },
+    ],
     teams: [
       {
         id: 'team_core',
@@ -191,6 +218,7 @@ export class ServerGovernanceStore {
               }))
             : [],
           webhookDeliveries: Array.isArray(parsed.webhookDeliveries) ? parsed.webhookDeliveries : [],
+          members: Array.isArray(parsed.members) ? parsed.members : createInitialGovernanceRecord().members,
           teams: Array.isArray(parsed.teams) ? parsed.teams : [],
           shareProtections:
             parsed.shareProtections && typeof parsed.shareProtections === 'object'
@@ -239,6 +267,7 @@ export class ServerGovernanceStore {
   public toPublic(rec: PersistedGovernanceRecord): WorkspaceGovernancePublic {
     return {
       policies: { ...rec.policies },
+      members: rec.members || [],
       teams: rec.teams,
       twoFactor: {
         enabled: rec.twoFactor.enabled,
@@ -859,22 +888,162 @@ export class ServerGovernanceStore {
     return this.toPublic(rec);
   }
 
+  public async getMemberByIdOrEmail(idOrEmail: string): Promise<WorkspaceMember | null> {
+    const rec = await this.load();
+    const clean = idOrEmail.trim().toLowerCase();
+    if (!clean) return null;
+    return (
+      rec.members.find(
+        (m) => m.id.toLowerCase() === clean || m.email.toLowerCase() === clean
+      ) || null
+    );
+  }
+
+  public async inviteMember(
+    email: string,
+    role: WorkspaceMember['role'],
+    actor = 'admin'
+  ): Promise<{ member: WorkspaceMember; governance: WorkspaceGovernancePublic }> {
+    const rec = await this.load();
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('A valid work email address is required.');
+    }
+    const allowedRole: WorkspaceMember['role'] =
+      role === 'Admin' || role === 'Editor' || role === 'Viewer' ? role : 'Editor';
+
+    const existing = rec.members.find((m) => m.email.toLowerCase() === cleanEmail);
+    if (existing) {
+      existing.role = allowedRole;
+      this.pushAudit(
+        rec,
+        actor,
+        'member.role_updated',
+        cleanEmail,
+        `Updated existing member ${cleanEmail} to ${allowedRole}`,
+        'security'
+      );
+      await this.save(rec);
+      return { member: existing, governance: this.toPublic(rec) };
+    }
+
+    const rawName = cleanEmail.split('@')[0] || 'Invited User';
+    const member: WorkspaceMember = {
+      id: `mem_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+      name: rawName.charAt(0).toUpperCase() + rawName.slice(1),
+      email: cleanEmail,
+      role: allowedRole,
+      status: 'Invited',
+      avatarColor: allowedRole === 'Admin' ? '#10b981' : allowedRole === 'Viewer' ? '#6366f1' : '#e67700',
+      twoFactorEnabled: false,
+    };
+    rec.members = [...rec.members, member];
+    this.pushAudit(
+      rec,
+      actor,
+      'member.invited',
+      cleanEmail,
+      `Invited ${cleanEmail} with role ${allowedRole}`,
+      'security'
+    );
+    await this.save(rec);
+    return { member, governance: this.toPublic(rec) };
+  }
+
+  public async updateMemberRole(
+    memberId: string,
+    role: WorkspaceMember['role'],
+    actor = 'admin'
+  ): Promise<{ member: WorkspaceMember; governance: WorkspaceGovernancePublic }> {
+    const rec = await this.load();
+    const target = rec.members.find((m) => m.id === memberId);
+    if (!target) {
+      throw new Error('Workspace member not found.');
+    }
+    const allowedRole: WorkspaceMember['role'] =
+      role === 'Admin' || role === 'Editor' || role === 'Viewer' ? role : target.role;
+    target.role = allowedRole;
+    this.pushAudit(
+      rec,
+      actor,
+      'member.role_updated',
+      target.email,
+      `Changed role for ${target.email} to ${allowedRole}`,
+      'security'
+    );
+    await this.save(rec);
+    return { member: target, governance: this.toPublic(rec) };
+  }
+
+  public async removeMember(
+    memberId: string,
+    actor = 'admin'
+  ): Promise<WorkspaceGovernancePublic> {
+    const rec = await this.load();
+    const target = rec.members.find((m) => m.id === memberId);
+    if (!target) {
+      throw new Error('Workspace member not found.');
+    }
+    rec.members = rec.members.filter((m) => m.id !== memberId);
+    this.pushAudit(
+      rec,
+      actor,
+      'member.removed',
+      target.email,
+      `Removed ${target.email} from workspace`,
+      'security'
+    );
+    await this.save(rec);
+    return this.toPublic(rec);
+  }
+
   public async setShareProtection(
     input: {
       shareId: string;
       sceneId: string;
+      mode?: 'private' | 'view' | 'edit' | 'open-session';
+      token?: string;
+      allowEmbed?: boolean;
+      passwordHint?: string;
+      sceneSnapshot?: Record<string, unknown>;
       passcode?: string;
       clearPasscode?: boolean;
       expiresAt?: string | null;
     },
     actor = 'admin'
-  ): Promise<{ shareId: string; hasPasscode: boolean; expiresAt: string | null }> {
+  ): Promise<{ shareId: string; hasPasscode: boolean; expiresAt: string | null; revoked?: boolean }> {
     const rec = await this.load();
+    if (input.mode === 'private') {
+      for (const [k, v] of Object.entries(rec.shareProtections)) {
+        if (k === input.shareId || v.sceneId === input.sceneId || (input.token && v.token === input.token)) {
+          delete rec.shareProtections[k];
+        }
+      }
+      this.pushAudit(
+        rec,
+        actor,
+        'share.revoked',
+        input.sceneId,
+        `Revoked public share/open-session link for ${input.sceneId}`,
+        'security'
+      );
+      await this.save(rec);
+      return { shareId: input.shareId, hasPasscode: false, expiresAt: null, revoked: true };
+    }
+
     const existing = rec.shareProtections[input.shareId] || {
       shareId: input.shareId,
       sceneId: input.sceneId,
       updatedAt: new Date().toISOString(),
     };
+    if (input.mode) existing.mode = input.mode;
+    if (input.token) existing.token = input.token;
+    if (input.allowEmbed !== undefined) existing.allowEmbed = input.allowEmbed;
+    if (input.passwordHint !== undefined) existing.passwordHint = input.passwordHint;
+    if (input.sceneSnapshot && typeof input.sceneSnapshot === 'object') {
+      existing.sceneSnapshot = input.sceneSnapshot;
+    }
+
     if (input.clearPasscode) {
       delete existing.passcodeHash;
       delete existing.passcodeSalt;
@@ -886,6 +1055,8 @@ export class ServerGovernanceStore {
     }
     if (input.expiresAt !== undefined) {
       existing.expiresAt = input.expiresAt;
+    } else if (input.mode === 'open-session' && !existing.expiresAt) {
+      existing.expiresAt = new Date(Date.now() + 24 * 3600_000).toISOString();
     }
     existing.updatedAt = new Date().toISOString();
     rec.shareProtections[input.shareId] = existing;
@@ -894,7 +1065,7 @@ export class ServerGovernanceStore {
       actor,
       'share.policy_updated',
       input.sceneId,
-      `Share link protection updated (passcode=${Boolean(existing.passcodeHash)})`,
+      `Share link protection updated (mode=${existing.mode || 'protected'}, passcode=${Boolean(existing.passcodeHash)})`,
       'security'
     );
     await this.save(rec);
@@ -906,18 +1077,110 @@ export class ServerGovernanceStore {
   }
 
   public async getShareStatus(shareId: string): Promise<{
+    exists: boolean;
     hasPasscode: boolean;
     expired: boolean;
     expiresAt: string | null;
+    mode?: string;
+    sceneId?: string;
+    allowEmbed?: boolean;
   }> {
     const rec = await this.load();
-    const p = rec.shareProtections[shareId];
-    if (!p) return { hasPasscode: false, expired: false, expiresAt: null };
+    const p =
+      rec.shareProtections[shareId] ||
+      Object.values(rec.shareProtections).find((entry) => entry.token === shareId);
+    if (!p) return { exists: false, hasPasscode: false, expired: false, expiresAt: null };
     const expired = p.expiresAt ? Date.parse(p.expiresAt) < Date.now() : false;
     return {
+      exists: true,
       hasPasscode: Boolean(p.passcodeHash),
       expired,
       expiresAt: p.expiresAt || null,
+      mode: p.mode,
+      sceneId: p.sceneId,
+      allowEmbed: p.allowEmbed !== false,
+    };
+  }
+
+  public async validateShareSession(params: {
+    sceneId?: string;
+    token?: string;
+    mode?: string;
+  }): Promise<
+    | {
+        ok: true;
+        mode: string;
+        expiresAt: string | null;
+        sceneId: string;
+        allowEmbed: boolean;
+        hasPasscode: boolean;
+        sceneSnapshot: Record<string, unknown> | null;
+      }
+    | {
+        ok: false;
+        status: 403 | 404 | 410;
+        expired?: boolean;
+        error: string;
+      }
+  > {
+    const rec = await this.load();
+    const requestedMode = params.mode || 'open-session';
+    if (requestedMode === 'open-session' && !rec.policies.allowOpenSessions) {
+      return {
+        ok: false,
+        status: 403,
+        error: '24h Open Sessions are disabled by workspace administrator policy.',
+      };
+    }
+
+    const token = (params.token || '').trim();
+    if (!token) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'A valid session token is required to join this shared session.',
+      };
+    }
+
+    const entry =
+      rec.shareProtections[token] ||
+      Object.values(rec.shareProtections).find(
+        (p) =>
+          (p.token === token || p.shareId === token) &&
+          (!params.sceneId || p.sceneId === params.sceneId)
+      );
+
+    if (!entry) {
+      return {
+        ok: false,
+        status: 404,
+        error: 'Session link is invalid, revoked, or no longer active.',
+      };
+    }
+    if (entry.mode === 'private') {
+      return {
+        ok: false,
+        status: 403,
+        error: 'This board has been switched back to private access.',
+      };
+    }
+    if (entry.expiresAt && Date.parse(entry.expiresAt) < Date.now()) {
+      return {
+        ok: false,
+        status: 410,
+        expired: true,
+        error: 'This 24h Open Session link has expired.',
+      };
+    }
+
+    return {
+      ok: true,
+      mode: entry.mode || requestedMode,
+      expiresAt: entry.expiresAt || null,
+      sceneId: entry.sceneId,
+      allowEmbed: entry.allowEmbed !== false,
+      hasPasscode: Boolean(entry.passcodeHash),
+      sceneSnapshot: entry.sceneSnapshot || null,
     };
   }
 
@@ -926,7 +1189,9 @@ export class ServerGovernanceStore {
     passcode: string
   ): Promise<{ ok: boolean; expired: boolean }> {
     const rec = await this.load();
-    const p = rec.shareProtections[shareId];
+    const p =
+      rec.shareProtections[shareId] ||
+      Object.values(rec.shareProtections).find((entry) => entry.token === shareId);
     if (!p) return { ok: true, expired: false };
     if (p.expiresAt && Date.parse(p.expiresAt) < Date.now()) {
       return { ok: false, expired: true };

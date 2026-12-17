@@ -110,6 +110,12 @@ export function createProjectSpace(
   };
 }
 
+export function formatSpaceRiskLabel(riskLevel: SpaceHealthMetrics['riskLevel']): string {
+  if (riskLevel === 'healthy') return 'Healthy';
+  if (riskLevel === 'moderate') return 'Moderate';
+  return 'At Risk';
+}
+
 /**
  * Computes unified cross-studio health metrics for a Project Space
  */
@@ -117,9 +123,14 @@ export function computeSpaceHealthMetrics(
   space: ProjectSpace,
   allScenes: SceneDocument[]
 ): SpaceHealthMetrics {
-  const memberBoards = allScenes.filter((s) => space.boardIds.includes(s.id));
+  const memberBoards = allScenes.filter(
+    (s) => !s.isTrashed && !s.isArchived && space.boardIds.includes(s.id)
+  );
   const studioBreakdown: Record<string, number> = {};
   let totalElements = 0;
+  let unresolvedComments = 0;
+  let slaBreaches = 0;
+  let hasFreshActivity = false;
   const contributors = new Set<string>();
 
   for (const board of memberBoards) {
@@ -129,22 +140,55 @@ export function computeSpaceHealthMetrics(
     const activeEls = (board.elements || []).filter((e) => !e.isDeleted);
     totalElements += activeEls.length;
 
+    const threads = Array.isArray(board.comments) ? board.comments : [];
+    unresolvedComments += threads.filter((c) => !c.resolved).length;
+
     activeEls.forEach((el) => {
       if ((el as any).author) contributors.add((el as any).author);
       if (el.authorName) contributors.add(el.authorName);
+      if (el.shapeVariant === 'sla-pill') {
+        const lower = (el.text || '').toLowerCase();
+        if (lower.includes('breach') || lower.includes('degraded')) {
+          slaBreaches += 1;
+        }
+      }
     });
+
+    if (board.author && board.author !== 'Guest Creator') {
+      contributors.add(board.author);
+    }
+
+    const updatedLower = (board.updatedAt || '').toLowerCase();
+    if (
+      updatedLower === 'just now' ||
+      updatedLower.includes('m ago') ||
+      updatedLower.includes('h ago') ||
+      updatedLower.includes('min') ||
+      updatedLower.includes('hour')
+    ) {
+      hasFreshActivity = true;
+    }
   }
 
-  // Calculate health score: 100 base, penalize if zero boards or very sparse
-  let overallHealthScore = 95;
-  if (memberBoards.length === 0) {
-    overallHealthScore = 60;
-  } else if (totalElements < 5) {
-    overallHealthScore = 75;
+  let overallHealthScore = 35;
+  if (memberBoards.length > 0) {
+    const boardBonus = Math.min(14, memberBoards.length * 7);
+    const densityBonus = Math.min(18, Math.round(totalElements * 1.5));
+    const contributorBonus = Math.min(10, contributors.size * 5);
+    const freshnessBonus = hasFreshActivity ? 6 : 2;
+    const commentPenalty = Math.min(20, unresolvedComments * 6);
+    const slaPenalty = Math.min(25, slaBreaches * 12);
+    overallHealthScore = Math.max(
+      15,
+      Math.min(
+        100,
+        52 + boardBonus + densityBonus + contributorBonus + freshnessBonus - commentPenalty - slaPenalty
+      )
+    );
   }
 
   const riskLevel: 'healthy' | 'moderate' | 'at_risk' =
-    overallHealthScore >= 80 ? 'healthy' : overallHealthScore >= 65 ? 'moderate' : 'at_risk';
+    overallHealthScore >= 80 ? 'healthy' : overallHealthScore >= 55 ? 'moderate' : 'at_risk';
 
   return {
     totalBoards: memberBoards.length,
@@ -158,13 +202,13 @@ export function computeSpaceHealthMetrics(
 }
 
 /**
- * Filters a list of scenes to only those belonging to a specific space
+ * Filters a list of scenes to only active (non-trashed, non-archived) boards belonging to a specific space
  */
 export function filterScenesBySpace(
   scenes: SceneDocument[],
   space: ProjectSpace
 ): SceneDocument[] {
-  return scenes.filter((s) => space.boardIds.includes(s.id));
+  return scenes.filter((s) => !s.isTrashed && !s.isArchived && space.boardIds.includes(s.id));
 }
 
 /**

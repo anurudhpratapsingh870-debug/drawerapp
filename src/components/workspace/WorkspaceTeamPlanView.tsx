@@ -4,6 +4,7 @@ import { WorkspacePlanTier } from '../../utils/workspaceHubEngine';
 import {
   ExternalAiProvider,
   WorkspaceGovernancePublic,
+  canMemberPerformGovernanceAction,
 } from '../../utils/workspaceGovernanceEngine';
 import {
   IconCheck,
@@ -24,10 +25,18 @@ import {
   WorkspaceConnectorSceneSummary,
 } from './WorkspaceConnectorsPanel';
 
+export interface GovernanceMutationResult {
+  ok: boolean;
+  error?: string;
+}
+
 interface WorkspaceTeamPlanViewProps {
   workspacePlan: WorkspacePlanTier;
   onChangeWorkspacePlan: (plan: WorkspacePlanTier) => void;
   members: WorkspaceMember[];
+  activeMemberId?: string;
+  activeMemberRole?: WorkspaceMember['role'];
+  onSelectActiveMember?: (memberId: string) => void;
   policies: {
     ssoEnabled: boolean;
     domainCaptureEnabled: boolean;
@@ -42,9 +51,9 @@ interface WorkspaceTeamPlanViewProps {
   totalBoardsCount: number;
   sharedBoardsCount: number;
   onSignInGoogle: () => Promise<void>;
-  onInviteMember: (email: string, role: WorkspaceMember['role']) => void;
-  onUpdateMemberRole: (memberId: string, role: WorkspaceMember['role']) => void;
-  onRemoveMember?: (memberId: string) => void;
+  onInviteMember: (email: string, role: WorkspaceMember['role']) => Promise<GovernanceMutationResult> | GovernanceMutationResult | void;
+  onUpdateMemberRole: (memberId: string, role: WorkspaceMember['role']) => Promise<GovernanceMutationResult> | GovernanceMutationResult | void;
+  onRemoveMember?: (memberId: string) => Promise<GovernanceMutationResult> | GovernanceMutationResult | void;
   onUpdatePolicies: (patch: {
     ssoEnabled?: boolean;
     domainCaptureEnabled?: boolean;
@@ -88,6 +97,9 @@ export function WorkspaceTeamPlanView({
   workspacePlan,
   onChangeWorkspacePlan,
   members,
+  activeMemberId = 'owner_local',
+  activeMemberRole = 'Owner',
+  onSelectActiveMember,
   policies,
   user,
   totalBoardsCount,
@@ -102,7 +114,12 @@ export function WorkspaceTeamPlanView({
   const actorLabel = user?.email || 'anurudhpratapsingh870@gmail.com';
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<WorkspaceMember['role']>('Editor');
-  const [inviteFeedback, setInviteFeedback] = useState<string | null>(null);
+  const [inviteFeedback, setInviteFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [inviting, setInviting] = useState(false);
+
+  const canManageMembers = canMemberPerformGovernanceAction(activeMemberRole, 'manage_members');
+  const canManageSecurity = canMemberPerformGovernanceAction(activeMemberRole, 'manage_security');
+  const canManageTokens = canMemberPerformGovernanceAction(activeMemberRole, 'manage_tokens');
 
   // Full Backend Governance State
   const [gov, setGov] = useState<WorkspaceGovernancePublic | null>(null);
@@ -224,17 +241,58 @@ export function WorkspaceTeamPlanView({
     };
   }, [hydrateFromGov]);
 
-  const handleInviteSubmit = (e: React.FormEvent) => {
+  const handleInviteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = inviteEmail.trim();
-    if (!trimmed || !trimmed.includes('@')) {
-      setInviteFeedback('Enter a valid work email address.');
+    if (!canManageMembers) {
+      setInviteFeedback({
+        ok: false,
+        message: `Access denied: "${activeMemberRole}" role cannot invite or modify workspace members.`,
+      });
       return;
     }
-    onInviteMember(trimmed, inviteRole);
-    setInviteEmail('');
-    setInviteFeedback(`Invited ${trimmed} as ${inviteRole}.`);
-    window.setTimeout(() => setInviteFeedback(null), 2600);
+    const trimmed = inviteEmail.trim();
+    if (!trimmed || !trimmed.includes('@')) {
+      setInviteFeedback({ ok: false, message: 'Enter a valid work email address.' });
+      return;
+    }
+    setInviting(true);
+    setInviteFeedback(null);
+    try {
+      const result = await onInviteMember(trimmed, inviteRole);
+      if (result && typeof result === 'object' && 'ok' in result && !result.ok) {
+        setInviteFeedback({
+          ok: false,
+          message: result.error || 'Member invite was rejected by the server.',
+        });
+        return;
+      }
+      setInviteEmail('');
+      setInviteFeedback({ ok: true, message: `Invited ${trimmed} as ${inviteRole}.` });
+      window.setTimeout(() => setInviteFeedback(null), 3200);
+    } finally {
+      setInviting(false);
+    }
+  };
+
+  const handleRoleChange = async (memberId: string, role: WorkspaceMember['role']) => {
+    const result = await onUpdateMemberRole(memberId, role);
+    if (result && typeof result === 'object' && 'ok' in result && !result.ok) {
+      setInviteFeedback({
+        ok: false,
+        message: result.error || 'Role update was rejected by the server.',
+      });
+    }
+  };
+
+  const handleRemoveMemberClick = async (memberId: string) => {
+    if (!onRemoveMember) return;
+    const result = await onRemoveMember(memberId);
+    if (result && typeof result === 'object' && 'ok' in result && !result.ok) {
+      setInviteFeedback({
+        ok: false,
+        message: result.error || 'Member removal was rejected by the server.',
+      });
+    }
   };
 
   const handlePatchBackendPolicies = async (
@@ -625,7 +683,27 @@ export function WorkspaceTeamPlanView({
             Manage plan tiers, teams, RBAC, SSO/SCIM policies, TOTP 2FA, scoped API tokens, webhooks, BYOK AI, and audit logs.
           </p>
         </div>
-        <div className="flex items-center gap-3 text-xs text-[#000000]/70 dark:text-white/70 font-mono-tabular">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-[#000000]/70 dark:text-white/70 font-mono-tabular">
+          {onSelectActiveMember && (
+            <label className="inline-flex items-center gap-2 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] px-2.5 py-1.5">
+              <span className="text-[10.5px] uppercase tracking-[0.06em] text-[#000000]/65 dark:text-white/65">
+                Acting As
+              </span>
+              <select
+                aria-label="Active workspace role profile"
+                value={activeMemberId}
+                onChange={(e) => onSelectActiveMember(e.target.value)}
+                className="bg-transparent font-sans text-xs font-semibold text-[#000000] dark:text-[#ffffff] outline-none cursor-pointer"
+              >
+                <option value="owner_local">Workspace Owner (Owner)</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.role})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <span>{totalBoardsCount} boards</span>
           <span>·</span>
           <span>{sharedBoardsCount} shared links</span>
@@ -633,6 +711,15 @@ export function WorkspaceTeamPlanView({
           <span>{members.length + 1} seats</span>
         </div>
       </div>
+
+      {!canManageMembers && (
+        <div
+          role="alert"
+          className="rounded-[12px] border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200 font-medium"
+        >
+          Acting with <strong>{activeMemberRole}</strong> permissions. Member invitations, role changes, security policies, and API token controls require <strong>Admin</strong> or <strong>Owner</strong> access.
+        </div>
+      )}
 
       {govError && (
         <div className="rounded-[12px] border border-[var(--velum-danger)]/40 bg-[var(--velum-danger)]/10 px-4 py-3 text-xs text-[var(--velum-danger)]">
@@ -669,22 +756,22 @@ export function WorkspaceTeamPlanView({
                 }`}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-lg font-medium tracking-[-0.02em] text-[#000000] dark:text-[#ffffff]">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="font-display text-lg font-medium tracking-[-0.02em] text-[#000000] dark:text-[#ffffff] min-w-0">
                       {tier.name}
                     </span>
                     {active ? (
-                      <span className="px-2.5 py-0.5 rounded-[50px] bg-[#dceeb1] text-[#000000] font-mono text-[10px] font-semibold uppercase tracking-[0.06em]">
+                      <span className="px-2.5 py-0.5 rounded-[50px] bg-[#dceeb1] text-[#000000] font-mono text-[10px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap shrink-0">
                         Active
                       </span>
                     ) : (
-                      <span className="font-mono-tabular text-xs font-semibold text-[#000000] dark:text-[#ffffff]">
+                      <span className="font-mono-tabular text-xs font-semibold text-[#000000] dark:text-[#ffffff] whitespace-nowrap shrink-0 pt-0.5">
                         {tier.price}
                       </span>
                     )}
                   </div>
                   {active && (
-                    <div className="font-mono-tabular text-sm font-semibold text-[#000000] dark:text-[#ffffff] mt-1">
+                    <div className="font-mono-tabular text-sm font-semibold text-[#000000] dark:text-[#ffffff] mt-1 whitespace-nowrap">
                       {tier.price}
                     </div>
                   )}
@@ -733,35 +820,44 @@ export function WorkspaceTeamPlanView({
               Invite teammates as Admin, Editor, or Viewer. Guests on 24h Open Sessions join free without a seat.
             </p>
           </div>
-          <form onSubmit={handleInviteSubmit} className="flex flex-wrap items-center gap-2">
+          <form onSubmit={(e) => void handleInviteSubmit(e)} className="flex flex-wrap items-center gap-2">
             <input
               type="email"
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
+              disabled={!canManageMembers || inviting}
               placeholder="teammate@company.com"
               aria-label="Teammate email"
-              className="h-9 px-3 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs text-[#000000] dark:text-[#ffffff] outline-none focus:border-[#000000] dark:focus:border-[#ffffff] focus:ring-2 focus:ring-black/8 dark:focus:ring-white/15 min-w-[200px]"
+              className="h-9 px-3 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs text-[#000000] dark:text-[#ffffff] outline-none focus:border-[#000000] dark:focus:border-[#ffffff] focus:ring-2 focus:ring-black/8 dark:focus:ring-white/15 min-w-[200px] disabled:opacity-50"
             />
             <select
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value as WorkspaceMember['role'])}
+              disabled={!canManageMembers || inviting}
               aria-label="Invite role"
-              className="h-9 px-2.5 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs text-[#000000] dark:text-[#ffffff] outline-none cursor-pointer focus:border-[#000000]"
+              className="h-9 px-2.5 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs text-[#000000] dark:text-[#ffffff] outline-none cursor-pointer focus:border-[#000000] disabled:opacity-50"
             >
               <option value="Editor">Editor</option>
               <option value="Admin">Admin</option>
               <option value="Viewer">Viewer</option>
             </select>
-            <VelumButton type="submit" variant="primary" size="sm">
+            <VelumButton type="submit" variant="primary" size="sm" disabled={!canManageMembers || inviting}>
               <IconUserPlus size={13} />
-              Invite
+              {inviting ? 'Inviting…' : 'Invite'}
             </VelumButton>
           </form>
         </div>
 
         {inviteFeedback && (
-          <div className="px-6 py-2.5 bg-[#dceeb1] text-xs font-medium text-[#000000] border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
-            {inviteFeedback}
+          <div
+            role={inviteFeedback.ok ? 'status' : 'alert'}
+            className={`px-6 py-2.5 text-xs font-medium border-b border-[#e6e6e6] dark:border-[#2a2a2e] ${
+              inviteFeedback.ok
+                ? 'bg-[#dceeb1] text-[#000000]'
+                : 'bg-red-500/10 text-[var(--velum-danger)]'
+            }`}
+          >
+            {inviteFeedback.message}
           </div>
         )}
 
@@ -806,11 +902,12 @@ export function WorkspaceTeamPlanView({
                   <td className="py-3.5 px-4">
                     <select
                       value={member.role}
+                      disabled={!canManageMembers}
                       aria-label={`Role for ${member.email}`}
                       onChange={(e) =>
-                        onUpdateMemberRole(member.id, e.target.value as WorkspaceMember['role'])
+                        void handleRoleChange(member.id, e.target.value as WorkspaceMember['role'])
                       }
-                      className="h-8 px-2.5 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs text-[#000000] dark:text-[#ffffff] cursor-pointer focus:border-[#000000]"
+                      className="h-8 px-2.5 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs text-[#000000] dark:text-[#ffffff] cursor-pointer focus:border-[#000000] disabled:opacity-50"
                     >
                       <option value="Admin">Admin</option>
                       <option value="Editor">Editor</option>
@@ -821,9 +918,10 @@ export function WorkspaceTeamPlanView({
                     {onRemoveMember && (
                       <button
                         type="button"
-                        onClick={() => onRemoveMember(member.id)}
+                        disabled={!canManageMembers}
+                        onClick={() => void handleRemoveMemberClick(member.id)}
                         aria-label={`Remove ${member.email}`}
-                        className="inline-flex items-center gap-1 text-[11px] text-[#000000]/60 dark:text-white/60 hover:text-[var(--velum-danger)] cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[11px] text-[#000000]/60 dark:text-white/60 hover:text-[var(--velum-danger)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <IconTrash size={12} />
                         Remove
@@ -982,8 +1080,9 @@ export function WorkspaceTeamPlanView({
                 role="switch"
                 aria-checked={item.checked}
                 aria-label={item.label}
+                disabled={!canManageSecurity}
                 onClick={item.onToggle}
-                className={`w-10 h-5.5 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 ${
+                className={`w-10 h-5.5 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
                   item.checked
                     ? 'bg-[#000000] dark:bg-[#ffffff]'
                     : 'bg-[#e6e6e6] dark:bg-[#2a2a2e]'
@@ -1215,7 +1314,7 @@ export function WorkspaceTeamPlanView({
               <option value="read-write">read-write</option>
               <option value="admin">admin</option>
             </select>
-            <VelumButton type="submit" variant="primary" size="xs">
+            <VelumButton type="submit" variant="primary" size="xs" disabled={!canManageTokens}>
               Generate Token
             </VelumButton>
           </form>

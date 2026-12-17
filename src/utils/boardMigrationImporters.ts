@@ -1,4 +1,4 @@
-import { inflateSync, unzipSync, strFromU8 } from 'fflate';
+import { inflateSync, unzlibSync, unzipSync, strFromU8 } from 'fflate';
 import { ExcalidrawElement, Point } from '../types/excalidraw';
 import { createExcalidrawElement, getNormalizedBounds } from './excalidrawEngine';
 
@@ -59,11 +59,16 @@ export function decodeCompressedDrawioPayload(xmlInput: string): string {
       // Not raw URI-encoded XML
     }
 
-    // 2. Try base64 -> raw deflate (fflate inflateRawSync) -> URI decode (draw.io default)
+    // 2. Try base64 -> raw deflate (fflate inflateSync) -> URI decode (draw.io default)
     if (!decoded) {
       try {
         const compressedBytes = base64ToUint8Array(inner);
-        const inflatedBytes = inflateSync(compressedBytes);
+        let inflatedBytes: Uint8Array;
+        try {
+          inflatedBytes = inflateSync(compressedBytes);
+        } catch {
+          inflatedBytes = unzlibSync(compressedBytes);
+        }
         const rawStr = strFromU8(inflatedBytes);
         try {
           const uriStr = decodeURIComponent(rawStr);

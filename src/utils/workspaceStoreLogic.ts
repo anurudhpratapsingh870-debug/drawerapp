@@ -10,11 +10,15 @@ export interface PersistedWorkspacePayload {
   folders: unknown[];
   libraries: unknown[];
   folderContexts: Record<string, string>;
+  projectSpaces?: unknown[];
+  notifications?: unknown[];
 }
 
 const MAX_SCENES = 250;
 const MAX_FOLDERS = 120;
 const MAX_LIBRARIES = 250;
+const MAX_SPACES = 100;
+const MAX_NOTIFICATIONS = 200;
 
 export function isValidSceneRecord(raw: unknown): raw is Record<string, unknown> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
@@ -66,6 +70,13 @@ export function sanitizeWorkspacePayload(input: unknown): {
     }
   }
 
+  const projectSpaces = Array.isArray(raw.projectSpaces)
+    ? raw.projectSpaces.filter((item) => item && typeof item === 'object' && !Array.isArray(item)).slice(0, MAX_SPACES)
+    : undefined;
+  const notifications = Array.isArray(raw.notifications)
+    ? raw.notifications.filter((item) => item && typeof item === 'object' && !Array.isArray(item)).slice(0, MAX_NOTIFICATIONS)
+    : undefined;
+
   return {
     ok: true,
     payload: {
@@ -78,6 +89,8 @@ export function sanitizeWorkspacePayload(input: unknown): {
       folders,
       libraries,
       folderContexts,
+      ...(projectSpaces !== undefined ? { projectSpaces } : {}),
+      ...(notifications !== undefined ? { notifications } : {}),
     },
   };
 }

@@ -344,6 +344,30 @@ export function convertInventoryToCanvasNodes(
 }
 
 /**
+ * Computes a non-overlapping canvas origin to the right of existing diagram nodes.
+ */
+export function computeCloudImportOrigin(
+  existingElements: ExcalidrawElement[],
+  defaultOrigin = { x: 100, y: 100 }
+): { x: number; y: number } {
+  const active = existingElements.filter((e) => !e.isDeleted);
+  if (active.length === 0) return defaultOrigin;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  for (const el of active) {
+    const right = (Number(el.x) || 0) + Math.max(40, Number(el.width) || 0);
+    const top = Number(el.y) || 0;
+    if (right > maxX) maxX = right;
+    if (top < minY) minY = top;
+  }
+  if (!Number.isFinite(maxX)) return defaultOrigin;
+  return {
+    x: Math.round(maxX + 120),
+    y: Number.isFinite(minY) ? Math.max(60, Math.round(minY)) : defaultOrigin.y,
+  };
+}
+
+/**
  * Detects discrepancies (drift) between actual cloud infrastructure and canvas diagram nodes
  */
 export function detectDriftBetweenInventoryAndDiagram(
@@ -351,18 +375,25 @@ export function detectDriftBetweenInventoryAndDiagram(
   elements: ExcalidrawElement[]
 ): CloudDriftReport {
   const activeNodes = elements.filter((e) => !e.isDeleted && e.type !== 'arrow' && e.type !== 'line');
-  const diagramTitles = new Set(
-    activeNodes.map((n) => (n.c4Title || n.text || '').toLowerCase().trim())
-  );
+  const nodeEntries = activeNodes.map((n) => ({
+    el: n,
+    titleLower: (n.c4Title || n.text || '').toLowerCase().trim(),
+    techLower: (n.c4Technology || n.c4Description || n.text || '').toLowerCase().trim(),
+  }));
 
   const driftItems: CloudDriftItem[] = [];
   let inSyncCount = 0;
+  const matchedNodeIds = new Set<string>();
 
   for (const res of inventory.resources) {
     const resName = res.name.toLowerCase().trim();
-    const found = Array.from(diagramTitles).some((t) => t.includes(resName) || resName.includes(t));
+    const matched = nodeEntries.find(
+      (entry) =>
+        entry.titleLower.length > 0 &&
+        (entry.titleLower.includes(resName) || resName.includes(entry.titleLower))
+    );
 
-    if (!found) {
+    if (!matched) {
       driftItems.push({
         resourceId: res.id,
         name: res.name,
@@ -372,12 +403,59 @@ export function detectDriftBetweenInventoryAndDiagram(
         severity: res.category === 'database' || res.category === 'security' ? 'high' : 'medium',
       });
     } else {
+      matchedNodeIds.add(matched.el.id);
       inSyncCount++;
+
+      // Check for configuration / technology / cost mismatch on mapped nodes
+      const expectedTypeKeyword = res.type.toLowerCase().split(/[\s/(]+/)[0];
+      const hasTechMismatch =
+        Boolean(matched.el.c4Technology) &&
+        expectedTypeKeyword.length >= 3 &&
+        !matched.techLower.includes(expectedTypeKeyword);
+      const hasRegionMismatch =
+        Boolean(res.region) &&
+        Boolean(matched.el.c4Description) &&
+        /us-|eu-|ap-/.test(matched.el.c4Description!) &&
+        !matched.el.c4Description!.toLowerCase().includes(res.region!.toLowerCase());
+
+      if (hasTechMismatch || hasRegionMismatch) {
+        driftItems.push({
+          resourceId: `${res.id}_cfg`,
+          name: res.name,
+          type: res.type,
+          driftType: 'config_mismatch',
+          details: hasRegionMismatch
+            ? `Diagram specifies a different region than live ${res.region} deployment.`
+            : `Diagram technology "${matched.el.c4Technology}" differs from live "${res.type}".`,
+          severity: res.category === 'database' || res.category === 'security' ? 'high' : 'low',
+        });
+      }
     }
   }
 
+  // Flag orphaned infra nodes on the board that are missing in the scanned cloud inventory
+  for (const entry of nodeEntries) {
+    if (matchedNodeIds.has(entry.el.id)) continue;
+    const isCloudOrInfraNode =
+      entry.el.id.startsWith('cloud_node_') ||
+      entry.el.shapeVariant === 'index-card' ||
+      Boolean(entry.el.c4Technology);
+    if (!isCloudOrInfraNode || !entry.titleLower) continue;
+
+    driftItems.push({
+      resourceId: `orphan_${entry.el.id}`,
+      name: entry.el.c4Title || entry.el.text?.split('\n')[0] || entry.el.id,
+      type: entry.el.c4Technology || 'Diagram Node',
+      driftType: 'missing_in_cloud',
+      details: `Present on architecture board but not found in ${inventory.provider.toUpperCase()} live inventory.`,
+      severity: 'medium',
+    });
+  }
+
   const total = inventory.resources.length;
-  const healthScorePct = total > 0 ? Math.round((inSyncCount / total) * 100) : 100;
+  const mismatchPenalty = driftItems.filter((d) => d.driftType !== 'missing_in_diagram').length;
+  const baseHealth = total > 0 ? Math.round((inSyncCount / total) * 100) : 100;
+  const healthScorePct = Math.max(0, baseHealth - mismatchPenalty * 5);
 
   return {
     provider: inventory.provider,

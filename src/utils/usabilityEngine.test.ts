@@ -177,13 +177,25 @@ test('searchScenesDeep finds matching nodes inside canvases and sortWorkspaceSce
 
   const s1 = makeScene('s1', 'API Architecture', 'Webhook Worker Queue', 5);
   const s2 = makeScene('s2', 'Beta Roadmap', 'Onboarding Funnel', 2);
+  const s3: SceneDocument = {
+    ...makeScene('s3', 'Order Flow Studio', 'Canvas Label', 1),
+    studioData: { lanes: [{ name: 'Settlement Ledger Gateway' }] } as any,
+  };
+  const sTrashed: SceneDocument = {
+    ...makeScene('s_trash', 'Deleted Architecture', 'Webhook Secret', 1),
+    isTrashed: true,
+  };
 
-  const deepHits = searchScenesDeep([s1, s2], 'Webhook');
+  const deepHits = searchScenesDeep([s1, s2, s3, sTrashed], 'Webhook');
   assert.equal(deepHits.length, 1);
   assert.equal(deepHits[0].scene.id, 's1');
   assert.equal(deepHits[0].matchSource, 'element');
   assert.equal(deepHits[0].matchedElementId, 's1_el_0');
   assert.ok(deepHits[0].matchSnippet?.includes('Webhook'));
+
+  const studioHits = searchScenesDeep([s1, s2, s3], 'Settlement Ledger');
+  assert.equal(studioHits.length, 1);
+  assert.equal(studioHits[0].scene.id, 's3');
 
   const byTitle = sortWorkspaceScenes([s2, s1], 'title');
   assert.equal(byTitle[0].id, 's1');

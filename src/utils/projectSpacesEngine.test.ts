@@ -5,6 +5,7 @@ import {
   computeSpaceHealthMetrics,
   filterScenesBySpace,
   toggleBoardInSpace,
+  formatSpaceRiskLabel,
   INITIAL_PROJECT_SPACES,
 } from './projectSpacesEngine';
 import { SceneDocument } from '../types/excalidraw';
@@ -26,19 +27,39 @@ test('projectSpacesEngine - Create Project Space', () => {
   assert.equal(space.status, 'active');
 });
 
-test('projectSpacesEngine - Compute space health metrics', () => {
+test('projectSpacesEngine - Compute space health metrics and exclude trashed/archived boards', () => {
   const space = INITIAL_PROJECT_SPACES[0]; // Core Infra (boardIds: scene_cloud_arch, scene_sketch_starter)
 
+  const makeScene = (overrides: Partial<SceneDocument>): SceneDocument => ({
+    id: 'scene_x',
+    title: 'Scene X',
+    folderId: 'folder_root',
+    tags: [],
+    isFavorite: false,
+    author: 'Alex',
+    collaboratorsCount: 1,
+    comments: [],
+    elements: [],
+    appState: {
+      viewBackgroundColor: '#ffffff',
+      theme: 'light',
+      zoom: 1,
+      scrollX: 0,
+      scrollY: 0,
+      gridSize: 20,
+      zenModeEnabled: false,
+      viewModeEnabled: false,
+      roughBowing: 1,
+      hachureGap: 4,
+    },
+    updatedAt: 'Just now',
+    ...overrides,
+  });
+
   const mockScenes: SceneDocument[] = [
-    {
+    makeScene({
       id: 'scene_cloud_arch',
       title: 'Cloud Architecture',
-      folderId: 'folder_root',
-      tags: ['cloud'],
-      isFavorite: false,
-      author: 'Alex',
-      collaboratorsCount: 1,
-      comments: [],
       elements: [
         {
           id: 'n1',
@@ -62,44 +83,17 @@ test('projectSpacesEngine - Compute space health metrics', () => {
           isDeleted: false,
         },
       ],
-      appState: {
-        viewBackgroundColor: '#ffffff',
-        theme: 'light',
-        zoom: 1,
-        scrollX: 0,
-        scrollY: 0,
-        gridSize: 20,
-        zenModeEnabled: false,
-        viewModeEnabled: false,
-        roughBowing: 1,
-        hachureGap: 4,
-      },
-      updatedAt: 'Just now',
-    },
-    {
+    }),
+    makeScene({
+      id: 'scene_sketch_starter',
+      title: 'Trashed Sketch',
+      isTrashed: true,
+    }),
+    makeScene({
       id: 'scene_other',
       title: 'Unrelated Board',
-      folderId: 'folder_root',
-      tags: ['other'],
-      isFavorite: false,
-      author: 'Alex',
-      collaboratorsCount: 1,
-      comments: [],
-      elements: [],
-      appState: {
-        viewBackgroundColor: '#ffffff',
-        theme: 'light',
-        zoom: 1,
-        scrollX: 0,
-        scrollY: 0,
-        gridSize: 20,
-        zenModeEnabled: false,
-        viewModeEnabled: false,
-        roughBowing: 1,
-        hachureGap: 4,
-      },
       updatedAt: 'Yesterday',
-    },
+    }),
   ];
 
   const metrics = computeSpaceHealthMetrics(space, mockScenes);
@@ -108,6 +102,18 @@ test('projectSpacesEngine - Compute space health metrics', () => {
   assert.equal(metrics.activeContributors.length, 1);
   assert.equal(metrics.activeContributors[0], 'Alex');
   assert.equal(metrics.riskLevel, 'moderate');
+  assert.equal(filterScenesBySpace(mockScenes, space).length, 1);
+
+  assert.equal(formatSpaceRiskLabel('at_risk'), 'At Risk');
+  assert.equal(formatSpaceRiskLabel('moderate'), 'Moderate');
+  assert.equal(formatSpaceRiskLabel('healthy'), 'Healthy');
+
+  const emptyMetrics = computeSpaceHealthMetrics(
+    createProjectSpace({ name: 'Empty', description: '', owner: 'QA' }),
+    mockScenes
+  );
+  assert.equal(emptyMetrics.riskLevel, 'at_risk');
+  assert.ok(emptyMetrics.overallHealthScore < 55);
 });
 
 test('projectSpacesEngine - Filter scenes and toggle board membership', () => {

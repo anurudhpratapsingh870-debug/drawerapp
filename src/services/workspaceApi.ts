@@ -1,5 +1,18 @@
-import { LibraryComponent, SceneDocument, WorkspaceFolder } from '../types/excalidraw';
+import { LibraryComponent, SceneDocument, WorkspaceFolder, WorkspaceMember } from '../types/excalidraw';
+import type { SuiteNotification } from '../utils/notificationInboxEngine';
+import type { ProjectSpace } from '../utils/projectSpacesEngine';
+import type { WorkspaceGovernancePublic } from '../utils/workspaceGovernanceEngine';
 import { authorizedFetch } from './clientAuth';
+
+export interface GovernanceMutationResult {
+  ok: boolean;
+  member?: WorkspaceMember;
+  members?: WorkspaceMember[];
+  governance?: WorkspaceGovernancePublic;
+  status?: number;
+  code?: string;
+  error?: string;
+}
 
 export interface ServerWorkspaceStateResponse {
   persisted: boolean;
@@ -8,6 +21,8 @@ export interface ServerWorkspaceStateResponse {
   folders?: WorkspaceFolder[];
   libraries?: LibraryComponent[];
   folderContexts?: Record<string, string>;
+  projectSpaces?: ProjectSpace[];
+  notifications?: SuiteNotification[];
 }
 
 export interface SaveServerWorkspaceResult {
@@ -51,6 +66,8 @@ export async function saveWorkspaceToServer(payload: {
   folders: WorkspaceFolder[];
   libraries: LibraryComponent[];
   folderContexts: Record<string, string>;
+  projectSpaces?: ProjectSpace[];
+  notifications?: SuiteNotification[];
 }): Promise<SaveServerWorkspaceResult> {
   try {
     const res = await authorizedFetch('/api/workspace/state', {
@@ -156,14 +173,180 @@ export async function uploadBlobToServer(payload: {
   }
 }
 
-export async function inviteMemberOnServer(email: string, role: string): Promise<void> {
+export async function fetchGovernanceFromServer(): Promise<WorkspaceGovernancePublic | null> {
   try {
-    await authorizedFetch('/api/workspace/members/invite', {
+    const res = await authorizedFetch('/api/workspace/governance', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as WorkspaceGovernancePublic;
+  } catch {
+    return null;
+  }
+}
+
+export async function inviteMemberOnServer(
+  email: string,
+  role: WorkspaceMember['role']
+): Promise<GovernanceMutationResult> {
+  try {
+    const res = await authorizedFetch('/api/workspace/members/invite', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ email, role }),
     });
-  } catch {
-    // ignore offline invite audit log
+    const body = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      member?: WorkspaceMember;
+      governance?: WorkspaceGovernancePublic;
+      code?: string;
+      error?: string;
+    };
+    if (!res.ok || !body.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        code: body.code,
+        error: body.error || `Invite rejected (HTTP ${res.status}).`,
+      };
+    }
+    return {
+      ok: true,
+      member: body.member,
+      members: body.governance?.members,
+      governance: body.governance,
+    };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Network error inviting member.',
+    };
+  }
+}
+
+export async function updateMemberRoleOnServer(
+  memberId: string,
+  role: WorkspaceMember['role']
+): Promise<GovernanceMutationResult> {
+  try {
+    const res = await authorizedFetch(`/api/workspace/members/${encodeURIComponent(memberId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ role }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      member?: WorkspaceMember;
+      governance?: WorkspaceGovernancePublic;
+      code?: string;
+      error?: string;
+    };
+    if (!res.ok || !body.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        code: body.code,
+        error: body.error || `Role update rejected (HTTP ${res.status}).`,
+      };
+    }
+    return {
+      ok: true,
+      member: body.member,
+      members: body.governance?.members,
+      governance: body.governance,
+    };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Network error updating role.',
+    };
+  }
+}
+
+export async function removeMemberOnServer(memberId: string): Promise<GovernanceMutationResult> {
+  try {
+    const res = await authorizedFetch(`/api/workspace/members/${encodeURIComponent(memberId)}`, {
+      method: 'DELETE',
+      headers: { Accept: 'application/json' },
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      governance?: WorkspaceGovernancePublic;
+      code?: string;
+      error?: string;
+    };
+    if (!res.ok || !body.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        code: body.code,
+        error: body.error || `Member removal rejected (HTTP ${res.status}).`,
+      };
+    }
+    return {
+      ok: true,
+      members: body.governance?.members,
+      governance: body.governance,
+    };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Network error removing member.',
+    };
+  }
+}
+
+export async function triggerEraserbotSyncOnServer(payload: {
+  sceneId: string;
+  sceneTitle: string;
+  branch: string;
+  filePath: string;
+  syncMode: string;
+  content: string;
+}): Promise<{
+  ok: boolean;
+  prNumber?: number;
+  branch?: string;
+  filePath?: string;
+  commitMessage?: string;
+  notification?: SuiteNotification;
+  error?: string;
+}> {
+  try {
+    const res = await authorizedFetch('/api/workspace/eraserbot/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      prNumber?: number;
+      branch?: string;
+      filePath?: string;
+      commitMessage?: string;
+      notification?: SuiteNotification;
+      error?: string;
+    };
+    if (!res.ok || !body.ok) {
+      return {
+        ok: false,
+        error: body.error || `Eraserbot PR sync failed (HTTP ${res.status}).`,
+      };
+    }
+    return {
+      ok: true,
+      prNumber: body.prNumber,
+      branch: body.branch,
+      filePath: body.filePath,
+      commitMessage: body.commitMessage,
+      notification: body.notification,
+    };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Network error dispatching Eraserbot PR.',
+    };
   }
 }

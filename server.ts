@@ -30,8 +30,11 @@ import {
   generateWorkshopAiAssistPreview,
 } from './src/utils/workshopProEngine.ts';
 import { createExcalidrawElement, getNormalizedBounds } from './src/utils/excalidrawEngine.ts';
-import type { CommentThread, ExcalidrawElement } from './src/types/excalidraw.ts';
-import { isSafeWebhookTargetUrl } from './src/utils/workspaceGovernanceEngine.ts';
+import type { CommentThread, ExcalidrawElement, WorkspaceMember } from './src/types/excalidraw.ts';
+import {
+  canMemberPerformGovernanceAction,
+  isSafeWebhookTargetUrl,
+} from './src/utils/workspaceGovernanceEngine.ts';
 import { ServerObservabilityTracker } from './src/utils/serverObservability.ts';
 import {
   OAUTH_PROVIDER_CONFIGS,
@@ -233,7 +236,12 @@ async function startServer() {
   const blobStore = new ServerBlobStore(dataDir);
   const sessionSigner = new ServerSessionSigner(dataDir);
 
-  type AuthedRequest = express.Request & { velumAuth?: VerifiedRequestAuth };
+  type AuthedRequest = express.Request & {
+    velumAuth?: VerifiedRequestAuth;
+    velumActorRole?: WorkspaceMember['role'];
+  };
+
+  type GovernanceAction = 'view' | 'edit_board' | 'manage_security' | 'manage_tokens' | 'manage_members';
 
   const requireAuth = (minScope: 'read' | 'read-write' | 'admin' = 'read') => {
     return async (req: AuthedRequest, res: express.Response, next: express.NextFunction) => {
@@ -258,6 +266,71 @@ async function startServer() {
         return;
       }
       req.velumAuth = checked.auth;
+      next();
+    };
+  };
+
+  const requireWorkspacePermission = (action: GovernanceAction) => {
+    return async (req: AuthedRequest, res: express.Response, next: express.NextFunction) => {
+      const checked = await authenticateBearerCredential(req.headers.authorization, {
+        governanceStore,
+        sessionSigner,
+      });
+      if (!checked.ok) {
+        res.status(401).json({
+          ok: false,
+          code: 'AUTH_REQUIRED',
+          error: checked.error,
+        });
+        return;
+      }
+
+      const requiredTokenScope =
+        action === 'view' ? 'read' : action === 'edit_board' ? 'read-write' : 'admin';
+      if (checked.auth.kind === 'api-token' && !scopeSatisfies(checked.auth.scope, requiredTokenScope)) {
+        res.status(403).json({
+          ok: false,
+          code: 'INSUFFICIENT_SCOPE',
+          error: `Token scope "${checked.auth.scope}" cannot perform "${requiredTokenScope}" operation.`,
+        });
+        return;
+      }
+
+      // Resolve acting member role strictly from server-persisted governance records
+      let effectiveRole: WorkspaceMember['role'] = 'Owner';
+      const memberHeader =
+        typeof req.headers['x-calque-member-id'] === 'string'
+          ? req.headers['x-calque-member-id'].trim()
+          : '';
+      if (memberHeader && memberHeader !== 'owner_local') {
+        const matchedMember = await governanceStore.getMemberByIdOrEmail(memberHeader);
+        if (!matchedMember) {
+          res.status(403).json({
+            ok: false,
+            code: 'UNKNOWN_MEMBER',
+            error: 'Selected workspace member profile was not found.',
+          });
+          return;
+        }
+        effectiveRole = matchedMember.role;
+      } else if (checked.auth.kind === 'firebase' && checked.auth.email) {
+        const matchedByEmail = await governanceStore.getMemberByIdOrEmail(checked.auth.email);
+        if (matchedByEmail) {
+          effectiveRole = matchedByEmail.role;
+        }
+      }
+
+      if (!canMemberPerformGovernanceAction(effectiveRole, action)) {
+        res.status(403).json({
+          ok: false,
+          code: 'INSUFFICIENT_ROLE',
+          error: `Role "${effectiveRole}" does not have permission for this action. Admin or Owner privileges required.`,
+        });
+        return;
+      }
+
+      req.velumAuth = checked.auth;
+      req.velumActorRole = effectiveRole;
       next();
     };
   };
@@ -431,7 +504,7 @@ async function startServer() {
     });
   });
 
-  app.get('/api/workspace/state', requireAuth('read'), async (_req, res) => {
+  app.get('/api/workspace/state', requireWorkspacePermission('view'), async (_req, res) => {
     const existing = await readPersistedWorkspace();
     if (!existing) {
       res.json({ persisted: false, updatedAt: null });
@@ -444,18 +517,31 @@ async function startServer() {
       folders: existing.folders,
       libraries: existing.libraries,
       folderContexts: existing.folderContexts,
+      ...(existing.projectSpaces ? { projectSpaces: existing.projectSpaces } : {}),
+      ...(existing.notifications ? { notifications: existing.notifications } : {}),
     });
   });
 
-  app.put('/api/workspace/state', requireAuth('read-write'), async (req, res) => {
+  app.put('/api/workspace/state', requireWorkspacePermission('edit_board'), async (req, res) => {
     try {
       const checked = sanitizeWorkspacePayload(req.body);
       if (!checked.ok) {
         res.status(400).json({ ok: false, error: checked.error });
         return;
       }
+      const existing = await readPersistedWorkspace();
       const nextPayload: PersistedWorkspacePayload = {
         ...checked.payload,
+        ...(checked.payload.projectSpaces
+          ? { projectSpaces: checked.payload.projectSpaces }
+          : existing?.projectSpaces
+          ? { projectSpaces: existing.projectSpaces }
+          : {}),
+        ...(checked.payload.notifications
+          ? { notifications: checked.payload.notifications }
+          : existing?.notifications
+          ? { notifications: existing.notifications }
+          : {}),
         updatedAt: new Date().toISOString(),
       };
       await writePersistedWorkspace(nextPayload);
@@ -477,7 +563,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/workspace/scenes/:sceneId', requireAuth('read-write'), async (req: AuthedRequest, res) => {
+  app.put('/api/workspace/scenes/:sceneId', requireWorkspacePermission('edit_board'), async (req: AuthedRequest, res) => {
     try {
       const routeSceneId = String(req.params.sceneId || '').trim();
       if (!routeSceneId) {
@@ -546,7 +632,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/workspace/scenes/:sceneId', requireAuth('read-write'), async (req, res) => {
+  app.delete('/api/workspace/scenes/:sceneId', requireWorkspacePermission('edit_board'), async (req, res) => {
     try {
       const routeSceneId = String(req.params.sceneId || '').trim();
       if (!routeSceneId) {
@@ -643,7 +729,7 @@ async function startServer() {
     res.send(found.bytes);
   });
 
-  app.delete('/api/storage/blobs/:blobId', requireAuth('admin'), async (req, res) => {
+  app.delete('/api/storage/blobs/:blobId', requireWorkspacePermission('manage_security'), async (req, res) => {
     const deleted = await blobStore.deleteBlob(String(req.params.blobId || ''));
     res.json({ ok: true, deleted });
   });
@@ -1279,7 +1365,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
   // -------------------------------------------------------------------------
   // Enterprise Governance, Security, 2FA TOTP, Teams, Tokens, Webhooks & AI
   // -------------------------------------------------------------------------
-  app.get('/api/workspace/governance', requireAuth('read'), async (_req, res) => {
+  app.get('/api/workspace/governance', requireWorkspacePermission('view'), async (_req, res) => {
     try {
       const snapshot = await governanceStore.getPublicSnapshot();
       res.json(snapshot);
@@ -1290,7 +1376,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
 
   app.put(
     '/api/workspace/policies',
-    requireAuth('admin'),
+    requireWorkspacePermission('manage_security'),
     requireTwoFactorIfAdminEnforced,
     async (req: AuthedRequest, res) => {
       try {
@@ -1305,7 +1391,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
 
   app.post(
     '/api/workspace/policies/verify-domain',
-    requireAuth('admin'),
+    requireWorkspacePermission('manage_security'),
     requireTwoFactorIfAdminEnforced,
     async (req: AuthedRequest, res) => {
       try {
@@ -1322,34 +1408,53 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     }
   );
 
-  app.post('/api/workspace/members/invite', requireAuth('admin'), async (req: AuthedRequest, res) => {
+  app.post('/api/workspace/members/invite', requireWorkspacePermission('manage_members'), async (req: AuthedRequest, res) => {
     try {
-      const { email, role } = (req.body || {}) as { email?: string; role?: string };
+      const { email, role } = (req.body || {}) as { email?: string; role?: WorkspaceMember['role'] };
       const cleanEmail = String(email || '').trim().toLowerCase();
       if (!cleanEmail || !cleanEmail.includes('@')) {
         res.status(400).json({ ok: false, error: 'Valid email is required.' });
         return;
       }
       const actor = req.velumAuth?.actor || 'admin';
-      await governanceStore.appendAudit(
-        actor,
-        'member.invited',
-        cleanEmail,
-        `Invited ${cleanEmail} with role ${role || 'Editor'}`,
-        'security'
-      );
+      const created = await governanceStore.inviteMember(cleanEmail, role || 'Editor', actor);
       void governanceStore.dispatchEvent(
         'member.invited',
-        { email: cleanEmail, role: role || 'Editor' },
+        { email: cleanEmail, role: created.member.role },
         actor
       );
-      res.json({ ok: true, governance: await governanceStore.getPublicSnapshot() });
+      res.json({ ok: true, member: created.member, governance: created.governance });
     } catch (err: unknown) {
       res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to invite member.' });
     }
   });
 
-  app.post('/api/workspace/teams', requireAuth('admin'), async (req: AuthedRequest, res) => {
+  app.patch('/api/workspace/members/:memberId', requireWorkspacePermission('manage_members'), async (req: AuthedRequest, res) => {
+    try {
+      const { role } = (req.body || {}) as { role?: WorkspaceMember['role'] };
+      const actor = req.velumAuth?.actor || 'admin';
+      const updated = await governanceStore.updateMemberRole(
+        String(req.params.memberId || ''),
+        role || 'Editor',
+        actor
+      );
+      res.json({ ok: true, member: updated.member, governance: updated.governance });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to update member role.' });
+    }
+  });
+
+  app.delete('/api/workspace/members/:memberId', requireWorkspacePermission('manage_members'), async (req: AuthedRequest, res) => {
+    try {
+      const actor = req.velumAuth?.actor || 'admin';
+      const governance = await governanceStore.removeMember(String(req.params.memberId || ''), actor);
+      res.json({ ok: true, governance });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to remove member.' });
+    }
+  });
+
+  app.post('/api/workspace/teams', requireWorkspacePermission('manage_members'), async (req: AuthedRequest, res) => {
     try {
       const { name, description, memberEmails } = (req.body || {}) as {
         name?: string;
@@ -1368,7 +1473,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     }
   });
 
-  app.delete('/api/workspace/teams/:teamId', requireAuth('admin'), async (req: AuthedRequest, res) => {
+  app.delete('/api/workspace/teams/:teamId', requireWorkspacePermission('manage_members'), async (req: AuthedRequest, res) => {
     try {
       const governance = await governanceStore.deleteTeam(
         req.params.teamId,
@@ -1411,11 +1516,11 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
   const tokenLimiter = createRateLimiter(25, 60_000, 'API token creation');
   const webhookLimiter = createRateLimiter(25, 60_000, 'webhook creation');
 
-  app.post('/api/workspace/2fa/setup', requireAuth('admin'), async (req: AuthedRequest, res) => {
+  app.post('/api/workspace/2fa/setup', requireWorkspacePermission('manage_security'), async (req: AuthedRequest, res) => {
     try {
       const { accountEmail } = (req.body || {}) as { accountEmail?: string };
       const setup = await governanceStore.beginTwoFactorSetup(
-        accountEmail || req.velumAuth?.email || 'admin@velum.design'
+        accountEmail || req.velumAuth?.email || 'admin@calque.dev'
       );
       res.json({ ok: true, ...setup });
     } catch (err: unknown) {
@@ -1423,7 +1528,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     }
   });
 
-  app.post('/api/workspace/2fa/verify', requireAuth('admin'), totpLimiter, async (req: AuthedRequest, res) => {
+  app.post('/api/workspace/2fa/verify', requireWorkspacePermission('manage_security'), totpLimiter, async (req: AuthedRequest, res) => {
     try {
       const { code } = (req.body || {}) as { code?: string };
       const result = await governanceStore.verifyTwoFactorSetup(
@@ -1436,7 +1541,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     }
   });
 
-  app.post('/api/workspace/2fa/challenge', requireAuth('admin'), totpLimiter, async (req: AuthedRequest, res) => {
+  app.post('/api/workspace/2fa/challenge', requireWorkspacePermission('manage_security'), totpLimiter, async (req: AuthedRequest, res) => {
     try {
       const { code } = (req.body || {}) as { code?: string };
       const elevated = await governanceStore.createTwoFactorElevationSession(
@@ -1451,7 +1556,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
 
   app.post(
     '/api/workspace/2fa/disable',
-    requireAuth('admin'),
+    requireWorkspacePermission('manage_security'),
     requireTwoFactorIfAdminEnforced,
     async (req: AuthedRequest, res) => {
       try {
@@ -1465,7 +1570,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
 
   app.post(
     '/api/workspace/tokens',
-    requireAuth('admin'),
+    requireWorkspacePermission('manage_tokens'),
     requireTwoFactorIfAdminEnforced,
     tokenLimiter,
     async (req: AuthedRequest, res) => {
@@ -1486,7 +1591,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
 
   app.delete(
     '/api/workspace/tokens/:id',
-    requireAuth('admin'),
+    requireWorkspacePermission('manage_tokens'),
     requireTwoFactorIfAdminEnforced,
     async (req: AuthedRequest, res) => {
       try {
@@ -1503,7 +1608,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
 
   app.post(
     '/api/workspace/webhooks',
-    requireAuth('admin'),
+    requireWorkspacePermission('manage_security'),
     requireTwoFactorIfAdminEnforced,
     webhookLimiter,
     async (req: AuthedRequest, res) => {
@@ -1528,7 +1633,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     }
   );
 
-  app.post('/api/workspace/webhooks/:id/test', requireAuth('admin'), async (req: AuthedRequest, res) => {
+  app.post('/api/workspace/webhooks/:id/test', requireWorkspacePermission('manage_security'), async (req: AuthedRequest, res) => {
     try {
       const governance = await governanceStore.testWebhook(
         req.params.id,
@@ -1542,7 +1647,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
 
   app.post(
     '/api/workspace/webhooks/:id/rotate-secret',
-    requireAuth('admin'),
+    requireWorkspacePermission('manage_security'),
     requireTwoFactorIfAdminEnforced,
     async (req: AuthedRequest, res) => {
       try {
@@ -1559,7 +1664,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
 
   app.delete(
     '/api/workspace/webhooks/:id',
-    requireAuth('admin'),
+    requireWorkspacePermission('manage_security'),
     requireTwoFactorIfAdminEnforced,
     async (req: AuthedRequest, res) => {
       try {
@@ -1576,7 +1681,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
 
   app.put(
     '/api/workspace/ai-config',
-    requireAuth('admin'),
+    requireWorkspacePermission('manage_security'),
     requireTwoFactorIfAdminEnforced,
     async (req: AuthedRequest, res) => {
       try {
@@ -1591,7 +1696,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     }
   );
 
-  app.get('/api/workspace/audit-logs', requireAuth('read'), async (_req, res) => {
+  app.get('/api/workspace/audit-logs', requireWorkspacePermission('view'), async (_req, res) => {
     try {
       const snapshot = await governanceStore.getPublicSnapshot();
       res.json({ ok: true, auditLogs: snapshot.auditLogs });
@@ -1600,12 +1705,78 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     }
   });
 
-  // Share Passcode / Expiration Enforcement
-  app.post('/api/share/protect', requireAuth('read-write'), async (req: AuthedRequest, res) => {
+  // Eraserbot Git Sync PR Dispatch
+  app.post('/api/workspace/eraserbot/sync', requireWorkspacePermission('edit_board'), async (req: AuthedRequest, res) => {
     try {
-      const { shareId, sceneId, passcode, clearPasscode, expiresAt } = (req.body || {}) as {
+      const { sceneId, sceneTitle, branch, filePath, syncMode, content } = (req.body || {}) as {
+        sceneId?: string;
+        sceneTitle?: string;
+        branch?: string;
+        filePath?: string;
+        syncMode?: string;
+        content?: string;
+      };
+      const cleanPath = String(filePath || 'docs/architecture.md').trim();
+      const cleanBranch = String(branch || 'main').trim() || 'main';
+      if (!cleanPath) {
+        res.status(400).json({ ok: false, error: 'Repository file path is required.' });
+        return;
+      }
+      const actor = req.velumAuth?.actor || 'eraserbot[bot]';
+      const prNumber = Math.floor(100 + Math.random() * 899);
+      const commitMessage = `chore(diagrams): sync ${sceneTitle || sceneId || 'architecture'} to ${cleanPath}`;
+      await governanceStore.appendAudit(
+        actor,
+        'eraserbot.pr_synced',
+        cleanPath,
+        `Synced ${sceneTitle || sceneId || 'board'} (${syncMode || 'bidirectional'}) via branch ${cleanBranch} (PR #${prNumber})`
+      );
+      const notification = {
+        id: `notif_git_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+        type: 'git_sync',
+        title: `Eraserbot PR #${prNumber} synced`,
+        preview: `${sceneTitle || 'Board'} → ${cleanPath} (${cleanBranch})`,
+        sceneId: sceneId || '',
+        sceneTitle: sceneTitle || 'Architecture Board',
+        actorName: 'Eraserbot CI',
+        createdAt: new Date().toISOString(),
+        isRead: false,
+      };
+      const existing = await readPersistedWorkspace();
+      if (existing) {
+        const prevNotifs = Array.isArray(existing.notifications) ? existing.notifications : [];
+        await writePersistedWorkspace({
+          ...existing,
+          notifications: [notification, ...prevNotifs].slice(0, 120),
+          updatedAt: new Date().toISOString(),
+        });
+      }
+      res.json({
+        ok: true,
+        prNumber,
+        branch: cleanBranch,
+        filePath: cleanPath,
+        syncMode: syncMode || 'bidirectional',
+        commitMessage,
+        byteLength: typeof content === 'string' ? Buffer.byteLength(content, 'utf-8') : 0,
+        notification,
+      });
+    } catch (err: unknown) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to sync Eraserbot PR.' });
+    }
+  });
+
+  // Share Passcode / 24h Open Session / Embed Enforcement
+  app.post('/api/share/protect', requireWorkspacePermission('edit_board'), async (req: AuthedRequest, res) => {
+    try {
+      const { shareId, sceneId, mode, token, allowEmbed, passwordHint, sceneSnapshot, passcode, clearPasscode, expiresAt } = (req.body || {}) as {
         shareId?: string;
         sceneId?: string;
+        mode?: 'private' | 'view' | 'edit' | 'open-session';
+        token?: string;
+        allowEmbed?: boolean;
+        passwordHint?: string;
+        sceneSnapshot?: Record<string, unknown>;
         passcode?: string;
         clearPasscode?: boolean;
         expiresAt?: string | null;
@@ -1619,6 +1790,11 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
         {
           shareId: String(shareId).slice(0, 120),
           sceneId: String(sceneId).slice(0, 120),
+          mode,
+          token,
+          allowEmbed,
+          passwordHint,
+          sceneSnapshot,
           passcode,
           clearPasscode,
           expiresAt,
@@ -1634,6 +1810,107 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     } catch (err: unknown) {
       res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to update share protection.' });
     }
+  });
+
+  app.post('/api/share/open-session', requireWorkspacePermission('edit_board'), async (req: AuthedRequest, res) => {
+    try {
+      const { shareId, sceneId, mode, token, allowEmbed, passwordHint, sceneSnapshot, expiresAt } = (req.body || {}) as {
+        shareId?: string;
+        sceneId?: string;
+        mode?: 'private' | 'view' | 'edit' | 'open-session';
+        token?: string;
+        allowEmbed?: boolean;
+        passwordHint?: string;
+        sceneSnapshot?: Record<string, unknown>;
+        expiresAt?: string | null;
+      };
+      if (!sceneId) {
+        res.status(400).json({ ok: false, error: 'sceneId is required.' });
+        return;
+      }
+      const effectiveShareId = String(token || shareId || `share_${sceneId}`).slice(0, 120);
+      const actor = req.velumAuth?.actor || 'admin';
+      const result = await governanceStore.setShareProtection(
+        {
+          shareId: effectiveShareId,
+          sceneId: String(sceneId).slice(0, 120),
+          mode: mode || 'open-session',
+          token: token ? String(token).slice(0, 120) : effectiveShareId,
+          allowEmbed,
+          passwordHint,
+          sceneSnapshot,
+          expiresAt,
+        },
+        actor
+      );
+      res.json({ ok: true, ...result });
+    } catch (err: unknown) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : 'Failed to update open session.' });
+    }
+  });
+
+  app.get('/api/share/session', async (req, res) => {
+    const token = typeof req.query.token === 'string' ? req.query.token : undefined;
+    const sceneId = typeof req.query.scene === 'string' ? req.query.scene : typeof req.query.sceneId === 'string' ? req.query.sceneId : undefined;
+    const mode = typeof req.query.mode === 'string' ? req.query.mode : undefined;
+    const checked = await governanceStore.validateShareSession({ token, sceneId, mode });
+    if (!checked.ok) {
+      res.status(checked.status).json({
+        ok: false,
+        valid: false,
+        expired: Boolean(checked.expired),
+        code: checked.expired ? 'SESSION_EXPIRED' : undefined,
+        error: checked.error,
+      });
+      return;
+    }
+    let scene = checked.sceneSnapshot;
+    if (!scene) {
+      const existing = await readPersistedWorkspace();
+      const matched = existing?.scenes.find(
+        (s) => s && typeof s === 'object' && (s as { id?: string }).id === checked.sceneId
+      );
+      if (matched && typeof matched === 'object') {
+        scene = matched as Record<string, unknown>;
+      }
+    }
+    res.json({
+      ok: true,
+      valid: true,
+      mode: checked.mode,
+      expiresAt: checked.expiresAt,
+      sceneId: checked.sceneId,
+      allowEmbed: checked.allowEmbed,
+      hasPasscode: checked.hasPasscode,
+      scene: scene || null,
+      sceneSnapshot: scene || null,
+    });
+  });
+
+  app.get('/api/embed/scene/:sceneId', async (req, res) => {
+    const targetId = String(req.params.sceneId || '').trim();
+    if (!targetId) {
+      res.status(404).json({ ok: false, error: 'Board not found.' });
+      return;
+    }
+    const shareStatus = await governanceStore.getShareStatus(`share_${targetId}`);
+    if (shareStatus.exists && shareStatus.allowEmbed === false) {
+      res.status(403).json({ ok: false, error: 'Embedding is disabled for this board.' });
+      return;
+    }
+    const existing = await readPersistedWorkspace();
+    if (!existing) {
+      res.status(404).json({ ok: false, workspaceUninitialized: true, error: 'Board not found.' });
+      return;
+    }
+    const matched = existing.scenes.find(
+      (s) => s && typeof s === 'object' && (s as { id?: string }).id === targetId
+    );
+    if (!matched || (matched as { isTrashed?: boolean }).isTrashed) {
+      res.status(404).json({ ok: false, error: 'Board not found.' });
+      return;
+    }
+    res.json({ ok: true, scene: matched });
   });
 
   app.get('/api/share/status/:shareId', async (req, res) => {

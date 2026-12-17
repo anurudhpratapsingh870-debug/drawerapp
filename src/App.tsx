@@ -25,10 +25,19 @@ import {
   subscribeToSceneDetails,
 } from './services/cloudWorkspaceService';
 import {
+  fetchGovernanceFromServer,
   fetchWorkspaceFromServer,
   inviteMemberOnServer,
+  removeMemberOnServer,
   saveWorkspaceToServer,
+  updateMemberRoleOnServer,
+  GovernanceMutationResult,
 } from './services/workspaceApi';
+import {
+  authorizedFetch,
+  getActiveWorkspaceMemberId,
+  setActiveWorkspaceMemberId,
+} from './services/clientAuth';
 import {
   SceneDocument,
   WorkspaceFolder,
@@ -124,20 +133,25 @@ import {
   estimateVaultSizeBytes,
   formatStorageBytes,
   validateAndQuarantineScenes,
+  exportAllCheckpointsFromVault,
+  importCheckpointsToVault,
 } from './utils/offlineVault';
 import {
   decodeBoardFromUrlHash,
   OFFLINE_URL_HASH_PREFIX,
 } from './utils/canvasFlowEngine';
-import { parseImportedFileToElements } from './utils/usabilityEngine';
+import { parseImportedFileToElements, searchScenesDeep } from './utils/usabilityEngine';
 import { buildCuratedTechnicalPacks } from './utils/excalidrawLib';
 import {
   BoardShareUpdate,
   WorkspacePlanTier,
+  importUniversalWorkspaceFile,
   installCommunityLibraryPack,
   removeCommunityLibraryPack,
   routeTargetSceneForSubApp,
 } from './utils/workspaceHubEngine';
+import { INITIAL_PROJECT_SPACES, ProjectSpace } from './utils/projectSpacesEngine';
+import { SEED_SUITE_NOTIFICATIONS, SuiteNotification } from './utils/notificationInboxEngine';
 
 function lazyWithRetry<T extends React.ComponentType<any>>(
   factory: () => Promise<{ default: T }>,
@@ -431,6 +445,8 @@ function AppShell() {
 
   const [showGlobalShortcuts, setShowGlobalShortcuts] = useState(false);
   const [styleDrawerOpen, setStyleDrawerOpen] = useState(false);
+  const [globalPaletteOpen, setGlobalPaletteOpen] = useState(false);
+  const [globalPaletteQuery, setGlobalPaletteQuery] = useState('');
 
   useEffect(() => {
     const handleCloseTransient = () => {
@@ -459,6 +475,19 @@ function AppShell() {
         target?.tagName === 'TEXTAREA' ||
         target?.tagName === 'SELECT' ||
         target?.isContentEditable;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (activeView !== 'editor' && activeView !== 'workspace') {
+          e.preventDefault();
+          setGlobalPaletteOpen((v) => !v);
+          return;
+        }
+      }
+
+      if (e.key === 'Escape' && globalPaletteOpen) {
+        setGlobalPaletteOpen(false);
+        return;
+      }
 
       if (isTyping) return;
 
@@ -502,7 +531,7 @@ function AppShell() {
 
     window.addEventListener('keydown', onGlobalKeyDown);
     return () => window.removeEventListener('keydown', onGlobalKeyDown);
-  }, [activeView, handleToggleTheme]);
+  }, [activeView, globalPaletteOpen, handleToggleTheme, navigateToView]);
 
   const [editorInitialMode, setEditorInitialMode] = useState<
     'default' | 'ai-diagram' | 'wireframe-code' | 'mermaid' | 'present'
@@ -609,6 +638,60 @@ function AppShell() {
     allowOpenSessions: true,
   });
 
+  const [projectSpaces, setProjectSpaces] = useState<ProjectSpace[]>(() => {
+    try {
+      const saved = localStorage.getItem('calque_project_spaces_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return INITIAL_PROJECT_SPACES;
+  });
+
+  const [notifications, setNotifications] = useState<SuiteNotification[]>(() => {
+    try {
+      const saved = localStorage.getItem('calque_notifications_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return SEED_SUITE_NOTIFICATIONS;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('calque_project_spaces_v1', JSON.stringify(projectSpaces));
+    } catch {
+      // ignore
+    }
+  }, [projectSpaces]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('calque_notifications_v1', JSON.stringify(notifications));
+    } catch {
+      // ignore
+    }
+  }, [notifications]);
+
+  const [activeMemberId, setActiveMemberId] = useState<string>(() => getActiveWorkspaceMemberId());
+  const handleSelectActiveMember = useCallback((memberId: string) => {
+    setActiveWorkspaceMemberId(memberId);
+    setActiveMemberId(memberId);
+  }, []);
+
+  const activeMemberRole: WorkspaceMember['role'] = (() => {
+    if (!activeMemberId || activeMemberId === 'mem_local_owner') return 'Owner';
+    const matched = members.find((m) => m.id === activeMemberId);
+    return matched?.role || 'Owner';
+  })();
+
   const [activeSceneId, setActiveSceneId] = useState<string>(() => {
     const params = new URLSearchParams(window.location.search);
     const sceneParam = params.get('scene');
@@ -651,52 +734,138 @@ function AppShell() {
     submitting: boolean;
   } | null>(null);
 
-  // Resolve ?share=<shareId> public link if present on startup (enforcing backend passcode/expiration policy)
+  const [urlSessionError, setUrlSessionError] = useState<{
+    kind: 'open-session' | 'missing-scene';
+    title: string;
+    message: string;
+    code?: string;
+  } | null>(null);
+
+  const [embedRemoteState, setEmbedRemoteState] = useState<{
+    sceneId: string;
+    loading: boolean;
+    scene: SceneDocument | null;
+    error: string | null;
+  }>({
+    sceneId: '',
+    loading: false,
+    scene: null,
+    error: null,
+  });
+
+  // Resolve ?share=<shareId> or ?mode=open-session&token=... or explicit ?scene=<sceneId> on startup
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const shareParam = params.get('share');
-    if (!shareParam) return;
+    const modeParam = params.get('mode');
+    const sceneParam = params.get('scene');
+    const tokenParam = params.get('token');
+
     let cancelled = false;
     void (async () => {
-      try {
-        const statusResp = await fetch(`/api/share/status/${encodeURIComponent(shareParam)}`);
-        if (statusResp.ok) {
-          const st = (await statusResp.json()) as {
-            hasPasscode?: boolean;
+      if (shareParam) {
+        try {
+          const statusResp = await fetch(`/api/share/status/${encodeURIComponent(shareParam)}`);
+          if (statusResp.ok) {
+            const st = (await statusResp.json()) as {
+              hasPasscode?: boolean;
+              expired?: boolean;
+            };
+            if (st.expired) {
+              if (!cancelled) {
+                setShareGateState({
+                  shareId: shareParam,
+                  status: 'expired',
+                  passcode: '',
+                  error: 'This shared session link has expired.',
+                  submitting: false,
+                });
+              }
+              return;
+            }
+            if (st.hasPasscode) {
+              if (!cancelled) {
+                setShareGateState({
+                  shareId: shareParam,
+                  status: 'locked',
+                  passcode: '',
+                  error: null,
+                  submitting: false,
+                });
+              }
+              return;
+            }
+          }
+          const doc = await fetchPublicShare(shareParam);
+          if (!cancelled && doc) {
+            setSharedScene(doc);
+            setActiveView('editor');
+          }
+        } catch (err) {
+          console.error('Failed to resolve public share link:', err);
+        }
+        return;
+      }
+
+      if (modeParam === 'open-session') {
+        try {
+          const resp = await fetch(
+            `/api/share/session?scene=${encodeURIComponent(sceneParam || '')}&mode=open-session&token=${encodeURIComponent(tokenParam || '')}`
+          );
+          const payload = (await resp.json().catch(() => ({}))) as {
+            ok?: boolean;
+            valid?: boolean;
             expired?: boolean;
+            code?: string;
+            error?: string;
+            scene?: SceneDocument;
+            sceneSnapshot?: SceneDocument;
           };
-          if (st.expired) {
-            if (!cancelled) {
-              setShareGateState({
-                shareId: shareParam,
-                status: 'expired',
-                passcode: '',
-                error: 'This shared session link has expired.',
-                submitting: false,
-              });
-            }
+          if (cancelled) return;
+          const isValid = Boolean(payload.valid ?? payload.ok);
+          if (!resp.ok || !isValid) {
+            setUrlSessionError({
+              kind: 'open-session',
+              code: payload.code,
+              title:
+                payload.expired || payload.code === 'SESSION_EXPIRED' || resp.status === 410
+                  ? '24h Guest Open Session Expired'
+                  : 'Open Session Unavailable',
+              message:
+                payload.error ||
+                'This guest Open Session link is invalid, expired, or was revoked by the board owner.',
+            });
             return;
           }
-          if (st.hasPasscode) {
-            if (!cancelled) {
-              setShareGateState({
-                shareId: shareParam,
-                status: 'locked',
-                passcode: '',
-                error: null,
-                submitting: false,
-              });
-            }
+          const localMatch = sceneParam
+            ? scenesRef.current.find((s) => s.id === sceneParam && !s.isTrashed)
+            : undefined;
+          const targetDoc = localMatch || payload.sceneSnapshot || payload.scene || null;
+          if (!targetDoc) {
+            setUrlSessionError({
+              kind: 'missing-scene',
+              title: '404 · Board Not Found',
+              message: `No board matching "${sceneParam || 'unknown'}" exists in this workspace.`,
+            });
             return;
           }
-        }
-        const doc = await fetchPublicShare(shareParam);
-        if (!cancelled && doc) {
-          setSharedScene(doc);
+          setUrlSessionError(null);
+          if (localMatch) {
+            setActiveSceneId(localMatch.id);
+          } else {
+            setSharedScene(targetDoc);
+          }
+          setUrlViewMode(false);
           setActiveView('editor');
+        } catch {
+          if (!cancelled) {
+            setUrlSessionError({
+              kind: 'open-session',
+              title: 'Unable to Verify Open Session',
+              message: 'Could not validate this guest session token with the server.',
+            });
+          }
         }
-      } catch (err) {
-        console.error('Failed to resolve public share link:', err);
       }
     })();
     return () => {
@@ -905,142 +1074,203 @@ function AppShell() {
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([loadFullVaultFromIndexedDB(), fetchWorkspaceFromServer()]).then(
-      async ([loaded, serverState]) => {
-        if (cancelled) return;
-        const hasServerScenes =
-          Boolean(serverState?.persisted) &&
-          Array.isArray(serverState?.scenes) &&
-          serverState!.scenes!.length > 0;
+    void Promise.all([
+      loadFullVaultFromIndexedDB(),
+      fetchWorkspaceFromServer(),
+      fetchGovernanceFromServer(),
+    ]).then(async ([loaded, serverState, govState]) => {
+      if (cancelled) return;
 
-        const resolveHydratedTargetScene = (targetScenes: SceneDocument[]) => {
-          const currentRoute = resolveRouteFromLocation(
-            window.location.pathname,
-            window.location.search,
-            window.location.hash,
-            OFFLINE_URL_HASH_PREFIX
-          );
-          const params = new URLSearchParams(window.location.search);
-          const sceneParam = params.get('scene');
-          if (sceneParam && targetScenes.some((s) => s.id === sceneParam)) {
-            setActiveSceneId(sceneParam);
+      if (!firebaseUser && govState) {
+        if (Array.isArray(govState.members)) {
+          setMembers(govState.members);
+        }
+        if (govState.policies) {
+          setPolicies((prev) => ({ ...prev, ...govState.policies }));
+        }
+      }
+
+      const hasServerScenes =
+        Boolean(serverState?.persisted) &&
+        Array.isArray(serverState?.scenes) &&
+        serverState!.scenes!.length > 0;
+
+      const resolveHydratedTargetScene = (targetScenes: SceneDocument[]) => {
+        const currentRoute = resolveRouteFromLocation(
+          window.location.pathname,
+          window.location.search,
+          window.location.hash,
+          OFFLINE_URL_HASH_PREFIX
+        );
+        const params = new URLSearchParams(window.location.search);
+        const sceneParam = params.get('scene');
+        const modeParam = params.get('mode');
+        if (sceneParam && modeParam !== 'open-session') {
+          const exactMatch = targetScenes.find((s) => s.id === sceneParam && !s.isTrashed);
+          if (exactMatch) {
+            setActiveSceneId(exactMatch.id);
+            setUrlSessionError(null);
             return;
           }
-          let lastId: string | null = null;
-          try {
-            lastId = localStorage.getItem(STORAGE_KEY_LAST_SCENE);
-          } catch {
-            // ignore storage errors
-          }
-          const targetId = routeTargetSceneForSubApp(
-            targetScenes,
-            currentRoute.subApp,
-            currentRoute.subApp ? null : lastId
-          );
-          if (targetId) {
-            setActiveSceneId(targetId);
-          } else if (currentRoute.view === 'editor' && currentRoute.subApp) {
-            createSubAppSceneRef.current?.(currentRoute.subApp);
-          }
-        };
-
-        let dirtyOverrides: Record<string, SceneDocument> = {};
-        try {
-          const rawDirty = localStorage.getItem(STORAGE_KEY_DIRTY_FLUSH);
-          if (rawDirty) {
-            dirtyOverrides = JSON.parse(rawDirty) as Record<string, SceneDocument>;
-          }
-        } catch {
-          dirtyOverrides = {};
+          // Verify with server in case it's stored separately or truly 404
+          void fetch(`/api/share/session?scene=${encodeURIComponent(sceneParam)}`)
+            .then(async (resp) => {
+              const payload = (await resp.json().catch(() => ({}))) as {
+                valid?: boolean;
+                sceneSnapshot?: SceneDocument;
+                error?: string;
+              };
+              if (cancelled) return;
+              if (resp.ok && payload.valid && payload.sceneSnapshot) {
+                setSharedScene(payload.sceneSnapshot);
+                setUrlSessionError(null);
+              } else {
+                setUrlSessionError({
+                  kind: 'missing-scene',
+                  title: '404 · Board Not Found',
+                  message:
+                    payload.error ||
+                    `The board "${sceneParam}" could not be found or was deleted.`,
+                });
+              }
+            })
+            .catch(() => {
+              if (!cancelled) {
+                setUrlSessionError({
+                  kind: 'missing-scene',
+                  title: '404 · Board Not Found',
+                  message: `The board "${sceneParam}" could not be found.`,
+                });
+              }
+            });
+          return;
         }
-
-        const mergeDirtyOverrides = (base: SceneDocument[]): SceneDocument[] => {
-          const keys = Object.keys(dirtyOverrides);
-          if (keys.length === 0) return base;
-          const map = new Map(base.map((s) => [s.id, s]));
-          for (const id of keys) {
-            const ov = dirtyOverrides[id];
-            if (ov && ov.id) map.set(id, ov);
-          }
-          return Array.from(map.values());
-        };
-
-        if (!firebaseUser && hasServerScenes) {
-          const { validScenes } = validateAndQuarantineScenes(serverState!.scenes!);
-          if (validScenes.length > 0) {
-            const hydratedScenes = ensureMultiStudioStarters(mergeDirtyOverrides(validScenes));
-            setScenes(hydratedScenes);
-            if (Array.isArray(serverState!.folders) && serverState!.folders!.length > 0) {
-              setFolders(serverState!.folders!);
-            }
-            if (Array.isArray(serverState!.libraries) && serverState!.libraries!.length > 0) {
-              setLibraries(serverState!.libraries!);
-            }
-            if (serverState!.folderContexts) {
-              setFolderContexts(serverState!.folderContexts);
-            }
-            await saveAllScenesToVault(hydratedScenes);
-            if (Object.keys(dirtyOverrides).length > 0) {
-              void saveWorkspaceToServer({
-                scenes: hydratedScenes,
-                folders: serverState!.folders || folders,
-                libraries: serverState!.libraries || libraries,
-                folderContexts: serverState!.folderContexts || folderContexts,
-              });
-            }
-            resolveHydratedTargetScene(hydratedScenes);
-          }
-        } else if (loaded && loaded.scenes.length > 0 && !firebaseUser) {
-          const hydratedScenes = ensureMultiStudioStarters(mergeDirtyOverrides(loaded.scenes));
-          setScenes(hydratedScenes);
-          if (loaded.folders.length > 0) setFolders(loaded.folders);
-          if (loaded.libraries.length > 0) setLibraries(loaded.libraries);
-          if (loaded.folderContexts) setFolderContexts(loaded.folderContexts);
-          if (loaded.quarantinedCount > 0) setQuarantinedCount(loaded.quarantinedCount);
-          if (Object.keys(dirtyOverrides).length > 0) {
-            await saveAllScenesToVault(hydratedScenes);
-          }
-          resolveHydratedTargetScene(hydratedScenes);
-          // Seed server persistence with local vault so backend stays synced immediately
-          void saveWorkspaceToServer({
-            scenes: hydratedScenes,
-            folders: loaded.folders.length > 0 ? loaded.folders : folders,
-            libraries: loaded.libraries.length > 0 ? loaded.libraries : libraries,
-            folderContexts: loaded.folderContexts || folderContexts,
-          });
-        } else if (!firebaseUser) {
-          const hydratedScenes = ensureMultiStudioStarters(mergeDirtyOverrides(scenesRef.current));
-          setScenes(hydratedScenes);
-          resolveHydratedTargetScene(hydratedScenes);
-          await saveAllScenesToVault(hydratedScenes);
-          await saveVaultMeta({
-            folders,
-            libraries,
-            recentColors: loadRecentColors(),
-            folderContexts,
-            sceneOrder: hydratedScenes.map((s) => s.id),
-          });
-          void saveWorkspaceToServer({
-            scenes: hydratedScenes,
-            folders,
-            libraries,
-            folderContexts,
-          });
-        }
-
-        // Remove bulky legacy localStorage keys + consumed dirty flush cache
+        let lastId: string | null = null;
         try {
-          localStorage.removeItem(STORAGE_KEY_DIRTY_FLUSH);
-          localStorage.removeItem(LEGACY_STORAGE_KEY_SCENES);
-          localStorage.removeItem(LEGACY_STORAGE_KEY_FOLDERS);
-          localStorage.removeItem(LEGACY_STORAGE_KEY_LIBS);
-          localStorage.removeItem(LEGACY_STORAGE_KEY_MEMBERS);
+          lastId = localStorage.getItem(STORAGE_KEY_LAST_SCENE);
         } catch {
           // ignore storage errors
         }
-        vaultHydratedRef.current = true;
+        const targetId = routeTargetSceneForSubApp(
+          targetScenes,
+          currentRoute.subApp,
+          currentRoute.subApp ? null : lastId
+        );
+        if (targetId) {
+          setActiveSceneId(targetId);
+        } else if (currentRoute.view === 'editor' && currentRoute.subApp) {
+          createSubAppSceneRef.current?.(currentRoute.subApp);
+        }
+      };
+
+      let dirtyOverrides: Record<string, SceneDocument> = {};
+      try {
+        const rawDirty = localStorage.getItem(STORAGE_KEY_DIRTY_FLUSH);
+        if (rawDirty) {
+          dirtyOverrides = JSON.parse(rawDirty) as Record<string, SceneDocument>;
+        }
+      } catch {
+        dirtyOverrides = {};
       }
-    );
+
+      const mergeDirtyOverrides = (base: SceneDocument[]): SceneDocument[] => {
+        const keys = Object.keys(dirtyOverrides);
+        if (keys.length === 0) return base;
+        const map = new Map(base.map((s) => [s.id, s]));
+        for (const id of keys) {
+          const ov = dirtyOverrides[id];
+          if (ov && ov.id) map.set(id, ov);
+        }
+        return Array.from(map.values());
+      };
+
+      if (!firebaseUser && hasServerScenes) {
+        const { validScenes } = validateAndQuarantineScenes(serverState!.scenes!);
+        if (validScenes.length > 0) {
+          const hydratedScenes = ensureMultiStudioStarters(mergeDirtyOverrides(validScenes));
+          setScenes(hydratedScenes);
+          if (Array.isArray(serverState!.folders) && serverState!.folders!.length > 0) {
+            setFolders(serverState!.folders!);
+          }
+          if (Array.isArray(serverState!.libraries) && serverState!.libraries!.length > 0) {
+            setLibraries(serverState!.libraries!);
+          }
+          if (serverState!.folderContexts) {
+            setFolderContexts(serverState!.folderContexts);
+          }
+          if (Array.isArray(serverState!.projectSpaces) && serverState!.projectSpaces!.length > 0) {
+            setProjectSpaces(serverState!.projectSpaces!);
+          }
+          if (Array.isArray(serverState!.notifications) && serverState!.notifications!.length > 0) {
+            setNotifications(serverState!.notifications!);
+          }
+          await saveAllScenesToVault(hydratedScenes);
+          if (Object.keys(dirtyOverrides).length > 0) {
+            void saveWorkspaceToServer({
+              scenes: hydratedScenes,
+              folders: serverState!.folders || folders,
+              libraries: serverState!.libraries || libraries,
+              folderContexts: serverState!.folderContexts || folderContexts,
+              projectSpaces: serverState!.projectSpaces || projectSpaces,
+              notifications: serverState!.notifications || notifications,
+            });
+          }
+          resolveHydratedTargetScene(hydratedScenes);
+        }
+      } else if (loaded && loaded.scenes.length > 0 && !firebaseUser) {
+        const hydratedScenes = ensureMultiStudioStarters(mergeDirtyOverrides(loaded.scenes));
+        setScenes(hydratedScenes);
+        if (loaded.folders.length > 0) setFolders(loaded.folders);
+        if (loaded.libraries.length > 0) setLibraries(loaded.libraries);
+        if (loaded.folderContexts) setFolderContexts(loaded.folderContexts);
+        if (loaded.quarantinedCount > 0) setQuarantinedCount(loaded.quarantinedCount);
+        if (Object.keys(dirtyOverrides).length > 0) {
+          await saveAllScenesToVault(hydratedScenes);
+        }
+        resolveHydratedTargetScene(hydratedScenes);
+        // Seed server persistence with local vault so backend stays synced immediately
+        void saveWorkspaceToServer({
+          scenes: hydratedScenes,
+          folders: loaded.folders.length > 0 ? loaded.folders : folders,
+          libraries: loaded.libraries.length > 0 ? loaded.libraries : libraries,
+          folderContexts: loaded.folderContexts || folderContexts,
+          projectSpaces,
+          notifications,
+        });
+      } else if (!firebaseUser) {
+        const hydratedScenes = ensureMultiStudioStarters(mergeDirtyOverrides(scenesRef.current));
+        setScenes(hydratedScenes);
+        resolveHydratedTargetScene(hydratedScenes);
+        await saveAllScenesToVault(hydratedScenes);
+        await saveVaultMeta({
+          folders,
+          libraries,
+          recentColors: loadRecentColors(),
+          folderContexts,
+          sceneOrder: hydratedScenes.map((s) => s.id),
+        });
+        void saveWorkspaceToServer({
+          scenes: hydratedScenes,
+          folders,
+          libraries,
+          folderContexts,
+          projectSpaces,
+          notifications,
+        });
+      }
+
+      // Remove bulky legacy localStorage keys + consumed dirty flush cache
+      try {
+        localStorage.removeItem(STORAGE_KEY_DIRTY_FLUSH);
+        localStorage.removeItem(LEGACY_STORAGE_KEY_SCENES);
+        localStorage.removeItem(LEGACY_STORAGE_KEY_FOLDERS);
+        localStorage.removeItem(LEGACY_STORAGE_KEY_LIBS);
+        localStorage.removeItem(LEGACY_STORAGE_KEY_MEMBERS);
+      } catch {
+        // ignore storage errors
+      }
+      vaultHydratedRef.current = true;
+    });
     return () => {
       cancelled = true;
     };
@@ -1080,6 +1310,8 @@ function AppShell() {
         folders,
         libraries,
         folderContexts,
+        projectSpaces,
+        notifications,
       });
       if (ok && serverRes.ok) {
         try {
@@ -1094,7 +1326,70 @@ function AppShell() {
       setLocalSaveStatus(ok && serverRes.status !== 507 ? 'saved' : 'error');
     }, 320);
     return () => window.clearTimeout(timer);
-  }, [scenes, folders, libraries, folderContexts]);
+  }, [scenes, folders, libraries, folderContexts, projectSpaces, notifications]);
+
+  // Fetch server embed status/snapshot whenever activeView === 'embed'
+  useEffect(() => {
+    if (activeView !== 'embed') return;
+    const requestedId = initialResolvedRoute.sceneId || activeSceneId;
+    if (!requestedId) {
+      setEmbedRemoteState({
+        sceneId: '',
+        loading: false,
+        scene: null,
+        error: 'No embed board ID was provided.',
+      });
+      return;
+    }
+    let cancelled = false;
+    setEmbedRemoteState((prev) => ({
+      ...prev,
+      sceneId: requestedId,
+      loading: true,
+      error: null,
+    }));
+    void fetch(`/api/embed/scene/${encodeURIComponent(requestedId)}`)
+      .then(async (resp) => {
+        const payload = (await resp.json().catch(() => ({}))) as {
+          ok?: boolean;
+          scene?: SceneDocument;
+          error?: string;
+          workspaceUninitialized?: boolean;
+        };
+        if (cancelled) return;
+        if (!resp.ok || !payload.scene) {
+          setEmbedRemoteState({
+            sceneId: requestedId,
+            loading: false,
+            scene: null,
+            error:
+              resp.status === 404 && payload.workspaceUninitialized
+                ? null
+                : payload.error || `Board "${requestedId}" was not found.`,
+          });
+          return;
+        }
+        setEmbedRemoteState({
+          sceneId: requestedId,
+          loading: false,
+          scene: payload.scene,
+          error: null,
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setEmbedRemoteState({
+            sceneId: requestedId,
+            loading: false,
+            scene: null,
+            error: null,
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeView, initialResolvedRoute.sceneId, activeSceneId]);
 
   // Track activeView in a ref so beforeunload only warns while actively inside the canvas editor
   const activeViewRef = useRef<ActiveAppView>(activeView);
@@ -1966,19 +2261,30 @@ function AppShell() {
   };
 
   const handleImportBoardScene = (importedScene: SceneDocument, openImmediately = true) => {
-    setScenes((prev) => [importedScene, ...prev]);
-    void saveSceneToVault(importedScene);
+    let targetScene = importedScene;
+    if (scenesRef.current.some((s) => s.id === importedScene.id)) {
+      targetScene = {
+        ...importedScene,
+        id: `${importedScene.id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      };
+    }
+    targetScene = {
+      ...targetScene,
+      updatedAt: targetScene.updatedAt || 'Just now',
+    };
+    setScenes((prev) => [targetScene, ...prev]);
+    void saveSceneToVault(targetScene);
     if (firebaseUser && workspaceId) {
-      void saveCloudScene(workspaceId, firebaseUser.uid, importedScene, true);
+      void saveCloudScene(workspaceId, firebaseUser.uid, targetScene, true);
     }
     if (openImmediately) {
-      const sub = resolveSceneSubApp(importedScene);
+      const sub = resolveSceneSubApp(targetScene);
       setSharedScene(null);
       setUrlViewMode(false);
       setFocusElementId(null);
-      setActiveSceneId(importedScene.id);
+      setActiveSceneId(targetScene.id);
       setEditorInitialMode('default');
-      navigateToView('editor', { subApp: sub, workspaceLens: sub });
+      navigateToView('editor', { subApp: sub, workspaceLens: sub, sceneId: targetScene.id });
     }
   };
 
@@ -2108,42 +2414,62 @@ function AppShell() {
     navigateToView('editor', { subApp: targetSub, workspaceLens: targetSub, sceneId: existingTarget.id });
   };
 
-  const handleInviteMember = (email: string, role: WorkspaceMember['role']) => {
-    const displayName = email.split('@')[0] || 'Invited User';
-    const newMember: WorkspaceMember = {
-      id: `mem_${Date.now()}`,
-      name: displayName.charAt(0).toUpperCase() + displayName.slice(1),
-      email,
-      role,
-      status: 'Invited',
-      avatarColor: '#e67700',
-      twoFactorEnabled: false,
-    };
-    setMembers((prev) => [...prev, newMember]);
-    if (firebaseUser && workspaceId) {
-      void saveWorkspaceMember(workspaceId, newMember, true);
+  const handleInviteMember = async (
+    email: string,
+    role: WorkspaceMember['role']
+  ): Promise<GovernanceMutationResult> => {
+    const res = await inviteMemberOnServer(email, role);
+    if (!res.ok) {
+      return res;
     }
-    void inviteMemberOnServer(email, role);
+    if (res.members && res.members.length > 0) {
+      setMembers(res.members);
+    } else if (res.member) {
+      setMembers((prev) => [...prev, res.member!]);
+    }
+    if (firebaseUser && workspaceId && res.member) {
+      void saveWorkspaceMember(workspaceId, res.member, true);
+    }
+    return res;
   };
 
-  const handleUpdateMemberRole = (memberId: string, role: WorkspaceMember['role']) => {
-    setMembers((prev) =>
-      prev.map((m) => {
-        if (m.id !== memberId) return m;
-        const updated = { ...m, role };
-        if (firebaseUser && workspaceId) {
-          void saveWorkspaceMember(workspaceId, updated, false);
-        }
-        return updated;
-      })
-    );
+  const handleUpdateMemberRole = async (
+    memberId: string,
+    role: WorkspaceMember['role']
+  ): Promise<GovernanceMutationResult> => {
+    const res = await updateMemberRoleOnServer(memberId, role);
+    if (!res.ok) {
+      return res;
+    }
+    if (res.members) {
+      setMembers(res.members);
+    } else {
+      setMembers((prev) => prev.map((m) => (m.id === memberId ? { ...m, role } : m)));
+    }
+    const updatedMember = res.member || members.find((m) => m.id === memberId);
+    if (firebaseUser && workspaceId && updatedMember) {
+      void saveWorkspaceMember(workspaceId, { ...updatedMember, role }, false);
+    }
+    return res;
   };
 
-  const handleRemoveMember = (memberId: string) => {
-    setMembers((prev) => prev.filter((m) => m.id !== memberId));
+  const handleRemoveMember = async (memberId: string): Promise<GovernanceMutationResult> => {
+    const res = await removeMemberOnServer(memberId);
+    if (!res.ok) {
+      return res;
+    }
+    if (res.members) {
+      setMembers(res.members);
+    } else {
+      setMembers((prev) => prev.filter((m) => m.id !== memberId));
+    }
+    if (activeMemberId === memberId) {
+      handleSelectActiveMember('mem_local_owner');
+    }
     if (firebaseUser && workspaceId) {
       void deleteWorkspaceMember(workspaceId, memberId);
     }
+    return res;
   };
 
   const handleUpdatePolicies = (patch: {
@@ -2152,10 +2478,22 @@ function AppShell() {
     allowOpenSessions?: boolean;
     verifiedDomain?: string;
   }) => {
-    setPolicies((prev) => ({ ...prev, ...patch }));
-    if (firebaseUser && workspaceId) {
-      void updateWorkspacePolicies(workspaceId, patch);
-    }
+    void (async () => {
+      try {
+        const resp = await authorizedFetch('/api/workspace/policies', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(patch),
+        });
+        if (!resp.ok) return;
+      } catch {
+        // offline fallback
+      }
+      setPolicies((prev) => ({ ...prev, ...patch }));
+      if (firebaseUser && workspaceId) {
+        void updateWorkspacePolicies(workspaceId, patch);
+      }
+    })();
   };
 
   const handlePublishShareLink = async (
@@ -2222,37 +2560,91 @@ function AppShell() {
     })
   );
 
-  const handleDownloadFullVaultBackup = () => {
+  const handleDownloadFullVaultBackup = async () => {
+    const checkpointsByScene = await exportAllCheckpointsFromVault();
     const json = serializeVaultBackup({
       scenes,
       folders,
       libraries,
+      members,
+      policies,
+      projectSpaces,
+      notifications,
       recentColors: loadRecentColors(),
       folderContexts,
+      checkpointsByScene,
     });
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `velum_offline_vault_${new Date().toISOString().slice(0, 10)}.velum.json`;
+    a.download = `calque_offline_vault_${new Date().toISOString().slice(0, 10)}.calque.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
-  const handleImportFullVaultBackup = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const parsed = parseVaultBackup(String(reader.result || ''));
-      if (!parsed) return;
+  const handleImportFullVaultBackup = async (
+    file: File
+  ): Promise<{ ok: boolean; message: string }> => {
+    try {
+      const rawText = await file.text();
+      const parsed = parseVaultBackup(rawText);
+      if (!parsed) {
+        return {
+          ok: false,
+          message: `Could not restore "${file.name}": invalid JSON or unrecognized Calque vault schema.`,
+        };
+      }
+      const nextScenes = parsed.scenes.length > 0 ? parsed.scenes : scenes;
+      const nextFolders = parsed.folders.length > 0 ? parsed.folders : folders;
+      const nextLibraries = parsed.libraries.length > 0 ? parsed.libraries : libraries;
+      const nextContexts = parsed.folderContexts || folderContexts;
+      const nextSpaces = parsed.projectSpaces ?? projectSpaces;
+      const nextNotifs = parsed.notifications ?? notifications;
+
       if (parsed.scenes.length > 0) {
         setScenes(parsed.scenes);
         setActiveSceneId(parsed.scenes[0].id);
+        await saveAllScenesToVault(parsed.scenes);
       }
       if (parsed.folders.length > 0) setFolders(parsed.folders);
       if (parsed.libraries.length > 0) setLibraries(parsed.libraries);
       if (parsed.folderContexts) setFolderContexts(parsed.folderContexts);
-    };
-    reader.readAsText(file);
+      if (parsed.members) setMembers(parsed.members);
+      if (parsed.policies) setPolicies((prev) => ({ ...prev, ...parsed.policies }));
+      if (parsed.projectSpaces) setProjectSpaces(parsed.projectSpaces);
+      if (parsed.notifications) setNotifications(parsed.notifications);
+      if (parsed.checkpointsByScene) {
+        await importCheckpointsToVault(parsed.checkpointsByScene);
+      }
+
+      await saveVaultMeta({
+        folders: nextFolders,
+        libraries: nextLibraries,
+        recentColors: parsed.recentColors || loadRecentColors(),
+        folderContexts: nextContexts,
+        sceneOrder: nextScenes.map((s) => s.id),
+      });
+
+      await saveWorkspaceToServer({
+        scenes: nextScenes,
+        folders: nextFolders,
+        libraries: nextLibraries,
+        folderContexts: nextContexts,
+        projectSpaces: nextSpaces,
+        notifications: nextNotifs,
+      });
+
+      return {
+        ok: true,
+        message: `Restored ${parsed.scenes.length} board${parsed.scenes.length === 1 ? '' : 's'}, ${parsed.folders.length} folders, and workspace metadata from "${file.name}".`,
+      };
+    } catch {
+      return {
+        ok: false,
+        message: `Failed to read backup archive "${file.name}".`,
+      };
+    }
   };
 
   const createSceneFromImportedElements = (
@@ -2323,23 +2715,44 @@ function AppShell() {
       return;
     }
 
+    const isArchive = /\.(rtb|lucid|jam|zip)$/i.test(file.name);
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = parseImportedFileToElements(
+        const rawPayload =
+          isArchive && reader.result instanceof ArrayBuffer
+            ? new Uint8Array(reader.result)
+            : String(reader.result || '');
+        const universal = importUniversalWorkspaceFile(
+          rawPayload,
           file.name,
-          String(reader.result || ''),
-          { x: 360, y: 260 },
-          appTheme
+          folders[0]?.id || 'folder_arch',
+          'sketch'
         );
-        if (parsed.elements.length > 0) {
-          createSceneFromImportedElements(parsed.title, parsed.elements);
+        if (universal && universal.scene.elements.length > 0) {
+          handleImportBoardScene(universal.scene, true);
+          return;
+        }
+        if (!isArchive && typeof rawPayload === 'string') {
+          const parsed = parseImportedFileToElements(
+            file.name,
+            rawPayload,
+            { x: 360, y: 260 },
+            appTheme
+          );
+          if (parsed.elements.length > 0) {
+            createSceneFromImportedElements(parsed.title, parsed.elements);
+          }
         }
       } catch (err) {
         console.error('Failed to import dropped file:', err);
       }
     };
-    reader.readAsText(file);
+    if (isArchive) {
+      reader.readAsArrayBuffer(file);
+    } else {
+      reader.readAsText(file);
+    }
   };
 
   if (activeView === 'deck-live') {
@@ -2373,21 +2786,72 @@ function AppShell() {
   }
 
   if (activeView === 'embed') {
+    const requestedEmbedId = initialResolvedRoute.sceneId || '';
+    const localMatched = requestedEmbedId
+      ? scenes.find((s) => s.id === requestedEmbedId && !s.isTrashed) || null
+      : null;
+    const remoteMatched =
+      embedRemoteState.sceneId === requestedEmbedId ? embedRemoteState.scene : null;
     const embedScene =
-      scenes.find((s) => s.id === initialResolvedRoute.sceneId) ||
-      scenes.find((s) => s.id === activeSceneId) ||
-      scenes[0] ||
-      INITIAL_SCENES[0];
+      embedRemoteState.sceneId === requestedEmbedId && embedRemoteState.error
+        ? null
+        : remoteMatched || localMatched;
+    const embedLoading =
+      embedRemoteState.sceneId === requestedEmbedId && embedRemoteState.loading && !localMatched;
+
     return (
       <Suspense fallback={<StudioSuspenseFallback label="Calque Embed" />}>
         <InteractiveEmbedViewer
           scene={embedScene}
+          requestedSceneId={requestedEmbedId}
+          loading={embedLoading}
+          errorMessage={
+            embedRemoteState.sceneId === requestedEmbedId ? embedRemoteState.error : null
+          }
+          onBackToWorkspace={() => navigateToView('workspace')}
           onOpenFullEditor={() => {
+            if (!embedScene) return;
+            const sub = resolveSceneSubApp(embedScene);
             setActiveSceneId(embedScene.id);
-            navigateToView('editor', { sceneId: embedScene.id });
+            navigateToView('editor', { subApp: sub, workspaceLens: sub, sceneId: embedScene.id });
           }}
         />
       </Suspense>
+    );
+  }
+
+  if (urlSessionError) {
+    return (
+      <div
+        data-testid="url-session-error-view"
+        className="min-h-screen w-full flex items-center justify-center bg-[var(--velum-bg)] text-[var(--velum-ink)] p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-label={urlSessionError.title}
+      >
+        <div className="w-full max-w-md rounded-[16px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-2xl p-6 space-y-4">
+          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-rose-600 dark:text-rose-400">
+            {urlSessionError.kind === 'open-session' ? 'Guest Open Session' : 'Board Link Error'}
+          </div>
+          <h2 className="font-display text-lg font-bold">{urlSessionError.title}</h2>
+          <p className="text-xs text-[var(--velum-ink-secondary)] leading-relaxed">
+            {urlSessionError.message}
+          </p>
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              data-testid="url-session-error-return-btn"
+              onClick={() => {
+                setUrlSessionError(null);
+                navigateToView('workspace', { replace: true });
+              }}
+              className="h-9 px-4 rounded-[50px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] text-xs font-semibold cursor-pointer"
+            >
+              Return to Workspace
+            </button>
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -2953,6 +3417,13 @@ function AppShell() {
               onInviteMember={handleInviteMember}
               onUpdateMemberRole={handleUpdateMemberRole}
               onRemoveMember={handleRemoveMember}
+              activeMemberId={activeMemberId}
+              activeMemberRole={activeMemberRole}
+              onSelectActiveMember={handleSelectActiveMember}
+              projectSpaces={projectSpaces}
+              onUpdateProjectSpaces={setProjectSpaces}
+              notifications={notifications}
+              onUpdateNotifications={setNotifications}
               onUpdatePolicies={handleUpdatePolicies}
               onPromoteScene={handlePromoteScene}
               onCompileSelectedToDeck={handleCompileSelectedToDeck}
@@ -3004,6 +3475,69 @@ function AppShell() {
         onCreateFromMermaid={handleCreateFromMermaid}
       />
       <OfflineIndicator />
+
+      {globalPaletteOpen && (
+        <div
+          onClick={() => setGlobalPaletteOpen(false)}
+          className="fixed inset-0 z-[115] bg-black/60 flex items-start justify-center pt-16 sm:pt-20 p-3 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="velum-animate-in w-full max-w-lg rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
+          >
+            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)]/80">
+              <input
+                autoFocus
+                type="text"
+                value={globalPaletteQuery}
+                onChange={(e) => setGlobalPaletteQuery(e.target.value)}
+                placeholder="Search any Calque board, canvas text, or studio..."
+                className="flex-1 bg-transparent text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none"
+              />
+              <kbd className="px-1.5 py-0.5 rounded-[5px] border border-[var(--velum-border-strong)] border-b-2 bg-[var(--velum-surface)] font-mono-tabular text-[10px] text-[var(--velum-ink-secondary)]">
+                Esc
+              </kbd>
+            </div>
+            <div className="max-h-80 overflow-y-auto velum-thin-scroll p-2 space-y-1 text-xs">
+              {searchScenesDeep(
+                scenes.filter((s) => !s.isTrashed),
+                globalPaletteQuery
+              )
+                .slice(0, 8)
+                .map((hit) => (
+                  <button
+                    key={hit.scene.id}
+                    type="button"
+                    onClick={() => {
+                      const sub = resolveSceneSubApp(hit.scene);
+                      setGlobalPaletteOpen(false);
+                      setActiveSceneId(hit.scene.id);
+                      setFocusElementId(hit.matchedElementId || null);
+                      navigateToView('editor', {
+                        subApp: sub,
+                        workspaceLens: sub,
+                        sceneId: hit.scene.id,
+                      });
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[9px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-left transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium truncate">{hit.scene.title}</div>
+                      {hit.matchSource === 'element' && hit.matchSnippet && (
+                        <div className="text-[11px] text-[var(--velum-accent)] truncate">
+                          Match: &ldquo;{hit.matchSnippet}&rdquo;
+                        </div>
+                      )}
+                    </div>
+                    <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
+                      Open
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {shareGateState && (
         <div

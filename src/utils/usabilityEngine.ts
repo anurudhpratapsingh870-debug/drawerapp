@@ -710,28 +710,67 @@ export function evaluateHoldKeyRelease(params: {
 
 export interface DeepSceneSearchHit {
   scene: SceneDocument;
-  matchSource: 'title' | 'tag' | 'element';
+  matchSource: 'title' | 'tag' | 'element' | 'studio';
   matchedElementId?: string;
   matchSnippet?: string;
+}
+
+function collectElementTexts(el: ExcalidrawElement): string[] {
+  return [
+    el.text,
+    el.frameName,
+    el.name,
+    el.c4Title,
+    el.c4Technology,
+    el.c4Description,
+    el.tableData ? el.tableData.rows.flat().join(' ') : undefined,
+  ].filter((s): s is string => Boolean(s && s.trim()));
+}
+
+function searchStudioDataStrings(value: unknown, normalized: string, depth = 0): string | null {
+  if (depth > 6 || value === null || value === undefined) return null;
+  if (typeof value === 'string') {
+    const clean = value.trim();
+    if (clean && clean.toLowerCase().includes(normalized)) {
+      return clean.replace(/\s+/g, ' ').slice(0, 64);
+    }
+    return null;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const hit = searchStudioDataStrings(item, normalized, depth + 1);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (typeof value === 'object') {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === 'id' || k === 'imageDataUrl' || k === 'color' || k === 'icon') continue;
+      const hit = searchStudioDataStrings(v, normalized, depth + 1);
+      if (hit) return hit;
+    }
+  }
+  return null;
 }
 
 export function searchScenesDeep(
   scenes: SceneDocument[],
   query: string
 ): DeepSceneSearchHit[] {
+  const nonTrashed = scenes.filter((s) => !s.isTrashed);
   const normalized = query.trim().toLowerCase();
   if (!normalized) {
-    return scenes.map((scene) => ({ scene, matchSource: 'title' }));
+    return nonTrashed.map((scene) => ({ scene, matchSource: 'title' }));
   }
 
   const hits: DeepSceneSearchHit[] = [];
-  for (const scene of scenes) {
+  for (const scene of nonTrashed) {
     if (scene.title.toLowerCase().includes(normalized)) {
       hits.push({ scene, matchSource: 'title' });
       continue;
     }
 
-    const matchedTag = scene.tags.find((t) => t.toLowerCase().includes(normalized));
+    const matchedTag = (scene.tags || []).find((t) => t.toLowerCase().includes(normalized));
     if (matchedTag) {
       hits.push({ scene, matchSource: 'tag', matchSnippet: matchedTag });
       continue;
@@ -740,16 +779,14 @@ export function searchScenesDeep(
     let matchedEl: ExcalidrawElement | undefined;
     let snippet = '';
 
-    for (const el of scene.elements || []) {
-      if (el.isDeleted) continue;
-      const candidates = [
-        el.text,
-        el.frameName,
-        el.name,
-        el.tableData ? el.tableData.rows.flat().join(' ') : undefined,
-      ].filter((s): s is string => Boolean(s && s.trim()));
+    const allElements: ExcalidrawElement[] = [
+      ...(scene.elements || []),
+      ...((scene.pages || []).flatMap((p) => p.elements || [])),
+    ];
 
-      for (const text of candidates) {
+    for (const el of allElements) {
+      if (el.isDeleted) continue;
+      for (const text of collectElementTexts(el)) {
         if (text.toLowerCase().includes(normalized)) {
           matchedEl = el;
           snippet = text.replace(/\s+/g, ' ').trim().slice(0, 64);
@@ -766,6 +803,18 @@ export function searchScenesDeep(
         matchedElementId: matchedEl.id,
         matchSnippet: snippet,
       });
+      continue;
+    }
+
+    if (scene.studioData) {
+      const studioSnippet = searchStudioDataStrings(scene.studioData, normalized);
+      if (studioSnippet) {
+        hits.push({
+          scene,
+          matchSource: 'studio',
+          matchSnippet: studioSnippet,
+        });
+      }
     }
   }
 

@@ -4,6 +4,7 @@ import {
   CloudDriftReport,
   CloudInventory,
   CloudProviderId,
+  computeCloudImportOrigin,
   convertInventoryToCanvasNodes,
   detectDriftBetweenInventoryAndDiagram,
   scanCloudResources,
@@ -13,7 +14,10 @@ import { IconCheck, IconClose, IconCloud, IconPlus } from '../icons/VelumIcons';
 interface CloudScannerModalProps {
   scene: SceneDocument;
   onClose: () => void;
-  onImportElements: (elements: ExcalidrawElement[]) => void;
+  onImportElements: (
+    elements: ExcalidrawElement[],
+    meta?: { provider: CloudProviderId; providerLabel: string; region: string }
+  ) => void;
 }
 
 const PROVIDERS: { id: CloudProviderId; name: string; icon: string }[] = [
@@ -46,12 +50,17 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
 
   const handleImport = () => {
     if (!inventory) return;
-    const canvasNodes = convertInventoryToCanvasNodes(inventory);
-    onImportElements(canvasNodes);
+    const origin = computeCloudImportOrigin(scene.elements, { x: 100, y: 100 });
+    const canvasNodes = convertInventoryToCanvasNodes(inventory, origin);
+    onImportElements(canvasNodes, {
+      provider: inventory.provider,
+      providerLabel: inventory.providerLabel,
+      region: selectedRegion,
+    });
     setImportSuccess(true);
     setTimeout(() => {
       onClose();
-    }, 1000);
+    }, 650);
   };
 
   return (
@@ -184,7 +193,13 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
                 </div>
                 <div className="p-3 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
                   <div className="font-mono text-[10px] text-neutral-500 uppercase">Drift Status</div>
-                  <div className="text-sm font-semibold font-mono uppercase text-emerald-600 dark:text-emerald-400 mt-1">
+                  <div
+                    className={`text-sm font-semibold font-mono uppercase mt-1 ${
+                      driftReport && driftReport.driftItems.length > 0
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
                     {driftReport && driftReport.driftItems.length > 0 ? 'Drift Found' : 'In Sync'}
                   </div>
                 </div>
@@ -193,11 +208,20 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
               {/* Drift details if present */}
               {driftReport && driftReport.driftItems.length > 0 && (
                 <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200">
-                  <div className="font-semibold text-xs mb-1">Architecture Drift Detected:</div>
-                  <ul className="list-disc pl-4 space-y-0.5 text-[11px] font-mono">
+                  <div className="font-semibold text-xs mb-1.5">Architecture Drift Detected:</div>
+                  <ul className="space-y-1 text-[11px] font-mono">
                     {driftReport.driftItems.map((item) => (
-                      <li key={item.resourceId}>
-                        {item.name} ({item.type}): {item.details}
+                      <li key={item.resourceId} className="flex items-start gap-2">
+                        <span className="px-1.5 py-0.5 rounded bg-amber-200/70 dark:bg-amber-900/70 text-[10px] uppercase shrink-0">
+                          {item.driftType === 'missing_in_diagram'
+                            ? 'Missing in Diagram'
+                            : item.driftType === 'config_mismatch'
+                            ? 'Config Mismatch'
+                            : 'Missing in Cloud'}
+                        </span>
+                        <span>
+                          <strong>{item.name}</strong> ({item.type}): {item.details}
+                        </span>
                       </li>
                     ))}
                   </ul>

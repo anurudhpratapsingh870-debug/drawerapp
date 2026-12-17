@@ -19,7 +19,7 @@ interface LocalVaultPanelProps {
   quarantinedCount?: number;
   onOpenScene: (sceneId: string) => void;
   onDownloadFullVaultBackup: () => void;
-  onImportFullVaultBackup: (file: File) => void;
+  onImportFullVaultBackup: (file: File) => Promise<{ ok: boolean; message: string }> | { ok: boolean; message: string } | void;
 }
 
 export function LocalVaultPanel({
@@ -32,7 +32,7 @@ export function LocalVaultPanel({
   const [diag, setDiag] = useState<VaultDiagnostics | null>(null);
   const [persistNotice, setPersistNotice] = useState<string>('');
   const [requestingPersist, setRequestingPersist] = useState(false);
-  const [importNotice, setImportNotice] = useState<string>('');
+  const [importNotice, setImportNotice] = useState<{ ok: boolean; message: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const refreshDiagnostics = async () => {
@@ -57,12 +57,25 @@ export function LocalVaultPanel({
     await refreshDiagnostics();
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    onImportFullVaultBackup(file);
-    setImportNotice(`Restored vault archive from ${file.name}.`);
-    e.target.value = '';
+    setImportNotice(null);
+    try {
+      const result = await onImportFullVaultBackup(file);
+      if (result && typeof result === 'object' && 'ok' in result) {
+        setImportNotice(result);
+      } else {
+        setImportNotice({ ok: true, message: `Restored vault archive from ${file.name}.` });
+      }
+    } catch (err: unknown) {
+      setImportNotice({
+        ok: false,
+        message: err instanceof Error ? err.message : `Failed to restore ${file.name}.`,
+      });
+    } finally {
+      e.target.value = '';
+    }
   };
 
   const quotaPct =
@@ -88,8 +101,8 @@ export function LocalVaultPanel({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".json,.velum.json"
-            onChange={handleFileChange}
+            accept=".json,.calque.json,.velum.json"
+            onChange={(e) => void handleFileChange(e)}
             className="hidden"
           />
           <VelumButton
@@ -105,15 +118,22 @@ export function LocalVaultPanel({
             size="sm"
             onClick={onDownloadFullVaultBackup}
           >
-            Export .velum.json
+            Export .calque.json
           </VelumButton>
         </div>
       </div>
 
       {importNotice && (
-        <div className="px-4 py-3 rounded-[11px] border border-[var(--velum-pine)]/40 bg-[var(--velum-surface)] text-xs text-[var(--velum-pine)] flex items-center gap-2">
-          <IconCheck size={14} />
-          <span>{importNotice}</span>
+        <div
+          role={importNotice.ok ? 'status' : 'alert'}
+          className={`px-4 py-3 rounded-[11px] border text-xs flex items-center gap-2 ${
+            importNotice.ok
+              ? 'border-[var(--velum-pine)]/40 bg-[var(--velum-surface)] text-[var(--velum-pine)]'
+              : 'border-[var(--velum-danger)]/50 bg-[var(--velum-surface)] text-[var(--velum-danger)]'
+          }`}
+        >
+          {importNotice.ok ? <IconCheck size={14} /> : null}
+          <span>{importNotice.message}</span>
         </div>
       )}
 
@@ -224,7 +244,7 @@ export function LocalVaultPanel({
           <ul className="text-xs text-[var(--velum-ink-secondary)] space-y-1.5 leading-relaxed">
             <li>100% Local Offline: Drawing, Untangle, Harmonize, Mermaid sync, SQL/JSON parsers, and local file saves never leave your machine.</li>
             <li>Explicit AI Opt-In: Only selected elements or prompts you trigger in AI Studio are sent to the AI proxy—with a payload preview beforehand.</li>
-            <li>Open Portability: Standard .excalidraw v2 JSON, SVG, PNG, Markdown RFC, and .velum.json full archives.</li>
+            <li>Open Portability: Standard .excalidraw v2 JSON, SVG, PNG, Markdown RFC, and .calque.json full archives.</li>
           </ul>
         </VelumDraftingPlate>
       </div>

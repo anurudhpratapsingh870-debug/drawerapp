@@ -217,3 +217,85 @@ test('ServerBlobStore deduplicates identical uploads and rejects unsupported MIM
     );
   });
 });
+
+test('ServerGovernanceStore persists workspace members and enforces RBAC and 24h Open Session tokens', async () => {
+  const { canMemberPerformGovernanceAction } = await import('./workspaceGovernanceEngine');
+  assert.equal(canMemberPerformGovernanceAction('Owner', 'manage_members'), true);
+  assert.equal(canMemberPerformGovernanceAction('Admin', 'manage_members'), true);
+  assert.equal(canMemberPerformGovernanceAction('Editor', 'manage_members'), false);
+  assert.equal(canMemberPerformGovernanceAction('Viewer', 'manage_members'), false);
+  assert.equal(canMemberPerformGovernanceAction('Viewer', 'edit_board'), false);
+  assert.equal(canMemberPerformGovernanceAction('Editor', 'edit_board'), true);
+
+  await withTempDir(async (dir) => {
+    const store1 = new ServerGovernanceStore(dir);
+    const { member: invited } = await store1.inviteMember('qa.engineer@calque.dev', 'Editor', 'owner');
+    assert.equal(invited.email, 'qa.engineer@calque.dev');
+    assert.equal(invited.role, 'Editor');
+
+    await store1.updateMemberRole(invited.id, 'Admin', 'owner');
+
+    const store2 = new ServerGovernanceStore(dir);
+    const found = await store2.getMemberByIdOrEmail(invited.id);
+    assert.ok(found);
+    assert.equal(found.role, 'Admin');
+
+    const share = await store2.setShareProtection({
+      shareId: 'scene_cloud_arch',
+      sceneId: 'scene_cloud_arch',
+      mode: 'open-session',
+      token: 'open_qa_token_123',
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      allowEmbed: true,
+      sceneSnapshot: { id: 'scene_cloud_arch', title: 'Cloud Architecture' },
+    }, 'owner');
+    assert.equal(share.shareId, 'scene_cloud_arch');
+
+    const valid = await store2.validateShareSession({
+      sceneId: 'scene_cloud_arch',
+      token: 'open_qa_token_123',
+    });
+    assert.equal(valid.ok, true);
+
+    const wrongToken = await store2.validateShareSession({
+      sceneId: 'scene_cloud_arch',
+      token: 'bad_token',
+    });
+    assert.equal(wrongToken.ok, false);
+    if (!wrongToken.ok) {
+      assert.equal(wrongToken.status, 404);
+    }
+
+    await store2.setShareProtection({
+      shareId: 'scene_cloud_arch',
+      sceneId: 'scene_cloud_arch',
+      mode: 'open-session',
+      token: 'open_expired_123',
+      expiresAt: new Date(Date.now() - 10_000).toISOString(),
+      allowEmbed: true,
+    }, 'owner');
+    const expired = await store2.validateShareSession({
+      sceneId: 'scene_cloud_arch',
+      token: 'open_expired_123',
+    });
+    assert.equal(expired.ok, false);
+    if (!expired.ok) {
+      assert.equal(expired.status, 410);
+      assert.equal(expired.expired, true);
+    }
+
+    await store2.setShareProtection({
+      shareId: 'scene_cloud_arch',
+      sceneId: 'scene_cloud_arch',
+      mode: 'private',
+    }, 'owner');
+    const revoked = await store2.validateShareSession({
+      sceneId: 'scene_cloud_arch',
+      token: 'open_qa_token_123',
+    });
+    assert.equal(revoked.ok, false);
+
+    await store2.removeMember(invited.id, 'owner');
+    assert.equal(await store2.getMemberByIdOrEmail(invited.id), null);
+  });
+});

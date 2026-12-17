@@ -107,12 +107,16 @@ import {
   createProjectSpace,
   toggleBoardInSpace,
   filterScenesBySpace,
+  formatSpaceRiskLabel,
 } from '../utils/projectSpacesEngine';
 import {
   SEED_SUITE_NOTIFICATIONS,
   SuiteNotification,
+  extractNotificationsFromScenes,
   getUnreadNotificationCount,
+  mergeSuiteNotifications,
 } from '../utils/notificationInboxEngine';
+import { GovernanceMutationResult } from '../services/workspaceApi';
 import { EraserbotGitSyncModal } from './modals/EraserbotGitSyncModal';
 import { CloudScannerModal } from './modals/CloudScannerModal';
 import { NotificationInboxDrawer } from './workspace/NotificationInboxDrawer';
@@ -202,12 +206,29 @@ interface WorkspaceDashboardProps {
   onRemoveCommunityPack?: (packId: string) => void;
   onUpdateFolderContext?: (folderId: string, contextText: string) => void;
   onDownloadFullVaultBackup?: () => void;
-  onImportFullVaultBackup?: (file: File) => void;
+  onImportFullVaultBackup?: (
+    file: File
+  ) => Promise<{ ok: boolean; message: string }> | { ok: boolean; message: string } | void;
   workspacePlan?: WorkspacePlanTier;
   onChangeWorkspacePlan?: (plan: WorkspacePlanTier) => void;
-  onInviteMember: (email: string, role: WorkspaceMember['role']) => void;
-  onUpdateMemberRole: (memberId: string, role: WorkspaceMember['role']) => void;
-  onRemoveMember?: (memberId: string) => void;
+  onInviteMember: (
+    email: string,
+    role: WorkspaceMember['role']
+  ) => Promise<GovernanceMutationResult> | GovernanceMutationResult | void;
+  onUpdateMemberRole: (
+    memberId: string,
+    role: WorkspaceMember['role']
+  ) => Promise<GovernanceMutationResult> | GovernanceMutationResult | void;
+  onRemoveMember?: (
+    memberId: string
+  ) => Promise<GovernanceMutationResult> | GovernanceMutationResult | void;
+  activeMemberId?: string;
+  activeMemberRole?: WorkspaceMember['role'];
+  onSelectActiveMember?: (memberId: string) => void;
+  projectSpaces?: ProjectSpace[];
+  onUpdateProjectSpaces?: (nextSpaces: ProjectSpace[]) => void;
+  notifications?: SuiteNotification[];
+  onUpdateNotifications?: (nextNotifications: SuiteNotification[]) => void;
   onUpdatePolicies: (patch: {
     ssoEnabled?: boolean;
     domainCaptureEnabled?: boolean;
@@ -279,6 +300,13 @@ export function WorkspaceDashboard({
   onInviteMember,
   onUpdateMemberRole,
   onRemoveMember,
+  activeMemberId,
+  activeMemberRole = 'Owner',
+  onSelectActiveMember,
+  projectSpaces: controlledSpaces,
+  onUpdateProjectSpaces,
+  notifications: controlledNotifications,
+  onUpdateNotifications,
   onUpdatePolicies,
   onPromoteScene,
   onCompileSelectedToDeck,
@@ -304,11 +332,30 @@ export function WorkspaceDashboard({
   const [libraryTab, setLibraryTab] = useState<'installed' | 'community'>('installed');
   const [communitySearch, setCommunitySearch] = useState('');
   const [communityStudioFilter, setCommunityStudioFilter] = useState<'all' | 'sketch' | 'workshop'>('all');
-  const [workspaceNotice, setWorkspaceNotice] = useState<string | null>(null);
+  const [workspaceNotice, setWorkspaceNotice] = useState<{
+    text: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  } | null>(null);
+  const noticeTimerRef = React.useRef<number | null>(null);
+  const showWorkspaceNotice = (
+    text: string,
+    options?: { actionLabel?: string; onAction?: () => void; durationMs?: number }
+  ) => {
+    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    setWorkspaceNotice({
+      text,
+      actionLabel: options?.actionLabel,
+      onAction: options?.onAction,
+    });
+    noticeTimerRef.current = window.setTimeout(() => {
+      setWorkspaceNotice(null);
+    }, options?.durationMs ?? 4500);
+  };
   const [copiedShareSceneId, setCopiedShareSceneId] = useState<string | null>(null);
 
-  // Phase I Enterprise & Spaces State
-  const [projectSpaces, setProjectSpaces] = useState<ProjectSpace[]>(() => {
+  // Phase I Enterprise & Spaces State (uses parent persisted state when provided, localStorage fallback otherwise)
+  const [localProjectSpaces, setLocalProjectSpaces] = useState<ProjectSpace[]>(() => {
     try {
       const saved = localStorage.getItem('calque_project_spaces_v1');
       return saved ? JSON.parse(saved) : INITIAL_PROJECT_SPACES;
@@ -316,13 +363,28 @@ export function WorkspaceDashboard({
       return INITIAL_PROJECT_SPACES;
     }
   });
-  const [selectedSpaceId, setSelectedSpaceId] = useState<string>('space-core-banking');
+  const projectSpaces = controlledSpaces ?? localProjectSpaces;
+  const setProjectSpaces = (
+    updater: ProjectSpace[] | ((prev: ProjectSpace[]) => ProjectSpace[])
+  ) => {
+    const next = typeof updater === 'function' ? updater(projectSpaces) : updater;
+    if (onUpdateProjectSpaces) {
+      onUpdateProjectSpaces(next);
+    } else {
+      setLocalProjectSpaces(next);
+    }
+  };
+
+  const [selectedSpaceId, setSelectedSpaceId] = useState<string>(
+    projectSpaces[0]?.id || 'space_core_infra'
+  );
   const [isCreateSpaceOpen, setIsCreateSpaceOpen] = useState(false);
   const [newSpaceName, setNewSpaceName] = useState('');
   const [newSpaceDesc, setNewSpaceDesc] = useState('');
   const [newSpaceLead, setNewSpaceLead] = useState('');
-  const [newSpaceSla, setNewSpaceSla] = useState('99.99%');
-  const [notifications, setNotifications] = useState<SuiteNotification[]>(() => {
+  const [newSpaceSla, setNewSpaceSla] = useState('');
+
+  const [localNotifications, setLocalNotifications] = useState<SuiteNotification[]>(() => {
     try {
       const saved = localStorage.getItem('calque_notifications_v1');
       return saved ? JSON.parse(saved) : SEED_SUITE_NOTIFICATIONS;
@@ -330,25 +392,46 @@ export function WorkspaceDashboard({
       return SEED_SUITE_NOTIFICATIONS;
     }
   });
+  const baseNotifications = controlledNotifications ?? localNotifications;
+  const notifications = React.useMemo(
+    () =>
+      mergeSuiteNotifications(
+        baseNotifications,
+        extractNotificationsFromScenes(scenes, user?.displayName || 'You')
+      ),
+    [baseNotifications, scenes, user?.displayName]
+  );
+  const setNotifications = (
+    updater: SuiteNotification[] | ((prev: SuiteNotification[]) => SuiteNotification[])
+  ) => {
+    const next = typeof updater === 'function' ? updater(notifications) : updater;
+    if (onUpdateNotifications) {
+      onUpdateNotifications(next);
+    } else {
+      setLocalNotifications(next);
+    }
+  };
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [eraserbotScene, setEraserbotScene] = useState<SceneDocument | null>(null);
   const [cloudScannerScene, setCloudScannerScene] = useState<SceneDocument | null>(null);
 
   useEffect(() => {
+    if (controlledSpaces) return;
     try {
-      localStorage.setItem('calque_project_spaces_v1', JSON.stringify(projectSpaces));
+      localStorage.setItem('calque_project_spaces_v1', JSON.stringify(localProjectSpaces));
     } catch {
       // ignore
     }
-  }, [projectSpaces]);
+  }, [controlledSpaces, localProjectSpaces]);
 
   useEffect(() => {
+    if (controlledNotifications) return;
     try {
-      localStorage.setItem('calque_notifications_v1', JSON.stringify(notifications));
+      localStorage.setItem('calque_notifications_v1', JSON.stringify(localNotifications));
     } catch {
       // ignore
     }
-  }, [notifications]);
+  }, [controlledNotifications, localNotifications]);
 
   useEffect(() => {
     setAppFilter(initialAppFilter);
@@ -463,6 +546,7 @@ export function WorkspaceDashboard({
       'archived',
       'vault',
       'teams',
+      'spaces',
       'trash',
     ]);
     if (!reserved.has(selectedNav)) {
@@ -597,7 +681,7 @@ export function WorkspaceDashboard({
     a.download = `${scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'velum_board'}.excalidraw`;
     a.click();
     URL.revokeObjectURL(url);
-    setWorkspaceNotice(`Exported "${scene.title}" as .excalidraw JSON.`);
+    setWorkspaceNotice({ text: `Exported "${scene.title}" as .excalidraw JSON.` });
     window.setTimeout(() => setWorkspaceNotice(null), 2600);
   };
 
@@ -618,15 +702,18 @@ export function WorkspaceDashboard({
       );
       if (imported && onImportBoardScene) {
         onImportBoardScene(imported.scene, false);
-        setWorkspaceNotice(
-          `Imported "${imported.scene.title}" (${imported.formatLabel} · ${imported.scene.elements.length} elements) into your workspace.`
+        showWorkspaceNotice(
+          `Imported "${imported.scene.title}" (${imported.formatLabel} · ${imported.scene.elements.length} elements) into your workspace.`,
+          {
+            actionLabel: 'Open Board',
+            onAction: () => onOpenScene(imported.scene.id),
+          }
         );
       } else {
-        setWorkspaceNotice(
+        showWorkspaceNotice(
           `Could not parse "${file.name}". Supported: .excalidraw, .drawio, .rtb (Miro), .lucid, .jam, .csv, .sql, .prisma, .tf, OpenAPI, .mmd.`
         );
       }
-      window.setTimeout(() => setWorkspaceNotice(null), 3600);
     };
     if (isArchive) {
       reader.readAsArrayBuffer(file);
@@ -651,8 +738,9 @@ export function WorkspaceDashboard({
     setBulkTagDraft('');
     setBulkTagOpen(false);
     setSelectedSceneIds(new Set());
-    setWorkspaceNotice(`Tagged ${updatedCount} board${updatedCount === 1 ? '' : 's'} with #${clean}.`);
-    window.setTimeout(() => setWorkspaceNotice(null), 2800);
+    showWorkspaceNotice(`Tagged ${updatedCount} board${updatedCount === 1 ? '' : 's'} with #${clean}.`, {
+      durationMs: 2800,
+    });
   };
 
   const handleBulkExportBundle = () => {
@@ -662,15 +750,17 @@ export function WorkspaceDashboard({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `velum-selected-${selectedSceneIds.size}-boards.velum.json`;
+    a.download = `calque-selected-${selectedSceneIds.size}-boards.calque.json`;
     a.click();
     URL.revokeObjectURL(url);
-    setWorkspaceNotice(`Exported ${selectedSceneIds.size} selected board${selectedSceneIds.size === 1 ? '' : 's'} as .velum.json bundle.`);
-    window.setTimeout(() => setWorkspaceNotice(null), 2800);
+    showWorkspaceNotice(
+      `Exported ${selectedSceneIds.size} selected board${selectedSceneIds.size === 1 ? '' : 's'} as .calque.json bundle.`,
+      { durationMs: 2800 }
+    );
   };
 
   const handleCopyBoardLink = async (scene: SceneDocument, kind: 'url' | 'embed' = 'url') => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://velum.design';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://calque.studio';
     const text = kind === 'embed' ? buildEmbedIframeCode(scene, origin) : buildShareableUrl(scene, origin);
     try {
       await navigator.clipboard.writeText(text);
@@ -709,6 +799,8 @@ export function WorkspaceDashboard({
       ? 'Backups & Local Vault'
       : selectedNav === 'teams'
       ? 'Team & Plan'
+      : selectedNav === 'spaces'
+      ? 'Project Spaces'
       : selectedNav === 'trash'
       ? 'Trash'
       : 'All Studio Boards');
@@ -1143,28 +1235,140 @@ export function WorkspaceDashboard({
       <main
         className={
           selectedNav === 'templates'
-            ? 'flex-1 min-w-0 h-[calc(100dvh-120px)] md:h-[calc(100dvh-64px)] overflow-hidden bg-[var(--velum-surface)]'
+            ? 'flex-1 min-w-0 h-[calc(100dvh-120px)] md:h-[calc(100dvh-64px)] overflow-hidden bg-[var(--velum-surface)] flex flex-col'
             : 'flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0'
         }
       >
+        {/* Persistent Enterprise Utility Strip visible on ALL Workspace Tabs */}
+        <div
+          data-testid="workspace-persistent-toolbar"
+          className={`flex flex-wrap items-center justify-between gap-2 ${
+            selectedNav === 'templates'
+              ? 'px-4 py-2.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] shrink-0'
+              : 'mb-5 pb-3 border-b border-[var(--velum-border)]/70'
+          }`}
+        >
+          <div className="flex items-center gap-2 text-xs text-[var(--velum-ink-secondary)] min-w-0">
+            <span className="font-mono uppercase tracking-[0.06em] text-[10.5px] font-semibold text-[var(--velum-ink-muted)] shrink-0">
+              Calque Hub
+            </span>
+            <span className="text-[var(--velum-ink-muted)]">/</span>
+            <span className="font-medium text-[var(--velum-ink)] truncate">{currentFolderName}</span>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <button
+              type="button"
+              data-testid="workspace-global-search-btn"
+              onClick={() => setShowWorkspacePalette(true)}
+              className="h-9 px-3 rounded-[50px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-white dark:bg-[#141416] hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title="Open global command & deep board search (⌘K)"
+            >
+              <IconSearch size={13} />
+              <span className="hidden sm:inline">Search</span>
+              <kbd className="px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[10px]">
+                ⌘K
+              </kbd>
+            </button>
+            <button
+              type="button"
+              data-testid="workspace-cloud-scanner-btn"
+              onClick={() => {
+                const target = scenes.find((s) => s.id === activeSceneId && !s.isTrashed) || scenes.find((s) => !s.isTrashed) || scenes[0];
+                if (target) setCloudScannerScene(target);
+              }}
+              className="h-9 px-3.5 rounded-[50px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-white dark:bg-[#141416] hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold text-neutral-800 dark:text-neutral-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title="Scan AWS / GCP / Azure / ServiceNow / Cisco cloud topology"
+            >
+              <IconCloud size={14} />
+              <span>Cloud Infra</span>
+            </button>
+            <button
+              type="button"
+              data-testid="workspace-eraserbot-btn"
+              onClick={() => {
+                const target = scenes.find((s) => s.id === activeSceneId && !s.isTrashed) || scenes.find((s) => !s.isTrashed) || scenes[0];
+                if (target) setEraserbotScene(target);
+              }}
+              className="h-9 px-3.5 rounded-[50px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-white dark:bg-[#141416] hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold text-neutral-800 dark:text-neutral-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title="Eraserbot CI Git Sync (.eraserdiagram & PR)"
+            >
+              <IconTerminal size={14} />
+              <span>Eraserbot CI</span>
+            </button>
+            <button
+              type="button"
+              data-testid="workspace-inbox-bell-btn"
+              onClick={() => setIsNotificationOpen(true)}
+              className="relative h-9 w-9 rounded-full border border-[#e6e6e6] dark:border-[#2a2a2e] bg-white dark:bg-[#141416] hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              aria-label="Activity Inbox"
+              title="Activity Inbox & Notifications"
+            >
+              <IconBell size={15} />
+              {getUnreadNotificationCount(notifications) > 0 && (
+                <span
+                  data-testid="workspace-inbox-unread-badge"
+                  className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-indigo-600 text-white font-mono text-[10px] font-bold flex items-center justify-center shadow-xs"
+                >
+                  {getUnreadNotificationCount(notifications)}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {workspaceNotice && (
+          <div
+            data-testid="workspace-notice-banner"
+            className="mb-4 px-4 py-2.5 rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#dceeb1] text-xs font-medium text-[#000000] flex items-center justify-between gap-3 shrink-0"
+          >
+            <span>{workspaceNotice.text}</span>
+            <div className="flex items-center gap-2 shrink-0">
+              {workspaceNotice.actionLabel && workspaceNotice.onAction && (
+                <button
+                  type="button"
+                  data-testid="workspace-notice-action-btn"
+                  onClick={() => {
+                    const action = workspaceNotice.onAction;
+                    setWorkspaceNotice(null);
+                    action?.();
+                  }}
+                  className="px-3 py-1 rounded-[50px] bg-[#000000] text-[#ffffff] text-[11px] font-semibold hover:bg-[#1a1a1a] cursor-pointer"
+                >
+                  {workspaceNotice.actionLabel}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setWorkspaceNotice(null)}
+                className="text-[#000000]/70 hover:text-[#000000] font-semibold cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         {selectedNav === 'templates' ? (
-          <TemplateStudioView
-            surface="embedded"
-            theme={theme}
-            folders={folders}
-            defaultFolderId={folders[0]?.id || null}
-            initialCategory="all"
-            initialMode="create"
-            canInsertIntoActive={false}
-            activeSceneTitle={activeSceneDoc?.title}
-            activeSceneElements={activeSceneDoc?.elements}
-            activeSceneGridStyle={activeSceneDoc?.appState?.gridStyle}
-            customTemplates={customTemplates}
-            onSaveCustomTemplate={onSaveCustomTemplate}
-            onDeleteCustomTemplate={onDeleteCustomTemplate}
-            onCreateCanvas={onCreateCanvasFromTemplate}
-            onCreateFromMermaid={onCreateFromMermaid}
-          />
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <TemplateStudioView
+              surface="embedded"
+              theme={theme}
+              folders={folders}
+              defaultFolderId={folders[0]?.id || null}
+              initialCategory="all"
+              initialMode="create"
+              canInsertIntoActive={false}
+              activeSceneTitle={activeSceneDoc?.title}
+              activeSceneElements={activeSceneDoc?.elements}
+              activeSceneGridStyle={activeSceneDoc?.appState?.gridStyle}
+              customTemplates={customTemplates}
+              onSaveCustomTemplate={onSaveCustomTemplate}
+              onDeleteCustomTemplate={onDeleteCustomTemplate}
+              onCreateCanvas={onCreateCanvasFromTemplate}
+              onCreateFromMermaid={onCreateFromMermaid}
+            />
+          </div>
         ) : selectedNav === 'libraries' ? (
           <div className="space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-[var(--velum-border)]">
@@ -1211,7 +1415,7 @@ export function WorkspaceDashboard({
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = url;
-                    a.download = `velum_kits_${new Date().toISOString().slice(0, 10)}.excalidrawlib`;
+                    a.download = `calque_kits_${new Date().toISOString().slice(0, 10)}.excalidrawlib`;
                     a.click();
                     URL.revokeObjectURL(url);
                     setLibNotice(`Exported ${libraries.length} kits as standard .excalidrawlib v2 file.`);
@@ -1467,6 +1671,9 @@ export function WorkspaceDashboard({
             onRemoveMember={onRemoveMember}
             onUpdatePolicies={onUpdatePolicies}
             scenes={scenes}
+            activeMemberId={activeMemberId}
+            activeMemberRole={activeMemberRole}
+            onSelectActiveMember={onSelectActiveMember}
           />
         ) : selectedNav === 'spaces' ? (
           <div className="space-y-6 max-w-[1180px] mx-auto animate-fade-in">
@@ -1563,6 +1770,7 @@ export function WorkspaceDashboard({
                       setNewSpaceName('');
                       setNewSpaceDesc('');
                       setNewSpaceLead('');
+                      setNewSpaceSla('');
                     }}
                     className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-xs disabled:opacity-50 cursor-pointer"
                   >
@@ -1577,25 +1785,41 @@ export function WorkspaceDashboard({
               {projectSpaces.map((space) => {
                 const metrics = computeSpaceHealthMetrics(space, scenes);
                 const spaceBoards = filterScenesBySpace(scenes, space);
-                const isSelected = selectedSpaceId === space.id;
+                const activeSpaceCheck = projectSpaces.find((s) => s.id === selectedSpaceId) || projectSpaces[0];
+                const isSelected = activeSpaceCheck?.id === space.id;
+                const healthBadgeCls =
+                  metrics.riskLevel === 'healthy'
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                    : metrics.riskLevel === 'moderate'
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                    : 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300';
+                const riskTextCls =
+                  metrics.riskLevel === 'healthy'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : metrics.riskLevel === 'moderate'
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-rose-600 dark:text-rose-400';
 
                 return (
                   <div
                     key={space.id}
+                    data-testid={`project-space-card-${space.id}`}
                     onClick={() => setSelectedSpaceId(space.id)}
-                    className={`p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
+                    className={`p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between min-w-0 ${
                       isSelected
                         ? 'border-indigo-500 bg-indigo-50/20 dark:bg-indigo-950/20 shadow-sm'
                         : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-neutral-400 dark:hover:border-neutral-600'
                     }`}
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-sm text-[var(--velum-ink)] truncate flex items-center gap-1.5">
-                          <span>{space.icon}</span>
-                          <span>{space.name}</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <span className="font-semibold text-sm text-[var(--velum-ink)] min-w-0 flex items-center gap-1.5">
+                          <span className="shrink-0">{space.icon}</span>
+                          <span className="truncate">{space.name}</span>
                         </span>
-                        <span className="px-2 py-0.5 rounded-full font-mono text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                        <span
+                          className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold whitespace-nowrap shrink-0 ${healthBadgeCls}`}
+                        >
                           {metrics.overallHealthScore}% Health
                         </span>
                       </div>
@@ -1614,11 +1838,11 @@ export function WorkspaceDashboard({
                         </div>
                         <div>
                           <span className="text-[10px] text-[var(--velum-ink-muted)] uppercase block">Risk Level</span>
-                          <span className={`font-semibold capitalize ${metrics.riskLevel === 'healthy' ? 'text-emerald-600' : 'text-amber-500'}`}>
-                            {metrics.riskLevel}
+                          <span className={`font-semibold whitespace-nowrap ${riskTextCls}`}>
+                            {formatSpaceRiskLabel(metrics.riskLevel)}
                           </span>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-[10px] text-[var(--velum-ink-muted)] uppercase block">Owner</span>
                           <span className="font-semibold text-[var(--velum-ink)] truncate block">{space.owner}</span>
                         </div>
@@ -1639,10 +1863,13 @@ export function WorkspaceDashboard({
             </div>
 
             {/* Selected Space Boards Area */}
-            {selectedSpaceId && (() => {
+            {(() => {
               const activeSpace = projectSpaces.find((s) => s.id === selectedSpaceId) || projectSpaces[0];
               if (!activeSpace) return null;
               const spaceBoards = filterScenesBySpace(scenes, activeSpace);
+              const linkableBoards = scenes.filter(
+                (s) => !s.isTrashed && !s.isArchived && !activeSpace.boardIds.includes(s.id)
+              );
 
               return (
                 <div className="mt-6 pt-5 border-t border-[var(--velum-border)] space-y-4">
@@ -1703,16 +1930,18 @@ export function WorkspaceDashboard({
                     </div>
                   )}
 
-                  {/* Add Available Boards to this Space dropdown */}
+                  {/* Link any available board to this Space */}
                   <div className="pt-2">
                     <div className="text-xs font-medium text-[var(--velum-ink-secondary)] mb-1.5">
-                      Link another board to {activeSpace.name}:
+                      Link another board to {activeSpace.name} ({linkableBoards.length} available):
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {scenes
-                        .filter((s) => !s.isTrashed && !s.isArchived && !activeSpace.boardIds.includes(s.id))
-                        .slice(0, 5)
-                        .map((s) => (
+                    {linkableBoards.length === 0 ? (
+                      <p className="text-xs text-[var(--velum-ink-muted)]">
+                        All active workspace boards are already linked to this space.
+                      </p>
+                    ) : (
+                      <div className="max-h-44 overflow-y-auto velum-thin-scroll flex flex-wrap gap-2 pr-1">
+                        {linkableBoards.map((s) => (
                           <button
                             key={s.id}
                             type="button"
@@ -1725,10 +1954,11 @@ export function WorkspaceDashboard({
                             className="px-2.5 py-1 rounded-md border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink)] flex items-center gap-1 cursor-pointer transition-colors"
                           >
                             <IconPlus size={12} />
-                            <span>{s.title}</span>
+                            <span className="max-w-[220px] truncate">{s.title}</span>
                           </button>
                         ))}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -1795,51 +2025,6 @@ export function WorkspaceDashboard({
                     />
                   </label>
                 )}
-                {selectedNav !== 'trash' && (
-                  <>
-                    <button
-                      type="button"
-                      data-testid="workspace-cloud-scanner-btn"
-                      onClick={() => {
-                        const target = scenes.find((s) => s.id === activeSceneId) || scenes[0];
-                        if (target) setCloudScannerScene(target);
-                      }}
-                      className="h-10 px-3.5 rounded-[50px] border border-neutral-350 dark:border-neutral-700 bg-white dark:bg-[#141416] hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold text-neutral-800 dark:text-neutral-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                      title="Scan AWS / GCP / Azure / ServiceNow / Cisco cloud topology"
-                    >
-                      <IconCloud size={14} />
-                      <span className="hidden sm:inline">Cloud Infra</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="workspace-eraserbot-btn"
-                      onClick={() => {
-                        const target = scenes.find((s) => s.id === activeSceneId) || scenes[0];
-                        if (target) setEraserbotScene(target);
-                      }}
-                      className="h-10 px-3.5 rounded-[50px] border border-neutral-350 dark:border-neutral-700 bg-white dark:bg-[#141416] hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-semibold text-neutral-800 dark:text-neutral-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                      title="Eraserbot CI Git Sync (.eraserdiagram & PR)"
-                    >
-                      <IconTerminal size={14} />
-                      <span className="hidden sm:inline">Eraserbot CI</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="workspace-inbox-bell-btn"
-                      onClick={() => setIsNotificationOpen(true)}
-                      className="relative h-10 w-10 rounded-full border border-neutral-350 dark:border-neutral-700 bg-white dark:bg-[#141416] hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 inline-flex items-center justify-center transition-colors cursor-pointer"
-                      aria-label="Activity Inbox"
-                      title="Activity Inbox & Notifications"
-                    >
-                      <IconBell size={15} />
-                      {getUnreadNotificationCount(notifications) > 0 && (
-                        <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-indigo-600 text-white font-mono text-[10px] font-bold flex items-center justify-center shadow-xs">
-                          {getUnreadNotificationCount(notifications)}
-                        </span>
-                      )}
-                    </button>
-                  </>
-                )}
                 <button
                   type="button"
                   data-testid="instant-new-scene-btn"
@@ -1851,19 +2036,6 @@ export function WorkspaceDashboard({
                 </button>
               </div>
             </div>
-
-            {workspaceNotice && (
-              <div className="px-4 py-2.5 rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#dceeb1] text-xs font-medium text-[#000000] flex items-center justify-between gap-2">
-                <span>{workspaceNotice}</span>
-                <button
-                  type="button"
-                  onClick={() => setWorkspaceNotice(null)}
-                  className="text-[#000000]/70 hover:text-[#000000] font-semibold cursor-pointer"
-                >
-                  Dismiss
-                </button>
-              </div>
-            )}
 
             {/* Clean Balanced 8-Studio Quick-Launch Strip + Compact Recents */}
             {selectedNav === 'all' && !searchQuery.trim() && !selectedTagFilter && (
@@ -2066,8 +2238,8 @@ export function WorkspaceDashboard({
 
             {/* Unified Clean Search & App Filter Strip */}
             <div className="rounded-[20px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-                <div className="relative flex-1 min-w-[200px] max-w-[340px]">
+              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+                <div className="relative flex-1 min-w-[250px] max-w-[360px]">
                   <IconSearch
                     size={15}
                     className="text-[#000000]/50 dark:text-white/50 absolute left-3 top-1/2 -translate-y-1/2"
@@ -2077,7 +2249,7 @@ export function WorkspaceDashboard({
                     aria-label="Full-text scene search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search boards or canvas text..."
+                    placeholder="Search boards, text, tags..."
                     className="w-full h-9 pl-9 pr-12 text-[13px] rounded-[8px] bg-[#f7f7f5] dark:bg-[#1a1a1e] border border-[#e6e6e6] dark:border-[#2a2a2e] focus:bg-[#ffffff] dark:focus:bg-[#0a0a0b] focus:border-[#000000] dark:focus:border-[#ffffff] focus:ring-2 focus:ring-black/8 dark:focus:ring-white/15 text-[#000000] dark:text-[#ffffff] placeholder:text-[#000000]/45 dark:placeholder:text-white/45 focus:outline-none transition-colors"
                   />
                   <button
@@ -3150,7 +3322,12 @@ export function WorkspaceDashboard({
       {eraserbotScene && (
         <EraserbotGitSyncModal
           scene={eraserbotScene}
+          scenes={scenes.filter((s) => !s.isTrashed)}
           onClose={() => setEraserbotScene(null)}
+          onSyncSuccess={(notification) => {
+            setNotifications((prev) => [notification, ...prev]);
+            showWorkspaceNotice(`Synced ${notification.boardTitle} via Eraserbot PR.`);
+          }}
         />
       )}
 
@@ -3158,13 +3335,52 @@ export function WorkspaceDashboard({
         <CloudScannerModal
           scene={cloudScannerScene}
           onClose={() => setCloudScannerScene(null)}
-          onImportElements={(importedElements) => {
-            const updatedScene: SceneDocument = {
-              ...cloudScannerScene,
-              elements: [...cloudScannerScene.elements, ...importedElements],
-              updatedAt: new Date().toISOString(),
+          onImportElements={(importedElements, meta) => {
+            const uniqueId = `scene_cloud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            const providerLabel = meta?.providerLabel || 'Cloud';
+            const minX =
+              importedElements.length > 0
+                ? Math.min(...importedElements.map((el) => el.x))
+                : 0;
+            const minY =
+              importedElements.length > 0
+                ? Math.min(...importedElements.map((el) => el.y))
+                : 0;
+            const normalizedElements = importedElements.map((el) => ({
+              ...el,
+              x: el.x - minX + 100,
+              y: el.y - minY + 100,
+            }));
+            const importedBoard: SceneDocument = {
+              id: uniqueId,
+              appType: 'architect',
+              title: `${providerLabel} Topology (${meta?.region || 'prod'})`,
+              folderId: resolveCurrentFolderId(),
+              tags: ['Cloud Infra', providerLabel],
+              updatedAt: 'Just now',
+              isFavorite: false,
+              isArchived: false,
+              isTrashed: false,
+              author: user?.displayName || 'Cloud Scanner',
+              collaboratorsCount: 1,
+              elements: normalizedElements,
+              comments: [],
+              appState: {
+                ...cloudScannerScene.appState,
+                viewBackgroundColor: theme === 'dark' ? '#0d0e12' : '#fbfbf9',
+                zoom: 1,
+                scrollX: 0,
+                scrollY: 0,
+              },
             };
-            onImportBoardScene?.(updatedScene, false);
+            onImportBoardScene?.(importedBoard, false);
+            showWorkspaceNotice(
+              `Imported ${normalizedElements.length} ${providerLabel} resources as "${importedBoard.title}".`,
+              {
+                actionLabel: 'Open Board',
+                onAction: () => onOpenScene(importedBoard.id),
+              }
+            );
           }}
         />
       )}

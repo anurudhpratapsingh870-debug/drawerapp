@@ -89,6 +89,7 @@ export interface WorkspaceSecurityPoliciesExtended {
 
 export interface WorkspaceGovernancePublic {
   policies: WorkspaceSecurityPoliciesExtended;
+  members: WorkspaceMember[];
   teams: WorkspaceTeamGroup[];
   twoFactor: {
     enabled: boolean;

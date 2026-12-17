@@ -166,12 +166,28 @@ export function markAllNotificationsRead(
   return notifications.map((n) => ({ ...n, read: true }));
 }
 
+export function formatNotificationTypeLabel(type: NotificationType): string {
+  switch (type) {
+    case 'sla_alert':
+      return 'SLA Alert';
+    case 'git_sync':
+      return 'Git Sync';
+    case 'mention':
+      return 'Mention';
+    case 'approval':
+      return 'Approval';
+    case 'comment':
+    default:
+      return 'Comment';
+  }
+}
+
 /**
  * Filters notifications by category
  */
 export function filterNotifications(
   notifications: SuiteNotification[],
-  filter: 'all' | 'unread' | 'mentions' | 'alerts'
+  filter: 'all' | 'unread' | 'mentions' | 'alerts' | 'git_sync'
 ): SuiteNotification[] {
   switch (filter) {
     case 'unread':
@@ -180,6 +196,8 @@ export function filterNotifications(
       return notifications.filter((n) => n.type === 'mention' || n.type === 'comment');
     case 'alerts':
       return notifications.filter((n) => n.type === 'sla_alert' || n.type === 'approval');
+    case 'git_sync':
+      return notifications.filter((n) => n.type === 'git_sync');
     case 'all':
     default:
       return notifications;
@@ -191,4 +209,25 @@ export function filterNotifications(
  */
 export function getUnreadNotificationCount(notifications: SuiteNotification[]): number {
   return notifications.filter((n) => !n.read).length;
+}
+
+export function mergeSuiteNotifications(
+  existing: SuiteNotification[],
+  extracted: SuiteNotification[]
+): SuiteNotification[] {
+  const byId = new Map<string, SuiteNotification>();
+  for (const item of existing) {
+    if (item && item.id) {
+      byId.set(item.id, item);
+    }
+  }
+  const merged: SuiteNotification[] = [...existing.filter((n) => Boolean(n && n.id))];
+  for (const ext of extracted) {
+    if (!ext || !ext.id) continue;
+    if (!byId.has(ext.id)) {
+      byId.set(ext.id, ext);
+      merged.push(ext);
+    }
+  }
+  return merged;
 }
