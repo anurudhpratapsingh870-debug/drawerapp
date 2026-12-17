@@ -734,6 +734,11 @@ function AppShell() {
     submitting: boolean;
   } | null>(null);
 
+  const [urlSessionPending, setUrlSessionPending] = useState<boolean>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('mode') === 'open-session' || Boolean(params.get('share'));
+  });
+
   const [urlSessionError, setUrlSessionError] = useState<{
     kind: 'open-session' | 'missing-scene';
     title: string;
@@ -763,108 +768,134 @@ function AppShell() {
 
     let cancelled = false;
     void (async () => {
-      if (shareParam) {
-        try {
-          const statusResp = await fetch(`/api/share/status/${encodeURIComponent(shareParam)}`);
-          if (statusResp.ok) {
-            const st = (await statusResp.json()) as {
-              hasPasscode?: boolean;
-              expired?: boolean;
-            };
-            if (st.expired) {
-              if (!cancelled) {
-                setShareGateState({
-                  shareId: shareParam,
-                  status: 'expired',
-                  passcode: '',
-                  error: 'This shared session link has expired.',
-                  submitting: false,
-                });
+      try {
+        if (shareParam) {
+          try {
+            const statusResp = await fetch(`/api/share/status/${encodeURIComponent(shareParam)}`);
+            if (statusResp.ok) {
+              const st = (await statusResp.json()) as {
+                hasPasscode?: boolean;
+                expired?: boolean;
+              };
+              if (st.expired) {
+                if (!cancelled) {
+                  setShareGateState({
+                    shareId: shareParam,
+                    status: 'expired',
+                    passcode: '',
+                    error: 'This shared session link has expired.',
+                    submitting: false,
+                  });
+                }
+                return;
               }
-              return;
-            }
-            if (st.hasPasscode) {
-              if (!cancelled) {
-                setShareGateState({
-                  shareId: shareParam,
-                  status: 'locked',
-                  passcode: '',
-                  error: null,
-                  submitting: false,
-                });
+              if (st.hasPasscode) {
+                if (!cancelled) {
+                  setShareGateState({
+                    shareId: shareParam,
+                    status: 'locked',
+                    passcode: '',
+                    error: null,
+                    submitting: false,
+                  });
+                }
+                return;
               }
-              return;
             }
+            const doc = await fetchPublicShare(shareParam);
+            if (!cancelled && doc) {
+              setSharedScene(doc);
+              setActiveView('editor');
+            }
+          } catch (err) {
+            console.error('Failed to resolve public share link:', err);
           }
-          const doc = await fetchPublicShare(shareParam);
-          if (!cancelled && doc) {
-            setSharedScene(doc);
-            setActiveView('editor');
-          }
-        } catch (err) {
-          console.error('Failed to resolve public share link:', err);
+          return;
         }
-        return;
-      }
 
-      if (modeParam === 'open-session') {
-        try {
-          const resp = await fetch(
-            `/api/share/session?scene=${encodeURIComponent(sceneParam || '')}&mode=open-session&token=${encodeURIComponent(tokenParam || '')}`
-          );
-          const payload = (await resp.json().catch(() => ({}))) as {
-            ok?: boolean;
-            valid?: boolean;
-            expired?: boolean;
-            code?: string;
-            error?: string;
-            scene?: SceneDocument;
-            sceneSnapshot?: SceneDocument;
-          };
-          if (cancelled) return;
-          const isValid = Boolean(payload.valid ?? payload.ok);
-          if (!resp.ok || !isValid) {
-            setUrlSessionError({
-              kind: 'open-session',
-              code: payload.code,
-              title:
-                payload.expired || payload.code === 'SESSION_EXPIRED' || resp.status === 410
+        if (modeParam === 'open-session') {
+          try {
+            const resp = await fetch(
+              `/api/share/session?scene=${encodeURIComponent(sceneParam || '')}&mode=open-session&token=${encodeURIComponent(tokenParam || '')}`
+            );
+            const payload = (await resp.json().catch(() => ({}))) as {
+              ok?: boolean;
+              valid?: boolean;
+              expired?: boolean;
+              code?: string;
+              error?: string;
+              sceneId?: string;
+              scene?: SceneDocument;
+              sceneSnapshot?: SceneDocument;
+            };
+            if (cancelled) return;
+            const isValid = Boolean(payload.valid ?? payload.ok);
+            if (!resp.ok || !isValid) {
+              const isMissingBoard = payload.code === 'BOARD_NOT_FOUND';
+              setUrlSessionError({
+                kind: isMissingBoard ? 'missing-scene' : 'open-session',
+                code: payload.code,
+                title: isMissingBoard
+                  ? '404 · Board Not Found'
+                  : payload.expired || payload.code === 'SESSION_EXPIRED' || resp.status === 410
                   ? '24h Guest Open Session Expired'
                   : 'Open Session Unavailable',
-              message:
-                payload.error ||
-                'This guest Open Session link is invalid, expired, or was revoked by the board owner.',
-            });
-            return;
+                message:
+                  payload.error ||
+                  'This guest Open Session link is invalid, expired, or was revoked by the board owner.',
+              });
+              return;
+            }
+            if (sceneParam && payload.sceneId && payload.sceneId !== sceneParam) {
+              setUrlSessionError({
+                kind: 'missing-scene',
+                code: 'BOARD_NOT_FOUND',
+                title: '404 · Board Not Found',
+                message: `No board matching "${sceneParam}" exists in this workspace.`,
+              });
+              return;
+            }
+            const localMatch = sceneParam
+              ? scenesRef.current.find((s) => s.id === sceneParam && !s.isTrashed)
+              : undefined;
+            const remoteDoc = payload.sceneSnapshot || payload.scene || null;
+            const validRemoteDoc =
+              remoteDoc &&
+              !remoteDoc.isTrashed &&
+              (!sceneParam || remoteDoc.id === sceneParam)
+                ? remoteDoc
+                : null;
+            const targetDoc = localMatch || validRemoteDoc;
+            if (!targetDoc) {
+              setUrlSessionError({
+                kind: 'missing-scene',
+                code: 'BOARD_NOT_FOUND',
+                title: '404 · Board Not Found',
+                message: `No board matching "${sceneParam || 'unknown'}" exists in this workspace.`,
+              });
+              return;
+            }
+            setUrlSessionError(null);
+            if (localMatch) {
+              setActiveSceneId(localMatch.id);
+            } else {
+              setSharedScene(targetDoc);
+            }
+            setUrlViewMode(false);
+            setActiveView('editor');
+          } catch {
+            if (!cancelled) {
+              setUrlSessionError({
+                kind: 'open-session',
+                title: 'Unable to Verify Open Session',
+                message: 'Could not validate this guest session token with the server.',
+              });
+            }
           }
-          const localMatch = sceneParam
-            ? scenesRef.current.find((s) => s.id === sceneParam && !s.isTrashed)
-            : undefined;
-          const targetDoc = localMatch || payload.sceneSnapshot || payload.scene || null;
-          if (!targetDoc) {
-            setUrlSessionError({
-              kind: 'missing-scene',
-              title: '404 · Board Not Found',
-              message: `No board matching "${sceneParam || 'unknown'}" exists in this workspace.`,
-            });
-            return;
-          }
-          setUrlSessionError(null);
-          if (localMatch) {
-            setActiveSceneId(localMatch.id);
-          } else {
-            setSharedScene(targetDoc);
-          }
-          setUrlViewMode(false);
-          setActiveView('editor');
-        } catch {
-          if (!cancelled) {
-            setUrlSessionError({
-              kind: 'open-session',
-              title: 'Unable to Verify Open Session',
-              message: 'Could not validate this guest session token with the server.',
-            });
-          }
+        }
+      } finally {
+        if (!cancelled) {
+          setUrlSessionPending(false);
         }
       }
     })();
@@ -1105,7 +1136,10 @@ function AppShell() {
         const params = new URLSearchParams(window.location.search);
         const sceneParam = params.get('scene');
         const modeParam = params.get('mode');
-        if (sceneParam && modeParam !== 'open-session') {
+        if (modeParam === 'open-session') {
+          return;
+        }
+        if (sceneParam) {
           const exactMatch = targetScenes.find((s) => s.id === sceneParam && !s.isTrashed);
           if (exactMatch) {
             setActiveSceneId(exactMatch.id);
@@ -2827,6 +2861,10 @@ function AppShell() {
     );
   }
 
+  if (urlSessionPending && activeView === 'editor') {
+    return <StudioSuspenseFallback label="Verifying Session" />;
+  }
+
   if (urlSessionError) {
     return (
       <div
@@ -2849,6 +2887,7 @@ function AppShell() {
               type="button"
               data-testid="url-session-error-return-btn"
               onClick={() => {
+                setUrlSessionPending(false);
                 setUrlSessionError(null);
                 navigateToView('workspace', { replace: true });
               }}

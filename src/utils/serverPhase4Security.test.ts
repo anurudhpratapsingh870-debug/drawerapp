@@ -257,6 +257,16 @@ test('ServerGovernanceStore persists workspace members and enforces RBAC and 24h
     });
     assert.equal(valid.ok, true);
 
+    const mismatchedScene = await store2.validateShareSession({
+      sceneId: 'nonexistent_999',
+      token: 'open_qa_token_123',
+    });
+    assert.equal(mismatchedScene.ok, false);
+    if (!mismatchedScene.ok) {
+      assert.equal(mismatchedScene.status, 404);
+      assert.equal(mismatchedScene.code, 'BOARD_NOT_FOUND');
+    }
+
     const wrongToken = await store2.validateShareSession({
       sceneId: 'scene_cloud_arch',
       token: 'bad_token',
@@ -264,6 +274,25 @@ test('ServerGovernanceStore persists workspace members and enforces RBAC and 24h
     assert.equal(wrongToken.ok, false);
     if (!wrongToken.ok) {
       assert.equal(wrongToken.status, 404);
+    }
+
+    // Numeric epoch timestamps from client modal must also normalize and enforce expiration
+    await store2.setShareProtection({
+      shareId: 'scene_cloud_arch',
+      sceneId: 'scene_cloud_arch',
+      mode: 'open-session',
+      token: 'open_numeric_expired_123',
+      expiresAt: Date.now() - 10_000,
+      allowEmbed: true,
+    }, 'owner');
+    const numericExpired = await store2.validateShareSession({
+      sceneId: 'scene_cloud_arch',
+      token: 'open_numeric_expired_123',
+    });
+    assert.equal(numericExpired.ok, false);
+    if (!numericExpired.ok) {
+      assert.equal(numericExpired.status, 410);
+      assert.equal(numericExpired.expired, true);
     }
 
     await store2.setShareProtection({

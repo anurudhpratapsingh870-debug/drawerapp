@@ -28,7 +28,12 @@ export function InteractiveEmbedViewer({
   const [showEmbedModal, setShowEmbedModal] = useState(false);
   const [embedWidth, setEmbedWidth] = useState('100%');
   const [embedHeight, setEmbedHeight] = useState('600');
-  const [embedTheme, setEmbedTheme] = useState<'dark' | 'light'>('dark');
+  const [embedTheme, setEmbedTheme] = useState<'dark' | 'light'>(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('theme') === 'light' ? 'light' : 'dark';
+    }
+    return 'dark';
+  });
   const [copied, setCopied] = useState(false);
 
   if (loading) {
@@ -189,12 +194,20 @@ export function InteractiveEmbedViewer({
 
       {/* Floating Toolbar Controls */}
       <div className="absolute top-4 right-4 flex items-center gap-2 z-20">
-        <div className="flex items-center rounded-lg bg-neutral-900/90 backdrop-blur-md border border-neutral-700/60 p-1 text-white shadow-lg text-xs font-mono">
+        <div
+          className={`flex items-center rounded-lg backdrop-blur-md border p-1 shadow-lg text-xs font-mono ${
+            isLightEmbed
+              ? 'bg-white/95 border-neutral-300 text-neutral-900'
+              : 'bg-neutral-900/92 border-neutral-700/70 text-white'
+          }`}
+        >
           <button
             type="button"
             onClick={handleZoomOut}
             aria-label="Zoom out"
-            className="px-2 py-1 hover:bg-neutral-800 rounded transition-colors cursor-pointer"
+            className={`px-2 py-1 rounded transition-colors cursor-pointer ${
+              isLightEmbed ? 'hover:bg-neutral-100' : 'hover:bg-neutral-800'
+            }`}
           >
             -
           </button>
@@ -203,7 +216,9 @@ export function InteractiveEmbedViewer({
             onClick={handleResetView}
             aria-label="Reset view"
             title="Reset zoom and pan"
-            className="px-2 py-1 hover:bg-neutral-800 rounded transition-colors min-w-[54px] text-center cursor-pointer"
+            className={`px-2 py-1 rounded transition-colors min-w-[54px] text-center tabular-nums cursor-pointer ${
+              isLightEmbed ? 'hover:bg-neutral-100' : 'hover:bg-neutral-800'
+            }`}
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -211,7 +226,9 @@ export function InteractiveEmbedViewer({
             type="button"
             onClick={handleZoomIn}
             aria-label="Zoom in"
-            className="px-2 py-1 hover:bg-neutral-800 rounded transition-colors cursor-pointer"
+            className={`px-2 py-1 rounded transition-colors cursor-pointer ${
+              isLightEmbed ? 'hover:bg-neutral-100' : 'hover:bg-neutral-800'
+            }`}
           >
             +
           </button>
@@ -219,7 +236,11 @@ export function InteractiveEmbedViewer({
             <button
               type="button"
               onClick={handleResetView}
-              className="px-2 py-1 ml-0.5 text-[11px] text-indigo-300 hover:bg-neutral-800 rounded transition-colors cursor-pointer"
+              className={`px-2 py-1 ml-0.5 text-[11px] rounded transition-colors cursor-pointer ${
+                isLightEmbed
+                  ? 'text-indigo-700 hover:bg-neutral-100'
+                  : 'text-indigo-300 hover:bg-neutral-800'
+              }`}
             >
               Reset
             </button>
@@ -229,7 +250,11 @@ export function InteractiveEmbedViewer({
         <button
           type="button"
           onClick={() => setShowEmbedModal(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900/90 backdrop-blur-md border border-neutral-700/60 hover:bg-neutral-800 text-neutral-200 text-xs font-medium shadow-lg transition-colors cursor-pointer"
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg backdrop-blur-md border text-xs font-medium shadow-lg transition-colors cursor-pointer ${
+            isLightEmbed
+              ? 'bg-white/95 border-neutral-300 hover:bg-neutral-100 text-neutral-900'
+              : 'bg-neutral-900/92 border-neutral-700/70 hover:bg-neutral-800 text-neutral-100'
+          }`}
         >
           <IconCopy className="w-3.5 h-3.5" />
           Embed Code
@@ -238,10 +263,22 @@ export function InteractiveEmbedViewer({
 
       {/* Floating Brand & Scene Footer */}
       <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between pointer-events-none z-20">
-        <div className="pointer-events-auto flex items-center gap-3 px-3.5 py-2 rounded-lg bg-neutral-950/85 backdrop-blur-md border border-neutral-800 text-white shadow-xl">
+        <div
+          data-testid="embed-footer-card"
+          className={`pointer-events-auto flex items-center gap-3 px-3.5 py-2 rounded-lg backdrop-blur-md border shadow-xl ${
+            isLightEmbed
+              ? 'bg-white/95 border-neutral-300 text-neutral-900'
+              : 'bg-neutral-950/92 border-neutral-800 text-white'
+          }`}
+        >
           <div className="flex flex-col">
             <span className="text-xs font-semibold">{scene.title}</span>
-            <span className="text-[10px] text-neutral-400 font-mono">
+            <span
+              data-testid="embed-footer-subtitle"
+              className={`text-[10.5px] font-mono tabular-nums ${
+                isLightEmbed ? 'text-neutral-700' : 'text-neutral-300'
+              }`}
+            >
               Calque Interactive Embed • {scene.elements.filter((e) => !e.isDeleted).length} elements • Drag to pan
             </span>
           </div>

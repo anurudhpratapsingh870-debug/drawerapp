@@ -1006,7 +1006,7 @@ export class ServerGovernanceStore {
       sceneSnapshot?: Record<string, unknown>;
       passcode?: string;
       clearPasscode?: boolean;
-      expiresAt?: string | null;
+      expiresAt?: string | number | null;
     },
     actor = 'admin'
   ): Promise<{ shareId: string; hasPasscode: boolean; expiresAt: string | null; revoked?: boolean }> {
@@ -1052,7 +1052,11 @@ export class ServerGovernanceStore {
       existing.passcodeHash = derived;
     }
     if (input.expiresAt !== undefined) {
-      existing.expiresAt = input.expiresAt;
+      if (typeof input.expiresAt === 'number' && Number.isFinite(input.expiresAt)) {
+        existing.expiresAt = new Date(input.expiresAt).toISOString();
+      } else if (typeof input.expiresAt === 'string' || input.expiresAt === null) {
+        existing.expiresAt = input.expiresAt;
+      }
     } else if (input.mode === 'open-session' && !existing.expiresAt) {
       existing.expiresAt = new Date(Date.now() + 24 * 3600_000).toISOString();
     }
@@ -1088,12 +1092,21 @@ export class ServerGovernanceStore {
       rec.shareProtections[shareId] ||
       Object.values(rec.shareProtections).find((entry) => entry.token === shareId);
     if (!p) return { exists: false, hasPasscode: false, expired: false, expiresAt: null };
-    const expired = p.expiresAt ? Date.parse(p.expiresAt) < Date.now() : false;
+    const rawExpires = p.expiresAt as unknown;
+    const expiresMs =
+      typeof rawExpires === 'number'
+        ? rawExpires
+        : typeof rawExpires === 'string' && /^\d+$/.test(rawExpires.trim())
+        ? Number(rawExpires.trim())
+        : typeof rawExpires === 'string'
+        ? Date.parse(rawExpires)
+        : NaN;
+    const expired = Number.isFinite(expiresMs) ? expiresMs < Date.now() : false;
     return {
       exists: true,
       hasPasscode: Boolean(p.passcodeHash),
       expired,
-      expiresAt: p.expiresAt || null,
+      expiresAt: Number.isFinite(expiresMs) ? new Date(expiresMs).toISOString() : p.expiresAt || null,
       mode: p.mode,
       sceneId: p.sceneId,
       allowEmbed: p.allowEmbed !== false,
@@ -1118,6 +1131,7 @@ export class ServerGovernanceStore {
         ok: false;
         status: 403 | 404 | 410;
         expired?: boolean;
+        code?: 'SESSION_EXPIRED' | 'BOARD_NOT_FOUND';
         error: string;
       }
   > {
@@ -1140,13 +1154,15 @@ export class ServerGovernanceStore {
       };
     }
 
-    const entry =
+    const exactSceneEntry = params.sceneId
+      ? Object.values(rec.shareProtections).find(
+          (p) => (p.token === token || p.shareId === token) && p.sceneId === params.sceneId
+        )
+      : undefined;
+    const fallbackTokenEntry =
       rec.shareProtections[token] ||
-      Object.values(rec.shareProtections).find(
-        (p) =>
-          (p.token === token || p.shareId === token) &&
-          (!params.sceneId || p.sceneId === params.sceneId)
-      );
+      Object.values(rec.shareProtections).find((p) => p.token === token || p.shareId === token);
+    const entry = exactSceneEntry || fallbackTokenEntry;
 
     if (!entry) {
       return {
@@ -1162,19 +1178,37 @@ export class ServerGovernanceStore {
         error: 'This board has been switched back to private access.',
       };
     }
-    if (entry.expiresAt && Date.parse(entry.expiresAt) < Date.now()) {
+    const rawExpires = entry.expiresAt as unknown;
+    const expiresMs =
+      typeof rawExpires === 'number'
+        ? rawExpires
+        : typeof rawExpires === 'string' && /^\d+$/.test(rawExpires.trim())
+        ? Number(rawExpires.trim())
+        : typeof rawExpires === 'string'
+        ? Date.parse(rawExpires)
+        : NaN;
+    if (Number.isFinite(expiresMs) && expiresMs < Date.now()) {
       return {
         ok: false,
         status: 410,
         expired: true,
+        code: 'SESSION_EXPIRED',
         error: 'This 24h Open Session link has expired.',
+      };
+    }
+    if (params.sceneId && entry.sceneId !== params.sceneId) {
+      return {
+        ok: false,
+        status: 404,
+        code: 'BOARD_NOT_FOUND',
+        error: `No active board matches "${params.sceneId}" for this shared session.`,
       };
     }
 
     return {
       ok: true,
       mode: entry.mode || requestedMode,
-      expiresAt: entry.expiresAt || null,
+      expiresAt: Number.isFinite(expiresMs) ? new Date(expiresMs).toISOString() : entry.expiresAt || null,
       sceneId: entry.sceneId,
       allowEmbed: entry.allowEmbed !== false,
       hasPasscode: Boolean(entry.passcodeHash),
@@ -1191,7 +1225,16 @@ export class ServerGovernanceStore {
       rec.shareProtections[shareId] ||
       Object.values(rec.shareProtections).find((entry) => entry.token === shareId);
     if (!p) return { ok: true, expired: false };
-    if (p.expiresAt && Date.parse(p.expiresAt) < Date.now()) {
+    const rawExpires = p.expiresAt as unknown;
+    const expiresMs =
+      typeof rawExpires === 'number'
+        ? rawExpires
+        : typeof rawExpires === 'string' && /^\d+$/.test(rawExpires.trim())
+        ? Number(rawExpires.trim())
+        : typeof rawExpires === 'string'
+        ? Date.parse(rawExpires)
+        : NaN;
+    if (Number.isFinite(expiresMs) && expiresMs < Date.now()) {
       return { ok: false, expired: true };
     }
     if (!p.passcodeHash || !p.passcodeSalt) return { ok: true, expired: false };

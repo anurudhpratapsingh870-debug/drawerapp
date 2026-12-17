@@ -141,7 +141,10 @@ export function WorkspaceShareModal({
           token: patch.shareLinkToken || scene.shareLinkToken || scene.shareId,
           allowEmbed: patch.allowEmbed !== false,
           passwordHint: patch.sharePasswordHint,
-          expiresAt: patch.openSessionExpiresAt || null,
+          expiresAt:
+            typeof patch.openSessionExpiresAt === 'number'
+              ? new Date(patch.openSessionExpiresAt).toISOString()
+              : null,
           sceneSnapshot: patch.shareMode === 'private' ? undefined : scene,
         }),
       });

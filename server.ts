@@ -1859,20 +1859,33 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
         ok: false,
         valid: false,
         expired: Boolean(checked.expired),
-        code: checked.expired ? 'SESSION_EXPIRED' : undefined,
+        code: checked.code || (checked.expired ? 'SESSION_EXPIRED' : undefined),
         error: checked.error,
       });
       return;
     }
-    let scene = checked.sceneSnapshot;
+    const existing = await readPersistedWorkspace();
+    const matched = existing?.scenes.find(
+      (s) => s && typeof s === 'object' && (s as { id?: string }).id === checked.sceneId
+    ) as (Record<string, unknown> & { isTrashed?: boolean }) | undefined;
+    if (matched?.isTrashed) {
+      res.status(404).json({
+        ok: false,
+        valid: false,
+        code: 'BOARD_NOT_FOUND',
+        error: `Board "${checked.sceneId}" has been deleted or moved to Trash.`,
+      });
+      return;
+    }
+    const scene = checked.sceneSnapshot || (matched && typeof matched === 'object' ? matched : undefined);
     if (!scene) {
-      const existing = await readPersistedWorkspace();
-      const matched = existing?.scenes.find(
-        (s) => s && typeof s === 'object' && (s as { id?: string }).id === checked.sceneId
-      );
-      if (matched && typeof matched === 'object') {
-        scene = matched as Record<string, unknown>;
-      }
+      res.status(404).json({
+        ok: false,
+        valid: false,
+        code: 'BOARD_NOT_FOUND',
+        error: `No active board matching "${sceneId || checked.sceneId}" was found.`,
+      });
+      return;
     }
     res.json({
       ok: true,
@@ -1882,8 +1895,8 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       sceneId: checked.sceneId,
       allowEmbed: checked.allowEmbed,
       hasPasscode: checked.hasPasscode,
-      scene: scene || null,
-      sceneSnapshot: scene || null,
+      scene,
+      sceneSnapshot: scene,
     });
   });
 
