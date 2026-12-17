@@ -1,46 +1,63 @@
-# Master Engineering Prompt — Studio 7: Calque Atlas (`/app/atlas`)
+# V2 Master Engineering Prompt — Studio 7: Calque Atlas (`/app/atlas`)
 **Target Competitor Benchmark**: **Spotify Backstage** & **IcePanel**  
 **Primary Files**:  
 - `src/components/atlas/AtlasStudioApp.tsx`, `src/components/atlas/AtlasTopologyCanvas.tsx`, `src/components/atlas/AtlasNodeSidecar.tsx`  
 - `src/components/atlas/AtlasSpatialCanvas.tsx`, `src/components/atlas/AtlasDecisionMatrixView.tsx`, `src/components/atlas/AtlasOutlineView.tsx`, `src/components/atlas/AtlasTreeMatrixView.tsx`, `src/components/atlas/AtlasExperienceOverlays.tsx`  
-- `src/utils/atlasEngine.ts`, `src/utils/signatureCanvasRenderer.ts`
+- `src/utils/atlasEngine.ts`, `src/utils/signatureCanvasRenderer.ts`, `src/utils/crossAppBridgeEngine.ts`
 
 ---
 
-## Copy-Paste AI Studio / Engineering Prompt
+## Copy-Paste AI Studio Prompt (Run 1 Studio Per Session)
 
-> Elevate **Calque Atlas (`/app/atlas`)** — which now has working `Topology 8` SRE cards, VPC zone dragging, SLA pills, Outage Radar Aura, Dependency Trace, `Clear Spotlight`, and clean `1280×800` clearance — from a dual Strategy + SRE tool into a cohesive, flagship **Spotify Backstage + IcePanel** Service Catalog & Topology platform.
+> Upgrade **Calque Atlas (`/app/atlas`)** — keeping all recently merged & verified `Topology 8` capabilities (SRE fields, SLA breach pills, Outage Radar Aura, Dependency Trace, VPC group drag, `Clear Spotlight` dismissal, and `cardW=220` sidecar clearance at `1280×800`) — into a unified, world-class **Spotify Backstage + IcePanel** Service Catalog & Live Architecture Explorer. Execute strictly across **Phase A → Phase D**.
 >
-> ### 1. Exact UX & Functional Refinements to Fix
-> 1. **Unify Entry Mental Model (`Topology 8` SRE Mode vs. Mind Map Chrome in `AtlasStudioApp.tsx`)**:
->    - **Problem**: When opening an SRE Topology map (`/app/atlas`), the top bar still emphasizes mind-mapping verbs (`+ Branch`, `Depth L1 / L2 / All`, `Mind 1`, `Logic 2`, `Org 3`), which makes first-time SRE users feel they opened a Mind Mapper until discovering tab `8 Topology`.
->    - **Required Fix**: Make the primary CTA and labels context-aware when `atlasState.viewMode === 'topology'` (or SRE template active):
->      - Primary CTA reads **`+ Add Service`** (instead of `+ Add Branch`); sub-bar shows Cloud Filter (`All / AWS / GCP / On-Prem`), Tier Filter (`Tier-1 / Tier-2 / Tier-3`), and Health Summary counters (`6 Healthy · 1 Degraded · 1 Outage`) cleanly right in the sub-bar!
->      - When loading `atlas-service-topology` starter or migrating from Architecture Schema/Flow, default `viewMode` straight into **`topology`** (`Topology 8`).
-> 2. **Upgrade Explicit Numeric SLA Threshold Configuration (`AtlasNodeSidecar.tsx`, `atlasEngine.ts`)**:
->    - **Problem**: `isSlaMetricBreached` currently infers breaches by parsing freeform text strings (`"p99: 42ms · 99.99%"`). Unconventional strings like `"latency ~300"` fail breach detection silently.
->    - **Required Fix**: Add structured inspector inputs in `AtlasNodeSidecar.tsx` (`Observed p99 (ms)`, `Target SLO p99 (ms)`, `Availability (%)`, `Target SLO (%)`) that auto-format the docked SLA Metric Pill AND drive deterministic visual breach highlighting (`crimson` border + breach badge when `observed > target`).
-> 3. **Preserve Clean Spacing & Zero Overlap Across All 8 Views at `1280×800` & `900×800`**:
->    - Keep verified `cardW = 220` topology clearance (`maxCardRight <= sidecarLeft`) even when adding 4–5 columns via horizontal pan/scroll wrapper inside `AtlasTopologyCanvas` + interactive Zoom (`- / 100% / + / Fit`) inside `Topology 8` (currently missing pan/zoom controls directly on the topology stage compared to `SpatialCanvas`).
+> ---
 >
-> ### 2. Missing Features & Subfeatures vs. Spotify Backstage & IcePanel (Implement All)
-> 1. **Spotify Backstage `catalog-info.yaml` Import / Export (`atlasEngine.ts`, Export/Import Modal)**:
->    - Support pasting or uploading standard Backstage `catalog-info.yaml` (`kind: Component`, `spec.type: service`, `spec.lifecycle: production`, `spec.owner`, `spec.dependsOn`, `metadata.annotations`) to spawn services + dependencies in `Topology 8`, plus 1-click **"Export catalog-info.yaml"**!
+> ## PHASE A: Verified UX Reworks & Micro-UI Polish
+>
+> ### A1. Contextual Framing & Numeric Precision to Fix
+> 1. **Fix Split Mind-Map vs. SRE Catalog Onboarding Identity (`AtlasStudioApp.tsx`)**:
+>    - **Root UX Friction**: On load, the header CTA says **`+ Add Branch`**, sub-bar says **`Depth L1/L2/All`**, and views `1–7` read like a Mind Mapper—hiding Atlas's true SRE Service Catalog (`Topology 8`).
+>    - **Exact Fix**:
+>      - When an SRE Topology template (`atlas-service-topology` or boards imported from Schema/Cloud Scanner) opens, default `viewMode` directly to **`topology`** (`Topology 8`) cleanly!
+>      - In `topology` mode, dynamically adapt chrome copy: CTA reads **`+ Add Service`**, sub-bar shows **Cloud Switcher (`All / AWS / GCP / On-Prem`)**, **Tier Filter (`All / Tier-1 / Tier-2`)**, **Environment Switcher (`Prod / Staging / Dev`)**, and live **Health Counter Pill (`6 Healthy · 1 Degraded · 1 Outage`)**!
+> 2. **Upgrade Freeform SLA String Parsing to Structured Numeric Threshold Inputs (`AtlasNodeSidecar.tsx`, `atlasEngine.ts`)**:
+>    - **Root Limitation**: `isSlaMetricBreached` currently parses heuristic strings (`"p99: 42ms · 99.99%"`), missing custom text like `"latency ~300"`.
+>    - **Exact Fix**: Expose clean structured fields right inside `AtlasNodeSidecar`: **`Observed p99 (ms)`**, **`Target SLO p99 (ms)`**, **`Availability (%)`**, and **`Target Uptime (%)`**. Sync edits into the docked SLA pill (`p99: 310ms > 100ms SLO · BREACH`) and evaluate red breach alerts deterministically (`observedP99 > targetP99 || uptime < targetUptime`).
+> 3. **Add Native Zoom / Pan / Fit Controls Directly on `Topology 8` (`AtlasTopologyCanvas.tsx`)**:
+>    - Add smooth mouse-wheel/drag pan + `- / 100% / + / Fit View (Shift+1)` bottom-left controls directly inside `AtlasTopologyCanvas` (preserving `maxCardRight <= sidecarLeft` at default `1280×800` while letting 15+ node topologies scale comfortably!).
+>
+> ### A2. Small-UI Details & Micro-Interactions ("IcePanel Polish")
+> - **Search Match Auto-Center & Flash (`Cmd+F` / Search Box)**: Typing `"Postgres"` dims unrelated services cleanly *and* adds a `"Focus Match"` / click-to-pan jump flashing a crisp ring around matching cards (`0`-match banner stays cleanly dismissible).
+> - **Right-Click Card Menu**: Right-clicking a Service card offers `Trace Dependencies`, `Simulate Blast Radius`, `Add Downstream Service`, `Toggle Healthy/Degraded/Outage`, `Copy Runbook Link`, `Delete Service`.
+> - **Clickable Runbook & Repo Verification Badges**: Render crisp external-link icons + URL validation (`http/https` check preventing `javascript:` XSS) on Runbook, On-Call, and Repo fields in `AtlasNodeSidecar`.
+> - **Undo Toast & Empty Topology State**: Deleting a service or detaching from a VPC shows a bottom Undo toast; empty topology boards offer a 1-click **"Load Production SRE Starter"** card.
+>
+> ---
+>
+> ## PHASE B: Bare-Minimum Competitor Parity Checklist (Backstage + IcePanel)
+> 1. **Spotify Backstage `catalog-info.yaml` Importer & Exporter (`atlasEngine.ts`, Export/Import Modal)**:
+>    - Parse standard Backstage YAML entities (`apiVersion: backstage.io/v1alpha1`, `kind: Component / API / Resource`, `spec.type`, `spec.lifecycle`, `spec.owner`, `spec.dependsOn`, `metadata.annotations`) into `Topology 8` cards + dependency edges AND export any Atlas graph cleanly back to `catalog-info.yaml`!
 > 2. **Production Readiness / Service Maturity Scorecards (`AtlasStudioApp.tsx`, `AtlasNodeSidecar.tsx`)**:
->    - Compute a real **SRE Readiness Score (`0–100%`)** per service and workspace (`+25% Tier assigned`, `+25% On-Call & Runbook URL present`, `+25% SLA Target defined`, `+25% Repo URL & VPC assigned`), surfacing Bronze / Silver / Gold readiness badges right on cards & `Table 5`.
-> 3. **IcePanel-Style Packet Flow Walkthroughs Inside `Topology 8` (`AtlasTopologyCanvas.tsx`)**:
->    - Add interactive animated **Traffic Flow Stories** right inside `Topology 8` (e.g., `"Checkout Request Path: API GW -> Auth -> Billing -> Postgres Primary"` with Next/Prev/Play stepping and glowing sequence labels `1`, `2`, `3` along dependency edges).
-> 4. **C4 Internal Component Drill-Down Within Topology Containers**:
->    - Allow grouping internal queues/workers inside a Tier-1 Service card with expand/drill capability (`L2 -> L3`) directly inside Topology view without switching out to Mind Map tabs.
-> 5. **Live Webhook / Mock Prometheus / Datadog Endpoint Pull (`AtlasNodeSidecar.tsx`)**:
->    - Add optional `"Sync Telemetry JSON"` endpoint / paste tester updating live `p99`, error rate %, and `Healthy/Degraded/Outage` states dynamically across multiple services at once.
+>    - Compute deterministic **SRE Readiness % (`0–100%`)** per service (`+20% Criticality Tier`, `+20% Runbook URL`, `+20% On-Call Schedule`, `+20% Numeric SLO Target`, `+20% Repo URL & VPC Boundary`), showing Gold/Silver/Bronze readiness pills on cards and team rollup stats in `Table 5`.
+> 3. **Circular Dependency Detector & Team Cost/Risk Rollup View (`atlasEngine.ts`, `AtlasTopologyCanvas.tsx`)**:
+>    - Detect circular runtime calls (`Service A → Service B → Service A`), highlighting cycle edges in amber with warning banner, and show per-**Owning Team** card rollup (`Checkout Squad: 3 Services · 1 Outage · $940/mo`).
+> 4. **IcePanel Interactive Packet Flow Stories Inside `Topology 8` (`AtlasTopologyCanvas.tsx`)**:
+>    - Author & play multi-step animated request journeys (`Step 1: API GW → Step 2: Auth Service → Step 3: Billing → Step 4: Postgres`) directly across `Topology 8` nodes with Play / Step Forward / Step Back / Reset controls and glowing edge step pills `1`, `2`, `3`.
+> 5. **Telemetry JSON Snapshot Ingestor**: Paste/fetch JSON service metrics (`[{ id, p99Ms, errorRate, status }]`) inside `Topology 8` to update multiple services' Health Auras and SLA pills simultaneously!
 >
-> ### 3. UI/UX & Dark Mode Standards
-> - Ensure all `Topology 8` VPC boundary boxes, dependency trace blue halos, outage crimson radar auras, and SLA breach pills render cleanly in Dark Mode (`#0e0e10` canvas, high-contrast card text, zero clipping behind the `340px` right sidecar).
+> ---
 >
-> ### 4. Required Unit & Live Verification Tests
-> - Unit tests (`atlasEngine.test.ts`): `catalog-info.yaml` round-trip parser/exporter, structured SLO threshold breach evaluation (`observedP99 > targetP99`), and SRE Readiness Scorecard math.
-> - Live Playwright Verification:
->   1. Open `/app/atlas` -> switch to `Topology 8` -> verify header CTA adapts to `+ Add Service`, title (`>= 110px` wide) doesn't squash, and all cards stay left of sidecar (`maxCardRight <= sidecarLeft`) at `1280×800`.
->   2. Edit structured SLO `Observed p99 = 320ms` vs `Target = 100ms` -> verify SLA pill turns crimson breach state immediately -> toggle `Outage` -> test `Clear Spotlight` dismisses banner cleanly.
->   3. Import sample `catalog-info.yaml` -> confirm services + dependencies spawn in VPC groups with Readiness Scorecard badges -> test Traffic Flow Next/Prev stepping.
+> ## PHASE C: "Above the Competition" Moat Feature
+> - **Cross-Suite Incident Review Pack (`Topology 8 → Deck / Plan`, `crossAppBridgeEngine.ts`)**:
+>   - When simulating a **Redis Blast Radius** or toggling a service to **Outage**, offer a 1-click **"Create Incident Deck + Remediation Tasks →"** CTA directly inside the Blast Radius banner that opens a live Executive Postmortem Slide in **Calque Deck** *and* seeds P0 remediation items in **Calque Plan**!
+>
+> ---
+>
+> ## PHASE D: Mandatory Unit & Playwright Verification Gates
+> - **Unit Tests (`atlasEngine.test.ts`)**: Backstage `catalog-info.yaml` bidirectional round-trip, structured `observedP99 > targetP99` breach checks, circular dependency detection, and Readiness Scorecard % math.
+> - **Playwright E2E Checklist (`http://localhost:3000/app/atlas`)**:
+>   1. Open `Topology 8` at `1280×800` → verify `+ Add Service` header, readable title (`>= 110px`), zero clipping under sidecar (`maxCardRight <= sidecarLeft`), and working zoom/pan controls.
+>   2. Set structured `Observed p99 = 350` vs `Target SLO = 100` → confirm red SLA breach pill immediately → toggle `Outage` → verify Blast Radius banner + `Clear Spotlight` dismissal.
+>   3. Import Backstage `catalog-info.yaml` → verify services + dependencies + Readiness badges spawn → run Traffic Flow stepping (`1 → 2 → 3`).
+>   4. Test `Table 5`, `Matrix 7`, and Dark Mode (`0` clipping, `0` console errors).

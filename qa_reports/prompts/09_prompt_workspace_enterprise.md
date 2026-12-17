@@ -1,52 +1,69 @@
-# Master Engineering Prompt — Studio 9: Workspace & Enterprise Platform (`/workspace`, `/embed/:sceneId`)
+# V2 Master Engineering Prompt — Studio 9: Workspace & Enterprise Platform (`/workspace`, `/embed/:sceneId`)
 **Target Competitor Benchmark**: **Notion Enterprise** & **Miro Enterprise**  
 **Primary Files**:  
 - `src/App.tsx`, `src/components/WorkspaceDashboard.tsx`, `src/components/workspace/WorkspaceTeamPlanView.tsx`  
 - `src/components/workspace/WorkspaceShareModal.tsx`, `src/components/workspace/NotificationInboxDrawer.tsx`, `src/components/workspace/WorkspaceConnectorsPanel.tsx`, `src/components/workspace/CrossAppPromoteModal.tsx`  
 - `src/components/modals/CloudScannerModal.tsx`, `src/components/modals/EraserbotGitSyncModal.tsx`  
-- `src/components/embed/InteractiveEmbedViewer.tsx`, `src/components/LocalVaultPanel.tsx`  
-- `server.ts`, `src/utils/serverGovernanceStore.ts`, `src/utils/serverAtomicWrite.ts`, `src/utils/workspaceGovernanceEngine.ts`, `src/utils/projectSpacesEngine.ts`, `src/utils/cloudScannerEngine.ts`, `src/utils/eraserbotEngine.ts`, `src/utils/workspaceHubEngine.ts`
+- `src/components/embed/InteractiveEmbedViewer.tsx`, `src/components/LocalVaultPanel.tsx`, `src/components/editor/SceneHistoryDrawer.tsx`, `src/components/ShortcutsModal.tsx`  
+- `server.ts`, `src/utils/serverGovernanceStore.ts`, `src/utils/serverAtomicWrite.ts`, `src/utils/workspaceGovernanceEngine.ts`, `src/utils/projectSpacesEngine.ts`, `src/utils/cloudScannerEngine.ts`, `src/utils/eraserbotEngine.ts`, `src/utils/workspaceHubEngine.ts`, `src/utils/sceneDiff.ts`
 
 ---
 
-## Copy-Paste AI Studio / Engineering Prompt
+## Copy-Paste AI Studio Prompt (Run 1 Studio Per Session)
 
-> Harden **Workspace & Enterprise Platform (`/workspace`, `/embed/:sceneId`, `?mode=open-session`, `server.ts`)** to **Notion Enterprise + Miro Enterprise** production security, routing accuracy, DevOps clarity, and granular collaboration governance. Preserve all fixes already verified (Windows `EPERM` `safeAtomicWriteFile`, Trash view `searchScenesDeep` bypass, `Viewer` RBAC gates, ISO timestamps, duplicate scene ID dedup) and resolve every remaining gap below.
+> Harden **Workspace & Enterprise Platform (`/workspace`, `/embed/:sceneId`, `?mode=open-session`, `server.ts`)** into a **9.8/10 Notion Enterprise + Miro Enterprise** multi-studio hub. Preserve every verified Round-2 fix (Windows `EPERM` `safeAtomicWriteFile`, Trash `searchScenesDeep` bypass, ISO timestamps, `Viewer` RBAC gates, duplicate scene ID dedup) while fixing all remaining routing, ACL, version-diff, and enterprise polish gaps below.
 >
-> ### 1. Exact Security, Routing & UX Defects to Fix (Zero Tolerance)
-> 1. **Fix Valid Open-Session Token + Invalid/Missing `?scene=` Silent Fallback (`App.tsx:840-857`, `server.ts`)**:
->    - **Bug**: Visiting `/?mode=open-session&token=<VALID_TOKEN>&scene=nonexistent_999` passes token validation on `/api/share/session` and then renders `payload.sceneSnapshot` from the token (opening an unrelated/blank Schema canvas) instead of flagging `404 · Board Not Found`!
->    - **Required Fix**:
->      - In `App.tsx:843` and server `/api/share/session`: when an explicit `sceneParam` is provided in the URL, strictly check `(localMatch?.id === sceneParam) || (payload.sceneSnapshot?.id === sceneParam)`! If `sceneParam` does not match the token's authorized scene or no matching non-trashed board exists, display the explicit **`404 · Board Not Found`** (`urlSessionError`) state cleanly instead of opening another board!
-> 2. **Clear Persistent Status Filter Pill State (`Shared Live`, `Open Comments`) on Navigation (`WorkspaceDashboard.tsx`)**:
->    - Currently `statusFilter` (`'shared' | 'comments'`) stays latched silently if users switch to `Trash`/`Archived` (where the filter bar is hidden) and return or move around collections. Reset transient status filters cleanly (or show an explicit `"Filtered by Shared Live · Clear ×"` banner across all collection views) so boards never look mysteriously missing.
-> 3. **Clarify Live vs. Sandbox Mode on `Eraserbot CI` & `Cloud Scanner` (`EraserbotGitSyncModal.tsx`, `CloudScannerModal.tsx`)**:
->    - Explicitly display a crisp badge (`"Sandbox Simulation Mode · Configure GitHub / AWS Credentials in Connectors to Sync Live"`) whenever no live GitHub token or AWS/GCP read-only role is configured, while keeping PR inbox notifications and `DRIFT FOUND` diagram imports working seamlessly.
->    - Also allow `Cloud Scanner` imported assets to place smartly in free canvas coordinates (avoiding stacking at `(100, 100)` over existing boards when appending into an existing canvas).
-> 4. **Sharpen Light-Mode Contrast on `/embed/:sceneId` Footer Subtitle (`InteractiveEmbedViewer.tsx`)**:
->    - Increase Light Mode text contrast on bottom-left board/zoom metadata subtitle (`>= 4.5:1`) and ensure default seeded demo boards referenced in docs (`scene_cloud_arch`) are cleanly shareable or auto-point `/embed/` tests cleanly when active.
+> ---
 >
-> ### 2. Missing Features & Subfeatures vs. Notion Enterprise & Miro Enterprise (Implement All)
-> 1. **Granular Board-Level ACLs & Team-Scoped Access (`workspaceGovernanceEngine.ts`, `WorkspaceShareModal.tsx`, `server.ts`)**:
->    - Beyond workspace-wide `Owner / Admin / Editor / Viewer`, support per-board **Access Policy** (`Workspace Inherited` vs. `Restricted to Teams / Specific Members`, e.g., `"Platform Team: Edit · Everyone Else: No Access / View Only"`), enforced cleanly on `/api/workspace/scenes/:id` and UI Open/Edit buttons!
-> 2. **Server-Side Write Guard Verification Across Studio Mutations (`server.ts`, `App.tsx`)**:
->    - When `Viewer` opens an existing board via `Open`, launch the studio canvas in **strict Read-Only / View Mode** (`viewModeEnabled = true`, comment-only or view-only based on ACL) AND reject unauthorized `PUT /api/workspace/scenes/:id` calls on the server with `403 Forbidden`.
-> 3. **Visual Cross-Studio Version History & Milestone Checkpoints (`SceneHistoryDrawer.tsx`, `sceneDiff.ts`)**:
->    - Wire `sceneDiff.ts` into `SceneHistoryDrawer` across studios so users can name checkpoints (`"Pre-v2 Refactor"`), inspect real element counts (`+4 Added, 2 Modified, 1 Deleted`), highlight diffed items, and restore cleanly.
-> 4. **Audit Log CSV/JSON Export & Compliance Filters (`WorkspaceTeamPlanView.tsx`)**:
->    - Add date-range + actor + action filtering and **Export Security Audit CSV / SIEM JSON** button cleanly gated to `Admin` / `Owner` roles.
-> 5. **Board-Level SAML/SCIM Setup Wizard & OAuth Connector Test Harness (`WorkspaceConnectorsPanel.tsx`)**:
->    - Show real IdP metadata fields (`ACS URL`, `Entity ID`, `Certificate`), SCIM Bearer provisioning endpoint preview + copyable token status, and SSRF-validated webhook delivery history (`200 OK` / `4xx` response log with latency ms).
-> 6. **Clean Peer-Dependency Resolution (`package.json`)**:
->    - Resolve `vite` vs `esbuild` optional peer mismatch so plain `npm install` succeeds cleanly without requiring `--legacy-peer-deps`, and eliminate `/dev-sw.js` console error on dev routes.
+> ## PHASE A: Verified Routing, Security & Micro-UI Fixes
 >
-> ### 3. UI/UX & Layout Standards
-> - All Workspace views (`Home`, `Starred`, `Shared`, `Project Spaces`, `Libraries`, `Templates`, `Backups`, `Team & Plan`, `Trash`), modals, and `/embed/:sceneId` must render with **0 console errors**, **0 page errors**, human-readable relative timestamps, `>= 4.5:1` Light/Dark contrast, and responsive mobile drawer layout (`390×844`).
+> ### A1. Critical Remaining Defects to Fix
+> 1. **Fix Valid Open-Session Token + Nonexistent `?scene=` Silent Fallback (`App.tsx:840-857`, `server.ts`)**:
+>    - **Root Bug**: Opening `/?mode=open-session&token=<VALID_TOKEN>&scene=nonexistent_999` passes `/api/share/session` token validation and renders `payload.sceneSnapshot` (loading another/blank Schema board) instead of throwing `404 · Board Not Found`.
+>    - **Exact Fix**: Both `/api/share/session` and `App.tsx:843` must strictly validate that `sceneParam` (when supplied) matches the authorized shared scene ID (`targetDoc.id === sceneParam` and `!targetDoc.isTrashed`). On mismatch or unknown scene ID, display explicit **`404 · Board Not Found`** (`urlSessionError`) with zero fallback to other workspace boards!
+> 2. **Clear or Surface Persistent Status Filter Latch (`WorkspaceDashboard.tsx`)**:
+>    - When `statusFilter` (`'shared' | 'comments'`) or `selectedTagFilter` is active, show a sticky compact `"Active Filter: Shared Live · Clear ×"` pill across ALL board sections (`Home`, `Starred`, Folders) OR clear transient filters cleanly when switching sidebar views so boards never appear silently missing.
+> 3. **Clarify Sandbox Simulation vs Live Cloud/Git Credentials (`EraserbotGitSyncModal.tsx`, `CloudScannerModal.tsx`)**:
+>    - Surface an explicit **`Sandbox Simulation Mode`** banner (with quick link to `Team & Plan → Connectors`) whenever real GitHub App OAuth tokens or AWS/GCP IAM roles are unconfigured, keeping drift scans and PR inbox notifications honest and unmistakable.
+>    - When `Import Assets to Canvas` appends cloud nodes to an existing board, calculate non-overlapping free canvas bounds instead of dropping nodes on `(100, 100)` over existing diagrams.
+> 4. **Sharpen Light Mode Embed Subtitle Contrast & Seed Cleanliness (`InteractiveEmbedViewer.tsx`)**:
+>    - Boost Light Mode footer subtitle text contrast on `/embed/:sceneId` to `>= 4.5:1` (`#475569` / `#1e293b` on clean translucent pill) and verify `scene_cloud_arch` remains embeddable cleanly in default workspace seeds unless explicitly revoked.
+> 5. **Fix `npm install` Peer Conflict & Dev ServiceWorker Error (`package.json`, `vite.config.ts`)**:
+>    - Align `esbuild` / `vite` versions cleanly so plain `npm install` succeeds without `--legacy-peer-deps`, and eliminate `/dev-sw.js` `UnknownError` console spam in dev mode.
 >
-> ### 4. Required Unit & Live Verification Tests
-> - Unit tests (`workspaceGovernanceEngine.test.ts`, `projectSpacesEngine.test.ts`, `workspaceHub.test.ts`, `serverPhase4Security.test.ts`): per-board ACL resolution (`team` restriction overriding org `Editor`), Open Session strict `sceneParam` mismatch check, corrupt vault rejection, SSRF IPv4/IPv6/DNS-rebind guard, and Windows `safeAtomicWriteFile`.
-> - Live Playwright Verification:
->   1. Test `/?mode=open-session&token=<VALID>&scene=nonexistent_999` → must render **`404 · Board Not Found`**, NOT fall back to opening an empty Schema canvas!
->   2. Switch `Acting As` to **`Viewer`** → confirm all workspace mutations disabled AND opening a board enters Read-Only mode (`PUT` edits blocked cleanly).
->   3. Open `Trash` with/without active filters → confirm `Trash (N)` count matches visible trashed cards -> `Empty Trash` / `Restore` works cleanly.
->   4. Test `/embed/:sceneId` pan + zoom + `<iframe>` generator + `/embed/nonexistent_qa_999` 404 screen + `Cmd+K` deep search across all 8 studios (`0` console errors).
+> ### A2. Small-UI Details & Micro-Interactions ("Notion Enterprise Finish")
+> - **Interactive Template Preview Before Cloning (`TemplateStudioView.tsx`)**: Clicking any Studio Template opens a crisp large preview + `"What's included (N shapes / flows)"` modal before clicking **"Use Template"** (instead of blind 1-click spawn).
+> - **Drag-and-Drop Boards Into Nested Collections**: Dragging a board card onto any sidebar Folder/Collection highlights the target folder and moves the board with a 1-click `"Moved to Infra · Undo"` toast.
+> - **Global Offline Sync Queue Pill**: Next to `OfflineIndicator`, display pending local edits (`"3 offline changes queued"` → `"Synced"` on reconnect).
+> - **Deep Search Jump Highlighting (`Cmd+K`)**: Selecting a deep search match inside `UnifiedCommandPalette` opens the target board, smoothly centers viewport on that matched shape/sticky/task/service `targetElementId`, and pulses a brief `--velum-selection-halo` ring!
+> - **Unified Keyboard Shortcuts Cheat Sheet (`ShortcutsModal.tsx`, `?`)**: Pressing `?` anywhere displays studio-filtered shortcuts cleanly.
+>
+> ---
+>
+> ## PHASE B: Bare-Minimum Competitor Parity Checklist (Notion Enterprise + Miro Enterprise)
+> 1. **Per-Board Granular ACLs & Team-Scoped Permissions (`workspaceGovernanceEngine.ts`, `WorkspaceShareModal.tsx`, `server.ts`)**:
+>    - Add per-board **Access Scope** (`Workspace Default` vs `Restricted to Selected Teams & Members` e.g., `Platform Team = Editor`, `Everyone Else = No Access / Viewer`), enforced on both UI board cards/Open actions *and* server `/api/workspace/scenes/:id` endpoints (`403 Forbidden`).
+> 2. **Strict `Viewer` Read-Only Editor Launch + Server Mutation Lock (`App.tsx`, `server.ts`, `WhiteboardEditor.tsx`)**:
+>    - When `Acting As: Viewer` clicks **Open** on any board across all 8 studios, launch the canvas cleanly in **Read-Only View Mode** (disabling canvas/DSL/Kanban/Topology writes while optionally allowing comments per board ACL) AND reject unauthorized client writes on server `PUT /api/workspace/scenes/:id` with `403`.
+> 3. **Visual Cross-Studio Version History Diff Viewer (`SceneHistoryDrawer.tsx`, `sceneDiff.ts`)**:
+>    - Wire `sceneDiff.ts` cleanly into `SceneHistoryDrawer` across studios so teams can save named version milestones (`"v1.4 Pre-Migration"`), view structured element diffs (`+4 Added · 2 Modified · 1 Deleted`), visually spotlight changed elements, and restore deterministically!
+> 4. **Audit Log Filtering + SIEM CSV / JSON Export (`WorkspaceTeamPlanView.tsx`)**:
+>    - Filter Security Audit Logs by actor, event type (`share.created`, `member.role_updated`, `ai.policy_updated`), and date range, with **Export Audit CSV / JSON** gated strictly to `Admin` / `Owner`.
+> 5. **SAML 2.0 / OIDC Metadata & Webhook Delivery Diagnostics (`WorkspaceConnectorsPanel.tsx`, `WorkspaceTeamPlanView.tsx`)**:
+>    - Display copyable ACS URL, Entity ID, SCIM Endpoint URL, and recent webhook delivery status table (`200 OK · 84ms` vs `4xx` retry trace, SSRF-blocked `127.0.0.1` rejections).
+>
+> ---
+>
+> ## PHASE C: "Above the Competition" Moat Feature
+> - **Cross-Studio Unified Search, Graph Lineage & Instant Board Promotion (`CrossAppPromoteModal.tsx`, `WorkspaceDashboard.tsx`)**:
+>   - In Project Spaces, show an interactive **Studio Dependency Graph** linking a Space's boards end-to-end (`Huddle Ideation → Plan Roadmap → Frame Screens → Schema ERD → Flow BPMN → Atlas Catalog → Deck Brief`), flagging cross-studio health impacts cleanly across the whole workspace!
+>
+> ---
+>
+> ## PHASE D: Mandatory Unit & Playwright Verification Gates
+> - **Unit Tests (`workspaceGovernanceEngine.test.ts`, `projectSpacesEngine.test.ts`, `sceneDiff.test.ts`, `serverPhase4Security.test.ts`)**: board-level team ACL blocking unauthorized org `Editor`, Open Session strict `sceneParam` mismatch rejection, `sceneDiff` added/modified/deleted accuracy, SSRF webhook IPv4/IPv6/loopback guard, and Windows `safeAtomicWriteFile`.
+> - **Playwright E2E Checklist (`http://localhost:3000/workspace`)**:
+>   1. Visit `/?mode=open-session&token=<VALID>&scene=nonexistent_999` → must display **`404 · Board Not Found`**, zero silent fallback!
+>   2. Switch `Acting As` to **`Viewer`** → confirm workspace mutations disabled AND clicking **Open** opens board in Read-Only mode (blocking edits).
+>   3. Toggle `Shared Live` → open `Trash` → verify trashed boards display & `Restore` / `Empty Trash` work cleanly.
+>   4. Test `Cmd+K` jumping straight to a nested node inside another studio with highlight flash, `SceneHistoryDrawer` visual diff preview, and `/embed/:sceneId` Light-mode contrast + drag-pan + `/embed/nonexistent_qa_999` 404 (`0` console errors across `1440×900`, `1280×800`, `900×800`).

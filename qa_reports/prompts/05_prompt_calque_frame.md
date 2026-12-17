@@ -1,4 +1,4 @@
-# Master Engineering Prompt — Studio 5: Calque Frame (`/app/frame`)
+# V2 Master Engineering Prompt — Studio 5: Calque Frame (`/app/frame`)
 **Target Competitor Benchmark**: **Figma** & **Framer**  
 **Primary Files**:  
 - `src/components/frame/FrameStudioApp.tsx`, `src/components/frame/FrameStageCanvas.tsx`, `src/components/frame/FrameLeftRail.tsx`  
@@ -7,44 +7,61 @@
 
 ---
 
-## Copy-Paste AI Studio / Engineering Prompt
+## Copy-Paste AI Studio Prompt (Run 1 Studio Per Session)
 
-> Upgrade **Calque Frame (`/app/frame`)** toward **Figma + Framer** precision by eliminating starter-seed frame inconsistencies, surfacing Asset Slicing cleanly on Artboard selection, isolating Prototype Play Mode from editor overlays, fixing `1280×800` layout overlaps, and adding master component overrides + scrollable prototype frames.
+> Upgrade **Calque Frame (`/app/frame`)** into a **9.8/10 Figma + Framer** responsive UI design, component system, and interactive prototyping tool. Execute strictly across **Phase A → Phase D** without regressing existing unit suites (`frameEngine.test.ts`).
 >
-> ### 1. Exact Bugs & Broken Clickflows to Fix (Zero Tolerance)
-> 1. **Expose Asset Slicing (`@1x SVG / @2x PNG / @3x WebP`) on Artboards & Icons (`FrameInspectorPanel.tsx`)**:
->    - **Bug**: Asset Slicing options vanish whenever nothing or a top-level Artboard (`Mobile 393×852`) is selected; only deep child nodes expose export slices.
->    - **Required Fix**: Keep the **Export & Asset Slicing** panel persistently visible in `FrameInspectorPanel.tsx` whenever an Artboard *or* child layer is selected (exporting the whole artboard frame cleanly at `@1x SVG`, `@2x PNG`, `@3x WebP`, or batch-exporting all layers marked `exportable`!).
-> 2. **Hide Editor Comment Pins Inside Interactive Prototype Play Mode (`FramePrototypePlayer.tsx`, `FrameStageCanvas.tsx`)**:
->    - **Bug**: Review comment pins (`(1)`) bleed on top of the active device screen inside `Play Prototype (Cmd+Enter)`.
->    - **Required Fix**: Hide canvas comment annotations, selection outlines, and Alt-distance guides inside `FramePrototypePlayer` by default (optionally adding a subtle `"Show Comments"` toggle in Play Mode's top bar, Figma Presentation parity).
-> 3. **Clean Up Legacy Starter Artboards `01–06` & Boolean Expression UI (`frameEngine.ts`, `FrameInspectorPanel.tsx`)**:
->    - Update pre-seeded starter artboards `01–06` to clean canonical sizes matching device presets (`393×852`, `820×1180`, `1440×900`) and deduplicate numbered labels (fixing duplicate `06`).
->    - Replace awkward `teamSeats == true` boolean display strings in Variant/Metadata with clean human-readable badges (`Team Seats: Enabled` / toggle pill).
-> 4. **Prevent `Alt` Distance Guide Pill Collisions (`FrameStageCanvas.tsx`)**:
->    - Offset `Alt` pixel distance pills (`24px`) dynamically when colliding with an element's `342×136px` size tooltip (e.g., render size tooltip below element when `Alt` guides are active above/beside) so measurements stay crisp and readable.
-> 5. **Fix `1280overlaps=9` UI Chrome Bounding Collisions (`FrameStudioApp.tsx`, `FrameLeftRail.tsx`, `FrameInspectorPanel.tsx`)**:
->    - Audit `sweep_part1_layout.mjs` reported overlaps (`9` at `1280×800`) inside Frame's rails/inspectors so every toolbar button, tab, and quick action has `>= 4px` breathing margin at `1440×900`, `1280×800`, and `900×800`.
+> ---
 >
-> ### 2. Missing Features & Subfeatures vs. Figma & Framer (Implement All)
-> 1. **Master Components & Instance Propagation (`frameEngine.ts`, `FrameInspectorPanel.tsx`)**:
->    - Allow converting any frame/card/button into a **Master Component (`◇`)**, creating linked **Instances** (`◇`) across screens, overriding per-instance text/icon/state (`Default / Hover / Active / Disabled`) without breaking master layout/radius/token synchronization, and offering **"Reset Instance"** / **"Go to Main Component"**.
-> 2. **Scrollable Regions & Sticky Elements in Play Mode (`FramePrototypePlayer.tsx`)**:
->    - Support `overflowY: 'scroll'` on Artboards taller than `852px` (or inner scroll containers) inside `FramePrototypePlayer` + `"Fix position when scrolling"` toggle for mobile bottom navbars and headers (Figma/Framer essential!).
-> 3. **Responsive Constraints (`Left/Right/Scale/Center`) + Multi-Property Variable Modes**:
->    - Wire `Tokens (T)` ([FrameTokensDrawer.tsx](file:///c:/Users/dextop/Downloads/claque/src/components/frame/FrameTokensDrawer.tsx)) to **Color & Density Variable Modes** (`Brand Light`, `Brand Dark`, `Compact`) so toggling a token mode live-updates artboard styles and generated Tailwind classes instantly.
-> 4. **Interactive Spring Physics & Smart Animate Transitions**:
->    - Upgrade Prototype wire transitions (`Slide Left`, `Push`, `Fade`, plus **`Smart Animate` morph matching named layers** across frames with configurable spring stiffness/damping).
-> 5. **Direct Canvas Multi-Select Alignment & Distribution Bar**:
->    - Selecting 2+ child nodes unlocks Align Left/Center/Right/Top/Middle/Bottom and Distribute Horizontally/Vertically in `FrameInspectorPanel`.
+> ## PHASE A: Verified Bugfixes & Micro-UI Polish
 >
-> ### 3. UI/UX & Dark Mode Polish
-> - Keep `Tokens` and `A11y` WCAG 2.2 drawers keyboard-dismissible (`Escape`), contrast-checked in Dark Mode, and integrated cleanly with Tailwind class export (`p-4`, `rounded-[20px]`, `shadow-md`) + React TSX emission.
+> ### A1. Critical Bugs & UX Defects to Fix
+> 1. **Keep Asset Slicing (`@1x SVG / @2x PNG / @3x WebP`) Always Accessible on Artboard & Empty Selection (`FrameInspectorPanel.tsx`)**:
+>    - **Root Bug**: Export slicing controls disappear whenever nothing or a top-level Artboard (`Mobile 393×852`) is selected, working only when clicking inner child layers.
+>    - **Exact Fix**: Render **Export & Asset Slicing** persistently whenever an Artboard *or* child layer is selected (and show a **"Batch Export All Exportable Layers"** panel when canvas background is focused), outputting clean `@1x SVG`, `@2x PNG`, and `@3x WebP` blobs.
+> 2. **Eliminate Comment Pin `(1)` Bleed Inside Interactive Play Mode (`FramePrototypePlayer.tsx`, `FrameStageCanvas.tsx`)**:
+>    - Hide design-review comment pins `(1)`, selection bounds, and Alt-distance overlays inside `FramePrototypePlayer` by default (adding an explicit `"Comments: Off / On"` header toggle inside Play Mode).
+> 3. **Fix Legacy Pre-Seeded Artboards `01–06` & Boolean Metadata (`frameEngine.ts`, `FrameInspectorPanel.tsx`)**:
+>    - Normalize pre-seeded starter artboards `01–06` to canonical device sizes (`393×852`, `820×1180`, `1440×900`) with unique non-duplicated numbering (`01`..`06`, no duplicate `06`).
+>    - Replace awkward `teamSeats == true` boolean string with crisp formatted UI switches (`Team Seats: Enabled`).
+> 4. **Prevent `Alt` Distance Pill & Dimension Tooltip Collision (`FrameStageCanvas.tsx`)**:
+>    - Offset `Alt` pixel distance badges (`24px`) away from active element size tooltips (`342×136px`) dynamically so red measurement guides never overlap dimension labels.
+> 5. **Fix `1280overlaps=9` UI Chrome Collisions (`FrameStudioApp.tsx`, `FrameLeftRail.tsx`, `FrameInspectorPanel.tsx`)**:
+>    - Ensure every button, rail tab, and inspector input at `1280×800`, `1440×900`, and `900×800` has `>= 4px` clearance so automated geometry sweep hits **`1280overlaps=0`**.
 >
-> ### 4. Required Unit & Live Verification Tests
-> - Unit tests (`frameEngine.test.ts`): Master-to-Instance propagation preserving text overrides, artboard-level asset slice metadata generation, starter artboard canonical dimensions & unique IDs/labels (`01..06`).
-> - Live Playwright Verification:
->   1. Select top-level `Mobile 393×852` artboard → verify `@1x SVG / @2x PNG / @3x WebP` Asset Slicing controls remain visible and export cleanly.
->   2. Drop a comment pin `(1)` → launch `Play Prototype (Cmd+Enter)` → confirm comment pin `(1)` is hidden on Play stage, test scrollable content + `Slide Left` + `Disabled` button guard.
->   3. Hold `Alt` between tight sibling elements → confirm `24px` pill does not overlap `W×H` readout.
->   4. Re-run `sweep_part1_layout.mjs` → confirm `frame` hits `1280overlaps=0` and `consoleErr=0`.
+> ### A2. Small-UI Details & Micro-Interactions ("Figma Feel")
+> - **Scrubbable Numeric Inputs**: Dragging left/right on property labels (`Gap`, `Padding`, `X`, `Y`, `W`, `H`, `Radius`, `Opacity`) scrubs numeric values smoothly like Figma.
+> - **Layer Eye/Lock Toggles & Drag Reorder (`FrameLeftRail.tsx`)**: Each layer row shows hover Visibility (eye) and Lock icons cleanly, plus drag-to-reorder z-index stack inside its parent frame.
+> - **Canvas Context Menu & Shortcuts**: Right-click menu (`Duplicate Cmd+D`, `Create Component Cmd+Alt+K`, `Group Cmd+G`, `Wrap in Auto-Layout Shift+A`, `Bring to Front`, `Copy CSS / Tailwind`), `Shift+2` Zoom-to-Selection, `Arrow`/`Shift+Arrow` (`1px`/`10px`) pixel nudging, and `Escape` cascading deselect/drawer close.
+>
+> ---
+>
+> ## PHASE B: Bare-Minimum Competitor Parity Checklist (Figma + Framer)
+> 1. **Master Components & Instance Overrides (`frameEngine.ts`, `FrameInspectorPanel.tsx`)**:
+>    - Convert any Card/Button/Nav into a **Master Component (`❖`)**; spawn linked **Instances (`◇`)** across multiple Artboards. Editing master padding, radius, or token color propagates live across all instances while preserving per-instance text, icon, and variant state (`Default / Hover / Active / Disabled`) overrides + **"Reset Overrides"** button!
+> 2. **Individual Corner Radii, Typography & Effects Controls (`FrameInspectorPanel.tsx`)**:
+>    - Add Expandable **Individual Corner Radius (`TL / TR / BR / BL`)**, **Typography** (`Font Family`, `Weight 400/500/600/700`, `Line Height`, `Letter Spacing`), **Fill / Stroke / Opacity slider**, and **Drop Shadow (`X / Y / Blur / Spread`)** emitting accurate Tailwind utility classes & TSX in `Dev Inspect`.
+> 3. **Interactive Scrollable Artboards & Sticky Chrome in Play Mode (`FramePrototypePlayer.tsx`)**:
+>    - Artboards taller than device viewport height (`> 852px`) scroll vertically smoothly inside the `393×852` device bezel; child layers toggled **`Fix position while scrolling`** stay pinned (navbars/CTAs) during scroll!
+> 4. **Interactive Hover & Pressed State Preview Without Wires (`FramePrototypePlayer.tsx`)**:
+>    - Any Component with `Hover` / `Active` variants defined previews hover/press transitions automatically inside Play Mode on mouseover/mousedown, while `Disabled` locks pointer clicks.
+> 5. **Align & Distribute Bar + Viewport Rulers (`Shift+R`)**:
+>    - Selecting 2+ child nodes reveals Align (`Left/Center/Right/Top/Middle/Bottom`) + `Tidy Up / Distribute`; `Shift+R` toggles horizontal & vertical pixel rulers + draggable guide lines.
+> 6. **Smart Animate Transitions & Color/Density Variable Modes (`FrameTokensDrawer.tsx`)**:
+>    - Connect `Tokens (T)` variables (`Brand Light`, `Brand Dark`, `Compact Density`) directly to artboard fills/spacing + support **`Smart Animate`** matching layer IDs/names across Prototype wires.
+>
+> ---
+>
+> ## PHASE C: "Above the Competition" Moat Feature
+> - **Pre-Play WCAG + Tailwind Production Readiness Gate (`FrameAccessibilityPanel.tsx`, `FramePrototypePlayer.tsx`)**:
+>   - Before sharing a Prototype or exporting React/Tailwind TSX, 1-click **"Audit & Auto-Fix Contrast/Touch Targets"** checks every button for `>= 44×44px` tap target and `>= 4.5:1` contrast (auto-adjusting token values if requested) AND transfers annotated components seamlessly to **Trace** (`Promote to Sketch & Annotate`) or **Plan** (`Create Frontend Tasks`).
+>
+> ---
+>
+> ## PHASE D: Mandatory Unit & Playwright Verification Gates
+> - **Unit Tests (`frameEngine.test.ts`)**: Master-to-Instance sync with preserved text overrides, individual corner radius Tailwind codegen (`rounded-tl-[16px]`), sticky scroll offset flags, and canonical starter artboard `01–06` verification.
+> - **Playwright E2E Checklist (`http://localhost:3000/app/frame`)**:
+>   1. Select `Mobile 393×852` Artboard → verify `@1x SVG / @2x PNG / @3x WebP` Asset Slicing controls render cleanly without picking inner child first.
+>   2. Drop comment `(1)` on Frame 1 → press `Cmd+Enter` Play Mode → verify comment `(1)` is hidden, scrollable tall frame scrolls beneath sticky header, `Slide Left` animates cleanly, and `Disabled` button blocks click.
+>   3. Edit Master Component button color → verify linked Instance across Frame 2 updates color while retaining custom label text.
+>   4. Hold `Alt` between siblings → confirm `0` badge collisions; run `sweep_part1_layout.mjs` → **`1280overlaps=0`**, `0` console errors.
