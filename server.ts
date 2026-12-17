@@ -303,10 +303,15 @@ async function startServer() {
           await fs.rename(tmpFile, workspaceStateFile);
         } catch (renameErr: unknown) {
           const code = (renameErr as NodeJS.ErrnoException)?.code;
-          if (code === 'EPERM' || code === 'EBUSY' || code === 'EXDEV') {
-            await fs.writeFile(workspaceStateFile, serialized, 'utf-8');
-          } else {
+          if (code === 'ENOSPC') {
             throw renameErr;
+          }
+          // Retry rename once briefly in case an AV/indexer lock held workspace.json, then fall back to direct write
+          await new Promise((r) => setTimeout(r, 25));
+          try {
+            await fs.rename(tmpFile, workspaceStateFile);
+          } catch {
+            await fs.writeFile(workspaceStateFile, serialized, 'utf-8');
           }
         }
       } finally {
@@ -4525,7 +4530,7 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true, hmr: false },
+      server: { middlewareMode: true, hmr: false, allowedHosts: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);

@@ -319,8 +319,13 @@ export function FlowGovernanceDrawer({
                       className="w-2.5 h-2.5 rounded-full shrink-0 border border-[#000000]/20"
                       style={{ backgroundColor: lane.color }}
                     />
+                    <span className="font-semibold text-[12.5px] truncate">{lane.name}</span>
+                  </div>
+                  <label className="block font-mono">
+                    <span className="text-[9.5px] uppercase opacity-60">Lane Name</span>
                     <input
                       type="text"
+                      aria-label={`Lane name for ${lane.name}`}
                       value={lane.name}
                       onChange={(e) =>
                         onUpdateState({
@@ -330,9 +335,9 @@ export function FlowGovernanceDrawer({
                           ),
                         })
                       }
-                      className="flex-1 bg-transparent font-semibold text-[12.5px] focus:outline-none"
+                      className="w-full rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px] font-sans font-medium"
                     />
-                  </div>
+                  </label>
                   <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
                     <label className="block">
                       <span className="text-[9.5px] uppercase opacity-60">Role</span>

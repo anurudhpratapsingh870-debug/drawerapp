@@ -654,7 +654,7 @@ export function ArchitectVerifyDrawer({
       data-testid="architect-verify-drawer"
       onPointerDown={(e) => e.stopPropagation()}
       style={{ right: `${16 + rightOffsetPx}px` }}
-      className="fixed top-[92px] z-40 w-[370px] max-h-[calc(100vh-112px)] rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-2xl flex flex-col overflow-hidden"
+      className="fixed top-[84px] z-40 w-[336px] max-h-[calc(100vh-176px)] rounded-[14px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-2xl flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">

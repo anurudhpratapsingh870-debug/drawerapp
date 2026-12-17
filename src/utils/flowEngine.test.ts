@@ -7,9 +7,12 @@ import {
   buildFlowStateFromGeminiPayload,
   buildRaciMatrix,
   compileSopMarkdown,
+  computeFlowComplexityMetrics,
+  computeFlowEdgeRoute,
   computeFlowVersionDiff,
   createDefaultFlowState,
   createSopRunInstance,
+  deleteFlowLane,
   evaluateDmnTable,
   exportComplianceAuditCsv,
   exportDmnTablesToXml,
@@ -20,6 +23,7 @@ import {
   importBpmnXmlToFlowState,
   importDrawioXmlToFlowState,
   lintFlowProcess,
+  moveFlowLane,
   runMonteCarloSimulation,
   simulateFlowRun,
   suggestFlowOptimizations,
@@ -249,3 +253,189 @@ test('AI optimization suggestions work cleanly', () => {
   const optNode = optimized.nodes.find((n) => n.id === suggestions[0].nodeId)!;
   assert.ok(optNode.durationMinutes < origNode.durationMinutes);
 });
+
+test('lintFlowProcess detects isolated cycles and autoFixFlowLintIssues normalizes 200% probabilities strictly to 100%', () => {
+  const base = createDefaultFlowState();
+  // Create a 200% gateway probability scenario (100% + 100%) and an isolated cycle with no End Event path
+  const cycleState = {
+    ...base,
+    nodes: [
+      { id: 's1', laneId: base.lanes[0].id, type: 'start' as const, label: 'Start', description: '', x: 60, durationMinutes: 0, costAmount: 0 },
+      { id: 'g1', laneId: base.lanes[0].id, type: 'xor_gateway' as const, label: 'Check', description: '', x: 240, durationMinutes: 1, costAmount: 0 },
+      { id: 't1', laneId: base.lanes[0].id, type: 'user_task' as const, label: 'Approve', description: '', x: 460, durationMinutes: 10, costAmount: 10 },
+      { id: 't2', laneId: base.lanes[0].id, type: 'user_task' as const, label: 'Rework', description: '', x: 460, durationMinutes: 10, costAmount: 10 },
+      { id: 'e1', laneId: base.lanes[0].id, type: 'end' as const, label: 'End', description: '', x: 700, durationMinutes: 0, costAmount: 0 },
+    ],
+    edges: [
+      { id: 'e_s_g', sourceId: 's1', targetId: 'g1', probabilityPct: 100 },
+      { id: 'e_g_t1', sourceId: 'g1', targetId: 't1', conditionLabel: 'Approved', probabilityPct: 100 },
+      { id: 'e_g_t2', sourceId: 'g1', targetId: 't2', conditionLabel: 'Rejected', probabilityPct: 100 },
+      { id: 'e_t2_g', sourceId: 't2', targetId: 'g1', conditionLabel: 'Loop', probabilityPct: 100 },
+    ],
+  };
+
+  const lintBefore = lintFlowProcess(cycleState);
+  assert.ok(lintBefore.issues.some((i) => i.code === 'GATEWAY_PROBABILITY_SUM'));
+  assert.ok(lintBefore.issues.some((i) => i.code === 'DEAD_END' && i.nodeId === 't1'));
+
+  // Remove t1->e1 and make t1 loop back into g1 so ALL nodes inside cycle have outs > 0 yet cannot reach e1
+  const trappedCycle = {
+    ...cycleState,
+    edges: [
+      ...cycleState.edges,
+      { id: 'e_t1_g', sourceId: 't1', targetId: 'g1', probabilityPct: 100 },
+    ],
+  };
+  const trappedLint = lintFlowProcess(trappedCycle);
+  assert.ok(trappedLint.issues.some((i) => i.code === 'ISOLATED_CYCLE' && i.nodeId === 'g1'));
+  assert.ok(trappedLint.issues.some((i) => i.code === 'ISOLATED_CYCLE' && i.nodeId === 't1'));
+
+  const fixed = autoFixFlowLintIssues(trappedCycle);
+  const g1Outs = fixed.state.edges.filter((e) => e.sourceId === 'g1');
+  const sum = g1Outs.reduce((s, e) => s + e.probabilityPct, 0);
+  assert.equal(sum, 100, 'Auto-fixed branch probabilities must sum strictly to 100%');
+
+  // Verify strict 2-branch 100%+100% -> 50%+50% normalization when an exit to End already exists
+  const twoBranch200 = {
+    ...cycleState,
+    edges: [
+      ...cycleState.edges.filter((e) => e.id !== 'e_t2_g'),
+      { id: 'e_t1_e1', sourceId: 't1', targetId: 'e1', probabilityPct: 100 },
+      { id: 'e_t2_e1', sourceId: 't2', targetId: 'e1', probabilityPct: 100 },
+    ],
+  };
+  const fixed2 = autoFixFlowLintIssues(twoBranch200);
+  const twoOuts = fixed2.state.edges.filter((e) => e.sourceId === 'g1');
+  assert.equal(twoOuts.length, 2);
+  assert.equal(twoOuts[0].probabilityPct, 50);
+  assert.equal(twoOuts[1].probabilityPct, 50);
+
+  const lintAfter = lintFlowProcess(fixed.state);
+  assert.equal(lintAfter.errorCount, 0);
+  assert.equal(fixed.fixedCount, trappedLint.issues.length - lintAfter.issues.length);
+});
+
+test('computeFlowEdgeRoute avoids intervening obstacles and routes backward rework loops cleanly', () => {
+  const stepA = { id: 'a', x: 290, y: 180, w: 186, h: 78 };
+  const obstacle = { id: 'obs', x: 500, y: 180, w: 186, h: 78 };
+  const stepB = { id: 'b', x: 710, y: 180, w: 186, h: 78 };
+
+  const forwardRoute = computeFlowEdgeRoute(stepA, stepB, [stepA, obstacle, stepB], {
+    canvasWidth: 1280,
+  });
+  assert.equal(forwardRoute.isBackward, false);
+  // Every intermediate segment must stay clear of obstacle's interior bounding box
+  for (let i = 0; i < forwardRoute.points.length - 1; i++) {
+    const p1 = forwardRoute.points[i];
+    const p2 = forwardRoute.points[i + 1];
+    const horizThroughObstacle =
+      Math.abs(p1.y - p2.y) < 1 &&
+      p1.y > obstacle.y &&
+      p1.y < obstacle.y + obstacle.h &&
+      Math.max(p1.x, p2.x) > obstacle.x &&
+      Math.min(p1.x, p2.x) < obstacle.x + obstacle.w;
+    assert.equal(horizThroughObstacle, false, 'Forward elbow must detour around Obstacle');
+  }
+
+  // Backward loop from stepB back to stepA must use a corridor outside stepB/obstacle/stepA
+  const loopRoute = computeFlowEdgeRoute(stepB, stepA, [stepA, obstacle, stepB], {
+    canvasWidth: 1280,
+  });
+  assert.equal(loopRoute.isBackward, true);
+  assert.ok(loopRoute.points.length >= 4);
+  const corridorPt = loopRoute.points.find((p) => p.y > stepA.y + stepA.h || p.y < stepA.y);
+  assert.ok(corridorPt, 'Backward loop must detour outside node vertical bounds');
+});
+
+test('AND Parallel gateway forks across branches in simulateFlowRun & runMonteCarloSimulation', () => {
+  const base = createDefaultFlowState();
+  const parallelState = {
+    ...base,
+    nodes: [
+      { id: 's', laneId: base.lanes[0].id, type: 'start' as const, label: 'Start', description: '', x: 60, durationMinutes: 0, costAmount: 0 },
+      { id: 'and1', laneId: base.lanes[0].id, type: 'and_gateway' as const, label: 'Fan Out', description: '', x: 240, durationMinutes: 1, costAmount: 0 },
+      { id: 'b1', laneId: base.lanes[0].id, type: 'service_task' as const, label: 'Branch A', description: '', x: 460, durationMinutes: 15, costAmount: 5, automated: true },
+      { id: 'b2', laneId: base.lanes[1].id, type: 'user_task' as const, label: 'Branch B', description: '', x: 460, durationMinutes: 25, costAmount: 20, automated: false },
+      { id: 'end1', laneId: base.lanes[0].id, type: 'end' as const, label: 'Done', description: '', x: 700, durationMinutes: 0, costAmount: 0 },
+    ],
+    edges: [
+      { id: 'e1', sourceId: 's', targetId: 'and1', probabilityPct: 100 },
+      { id: 'e2', sourceId: 'and1', targetId: 'b1', conditionLabel: 'Fast Track', probabilityPct: 100 },
+      { id: 'e3', sourceId: 'and1', targetId: 'b2', conditionLabel: 'Audit Track', probabilityPct: 100 },
+      { id: 'e4', sourceId: 'b1', targetId: 'end1', probabilityPct: 100 },
+      { id: 'e5', sourceId: 'b2', targetId: 'end1', probabilityPct: 100 },
+    ],
+  };
+
+  const sim = simulateFlowRun(parallelState);
+  assert.equal(sim.completed, true);
+  assert.ok(sim.steps.some((st) => st.nodeId === 'b1'));
+  assert.ok(sim.steps.some((st) => st.nodeId === 'b2'));
+  assert.ok(sim.steps.some((st) => st.parallelBranch === true));
+  assert.ok((sim.visitedEdgePairs || []).includes('and1->b1'));
+  assert.ok((sim.visitedEdgePairs || []).includes('and1->b2'));
+
+  const mc = runMonteCarloSimulation(parallelState, { trials: 200, seed: 7 });
+  assert.ok(mc.nodeMetrics['b1'].visitFreqPct > 80);
+  assert.ok(mc.nodeMetrics['b2'].visitFreqPct > 80);
+});
+
+test('BPMN 2.0 XML export/import preserves Pools, DI diagram shapes/edges, ScriptTask, Timer, Message, Boundary SLA, and End Error', () => {
+  const base = createDefaultFlowState();
+  const richState = {
+    ...base,
+    pools: [{ id: 'pool_acme', name: 'Acme Revenue Pool' }],
+    nodes: [
+      { id: 'n_start', laneId: base.lanes[0].id, type: 'start' as const, label: 'Start', description: '', x: 60, durationMinutes: 0, costAmount: 0 },
+      { id: 'n_script', laneId: base.lanes[1].id, type: 'script_task' as const, label: 'Transform Payload', description: '', x: 240, durationMinutes: 2, costAmount: 1, automated: true },
+      { id: 'n_timer', laneId: base.lanes[1].id, type: 'timer_event' as const, label: 'Wait 15m', description: '', x: 420, durationMinutes: 15, costAmount: 0 },
+      { id: 'n_msg', laneId: base.lanes[2].id, type: 'intermediate_message' as const, label: 'Webhook Ack', description: '', x: 580, durationMinutes: 1, costAmount: 0 },
+      { id: 'n_sla', laneId: base.lanes[2].id, type: 'boundary_sla_event' as const, label: 'SLA Escalation', description: '', x: 740, durationMinutes: 5, costAmount: 0 },
+      { id: 'n_err', laneId: base.lanes[2].id, type: 'end_error' as const, label: 'Fail Order', description: '', x: 920, durationMinutes: 0, costAmount: 0 },
+    ],
+    edges: [
+      { id: 'fe_a', sourceId: 'n_start', targetId: 'n_script', probabilityPct: 100 },
+      { id: 'fe_b', sourceId: 'n_script', targetId: 'n_timer', probabilityPct: 100 },
+      { id: 'fe_c', sourceId: 'n_timer', targetId: 'n_msg', probabilityPct: 100 },
+      { id: 'fe_d', sourceId: 'n_msg', targetId: 'n_sla', probabilityPct: 100 },
+      { id: 'fe_e', sourceId: 'n_sla', targetId: 'n_err', probabilityPct: 100 },
+    ],
+  };
+
+  const xml = exportFlowToBpmnXml('Rich BPMN', richState);
+  assert.match(xml, /<bpmn:collaboration/);
+  assert.match(xml, /<bpmn:participant[^>]*name="Acme Revenue Pool"/);
+  assert.match(xml, /<bpmn:scriptTask/);
+  assert.match(xml, /<bpmn:timerEventDefinition\b/);
+  assert.match(xml, /<bpmn:messageEventDefinition\b/);
+  assert.match(xml, /<bpmn:errorEventDefinition\b/);
+  assert.match(xml, /attachedToRef=/);
+  assert.match(xml, /<bpmndi:BPMNDiagram/);
+  assert.match(xml, /<bpmndi:BPMNShape/);
+  assert.match(xml, /<bpmndi:BPMNEdge/);
+
+  const imported = importBpmnXmlToFlowState(xml);
+  assert.equal(imported.state.pools?.[0]?.name, 'Acme Revenue Pool');
+  assert.equal(imported.state.nodes.find((n) => n.id === 'n_script')?.type, 'script_task');
+  assert.equal(imported.state.nodes.find((n) => n.id === 'n_timer')?.type, 'timer_event');
+  assert.equal(imported.state.nodes.find((n) => n.id === 'n_msg')?.type, 'intermediate_message');
+  assert.equal(imported.state.nodes.find((n) => n.id === 'n_sla')?.type, 'boundary_sla_event');
+  assert.equal(imported.state.nodes.find((n) => n.id === 'n_err')?.type, 'end_error');
+});
+
+test('computeFlowComplexityMetrics, moveFlowLane, and deleteFlowLane work accurately', () => {
+  const base = createDefaultFlowState();
+  const metrics = computeFlowComplexityMetrics(base);
+  assert.ok(metrics.cyclomaticComplexity >= 2);
+  assert.ok(metrics.handoffCount >= 3);
+  assert.equal(metrics.stepCount, base.nodes.length);
+  assert.equal(metrics.edgeCount, base.edges.length);
+
+  const moved = moveFlowLane(base, base.lanes[1].id, -1);
+  assert.equal(moved.lanes[0].id, base.lanes[1].id);
+
+  const deleted = deleteFlowLane(base, base.lanes[1].id);
+  assert.equal(deleted.lanes.length, base.lanes.length - 1);
+  assert.ok(deleted.nodes.every((n) => n.laneId !== base.lanes[1].id));
+});
+

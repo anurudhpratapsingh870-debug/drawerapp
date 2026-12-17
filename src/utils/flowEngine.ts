@@ -1,5 +1,7 @@
 import { ExcalidrawElement, SceneDocument } from '../types/excalidraw';
 import { createExcalidrawElement } from './excalidrawEngine';
+import { computeFlowEdgeRoute, type FlowNodeRect } from './flowRouting';
+export { computeFlowEdgeRoute, type ComputedFlowEdgeRoute, type FlowNodeRect } from './flowRouting';
 
 export type FlowStudioMode = 'model' | 'lint' | 'simulate' | 'dmn' | 'raci' | 'sop';
 
@@ -8,6 +10,7 @@ export type BpmnNodeType =
   | 'task'
   | 'user_task'
   | 'service_task'
+  | 'script_task'
   | 'business_rule_task'
   | 'xor_gateway'
   | 'and_gateway'
@@ -17,7 +20,8 @@ export type BpmnNodeType =
   | 'intermediate_message'
   | 'boundary_sla_event'
   | 'call_subprocess'
-  | 'end';
+  | 'end'
+  | 'end_error';
 
 export type FlowHeatmapMode = 'off' | 'latency' | 'cost' | 'sla';
 export type FlowRiskLevel = 'none' | 'low' | 'medium' | 'high';
@@ -25,8 +29,14 @@ export type FlowRegulationTag = 'none' | 'SOX' | 'SOC2' | 'GDPR' | 'HIPAA' | 'IS
 export type RaciRoleCode = 'R' | 'A' | 'C' | 'I' | '';
 export type FlowApprovalStage = 'draft' | 'sme-review' | 'compliance-approved' | 'published';
 
+export interface FlowPool {
+  id: string;
+  name: string;
+}
+
 export interface FlowLane {
   id: string;
+  poolId?: string;
   name: string;
   role: string;
   color: string;
@@ -238,6 +248,7 @@ export interface FlowState {
   mode: FlowStudioMode;
   showMetricsOverlay: boolean;
   heatmapMode?: FlowHeatmapMode;
+  pools?: FlowPool[];
   lanes: FlowLane[];
   nodes: FlowNode[];
   edges: FlowEdge[];
@@ -281,6 +292,8 @@ export interface SimulationStep {
   cumulativeCost: number;
   automated: boolean;
   edgeLabel?: string;
+  incomingEdgePair?: string;
+  parallelBranch?: boolean;
 }
 
 export interface FlowSimulationResult {
@@ -291,6 +304,18 @@ export interface FlowSimulationResult {
   bottleneckNodeId: string | null;
   bottleneckMinutes: number;
   completed: boolean;
+  visitedEdgePairs?: string[];
+}
+
+export interface FlowComplexityMetrics {
+  cyclomaticComplexity: number;
+  handoffCount: number;
+  stepCount: number;
+  edgeCount: number;
+  laneCount: number;
+  poolCount: number;
+  automatedCount: number;
+  automatedPct: number;
 }
 
 export interface FlowOptimizationSuggestion {
@@ -312,6 +337,7 @@ export const BPMN_NODE_PALETTE: {
   { type: 'start', name: 'Start Event', shortLabel: 'Start', defaultDuration: 0, defaultCost: 0, automated: true },
   { type: 'user_task', name: 'User Task', shortLabel: 'User', defaultDuration: 20, defaultCost: 18, automated: false },
   { type: 'service_task', name: 'Service Task', shortLabel: 'Service', defaultDuration: 2, defaultCost: 1, automated: true },
+  { type: 'script_task', name: 'Script Task', shortLabel: 'Script', defaultDuration: 2, defaultCost: 1, automated: true },
   { type: 'business_rule_task', name: 'Rule Task (DMN)', shortLabel: 'DMN', defaultDuration: 1, defaultCost: 0, automated: true },
   { type: 'task', name: 'Manual Task', shortLabel: 'Task', defaultDuration: 15, defaultCost: 12, automated: false },
   { type: 'xor_gateway', name: 'XOR Decision', shortLabel: 'XOR ×', defaultDuration: 1, defaultCost: 0, automated: true },
@@ -323,6 +349,7 @@ export const BPMN_NODE_PALETTE: {
   { type: 'boundary_sla_event', name: 'Boundary SLA', shortLabel: 'SLA !', defaultDuration: 15, defaultCost: 0, automated: true },
   { type: 'call_subprocess', name: 'Sub-Process', shortLabel: 'Sub +', defaultDuration: 25, defaultCost: 15, automated: false },
   { type: 'end', name: 'End Event', shortLabel: 'End', defaultDuration: 0, defaultCost: 0, automated: true },
+  { type: 'end_error', name: 'End Error', shortLabel: 'Err End', defaultDuration: 0, defaultCost: 0, automated: true },
 ];
 
 export const LANE_COLORS = ['#d8e6f8', '#c8e6cd', '#f4ecd6', '#e4dcf7', '#f3c9b6', '#dceeb1'];
@@ -401,13 +428,14 @@ function createDefaultApprovalState(): FlowApprovalState {
 
 export function createDefaultFlowState(templateId?: string): FlowState {
   if (templateId === 'flow-incident-response' || templateId === 'incident-response') {
+    const pools: FlowPool[] = [{ id: 'pool_inc', name: 'Incident Response Operations Pool' }];
     const lanes: FlowLane[] = [
-      { id: 'ln_mon', name: 'Monitoring & Alerts', role: 'SRE Automation', color: '#d8e6f8', staffCount: 4, hourlyRate: 95 },
-      { id: 'ln_oncall', name: 'On-Call Engineer', role: 'Incident Commander', color: '#f3c9b6', staffCount: 2, hourlyRate: 120 },
-      { id: 'ln_comms', name: 'Customer Comms', role: 'Support Lead', color: '#f4ecd6', staffCount: 2, hourlyRate: 80 },
+      { id: 'ln_mon', poolId: 'pool_inc', name: 'Monitoring & Alerts', role: 'SRE Automation', color: '#d8e6f8', staffCount: 4, hourlyRate: 95 },
+      { id: 'ln_oncall', poolId: 'pool_inc', name: 'On-Call Engineer', role: 'Incident Commander', color: '#f3c9b6', staffCount: 2, hourlyRate: 120 },
+      { id: 'ln_comms', poolId: 'pool_inc', name: 'Customer Comms', role: 'Support Lead', color: '#f4ecd6', staffCount: 2, hourlyRate: 80 },
     ];
     const nodes: FlowNode[] = [
-      { id: 'fn_inc_1', laneId: 'ln_mon', type: 'start', label: 'P1 Alert Triggered', description: 'Latency or 5xx error budget burn exceeds threshold.', x: 40, durationMinutes: 1, minDurationMinutes: 1, maxDurationMinutes: 2, costAmount: 0, automated: true, itSystem: 'Datadog' },
+      { id: 'fn_inc_1', laneId: 'ln_mon', type: 'start', label: 'P1 Alert Triggered', description: 'Latency or 5xx error budget burn exceeds threshold.', x: 48, durationMinutes: 1, minDurationMinutes: 1, maxDurationMinutes: 2, costAmount: 0, automated: true, itSystem: 'Datadog' },
       { id: 'fn_inc_2', laneId: 'ln_oncall', type: 'user_task', label: 'Triage & Confirm Scope', description: 'Inspect logs, traces, and affected customer regions.', x: 240, durationMinutes: 12, minDurationMinutes: 6, maxDurationMinutes: 24, costAmount: 18, slaMinutes: 15, automated: false, itSystem: 'PagerDuty', riskLevel: 'high', regulationTag: 'SOC2', controlId: 'INC-01' },
       { id: 'fn_inc_3', laneId: 'ln_oncall', type: 'xor_gateway', label: 'Customer Impact?', description: 'Evaluate whether public status page requires update.', x: 470, durationMinutes: 1, costAmount: 0, automated: false },
       { id: 'fn_inc_4', laneId: 'ln_comms', type: 'user_task', label: 'Publish Status Update', description: 'Post incident notice and ETA to status page.', x: 690, durationMinutes: 10, minDurationMinutes: 5, maxDurationMinutes: 18, costAmount: 14, slaMinutes: 15, automated: false, itSystem: 'Statuspage' },
@@ -427,6 +455,7 @@ export function createDefaultFlowState(templateId?: string): FlowState {
       mode: 'model',
       showMetricsOverlay: true,
       heatmapMode: 'off',
+      pools,
       lanes,
       nodes,
       edges,
@@ -449,11 +478,12 @@ export function createDefaultFlowState(templateId?: string): FlowState {
   // Default Enterprise Customer Onboarding & KYC Approval Workflow
   // Intentionally includes 1 realistic lint warning (gateway probabilities sum to 90% instead of 100% + missing fallback)
   // so the deterministic Linter & 1-click Auto-Fix shine immediately.
+  const pools: FlowPool[] = [{ id: 'pool_main', name: 'Order-to-Cash Enterprise Pool' }];
   const lanes: FlowLane[] = [
-    { id: 'ln_customer', name: 'Customer', role: 'Account Admin', color: '#d8e6f8', staffCount: 8, hourlyRate: 0 },
-    { id: 'ln_ops', name: 'Onboarding Ops', role: 'Solutions Eng', color: '#c8e6cd', staffCount: 3, hourlyRate: 90 },
-    { id: 'ln_risk', name: 'Risk & Compliance', role: 'KYC Analyst', color: '#f3c9b6', staffCount: 2, hourlyRate: 110 },
-    { id: 'ln_billing', name: 'Platform Billing', role: 'Stripe / ERP', color: '#e4dcf7', staffCount: 4, hourlyRate: 65 },
+    { id: 'ln_customer', poolId: 'pool_main', name: 'Customer', role: 'Account Admin', color: '#d8e6f8', staffCount: 8, hourlyRate: 0 },
+    { id: 'ln_ops', poolId: 'pool_main', name: 'Onboarding Ops', role: 'Solutions Eng', color: '#c8e6cd', staffCount: 3, hourlyRate: 90 },
+    { id: 'ln_risk', poolId: 'pool_main', name: 'Risk & Compliance', role: 'KYC Analyst', color: '#f3c9b6', staffCount: 2, hourlyRate: 110 },
+    { id: 'ln_billing', poolId: 'pool_main', name: 'Platform Billing', role: 'Stripe / ERP', color: '#e4dcf7', staffCount: 4, hourlyRate: 65 },
   ];
 
   const nodes: FlowNode[] = [
@@ -463,7 +493,7 @@ export function createDefaultFlowState(templateId?: string): FlowState {
       type: 'start',
       label: 'Submit Enterprise Order',
       description: 'Customer signs MSA and submits entity details + billing contact.',
-      x: 32,
+      x: 48,
       durationMinutes: 5,
       minDurationMinutes: 3,
       maxDurationMinutes: 9,
@@ -609,6 +639,7 @@ export function createDefaultFlowState(templateId?: string): FlowState {
     mode: 'model',
     showMetricsOverlay: true,
     heatmapMode: 'off',
+    pools,
     lanes,
     nodes,
     edges,
@@ -639,9 +670,16 @@ export function hydrateFlowState(scene: Pick<SceneDocument, 'studioData'>): Flow
     return createDefaultFlowState();
   }
   const validModes: FlowStudioMode[] = ['model', 'lint', 'simulate', 'dmn', 'raci', 'sop'];
+  const hydratedPools: FlowPool[] =
+    Array.isArray(raw.pools) && raw.pools.length > 0
+      ? raw.pools
+      : [{ id: 'pool_main', name: 'Enterprise Process Pool' }];
+  const defaultPoolId = hydratedPools[0].id;
+  const poolIdSet = new Set(hydratedPools.map((p) => p.id));
   const hydratedNodes = raw.nodes;
   const hydratedLanes = raw.lanes.map((l) => ({
     ...l,
+    poolId: l.poolId && poolIdSet.has(l.poolId) ? l.poolId : defaultPoolId,
     staffCount: typeof l.staffCount === 'number' && l.staffCount > 0 ? l.staffCount : 2,
     hourlyRate: typeof l.hourlyRate === 'number' && l.hourlyRate >= 0 ? l.hourlyRate : 85,
   }));
@@ -688,6 +726,7 @@ export function hydrateFlowState(scene: Pick<SceneDocument, 'studioData'>): Flow
       raw.heatmapMode === 'latency' || raw.heatmapMode === 'cost' || raw.heatmapMode === 'sla'
         ? raw.heatmapMode
         : 'off',
+    pools: hydratedPools,
     lanes: hydratedLanes,
     nodes: hydratedNodes,
     edges: Array.isArray(raw.edges) ? raw.edges : [],
@@ -720,14 +759,81 @@ export function isGatewayType(type: BpmnNodeType): boolean {
   );
 }
 
+export function isTerminalEventType(type: BpmnNodeType): boolean {
+  return type === 'end' || type === 'end_error';
+}
+
 export function isEventType(type: BpmnNodeType): boolean {
   return (
     type === 'start' ||
     type === 'end' ||
+    type === 'end_error' ||
     type === 'timer_event' ||
     type === 'intermediate_message' ||
     type === 'boundary_sla_event'
   );
+}
+
+export function moveFlowLane(state: FlowState, laneId: string, direction: -1 | 1): FlowState {
+  const idx = state.lanes.findIndex((l) => l.id === laneId);
+  const nextIdx = idx + direction;
+  if (idx === -1 || nextIdx < 0 || nextIdx >= state.lanes.length) return state;
+  const nextLanes = [...state.lanes];
+  const [moved] = nextLanes.splice(idx, 1);
+  nextLanes.splice(nextIdx, 0, moved);
+  return { ...state, lanes: nextLanes };
+}
+
+export function deleteFlowLane(state: FlowState, laneId: string): FlowState {
+  if (state.lanes.length <= 1) return state;
+  const nextLanes = state.lanes.filter((l) => l.id !== laneId);
+  const fallbackLaneId = nextLanes[0].id;
+  return {
+    ...state,
+    lanes: nextLanes,
+    nodes: state.nodes.map((n) => (n.laneId === laneId ? { ...n, laneId: fallbackLaneId } : n)),
+  };
+}
+
+export function computeFlowComplexityMetrics(state: FlowState): FlowComplexityMetrics {
+  const nodeMap = new Map(state.nodes.map((n) => [n.id, n]));
+  const outCounts = new Map<string, number>();
+  for (const n of state.nodes) outCounts.set(n.id, 0);
+
+  let handoffCount = 0;
+  for (const e of state.edges) {
+    outCounts.set(e.sourceId, (outCounts.get(e.sourceId) || 0) + 1);
+    const src = nodeMap.get(e.sourceId);
+    const dst = nodeMap.get(e.targetId);
+    if (src && dst && src.laneId !== dst.laneId) {
+      handoffCount++;
+    }
+  }
+
+  // McCabe workflow cyclomatic complexity: 1 + sum of extra outgoing decision/fork branches
+  let branchSplits = 0;
+  for (const count of outCounts.values()) {
+    if (count > 1) branchSplits += count - 1;
+  }
+  const cyclomaticComplexity = state.nodes.length === 0 ? 0 : 1 + branchSplits;
+
+  const actionable = state.nodes.filter((n) => !isEventType(n.type) && !isGatewayType(n.type));
+  const automatedCount = actionable.filter(
+    (n) => n.automated || n.type === 'service_task' || n.type === 'script_task' || n.type === 'business_rule_task'
+  ).length;
+  const automatedPct =
+    actionable.length > 0 ? Math.round((automatedCount / actionable.length) * 100) : 0;
+
+  return {
+    cyclomaticComplexity,
+    handoffCount,
+    stepCount: state.nodes.length,
+    edgeCount: state.edges.length,
+    laneCount: state.lanes.length,
+    poolCount: state.pools?.length || 1,
+    automatedCount,
+    automatedPct,
+  };
 }
 
 export function lintFlowProcess(state: FlowState): FlowLintReport {
@@ -748,7 +854,7 @@ export function lintFlowProcess(state: FlowState): FlowLintReport {
   }
 
   const startNodes = state.nodes.filter((n) => n.type === 'start');
-  const endNodes = state.nodes.filter((n) => n.type === 'end');
+  const endNodes = state.nodes.filter((n) => isTerminalEventType(n.type));
 
   if (startNodes.length === 0) {
     issues.push({
@@ -782,6 +888,20 @@ export function lintFlowProcess(state: FlowState): FlowLintReport {
     }
   }
 
+  // Reverse BFS from all End Events to catch isolated rework cycles & dead-end subgraphs
+  const canReachEnd = new Set<string>();
+  const revQueue = endNodes.map((n) => n.id);
+  for (const id of revQueue) canReachEnd.add(id);
+  while (revQueue.length > 0) {
+    const cur = revQueue.shift()!;
+    for (const edge of incoming.get(cur) || []) {
+      if (!canReachEnd.has(edge.sourceId)) {
+        canReachEnd.add(edge.sourceId);
+        revQueue.push(edge.sourceId);
+      }
+    }
+  }
+
   for (const node of state.nodes) {
     const outs = outgoing.get(node.id) || [];
 
@@ -807,7 +927,7 @@ export function lintFlowProcess(state: FlowState): FlowLintReport {
       });
     }
 
-    if (node.type !== 'end' && outs.length === 0) {
+    if (!isTerminalEventType(node.type) && outs.length === 0) {
       issues.push({
         id: `lint_deadend_${node.id}`,
         severity: 'error',
@@ -815,6 +935,20 @@ export function lintFlowProcess(state: FlowState): FlowLintReport {
         nodeId: node.id,
         message: `"${node.label}" has no outgoing path to an End Event.`,
         fixHint: 'Wire this step to the next task or an End Event.',
+      });
+    } else if (
+      !isTerminalEventType(node.type) &&
+      endNodes.length > 0 &&
+      outs.length > 0 &&
+      !canReachEnd.has(node.id)
+    ) {
+      issues.push({
+        id: `lint_cycle_${node.id}`,
+        severity: 'error',
+        code: 'ISOLATED_CYCLE',
+        nodeId: node.id,
+        message: `"${node.label}" is trapped in a cycle or branch with no path to an End Event.`,
+        fixHint: 'Add an exit sequence flow leading toward an End Event.',
       });
     }
 
@@ -886,8 +1020,51 @@ export function lintFlowProcess(state: FlowState): FlowLintReport {
   };
 }
 
+function normalizeGatewayBranchWeights(outs: FlowEdge[]): void {
+  if (outs.length === 0) return;
+  if (outs.length === 1) {
+    outs[0].probabilityPct = 100;
+    return;
+  }
+  const raw = outs.map((e) => (Number.isFinite(e.probabilityPct) && e.probabilityPct > 0 ? e.probabilityPct : 0));
+  const rawSum = raw.reduce((s, v) => s + v, 0);
+  if (rawSum <= 0) {
+    const base = Math.floor(100 / outs.length);
+    outs.forEach((e, idx) => {
+      e.probabilityPct = idx === outs.length - 1 ? 100 - base * (outs.length - 1) : base;
+    });
+    return;
+  }
+
+  const scaled = raw.map((v) => Math.max(1, Math.round((v / rawSum) * 100)));
+  let diff = 100 - scaled.reduce((s, v) => s + v, 0);
+  if (diff !== 0) {
+    // Adjust the largest branch (or first eligible branch) so integer sum equals 100 strictly
+    let bestIdx = 0;
+    for (let i = 1; i < scaled.length; i++) {
+      if (scaled[i] > scaled[bestIdx]) bestIdx = i;
+    }
+    scaled[bestIdx] = Math.max(1, scaled[bestIdx] + diff);
+    // Final safety pass in case clamping left a delta
+    diff = 100 - scaled.reduce((s, v) => s + v, 0);
+    if (diff !== 0) {
+      for (let i = 0; i < scaled.length && diff !== 0; i++) {
+        const nextVal = scaled[i] + diff;
+        if (nextVal >= 1) {
+          scaled[i] = nextVal;
+          diff = 0;
+        }
+      }
+    }
+  }
+  outs.forEach((e, idx) => {
+    e.probabilityPct = scaled[idx];
+  });
+}
+
 export function autoFixFlowLintIssues(state: FlowState): { state: FlowState; fixedCount: number } {
-  let fixedCount = 0;
+  const beforeLint = lintFlowProcess(state);
+  let mutations = 0;
   const nextEdges = state.edges.map((e) => ({ ...e }));
   const nextNodes = state.nodes.map((n) => ({ ...n }));
   const firstLaneId = state.lanes[0]?.id || 'ln_default';
@@ -896,52 +1073,86 @@ export function autoFixFlowLintIssues(state: FlowState): { state: FlowState; fix
   for (const node of nextNodes) {
     if (!laneSet.has(node.laneId)) {
       node.laneId = firstLaneId;
-      fixedCount++;
+      mutations++;
     }
   }
 
-  for (const node of nextNodes) {
-    if (node.type !== 'xor_gateway' && node.type !== 'event_gateway') continue;
-    const outs = nextEdges.filter((e) => e.sourceId === node.id);
-    if (outs.length >= 2) {
-      const sum = outs.reduce((s, e) => s + e.probabilityPct, 0);
-      if (Math.abs(sum - 100) > 0.5) {
-        const diff = 100 - sum;
-        outs[0].probabilityPct = Math.max(1, outs[0].probabilityPct + diff);
-        fixedCount++;
-      }
-      if (node.type === 'xor_gateway' && !outs.some((e) => e.isFallback)) {
-        outs[outs.length - 1].isFallback = true;
-        fixedCount++;
-      }
-    }
-  }
+  const endNode =
+    nextNodes.find((n) => n.type === 'end') ||
+    nextNodes.find((n) => isTerminalEventType(n.type));
 
-  const endNode = nextNodes.find((n) => n.type === 'end');
   if (endNode) {
+    // 1. Wire dead-end nodes with zero outgoing edges to End Event
     for (const node of nextNodes) {
-      if (node.type === 'end') continue;
+      if (isTerminalEventType(node.type)) continue;
       const hasOut = nextEdges.some((e) => e.sourceId === node.id);
       if (!hasOut) {
         nextEdges.push({
           id: `fe_fix_${Date.now().toString(36)}_${node.id}`,
           sourceId: node.id,
           targetId: endNode.id,
-          conditionLabel: 'Auto-wired',
           probabilityPct: 100,
         });
-        fixedCount++;
+        mutations++;
+      }
+    }
+
+    // 2. Break isolated cycles (nodes with outgoing edges that cannot reach any End Event)
+    const tempReport = lintFlowProcess({ ...state, nodes: nextNodes, edges: nextEdges });
+    const cycleIssues = tempReport.issues.filter((i) => i.code === 'ISOLATED_CYCLE' && i.nodeId);
+    if (cycleIssues.length > 0) {
+      const cycleIds = new Set(cycleIssues.map((i) => i.nodeId!));
+      // Pick best exit anchor (prefer gateway or rightmost node inside the cycle)
+      const candidates = nextNodes
+        .filter((n) => cycleIds.has(n.id))
+        .sort((a, b) => {
+          const gwScoreA = isGatewayType(a.type) ? 1 : 0;
+          const gwScoreB = isGatewayType(b.type) ? 1 : 0;
+          if (gwScoreA !== gwScoreB) return gwScoreB - gwScoreA;
+          return b.x - a.x;
+        });
+      const exitNode = candidates[0];
+      if (exitNode && !nextEdges.some((e) => e.sourceId === exitNode.id && e.targetId === endNode.id)) {
+        nextEdges.push({
+          id: `fe_fix_cycle_${Date.now().toString(36)}_${exitNode.id}`,
+          sourceId: exitNode.id,
+          targetId: endNode.id,
+          conditionLabel: 'Exit to End',
+          probabilityPct: 50,
+        });
+        mutations++;
       }
     }
   }
 
+  // 3. Normalize gateway branch weights & fallback flags AFTER any edge additions
+  for (const node of nextNodes) {
+    if (node.type !== 'xor_gateway' && node.type !== 'event_gateway') continue;
+    const outs = nextEdges.filter((e) => e.sourceId === node.id);
+    if (outs.length >= 2) {
+      const sum = outs.reduce((s, e) => s + e.probabilityPct, 0);
+      if (Math.abs(sum - 100) > 0.5) {
+        normalizeGatewayBranchWeights(outs);
+        mutations++;
+      }
+      if (node.type === 'xor_gateway' && !outs.some((e) => e.isFallback)) {
+        outs[outs.length - 1].isFallback = true;
+        mutations++;
+      }
+    }
+  }
+
+  const nextState: FlowState = {
+    ...state,
+    nodes: nextNodes,
+    edges: nextEdges,
+  };
+  const afterLint = lintFlowProcess(nextState);
+  const resolvedIssues = Math.max(0, beforeLint.issues.length - afterLint.issues.length);
+
   return {
-    state: {
-      ...state,
-      nodes: nextNodes,
-      edges: nextEdges,
-    },
-    fixedCount,
+    state: nextState,
+    fixedCount: resolvedIssues > 0 ? resolvedIssues : mutations,
   };
 }
 
@@ -959,6 +1170,7 @@ export function simulateFlowRun(
       bottleneckNodeId: null,
       bottleneckMinutes: 0,
       completed: false,
+      visitedEdgePairs: [],
     };
   }
 
@@ -966,15 +1178,32 @@ export function simulateFlowRun(
   const laneMap = new Map(state.lanes.map((l) => [l.id, l]));
   const steps: SimulationStep[] = [];
   const visited = new Set<string>();
+  const visitedEdgePairs: string[] = [];
 
-  let current: FlowNode | undefined = startNode;
-  let incomingEdgeLabel: string | undefined = undefined;
+  // Queue-based execution supporting AND parallel fan-out + single-cursor XOR/sequence paths
+  interface TokenFrame {
+    nodeId: string;
+    incomingEdgeLabel?: string;
+    incomingEdgePair?: string;
+    parallelBranch?: boolean;
+  }
+
+  const queue: TokenFrame[] = [{ nodeId: startNode.id }];
   let cumulativeMinutes = 0;
   let cumulativeCost = 0;
   let completed = false;
 
-  while (current && !visited.has(current.id) && steps.length < 40) {
+  while (queue.length > 0 && steps.length < 48) {
+    const frame = queue.shift()!;
+    const current = nodeMap.get(frame.nodeId);
+    if (!current || visited.has(current.id)) continue;
+
     visited.add(current.id);
+    if (frame.incomingEdgePair) {
+      visitedEdgePairs.push(frame.incomingEdgePair);
+    }
+
+    // For parallel branch tasks, accumulate cost; for sequential steps accumulate elapsed time
     cumulativeMinutes += current.durationMinutes;
     cumulativeCost += current.costAmount;
 
@@ -991,18 +1220,37 @@ export function simulateFlowRun(
       automated: Boolean(
         current.automated ||
           current.type === 'service_task' ||
+          current.type === 'script_task' ||
           current.type === 'business_rule_task'
       ),
-      edgeLabel: incomingEdgeLabel,
+      edgeLabel: frame.incomingEdgeLabel,
+      incomingEdgePair: frame.incomingEdgePair,
+      parallelBranch: frame.parallelBranch,
     });
 
-    if (current.type === 'end') {
+    if (isTerminalEventType(current.type)) {
       completed = true;
-      break;
+      continue;
     }
 
-    const outs = state.edges.filter((e) => e.sourceId === current!.id);
-    if (outs.length === 0) break;
+    const outs = state.edges.filter((e) => e.sourceId === current.id);
+    if (outs.length === 0) continue;
+
+    if (current.type === 'and_gateway' && outs.length > 1) {
+      // Fork across ALL parallel branches
+      for (const branch of outs) {
+        const pair = `${current.id}->${branch.targetId}`;
+        if (!visited.has(branch.targetId)) {
+          queue.push({
+            nodeId: branch.targetId,
+            incomingEdgeLabel: branch.conditionLabel || 'Parallel',
+            incomingEdgePair: pair,
+            parallelBranch: true,
+          });
+        }
+      }
+      continue;
+    }
 
     let chosenEdge: FlowEdge = outs[0];
     const overrideEdgeId = gatewayBranchChoices[current.id];
@@ -1013,11 +1261,15 @@ export function simulateFlowRun(
       chosenEdge = [...outs].sort((a, b) => b.probabilityPct - a.probabilityPct)[0];
     }
 
-    incomingEdgeLabel = chosenEdge.conditionLabel;
-    current = nodeMap.get(chosenEdge.targetId);
+    queue.unshift({
+      nodeId: chosenEdge.targetId,
+      incomingEdgeLabel: chosenEdge.conditionLabel,
+      incomingEdgePair: `${current.id}->${chosenEdge.targetId}`,
+      parallelBranch: frame.parallelBranch,
+    });
   }
 
-  const actionableSteps = steps.filter((s) => s.nodeType !== 'start' && s.nodeType !== 'end');
+  const actionableSteps = steps.filter((s) => !isEventType(s.nodeType) && !isGatewayType(s.nodeType));
   const automatedCount = actionableSteps.filter((s) => s.automated).length;
   const automationPct =
     actionableSteps.length > 0 ? Math.round((automatedCount / actionableSteps.length) * 100) : 0;
@@ -1039,6 +1291,7 @@ export function simulateFlowRun(
     bottleneckNodeId,
     bottleneckMinutes,
     completed,
+    visitedEdgePairs,
   };
 }
 
@@ -1118,7 +1371,7 @@ export function runMonteCarloSimulation(
   // Approximate queueing wait factor per lane from utilization rho = lambda * E[S] / (c * 60)
   const laneTotalMins = new Map<string, number>();
   for (const node of state.nodes) {
-    if (node.automated || node.type === 'service_task' || node.type === 'business_rule_task') continue;
+    if (node.automated || node.type === 'service_task' || node.type === 'script_task' || node.type === 'business_rule_task') continue;
     laneTotalMins.set(node.laneId, (laneTotalMins.get(node.laneId) || 0) + node.durationMinutes);
   }
 
@@ -1137,14 +1390,17 @@ export function runMonteCarloSimulation(
   }
 
   for (let t = 0; t < trials; t++) {
-    let cur: FlowNode | undefined = startNode;
     const visited = new Set<string>();
+    const branchQueue: string[] = [startNode.id];
     let trialTouch = 0;
     let trialWait = 0;
     let trialCost = 0;
     let hops = 0;
 
-    while (cur && !visited.has(cur.id) && hops < 35) {
+    while (branchQueue.length > 0 && hops < 40) {
+      const curId = branchQueue.shift()!;
+      const cur = nodeMap.get(curId);
+      if (!cur || visited.has(cur.id)) continue;
       visited.add(cur.id);
       hops++;
 
@@ -1162,7 +1418,10 @@ export function runMonteCarloSimulation(
       const lane = laneMap.get(cur.laneId);
       const staff = Math.max(1, lane?.staffCount || 2);
       const isAuto = Boolean(
-        cur.automated || cur.type === 'service_task' || cur.type === 'business_rule_task'
+        cur.automated ||
+          cur.type === 'service_task' ||
+          cur.type === 'script_task' ||
+          cur.type === 'business_rule_task'
       );
 
       // M/M/c style queue delay for manual/human steps
@@ -1189,9 +1448,16 @@ export function runMonteCarloSimulation(
         }
       }
 
-      if (cur.type === 'end') break;
+      if (isTerminalEventType(cur.type)) continue;
       const outs = outgoingMap.get(cur.id) || [];
-      if (outs.length === 0) break;
+      if (outs.length === 0) continue;
+
+      if (cur.type === 'and_gateway' && outs.length > 1) {
+        for (const edge of outs) {
+          if (!visited.has(edge.targetId)) branchQueue.push(edge.targetId);
+        }
+        continue;
+      }
 
       let chosen = outs[0];
       if (outs.length > 1) {
@@ -1205,7 +1471,7 @@ export function runMonteCarloSimulation(
           }
         }
       }
-      cur = nodeMap.get(chosen.targetId);
+      branchQueue.unshift(chosen.targetId);
     }
 
     const totalLead = trialTouch + trialWait;
@@ -1558,7 +1824,7 @@ export function buildRaciMatrix(state: FlowState): RaciMatrixRow[] {
     const accountableCount = vals.filter((v) => v === 'A').length;
     const responsibleCount = vals.filter((v) => v === 'R').length;
     let validationIssue: string | null = null;
-    if (node.type !== 'start' && node.type !== 'end') {
+    if (!isEventType(node.type)) {
       if (accountableCount === 0) validationIssue = 'Missing Accountable (A)';
       else if (accountableCount > 1) validationIssue = 'Multiple Accountable (A)';
       else if (responsibleCount === 0) validationIssue = 'Missing Responsible (R)';
@@ -1721,12 +1987,17 @@ function parseXmlAttributes(attrStr: string): Record<string, string> {
   return attrs;
 }
 
-function mapBpmnTagToNodeType(tagLocal: string): BpmnNodeType | null {
+function mapBpmnTagToNodeType(tagLocal: string, innerXml = ''): BpmnNodeType | null {
   const t = tagLocal.toLowerCase();
+  const innerLower = innerXml.toLowerCase();
   if (t === 'startevent') return 'start';
-  if (t === 'endevent') return 'end';
+  if (t === 'endevent') {
+    if (innerLower.includes('erroreventdefinition')) return 'end_error';
+    return 'end';
+  }
   if (t === 'usertask') return 'user_task';
   if (t === 'servicetask') return 'service_task';
+  if (t === 'scripttask') return 'script_task';
   if (t === 'businessruletask') return 'business_rule_task';
   if (t === 'callactivity' || t === 'subprocess') return 'call_subprocess';
   if (t === 'exclusivegateway') return 'xor_gateway';
@@ -1734,8 +2005,11 @@ function mapBpmnTagToNodeType(tagLocal: string): BpmnNodeType | null {
   if (t === 'inclusivegateway') return 'or_gateway';
   if (t === 'eventbasedgateway') return 'event_gateway';
   if (t === 'boundaryevent') return 'boundary_sla_event';
-  if (t === 'intermediatecatchevent' || t === 'intermediatethrowevent') return 'intermediate_message';
-  if (t === 'task' || t === 'manualtask' || t === 'scripttask') return 'task';
+  if (t === 'intermediatecatchevent' || t === 'intermediatethrowevent') {
+    if (innerLower.includes('timereventdefinition')) return 'timer_event';
+    return 'intermediate_message';
+  }
+  if (t === 'task' || t === 'manualtask') return 'task';
   return null;
 }
 
@@ -1745,7 +2019,20 @@ export function importBpmnXmlToFlowState(xmlString: string): {
 } {
   const processMatch = xmlString.match(/<(?:[a-zA-Z0-9_-]+:)?process\b([^>]*)>/i);
   const processAttrs = processMatch ? parseXmlAttributes(processMatch[1]) : {};
-  const title = processAttrs.name || 'Imported BPMN Process';
+  const participantMatches = Array.from(
+    xmlString.matchAll(/<(?:[a-zA-Z0-9_-]+:)?participant\b([^>]*?)\/?\s*>/gi)
+  );
+  const pools: FlowPool[] = participantMatches.map((pm, idx) => {
+    const attrs = parseXmlAttributes(pm[1]);
+    return {
+      id: attrs.id || `pool_${idx + 1}`,
+      name: attrs.name || processAttrs.name || 'Imported Process Pool',
+    };
+  });
+  if (pools.length === 0) {
+    pools.push({ id: 'pool_main', name: processAttrs.name || 'Imported Process Pool' });
+  }
+  const title = processAttrs.name || pools[0].name || 'Imported BPMN Process';
 
   const lanes: FlowLane[] = [];
   const nodeLaneMap = new Map<string, string>();
@@ -1758,6 +2045,7 @@ export function importBpmnXmlToFlowState(xmlString: string): {
     const rateRaw = Number(attrs['calque:hourlyRate']);
     lanes.push({
       id: laneId,
+      poolId: attrs['calque:poolId'] || pools[0].id,
       name: attrs.name || `Lane ${lanes.length + 1}`,
       role: attrs['calque:role'] || attrs.name || 'Process Owner',
       color: LANE_COLORS[lanes.length % LANE_COLORS.length],
@@ -1774,6 +2062,7 @@ export function importBpmnXmlToFlowState(xmlString: string): {
   if (lanes.length === 0) {
     lanes.push({
       id: 'ln_default',
+      poolId: pools[0].id,
       name: 'Primary Process Lane',
       role: 'Process Owner',
       color: LANE_COLORS[0],
@@ -1811,7 +2100,7 @@ export function importBpmnXmlToFlowState(xmlString: string): {
       continue;
     }
 
-    const mappedType = mapBpmnTagToNodeType(localTag);
+    const mappedType = mapBpmnTagToNodeType(localTag, innerXml);
     if (!mappedType) continue;
     const nodeId = attrs.id || `fn_imp_${nodes.length + 1}`;
     const laneId = nodeLaneMap.get(nodeId) || lanes[0].id;
@@ -1923,6 +2212,7 @@ export function importBpmnXmlToFlowState(xmlString: string): {
       mode: 'model',
       showMetricsOverlay: true,
       heatmapMode: 'off',
+      pools,
       lanes,
       nodes,
       edges,
@@ -2326,9 +2616,10 @@ function escapeXml(str: string): string {
 export function exportFlowToBpmnXml(title: string, state: FlowState): string {
   const tagForType = (type: BpmnNodeType) => {
     if (type === 'start') return 'bpmn:startEvent';
-    if (type === 'end') return 'bpmn:endEvent';
+    if (type === 'end' || type === 'end_error') return 'bpmn:endEvent';
     if (type === 'user_task') return 'bpmn:userTask';
     if (type === 'service_task') return 'bpmn:serviceTask';
+    if (type === 'script_task') return 'bpmn:scriptTask';
     if (type === 'business_rule_task') return 'bpmn:businessRuleTask';
     if (type === 'call_subprocess') return 'bpmn:callActivity';
     if (type === 'xor_gateway') return 'bpmn:exclusiveGateway';
@@ -2341,13 +2632,49 @@ export function exportFlowToBpmnXml(title: string, state: FlowState): string {
     return 'bpmn:task';
   };
 
+  const pools: FlowPool[] =
+    state.pools && state.pools.length > 0
+      ? state.pools
+      : [{ id: 'pool_main', name: title || 'Process Pool' }];
+
+  const laneH = 148;
+  const maxRightX = Math.max(
+    1100,
+    state.nodes.reduce((m, n) => Math.max(m, n.x + 260), 1100)
+  );
+  const laneIndexMap = new Map(state.lanes.map((l, idx) => [l.id, idx]));
+
+  const nodeBoundsMap = new Map<string, FlowNodeRect>();
+  for (const n of state.nodes) {
+    const laneIdx = laneIndexMap.get(n.laneId) ?? 0;
+    const w = isEventType(n.type) ? 44 : isGatewayType(n.type) ? 56 : 168;
+    const h = isEventType(n.type) ? 44 : isGatewayType(n.type) ? 56 : 76;
+    const x = 140 + Math.round(n.x);
+    const y = 60 + laneIdx * laneH + Math.round((laneH - h) / 2);
+    nodeBoundsMap.set(n.id, { id: n.id, x, y, w, h });
+  }
+
+  const findAttachedTaskId = (boundaryNode: FlowNode): string => {
+    const candidates = state.nodes.filter(
+      (n) => n.id !== boundaryNode.id && !isEventType(n.type) && !isGatewayType(n.type)
+    );
+    const sameLane = candidates.filter((n) => n.laneId === boundaryNode.laneId);
+    const poolList = sameLane.length > 0 ? sameLane : candidates;
+    if (poolList.length === 0) return state.nodes[0]?.id || boundaryNode.id;
+    return [...poolList].sort(
+      (a, b) => Math.abs(a.x - boundaryNode.x) - Math.abs(b.x - boundaryNode.x)
+    )[0].id;
+  };
+
   const lanesXml = state.lanes
     .map((lane) => {
       const refs = state.nodes
         .filter((n) => n.laneId === lane.id)
         .map((n) => `        <bpmn:flowNodeRef>${escapeXml(n.id)}</bpmn:flowNodeRef>`)
         .join('\n');
-      return `      <bpmn:lane id="${escapeXml(lane.id)}" name="${escapeXml(lane.name)}" calque:role="${escapeXml(lane.role)}" calque:staffCount="${lane.staffCount ?? 2}" calque:hourlyRate="${lane.hourlyRate ?? 85}">\n${refs}\n      </bpmn:lane>`;
+      return `      <bpmn:lane id="${escapeXml(lane.id)}" name="${escapeXml(lane.name)}"${
+        lane.poolId ? ` calque:poolId="${escapeXml(lane.poolId)}"` : ''
+      } calque:role="${escapeXml(lane.role)}" calque:staffCount="${lane.staffCount ?? 2}" calque:hourlyRate="${lane.hourlyRate ?? 85}">\n${refs}\n      </bpmn:lane>`;
     })
     .join('\n');
 
@@ -2374,10 +2701,24 @@ export function exportFlowToBpmnXml(title: string, state: FlowState): string {
       ]
         .filter(Boolean)
         .join(' ');
-      return `    <${tag} id="${escapeXml(n.id)}" name="${escapeXml(n.label)}">
+
+      const attachedAttr =
+        n.type === 'boundary_sla_event'
+          ? ` attachedToRef="${escapeXml(findAttachedTaskId(n))}" cancelActivity="false"`
+          : '';
+      const eventDefXml =
+        n.type === 'timer_event' || n.type === 'boundary_sla_event'
+          ? `\n      <bpmn:timerEventDefinition id="TimerDef_${escapeXml(n.id)}" />`
+          : n.type === 'intermediate_message'
+          ? `\n      <bpmn:messageEventDefinition id="MsgDef_${escapeXml(n.id)}" />`
+          : n.type === 'end_error'
+          ? `\n      <bpmn:errorEventDefinition id="ErrDef_${escapeXml(n.id)}" />`
+          : '';
+
+      return `    <${tag} id="${escapeXml(n.id)}" name="${escapeXml(n.label)}"${attachedAttr}>
       <bpmn:extensionElements>
         <calque:meta ${attrs} />
-      </bpmn:extensionElements>
+      </bpmn:extensionElements>${eventDefXml}
     </${tag}>`;
     })
     .join('\n');
@@ -2391,8 +2732,62 @@ export function exportFlowToBpmnXml(title: string, state: FlowState): string {
     )
     .join('\n');
 
+  const participantsXml = pools
+    .map(
+      (pool, idx) =>
+        `    <bpmn:participant id="${escapeXml(pool.id)}" name="${escapeXml(pool.name)}"${
+          idx === 0 ? ' processRef="Process_Main"' : ''
+        } />`
+    )
+    .join('\n');
+
+  const totalPoolHeight = Math.max(laneH, state.lanes.length * laneH);
+  const poolShapesXml = pools
+    .map(
+      (pool, idx) => `      <bpmndi:BPMNShape id="Shape_${escapeXml(pool.id)}" bpmnElement="${escapeXml(pool.id)}" isHorizontal="true">
+        <dc:Bounds x="40" y="${60 + idx * (totalPoolHeight + 40)}" width="${maxRightX}" height="${totalPoolHeight}" />
+      </bpmndi:BPMNShape>`
+    )
+    .join('\n');
+
+  const laneShapesXml = state.lanes
+    .map(
+      (lane, idx) => `      <bpmndi:BPMNShape id="Shape_${escapeXml(lane.id)}" bpmnElement="${escapeXml(lane.id)}" isHorizontal="true">
+        <dc:Bounds x="70" y="${60 + idx * laneH}" width="${maxRightX - 30}" height="${laneH}" />
+      </bpmndi:BPMNShape>`
+    )
+    .join('\n');
+
+  const nodeShapesXml = state.nodes
+    .map((n) => {
+      const b = nodeBoundsMap.get(n.id)!;
+      const gwAttr = isGatewayType(n.type) ? ' isMarkerVisible="true"' : '';
+      return `      <bpmndi:BPMNShape id="Shape_${escapeXml(n.id)}" bpmnElement="${escapeXml(n.id)}"${gwAttr}>
+        <dc:Bounds x="${Math.round(b.x)}" y="${Math.round(b.y)}" width="${b.w}" height="${b.h}" />
+      </bpmndi:BPMNShape>`;
+    })
+    .join('\n');
+
+  const allRects = Array.from(nodeBoundsMap.values());
+  const edgeShapesXml = state.edges
+    .map((e) => {
+      const src = nodeBoundsMap.get(e.sourceId);
+      const dst = nodeBoundsMap.get(e.targetId);
+      if (!src || !dst) return '';
+      const route = computeFlowEdgeRoute(src, dst, allRects);
+      const waypointsXml = route.points
+        .map((pt) => `        <di:waypoint x="${Math.round(pt.x)}" y="${Math.round(pt.y)}" />`)
+        .join('\n');
+      return `      <bpmndi:BPMNEdge id="Edge_${escapeXml(e.id)}" bpmnElement="${escapeXml(e.id)}">\n${waypointsXml}\n      </bpmndi:BPMNEdge>`;
+    })
+    .filter(Boolean)
+    .join('\n');
+
   return `<?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:calque="https://calque.design/schema/1.0" id="Defs_CalqueFlow" targetNamespace="https://calque.design/bpmn">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:calque="https://calque.design/schema/1.0" id="Defs_CalqueFlow" targetNamespace="https://calque.design/bpmn">
+  <bpmn:collaboration id="Collaboration_1">
+${participantsXml}
+  </bpmn:collaboration>
   <bpmn:process id="Process_Main" name="${escapeXml(title)}" isExecutable="false">
     <bpmn:laneSet id="LaneSet_1">
 ${lanesXml}
@@ -2400,6 +2795,14 @@ ${lanesXml}
 ${nodesXml}
 ${edgesXml}
   </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_1">
+${poolShapesXml}
+${laneShapesXml}
+${nodeShapesXml}
+${edgeShapesXml}
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
 </bpmn:definitions>
 `;
 }
@@ -2464,9 +2867,11 @@ export function buildFlowStateFromGeminiPayload(payload: GeminiBpmnPayload): {
     const id = nodeTempMap.get(n.tempId)!;
     const isAuto =
       n.type === 'service_task' ||
+      n.type === 'script_task' ||
       n.type === 'business_rule_task' ||
       n.type === 'start' ||
       n.type === 'end' ||
+      n.type === 'end_error' ||
       isGatewayType(n.type);
     const dur = Math.max(0, Number(n.durationMinutes) || 0);
     return {

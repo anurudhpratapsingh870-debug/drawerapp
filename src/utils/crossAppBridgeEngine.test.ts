@@ -99,7 +99,7 @@ test('Huddle -> Plan converts stickies ranked by votes into sequenced Plan items
   assert.equal(items[0].linkedBoardId, 'scene_huddle_1');
 });
 
-test('Flow -> Schema graduates BPMN lanes, tasks, and edges into orthogonal Schema elements', () => {
+test('Flow -> Schema graduates BPMN lanes, tasks, and edges into obstacle-avoiding orthogonal Schema elements with Verify metadata', () => {
   const flowState = createDefaultFlowState();
   const flowScene = makeBaseScene({
     id: 'scene_flow_1',
@@ -112,8 +112,13 @@ test('Flow -> Schema graduates BPMN lanes, tasks, and edges into orthogonal Sche
   assert.equal(res.targetApp, 'architect');
   assert.equal(res.newScene.appType, 'architect');
   const arrows = res.newScene.elements.filter((e) => e.type === 'arrow');
-  assert.ok(arrows.length >= flowState.edges.length - 1);
+  assert.ok(arrows.length >= flowState.edges.length);
+  assert.ok(arrows.every((a) => Boolean(a.text && a.text.trim().length > 0)), 'Every promoted arrow declares a protocol label');
   assert.ok(res.newScene.elements.some((e) => e.iconKey === 'service'));
+  assert.ok(res.newScene.elements.some((e) => e.shapeVariant === 'legend-card'), 'Promoted schema includes a legend card');
+  assert.ok(res.newScene.elements.every((e) => e.strokeColor !== '#000000'), 'Promoted elements avoid raw #000000');
+  const services = res.newScene.elements.filter((e) => e.shapeVariant === 'c4-container');
+  assert.ok(services.every((s) => Boolean(s.ownerName) && Boolean(s.slaMetric)));
 });
 
 test('Atlas -> Plan promotes winning decision option first and preserves hierarchy dependencies', () => {

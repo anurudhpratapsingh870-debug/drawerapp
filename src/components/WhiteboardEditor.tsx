@@ -16825,7 +16825,7 @@ export function WhiteboardEditor({
                   title={scene.title}
                   value={scene.title}
                   onChange={(e) => onUpdateScene({ ...scene, title: e.target.value })}
-                  className="bg-transparent font-semibold text-[13px] text-[var(--velum-ink)] w-40 md:w-56 lg:w-64 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 h-7 transition-colors"
+                  className="bg-transparent font-semibold text-[13px] text-[var(--velum-ink)] w-36 md:w-44 xl:w-56 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/60 rounded-[6px] px-1.5 h-7 transition-colors"
                 />
                 {architectView === 'maps' && (
                   <>
@@ -16912,7 +16912,7 @@ export function WhiteboardEditor({
                 className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] hover:border-[var(--velum-accent)]/40 text-[12px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <IconSearch className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden lg:inline">Search</span>
+                <span className="hidden xl:inline">Search</span>
                 <kbd className="font-mono-tabular text-[10px] opacity-75">⌘K</kbd>
               </button>
 

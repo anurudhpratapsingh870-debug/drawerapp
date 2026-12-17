@@ -26,7 +26,8 @@ import {
   hydrateFrameState,
   syncFrameToPreviewElements,
 } from './frameEngine';
-import { FlowState, hydrateFlowState } from './flowEngine';
+import { FlowState, hydrateFlowState, isEventType, isGatewayType } from './flowEngine';
+import { computeOrthogonalRouteWithClearance } from './connectorRouting';
 import {
   ATLAS_BRANCH_COLORS,
   AtlasNode,
@@ -590,11 +591,18 @@ export function promoteFlowToSchema(
 ): BridgeConversionResult {
   const flow = hydrateFlowState(source);
   const elements: ExcalidrawElement[] = [];
+  const promotedNodes: ExcalidrawElement[] = [];
   const nodeElementIdByFlowId = new Map<string, string>();
   const nodeCenterByFlowId = new Map<string, { x: number; y: number; w: number; h: number }>();
+  const laneById = new Map(flow.lanes.map((l) => [l.id, l]));
+  const flowNodeById = new Map(flow.nodes.map((n) => [n.id, n]));
 
-  const laneHeight = 200;
-  const laneWidth = Math.max(1060, flow.nodes.reduce((m, n) => Math.max(m, n.x + 280), 960));
+  const laneHeight = 204;
+  const xScaled = (rawX: number) => 96 + Math.round(Math.max(0, rawX) * 1.12);
+  const laneWidth = Math.max(
+    1140,
+    flow.nodes.reduce((m, n) => Math.max(m, xScaled(n.x) + 290), 960)
+  );
 
   // 1. Convert actor swimlanes into Schema VPC / Boundary zones
   flow.lanes.forEach((lane, laneIdx) => {
@@ -607,7 +615,7 @@ export function promoteFlowToSchema(
         y: laneY,
         width: laneWidth,
         height: laneHeight,
-        strokeColor: '#000000',
+        strokeColor: '#64748b',
         backgroundColor: lane.color || '#f7f7f5',
         fillStyle: 'solid',
         roughness: 0,
@@ -630,12 +638,13 @@ export function promoteFlowToSchema(
       0,
       flow.lanes.findIndex((l) => l.id === node.laneId)
     );
+    const lane = laneById.get(node.laneId);
     const laneY = 60 + laneIdx * (laneHeight + 24);
-    const isGateway = node.type === 'xor_gateway' || node.type === 'and_gateway';
-    const isEvent = node.type === 'start' || node.type === 'end' || node.type === 'timer_event';
-    const width = isGateway ? 150 : isEvent ? 140 : 210;
+    const isGateway = isGatewayType(node.type);
+    const isEvent = isEventType(node.type);
+    const width = isGateway ? 156 : isEvent ? 148 : 212;
     const height = isGateway ? 92 : isEvent ? 68 : 96;
-    const x = 90 + Math.max(0, node.x);
+    const x = xScaled(node.x);
     const y = laneY + Math.round((laneHeight - height) / 2) + 10;
 
     const elId = `sch_node_${idx + 1}`;
@@ -644,98 +653,202 @@ export function promoteFlowToSchema(
 
     const roleSubtitle =
       node.type === 'service_task'
-        ? `Automated Service · ${node.durationMinutes}m`
-        : node.type === 'user_task'
+        ? `${node.itSystem || 'Automated Service'} · ${node.durationMinutes}m`
+        : node.type === 'script_task'
+        ? `Script Worker · ${node.durationMinutes}m`
+        : node.type === 'business_rule_task'
+        ? `DMN Rule Engine · ${node.durationMinutes}m`
+        : node.type === 'user_task' || node.type === 'task'
         ? `Operator UI · ${node.durationMinutes}m`
         : node.type === 'xor_gateway'
         ? 'Router / Rule Gate'
         : node.type === 'and_gateway'
         ? 'Parallel Fan-Out'
-        : `${node.type.replace('_', ' ')} · ${node.durationMinutes}m`;
+        : node.type === 'or_gateway'
+        ? 'Inclusive Router'
+        : node.type === 'event_gateway'
+        ? 'Event-Driven Gate'
+        : `${node.type.replace(/_/g, ' ')} · ${node.durationMinutes}m`;
 
-    elements.push(
-      createExcalidrawElement({
-        id: elId,
-        type: isGateway ? 'diamond' : isEvent ? 'ellipse' : 'rectangle',
-        x,
-        y,
-        width,
-        height,
-        strokeColor: '#000000',
-        backgroundColor:
-          node.type === 'service_task'
-            ? '#d8e6f8'
-            : isGateway
-            ? '#f4ecd6'
-            : isEvent
-            ? '#dceeb1'
-            : '#ffffff',
-        fillStyle: 'solid',
-        roughness: 0,
-        strokeWidth: 1.75,
-        text: node.label,
-        subtitle: roleSubtitle,
-        description: node.description,
-        shapeVariant: isGateway || isEvent ? undefined : 'c4-container',
-        iconKey:
-          node.type === 'service_task'
-            ? 'service'
-            : isGateway
-            ? 'gateway'
-            : node.type === 'user_task'
-            ? 'web'
-            : 'queue',
-        fontSize: 13,
-        fontFamily: 2,
-        textAlign: 'center',
-        verticalAlign: 'middle',
-      })
-    );
+    const strokeColor =
+      node.type === 'end_error' || node.type === 'boundary_sla_event'
+        ? '#dc2626'
+        : isGateway
+        ? '#d97706'
+        : isEvent
+        ? '#059669'
+        : node.type === 'business_rule_task'
+        ? '#7c3aed'
+        : node.type === 'service_task' || node.type === 'script_task'
+        ? '#2563eb'
+        : '#334155';
+
+    const backgroundColor =
+      node.type === 'end_error' || node.type === 'boundary_sla_event'
+        ? '#fee2e2'
+        : node.type === 'service_task' || node.type === 'script_task'
+        ? '#d8e6f8'
+        : node.type === 'business_rule_task'
+        ? '#ede9fe'
+        : isGateway
+        ? '#f4ecd6'
+        : isEvent
+        ? '#dceeb1'
+        : '#ffffff';
+
+    const iconKey =
+      node.type === 'service_task' || node.type === 'script_task'
+        ? 'service'
+        : node.type === 'business_rule_task'
+        ? 'analytics'
+        : isGateway
+        ? 'gateway'
+        : node.type === 'user_task' || node.type === 'task'
+        ? 'web'
+        : isEvent
+        ? 'queue'
+        : 'cloud';
+
+    const el = createExcalidrawElement({
+      id: elId,
+      type: isGateway ? 'diamond' : isEvent ? 'ellipse' : 'rectangle',
+      x,
+      y,
+      width,
+      height,
+      strokeColor,
+      backgroundColor,
+      fillStyle: 'solid',
+      roughness: 0,
+      strokeWidth: 1.75,
+      text: node.label,
+      subtitle: roleSubtitle,
+      description: node.description,
+      ownerName: lane?.role || lane?.name || 'Operations',
+      slaMetric: node.slaMinutes
+        ? `${node.slaMinutes}m SLA`
+        : `${Math.max(1, node.durationMinutes || 1)}m SLA`,
+      shapeVariant: isGateway || isEvent ? undefined : 'c4-container',
+      iconKey,
+      fontSize: 13,
+      fontFamily: 2,
+      textAlign: 'center',
+      verticalAlign: 'middle',
+    });
+    elements.push(el);
+    promotedNodes.push(el);
   });
 
-  // 3. Convert BPMN edges into orthogonal Schema arrows
+  // 3. Convert BPMN edges into obstacle-avoiding orthogonal Schema arrows
+  const parallelOffsetCounter = new Map<string, number>();
   flow.edges.forEach((edge, idx) => {
     const src = nodeCenterByFlowId.get(edge.sourceId);
     const dst = nodeCenterByFlowId.get(edge.targetId);
-    if (!src || !dst) return;
-    const startX = src.x + src.w;
-    const startY = src.y + src.h / 2;
-    const endX = dst.x;
-    const endY = dst.y + dst.h / 2;
-    const dx = endX - startX;
-    const dy = endY - startY;
+    const srcId = nodeElementIdByFlowId.get(edge.sourceId);
+    const dstId = nodeElementIdByFlowId.get(edge.targetId);
+    if (!src || !dst || !srcId || !dstId) return;
+
+    const srcCount = parallelOffsetCounter.get(edge.sourceId) || 0;
+    parallelOffsetCounter.set(edge.sourceId, srcCount + 1);
+    const laneOffset = srcCount === 0 ? 0 : (srcCount % 2 === 1 ? 1 : -1) * Math.ceil(srcCount / 2) * 12;
+
+    const isBackward = dst.x + dst.w <= src.x + 24;
+    const isVerticallyStacked = !isBackward && dst.x < src.x + src.w && Math.abs(dst.y - src.y) > 40;
+
+    let startPort: 'top' | 'right' | 'bottom' | 'left' = 'right';
+    let endPort: 'top' | 'right' | 'bottom' | 'left' = 'left';
+    let startPt = { x: src.x + src.w, y: src.y + src.h / 2 };
+    let endPt = { x: dst.x, y: dst.y + dst.h / 2 };
+
+    if (isBackward) {
+      startPort = 'bottom';
+      endPort = 'bottom';
+      startPt = { x: src.x + src.w / 2, y: src.y + src.h };
+      endPt = { x: dst.x + dst.w / 2, y: dst.y + dst.h };
+    } else if (isVerticallyStacked) {
+      const goingDown = dst.y > src.y;
+      startPort = goingDown ? 'bottom' : 'top';
+      endPort = goingDown ? 'top' : 'bottom';
+      startPt = { x: src.x + src.w / 2, y: goingDown ? src.y + src.h : src.y };
+      endPt = { x: dst.x + dst.w / 2, y: goingDown ? dst.y : dst.y + dst.h };
+    }
+
+    const routed = computeOrthogonalRouteWithClearance(startPt, endPt, {
+      startPort,
+      endPort,
+      startElementId: srcId,
+      endElementId: dstId,
+      obstacles: promotedNodes,
+      margin: 22,
+      laneOffset,
+    });
+
+    const origin = routed[0] || startPt;
+    const relPts = routed.map((p) => ({
+      x: Math.round(p.x - origin.x),
+      y: Math.round(p.y - origin.y),
+    }));
+    const minRelX = Math.min(...relPts.map((p) => p.x));
+    const maxRelX = Math.max(...relPts.map((p) => p.x));
+    const minRelY = Math.min(...relPts.map((p) => p.y));
+    const maxRelY = Math.max(...relPts.map((p) => p.y));
+
+    const srcFlowNode = flowNodeById.get(edge.sourceId);
+    const isAsync =
+      Boolean(edge.isFallback) ||
+      (srcFlowNode ? isEventType(srcFlowNode.type) || srcFlowNode.type === 'and_gateway' : false);
+    const protoLabel = isAsync ? 'Async Event' : 'HTTPS / REST';
+    const cleanCond = edge.conditionLabel?.trim();
+    const labelText = cleanCond ? `${cleanCond} · ${protoLabel}` : protoLabel;
 
     elements.push(
       createExcalidrawElement({
         id: `sch_edge_${idx + 1}`,
         type: 'arrow',
-        x: startX,
-        y: startY,
-        width: dx,
-        height: dy,
-        points: [
-          { x: 0, y: 0 },
-          { x: dx / 2, y: 0 },
-          { x: dx / 2, y: dy },
-          { x: dx, y: dy },
-        ],
-        strokeColor: '#000000',
+        x: Math.round(origin.x),
+        y: Math.round(origin.y),
+        width: Math.max(4, maxRelX - minRelX),
+        height: Math.max(4, maxRelY - minRelY),
+        points: relPts,
+        strokeColor: isBackward ? '#d97706' : '#475569',
+        strokeStyle: isAsync ? 'dashed' : 'solid',
         strokeWidth: 1.5,
         roughness: 0,
         arrowRouting: 'elbow',
         startArrowhead: null,
         endArrowhead: 'arrow',
-        startBinding: nodeElementIdByFlowId.has(edge.sourceId)
-          ? { elementId: nodeElementIdByFlowId.get(edge.sourceId)!, focus: 0, gap: 6 }
-          : null,
-        endBinding: nodeElementIdByFlowId.has(edge.targetId)
-          ? { elementId: nodeElementIdByFlowId.get(edge.targetId)!, focus: 0, gap: 6 }
-          : null,
-        text: edge.conditionLabel || '',
+        startBinding: { elementId: srcId, focus: 0, gap: 6 },
+        endBinding: { elementId: dstId, focus: 0, gap: 6 },
+        text: labelText,
         fontSize: 11,
       })
     );
   });
+
+  // 4. Include non-overlapping Architecture Legend Card so Governance verification passes cleanly
+  const legendY = 60 + flow.lanes.length * (laneHeight + 24) + 14;
+  elements.push(
+    createExcalidrawElement({
+      id: 'sch_legend_card',
+      type: 'rectangle',
+      x: 40,
+      y: legendY,
+      width: 360,
+      height: 88,
+      strokeColor: '#475569',
+      backgroundColor: '#f8fafc',
+      fillStyle: 'solid',
+      roughness: 0,
+      strokeWidth: 1.25,
+      shapeVariant: 'legend-card',
+      text: 'Legend · Graduated from Calque Flow',
+      subtitle: 'Blue: Automated Service · Amber: Gateway/Rework · Green: Event · Solid: HTTPS · Dashed: Async',
+      fontSize: 12,
+      fontFamily: 2,
+      textAlign: 'left',
+      verticalAlign: 'top',
+    })
+  );
 
   const title = `${source.title} — System Schema`;
   const newScene = buildBaseSceneShell(

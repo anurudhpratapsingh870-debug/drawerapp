@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BPMN_NODE_PALETTE,
   BpmnNodeType,
@@ -24,6 +24,7 @@ interface FlowRightPanelProps {
   flowBoards: SceneDocument[];
   activeSimStepIdx: number;
   isSimPlaying: boolean;
+  simRunTrigger?: number;
   gatewayChoices: Record<string, string>;
   selectedNode: FlowNode | null;
   onSelectNode: (nodeId: string) => void;
@@ -33,6 +34,7 @@ interface FlowRightPanelProps {
   onUpdateEdge: (edgeId: string, patch: Partial<FlowEdge>) => void;
   onDeleteEdge: (edgeId: string) => void;
   onAutoFixLint: () => void;
+  onValidateSyntax?: () => void;
   onSimTogglePlay: () => void;
   onSimStep: (delta: number) => void;
   onSimReset: () => void;
@@ -52,6 +54,7 @@ export function FlowRightPanel({
   flowBoards,
   activeSimStepIdx,
   isSimPlaying,
+  simRunTrigger = 0,
   gatewayChoices,
   selectedNode,
   onSelectNode,
@@ -61,6 +64,7 @@ export function FlowRightPanel({
   onUpdateEdge,
   onDeleteEdge,
   onAutoFixLint,
+  onValidateSyntax,
   onSimTogglePlay,
   onSimStep,
   onSimReset,
@@ -71,8 +75,14 @@ export function FlowRightPanel({
   onDrillSubProcess,
   onShowToast,
 }: FlowRightPanelProps) {
-  const [simSubTab, setSimSubTab] = useState<'token' | 'montecarlo'>('montecarlo');
+  const [simSubTab, setSimSubTab] = useState<'token' | 'montecarlo'>('token');
   const guideImgRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (simRunTrigger > 0) {
+      setSimSubTab('token');
+    }
+  }, [simRunTrigger]);
 
   // =========================================================================
   // LINT & AUDIT MODE PANEL
@@ -106,16 +116,29 @@ export function FlowRightPanel({
               <span>{lint.errorCount} Errors</span>
               <span>{lint.warningCount} Warnings</span>
             </div>
-            {lint.issues.length > 0 ? (
-              <button
-                type="button"
-                data-testid="flow-lint-autofix-btn"
-                onClick={onAutoFixLint}
-                className="w-full h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold cursor-pointer hover:opacity-90"
-              >
-                Auto-Fix Lint Issues
-              </button>
-            ) : (
+            <div className="flex items-center gap-1.5">
+              {onValidateSyntax && (
+                <button
+                  type="button"
+                  data-testid="flow-lint-validate-btn"
+                  onClick={onValidateSyntax}
+                  className="flex-1 h-8 rounded-[8px] border border-[#000000]/25 dark:border-[#ffffff]/25 bg-[#ffffff] dark:bg-[#141416] text-[11.5px] font-semibold cursor-pointer hover:border-[#000000] dark:hover:border-[#ffffff]"
+                >
+                  Validate Syntax
+                </button>
+              )}
+              {lint.issues.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="flow-lint-autofix-btn"
+                  onClick={onAutoFixLint}
+                  className="flex-1 h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold cursor-pointer hover:opacity-90"
+                >
+                  Auto-Fix Issues
+                </button>
+              )}
+            </div>
+            {lint.issues.length === 0 && (
               <div
                 data-testid="flow-lint-clean"
                 className="flex items-center gap-2 text-[#166534] dark:text-[#86efac] font-medium text-[12px]"
@@ -674,9 +697,14 @@ export function FlowRightPanel({
                 <select
                   disabled={isPublishedLocked}
                   value={selectedNode.type}
-                  onChange={(e) =>
-                    onUpdateNode(selectedNode.id, { type: e.target.value as BpmnNodeType })
-                  }
+                  onChange={(e) => {
+                    const nextType = e.target.value as BpmnNodeType;
+                    const palette = BPMN_NODE_PALETTE.find((p) => p.type === nextType);
+                    onUpdateNode(selectedNode.id, {
+                      type: nextType,
+                      ...(palette ? { automated: palette.automated } : {}),
+                    });
+                  }}
                   className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[12px]"
                 >
                   {BPMN_NODE_PALETTE.map((item) => (

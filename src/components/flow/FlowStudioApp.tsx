@@ -15,6 +15,8 @@ import {
   autoFixFlowLintIssues,
   buildFlowStateFromGeminiPayload,
   compileSopMarkdown,
+  computeFlowComplexityMetrics,
+  deleteFlowLane,
   exportComplianceAuditCsv,
   exportDmnTablesToXml,
   exportFlowToBpmnXml,
@@ -23,7 +25,9 @@ import {
   hydrateFlowState,
   importBpmnXmlToFlowState,
   importDrawioXmlToFlowState,
+  isGatewayType,
   lintFlowProcess,
+  moveFlowLane,
   runMonteCarloSimulation,
   simulateFlowRun,
   suggestFlowOptimizations,
@@ -115,6 +119,7 @@ export function FlowStudioApp({
   const [gatewayChoices, setGatewayChoices] = useState<Record<string, string>>({});
   const [activeSimStepIdx, setActiveSimStepIdx] = useState(0);
   const [isSimPlaying, setIsSimPlaying] = useState(false);
+  const [simRunTrigger, setSimRunTrigger] = useState(0);
 
   // Modals, Drawers & AI State
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
@@ -202,6 +207,7 @@ export function FlowStudioApp({
   );
 
   const lint = useMemo(() => lintFlowProcess(flowState), [flowState]);
+  const complexity = useMemo(() => computeFlowComplexityMetrics(flowState), [flowState]);
   const simulation = useMemo(
     () => simulateFlowRun(flowState, gatewayChoices),
     [flowState, gatewayChoices]
@@ -290,6 +296,7 @@ export function FlowStudioApp({
   const handleRunSimulation = () => {
     setConnectingSourceId(null);
     setActiveSimStepIdx(0);
+    setSimRunTrigger((c) => c + 1);
     setIsSimPlaying(true);
     commitFlowState({ ...flowState, mode: 'simulate' });
   };
@@ -311,8 +318,10 @@ export function FlowStudioApp({
 
   const handleAddLane = () => {
     const idx = flowState.lanes.length;
+    const poolId = flowState.pools?.[0]?.id || 'pool_main';
     const newLane = {
       id: `ln_${Date.now().toString(36)}`,
+      poolId,
       name: `Actor Lane ${idx + 1}`,
       role: 'Operations Owner',
       color: LANE_COLORS[idx % LANE_COLORS.length],
@@ -322,6 +331,43 @@ export function FlowStudioApp({
     commitFlowState({ ...flowState, lanes: [...flowState.lanes, newLane] });
     setActiveLaneId(newLane.id);
     showToast(`Added ${newLane.name}`);
+  };
+
+  const handleRenamePool = (poolId: string, name: string) => {
+    const existingPools = flowState.pools?.length
+      ? flowState.pools
+      : [{ id: 'pool_main', name: 'Enterprise Process Pool' }];
+    commitFlowState({
+      ...flowState,
+      pools: existingPools.map((p) => (p.id === poolId ? { ...p, name } : p)),
+    });
+  };
+
+  const handleRenameLane = (laneId: string, name: string) => {
+    commitFlowState({
+      ...flowState,
+      lanes: flowState.lanes.map((l) => (l.id === laneId ? { ...l, name } : l)),
+    });
+  };
+
+  const handleMoveLane = (laneId: string, direction: -1 | 1) => {
+    const nextState = moveFlowLane(flowState, laneId, direction);
+    if (nextState !== flowState) {
+      commitFlowState(nextState);
+    }
+  };
+
+  const handleDeleteLane = (laneId: string) => {
+    if (flowState.lanes.length <= 1) {
+      showToast('At least one swimlane is required');
+      return;
+    }
+    const nextState = deleteFlowLane(flowState, laneId);
+    commitFlowState(nextState);
+    if (activeLaneId === laneId) {
+      setActiveLaneId(nextState.lanes[0]?.id || '');
+    }
+    showToast('Swimlane removed (steps reassigned)');
   };
 
   const handleAddNodeInLane = (laneId: string, type: BpmnNodeType = 'user_task') => {
@@ -374,13 +420,41 @@ export function FlowStudioApp({
       (e) => e.sourceId === connectingSourceId && e.targetId === targetNodeId
     );
     if (!alreadyExists) {
+      const srcNode = flowState.nodes.find((n) => n.id === connectingSourceId);
+      const existingOut = flowState.edges.filter((e) => e.sourceId === connectingSourceId);
+      const isBranchingGateway =
+        srcNode && isGatewayType(srcNode.type) && srcNode.type !== 'and_gateway';
+
       const newEdge: FlowEdge = {
         id: `fe_${Date.now().toString(36)}`,
         sourceId: connectingSourceId,
         targetId: targetNodeId,
         probabilityPct: 100,
+        ...(isBranchingGateway && existingOut.length === 0 ? { isFallback: true } : {}),
       };
-      commitFlowState({ ...flowState, edges: [...flowState.edges, newEdge] });
+
+      let nextEdges = [...flowState.edges, newEdge];
+      if (isBranchingGateway) {
+        const allOut = nextEdges.filter((e) => e.sourceId === connectingSourceId);
+        const equalShare = Math.floor(100 / allOut.length);
+        const remainder = 100 - equalShare * allOut.length;
+        const shareById = new Map<string, number>();
+        allOut.forEach((e, idx) => {
+          shareById.set(e.id, equalShare + (idx === 0 ? remainder : 0));
+        });
+        const hasFallback = allOut.some((e) => e.isFallback);
+        nextEdges = nextEdges.map((e) =>
+          shareById.has(e.id)
+            ? {
+                ...e,
+                probabilityPct: shareById.get(e.id)!,
+                ...( !hasFallback && e.id === allOut[0].id ? { isFallback: true } : {} ),
+              }
+            : e
+        );
+      }
+
+      commitFlowState({ ...flowState, edges: nextEdges });
       showToast('Sequence flow connected');
     }
     setConnectingSourceId(null);
@@ -409,6 +483,17 @@ export function FlowStudioApp({
     }
     commitFlowState(res.state);
     showToast(`Resolved ${res.fixedCount} lint finding${res.fixedCount === 1 ? '' : 's'}`);
+  };
+
+  const handleValidateSyntax = () => {
+    const freshLint = lintFlowProcess(flowState);
+    if (freshLint.issues.length === 0) {
+      showToast('Syntax valid: 0 BPMN errors or warnings');
+    } else {
+      showToast(
+        `Syntax check: ${freshLint.errorCount} error(s), ${freshLint.warningCount} warning(s)`
+      );
+    }
   };
 
   const handleApplyOptimization = (suggestion: FlowOptimizationSuggestion) => {
@@ -690,7 +775,7 @@ export function FlowStudioApp({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
               }}
-              className="hidden sm:block w-36 lg:w-44 min-w-0 bg-transparent px-2 py-1 rounded-[6px] text-[13.5px] font-semibold truncate border border-transparent hover:border-[#e6e6e6] dark:hover:border-[#2a2a2e] focus:border-[#000000] dark:focus:border-[#ffffff] focus:bg-[#f7f7f5] dark:focus:bg-[#1b1b1f] focus:outline-none"
+              className="hidden sm:block w-48 lg:w-56 xl:w-64 min-w-0 bg-transparent px-2 py-1 rounded-[6px] text-[13.5px] font-semibold truncate border border-transparent hover:border-[#e6e6e6] dark:hover:border-[#2a2a2e] focus:border-[#000000] dark:focus:border-[#ffffff] focus:bg-[#f7f7f5] dark:focus:bg-[#1b1b1f] focus:outline-none"
             />
           </div>
         </div>
@@ -883,7 +968,7 @@ export function FlowStudioApp({
                     + Lane
                   </button>
                 </div>
-                <div className="space-y-1 max-h-36 overflow-y-auto">
+                <div className="space-y-1 max-h-56 overflow-y-auto">
                   {flowState.lanes.map((lane) => (
                     <button
                       key={lane.id}
@@ -949,6 +1034,10 @@ export function FlowStudioApp({
               }}
               onUpdateNode={handleUpdateNode}
               onAddNodeInLane={handleAddNodeInLane}
+              onRenamePool={handleRenamePool}
+              onRenameLane={handleRenameLane}
+              onMoveLane={handleMoveLane}
+              onDeleteLane={handleDeleteLane}
               onStartConnect={(srcId) => setConnectingSourceId(srcId)}
               onCompleteConnect={handleCompleteConnect}
               onCancelConnect={() => setConnectingSourceId(null)}
@@ -965,6 +1054,7 @@ export function FlowStudioApp({
                 flowBoards={flowBoards}
                 activeSimStepIdx={activeSimStepIdx}
                 isSimPlaying={isSimPlaying}
+                simRunTrigger={simRunTrigger}
                 gatewayChoices={gatewayChoices}
                 selectedNode={selectedNode}
                 onSelectNode={(id) => setSelectedNodeId(id)}
@@ -974,6 +1064,7 @@ export function FlowStudioApp({
                 onUpdateEdge={handleUpdateEdge}
                 onDeleteEdge={handleDeleteEdge}
                 onAutoFixLint={handleAutoFixLint}
+                onValidateSyntax={handleValidateSyntax}
                 onSimTogglePlay={() => {
                   if (activeSimStepIdx >= simulation.steps.length - 1) {
                     setActiveSimStepIdx(0);
@@ -1036,12 +1127,49 @@ export function FlowStudioApp({
             role="status"
             aria-live="polite"
             data-testid="flow-toast"
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 py-2 rounded-full bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium shadow-lg whitespace-nowrap"
+            className="fixed bottom-11 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 py-2 rounded-full bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium shadow-lg whitespace-nowrap"
           >
             {toastMsg}
           </div>
         )}
       </main>
+
+      {/* BOTTOM PROCESS COMPLEXITY & TELEMETRY STATUS BAR */}
+      <footer
+        data-testid="flow-complexity-bar"
+        className="h-8 shrink-0 border-t border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] px-4 flex items-center justify-between gap-4 font-mono text-[10.5px] tabular-nums overflow-x-auto"
+      >
+        <div className="flex items-center gap-4 whitespace-nowrap">
+          <span>
+            Cyclomatic: <strong>{complexity.cyclomaticComplexity}</strong>
+          </span>
+          <span>
+            Hand-offs: <strong>{complexity.handoffCount}</strong>
+          </span>
+          <span>
+            Steps: <strong>{complexity.stepCount}</strong> · Flows:{' '}
+            <strong>{complexity.edgeCount}</strong> · Lanes:{' '}
+            <strong>{complexity.laneCount}</strong>
+          </span>
+          <span className="hidden sm:inline">
+            Automated: <strong>{complexity.automatedPct}%</strong>
+          </span>
+        </div>
+        <div className="flex items-center gap-4 whitespace-nowrap">
+          <span
+            className={
+              lint.healthScore === 100
+                ? 'text-[#166534] dark:text-[#86efac]'
+                : 'text-[#b45309] dark:text-[#fcd34d]'
+            }
+          >
+            Health: <strong>{lint.healthScore}/100</strong>
+          </span>
+          <span>
+            P90: <strong>{monteCarlo.p90Minutes}m</strong>
+          </span>
+        </div>
+      </footer>
 
       {/* AI PROCESS GENERATOR & OPTIMIZER MODAL */}
       {aiModalOpen && (

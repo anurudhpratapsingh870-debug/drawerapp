@@ -68,6 +68,16 @@ test('serializeElementsToArchitectDsl round-trips canvas topology back to valid 
   assert.equal(reparsed.errors.length, 0);
   assert.ok(reparsed.nodes.length >= 6);
   assert.ok(reparsed.connections.length >= 5);
+
+  // Regression: node named "Activate Seat Metering" inside a boundary must parse as cloud with 0 errors
+  const withActivate = compiled.elements.map((el) =>
+    el.dslKey === 'node:Auth' ? { ...el, text: 'Activate Seat Metering', strokeColor: '#000000' } : el
+  );
+  const actDsl = serializeElementsToArchitectDsl(withActivate, 'Order-to-Cash Process');
+  assert.ok(!actDsl.includes('#000000'), 'Should not emit raw #000000 color');
+  const actParsed = parseArchitectDsl(actDsl);
+  assert.equal(actParsed.diagramType, 'cloud');
+  assert.equal(actParsed.errors.length, 0);
 });
 
 test('File-to-Diagram importers parse docker-compose, Terraform, and Kubernetes YAML into compilable DSL', () => {

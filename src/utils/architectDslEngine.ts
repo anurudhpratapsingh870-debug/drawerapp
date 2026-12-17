@@ -751,13 +751,16 @@ export function detectArchitectDiagramType(source: string): ArchitectDiagramType
   );
   if (hasErdRelation || hasErdColumnLine) return 'erd';
 
-  const hasSequenceSyntax = lines.some(
-    (l) =>
-      /^(activate|deactivate)\s+\S+/i.test(l) ||
-      /^(alt|opt|loop|par|break)\s*(\[.*\])?\s*\{$/i.test(l) ||
-      /^}\s*else\s*(\[.*\])?\s*\{$/i.test(l) ||
-      /^note\s*\[/i.test(l)
-  );
+  const hasCloudGroup = lines.some((l) => /\[[^\]]*\]\s*\{$/.test(l));
+  const hasSequenceSyntax =
+    !hasCloudGroup &&
+    lines.some(
+      (l) =>
+        (/^(activate|deactivate)\s+\S+/i.test(l) && !/\[[^\]]*\]/.test(l) && !/[<>]/.test(l)) ||
+        /^(alt|opt|loop|par|break)\s*(\[.*\])?\s*\{$/i.test(l) ||
+        /^}\s*else\s*(\[.*\])?\s*\{$/i.test(l) ||
+        /^note\s*\[/i.test(l)
+    );
   if (hasSequenceSyntax) return 'sequence';
 
   const hasFlowchartShape = lines.some((l) =>
@@ -2700,14 +2703,25 @@ export function serializeElementsToArchitectDsl(
     idToName.set(n.id, makeSafeName(n.text || n.name || '', 'Service'));
   }
 
+  const needsQuotes = (name: string) =>
+    /[:,\->]|^(title|direction|legend|colorMode|styleMode|connectorStyle|type|activate|deactivate|alt|opt|loop|par|break|note|else)\b/i.test(
+      name
+    );
+
+  const normalizeSerializedColor = (color?: string, fallback = 'blue') => {
+    if (!color) return fallback;
+    const lower = color.toLowerCase();
+    if (lower === '#000000' || lower === '#000' || lower === 'black') return fallback;
+    return color;
+  };
+
   const formatNodeLine = (n: ExcalidrawElement, indent = '') => {
     const name = idToName.get(n.id) || 'Service';
-    const quotedName = /[:,\->]|^(title|direction|legend|colorMode|styleMode|connectorStyle|type)\b/i.test(name)
-      ? `"${name}"`
-      : name;
+    const quotedName = needsQuotes(name) ? `"${name}"` : name;
     const props: string[] = [];
     if (n.iconKey) props.push(`icon: ${n.iconKey}`);
-    if (n.strokeColor && n.strokeColor.startsWith('#')) props.push(`color: ${n.strokeColor}`);
+    const safeColor = normalizeSerializedColor(n.strokeColor, '');
+    if (safeColor) props.push(`color: ${safeColor}`);
     if (n.subtitle) props.push(`subtitle: "${n.subtitle.replace(/"/g, '')}"`);
     if (n.ownerName) props.push(`owner: "${n.ownerName.replace(/"/g, '')}"`);
     if (n.slaMetric) props.push(`sla: "${n.slaMetric.replace(/"/g, '')}"`);
@@ -2716,6 +2730,7 @@ export function serializeElementsToArchitectDsl(
 
   const lines: string[] = [
     '// Synced from Calque Architect Canvas',
+    'type cloud',
     `title ${boardTitle || 'System Architecture'}`,
     'direction right',
     'colorMode pastel',
@@ -2726,13 +2741,14 @@ export function serializeElementsToArchitectDsl(
 
   for (const b of boundaries) {
     const bName = idToName.get(b.id) || 'Boundary';
+    const quotedBoundary = needsQuotes(bName) ? `"${bName}"` : bName;
     const inside = nodes.filter((n) => {
       if (assignedNodeIds.has(n.id)) return false;
       const cx = n.x + n.width / 2;
       const cy = n.y + n.height / 2;
       return cx >= b.x && cx <= b.x + b.width && cy >= b.y && cy <= b.y + b.height;
     });
-    lines.push(`${bName} [color: ${b.strokeColor || 'blue'}] {`);
+    lines.push(`${quotedBoundary} [color: ${normalizeSerializedColor(b.strokeColor, 'blue')}] {`);
     for (const n of inside) {
       assignedNodeIds.add(n.id);
       lines.push(formatNodeLine(n, '  '));
@@ -2752,6 +2768,8 @@ export function serializeElementsToArchitectDsl(
       const from = c.startBinding?.elementId ? idToName.get(c.startBinding.elementId) : null;
       const to = c.endBinding?.elementId ? idToName.get(c.endBinding.elementId) : null;
       if (!from || !to) continue;
+      const safeFrom = needsQuotes(from) ? `"${from}"` : from;
+      const safeTo = needsQuotes(to) ? `"${to}"` : to;
       const op =
         c.strokeStyle === 'dashed'
           ? c.startArrowhead === 'arrow' && c.endArrowhead === 'arrow'
@@ -2761,7 +2779,7 @@ export function serializeElementsToArchitectDsl(
           ? '<>'
           : '>';
       const labelSuffix = c.text?.trim() ? `: ${c.text.trim()}` : '';
-      lines.push(`${from} ${op} ${to}${labelSuffix}`);
+      lines.push(`${safeFrom} ${op} ${safeTo}${labelSuffix}`);
     }
   }
 
