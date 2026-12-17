@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ExcalidrawElement } from '../../types/excalidraw';
 import {
   parseBulkStickies,
@@ -42,6 +42,18 @@ export function BulkStickyModal({
   const [columns, setColumns] = useState(4);
   const [selectedColor, setSelectedColor] = useState<string>('rainbow');
   const [addJitter, setAddJitter] = useState(true);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -222,7 +234,7 @@ export function BulkStickyModal({
             data-testid="bulk-sticky-spawn-btn"
             disabled={lineCount === 0}
             onClick={handleSpawn}
-            className="h-8 px-4 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] disabled:opacity-40 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm transition-colors"
+            className="h-8 px-4 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] disabled:opacity-40 text-[var(--velum-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm transition-colors"
           >
             <IconSpark className="w-3.5 h-3.5" />
             <span>Spawn {lineCount} Sticky {lineCount === 1 ? 'Note' : 'Notes'}</span>

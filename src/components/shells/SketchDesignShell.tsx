@@ -1308,7 +1308,7 @@ export function SketchDesignShell({
               }`}
             >
               <span
-                className="w-3.5 h-3.5 rounded-[5px] border border-black/15 shadow-xs shrink-0"
+                className="w-3.5 h-3.5 rounded-[5px] border border-black/25 dark:border-white/35 shadow-xs shrink-0"
                 style={{ backgroundColor: primary?.strokeColor || sketchStrokeColor }}
               />
               <span className="hidden 2xl:inline">Style</span>
@@ -3615,7 +3615,7 @@ export function SketchDesignShell({
                           />
                           <button
                             type="submit"
-                            className="h-7 px-2 rounded-[6px] bg-[var(--velum-accent)] text-white text-[10.5px] font-semibold cursor-pointer"
+                            className="h-7 px-2 rounded-[6px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[10.5px] font-semibold cursor-pointer"
                           >
                             Save
                           </button>

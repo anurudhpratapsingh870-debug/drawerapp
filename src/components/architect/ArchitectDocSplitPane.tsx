@@ -422,7 +422,7 @@ export function ArchitectDocSplitPane({
                             type="button"
                             data-testid={`doc-compile-dsl-btn-${idx}`}
                             onClick={() => onCompileDslSnippet?.(block.code)}
-                            className="h-5.5 px-2 rounded-[5px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                            className="h-5.5 px-2 rounded-[5px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                           >
                             <IconPlay className="w-2.5 h-2.5" />
                             <span>Compile to Canvas</span>

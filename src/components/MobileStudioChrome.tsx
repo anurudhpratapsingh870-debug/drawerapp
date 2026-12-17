@@ -144,7 +144,7 @@ export function MobileStudioChrome({
         <button
           type="button"
           onClick={onExitZen}
-          className="pointer-events-auto h-10 px-3.5 rounded-[12px] bg-[var(--velum-accent)] text-white text-xs font-semibold shadow-md cursor-pointer"
+          className="pointer-events-auto h-10 px-3.5 rounded-[12px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold shadow-md cursor-pointer"
         >
           Exit Focus
         </button>
@@ -201,7 +201,7 @@ export function MobileStudioChrome({
             type="button"
             aria-label="Share Board"
             onClick={onOpenShare}
-            className="h-9 px-2.5 rounded-[10px] bg-[var(--velum-accent)] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+            className="h-9 px-2.5 rounded-[10px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
           >
             <IconShare className="w-3.5 h-3.5" />
             <span>Share</span>
@@ -263,7 +263,7 @@ export function MobileStudioChrome({
             onClick={() => setActiveSheet((s) => (s === 'tools' ? null : 'tools'))}
             className={`min-w-[44px] min-h-[44px] px-2.5 rounded-[8px] border border-[var(--velum-border-strong)] text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
               activeSheet === 'tools'
-                ? 'bg-[var(--velum-accent)] text-white'
+                ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                 : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
             }`}
           >
@@ -372,7 +372,7 @@ export function MobileStudioChrome({
                       setActiveSheet(null);
                       onOpenAI();
                     }}
-                    className="min-h-[46px] px-3 rounded-[12px] bg-[var(--velum-accent)] text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                    className="min-h-[46px] px-3 rounded-[12px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <IconSpark className="w-4 h-4" />
                     <span>AI Studio</span>
@@ -399,7 +399,7 @@ export function MobileStudioChrome({
                     onAutoBeautify();
                     setActiveSheet(null);
                   }}
-                  className="w-full min-h-[46px] px-4 rounded-[12px] bg-[var(--velum-accent)] text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full min-h-[46px] px-4 rounded-[12px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <IconSpark className="w-4 h-4" />
                   <span>Make It Clean (Auto-Beautify Board)</span>

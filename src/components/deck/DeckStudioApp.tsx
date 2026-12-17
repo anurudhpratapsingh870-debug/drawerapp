@@ -312,6 +312,12 @@ export function DeckStudioApp({
         return;
       }
 
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        setPresenterOpen(true);
+        return;
+      }
+
       if (editing || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === '/') {
         e.preventDefault();
@@ -781,6 +787,8 @@ export function DeckStudioApp({
             type="button"
             onClick={() => setAiModalOpen(true)}
             data-testid="deck-ai-open-btn"
+            aria-label="AI Storyteller"
+            title="AI Storyteller"
             className="h-8 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1 cursor-pointer"
           >
             <IconSpark size={12} />

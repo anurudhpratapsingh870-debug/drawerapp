@@ -14,6 +14,7 @@ import {
   computeNodeRollupStats,
   computeRadialMindMapLayout,
   computeTimelineLayout,
+  computeTopologyLayout,
   computeTopDownTreeLayout,
   computeTreeMatrixRows,
   createDefaultAtlasState,
@@ -31,19 +32,24 @@ import {
   extractFlashcardsFromAtlas,
   extractWikiLinksFromMarkdown,
   getFocusBranchVisibleIds,
+  getMatchingFilterNodeIds,
   hydrateAtlasState,
   importObsidianCanvasToAtlas,
   indentNode,
+  inferNodeCloudProvider,
   insertParentNode,
+  isSlaMetricBreached,
   outdentNode,
   parseMarkdownOutlineToAtlas,
   reorderSiblingNode,
   setExpandDepth,
+  simulateBlastRadius,
   spawnChildInsightFromExcerpt,
   syncAtlasToPreviewElements,
   synthesizeSubtreeBrief,
   toggleCollapseNode,
   toggleSubtreeBoundary,
+  traceServiceDependencies,
   updateCriterionWeight,
   updateOptionScore,
 } from './atlasEngine';
@@ -368,4 +374,47 @@ test('Pitch sequence, Flashcard Anki export, Obsidian Canvas round-trip, SVG, Ma
 
   const preview = syncAtlasToPreviewElements('Q3 Strategy', state);
   assert.ok(preview.length >= 6);
+});
+
+test('Studio 7 SRE Topology template, VPC boundary offsets, dependency trace, blast radius, SLA breach, and cloud inference work cleanly', () => {
+  const topo = createDefaultAtlasState('atlas-service-topology');
+  assert.equal(topo.viewMode, 'topology');
+  assert.ok(topo.nodes.length >= 7);
+
+  const layout = computeTopologyLayout(topo);
+  assertNoOverlaps(layout.rects, 'SRE Topology');
+  assert.ok(layout.vpcZones.length >= 3);
+
+  const moved = computeTopologyLayout({
+    ...topo,
+    vpcOffsets: { 'Prod VPC · us-east-1': { dx: 45, dy: 30 } },
+  });
+  const baseGw = layout.rects.find((r) => r.nodeId === 'an_root')!;
+  const movedGw = moved.rects.find((r) => r.nodeId === 'an_root')!;
+  assert.equal(movedGw.x - baseGw.x, 45);
+  assert.equal(movedGw.y - baseGw.y, 30);
+
+  const trace = traceServiceDependencies(topo, 'an_db_redis');
+  assert.ok(trace.upstreamIds.has('an_svc_auth'));
+  assert.ok(trace.upstreamIds.has('an_svc_billing'));
+  assert.ok(trace.upstreamIds.has('an_root'));
+
+  const blast = simulateBlastRadius(topo, 'an_db_redis');
+  assert.ok(blast.impactedIds.has('an_db_redis'));
+  assert.ok(blast.impactedIds.has('an_root'));
+  assert.ok(blast.impactedTier1Count >= 3);
+  assert.ok(blast.impactedSlaCount >= 3);
+
+  assert.equal(isSlaMetricBreached('p99: 42ms · 99.99%', 'healthy'), false);
+  assert.equal(isSlaMetricBreached('p99: 210ms · 99.99%', 'healthy'), true);
+  assert.equal(isSlaMetricBreached('p99: 42ms · 99.10%', 'healthy'), true);
+  assert.equal(isSlaMetricBreached('p99: 12ms · 99.99%', 'outage'), true);
+
+  assert.equal(inferNodeCloudProvider(topo.nodes.find((n) => n.id === 'an_svc_risk')!), 'gcp');
+  assert.equal(inferNodeCloudProvider(topo.nodes.find((n) => n.id === 'an_onprem_core')!), 'on-prem');
+
+  const pgMatch = getMatchingFilterNodeIds({ ...topo, searchQuery: 'Postgres' });
+  assert.ok(pgMatch?.has('an_db_postgres'));
+  const zeroMatch = getMatchingFilterNodeIds({ ...topo, searchQuery: 'nonexistent_xyz' });
+  assert.equal(zeroMatch?.size, 0);
 });

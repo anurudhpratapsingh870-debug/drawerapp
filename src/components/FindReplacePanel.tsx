@@ -152,7 +152,7 @@ export function FindReplacePanel({
             type="button"
             disabled={matches.length === 0}
             onClick={() => onReplaceAll(query, replaceWith)}
-            className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold disabled:opacity-35 transition-colors cursor-pointer"
+            className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold disabled:opacity-35 transition-colors cursor-pointer"
           >
             All
           </button>

@@ -129,7 +129,7 @@ export function ArchitectFilterBar({
               onClick={() => toggleKind(kind)}
               className={`h-6 px-2 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
                 active
-                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent)] text-white'
+                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                   : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -276,7 +276,7 @@ export function ArchitectFlowPlayerBar({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="w-6 h-6 rounded-[6px] bg-[var(--velum-accent)] text-white flex items-center justify-center shrink-0">
+          <span className="w-6 h-6 rounded-[6px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] flex items-center justify-center shrink-0">
             <IconPlay className="w-3 h-3" />
           </span>
           {flows.length > 0 ? (
@@ -329,7 +329,7 @@ export function ArchitectFlowPlayerBar({
                 type="button"
                 data-testid="architect-flow-play-toggle"
                 onClick={onToggleAutoPlay}
-                className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold cursor-pointer"
+                className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer"
               >
                 {isAutoPlaying ? 'Pause' : 'Auto-Play'}
               </button>
@@ -472,7 +472,7 @@ export function ArchitectRecordDrawer({
             type="button"
             data-testid="record-drilldown-view-btn"
             onClick={() => onDrillDownPage(linkedPage.id)}
-            className="w-full h-9 px-3 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-semibold flex items-center justify-between cursor-pointer transition-colors"
+            className="w-full h-9 px-3 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold flex items-center justify-between cursor-pointer transition-colors"
           >
             <span>Drill Into View: {linkedPage.name}</span>
             <IconArrowRight size={14} />
@@ -768,7 +768,7 @@ export function ArchitectVerifyDrawer({
             <button
               type="submit"
               data-testid="verify-rule-save-btn"
-              className="h-7 px-3 rounded-[6px] bg-[var(--velum-accent)] text-white font-semibold cursor-pointer"
+              className="h-7 px-3 rounded-[6px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold cursor-pointer"
             >
               Save Rule
             </button>

@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { resolveTxt as nodeResolveTxt } from 'dns/promises';
 import fs from 'fs/promises';
 import path from 'path';
+import { safeAtomicWriteFile } from './serverAtomicWrite.ts';
 import type { WorkspaceMember } from '../types/excalidraw.ts';
 import {
   type WorkspaceAiConfigPublic,
@@ -238,10 +239,7 @@ export class ServerGovernanceStore {
 
   private async save(next: PersistedGovernanceRecord): Promise<void> {
     this.cache = next;
-    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-    const tmp = `${this.filePath}.${Date.now()}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(next, null, 2), 'utf-8');
-    await fs.rename(tmp, this.filePath);
+    await safeAtomicWriteFile(this.filePath, JSON.stringify(next, null, 2));
   }
 
   private pushAudit(

@@ -246,7 +246,7 @@ export function ErdTableEditorModal({
                 type="button"
                 data-testid="erd-add-row-btn"
                 onClick={addColumn}
-                className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
                 <IconPlus size={12} />
                 <span>Add Column</span>
@@ -358,7 +358,7 @@ export function ErdTableEditorModal({
             <button
               type="submit"
               data-testid="erd-save-btn"
-              className="h-8 px-3.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-semibold cursor-pointer"
+              className="h-8 px-3.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer"
             >
               Save Schema
             </button>

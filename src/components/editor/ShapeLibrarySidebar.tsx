@@ -1498,7 +1498,7 @@ export function ShapeLibrarySidebar({
                   data-testid="pin-to-scratchpad-btn"
                   onClick={onPinSelectedToScratchpad}
                   title="Pin selected shape to Saved Snippets"
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-white text-[10.5px] font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[10.5px] font-semibold transition-colors cursor-pointer"
                 >
                   <IconPlus size={11} />
                   <span>Pin</span>

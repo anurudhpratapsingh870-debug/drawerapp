@@ -55,7 +55,16 @@ export function sanitizeWorkspacePayload(input: unknown): {
     return { ok: false, error: 'Workspace payload requires a folders array.' };
   }
 
-  const scenes = raw.scenes.filter(isValidSceneRecord).slice(0, MAX_SCENES);
+  const rawValidScenes = raw.scenes.filter(isValidSceneRecord);
+  const dedupedById = new Map<string, Record<string, unknown>>();
+  for (const sc of rawValidScenes) {
+    const id = String(sc.id);
+    const existing = dedupedById.get(id);
+    if (!existing || Number(sc.updatedAt || 0) >= Number(existing.updatedAt || 0)) {
+      dedupedById.set(id, sc);
+    }
+  }
+  const scenes = Array.from(dedupedById.values()).slice(0, MAX_SCENES);
   const folders = raw.folders.filter(isValidFolderRecord).slice(0, MAX_FOLDERS);
   const libraries = Array.isArray(raw.libraries)
     ? raw.libraries.filter((item) => item && typeof item === 'object' && !Array.isArray(item)).slice(0, MAX_LIBRARIES)

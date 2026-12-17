@@ -122,6 +122,15 @@ import { CloudScannerModal } from './modals/CloudScannerModal';
 import { NotificationInboxDrawer } from './workspace/NotificationInboxDrawer';
 function formatCompactTime(val?: string): string {
   if (!val) return 'Just now';
+  const parsed = Date.parse(val);
+  if (!Number.isNaN(parsed) && /^\d{4}-\d{2}-\d{2}T/.test(val)) {
+    const diffSec = Math.max(0, Math.floor((Date.now() - parsed) / 1000));
+    if (diffSec < 60) return 'Just now';
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    if (diffSec < 2592000) return `${Math.floor(diffSec / 86400)}d ago`;
+    return new Date(parsed).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
   return val
     .replace(/(\d+)\s*mins?\s*ago/i, '$1m ago')
     .replace(/(\d+)\s*hours?\s*ago/i, '$1h ago')
@@ -311,6 +320,7 @@ export function WorkspaceDashboard({
   onPromoteScene,
   onCompileSelectedToDeck,
 }: WorkspaceDashboardProps) {
+  const canEditWorkspace = activeMemberRole !== 'Viewer';
   const [selectedNav, setSelectedNav] = useState<
     | 'all'
     | 'favorites'
@@ -509,6 +519,9 @@ export function WorkspaceDashboard({
   const workspaceInsights = computeWorkspaceInsights(scenes);
 
   const statusFilteredScenes = navFilteredScenes.filter((scene) => {
+    if (selectedNav === 'trash' || selectedNav === 'archived') {
+      return true;
+    }
     if (statusFilter === 'comments') {
       return (scene.comments || []).some((c) => !c.resolved);
     }
@@ -522,7 +535,16 @@ export function WorkspaceDashboard({
     return true;
   });
 
-  const deepSearchHits: DeepSceneSearchHit[] = searchScenesDeep(statusFilteredScenes, searchQuery);
+  const deepSearchHits: DeepSceneSearchHit[] =
+    selectedNav === 'trash'
+      ? statusFilteredScenes
+          .filter(
+            (s) =>
+              !searchQuery.trim() ||
+              (s.title || '').toLowerCase().includes(searchQuery.trim().toLowerCase())
+          )
+          .map((scene) => ({ scene, matchSource: 'title' as const }))
+      : searchScenesDeep(statusFilteredScenes, searchQuery);
   const hitBySceneId = new Map<string, DeepSceneSearchHit>();
   deepSearchHits.forEach((h) => hitBySceneId.set(h.scene.id, h));
   const filteredScenes = sortWorkspaceScenes(
@@ -851,10 +873,11 @@ export function WorkspaceDashboard({
             </div>
             <button
               type="button"
+              disabled={!canEditWorkspace}
               onClick={() => triggerNewCanvasModal('all')}
-              className="w-8 h-8 rounded-full bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] flex items-center justify-center transition-all active:scale-[0.97] shrink-0 cursor-pointer"
+              className="w-8 h-8 rounded-full bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] flex items-center justify-center transition-all active:scale-[0.97] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               aria-label="New canvas"
-              title="Create new board"
+              title={canEditWorkspace ? 'Create new board' : 'Viewer role cannot create boards'}
             >
               <IconPlus size={15} />
             </button>
@@ -1201,7 +1224,7 @@ export function WorkspaceDashboard({
                     className="w-8 h-8 rounded-full border border-[var(--velum-border-strong)]"
                   />
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-[var(--velum-accent)] text-white text-xs font-bold flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-xs font-bold flex items-center justify-center">
                     {user.displayName.slice(0, 1).toUpperCase()}
                   </div>
                 )}
@@ -2000,26 +2023,35 @@ export function WorkspaceDashboard({
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {selectedNav === 'trash' && trashedCount > 0 && onEmptyTrash && (
-                  <VelumButton variant="danger" size="sm" onClick={onEmptyTrash}>
+                  <VelumButton variant="danger" size="sm" disabled={!canEditWorkspace} onClick={onEmptyTrash}>
                     <IconTrash size={14} />
                     Empty Trash ({trashedCount})
                   </VelumButton>
                 )}
                 {selectedNav !== 'trash' && onImportBoardScene && (
                   <label
-                    title="Import .excalidraw, .drawio (compressed/XML), Miro .rtb, Lucid .lucid, Jamboard .jam, CSV, OpenAPI, Terraform, SQL, Prisma, or Mermaid"
-                    className="h-10 px-4 rounded-[50px] border border-[#000000] dark:border-[#ffffff]/35 bg-[#ffffff] dark:bg-[#141416] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-xs font-semibold text-[#000000] dark:text-[#ffffff] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    title={
+                      canEditWorkspace
+                        ? 'Import .excalidraw, .drawio (compressed/XML), Miro .rtb, Lucid .lucid, Jamboard .jam, CSV, OpenAPI, Terraform, SQL, Prisma, or Mermaid'
+                        : 'Viewer role cannot import boards'
+                    }
+                    className={`h-10 px-4 rounded-[50px] border border-[#000000] dark:border-[#ffffff]/35 bg-[#ffffff] dark:bg-[#141416] text-xs font-semibold text-[#000000] dark:text-[#ffffff] inline-flex items-center gap-1.5 transition-colors ${
+                      canEditWorkspace
+                        ? 'hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer'
+                        : 'opacity-40 cursor-not-allowed'
+                    }`}
                   >
                     <IconUpload size={14} />
                     <span>Import File</span>
                     <input
                       type="file"
                       data-testid="workspace-universal-import-input"
+                      disabled={!canEditWorkspace}
                       accept=".excalidraw,.json,.drawio,.xml,.rtb,.lucid,.jam,.csv,.sql,.prisma,.mmd,.mermaid,.tf,.hcl,.yaml,.yml,.dsl"
                       className="hidden"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
-                        if (file) handleImportBoardFile(file);
+                        if (file && canEditWorkspace) handleImportBoardFile(file);
                         e.target.value = '';
                       }}
                     />
@@ -2028,8 +2060,10 @@ export function WorkspaceDashboard({
                 <button
                   type="button"
                   data-testid="instant-new-scene-btn"
-                  onClick={() => triggerNewCanvasModal('all')}
-                  className="h-10 px-5 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-xs font-semibold inline-flex items-center gap-1.5 transition-all active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer"
+                  disabled={!canEditWorkspace}
+                  title={canEditWorkspace ? 'Create a new board' : 'Viewer role cannot create boards'}
+                  onClick={() => canEditWorkspace && triggerNewCanvasModal('all')}
+                  className="h-10 px-5 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-xs font-semibold inline-flex items-center gap-1.5 transition-all active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <IconPlus size={14} />
                   <span>New Board</span>
@@ -2501,7 +2535,7 @@ export function WorkspaceDashboard({
                               type="button"
                               data-testid="bulk-tag-apply-btn"
                               onClick={handleBulkApplyTag}
-                              className="h-7.5 px-2.5 rounded-[7px] bg-[var(--velum-accent)] text-white text-[11px] font-semibold cursor-pointer"
+                              className="h-7.5 px-2.5 rounded-[7px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
                             >
                               Apply
                             </button>
@@ -2642,11 +2676,21 @@ export function WorkspaceDashboard({
                 </p>
                 {selectedNav !== 'trash' && selectedNav !== 'archived' && selectedNav !== 'shared' && (
                   <div className="pt-1 flex items-center gap-2">
-                    <VelumButton variant="primary" size="md" onClick={() => triggerNewCanvasModal('all')}>
+                    <VelumButton
+                      variant="primary"
+                      size="md"
+                      disabled={!canEditWorkspace}
+                      onClick={() => canEditWorkspace && triggerNewCanvasModal('all')}
+                    >
                       <IconPlus size={15} />
                       New Board
                     </VelumButton>
-                    <VelumButton variant="secondary" size="md" onClick={handleInstantBlankScene}>
+                    <VelumButton
+                      variant="secondary"
+                      size="md"
+                      disabled={!canEditWorkspace}
+                      onClick={() => canEditWorkspace && handleInstantBlankScene()}
+                    >
                       Blank Canvas
                     </VelumButton>
                   </div>
@@ -2898,6 +2942,7 @@ export function WorkspaceDashboard({
                               <VelumButton
                                 variant="secondary"
                                 size="xs"
+                                disabled={!canEditWorkspace}
                                 onClick={() => onTrashScene(scene.id, true)}
                                 className="flex-1"
                               >
@@ -2906,6 +2951,7 @@ export function WorkspaceDashboard({
                               <VelumButton
                                 variant="danger"
                                 size="xs"
+                                disabled={!canEditWorkspace}
                                 onClick={() => onDeletePermanent(scene.id)}
                               >
                                 Delete
@@ -2916,6 +2962,7 @@ export function WorkspaceDashboard({
                               <VelumButton
                                 variant="secondary"
                                 size="xs"
+                                disabled={!canEditWorkspace}
                                 onClick={() => onArchiveScene(scene.id, true)}
                                 className="flex-1"
                               >
@@ -2924,6 +2971,7 @@ export function WorkspaceDashboard({
                               <VelumButton
                                 variant="danger"
                                 size="xs"
+                                disabled={!canEditWorkspace}
                                 onClick={() => onTrashScene(scene.id, false)}
                               >
                                 Trash
@@ -2980,10 +3028,11 @@ export function WorkspaceDashboard({
                                 </button>
                                 <button
                                   type="button"
-                                  title="Duplicate board"
+                                  title={canEditWorkspace ? 'Duplicate board' : 'Viewer role cannot duplicate boards'}
                                   aria-label={`Duplicate ${scene.title}`}
-                                  onClick={() => onDuplicateScene(scene.id)}
-                                  className="w-7 h-7 rounded-[7px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
+                                  disabled={!canEditWorkspace}
+                                  onClick={() => canEditWorkspace && onDuplicateScene(scene.id)}
+                                  className="w-7 h-7 rounded-[7px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
                                   <IconCopy size={13} />
                                 </button>
@@ -3042,21 +3091,23 @@ export function WorkspaceDashboard({
                                 {onArchiveScene && (
                                   <button
                                     type="button"
-                                    title="Archive board"
+                                    title={canEditWorkspace ? 'Archive board' : 'Viewer role cannot archive boards'}
                                     aria-label={`Archive ${scene.title}`}
                                     data-testid={`scene-archive-btn-${scene.id}`}
-                                    onClick={() => onArchiveScene(scene.id, false)}
-                                    className="w-7 h-7 rounded-[7px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer"
+                                    disabled={!canEditWorkspace}
+                                    onClick={() => canEditWorkspace && onArchiveScene(scene.id, false)}
+                                    className="w-7 h-7 rounded-[7px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                   >
                                     <IconBookmark size={13} />
                                   </button>
                                 )}
                                 <button
                                   type="button"
-                                  title="Move to trash"
+                                  title={canEditWorkspace ? 'Move to trash' : 'Viewer role cannot trash boards'}
                                   aria-label={`Move ${scene.title} to trash`}
-                                  onClick={() => onTrashScene(scene.id, false)}
-                                  className="w-7 h-7 rounded-[7px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 flex items-center justify-center transition-colors cursor-pointer"
+                                  disabled={!canEditWorkspace}
+                                  onClick={() => canEditWorkspace && onTrashScene(scene.id, false)}
+                                  className="w-7 h-7 rounded-[7px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
                                   <IconTrash size={13} />
                                 </button>
@@ -3095,7 +3146,7 @@ export function WorkspaceDashboard({
                         aria-pressed={isSelected}
                         className={`w-5 h-5 rounded-[6px] border flex items-center justify-center shrink-0 cursor-pointer ${
                           isSelected
-                            ? 'bg-[var(--velum-accent)] border-[var(--velum-accent)] text-white'
+                            ? 'bg-[var(--velum-accent)] border-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                             : 'border-[var(--velum-border-strong)] text-transparent hover:border-[var(--velum-accent)]'
                         }`}
                       >

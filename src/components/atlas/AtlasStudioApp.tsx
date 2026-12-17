@@ -26,6 +26,7 @@ import {
   exportAtlasToOpml,
   exportAtlasToPrintHtml,
   exportAtlasToSvg,
+  getMatchingFilterNodeIds,
   hydrateAtlasState,
   importObsidianCanvasToAtlas,
   indentNode,
@@ -60,6 +61,7 @@ import { AtlasSpatialCanvas } from './AtlasSpatialCanvas';
 import { AtlasOutlineView } from './AtlasOutlineView';
 import { AtlasDecisionMatrixView } from './AtlasDecisionMatrixView';
 import { AtlasTreeMatrixView } from './AtlasTreeMatrixView';
+import { AtlasTopologyCanvas } from './AtlasTopologyCanvas';
 import { AtlasNodeSidecar } from './AtlasNodeSidecar';
 import {
   FlashcardsStudyModal,
@@ -91,6 +93,7 @@ const VIEW_TABS: { id: AtlasViewMode; label: string; shortLabel: string; shortcu
   { id: 'treematrix', label: 'Table', shortLabel: 'Table', shortcut: '5' },
   { id: 'outline', label: 'Outline', shortLabel: 'Outline', shortcut: '6' },
   { id: 'matrix', label: 'Matrix', shortLabel: 'Matrix', shortcut: '7' },
+  { id: 'topology', label: 'Topology', shortLabel: 'Topo', shortcut: '8' },
 ];
 
 function triggerDownload(filename: string, content: string, mime: string) {
@@ -210,6 +213,12 @@ export function AtlasStudioApp({
   );
 
   const matrix = useMemo(() => evaluateDecisionMatrix(atlasState), [atlasState]);
+
+  const filterMatched = useMemo(() => getMatchingFilterNodeIds(atlasState), [atlasState]);
+
+  const handleClearFilters = useCallback(() => {
+    commitAtlasState({ ...atlasState, searchQuery: '', tagFilter: null, cloudFilter: 'all' });
+  }, [atlasState, commitAtlasState]);
 
   const knowledgeGraph = useMemo(
     () => buildKnowledgeGraph(scene.id, scene.title, atlasState, allScenes),
@@ -536,6 +545,7 @@ export function AtlasStudioApp({
         '5': 'treematrix',
         '6': 'outline',
         '7': 'matrix',
+        '8': 'topology',
       };
       if (!zenModeOpen && byKey[e.key]) {
         e.preventDefault();
@@ -768,7 +778,7 @@ export function AtlasStudioApp({
               if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
             }}
             aria-label="Atlas map title"
-            className="hidden sm:block min-w-0 w-32 xl:w-44 h-8 px-2 rounded-[7px] bg-transparent hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] focus:bg-[#f7f7f5] dark:focus:bg-[#1f1f23] text-[13px] font-semibold truncate focus:outline-none"
+            className="hidden sm:block min-w-[110px] w-36 xl:w-48 2xl:w-56 h-8 px-2 rounded-[7px] bg-transparent hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] focus:bg-[#f7f7f5] dark:focus:bg-[#1f1f23] text-[13px] font-semibold truncate focus:outline-none"
           />
         </div>
 
@@ -795,7 +805,7 @@ export function AtlasStudioApp({
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className="hidden xl:inline font-mono text-[9.5px] opacity-55">
+                <span className="hidden 2xl:inline font-mono text-[9.5px] opacity-55">
                   {tab.shortcut}
                 </span>
               </button>
@@ -831,6 +841,8 @@ export function AtlasStudioApp({
             type="button"
             onClick={() => setAiModalOpen(true)}
             data-testid="atlas-ai-open-btn"
+            aria-label="AI Studio"
+            title="AI Studio"
             className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
           >
             <IconSpark size={13} />
@@ -958,19 +970,48 @@ export function AtlasStudioApp({
 
         {/* Search & Tag Filter */}
         <div className="flex items-center gap-2 shrink-0 ml-auto">
-          <span className="font-mono text-[10.5px] opacity-60 hidden xl:inline tabular-nums">
-            {atlasState.nodes.length} nodes · Top: {matrix.rows[0]?.title.slice(0, 22) || '—'}
-          </span>
+          {filterMatched !== null ? (
+            <div
+              data-testid="atlas-filter-status"
+              className={`hidden xl:inline-flex items-center gap-1.5 px-2 h-6 rounded-[6px] font-mono text-[10.5px] tabular-nums ${
+                filterMatched.size === 0
+                  ? 'bg-[#fef2f2] text-[#b91c1c] border border-[#fecaca] dark:bg-[#3f1616] dark:text-[#fca5a5] dark:border-[#7f1d1d]'
+                  : 'bg-[#eff6ff] text-[#1d4ed8] border border-[#bfdbfe] dark:bg-[#1e293b] dark:text-[#93c5fd] dark:border-[#1d4ed8]'
+              }`}
+            >
+              <span>
+                {filterMatched.size === 0
+                  ? '0 matches'
+                  : `${filterMatched.size} match${filterMatched.size === 1 ? '' : 'es'}`}
+              </span>
+              <button
+                type="button"
+                data-testid="atlas-clear-filters-btn"
+                onClick={handleClearFilters}
+                className="underline font-semibold cursor-pointer"
+              >
+                Clear
+              </button>
+            </div>
+          ) : (
+            <span
+              title={matrix.rows[0]?.title || undefined}
+              className="font-mono text-[10.5px] opacity-65 hidden xl:inline-flex items-center gap-1 tabular-nums"
+            >
+              <span>{atlasState.nodes.length} nodes · Top:</span>
+              <span className="truncate max-w-[180px]">{matrix.rows[0]?.title || '—'}</span>
+            </span>
+          )}
           <input
             type="search"
             value={atlasState.searchQuery}
             onChange={(e) =>
               commitAtlasState({ ...atlasState, searchQuery: e.target.value })
             }
-            placeholder="Filter nodes & quotes..."
+            placeholder="Filter nodes, tech, tags..."
             data-testid="atlas-search-input"
-            aria-label="Filter Atlas nodes and quotes"
-            className="w-36 sm:w-44 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[12px]"
+            aria-label="Filter Atlas nodes and services"
+            className="w-40 sm:w-48 h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[12px]"
           />
           {allTags.length > 0 && (
             <select
@@ -983,7 +1024,7 @@ export function AtlasStudioApp({
               }
               aria-label="Filter by tag"
               data-testid="atlas-tag-filter"
-              className="hidden sm:block h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[11px]"
+              className="hidden sm:block h-7 pl-2 pr-6 min-w-[96px] shrink-0 whitespace-nowrap rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[11px]"
             >
               <option value="">All tags</option>
               {allTags.map((tag) => (
@@ -998,73 +1039,111 @@ export function AtlasStudioApp({
 
       {/* MAIN BODY */}
       <main className="flex-1 min-h-0 flex overflow-hidden relative z-10">
-        {atlasState.viewMode === 'outline' ? (
-          <AtlasOutlineView
-            state={atlasState}
-            selectedNodeId={selectedNode?.id || null}
-            onSelectNode={(id) => setSelectedNodeId(id)}
-            onUpdateNode={handleUpdateNode}
-            onAddChild={handleAddChild}
-            onAddSibling={handleAddSibling}
-            onToggleCollapse={handleToggleCollapse}
-            onReorderSibling={handleReorderSibling}
-            onIndentNode={(id) => commitAtlasState(indentNode(atlasState, id))}
-            onOutdentNode={(id) => commitAtlasState(outdentNode(atlasState, id))}
-          />
-        ) : atlasState.viewMode === 'treematrix' ? (
-          <AtlasTreeMatrixView
-            state={atlasState}
-            selectedNodeId={selectedNode?.id || null}
-            onSelectNode={(id) => setSelectedNodeId(id)}
-            onUpdateNode={handleUpdateNode}
-            onAddChild={handleAddChild}
-          />
-        ) : atlasState.viewMode === 'matrix' ? (
-          <AtlasDecisionMatrixView
-            title={scene.title}
-            state={atlasState}
-            matrix={matrix}
-            selectedNodeId={selectedNode?.id || null}
-            onSelectNode={(id) => setSelectedNodeId(id)}
-            onUpdateScore={(nodeId, critId, score) =>
-              commitAtlasState(updateOptionScore(atlasState, nodeId, critId, score))
-            }
-            onUpdateWeight={(critId, weight) =>
-              commitAtlasState(updateCriterionWeight(atlasState, critId, weight))
-            }
-            onAddCriterion={(name, weight) => {
-              commitAtlasState(addDecisionCriterion(atlasState, name, weight));
-              showToast(`Added criterion "${name}"`);
-            }}
-            onAddOption={() => handleAddChild(atlasState.rootId)}
-            onNotify={showToast}
-          />
-        ) : (
-          <AtlasSpatialCanvas
-            state={atlasState}
-            selectedNodeId={selectedNode?.id || null}
-            onSelectNode={(id) => setSelectedNodeId(id)}
-            onAddChild={handleAddChild}
-            onToggleCollapse={handleToggleCollapse}
-            onAddFloatingTopic={() => {
-              const { state: next, newNodeId } = addFloatingTopic(atlasState);
-              commitAtlasState(next);
-              if (newNodeId) setSelectedNodeId(newNodeId);
-              showToast('Added Parking Lot idea');
-            }}
-            onDockFloatingNode={(floatingId, targetParentId) => {
-              commitAtlasState(dockFloatingNode(atlasState, floatingId, targetParentId));
-              showToast('Docked floating topic onto branch');
-            }}
-            onSetSkeletonTheme={(th: AtlasSkeletonTheme) =>
-              commitAtlasState({ ...atlasState, skeletonTheme: th })
-            }
-            onDeleteRelation={(relId) => {
-              commitAtlasState(deleteRelationArc(atlasState, relId));
-              showToast('Removed relationship arc');
-            }}
-          />
-        )}
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col relative overflow-hidden">
+          {filterMatched &&
+            filterMatched.size === 0 &&
+            (atlasState.viewMode === 'outline' ||
+              atlasState.viewMode === 'treematrix' ||
+              atlasState.viewMode === 'matrix') && (
+              <div
+                data-testid="atlas-empty-filter-banner"
+                className="shrink-0 px-4 py-2 bg-[#fef2f2] dark:bg-[#2a1215] border-b border-[#fecaca] dark:border-[#7f1d1d] text-[#991b1b] dark:text-[#fca5a5] flex items-center justify-between gap-3 text-[12px]"
+              >
+                <span>
+                  No nodes match &ldquo;{atlasState.searchQuery || `#${atlasState.tagFilter}`}&rdquo;.
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClearFilters}
+                  className="h-6 px-2.5 rounded-[6px] border border-[#fca5a5] dark:border-[#991b1b] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[10.5px] font-semibold cursor-pointer"
+                >
+                  Clear Filter
+                </button>
+              </div>
+            )}
+
+          {atlasState.viewMode === 'topology' ? (
+            <AtlasTopologyCanvas
+              state={atlasState}
+              selectedNodeId={selectedNode?.id || null}
+              onSelectNode={(id) => setSelectedNodeId(id)}
+              onUpdateNode={handleUpdateNode}
+              onUpdateAtlasState={(patch) => commitAtlasState({ ...atlasState, ...patch })}
+              onAddService={handleAddChild}
+              onLoadTopologyTemplate={() =>
+                handleApplyTemplate('atlas-service-topology', 'Microservice Topology & SRE Catalog')
+              }
+              onClearFilters={handleClearFilters}
+            />
+          ) : atlasState.viewMode === 'outline' ? (
+            <AtlasOutlineView
+              state={atlasState}
+              selectedNodeId={selectedNode?.id || null}
+              onSelectNode={(id) => setSelectedNodeId(id)}
+              onUpdateNode={handleUpdateNode}
+              onAddChild={handleAddChild}
+              onAddSibling={handleAddSibling}
+              onToggleCollapse={handleToggleCollapse}
+              onReorderSibling={handleReorderSibling}
+              onIndentNode={(id) => commitAtlasState(indentNode(atlasState, id))}
+              onOutdentNode={(id) => commitAtlasState(outdentNode(atlasState, id))}
+            />
+          ) : atlasState.viewMode === 'treematrix' ? (
+            <AtlasTreeMatrixView
+              state={atlasState}
+              selectedNodeId={selectedNode?.id || null}
+              onSelectNode={(id) => setSelectedNodeId(id)}
+              onUpdateNode={handleUpdateNode}
+              onAddChild={handleAddChild}
+            />
+          ) : atlasState.viewMode === 'matrix' ? (
+            <AtlasDecisionMatrixView
+              title={scene.title}
+              state={atlasState}
+              matrix={matrix}
+              selectedNodeId={selectedNode?.id || null}
+              onSelectNode={(id) => setSelectedNodeId(id)}
+              onUpdateScore={(nodeId, critId, score) =>
+                commitAtlasState(updateOptionScore(atlasState, nodeId, critId, score))
+              }
+              onUpdateWeight={(critId, weight) =>
+                commitAtlasState(updateCriterionWeight(atlasState, critId, weight))
+              }
+              onAddCriterion={(name, weight) => {
+                commitAtlasState(addDecisionCriterion(atlasState, name, weight));
+                showToast(`Added criterion "${name}"`);
+              }}
+              onAddOption={() => handleAddChild(atlasState.rootId)}
+              onNotify={showToast}
+            />
+          ) : (
+            <AtlasSpatialCanvas
+              state={atlasState}
+              selectedNodeId={selectedNode?.id || null}
+              onSelectNode={(id) => setSelectedNodeId(id)}
+              onAddChild={handleAddChild}
+              onToggleCollapse={handleToggleCollapse}
+              onClearFilters={handleClearFilters}
+              onAddFloatingTopic={() => {
+                const { state: next, newNodeId } = addFloatingTopic(atlasState);
+                commitAtlasState(next);
+                if (newNodeId) setSelectedNodeId(newNodeId);
+                showToast('Added Parking Lot idea');
+              }}
+              onDockFloatingNode={(floatingId, targetParentId) => {
+                commitAtlasState(dockFloatingNode(atlasState, floatingId, targetParentId));
+                showToast('Docked floating topic onto branch');
+              }}
+              onSetSkeletonTheme={(th: AtlasSkeletonTheme) =>
+                commitAtlasState({ ...atlasState, skeletonTheme: th })
+              }
+              onDeleteRelation={(relId) => {
+                commitAtlasState(deleteRelationArc(atlasState, relId));
+                showToast('Removed relationship arc');
+              }}
+            />
+          )}
+        </div>
 
         {/* RIGHT RICH NODE NOTE SIDECAR (Desktop) */}
         <div className="hidden lg:flex">
@@ -1086,6 +1165,34 @@ export function AtlasStudioApp({
             onAddRelationArc={handleAddRelationArc}
             onSpawnExcerptInsight={handleSpawnExcerptInsight}
             onOpenBacklinkScene={onSwitchScene}
+            onTraceDependencies={(nodeId) => {
+              const nextTrace = atlasState.traceServiceId === nodeId ? null : nodeId;
+              commitAtlasState({
+                ...atlasState,
+                viewMode: 'topology',
+                traceServiceId: nextTrace,
+                blastSourceId: null,
+              });
+              showToast(
+                nextTrace
+                  ? 'Tracing upstream & downstream service dependencies'
+                  : 'Cleared dependency trace'
+              );
+            }}
+            onSimulateOutage={(nodeId) => {
+              const nextBlast = atlasState.blastSourceId === nodeId ? null : nodeId;
+              commitAtlasState({
+                ...atlasState,
+                viewMode: 'topology',
+                blastSourceId: nextBlast,
+                traceServiceId: null,
+              });
+              showToast(
+                nextBlast
+                  ? 'Simulating downstream & caller blast radius'
+                  : 'Cleared blast-radius simulation'
+              );
+            }}
           />
         </div>
 

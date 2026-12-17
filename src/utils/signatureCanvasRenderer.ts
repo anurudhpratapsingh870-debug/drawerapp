@@ -1601,9 +1601,51 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
   // 10. Pro Studio Attachable Metric / SLA Pill
   if (variant === 'sla-pill') {
     const label = el.slaMetric || el.text || 'p99: 12ms · 15k RPS';
+    const combined = `${label} ${el.statusTag || ''}`;
+    const p99Match = combined.match(/p99[^0-9]*([0-9]+(?:\.[0-9]+)?)\s*(ms|s)/i);
+    const pctMatch = combined.match(/([0-9]+(?:\.[0-9]+)?)\s*%/);
+    const p99Ms = p99Match
+      ? p99Match[2].toLowerCase() === 's'
+        ? parseFloat(p99Match[1]) * 1000
+        : parseFloat(p99Match[1])
+      : null;
+    const pctVal = pctMatch ? parseFloat(pctMatch[1]) : null;
+    const isRedStroke = ['#ef4444', '#dc2626', '#b91c1c', '#991b1b'].includes(
+      (el.strokeColor || '').toLowerCase()
+    );
+    const isAmberStroke = ['#f59e0b', '#d97706', '#b45309'].includes(
+      (el.strokeColor || '').toLowerCase()
+    );
+
+    const isBreach =
+      isRedStroke ||
+      /breach|outage|down|crit|fail|5xx/i.test(combined) ||
+      (p99Ms !== null && p99Ms >= 150) ||
+      (pctVal !== null && pctVal < 99.8);
+    const isDegraded =
+      !isBreach &&
+      (el.healthStatus === 'degraded' ||
+        isAmberStroke ||
+        /degrad|warn|slow|staging/i.test(combined) ||
+        (p99Ms !== null && p99Ms >= 80));
+
+    const defaultFill = isBreach
+      ? theme === 'dark'
+        ? '#7F1D1D'
+        : '#FEF2F2'
+      : isDegraded
+      ? theme === 'dark'
+        ? '#78350F'
+        : '#FFFBEB'
+      : theme === 'dark'
+      ? '#064E3B'
+      : '#ECFDF5';
+    const defaultStroke = isBreach ? '#DC2626' : isDegraded ? '#D97706' : '#059669';
+    const dotColor = isBreach ? '#EF4444' : isDegraded ? '#F59E0B' : '#10B981';
+
     ctx.save();
-    ctx.fillStyle = fill || (theme === 'dark' ? '#064E3B' : '#ECFDF5');
-    ctx.strokeStyle = stroke || '#059669';
+    ctx.fillStyle = fill || defaultFill;
+    ctx.strokeStyle = stroke || defaultStroke;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, Math.min(b.width, b.height) / 2);
@@ -1611,7 +1653,7 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
     ctx.stroke();
 
     // Live health pulse dot
-    ctx.fillStyle = '#10B981';
+    ctx.fillStyle = dotColor;
     ctx.beginPath();
     ctx.arc(b.minX + 14, b.centerY, 4, 0, Math.PI * 2);
     ctx.fill();

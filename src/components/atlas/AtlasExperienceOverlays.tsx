@@ -106,7 +106,7 @@ export function ZenModeOverlay({
             onChange={(e) => onUpdateGoal(e.target.value)}
             placeholder="Session goal..."
             aria-label="Zen mode session goal"
-            className="w-56 sm:w-72 h-7 px-2.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-medium"
+            className="w-64 sm:w-[410px] max-w-[48vw] h-7 px-2.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-medium"
           />
 
           <div className="flex items-center gap-1.5 font-mono tabular-nums border-l border-[#e6e6e6] dark:border-[#2a2a2e] pl-3">
@@ -277,8 +277,45 @@ export function PitchModeOverlay({ title, state, onExit }: PitchModeOverlayProps
             </h2>
           </div>
 
-          <div className="p-4 rounded-[10px] border border-[#2a2a2e] bg-[#1b1b1f] text-[13.5px] leading-relaxed whitespace-pre-wrap">
-            {current.notesMarkdown.trim() || 'No presenter talking points added for this branch.'}
+          <div
+            data-testid="atlas-pitch-notes"
+            className="p-4 rounded-[10px] border border-[#2a2a2e] bg-[#1b1b1f] text-[13.5px] leading-relaxed whitespace-pre-wrap"
+          >
+            {current.notesMarkdown.trim()
+              ? current.notesMarkdown
+                  .trim()
+                  .split(/(\[\[[^\]]+\]\])/g)
+                  .map((segment, idx) => {
+                    const match = segment.match(/^\[\[([^\]]+)\]\]$/);
+                    if (!match) return <React.Fragment key={idx}>{segment}</React.Fragment>;
+                    const targetLabel = match[1].trim();
+                    const targetStepIdx = steps.findIndex(
+                      (s) => s.title.toLowerCase() === targetLabel.toLowerCase()
+                    );
+                    if (targetStepIdx >= 0) {
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setStepIdx(targetStepIdx)}
+                          className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#2563eb]/20 border border-[#3b82f6]/50 text-[#93c5fd] hover:bg-[#2563eb]/35 font-medium text-[12.5px] cursor-pointer"
+                          title={`Jump to branch "${targetLabel}"`}
+                        >
+                          <span>↗</span>
+                          <span>{targetLabel}</span>
+                        </button>
+                      );
+                    }
+                    return (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center mx-0.5 px-1.5 py-0.5 rounded-[5px] bg-[#27272a] border border-[#3f3f46] text-[#e4e4e7] font-medium text-[12.5px]"
+                      >
+                        {targetLabel}
+                      </span>
+                    );
+                  })
+              : 'No presenter talking points added for this branch.'}
           </div>
 
           {(current.pros.length > 0 || current.cons.length > 0) && (
@@ -465,6 +502,7 @@ export function KnowledgeGraphModal({
                     onClose();
                   }}
                 >
+                  <title>{gn.label}</title>
                   <circle
                     r={radius}
                     fill={gn.color}
@@ -478,7 +516,7 @@ export function KnowledgeGraphModal({
                     fontWeight="600"
                     fill="currentColor"
                   >
-                    {gn.label.slice(0, 24)}
+                    {gn.label.length > 24 ? `${gn.label.slice(0, 22)}…` : gn.label}
                   </text>
                 </g>
               );

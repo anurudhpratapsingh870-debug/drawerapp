@@ -185,7 +185,7 @@ export function ArchitectReviewsView({
                         type="button"
                         data-testid="architect-add-legend-fix-btn"
                         onClick={onAutoInsertLegend}
-                        className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold whitespace-nowrap cursor-pointer shrink-0"
+                        className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold whitespace-nowrap cursor-pointer shrink-0"
                       >
                         Add Diagram Legend
                       </button>

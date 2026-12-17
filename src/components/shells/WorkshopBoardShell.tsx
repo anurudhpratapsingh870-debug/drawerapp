@@ -407,7 +407,7 @@ export function WorkshopBoardShell({
               }}
               className={`relative w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'selection' && !activeFlyout
-                  ? 'bg-[var(--velum-accent)] text-white shadow-xs'
+                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -442,7 +442,7 @@ export function WorkshopBoardShell({
               }}
               className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'text'
-                  ? 'bg-[var(--velum-accent)] text-white shadow-xs'
+                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -500,7 +500,7 @@ export function WorkshopBoardShell({
               }}
               className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'arrow'
-                  ? 'bg-[var(--velum-accent)] text-white shadow-xs'
+                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -521,7 +521,7 @@ export function WorkshopBoardShell({
               }}
               className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 activeFlyout === 'draw' || isDrawingToolActive
-                  ? 'bg-[var(--velum-accent)] text-white shadow-xs'
+                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -547,7 +547,7 @@ export function WorkshopBoardShell({
               }}
               className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'frame'
-                  ? 'bg-[var(--velum-accent)] text-white shadow-xs'
+                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -606,7 +606,7 @@ export function WorkshopBoardShell({
               }}
               className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'comment'
-                  ? 'bg-[var(--velum-accent)] text-white shadow-xs'
+                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -1196,7 +1196,7 @@ export function WorkshopBoardShell({
                 onLoadSampleBoard();
                 setActiveFlyout(null);
               }}
-              className="w-full h-8 px-2.5 rounded-[9px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              className="w-full h-8 px-2.5 rounded-[9px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
               <IconLayers className="w-3.5 h-3.5" />
               <span>Load Sample Workshop Page</span>
@@ -1881,7 +1881,7 @@ export function WorkshopBoardShell({
                       onClick={() => setIcebreakerReplyCount(cnt)}
                       className={`w-7 h-7 rounded-[7px] text-[12px] font-semibold border cursor-pointer ${
                         icebreakerReplyCount === cnt
-                          ? 'bg-[var(--velum-accent)] text-white border-[var(--velum-accent)]'
+                          ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] border-[var(--velum-accent)]'
                           : 'bg-[var(--velum-surface)] border-[var(--velum-border)] text-[var(--velum-ink)]'
                       }`}
                     >
@@ -1921,7 +1921,7 @@ export function WorkshopBoardShell({
                       onInsertElements(els, 'Insert Icebreaker & Reply Stickies');
                       setIcebreakerModalOpen(false);
                     }}
-                    className="h-9 px-4 rounded-[9px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="h-9 px-4 rounded-[9px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <IconCheck className="w-3.5 h-3.5" />
                     Spawn Prompt + {icebreakerReplyCount} Replies

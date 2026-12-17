@@ -269,7 +269,7 @@ export function ArchitectModelsView({
               onClick={() => setShowDataLinkPanel((v) => !v)}
               className={`h-8 px-3 rounded-[7px] text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                 showDataLinkPanel
-                  ? 'bg-[var(--velum-accent)] text-white'
+                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                   : 'border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:opacity-90'
               }`}
             >
@@ -300,7 +300,7 @@ export function ArchitectModelsView({
               <button
                 type="button"
                 onClick={onLoadSample}
-                className="h-8 px-3.5 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-semibold whitespace-nowrap cursor-pointer"
+                className="h-8 px-3.5 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold whitespace-nowrap cursor-pointer"
               >
                 Load Sample Topology
               </button>
@@ -443,7 +443,7 @@ export function ArchitectModelsView({
                 type="button"
                 data-testid="architect-datalink-apply-btn"
                 onClick={handleApplyDataLink}
-                className="h-8 px-4 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-semibold cursor-pointer transition-colors"
+                className="h-8 px-4 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer transition-colors"
               >
                 Bind &amp; Format Canvas
               </button>
@@ -566,7 +566,7 @@ export function ArchitectModelsView({
               onClick={() => setKindFilter('all')}
               className={`h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium cursor-pointer transition-colors ${
                 kindFilter === 'all'
-                  ? 'bg-[var(--velum-accent)] text-white'
+                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                   : 'border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -579,7 +579,7 @@ export function ArchitectModelsView({
                 onClick={() => setKindFilter(entry.kind)}
                 className={`h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium cursor-pointer transition-colors ${
                   kindFilter === entry.kind
-                    ? 'bg-[var(--velum-accent)] text-white'
+                    ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                     : 'border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                 }`}
               >

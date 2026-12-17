@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
+import { safeAtomicWriteFile } from './serverAtomicWrite.ts';
 
 export interface StoredBlobMetadata {
   blobId: string;
@@ -100,13 +101,8 @@ export class ServerBlobStore {
       url: `/api/storage/blobs/${blobId}`,
     };
 
-    const binTmp = `${this.binPath(blobId)}.${Date.now()}.tmp`;
-    await fs.writeFile(binTmp, input.bytes);
-    await fs.rename(binTmp, this.binPath(blobId));
-
-    const metaTmp = `${this.metaPath(blobId)}.${Date.now()}.tmp`;
-    await fs.writeFile(metaTmp, JSON.stringify(meta, null, 2), 'utf-8');
-    await fs.rename(metaTmp, this.metaPath(blobId));
+    await safeAtomicWriteFile(this.binPath(blobId), input.bytes);
+    await safeAtomicWriteFile(this.metaPath(blobId), JSON.stringify(meta, null, 2));
 
     return meta;
   }

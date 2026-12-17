@@ -598,7 +598,7 @@ export function ArchitectWorkbenchShell({
                 onClick={() => onChangePresentMode(true)}
                 className={`h-6 px-2.5 rounded-[5px] text-[11.5px] font-medium cursor-pointer transition-colors ${
                   presentMode
-                    ? 'bg-[var(--velum-accent)] text-white font-semibold shadow-xs'
+                    ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold shadow-xs'
                     : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -1249,7 +1249,7 @@ export function ArchitectWorkbenchShell({
                 onClick={() => onSelectTool('selection')}
                 className={`h-7 px-2 rounded-[6px] inline-flex items-center gap-1 text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   tool === 'selection'
-                    ? 'bg-[var(--velum-accent)] text-white'
+                    ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                     : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -1264,7 +1264,7 @@ export function ArchitectWorkbenchShell({
                 onClick={() => onSelectTool('arrow')}
                 className={`h-7 px-2 rounded-[6px] inline-flex items-center gap-1 text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   tool === 'arrow'
-                    ? 'bg-[var(--velum-accent)] text-white'
+                    ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                     : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -1348,7 +1348,7 @@ export function ArchitectWorkbenchShell({
                 className={`h-7 px-2.5 rounded-[6px] inline-flex items-center gap-1.5 text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   rightOpen && rightTab === 'dsl'
                     ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/35'
-                    : 'bg-[var(--velum-accent)] text-white hover:bg-[var(--velum-accent-hover)]'
+                    : 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] hover:bg-[var(--velum-accent-hover)]'
                 }`}
               >
                 <IconCode className="w-3.5 h-3.5" />
@@ -1716,7 +1716,7 @@ export function ArchitectWorkbenchShell({
                         type="button"
                         data-testid="arch-spec-edit-erd-btn"
                         onClick={() => onEditErdTable(primary)}
-                        className="w-full h-7 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="w-full h-7 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <IconDatabase className="w-3.5 h-3.5" />
                         <span>Edit ERD Columns (PK / FK)</span>

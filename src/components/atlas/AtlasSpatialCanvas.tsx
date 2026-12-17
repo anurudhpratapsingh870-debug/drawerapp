@@ -14,6 +14,7 @@ import {
   getFloatingNodes,
   getFocusBranchVisibleIds,
   getMatchingFilterNodeIds,
+  isSlaMetricBreached,
 } from '../../utils/atlasEngine';
 import { IconPlus } from '../icons/VelumIcons';
 
@@ -27,6 +28,7 @@ interface AtlasSpatialCanvasProps {
   onDockFloatingNode: (floatingId: string, targetParentId: string) => void;
   onSetSkeletonTheme: (theme: AtlasSkeletonTheme) => void;
   onDeleteRelation?: (relationId: string) => void;
+  onClearFilters?: () => void;
   isPresentation?: boolean;
 }
 
@@ -40,6 +42,7 @@ export function AtlasSpatialCanvas({
   onDockFloatingNode,
   onSetSkeletonTheme,
   onDeleteRelation,
+  onClearFilters,
   isPresentation = false,
 }: AtlasSpatialCanvasProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -130,10 +133,27 @@ export function AtlasSpatialCanvas({
     return out;
   }, [mode, rectMap, state.summaries]);
 
-  // Center root node on view switch
+  // Center canvas on visible focus branch or root node on view/focus switch
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    if (focusVisible && focusVisible.size > 0) {
+      const visRects = layout.rects.filter((r) => focusVisible.has(r.nodeId));
+      if (visRects.length > 0) {
+        const minX = Math.min(...visRects.map((r) => r.x));
+        const maxX = Math.max(...visRects.map((r) => r.x + r.w));
+        const minY = Math.min(...visRects.map((r) => r.y));
+        const maxY = Math.max(...visRects.map((r) => r.y + r.h));
+        const cx = (minX + maxX) / 2;
+        const cy = (minY + maxY) / 2;
+        el.scrollTo({
+          left: Math.max(0, Math.round(cx - el.clientWidth / 2)),
+          top: Math.max(0, Math.round(cy - el.clientHeight / 2)),
+        });
+        return;
+      }
+    }
+
     const rootRect = layout.rects.find((r) => r.nodeId === state.rootId);
     if (!rootRect) return;
     const targetLeft = Math.max(
@@ -148,7 +168,7 @@ export function AtlasSpatialCanvas({
       left: mode === 'fishbone' ? Math.max(0, layout.width - el.clientWidth) : mode === 'timeline' ? 0 : targetLeft,
       top: mode === 'tree' ? 0 : targetTop,
     });
-  }, [layout.width, mode, state.rootId]);
+  }, [focusVisible, layout.rects, layout.width, mode, state.focusBranchId, state.rootId]);
 
   const canvasTestId =
     mode === 'tree'
@@ -166,7 +186,7 @@ export function AtlasSpatialCanvas({
       className={`flex-1 overflow-auto relative select-none ${
         skeletonTheme === 'print'
           ? 'bg-[#ffffff] text-[#000000]'
-          : 'bg-[#ffffff] dark:bg-[#0a0a0b]'
+          : 'bg-[#ffffff] text-[#000000] dark:bg-[#0a0a0b] dark:text-[#f5f5f5]'
       }`}
     >
       {/* Subtle dot-grid backdrop */}
@@ -362,12 +382,26 @@ export function AtlasSpatialCanvas({
             const toR = rectMap.get(rel.toId);
             if (!fromR || !toR) return null;
             const x1 = fromR.x + fromR.w / 2;
-            const y1 = fromR.y + fromR.h / 2;
+            const y1 = fromR.y;
             const x2 = toR.x + toR.w / 2;
-            const y2 = toR.y + toR.h / 2;
-            const arcLift = Math.max(40, Math.abs(x2 - x1) * 0.22);
+            const y2 = toR.y;
+            const spanMinX = Math.min(x1, x2) - 48;
+            const spanMaxX = Math.max(x1, x2) + 48;
+            const obstacleTops = layout.rects
+              .filter(
+                (r) =>
+                  r.x + r.w >= spanMinX &&
+                  r.x <= spanMaxX &&
+                  r.y < Math.max(y1, y2) + 20
+              )
+              .map((r) => r.y);
+            const minObstacleY =
+              obstacleTops.length > 0 ? Math.min(...obstacleTops) : Math.min(y1, y2);
+            const baseMidY = Math.min(y1, y2) - Math.max(42, Math.abs(x2 - x1) * 0.18);
+            const desiredMidY = Math.max(28, Math.min(baseMidY, minObstacleY - 36));
             const cx = (x1 + x2) / 2;
-            const cy = Math.min(y1, y2) - arcLift;
+            const cy = 2 * desiredMidY - 0.5 * (y1 + y2);
+            const labelY = Math.max(16, desiredMidY - 10);
             return (
               <g key={rel.id}>
                 <path
@@ -379,10 +413,14 @@ export function AtlasSpatialCanvas({
                   strokeOpacity={0.85}
                 />
                 {rel.label && (() => {
-                  const labelText = rel.label.slice(0, 26);
-                  const boxW = Math.max(96, Math.round(labelText.length * 6.3 + 18));
+                  const labelText = rel.label.length > 28 ? `${rel.label.slice(0, 26)}…` : rel.label;
+                  const boxW = Math.max(96, Math.round(labelText.length * 6.3 + 20));
+                  const clampedLabelX = Math.min(
+                    Math.max(cx, boxW / 2 + 12),
+                    Math.max(boxW / 2 + 12, layout.width - boxW / 2 - 12)
+                  );
                   return (
-                    <g transform={`translate(${cx}, ${cy + 14})`}>
+                    <g transform={`translate(${clampedLabelX}, ${labelY})`}>
                       <rect
                         x={-boxW / 2}
                         y={-10}
@@ -504,14 +542,37 @@ export function AtlasSpatialCanvas({
                 {node.title}
               </div>
 
-              {/* Roll-up checklist micro-bar */}
-              {rollup && rollup.progressPct !== null && (
-                <div className="w-full h-1 rounded-full bg-[#000000]/10 overflow-hidden">
-                  <div
-                    className="h-full bg-[#000000]/70 transition-all"
-                    style={{ width: `${rollup.progressPct}%` }}
-                  />
+              {/* Optional SRE / SLA Micro-Strip or Roll-up checklist bar */}
+              {(node.slaMetric || node.serviceTier) ? (
+                <div className="flex items-center justify-between gap-1 font-mono text-[8.5px] pt-0.5">
+                  {node.serviceTier && (
+                    <span className="px-1 rounded bg-[#000000]/10 font-bold whitespace-nowrap shrink-0">
+                      {node.serviceTier}
+                    </span>
+                  )}
+                  {node.slaMetric && (
+                    <span
+                      className={`px-1 rounded truncate font-semibold ${
+                        node.healthStatus === 'outage' ||
+                        isSlaMetricBreached(node.slaMetric, node.healthStatus, node.slaBreached)
+                          ? 'bg-[#fee2e2] text-[#991b1b]'
+                          : 'bg-[#ecfdf5] text-[#065f46]'
+                      }`}
+                    >
+                      {node.slaMetric}
+                    </span>
+                  )}
                 </div>
+              ) : (
+                rollup &&
+                rollup.progressPct !== null && (
+                  <div className="w-full h-1 rounded-full bg-[#000000]/10 overflow-hidden">
+                    <div
+                      className="h-full bg-[#000000]/70 transition-all"
+                      style={{ width: `${rollup.progressPct}%` }}
+                    />
+                  </div>
+                )
               )}
 
               {/* Collapse / Expand toggle */}
@@ -599,18 +660,40 @@ export function AtlasSpatialCanvas({
         </div>
       )}
 
+      {/* EMPTY FILTER OVERLAY */}
+      {!isPresentation && filterMatched && filterMatched.size === 0 && (
+        <div
+          data-testid="atlas-spatial-empty-filter"
+          className="sticky top-4 left-1/2 -translate-x-1/2 w-fit z-30 mx-auto px-4 py-2.5 rounded-[10px] border border-[#fecaca] dark:border-[#7f1d1d] bg-[#fef2f2]/95 dark:bg-[#2a1215]/95 text-[#991b1b] dark:text-[#fca5a5] shadow-md flex items-center gap-3 text-[12px]"
+        >
+          <span>
+            No branches or services match &ldquo;{state.searchQuery || `#${state.tagFilter}`}&rdquo;.
+          </span>
+          {onClearFilters && (
+            <button
+              type="button"
+              data-testid="atlas-spatial-clear-filter-btn"
+              onClick={onClearFilters}
+              className="h-6 px-2.5 rounded-[6px] border border-[#fca5a5] dark:border-[#991b1b] bg-[#ffffff] dark:bg-[#1b1b1f] text-[#991b1b] dark:text-[#fca5a5] font-mono text-[10.5px] font-semibold cursor-pointer"
+            >
+              Clear Filter
+            </button>
+          )}
+        </div>
+      )}
+
       {/* BOTTOM HUD: KEYBOARD SHORTCUTS + SKELETON THEME + PARKING LOT */}
       {!isPresentation && (
-        <div className="sticky bottom-3 left-3 right-3 px-3 flex flex-wrap items-center justify-between gap-2 z-30 pointer-events-none text-[#000000] dark:text-[#f5f5f5]">
-          <div className="pointer-events-auto hidden sm:flex px-3 py-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff]/95 dark:bg-[#141416]/95 font-mono text-[10.5px] opacity-85 items-center gap-2 shadow-sm whitespace-nowrap">
+        <div className="sticky bottom-3 left-2 right-2 px-2 flex flex-wrap items-center justify-between gap-1.5 z-30 pointer-events-none text-[#000000] dark:text-[#f5f5f5]">
+          <div className="pointer-events-auto hidden sm:flex px-2.5 py-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff]/95 dark:bg-[#141416]/95 font-mono text-[10px] opacity-90 items-center gap-1.5 shadow-sm whitespace-nowrap">
             <span>Tab · Child</span>
             <span aria-hidden="true">/</span>
             <span>Enter · Sibling</span>
+            <span aria-hidden="true" className="hidden 2xl:inline">/</span>
+            <span className="hidden 2xl:inline">Shift+Enter · Parent</span>
+            <span className="hidden 2xl:inline" aria-hidden="true">/</span>
+            <span className="hidden 2xl:inline">Alt+↑↓ · Reorder</span>
             <span aria-hidden="true">/</span>
-            <span className="hidden md:inline">Shift+Enter · Parent</span>
-            <span className="hidden md:inline" aria-hidden="true">/</span>
-            <span className="hidden lg:inline">Alt+↑↓ · Reorder</span>
-            <span className="hidden lg:inline" aria-hidden="true">/</span>
             <span>Space · Collapse</span>
           </div>
 
@@ -620,7 +703,7 @@ export function AtlasSpatialCanvas({
                 type="button"
                 onClick={() => onDeleteRelation(state.relations![state.relations!.length - 1].id)}
                 title="Remove last cross-branch arc"
-                className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff]/95 dark:bg-[#141416]/95 font-mono text-[10.5px] whitespace-nowrap shadow-sm cursor-pointer"
+                className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff]/95 dark:bg-[#141416]/95 font-mono text-[10px] whitespace-nowrap shadow-sm cursor-pointer"
               >
                 Clear Arc ({state.relations!.length})
               </button>
@@ -629,7 +712,7 @@ export function AtlasSpatialCanvas({
               type="button"
               data-testid="atlas-add-floating-btn"
               onClick={onAddFloatingTopic}
-              className="h-7 px-2.5 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff]/95 dark:bg-[#141416]/95 hover:border-[#000000] dark:hover:border-[#ffffff] font-mono text-[10.5px] whitespace-nowrap shadow-sm cursor-pointer"
+              className="h-7 px-2 rounded-[7px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff]/95 dark:bg-[#141416]/95 hover:border-[#000000] dark:hover:border-[#ffffff] font-mono text-[10px] whitespace-nowrap shadow-sm cursor-pointer"
             >
               + Parking Lot
             </button>
@@ -643,7 +726,7 @@ export function AtlasSpatialCanvas({
                   className={`h-6 px-2 rounded-[5px] font-mono text-[10px] capitalize whitespace-nowrap cursor-pointer ${
                     skeletonTheme === th
                       ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold'
-                      : 'opacity-70 hover:opacity-100'
+                      : 'text-[#404040] dark:text-[#d4d4d8] hover:text-[#000000] dark:hover:text-[#ffffff]'
                   }`}
                 >
                   {th}

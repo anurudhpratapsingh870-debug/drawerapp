@@ -8,11 +8,15 @@ export type AtlasViewMode =
   | 'timeline'
   | 'treematrix'
   | 'outline'
-  | 'matrix';
+  | 'matrix'
+  | 'topology';
 
 export type AtlasNodeStatus = 'exploring' | 'aligned' | 'decided' | 'parked';
 export type AtlasPriority = 'P1' | 'P2' | 'P3' | 'P4' | 'P5';
 export type AtlasSkeletonTheme = 'monochrome' | 'rainbow' | 'print';
+export type AtlasCloudProvider = 'aws' | 'gcp' | 'on-prem';
+export type AtlasServiceHealth = 'healthy' | 'degraded' | 'outage';
+export type AtlasServiceTier = 'Tier-1' | 'Tier-2' | 'Tier-3';
 
 export interface AtlasChecklistItem {
   id: string;
@@ -75,6 +79,16 @@ export interface AtlasNode {
   floatY?: number;
   timeframe?: string;
   excerpts?: AtlasSourceExcerpt[];
+  serviceTier?: AtlasServiceTier;
+  language?: string;
+  cloudProvider?: AtlasCloudProvider;
+  healthStatus?: AtlasServiceHealth;
+  slaMetric?: string;
+  slaBreached?: boolean;
+  vpcBoundary?: string;
+  runbookUrl?: string;
+  onCall?: string;
+  repoUrl?: string;
 }
 
 export interface AtlasDecisionCriterion {
@@ -97,6 +111,10 @@ export interface AtlasState {
   summaries?: AtlasSummaryBracket[];
   boundaries?: AtlasSubtreeBoundary[];
   sessionGoal?: string;
+  cloudFilter?: AtlasCloudProvider | 'all';
+  traceServiceId?: string | null;
+  blastSourceId?: string | null;
+  vpcOffsets?: Record<string, { dx: number; dy: number }>;
 }
 
 export interface AtlasLayoutRect {
@@ -268,6 +286,11 @@ export const ATLAS_TEMPLATES: AtlasTemplateInfo[] = [
     id: 'atlas-timeline-roadmap',
     name: 'Quarterly Strategy Timeline',
     description: 'Horizontal milestone spine grouping phased deliverables and owners.',
+  },
+  {
+    id: 'atlas-service-topology',
+    name: 'Microservice Topology & SRE Catalog',
+    description: 'Multi-cloud AWS/GCP/On-Prem VPC zones, Tier-1 SLA pills, health aura, and blast radius.',
   },
 ];
 
@@ -641,6 +664,228 @@ export function createDefaultAtlasState(templateId?: string): AtlasState {
       summaries: [],
       boundaries: [],
       sessionGoal: 'Sequence milestones and validate Q2–Q3 dependencies',
+    };
+  }
+
+  if (templateId === 'atlas-service-topology') {
+    const nodes: AtlasNode[] = [
+      {
+        id: 'an_root',
+        parentId: null,
+        title: 'API Gateway Edge',
+        owner: 'Platform Core',
+        role: 'Ingress Proxy',
+        status: 'aligned',
+        priority: 'P1',
+        color: '#d8e6f8',
+        tags: ['gateway', 'aws', 'tier-1'],
+        notesMarkdown: 'Primary public edge gateway handling TLS termination, rate limiting, and JWT routing.',
+        checklist: [{ id: 'ck_topo_1', text: 'Verify multi-AZ health probe failover', done: true }],
+        pros: ['Sub-15ms edge routing'],
+        cons: [],
+        scores: { crit_impact: 5, crit_velocity: 4, crit_revenue: 5, crit_risk: 4 },
+        backlinkSceneIds: [],
+        isDecisionOption: true,
+        serviceTier: 'Tier-1',
+        language: 'Go',
+        cloudProvider: 'aws',
+        healthStatus: 'healthy',
+        slaMetric: 'p99: 18ms · 99.99%',
+        vpcBoundary: 'Prod VPC · us-east-1',
+        runbookUrl: 'https://runbooks.internal/api-gateway',
+        onCall: '@core-sre-primary',
+        repoUrl: 'https://github.com/calque-demo/api-gateway',
+      },
+      {
+        id: 'an_svc_auth',
+        parentId: 'an_root',
+        title: 'Auth & Token Service',
+        owner: 'Identity Squad',
+        role: 'OAuth / SAML',
+        status: 'aligned',
+        priority: 'P1',
+        color: '#c8e6cd',
+        tags: ['auth', 'go', 'aws'],
+        notesMarkdown: 'Issues OIDC/JWT access tokens and validates enterprise SAML assertions.',
+        checklist: [],
+        pros: [],
+        cons: [],
+        scores: {},
+        backlinkSceneIds: [],
+        serviceTier: 'Tier-1',
+        language: 'Go',
+        cloudProvider: 'aws',
+        healthStatus: 'healthy',
+        slaMetric: 'p99: 24ms · 99.99%',
+        vpcBoundary: 'Prod VPC · us-east-1',
+        runbookUrl: 'https://runbooks.internal/auth-service',
+        onCall: '@identity-oncall',
+        repoUrl: 'https://github.com/calque-demo/auth-service',
+      },
+      {
+        id: 'an_svc_billing',
+        parentId: 'an_root',
+        title: 'Billing & Ledger API',
+        owner: 'Payments Team',
+        role: 'Metering & Invoices',
+        status: 'aligned',
+        priority: 'P1',
+        color: '#f4ecd6',
+        tags: ['billing', 'node', 'aws'],
+        notesMarkdown: 'Processes seat metering, usage webhooks, and invoice reconciliation.',
+        checklist: [],
+        pros: [],
+        cons: [],
+        scores: {},
+        backlinkSceneIds: [],
+        serviceTier: 'Tier-1',
+        language: 'Node',
+        cloudProvider: 'aws',
+        healthStatus: 'healthy',
+        slaMetric: 'p99: 42ms · 99.99%',
+        vpcBoundary: 'Prod VPC · us-east-1',
+        runbookUrl: 'https://runbooks.internal/billing-api',
+        onCall: '@billing-oncall',
+        repoUrl: 'https://github.com/calque-demo/billing-api',
+      },
+      {
+        id: 'an_svc_risk',
+        parentId: 'an_root',
+        title: 'Fraud ML Scorer',
+        owner: 'Trust & Safety',
+        role: 'Inference Worker',
+        status: 'exploring',
+        priority: 'P2',
+        color: '#e4dcf7',
+        tags: ['ml', 'python', 'gcp'],
+        notesMarkdown: 'Real-time transaction anomaly scoring deployed on Vertex AI / GKE.',
+        checklist: [],
+        pros: [],
+        cons: [],
+        scores: {},
+        backlinkSceneIds: [],
+        serviceTier: 'Tier-2',
+        language: 'Python',
+        cloudProvider: 'gcp',
+        healthStatus: 'degraded',
+        slaMetric: 'p99: 95ms · 99.90%',
+        vpcBoundary: 'ML Mesh · us-central1',
+        runbookUrl: 'https://runbooks.internal/fraud-scorer',
+        onCall: '@ml-platform',
+        repoUrl: 'https://github.com/calque-demo/fraud-scorer',
+      },
+      {
+        id: 'an_db_redis',
+        parentId: 'an_svc_auth',
+        title: 'Redis Session Cluster',
+        owner: 'Data Infra',
+        role: 'In-Memory Cache',
+        status: 'aligned',
+        priority: 'P1',
+        color: '#f3c9b6',
+        tags: ['redis', 'cache', 'aws'],
+        notesMarkdown: 'Low-latency session token & rate-limit state store.',
+        checklist: [],
+        pros: [],
+        cons: [],
+        scores: {},
+        backlinkSceneIds: [],
+        serviceTier: 'Tier-1',
+        language: 'Redis',
+        cloudProvider: 'aws',
+        healthStatus: 'healthy',
+        slaMetric: 'p99: 4ms · 99.99%',
+        vpcBoundary: 'Prod VPC · us-east-1',
+        runbookUrl: 'https://runbooks.internal/redis-cluster',
+        onCall: '@data-infra',
+        repoUrl: 'https://github.com/calque-demo/redis-cluster',
+      },
+      {
+        id: 'an_db_postgres',
+        parentId: 'an_svc_billing',
+        title: 'PostgreSQL Primary',
+        owner: 'Data Infra',
+        role: 'Relational Ledger',
+        status: 'aligned',
+        priority: 'P1',
+        color: '#d8e6f8',
+        tags: ['postgres', 'sql', 'aws'],
+        notesMarkdown: 'Multi-AZ transactional Postgres 16 cluster storing accounts and ledger entries.',
+        checklist: [],
+        pros: [],
+        cons: [],
+        scores: {},
+        backlinkSceneIds: [],
+        serviceTier: 'Tier-1',
+        language: 'Postgres',
+        cloudProvider: 'aws',
+        healthStatus: 'healthy',
+        slaMetric: 'p99: 14ms · 99.99%',
+        vpcBoundary: 'Prod VPC · us-east-1',
+        runbookUrl: 'https://runbooks.internal/postgres-primary',
+        onCall: '@data-infra',
+        repoUrl: 'https://github.com/calque-demo/postgres-infra',
+      },
+      {
+        id: 'an_onprem_core',
+        parentId: 'an_svc_billing',
+        title: 'On-Prem Settlement Vault',
+        owner: 'Core Banking Ops',
+        role: 'HSM / ACH Bridge',
+        status: 'decided',
+        priority: 'P2',
+        color: '#dceeb1',
+        tags: ['on-prem', 'rust', 'settlement'],
+        notesMarkdown: 'Dedicated hardware HSM settlement bridge in customer colocation.',
+        checklist: [],
+        pros: [],
+        cons: [],
+        scores: {},
+        backlinkSceneIds: [],
+        serviceTier: 'Tier-2',
+        language: 'Rust',
+        cloudProvider: 'on-prem',
+        healthStatus: 'healthy',
+        slaMetric: 'p99: 38ms · 99.95%',
+        vpcBoundary: 'DC-East Colocation',
+        runbookUrl: 'https://runbooks.internal/settlement-vault',
+        onCall: '@banking-sre',
+        repoUrl: 'https://github.com/calque-demo/settlement-vault',
+      },
+    ];
+    return {
+      version: 1,
+      viewMode: 'topology',
+      rootId: 'an_root',
+      nodes,
+      criteria,
+      focusBranchId: null,
+      searchQuery: '',
+      tagFilter: null,
+      skeletonTheme: 'rainbow',
+      cloudFilter: 'all',
+      traceServiceId: null,
+      blastSourceId: null,
+      vpcOffsets: {},
+      relations: [
+        {
+          id: 'rel_topo_1',
+          fromId: 'an_svc_billing',
+          toId: 'an_db_redis',
+          label: 'Idempotency keys',
+          dashed: true,
+        },
+        {
+          id: 'rel_topo_2',
+          fromId: 'an_svc_risk',
+          toId: 'an_db_postgres',
+          label: 'Feature read replica',
+          dashed: true,
+        },
+      ],
+      summaries: [],
+      boundaries: [],
+      sessionGoal: 'Monitor Tier-1 SLAs, VPC boundaries, and blast-radius resilience',
     };
   }
 
@@ -1057,6 +1302,7 @@ export function hydrateAtlasState(scene: SceneDocument): AtlasState {
       'treematrix',
       'outline',
       'matrix',
+      'topology',
     ];
     const validPriorities = new Set<AtlasPriority>(['P1', 'P2', 'P3', 'P4', 'P5']);
     const fallback = createDefaultAtlasState();
@@ -1087,6 +1333,16 @@ export function hydrateAtlasState(scene: SceneDocument): AtlasState {
         floatY: typeof n.floatY === 'number' ? n.floatY : undefined,
         timeframe: typeof n.timeframe === 'string' ? n.timeframe : undefined,
         excerpts: Array.isArray(n.excerpts) ? n.excerpts : [],
+        serviceTier: n.serviceTier,
+        language: typeof n.language === 'string' ? n.language : undefined,
+        cloudProvider: n.cloudProvider,
+        healthStatus: n.healthStatus,
+        slaMetric: typeof n.slaMetric === 'string' ? n.slaMetric : undefined,
+        slaBreached: typeof n.slaBreached === 'boolean' ? n.slaBreached : undefined,
+        vpcBoundary: typeof n.vpcBoundary === 'string' ? n.vpcBoundary : undefined,
+        runbookUrl: typeof n.runbookUrl === 'string' ? n.runbookUrl : undefined,
+        onCall: typeof n.onCall === 'string' ? n.onCall : undefined,
+        repoUrl: typeof n.repoUrl === 'string' ? n.repoUrl : undefined,
       })),
       criteria:
         Array.isArray(raw.criteria) && raw.criteria.length > 0 ? raw.criteria : fallback.criteria,
@@ -1101,6 +1357,13 @@ export function hydrateAtlasState(scene: SceneDocument): AtlasState {
       summaries: Array.isArray(raw.summaries) ? raw.summaries : [],
       boundaries: Array.isArray(raw.boundaries) ? raw.boundaries : [],
       sessionGoal: typeof raw.sessionGoal === 'string' ? raw.sessionGoal : fallback.sessionGoal,
+      cloudFilter:
+        raw.cloudFilter === 'aws' || raw.cloudFilter === 'gcp' || raw.cloudFilter === 'on-prem'
+          ? raw.cloudFilter
+          : 'all',
+      traceServiceId: typeof raw.traceServiceId === 'string' ? raw.traceServiceId : null,
+      blastSourceId: typeof raw.blastSourceId === 'string' ? raw.blastSourceId : null,
+      vpcOffsets: raw.vpcOffsets && typeof raw.vpcOffsets === 'object' ? raw.vpcOffsets : {},
     };
   }
   return createDefaultAtlasState();
@@ -1179,6 +1442,13 @@ export function getMatchingFilterNodeIds(state: AtlasState): Set<string> | null 
       (node.role || '').toLowerCase().includes(q) ||
       (node.priority || '').toLowerCase().includes(q) ||
       (node.timeframe || '').toLowerCase().includes(q) ||
+      (node.language || '').toLowerCase().includes(q) ||
+      (node.serviceTier || '').toLowerCase().includes(q) ||
+      (node.cloudProvider || '').toLowerCase().includes(q) ||
+      (node.vpcBoundary || '').toLowerCase().includes(q) ||
+      (node.slaMetric || '').toLowerCase().includes(q) ||
+      (node.onCall || '').toLowerCase().includes(q) ||
+      (node.healthStatus || '').toLowerCase().includes(q) ||
       node.notesMarkdown.toLowerCase().includes(q) ||
       node.tags.some((t) => t.toLowerCase().includes(q)) ||
       (node.excerpts || []).some(
@@ -3367,7 +3637,9 @@ export function syncAtlasToPreviewElements(
   state: AtlasState
 ): ExcalidrawElement[] {
   const layout =
-    state.viewMode === 'tree'
+    state.viewMode === 'topology'
+      ? computeTopologyLayout(state)
+      : state.viewMode === 'tree'
       ? computeTopDownTreeLayout(state)
       : state.viewMode === 'fishbone'
       ? computeFishboneLayout(state)
@@ -3411,4 +3683,299 @@ export function syncAtlasToPreviewElements(
     );
   }
   return elements;
+}
+
+// ============================================================================
+// SRE Service Catalog & Multi-Cloud Topology Extensions
+// ============================================================================
+
+export interface AtlasVpcZoneRect {
+  id: string;
+  label: string;
+  cloudProvider: AtlasCloudProvider;
+  nodeIds: string[];
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface AtlasTopologyLayoutResult extends AtlasLayoutResult {
+  vpcZones: AtlasVpcZoneRect[];
+}
+
+export interface AtlasDependencyTraceResult {
+  serviceId: string;
+  upstreamIds: Set<string>;
+  downstreamIds: Set<string>;
+  connectedIds: Set<string>;
+}
+
+export interface AtlasBlastRadiusResult {
+  sourceId: string;
+  impactedIds: Set<string>;
+  impactedTier1Count: number;
+  impactedSlaCount: number;
+}
+
+export function inferNodeCloudProvider(node: AtlasNode): AtlasCloudProvider {
+  if (node.cloudProvider) return node.cloudProvider;
+  const hay = `${node.vpcBoundary || ''} ${node.tags.join(' ')} ${node.title} ${node.language || ''}`.toLowerCase();
+  if (/\bgcp\b|vertex|gke|bigquery|cloud run|us-central1/.test(hay)) return 'gcp';
+  if (/on-prem|onprem|colocation|datacenter|dc-east|bare metal|legacy/.test(hay)) return 'on-prem';
+  return 'aws';
+}
+
+export function isSlaMetricBreached(
+  slaMetric?: string,
+  healthStatus?: AtlasServiceHealth,
+  explicitBreached?: boolean
+): boolean {
+  if (explicitBreached) return true;
+  if (healthStatus === 'outage') return true;
+  const text = slaMetric || '';
+  if (/breach|outage|down|crit|fail|5xx/i.test(text)) return true;
+  const p99Match = text.match(/p99[^0-9]*([0-9]+(?:\.[0-9]+)?)\s*(ms|s)/i);
+  if (p99Match) {
+    const ms = p99Match[2].toLowerCase() === 's' ? parseFloat(p99Match[1]) * 1000 : parseFloat(p99Match[1]);
+    if (ms >= 150) return true;
+  }
+  const pctMatch = text.match(/([0-9]+(?:\.[0-9]+)?)\s*%/);
+  if (pctMatch && parseFloat(pctMatch[1]) < 99.8) return true;
+  return false;
+}
+
+export function computeTopologyLayout(state: AtlasState): AtlasTopologyLayoutResult {
+  const nonFloating = state.nodes.filter((n) => !n.floating);
+  const byId = new Map(nonFloating.map((n) => [n.id, n]));
+  const cardW = 220;
+  const cardH = 112;
+  const colGap = 24;
+  const rowGap = 72;
+
+  // Group nodes by tree depth so service tiers stack cleanly top-to-bottom
+  const depthOf = (id: string): number => {
+    let d = 0;
+    let cur = byId.get(id);
+    const seen = new Set<string>();
+    while (cur?.parentId && byId.has(cur.parentId) && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      d += 1;
+      cur = byId.get(cur.parentId);
+    }
+    return d;
+  };
+
+  const rowsByDepth = new Map<number, AtlasNode[]>();
+  let maxDepth = 0;
+  for (const n of nonFloating) {
+    const d = depthOf(n.id);
+    maxDepth = Math.max(maxDepth, d);
+    const arr = rowsByDepth.get(d) || [];
+    arr.push(n);
+    rowsByDepth.set(d, arr);
+  }
+
+  let maxCols = 1;
+  for (const list of rowsByDepth.values()) {
+    maxCols = Math.max(maxCols, list.length);
+  }
+
+  const stagePadX = 28;
+  const stagePadY = 56;
+  const totalContentW = maxCols * cardW + Math.max(0, maxCols - 1) * colGap;
+  const baseWidth = Math.max(820, totalContentW + stagePadX * 2);
+
+  const rects: AtlasLayoutRect[] = [];
+  const edges: AtlasLayoutEdge[] = [];
+
+  for (let d = 0; d <= maxDepth; d++) {
+    const list = rowsByDepth.get(d) || [];
+    // Sort within row by VPC boundary so VPC zones cluster cleanly without interleaving
+    list.sort((a, b) => (a.vpcBoundary || '').localeCompare(b.vpcBoundary || ''));
+    const rowW = list.length * cardW + Math.max(0, list.length - 1) * colGap;
+    const startX = Math.max(stagePadX, Math.round((baseWidth - rowW) / 2));
+    const y = stagePadY + d * (cardH + rowGap);
+
+    list.forEach((n, idx) => {
+      const offset = n.vpcBoundary ? state.vpcOffsets?.[n.vpcBoundary] || { dx: 0, dy: 0 } : { dx: 0, dy: 0 };
+      rects.push({
+        nodeId: n.id,
+        x: startX + idx * (cardW + colGap) + offset.dx,
+        y: y + offset.dy,
+        w: cardW,
+        h: cardH,
+        side: 'down',
+        depth: d,
+      });
+    });
+  }
+
+  for (const n of nonFloating) {
+    if (n.parentId && byId.has(n.parentId)) {
+      edges.push({
+        id: `topo_e_${n.parentId}_${n.id}`,
+        parentId: n.parentId,
+        childId: n.id,
+        side: 'down',
+        color: n.color || '#737373',
+      });
+    }
+  }
+
+  // Compute bounding VPC boundary boxes around grouped services
+  const rectByNodeId = new Map(rects.map((r) => [r.nodeId, r]));
+  const nodesByVpc = new Map<string, AtlasNode[]>();
+  for (const n of nonFloating) {
+    const label = (n.vpcBoundary || '').trim();
+    if (!label) continue;
+    const arr = nodesByVpc.get(label) || [];
+    arr.push(n);
+    nodesByVpc.set(label, arr);
+  }
+
+  const vpcZones: AtlasVpcZoneRect[] = [];
+  let zoneIdx = 0;
+  for (const [label, members] of nodesByVpc.entries()) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    const nodeIds: string[] = [];
+    for (const m of members) {
+      const r = rectByNodeId.get(m.id);
+      if (!r) continue;
+      nodeIds.push(m.id);
+      minX = Math.min(minX, r.x);
+      minY = Math.min(minY, r.y);
+      maxX = Math.max(maxX, r.x + r.w);
+      maxY = Math.max(maxY, r.y + r.h);
+    }
+    if (nodeIds.length === 0 || !Number.isFinite(minX)) continue;
+    const zonePadX = 18;
+    const zonePadTop = 34;
+    const zonePadBottom = 18;
+    vpcZones.push({
+      id: `vpc_${zoneIdx++}`,
+      label,
+      cloudProvider: inferNodeCloudProvider(members[0]),
+      nodeIds,
+      x: Math.max(16, minX - zonePadX),
+      y: Math.max(16, minY - zonePadTop),
+      w: maxX - minX + zonePadX * 2,
+      h: maxY - minY + zonePadTop + zonePadBottom,
+    });
+  }
+
+  let maxRight = baseWidth;
+  let maxBottom = stagePadY + (maxDepth + 1) * (cardH + rowGap);
+  for (const r of rects) {
+    maxRight = Math.max(maxRight, r.x + r.w + stagePadX);
+    maxBottom = Math.max(maxBottom, r.y + r.h + stagePadY);
+  }
+  for (const z of vpcZones) {
+    maxRight = Math.max(maxRight, z.x + z.w + 32);
+    maxBottom = Math.max(maxBottom, z.y + z.h + 32);
+  }
+
+  return {
+    rects,
+    edges,
+    vpcZones,
+    width: Math.max(960, Math.round(maxRight)),
+    height: Math.max(540, Math.round(maxBottom)),
+  };
+}
+
+export function traceServiceDependencies(
+  state: AtlasState,
+  serviceId: string
+): AtlasDependencyTraceResult {
+  const nonFloating = state.nodes.filter((n) => !n.floating);
+  const byId = new Map(nonFloating.map((n) => [n.id, n]));
+  const upstreamIds = new Set<string>();
+  const downstreamIds = new Set<string>();
+
+  if (!byId.has(serviceId)) {
+    return { serviceId, upstreamIds, downstreamIds, connectedIds: new Set<string>() };
+  }
+
+  // Upstream callers: parent hierarchy + incoming relation arcs (fromId -> cur)
+  const upQueue = [serviceId];
+  const upVisited = new Set<string>([serviceId]);
+  while (upQueue.length > 0) {
+    const curId = upQueue.shift()!;
+    const cur = byId.get(curId);
+    if (cur?.parentId && byId.has(cur.parentId) && !upVisited.has(cur.parentId)) {
+      upVisited.add(cur.parentId);
+      upstreamIds.add(cur.parentId);
+      upQueue.push(cur.parentId);
+    }
+    for (const rel of state.relations || []) {
+      if (rel.toId === curId && byId.has(rel.fromId) && !upVisited.has(rel.fromId)) {
+        upVisited.add(rel.fromId);
+        upstreamIds.add(rel.fromId);
+        upQueue.push(rel.fromId);
+      }
+    }
+  }
+
+  // Downstream dependencies: child services + outgoing relation arcs (cur -> toId)
+  const downQueue = [serviceId];
+  const downVisited = new Set<string>([serviceId]);
+  while (downQueue.length > 0) {
+    const curId = downQueue.shift()!;
+    for (const n of nonFloating) {
+      if (n.parentId === curId && !downVisited.has(n.id)) {
+        downVisited.add(n.id);
+        downstreamIds.add(n.id);
+        downQueue.push(n.id);
+      }
+    }
+    for (const rel of state.relations || []) {
+      if (rel.fromId === curId && byId.has(rel.toId) && !downVisited.has(rel.toId)) {
+        downVisited.add(rel.toId);
+        downstreamIds.add(rel.toId);
+        downQueue.push(rel.toId);
+      }
+    }
+  }
+
+  const connectedIds = new Set<string>([serviceId, ...upstreamIds, ...downstreamIds]);
+  return { serviceId, upstreamIds, downstreamIds, connectedIds };
+}
+
+export function simulateBlastRadius(
+  state: AtlasState,
+  sourceId: string
+): AtlasBlastRadiusResult {
+  const nonFloating = state.nodes.filter((n) => !n.floating);
+  const byId = new Map(nonFloating.map((n) => [n.id, n]));
+  const impactedIds = new Set<string>();
+
+  if (!byId.has(sourceId)) {
+    return { sourceId, impactedIds, impactedTier1Count: 0, impactedSlaCount: 0 };
+  }
+
+  // Outage at sourceId impacts sourceId itself, upstream callers depending on it, and owned sub-components
+  const trace = traceServiceDependencies(state, sourceId);
+  impactedIds.add(sourceId);
+  for (const uid of trace.upstreamIds) impactedIds.add(uid);
+  for (const did of getDescendantIds(nonFloating, sourceId)) impactedIds.add(did);
+
+  let impactedTier1Count = 0;
+  let impactedSlaCount = 0;
+  for (const id of impactedIds) {
+    const node = byId.get(id);
+    if (!node) continue;
+    if (node.serviceTier === 'Tier-1') impactedTier1Count += 1;
+    if (node.slaMetric) impactedSlaCount += 1;
+  }
+
+  return {
+    sourceId,
+    impactedIds,
+    impactedTier1Count,
+    impactedSlaCount,
+  };
 }

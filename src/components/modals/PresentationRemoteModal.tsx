@@ -132,7 +132,7 @@ export function PresentationRemoteModal({
             type="button"
             data-testid="copy-remote-url-btn"
             onClick={handleCopy}
-            className="h-8 px-3 rounded-lg bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11px] font-semibold cursor-pointer"
+            className="h-8 px-3 rounded-lg bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
           >
             {copied ? 'Copied' : 'Copy'}
           </button>
@@ -167,7 +167,7 @@ export function PresentationRemoteModal({
                 canvasAudio.play('snap');
               }}
               disabled={activeSlide >= totalSlides - 1}
-              className="py-2.5 rounded-xl bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-xs font-bold cursor-pointer disabled:opacity-40"
+              className="py-2.5 rounded-xl bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-xs font-bold cursor-pointer disabled:opacity-40"
             >
               Next Slide ▶
             </button>

@@ -183,7 +183,7 @@ export function StudioFlowControls({
                       onAutoBeautify();
                       setOpenMenu(null);
                     }}
-                    className="w-full h-9 px-3 rounded-[9px] border border-[var(--velum-accent-hover)] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-semibold flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+                    className="w-full h-9 px-3 rounded-[9px] border border-[var(--velum-accent-hover)] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-semibold flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
                   >
                     <IconSpark size={14} className="shrink-0" />
                     <span>Make It Clean (Auto-Beautify)</span>
@@ -538,7 +538,7 @@ export function StudioFlowControls({
                 <button
                   type="submit"
                   data-testid="pin-camera-bookmark-btn"
-                  className="h-8 px-2.5 rounded-[8px] bg-[var(--velum-accent)] text-white text-[11.5px] font-semibold shrink-0 cursor-pointer hover:opacity-95"
+                  className="h-8 px-2.5 rounded-[8px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold shrink-0 cursor-pointer hover:opacity-95"
                 >
                   Pin
                 </button>

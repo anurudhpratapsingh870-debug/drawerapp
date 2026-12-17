@@ -4,6 +4,7 @@ import {
   AtlasState,
   evaluateDecisionMatrixSensitivity,
   exportDecisionRationaleMarkdown,
+  getMatchingFilterNodeIds,
 } from '../../utils/atlasEngine';
 import { IconCheck, IconCopy, IconPlus } from '../icons/VelumIcons';
 
@@ -42,6 +43,7 @@ export function AtlasDecisionMatrixView({
 
   const winnerRow = matrix.rows[0] || null;
   const nodeMap = new Map(state.nodes.map((n) => [n.id, n]));
+  const filterMatched = useMemo(() => getMatchingFilterNodeIds(state), [state]);
 
   const sensitivity = useMemo(
     () =>
@@ -76,9 +78,9 @@ export function AtlasDecisionMatrixView({
   return (
     <div
       data-testid="atlas-matrix-view"
-      className="flex-1 overflow-y-auto bg-[#ffffff] dark:bg-[#0a0a0b] p-5 sm:p-8"
+      className="flex-1 overflow-y-auto bg-[#ffffff] dark:bg-[#0a0a0b] p-4 sm:p-5"
     >
-      <div className="max-w-5xl mx-auto space-y-6">
+      <div className="max-w-full mx-auto space-y-5">
         {/* RECOMMENDED WINNER BANNER */}
         {winnerRow && (
           <div
@@ -142,21 +144,21 @@ export function AtlasDecisionMatrixView({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#0a0a0b]">
-                  <th className="py-3 px-4 font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-65 w-12">
+                  <th className="py-2.5 px-2.5 font-mono text-[10px] uppercase tracking-[0.05em] opacity-65 w-10">
                     Rank
                   </th>
-                  <th className="py-3 px-4 font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-65 min-w-[200px]">
+                  <th className="py-2.5 px-3 font-mono text-[10px] uppercase tracking-[0.05em] opacity-65 min-w-[155px]">
                     Option Branch
                   </th>
                   {state.criteria.map((crit) => (
                     <th
                       key={crit.id}
-                      className="py-3 px-3 font-mono text-[10.5px] uppercase tracking-[0.04em] min-w-[138px]"
+                      className="py-2.5 px-2 font-mono text-[10px] uppercase tracking-[0.04em] min-w-[114px]"
                     >
-                      <div className="font-semibold text-[#000000] dark:text-[#ffffff] truncate">
+                      <div className="font-semibold text-[#000000] dark:text-[#ffffff] truncate max-w-[120px]">
                         {crit.name}
                       </div>
-                      <div className="flex items-center gap-1.5 mt-1 opacity-75">
+                      <div className="flex items-center gap-1 mt-1 opacity-75">
                         <span>Wt</span>
                         <input
                           type="number"
@@ -167,15 +169,15 @@ export function AtlasDecisionMatrixView({
                           onChange={(e) =>
                             onUpdateWeight(crit.id, Number(e.target.value) || 0)
                           }
-                          className="w-12 h-6 px-1.5 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[11px] tabular-nums"
+                          className="w-11 h-6 px-1 rounded-[5px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[10.5px] tabular-nums"
                         />
-                        <span className="tabular-nums">
+                        <span className="tabular-nums text-[10px]">
                           ({matrix.normalizedWeights[crit.id] ?? 0}%)
                         </span>
                       </div>
                     </th>
                   ))}
-                  <th className="py-3 px-4 font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-65 text-right min-w-[112px]">
+                  <th className="py-2.5 px-3 font-mono text-[10px] uppercase tracking-[0.05em] opacity-65 text-right min-w-[80px] whitespace-nowrap">
                     Weighted
                   </th>
                 </tr>
@@ -185,38 +187,39 @@ export function AtlasDecisionMatrixView({
                   const isWinner = row.nodeId === matrix.winnerNodeId;
                   const isSelected = row.nodeId === selectedNodeId;
                   const node = nodeMap.get(row.nodeId);
+                  const dimmed = Boolean(filterMatched && !filterMatched.has(row.nodeId));
 
                   return (
                     <tr
                       key={row.nodeId}
                       data-testid={`atlas-matrix-row-${row.nodeId}`}
                       onClick={() => onSelectNode(row.nodeId)}
-                      className={`cursor-pointer ${
+                      className={`cursor-pointer transition-opacity ${
                         isSelected
                           ? 'bg-[#f7f7f5] dark:bg-[#1b1b1f]'
                           : 'hover:bg-[#f7f7f5]/60 dark:hover:bg-[#141416]'
-                      }`}
+                      } ${dimmed ? 'opacity-25' : 'opacity-100'}`}
                     >
-                      <td className="py-3.5 px-4 font-mono text-[12px] font-bold tabular-nums">
+                      <td className="py-3 px-2.5 font-mono text-[11.5px] font-bold tabular-nums">
                         #{row.rank}
                       </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2">
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-1.5">
                           <span
                             className="w-2.5 h-2.5 rounded-full shrink-0 border border-[#000000]/20"
                             style={{ backgroundColor: row.color }}
                           />
-                          <span className="text-[13px] font-semibold">
+                          <span className="text-[12.5px] font-semibold">
                             {row.title}
                           </span>
                         </div>
-                        <div className="font-mono text-[10.5px] opacity-65 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                        <div className="font-mono text-[10px] opacity-65 mt-0.5 flex items-center gap-1 flex-wrap">
                           <span>{row.owner}</span>
-                          {node && node.pros.length > 0 && <span>· +{node.pros.length} pros</span>}
-                          {node && node.cons.length > 0 && <span>· −{node.cons.length} cons</span>}
+                          {node && node.pros.length > 0 && <span>· +{node.pros.length}p</span>}
+                          {node && node.cons.length > 0 && <span>· −{node.cons.length}c</span>}
                           {isWinner && (
                             <span className="text-[#166534] dark:text-[#86efac] font-semibold whitespace-nowrap">
-                              · Top pick
+                              · Top
                             </span>
                           )}
                         </div>
@@ -227,7 +230,7 @@ export function AtlasDecisionMatrixView({
                         return (
                           <td
                             key={crit.id}
-                            className="py-3 px-3"
+                            className="py-2.5 px-2"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <div className="inline-flex items-center gap-0.5">
@@ -237,7 +240,7 @@ export function AtlasDecisionMatrixView({
                                   type="button"
                                   data-testid={`atlas-score-${row.nodeId}-${crit.id}-${val}`}
                                   onClick={() => onUpdateScore(row.nodeId, crit.id, val)}
-                                  className={`w-6 h-6 rounded-[5px] font-mono text-[11px] font-semibold tabular-nums cursor-pointer ${
+                                  className={`w-5 h-5 rounded-[4px] font-mono text-[10.5px] font-semibold tabular-nums cursor-pointer ${
                                     score === val
                                       ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                                       : 'border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] opacity-70'
@@ -251,11 +254,11 @@ export function AtlasDecisionMatrixView({
                         );
                       })}
 
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums">
-                        <div className="text-[14px] font-bold">
+                      <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap">
+                        <div className="text-[13.5px] font-bold">
                           {row.weightedAverage.toFixed(2)}
                         </div>
-                        <div className="text-[10.5px] opacity-65">{row.weightedPct}%</div>
+                        <div className="text-[10px] opacity-65">{row.weightedPct}%</div>
                       </td>
                     </tr>
                   );

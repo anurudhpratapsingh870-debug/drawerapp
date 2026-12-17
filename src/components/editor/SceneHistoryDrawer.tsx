@@ -49,7 +49,7 @@ export function SceneHistoryDrawer({
         <button
           type="button"
           onClick={onSaveSnapshot}
-          className="px-3 py-1.5 rounded-[9px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
+          className="px-3 py-1.5 rounded-[9px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-xs font-semibold whitespace-nowrap cursor-pointer"
         >
           Save
         </button>

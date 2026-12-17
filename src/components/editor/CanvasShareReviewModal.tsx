@@ -94,7 +94,7 @@ export function CanvasShareReviewModal({
             type="button"
             data-testid="enter-customer-review-btn"
             onClick={onLaunchCustomerReview}
-            className="px-3 h-8 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="px-3 h-8 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             Launch Review
           </button>
@@ -233,7 +233,7 @@ export function CanvasShareReviewModal({
               type="button"
               disabled={shareBusy}
               onClick={onPublishShare}
-              className="h-9 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12px] font-medium cursor-pointer disabled:opacity-50"
+              className="h-9 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12px] font-medium cursor-pointer disabled:opacity-50"
             >
               {shareBusy ? 'Publishing...' : 'Copy Live Link'}
             </button>

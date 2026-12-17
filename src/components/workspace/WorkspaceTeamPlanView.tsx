@@ -359,7 +359,7 @@ export function WorkspaceTeamPlanView({
 
   const handleCreateTeam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTeamName.trim()) return;
+    if (!canManageMembers || !newTeamName.trim()) return;
     const memberEmails = newTeamMembers
       .split(',')
       .map((s) => s.trim())
@@ -628,6 +628,10 @@ export function WorkspaceTeamPlanView({
   };
 
   const handleSaveAiPolicy = async (opts?: { clearKey?: boolean; patch?: Record<string, unknown> }) => {
+    if (!canManageSecurity) {
+      setAiFeedback(`Access denied: "${activeMemberRole}" role cannot modify AI security policies.`);
+      return;
+    }
     setAiFeedback(null);
     const body = {
       aiEnabled: gov?.aiConfig.aiEnabled ?? true,
@@ -786,7 +790,8 @@ export function WorkspaceTeamPlanView({
                   <VelumButton
                     variant={active ? 'primary' : 'secondary'}
                     size="sm"
-                    onClick={() => onChangeWorkspacePlan(tier.id)}
+                    disabled={active || !canManageMembers}
+                    onClick={() => canManageMembers && onChangeWorkspacePlan(tier.id)}
                     className="w-full"
                   >
                     {active ? (
@@ -974,7 +979,7 @@ export function WorkspaceTeamPlanView({
               aria-label="Team member emails"
               className="h-9 px-3 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs outline-none focus:border-[#000000] dark:focus:border-[#ffffff]"
             />
-            <VelumButton type="submit" variant="secondary" size="sm">
+            <VelumButton type="submit" variant="secondary" size="sm" disabled={!canManageMembers}>
               Create Team
             </VelumButton>
           </form>
@@ -1393,7 +1398,7 @@ export function WorkspaceTeamPlanView({
               aria-label="Webhook target URL"
               className="flex-1 min-w-[180px] h-9 px-3 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs focus:border-[#000000] outline-none"
             />
-            <VelumButton type="submit" variant="primary" size="xs">
+            <VelumButton type="submit" variant="primary" size="xs" disabled={!canManageSecurity}>
               Add Webhook
             </VelumButton>
           </form>
@@ -1614,12 +1619,13 @@ export function WorkspaceTeamPlanView({
               <VelumButton
                 variant="danger"
                 size="xs"
+                disabled={!canManageSecurity}
                 onClick={() => void handleSaveAiPolicy({ clearKey: true })}
               >
                 Clear BYOK Key
               </VelumButton>
             )}
-            <VelumButton variant="primary" size="xs" onClick={() => void handleSaveAiPolicy()}>
+            <VelumButton variant="primary" size="xs" disabled={!canManageSecurity} onClick={() => void handleSaveAiPolicy()}>
               Save AI Policy
             </VelumButton>
           </div>

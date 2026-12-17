@@ -131,7 +131,7 @@ export function CanvasSlashMenu({
             data-testid="spawn-flow-chain-btn"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onSpawnFlowChain(trimmed)}
-            className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
           >
             Build flow
           </button>

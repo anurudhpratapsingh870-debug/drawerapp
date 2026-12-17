@@ -383,7 +383,7 @@ export function SmartExportModal({
               <button
                 type="button"
                 onClick={() => onExportPNG(cfg)}
-                className="h-10 px-4 rounded-[10px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-[var(--velum-shadow-xs)] transition-colors cursor-pointer whitespace-nowrap"
+                className="h-10 px-4 rounded-[10px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-[var(--velum-shadow-xs)] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <IconDownload size={16} />
                 <span>Download PNG ({scale}×)</span>

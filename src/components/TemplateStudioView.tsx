@@ -838,7 +838,7 @@ export function TemplateStudioView({
                   data-testid="template-mermaid-submit"
                   disabled={mermaidPreviewElements.length === 0}
                   onClick={() => handleSubmitMermaid()}
-                  className="w-full h-10 rounded-xl bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] disabled:opacity-45 text-white text-[13px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="w-full h-10 rounded-xl bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] disabled:opacity-45 text-[var(--velum-on-accent)] text-[13px] font-medium transition-colors cursor-pointer disabled:cursor-not-allowed"
                 >
                   {actionMode === 'insert' && canInsertIntoActive
                     ? 'Insert Mermaid Diagram'
@@ -954,7 +954,7 @@ export function TemplateStudioView({
                 type="submit"
                 data-testid="save-custom-template-submit"
                 disabled={!canSaveActiveCanvas}
-                className="w-full h-10 rounded-xl bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] disabled:opacity-45 text-white text-[13px] font-medium transition-colors cursor-pointer"
+                className="w-full h-10 rounded-xl bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] disabled:opacity-45 text-[var(--velum-on-accent)] text-[13px] font-medium transition-colors cursor-pointer"
               >
                 Save to My Templates
               </button>
@@ -1147,7 +1147,7 @@ export function TemplateStudioView({
                           <button
                             type="button"
                             onClick={() => setSubView('mermaid')}
-                            className="px-3.5 py-2 rounded-xl bg-[var(--velum-accent)] text-white text-[12.5px] font-medium hover:bg-[var(--velum-accent-hover)] cursor-pointer"
+                            className="px-3.5 py-2 rounded-xl bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[12.5px] font-medium hover:bg-[var(--velum-accent-hover)] cursor-pointer"
                           >
                             Build From Mermaid
                           </button>
@@ -1158,7 +1158,7 @@ export function TemplateStudioView({
                             <button
                               type="button"
                               onClick={() => setSubView('save-custom')}
-                              className="px-3.5 py-2 rounded-xl bg-[var(--velum-accent)] text-white text-[12.5px] font-medium hover:bg-[var(--velum-accent-hover)] cursor-pointer"
+                              className="px-3.5 py-2 rounded-xl bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[12.5px] font-medium hover:bg-[var(--velum-accent-hover)] cursor-pointer"
                             >
                               Save Current Canvas
                             </button>
@@ -1339,7 +1339,7 @@ export function TemplateStudioView({
                     <button
                       type="button"
                       onClick={() => handleExecuteTemplate(selectedTemplate)}
-                      className="px-4 h-9 rounded-xl bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12.5px] font-medium whitespace-nowrap cursor-pointer"
+                      className="px-4 h-9 rounded-xl bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12.5px] font-medium whitespace-nowrap cursor-pointer"
                     >
                       {primaryActionIsInsert
                         ? 'Insert'
@@ -1598,7 +1598,7 @@ export function TemplateStudioView({
                     type="button"
                     data-testid="template-studio-primary-cta"
                     onClick={() => handleExecuteTemplate(selectedTemplate)}
-                    className="w-full h-10 rounded-xl bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap"
+                    className="w-full h-10 rounded-xl bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap"
                   >
                     {primaryActionIsInsert
                       ? 'Insert on Canvas'
@@ -1722,7 +1722,7 @@ export function TemplateStudioView({
                 <button
                   type="button"
                   onClick={() => handleExecuteTemplate(lightboxTemplate)}
-                  className="px-4 h-8 rounded-lg bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[12.5px] font-medium whitespace-nowrap cursor-pointer"
+                  className="px-4 h-8 rounded-lg bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[12.5px] font-medium whitespace-nowrap cursor-pointer"
                 >
                   {actionMode === 'insert' && canInsertIntoActive
                     ? 'Insert on Canvas'

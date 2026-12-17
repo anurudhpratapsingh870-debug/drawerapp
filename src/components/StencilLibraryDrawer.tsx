@@ -265,7 +265,7 @@ export function StencilLibraryDrawer({
               onSaveCurrentSelectionAsStencil(newStencilName.trim());
               setNewStencilName('');
             }}
-            className="h-8 px-3 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold disabled:opacity-35 transition-colors cursor-pointer shrink-0"
+            className="h-8 px-3 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold disabled:opacity-35 transition-colors cursor-pointer shrink-0"
           >
             Save
           </button>

@@ -32,10 +32,10 @@ export function AtlasTreeMatrixView({
   return (
     <div
       data-testid="atlas-treematrix-view"
-      className="flex-1 overflow-y-auto bg-[#ffffff] dark:bg-[#0a0a0b] p-5 sm:p-8"
+      className="flex-1 overflow-y-auto bg-[#ffffff] dark:bg-[#0a0a0b] p-4 sm:p-5"
     >
-      <div className="max-w-5xl mx-auto space-y-5">
-        <div className="pb-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex flex-wrap items-center justify-between gap-3">
+      <div className="max-w-full mx-auto space-y-4">
+        <div className="pb-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-60">
               2D Tree-Matrix Comparison Table
@@ -59,25 +59,25 @@ export function AtlasTreeMatrixView({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416]">
-                  <th className="py-2.5 px-4 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
+                  <th className="py-2.5 px-2.5 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
                     Pillar
                   </th>
-                  <th className="py-2.5 px-4 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65 min-w-[210px]">
+                  <th className="py-2.5 px-2.5 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65 min-w-[165px]">
                     Branch &amp; Sub-Topics
                   </th>
-                  <th className="py-2.5 px-3 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
+                  <th className="py-2.5 px-2 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
                     Priority
                   </th>
-                  <th className="py-2.5 px-3 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
+                  <th className="py-2.5 px-2 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
                     Status
                   </th>
-                  <th className="py-2.5 px-3 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
+                  <th className="py-2.5 px-2 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
                     Owner
                   </th>
-                  <th className="py-2.5 px-3 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
+                  <th className="py-2.5 px-2 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
                     Timeframe
                   </th>
-                  <th className="py-2.5 px-4 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65 text-right">
+                  <th className="py-2.5 px-2.5 font-mono text-[10px] uppercase tracking-[0.06em] opacity-65 text-right whitespace-nowrap">
                     Checklist Roll-Up
                   </th>
                 </tr>
@@ -97,38 +97,38 @@ export function AtlasTreeMatrixView({
                           : 'hover:bg-[#f7f7f5]/60 dark:hover:bg-[#141416]'
                       } ${dimmed ? 'opacity-25' : 'opacity-100'}`}
                     >
-                      <td className="py-3 px-4 text-[11.5px] font-medium whitespace-nowrap">
-                        <div className="flex items-center gap-2">
+                      <td className="py-2.5 px-2.5 text-[11px] font-medium whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
                           <span
                             className="w-2.5 h-2.5 rounded-full shrink-0 border border-[#000000]/20"
                             style={{ backgroundColor: row.pillarColor }}
                           />
-                          <span className="truncate max-w-[140px]">
+                          <span className="truncate max-w-[105px]">
                             {row.depth === 1 ? 'Pillar' : row.pillarTitle}
                           </span>
                         </div>
                       </td>
                       <td
-                        className="py-3 px-4"
-                        style={{ paddingLeft: `${(row.depth - 1) * 18 + 16}px` }}
+                        className="py-2.5 pr-2.5"
+                        style={{ paddingLeft: `${(row.depth - 1) * 14 + 10}px` }}
                       >
-                        <div className={row.depth === 1 ? 'text-[13px] font-bold' : 'text-[12.5px] font-medium'}>
+                        <div className={row.depth === 1 ? 'text-[12.5px] font-bold' : 'text-[12px] font-medium'}>
                           {row.title}
                         </div>
                         {row.notesPreview && (
-                          <div className="text-[11px] opacity-65 truncate max-w-[300px] mt-0.5">
+                          <div className="text-[10.5px] opacity-65 truncate max-w-[215px] mt-0.5">
                             {row.notesPreview}
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
                         <select
                           value={row.priority}
                           aria-label={`Priority for ${row.title}`}
                           onChange={(e) =>
                             onUpdateNode(row.nodeId, { priority: e.target.value as AtlasPriority })
                           }
-                          className="h-7 px-1.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[11px] font-semibold"
+                          className="h-7 px-1 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[10.5px] font-semibold"
                           style={{ color: ATLAS_PRIORITY_META[row.priority].color }}
                         >
                           {(['P1', 'P2', 'P3', 'P4', 'P5'] as AtlasPriority[]).map((p) => (
@@ -138,14 +138,14 @@ export function AtlasTreeMatrixView({
                           ))}
                         </select>
                       </td>
-                      <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
                         <select
                           value={row.status}
                           aria-label={`Status for ${row.title}`}
                           onChange={(e) =>
                             onUpdateNode(row.nodeId, { status: e.target.value as AtlasNodeStatus })
                           }
-                          className="h-7 px-1.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[11.5px]"
+                          className="h-7 px-1 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[11px]"
                         >
                           {(Object.keys(ATLAS_STATUS_META) as AtlasNodeStatus[]).map((st) => (
                             <option key={st} value={st}>
@@ -154,15 +154,15 @@ export function AtlasTreeMatrixView({
                           ))}
                         </select>
                       </td>
-                      <td className="py-3 px-3 font-mono text-[11.5px] opacity-80 whitespace-nowrap">
+                      <td className="py-2.5 px-2 font-mono text-[11px] opacity-80 whitespace-nowrap max-w-[105px] truncate">
                         {row.owner}
                       </td>
-                      <td className="py-3 px-3 font-mono text-[11px] opacity-70 whitespace-nowrap">
+                      <td className="py-2.5 px-2 font-mono text-[10.5px] opacity-70 whitespace-nowrap">
                         {row.timeframe}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono text-[11.5px] tabular-nums whitespace-nowrap">
+                      <td className="py-2.5 px-2.5 text-right font-mono text-[11px] tabular-nums whitespace-nowrap">
                         {row.progressPct !== null ? `${row.progressPct}%` : '—'}
-                        {row.excerptCount > 0 ? ` · ${row.excerptCount} cites` : ''}
+                        {row.excerptCount > 0 ? ` · ${row.excerptCount}c` : ''}
                       </td>
                     </tr>
                   );

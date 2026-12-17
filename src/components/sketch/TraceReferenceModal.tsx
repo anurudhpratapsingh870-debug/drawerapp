@@ -491,7 +491,7 @@ export function TraceReferenceModal({
                   onInsertVectorStrokes(previewStrokes);
                   onClose();
                 }}
-                className="h-8 px-3.5 rounded-[7px] bg-[var(--velum-accent)] hover:opacity-95 disabled:opacity-45 text-white text-[12px] font-semibold cursor-pointer"
+                className="h-8 px-3.5 rounded-[7px] bg-[var(--velum-accent)] hover:opacity-95 disabled:opacity-45 text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer"
               >
                 Insert {previewStrokes.length > 0 ? `${previewStrokes.length} Ink Strokes` : 'Vectors'}
               </button>
@@ -512,7 +512,7 @@ export function TraceReferenceModal({
                   onInsertUnderlay(underlay);
                   onClose();
                 }}
-                className="h-8 px-3.5 rounded-[7px] bg-[var(--velum-accent)] hover:opacity-95 disabled:opacity-45 text-white text-[12px] font-semibold cursor-pointer"
+                className="h-8 px-3.5 rounded-[7px] bg-[var(--velum-accent)] hover:opacity-95 disabled:opacity-45 text-[var(--velum-on-accent)] text-[12px] font-semibold cursor-pointer"
               >
                 Place Locked Tracing Sheet
               </button>

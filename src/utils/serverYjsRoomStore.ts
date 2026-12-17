@@ -11,6 +11,7 @@ import {
   extractElementsFromYDoc,
 } from './yjsCollabEngine.ts';
 import type { CommentThread, ExcalidrawElement } from '../types/excalidraw.ts';
+import { safeAtomicWriteFile } from './serverAtomicWrite.ts';
 
 export interface PersistedRoomMeta {
   roomId: string;
@@ -100,7 +101,9 @@ export class ServerYjsRoomStore {
     if (existingTimer) clearTimeout(existingTimer);
     const timer = setTimeout(() => {
       this.flushTimers.delete(roomId);
-      void this.flushRoomNow(roomId);
+      void this.flushRoomNow(roomId).catch((err) => {
+        console.warn(`[ServerYjsRoomStore] Failed to flush room ${roomId}:`, err);
+      });
     }, delayMs);
     this.flushTimers.set(roomId, timer);
   }
@@ -114,18 +117,12 @@ export class ServerYjsRoomStore {
       this.flushTimers.delete(roomId);
     }
 
-    await fs.mkdir(this.roomsDir, { recursive: true });
     const yjsPath = this.yjsFilePath(roomId);
     const metaPath = this.metaFilePath(roomId);
     const snapshot = Buffer.from(Y.encodeStateAsUpdate(rec.doc));
 
-    const yTmp = `${yjsPath}.${Date.now()}.tmp`;
-    await fs.writeFile(yTmp, snapshot);
-    await fs.rename(yTmp, yjsPath);
-
-    const mTmp = `${metaPath}.${Date.now()}.tmp`;
-    await fs.writeFile(mTmp, JSON.stringify(rec.meta, null, 2), 'utf-8');
-    await fs.rename(mTmp, metaPath);
+    await safeAtomicWriteFile(yjsPath, snapshot);
+    await safeAtomicWriteFile(metaPath, JSON.stringify(rec.meta, null, 2));
     rec.dirty = false;
   }
 

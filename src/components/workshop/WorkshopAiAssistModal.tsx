@@ -206,7 +206,7 @@ export function WorkshopAiAssistModal({
               type="button"
               data-testid="workshop-ai-apply-btn"
               onClick={onApply}
-              className="px-4 py-2 rounded-[10px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-[10px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-xs font-semibold cursor-pointer"
             >
               Apply to Board
             </button>

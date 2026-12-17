@@ -804,7 +804,7 @@ model Team {
               type="button"
               data-testid="architect-dsl-compile-btn"
               onClick={() => compileSource(dslCode, false)}
-              className="flex-1 h-7.5 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+              className="flex-1 h-7.5 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
             >
               <IconPlay className="w-3.5 h-3.5" />
               <span>Compile to Canvas</span>
@@ -884,7 +884,7 @@ model Team {
               type="button"
               data-testid="compile-sql-btn"
               onClick={handleCompileSqlToCanvas}
-              className="flex-1 h-7.5 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 h-7.5 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <IconPlay className="w-3.5 h-3.5" />
               <span>Compile SQL to Canvas</span>
@@ -946,7 +946,7 @@ model Team {
               type="button"
               data-testid="compile-prisma-btn"
               onClick={handleCompilePrismaToCanvas}
-              className="flex-1 h-7.5 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 h-7.5 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <IconPlay className="w-3.5 h-3.5" />
               <span>Compile Prisma to Canvas</span>
@@ -997,7 +997,7 @@ model Team {
                       onClick={() => setDrizzleDialect(d)}
                       className={`h-4.5 px-1 rounded text-[9px] uppercase font-medium ${
                         drizzleDialect === d
-                          ? 'bg-[var(--velum-accent)] text-white'
+                          ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                           : 'text-[var(--velum-ink-muted)]'
                       }`}
                     >
@@ -1141,7 +1141,7 @@ model Team {
                       : 'All diagram nodes match deployed infra cleanly.'
                   );
                 }}
-                className="h-6 px-2.5 rounded-[5px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[10.5px] font-semibold cursor-pointer"
+                className="h-6 px-2.5 rounded-[5px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[10.5px] font-semibold cursor-pointer"
               >
                 Highlight Drift on Map
               </button>

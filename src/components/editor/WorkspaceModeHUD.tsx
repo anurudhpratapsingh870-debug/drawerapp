@@ -284,7 +284,7 @@ export function WorkspaceModeHUD({
               onClick={onToggleZenFocus}
               className={`h-7 px-2 rounded-[7px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
                 zenFocusActive
-                  ? 'bg-[var(--velum-accent)] text-white'
+                  ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                   : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
               }`}
             >
@@ -433,7 +433,7 @@ export function WorkspaceModeHUD({
                   if (secondsLeft === 0) setSecondsLeft(5 * 60);
                   setTimerRunning((r) => !r);
                 }}
-                className="px-1.5 py-0.5 rounded bg-[var(--velum-accent)] text-white text-[10px] font-semibold cursor-pointer"
+                className="px-1.5 py-0.5 rounded bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[10px] font-semibold cursor-pointer"
               >
                 {timerRunning ? 'Pause' : 'Start'}
               </button>
@@ -543,7 +543,7 @@ export function WorkspaceModeHUD({
               data-testid="workshop-auto-cluster-btn"
               onClick={onAutoClusterStickies}
               title="Cluster stickies into columns grouped by color"
-              className="h-7 px-1.5 rounded-[7px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-white font-semibold transition-colors cursor-pointer"
+              className="h-7 px-1.5 rounded-[7px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] font-semibold transition-colors cursor-pointer"
             >
               Cluster
             </button>

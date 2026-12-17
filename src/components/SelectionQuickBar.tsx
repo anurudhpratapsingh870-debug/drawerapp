@@ -1586,7 +1586,7 @@ export function SelectionQuickBar({
           <button
             type="button"
             onClick={onConvertRecognizedShape}
-            className="h-7.5 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-white text-[11.5px] font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+            className="h-7.5 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[11.5px] font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
           >
             <IconSpark size={14} />
             <span>Clean to {recognizedShapeLabel}</span>
@@ -1822,7 +1822,7 @@ export function SelectionQuickBar({
               type="button"
               data-testid="quickbar-edit-erd-btn"
               onClick={() => onEditErdTable(primary.id)}
-              className="h-7.5 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-white text-[11.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+              className="h-7.5 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[11.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
             >
               Edit Schema
             </button>
@@ -1896,7 +1896,7 @@ export function SelectionQuickBar({
           aria-label="Format painter"
           className={`w-7.5 h-7.5 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer ${
             formatPainterArmed
-              ? 'bg-[var(--velum-accent)] text-white'
+              ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
               : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
           }`}
         >

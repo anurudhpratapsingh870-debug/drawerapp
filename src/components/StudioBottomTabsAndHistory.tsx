@@ -373,7 +373,7 @@ export function StudioBottomTabsAndHistory({
                 />
                 <button
                   type="submit"
-                  className="h-7.5 px-2.5 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  className="h-7.5 px-2.5 rounded-[7px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Save Milestone
                 </button>

@@ -186,7 +186,7 @@ export function ArchitectProposalsView({
             <button
               type="button"
               onClick={handleDownloadMarkdown}
-              className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer"
             >
               <IconDownload className="w-3.5 h-3.5" />
               <span>Export .md</span>

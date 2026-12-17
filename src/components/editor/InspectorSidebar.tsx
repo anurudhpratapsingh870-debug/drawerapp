@@ -652,7 +652,7 @@ export function InspectorSidebar({
                       className={`h-8 rounded-[9px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
                         workshopTimerRunning
                           ? 'bg-amber-500 hover:bg-amber-600 text-white'
-                          : 'bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white'
+                          : 'bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)]'
                       }`}
                     >
                       {workshopTimerRunning ? 'Pause' : 'Start Timer'}
@@ -790,7 +790,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="workshop-inspector-reveal-all"
                       onClick={() => onRevealAllBrainstorm?.()}
-                      className="w-full h-8 rounded-[9px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold cursor-pointer transition-colors"
+                      className="w-full h-8 rounded-[9px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold cursor-pointer transition-colors"
                     >
                       Reveal All Stickies
                     </button>
@@ -950,7 +950,7 @@ export function InspectorSidebar({
                     type="button"
                     data-testid="inspector-arch-legend-btn"
                     onClick={() => onGenerateDiagramLegend?.()}
-                    className="w-full h-8.5 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11.5px] font-semibold transition-colors cursor-pointer"
+                    className="w-full h-8.5 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold transition-colors cursor-pointer"
                   >
                     Generate Diagram Legend
                   </button>
@@ -1245,7 +1245,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="inspector-edit-erd-btn"
                       onClick={() => onEditErdTable(primary)}
-                      className="h-6 px-2 rounded-[5px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white font-mono text-[10px] font-semibold cursor-pointer transition-colors"
+                      className="h-6 px-2 rounded-[5px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] font-mono text-[10px] font-semibold cursor-pointer transition-colors"
                     >
                       Edit ERD Rows
                     </button>

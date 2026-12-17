@@ -106,7 +106,7 @@ export function ArchitectAdrDrawer({
             type="button"
             data-testid="adr-new-toggle-btn"
             onClick={() => setShowNewForm((v) => !v)}
-            className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+            className="h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
           >
             <IconPlus className="w-3 h-3" />
             <span>New ADR</span>
@@ -184,7 +184,7 @@ export function ArchitectAdrDrawer({
             <button
               type="submit"
               data-testid="adr-save-btn"
-              className="h-7 px-3 rounded-[6px] bg-[var(--velum-accent)] text-white font-semibold cursor-pointer"
+              className="h-7 px-3 rounded-[6px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold cursor-pointer"
             >
               Save ADR
             </button>
