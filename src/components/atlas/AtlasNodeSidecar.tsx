@@ -30,6 +30,7 @@ interface AtlasNodeSidecarProps {
   onSelectNode: (nodeId: string) => void;
   onUpdateNode: (nodeId: string, patch: Partial<AtlasNode>) => void;
   onDeleteNode: (nodeId: string) => void;
+  onDeleteNodePromoteChildren?: (nodeId: string) => void;
   onAddChild: (parentId: string) => void;
   onExpandWithAi: (nodeId: string) => void;
   onToggleFocusBranch: (nodeId: string) => void;
@@ -51,6 +52,7 @@ export function AtlasNodeSidecar({
   onSelectNode,
   onUpdateNode,
   onDeleteNode,
+  onDeleteNodePromoteChildren,
   onAddChild,
   onExpandWithAi,
   onToggleFocusBranch,
@@ -199,6 +201,17 @@ export function AtlasNodeSidecar({
           >
             {isFocused ? 'Unfocus' : 'Focus'}
           </button>
+          {!isRoot && onDeleteNodePromoteChildren && state.nodes.some((n) => n.parentId === node.id) && (
+            <button
+              type="button"
+              data-testid="atlas-sidecar-delete-promote-btn"
+              onClick={() => onDeleteNodePromoteChildren(node.id)}
+              title="Delete this node only and promote its children up one level"
+              className="h-7 px-1.5 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-danger)]/50 hover:text-[var(--velum-danger)] font-mono text-[10px] cursor-pointer transition-colors"
+            >
+              Unwrap
+            </button>
+          )}
           {!isRoot && (
             <button
               type="button"

@@ -242,7 +242,7 @@ export function AtlasDecisionMatrixView({
                                   onClick={() => onUpdateScore(row.nodeId, crit.id, val)}
                                   className={`w-5 h-5 rounded-[4px] font-mono text-[10.5px] font-semibold tabular-nums cursor-pointer transition-colors ${
                                     score === val
-                                      ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)]'
+                                      ? 'bg-[#4f46e5] text-white dark:bg-[#6366f1]'
                                       : 'border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                                   }`}
                                 >
@@ -307,6 +307,7 @@ export function AtlasDecisionMatrixView({
                 <label className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
                   <input
                     type="range"
+                    aria-label="Criterion weight sensitivity multiplier"
                     min={0.5}
                     max={3}
                     step={0.25}
@@ -341,6 +342,7 @@ export function AtlasDecisionMatrixView({
             <span>Weight</span>
             <input
               type="number"
+              aria-label="New criterion weight"
               min={5}
               max={100}
               value={newCritWeight}

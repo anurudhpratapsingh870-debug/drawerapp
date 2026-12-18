@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {
   addDeckSlide,
   advancePresenterStep,
+  applyDeckAiEditPatch,
   applySlashCommand,
   attachPortalToSlide,
   auditDeckReadability,
+  computeDeckSpeakingBudget,
   computeWordCloudLayout,
   createDefaultDeckState,
   deleteDeckSlide,
@@ -16,6 +18,7 @@ import {
   exportDeckToStandaloneHtml,
   exportEngagementToCsv,
   exportEngagementToMarkdown,
+  extractDeckWorkspaceMetrics,
   generateDeckFromWorkspaceScenes,
   getPresentableSlides,
   getSlideBuildStepCount,
@@ -26,7 +29,9 @@ import {
   moveDeckSlideToIndex,
   parseChartCsv,
   reorderDeckSlide,
+  resetDeckSlidePollVotes,
   resolveLivePortalSummary,
+  sanitizeDeckSvg,
   serializeChartCsv,
   submitWordCloudEntry,
   syncDeckToPreviewElements,
@@ -339,3 +344,123 @@ test('Positional kicker numbering, /title slash command, multi-board + Trace AI 
   assert.equal(isDarkColorHex('#ffffff'), false);
   assert.equal(isDarkColorHex('transparent'), false);
 });
+
+test('AI-native Deck helpers sanitize SVG, compute speaking budget, reset poll votes, extract workspace metrics, and apply AI edit patches safely', () => {
+  // 1. sanitizeDeckSvg strips dangerous tags, handlers, and JS URIs
+  const dirtySvg =
+    '<svg viewBox="0 0 100 40" onload="alert(1)"><script>alert(2)</script><foreignObject><div>bad</div></foreignObject><a href="javascript:alert(3)"><rect width="100" height="40" onclick="evil()" fill="#111" /></a></svg>';
+  const cleanSvg = sanitizeDeckSvg(dirtySvg);
+  assert.ok(cleanSvg.startsWith('<svg'));
+  assert.ok(!/script/i.test(cleanSvg));
+  assert.ok(!/foreignObject/i.test(cleanSvg));
+  assert.ok(!/onload|onclick/i.test(cleanSvg));
+  assert.ok(!/javascript:/i.test(cleanSvg));
+  assert.equal(sanitizeDeckSvg('<div>not an svg</div>'), '');
+
+  // 2. computeDeckSpeakingBudget skips hidden slides and formats total duration
+  const base = createDefaultDeckState();
+  base.slides[0].speakerNotes = new Array(130).fill('word').join(' '); // 60s @ 130 WPM
+  base.slides[1].speakerNotes = new Array(65).fill('word').join(' '); // 30s
+  base.slides[2].hidden = true;
+  const budget = computeDeckSpeakingBudget(base.slides, 130);
+  assert.equal(budget.perSlide.length, base.slides.length - 1);
+  assert.equal(budget.perSlide[0].seconds, 60);
+  assert.equal(budget.perSlide[1].seconds, 30);
+  assert.ok(budget.totalWords >= 195);
+  assert.ok(budget.formattedTotal.includes('m'));
+
+  // 3. resetDeckSlidePollVotes zeroes votes and clears word cloud entries
+  let withVotes = voteDeckSlidePoll(base, 'ds_4', 'po_1');
+  withVotes = submitWordCloudEntry(withVotes, 'ds_4', 'Focus');
+  assert.ok((withVotes.slides[3].poll?.options[0].votes || 0) > 0);
+  assert.equal(withVotes.slides[3].wordCloudEntries?.length, 1);
+  const reset = resetDeckSlidePollVotes(withVotes, 'ds_4');
+  assert.equal(reset.slides[3].poll?.options[0].votes, 0);
+  assert.equal(reset.slides[3].poll?.revealed, false);
+  assert.equal(reset.slides[3].wordCloudEntries?.length, 0);
+
+  // 4. extractDeckWorkspaceMetrics summarizes Plan/Schema/Atlas/Frame scenes
+  const summary = extractDeckWorkspaceMetrics([
+    makeMockScene({
+      id: 'p1',
+      title: 'FY27 Plan',
+      appType: 'plan',
+      studioData: {
+        plan: { issues: [{ status: 'done', arrImpact: 120000 }, { status: 'todo', arrImpact: 80000 }] },
+      } as never,
+    }),
+    makeMockScene({
+      id: 's1',
+      title: 'Core Schema',
+      appType: 'architect',
+      studioData: {
+        schema: { nodes: [{ name: 'API', monthlyCost: 450 }, { name: 'DB', monthlyCost: 850 }] },
+      } as never,
+    }),
+    makeMockScene({
+      id: 'a1',
+      title: 'SRE Atlas',
+      appType: 'atlas',
+      studioData: {
+        atlas: { nodes: [{ title: 'Edge', healthStatus: 'outage', monthlyCostUsd: 300 }] },
+      } as never,
+    }),
+    makeMockScene({
+      id: 'f1',
+      title: 'Mobile App',
+      appType: 'frame',
+      studioData: {
+        frame: { artboards: [{ name: 'Home' }, { name: 'Checkout' }] },
+      } as never,
+    }),
+    makeMockScene({ id: 'self', title: 'Current Deck', appType: 'deck' }),
+  ], 'self');
+  assert.ok(summary.includes('Plan "FY27 Plan": 2 issues (1 done), $200k ARR impact'));
+  assert.ok(summary.includes('Schema "Core Schema": 2 nodes, ~$1300/mo'));
+  assert.ok(summary.includes('Atlas "SRE Atlas": 1 nodes, 1 outage, $300/mo'));
+  assert.ok(summary.includes('Frame "Mobile App": 2 screens (Home, Checkout)'));
+  assert.ok(!summary.includes('Current Deck'));
+
+  // 5. applyDeckAiEditPatch supports update/add/remove, sanitizes SVG, and blocks deleting last slide
+  const patched = applyDeckAiEditPatch(
+    base,
+    {
+      summary: 'Tighten intro and add architecture slide',
+      updateSlides: [
+        {
+          id: 'ds_1',
+          title: 'Crisp Executive Headline',
+          tableData: { headers: ['Phase', 'Owner'], rows: [['Q1', 'Platform']] },
+          customSvg: dirtySvg,
+        },
+      ],
+      addSlides: [
+        {
+          layout: 'metrics',
+          title: 'AI Growth Snapshot',
+          metrics: [{ label: 'NRR', value: '128%', delta: '+6 pts' }],
+          customSvg: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" onclick="x()"/></svg>',
+        },
+      ],
+      removeSlideIds: ['ds_5'],
+    },
+    'ds_1'
+  );
+  assert.equal(patched.delta.updatedSlides, 1);
+  assert.equal(patched.delta.addedSlides, 1);
+  assert.equal(patched.delta.removedSlides, 1);
+  assert.equal(patched.nextState.slides[0].title, 'Crisp Executive Headline');
+  assert.deepEqual(patched.nextState.slides[0].tableData?.headers, ['Phase', 'Owner']);
+  assert.ok(!/script|onload|onclick/i.test(patched.nextState.slides[0].customSvg || ''));
+  assert.equal(patched.nextState.slides[1].title, 'AI Growth Snapshot');
+  assert.ok(!/onclick/i.test(patched.nextState.slides[1].customSvg || ''));
+
+  const singleSlide = { ...base, slides: [base.slides[0]] };
+  const blockedDelete = applyDeckAiEditPatch(singleSlide, {
+    summary: 'Attempt remove last slide',
+    removeSlideIds: [base.slides[0].id],
+  });
+  assert.equal(blockedDelete.nextState.slides.length, 1);
+  assert.equal(blockedDelete.delta.removedSlides, 0);
+});
+

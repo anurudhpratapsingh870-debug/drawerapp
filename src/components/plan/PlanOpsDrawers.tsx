@@ -522,6 +522,15 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
   const [newRuleTrigger, setNewRuleTrigger] = useState<PlanAutomationTrigger>('pr_linked');
   const [newRuleAction, setNewRuleAction] = useState<PlanAutomationAction>('set_in_progress');
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const activeRelease = releases.find((r) => r.id === activeReleaseId) || releases[0] || null;
@@ -775,7 +784,33 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
                 </div>
               </div>
 
-              {activeRelease && (
+              {activeRelease && (() => {
+                const relItems = planState.items.filter(
+                  (i) => activeRelease.itemIds.includes(i.id) || i.releaseVersion === activeRelease.version
+                );
+                const shippedCount = relItems.filter((i) => i.status === 'shipped').length;
+                const readinessPct = relItems.length > 0 ? Math.round((shippedCount / relItems.length) * 100) : 0;
+                return (
+                <div className="space-y-3">
+                  <div
+                    data-testid="release-readiness-bar"
+                    className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-3.5 py-2.5 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between text-xs tabular-nums">
+                      <span className="font-semibold text-[var(--velum-ink)]">
+                        {activeRelease.version} Readiness
+                      </span>
+                      <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
+                        {shippedCount}/{relItems.length} shipped ({readinessPct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[var(--velum-border)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[var(--velum-pine)] transition-all"
+                        style={{ width: `${readinessPct}%` }}
+                      />
+                    </div>
+                  </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-3.5 space-y-2.5">
                     <h4 className="text-xs font-semibold text-[var(--velum-ink)]">
@@ -835,7 +870,9 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
                     </pre>
                   </div>
                 </div>
-              )}
+                </div>
+                );
+              })()}
             </div>
           )}
 
@@ -866,8 +903,22 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
                         <div className="text-xs font-semibold text-[var(--velum-ink)]">
                           {rule.name}
                         </div>
-                        <div className="text-[11px] font-mono text-[var(--velum-ink-muted)]">
-                          IF {rule.trigger} → THEN {rule.action}
+                        <div className="text-[11px] font-mono text-[var(--velum-ink-muted)] flex flex-wrap items-center gap-2">
+                          <span>IF {rule.trigger} → THEN {rule.action}</span>
+                          {(() => {
+                            const matchCount = planState.items.filter((it) => {
+                              if (rule.trigger === 'priority_p0') return it.priority === 'p0';
+                              if (rule.trigger === 'high_arr_50k') return computeTotalCustomerArr(it) >= 100000;
+                              if (rule.trigger === 'pr_linked') return Boolean(it.prUrl && it.prUrl.trim());
+                              const subs = it.subtasks || [];
+                              return subs.length > 0 && subs.every((s) => s.done);
+                            }).length;
+                            return (
+                              <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] text-[10px] text-[var(--velum-ink-secondary)]">
+                                {matchCount} match{matchCount === 1 ? '' : 'es'}
+                              </span>
+                            );
+                          })()}
                         </div>
                       </div>
                     </label>

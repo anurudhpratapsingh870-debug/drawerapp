@@ -6,6 +6,7 @@ const ACTIVE_MEMBER_ID_KEY = 'calque_active_member_id_v1';
 
 let inMemoryGuestToken: string | null = null;
 let guestTokenPromise: Promise<string | null> | null = null;
+let guestTokenCooldownUntil = 0;
 
 export function getActiveWorkspaceMemberId(): string {
   try {
@@ -72,6 +73,7 @@ export function setTwoFactorSessionToken(token: string | null): void {
 }
 
 async function fetchFreshGuestToken(actorName = 'Workspace Guest'): Promise<string | null> {
+  if (Date.now() < guestTokenCooldownUntil) return null;
   if (guestTokenPromise) return guestTokenPromise;
   guestTokenPromise = (async () => {
     try {
@@ -80,9 +82,18 @@ async function fetchFreshGuestToken(actorName = 'Workspace Guest'): Promise<stri
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ name: actorName }),
       });
+      if (resp.status === 429) {
+        const retryAfterSec = Number(resp.headers.get('Retry-After'));
+        const cooldownMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
+          ? Math.min(retryAfterSec * 1000, 60_000)
+          : 15_000;
+        guestTokenCooldownUntil = Date.now() + cooldownMs;
+        return null;
+      }
       if (!resp.ok) return null;
       const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; token?: string };
       if (data.ok && typeof data.token === 'string' && data.token) {
+        guestTokenCooldownUntil = 0;
         storeGuestToken(data.token);
         return data.token;
       }
@@ -148,17 +159,26 @@ export async function authorizedFetch(
     return headers;
   };
 
+  const firstHeaders = await buildHeaders(false);
   const firstResp = await fetch(input, {
     ...init,
-    headers: await buildHeaders(false),
+    headers: firstHeaders,
   });
 
-  if (firstResp.status === 401 && !(init.headers instanceof Headers && init.headers.has('Authorization'))) {
-    const retryResp = await fetch(input, {
+  if (
+    firstResp.status === 401 &&
+    firstHeaders.has('Authorization') &&
+    Date.now() >= guestTokenCooldownUntil &&
+    !(init.headers instanceof Headers && init.headers.has('Authorization'))
+  ) {
+    const retryHeaders = await buildHeaders(true);
+    if (!retryHeaders.has('Authorization')) {
+      return firstResp;
+    }
+    return fetch(input, {
       ...init,
-      headers: await buildHeaders(true),
+      headers: retryHeaders,
     });
-    return retryResp;
   }
 
   return firstResp;

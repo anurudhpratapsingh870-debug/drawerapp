@@ -149,22 +149,22 @@
     --block-coral: #f3c9b6;
     --block-navy: #1f1d3d;
 
-    /* Exact Typography Families */
-    --sans: 'Inter', 'figmaSans Fallback', 'SF Pro Display', system-ui, -apple-system, helvetica, sans-serif;
-    --mono: 'JetBrains Mono', 'figmaMono Fallback', 'SF Mono', menlo, monospace;
+    /* Exact Typography Families — Plus Jakarta Sans for crisp UI & display precision */
+    --sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
     --font-display: var(--sans);
     --font-sans: var(--sans);
     --font-mono: var(--mono);
     --font-cursive: 'Caveat', 'Dancing Script', cursive;
     --font-hand: 'Caveat', 'Kalam', cursive;
 
-    /* Exact Figma DESIGN.md Border Radius Tokens */
-    --radius-xs: 2px;
+    /* Refined Radius Scale (Precision tool aesthetic) */
+    --radius-xs: 3px;
     --radius-sm: 6px;
     --radius-md: 8px;
-    --radius-lg: 24px;
-    --radius-xl: 32px;
-    --radius-pill: 50px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-pill: 9999px;
     --radius-full: 9999px;
 
     /* Spacing Scale (Base 8px) */
@@ -176,71 +176,71 @@
     --space-lg: 24px;
     --space-xl: 32px;
     --space-xxl: 48px;
-    --space-section: 96px;
+    --space-section: 88px;
 
     /* Elevation Levels (L0 Flat -> L3 Modal) */
     --shadow-l0: none;
-    --shadow-l1: 0 1px 2px rgba(0, 0, 0, 0.05), 0 0 0 1px var(--velum-border);
-    --shadow-l2: 0 4px 16px rgba(15, 23, 42, 0.07), 0 0 0 1px var(--velum-border);
-    --shadow-l3: 0 16px 36px rgba(15, 23, 42, 0.14), 0 0 0 1px var(--velum-border);
+    --shadow-l1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 1px var(--velum-border);
+    --shadow-l2: 0 4px 16px -2px rgba(15, 23, 42, 0.07), 0 0 0 1px var(--velum-border);
+    --shadow-l3: 0 18px 40px -8px rgba(15, 23, 42, 0.14), 0 0 0 1px var(--velum-border);
 
     /* Typographic Scale Tokens */
     --text-ui: 13px;
     --text-label: 11px;
-    --text-inspector-title: 19px;
+    --text-inspector-title: 18px;
 
-    /* Unified Calque Light Tokens — 90/8/2 Quiet Neutral Chrome + Soft Hairlines */
-    --velum-bg: #fcfcfd;
+    /* Unified Calque Light Tokens — Serene Cool-Neutral 60-30-10 Canvas */
+    --velum-bg: #f6f7f9;
     --velum-canvas-bg: #ffffff;
     --velum-surface: #ffffff;
-    --velum-surface-muted: #f4f4f5;
-    --velum-surface-hover: #ececee;
+    --velum-surface-muted: #f2f4f7;
+    --velum-surface-hover: #eaecf0;
     --velum-surface-elevated: rgba(255, 255, 255, 0.96);
     --velum-surface-rail: rgba(255, 255, 255, 0.96);
     --velum-surface-glass: rgba(255, 255, 255, 0.94);
-    --velum-border: rgba(15, 23, 42, 0.09);
-    --velum-border-strong: rgba(15, 23, 42, 0.16);
-    --velum-ink-frame: #3f3f46;
-    --velum-ink: #0f172a;
-    --velum-ink-secondary: #334155;
-    --velum-ink-muted: #64748b;
+    --velum-border: rgba(15, 23, 42, 0.08);
+    --velum-border-strong: rgba(15, 23, 42, 0.14);
+    --velum-ink-frame: #475467;
+    --velum-ink: #101828;
+    --velum-ink-secondary: #344054;
+    --velum-ink-muted: #667085;
 
-    /* Brand Accent & Primary Monochrome Action Tokens */
+    /* Unified Brand Accent (Figma/Miro Precision Indigo) */
     --velum-accent-brand: #4f46e5;
     --velum-accent-brand-hover: #4338ca;
-    --velum-accent-brand-soft: rgba(79, 70, 229, 0.09);
+    --velum-accent-brand-soft: rgba(79, 70, 229, 0.08);
     --velum-on-accent-brand: #ffffff;
-    --velum-accent: #18181b;
-    --velum-accent-hover: #27272a;
-    --velum-accent-soft: #f4f4f5;
-    --velum-accent-ink: #18181b;
+    --velum-accent: #101828;
+    --velum-accent-hover: #1d2939;
+    --velum-accent-soft: #f2f4f7;
+    --velum-accent-ink: #101828;
     --velum-on-accent: #ffffff;
     --velum-accent-ring: rgba(79, 70, 229, 0.22);
     --velum-selection-halo: #4f46e5;
-    --velum-snap-guide: #ff3d8b;
-    --velum-nib: #ff3d8b;
+    --velum-snap-guide: #e11d48;
+    --velum-nib: #e11d48;
     --velum-brass: #b45309;
     --velum-brass-soft: #fef3c7;
-    --velum-pine: #16a34a;
+    --velum-pine: #15803d;
     --velum-danger: #dc2626;
-    --velum-danger-soft: rgba(220, 38, 38, 0.09);
+    --velum-danger-soft: rgba(220, 38, 38, 0.08);
 
-    /* Figma DESIGN.md Restraint Elevation Shadows (L0 Flat -> L3 Modal) */
+    /* Restraint Elevation Shadows */
     --velum-shadow-xs: none;
-    --velum-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-    --velum-shadow-md: 0 4px 16px rgba(15, 23, 42, 0.07);
-    --velum-shadow-lg: 0 16px 36px rgba(15, 23, 42, 0.14);
-    --velum-plate-shadow: none;
-    --velum-plate-shadow-hover: 0 4px 16px rgba(15, 23, 42, 0.06);
+    --velum-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04);
+    --velum-shadow-md: 0 4px 16px -2px rgba(16, 24, 40, 0.07);
+    --velum-shadow-lg: 0 18px 40px -8px rgba(16, 24, 40, 0.14);
+    --velum-plate-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+    --velum-plate-shadow-hover: 0 6px 20px -4px rgba(16, 24, 40, 0.08);
 
     /* Custom Scrollbar Tokens */
-    --velum-scroll-thumb: rgba(15, 23, 42, 0.15);
-    --velum-scroll-thumb-hover: rgba(15, 23, 42, 0.30);
+    --velum-scroll-thumb: rgba(15, 23, 42, 0.14);
+    --velum-scroll-thumb-hover: rgba(15, 23, 42, 0.28);
 
-    /* Segmented Control Tokens (Quiet Elevated Active Pill on Soft Track) */
-    --velum-segment-track: #f2f2f3;
+    /* Segmented Control Tokens */
+    --velum-segment-track: #f2f4f7;
     --velum-segment-active: #ffffff;
-    --velum-segment-active-ink: #0f172a;
+    --velum-segment-active-ink: #101828;
 
     /* Motion Tokens */
     --velum-ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -2073,19 +2073,19 @@ textarea:focus-visible,
 /* Typography Scale */
 .figma-display-xl {
   font-family: var(--sans);
-  font-size: clamp(2.75rem, 6vw, 5.375rem); /* 44px -> 86px */
-  font-weight: 500;
-  line-height: 1.0;
-  letter-spacing: -0.02em;
+  font-size: clamp(2.25rem, 3.8vw, 3.35rem); /* 36px -> 54px balanced editorial scale */
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.028em;
   text-wrap: balance;
 }
 
 .figma-display-lg {
   font-family: var(--sans);
-  font-size: clamp(2.15rem, 4.4vw, 4rem); /* 34px -> 64px */
-  font-weight: 500;
-  line-height: 1.08;
-  letter-spacing: -0.018em;
+  font-size: clamp(1.875rem, 3vw, 2.75rem); /* 30px -> 44px */
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.024em;
   text-wrap: balance;
 }
 
@@ -2206,19 +2206,19 @@ textarea:focus-visible,
 }
 
 .figma-btn-primary {
-  background-color: #000000;
+  background-color: #4f46e5;
   color: #ffffff;
   border: 1px solid transparent;
 }
 .figma-btn-primary:hover {
-  background-color: #222222;
+  background-color: #4338ca;
 }
 .dark .figma-btn-primary {
-  background-color: #ffffff;
-  color: #000000;
+  background-color: #6366f1;
+  color: #ffffff;
 }
 .dark .figma-btn-primary:hover {
-  background-color: #e4e4e7;
+  background-color: #4f46e5;
 }
 
 .figma-btn-primary-fixed {
@@ -2309,32 +2309,34 @@ textarea:focus-visible,
   background-color: rgba(255, 255, 255, 0.26);
 }
 
-/* Text Inputs (8px radius, 48px min-height, crisp #000000 focus ring) */
-.figma-input {
-  width: 100%;
-  min-height: 48px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  border: 1px solid #e6e6e6;
-  background-color: #ffffff;
-  color: #000000;
-  font-family: var(--sans);
-  font-size: 16px;
-  outline: none;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-.figma-input:focus {
-  border-color: #000000;
-  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.08);
-}
-.dark .figma-input {
-  background-color: #141416;
-  border-color: #27272a;
-  color: #ffffff;
-}
-.dark .figma-input:focus {
-  border-color: #ffffff;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14);
+/* Text Inputs (8px radius, 44px min-height, unified indigo focus ring) */
+@layer components {
+  .figma-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--velum-border-strong);
+    background-color: var(--velum-surface);
+    color: var(--velum-ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .figma-input:focus {
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+  }
+  .dark .figma-input {
+    background-color: var(--velum-surface);
+    border-color: var(--velum-border-strong);
+    color: var(--velum-ink);
+  }
+  .dark .figma-input:focus {
+    border-color: #818cf8;
+    box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.22);
+  }
 }
 
 /* Hairline Cards (L1) & Soft Template Tiles (L0) */
@@ -2449,12 +2451,40 @@ textarea:focus-visible,
     width: 100%;
     justify-content: center;
   }
+  .calque-btn-primary,
+  .calque-btn-secondary {
+    min-height: 40px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .figma-marquee-track {
     animation: none;
   }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes calque-surface-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.calque-surface-in {
+  animation: calque-surface-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* ============================================================================

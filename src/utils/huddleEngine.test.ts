@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {
   parseBulkStickies,
   magicSortStickies,
+  pickReadableInkColor,
+  exportStickiesToMarkdown,
+  detectBulkStickyColumns,
   classifyStickyIn2x2Quadrant,
   compute2x2QuadrantCounts,
   createCursorChatBubble,
@@ -269,3 +272,81 @@ describe('huddleEngine - Workshop Widgets & Blind Voting Masking', () => {
     );
   });
 });
+
+describe('huddleEngine - Multi-Column CSV, Contrast, Frames & Markdown Export', () => {
+  it('detects multi-column TSV/CSV and maps text, author, tag, color with header skipping', () => {
+    const csv = [
+      'Note,Author,Tag,Color',
+      '"Fix login, fast",Maya,#auth,mint',
+      'Improve export speed,Devon,#perf,sky',
+    ].join('\n');
+
+    const detected = detectBulkStickyColumns(csv);
+    assert.equal(detected.delimiter, 'csv');
+    assert.equal(detected.columnCount, 4);
+    assert.equal(detected.hasHeaderLikely, true);
+
+    const stickies = parseBulkStickies(csv, {
+      mapColumns: true,
+      skipHeader: true,
+      columns: 2,
+    });
+
+    assert.equal(stickies.length, 2);
+    assert.ok(stickies[0].text?.includes('Fix login, fast'));
+    assert.ok(stickies[0].text?.includes('#auth'));
+    assert.equal(stickies[0].author, 'Maya');
+    assert.equal(stickies[0].authorName, 'Maya');
+    assert.equal(stickies[1].author, 'Devon');
+    assert.notEqual(stickies[0].backgroundColor, stickies[1].backgroundColor);
+  });
+
+  it('auto-expands height for long notes and picks readable ink contrast', () => {
+    const longText = 'Detailed discovery observation '.repeat(8).trim();
+    const stickies = parseBulkStickies(`${longText}\nShort note`, {
+      columns: 2,
+      defaultColor: '#1e293b',
+    });
+
+    assert.equal(stickies.length, 2);
+    assert.ok(stickies[0].height > stickies[1].height);
+    assert.equal(pickReadableInkColor('#1e293b'), '#f8fafc');
+    assert.equal(pickReadableInkColor('#fef08a'), '#0f172a');
+    assert.equal(stickies[0].textColor, '#f8fafc');
+  });
+
+  it('wraps magic sort columns in section frames, names colors, and duplicates multi-tag cards', () => {
+    const stickies: any[] = [
+      { id: 's1', backgroundColor: '#fef08a', text: 'Audit nav #ux #p0', width: 180, height: 160, votes: 4 },
+      { id: 's2', backgroundColor: '#bbf7d0', text: 'Speed up builds #perf', width: 180, height: 160, votes: 1 },
+    ];
+
+    const byColor = magicSortStickies(stickies, 'color', { wrapInFrames: true });
+    assert.ok(Array.isArray(byColor.frames) && byColor.frames.length === 2);
+    assert.ok(byColor.headers.some((h) => h.text?.toUpperCase().includes('SUNNY YELLOW')));
+    assert.ok(byColor.previousPositions && byColor.previousPositions.s1);
+
+    const byAllTags = magicSortStickies(stickies, 'tag', { tagStrategy: 'all' });
+    assert.equal(byAllTags.headers.length, 3); // #ux, #p0, #perf
+    assert.equal(byAllTags.updatedStickies.length, 3); // s1 duplicated into #p0
+    const existingIds = new Set(stickies.map((s) => s.id));
+    const duplicates = byAllTags.updatedStickies.filter((s) => !existingIds.has(s.id));
+    assert.equal(duplicates.length, 1);
+  });
+
+  it('exports stickies to Markdown sorted by votes descending with minVotes filter', () => {
+    const stickies: any[] = [
+      { id: '1', type: 'sticky', text: 'Low vote idea', votes: 1, authorName: 'Alex' },
+      { id: '2', type: 'sticky', text: 'Top priority #p0', votes: 5, authorName: 'Maya' },
+      { id: '3', type: 'sticky', text: 'Runner up', votes: 3, authorName: 'Priya' },
+    ];
+
+    const md = exportStickiesToMarkdown(stickies, { title: 'Retro Top Ideas', minVotes: 2 });
+    assert.ok(md.includes('# Retro Top Ideas'));
+    assert.ok(md.includes('Top priority #p0'));
+    assert.ok(md.includes('Runner up'));
+    assert.ok(!md.includes('Low vote idea'));
+    assert.ok(md.indexOf('Top priority') < md.indexOf('Runner up'));
+  });
+});
+

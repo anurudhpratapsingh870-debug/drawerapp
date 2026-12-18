@@ -1,6 +1,10 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ExcalidrawElement } from '../../types/excalidraw';
-import { magicSortStickies, isStickyElement } from '../../utils/huddleEngine';
+import {
+  exportStickiesToMarkdown,
+  magicSortStickies,
+  isStickyElement,
+} from '../../utils/huddleEngine';
 import { canvasAudio } from '../../utils/canvasAudioEngine';
 import { IconClose, IconSpark } from '../icons/VelumIcons';
 
@@ -21,6 +25,10 @@ export function MagicSortPopover({
   onClusterByTheme,
   viewportCenter,
 }: MagicSortPopoverProps) {
+  const [wrapInFrames, setWrapInFrames] = useState(true);
+  const [crossTag, setCrossTag] = useState(false);
+  const [copiedMd, setCopiedMd] = useState(false);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -54,17 +62,35 @@ export function MagicSortPopover({
       ? Math.round(minStickyY - 44)
       : Math.round(viewportCenter.y - 200);
 
-    const { updatedStickies, headers } = magicSortStickies(validStickies, criterion, {
+    const { updatedStickies, headers, frames } = magicSortStickies(validStickies, criterion, {
       originX,
       originY,
       colWidth: 200,
       gapX: 36,
       gapY: 20,
+      wrapInFrames,
+      tagStrategy: crossTag ? 'all' : 'first',
     });
 
-    onApplySort(updatedStickies, headers);
+    const existingIds = new Set(validStickies.map((s) => s.id));
+    const existingUpdates = updatedStickies.filter((s) => existingIds.has(s.id));
+    const duplicateCopies = updatedStickies.filter((s) => !existingIds.has(s.id));
+
+    const extras = [
+      ...(frames || []),
+      ...headers,
+      ...duplicateCopies,
+    ];
+    onApplySort(existingUpdates, extras);
     canvasAudio.play('snap');
     onClose();
+  };
+
+  const handleCopyMarkdown = () => {
+    const md = exportStickiesToMarkdown(validStickies, { title: 'Workshop Stickies' });
+    navigator.clipboard?.writeText(md).catch(() => {});
+    setCopiedMd(true);
+    window.setTimeout(() => setCopiedMd(false), 1800);
   };
 
   return (
@@ -78,11 +104,11 @@ export function MagicSortPopover({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[340px] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 space-y-3 velum-animate-in"
+        className="w-full max-w-[356px] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 space-y-3 velum-animate-in"
       >
         <div className="flex items-center justify-between border-b border-[var(--velum-border)] pb-2.5">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-[6px] bg-purple-500/15 text-purple-600 flex items-center justify-center">
+            <div className="w-6 h-6 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] flex items-center justify-center">
               <IconSpark className="w-3.5 h-3.5" />
             </div>
             <div>
@@ -117,7 +143,7 @@ export function MagicSortPopover({
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Sort by Tag (#tag)</div>
               <div className="text-[10.5px] text-[var(--velum-ink-muted)]">Extract tags like #frontend, #p0, #ux</div>
             </div>
-            <span className="text-emerald-500 font-bold">#</span>
+            <span className="text-[var(--velum-accent)] font-mono font-bold">#</span>
           </button>
 
           <button
@@ -128,9 +154,9 @@ export function MagicSortPopover({
           >
             <div>
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Sort by Color</div>
-              <div className="text-[10.5px] text-[var(--velum-ink-muted)]">Group into yellow, green, blue, pink columns</div>
+              <div className="text-[10.5px] text-[var(--velum-ink-muted)]">Named color columns (Sunny Yellow, Mint…)</div>
             </div>
-            <span className="text-amber-500 font-bold">🎨</span>
+            <span className="w-3 h-3 rounded-full bg-amber-300 border border-black/15" />
           </button>
 
           <button
@@ -143,7 +169,7 @@ export function MagicSortPopover({
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Sort by Author</div>
               <div className="text-[10.5px] text-[var(--velum-ink-muted)]">Organize by participant ownership</div>
             </div>
-            <span className="text-blue-500 font-bold">👤</span>
+            <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">@</span>
           </button>
 
           <button
@@ -156,7 +182,7 @@ export function MagicSortPopover({
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Sort by Votes</div>
               <div className="text-[10.5px] text-[var(--velum-ink-muted)]">Top voted, voted, and unvoted columns</div>
             </div>
-            <span className="text-rose-500 font-bold">⭐</span>
+            <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">▲</span>
           </button>
 
           {onClusterByTheme && (
@@ -174,9 +200,41 @@ export function MagicSortPopover({
                 <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Cluster by Theme</div>
                 <div className="text-[10.5px] text-[var(--velum-ink-muted)]">Group by semantic intent &amp; sentiment</div>
               </div>
-              <span className="text-purple-500 font-bold">✨</span>
+              <IconSpark className="w-3.5 h-3.5 text-[var(--velum-accent)]" />
             </button>
           )}
+        </div>
+
+        <div className="pt-2 border-t border-[var(--velum-border)] flex flex-col gap-1.5 text-[11px] text-[var(--velum-ink-secondary)]">
+          <div className="flex items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={wrapInFrames}
+                onChange={(e) => setWrapInFrames(e.target.checked)}
+                className="rounded accent-[var(--velum-accent)]"
+              />
+              <span>Wrap columns in Section Frames</span>
+            </label>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={crossTag}
+                onChange={(e) => setCrossTag(e.target.checked)}
+                className="rounded accent-[var(--velum-accent)]"
+              />
+              <span>Duplicate cards for multi-#tag</span>
+            </label>
+            <button
+              type="button"
+              onClick={handleCopyMarkdown}
+              className="text-[10.5px] font-medium text-[var(--velum-accent)] hover:underline cursor-pointer shrink-0"
+            >
+              {copiedMd ? 'Copied MD' : 'Copy MD'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

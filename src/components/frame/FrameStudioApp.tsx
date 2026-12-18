@@ -3,6 +3,8 @@ import { LocalSaveStatus, SceneDocument } from '../../types/excalidraw';
 import {
   DEVICE_PRESETS,
   DevicePresetId,
+  FrameAiEditPatch,
+  FrameAiPatchResult,
   FrameAlignAction,
   FrameArtboard,
   FrameLayoutMode,
@@ -15,7 +17,9 @@ import {
   PrototypeComment,
   PrototypeEdge,
   alignArtboardNodes,
+  applyFrameAiEditPatch,
   applyLayoutToArtboard,
+  arrangeArtboardsGrid,
   auditArtboardAccessibility,
   bringNodeToFront,
   buildArtboardsFromGeminiPayload,
@@ -25,12 +29,14 @@ import {
   detachComponentInstance,
   distributeArtboardNodes,
   duplicateArtboardNode,
+  duplicateArtboardResponsivePair,
   emitArtboardReactTailwind,
   emitArtboardSpecMarkdown,
   emitArtboardSvg,
   emitNodeHtmlCss,
   emitStandaloneHtmlPrototype,
   exportTokensToW3cJson,
+  extractWorkspaceContextForFrame,
   findMatchingNodeRefs,
   generateAiUiFlow,
   getNextArtboardPrefixNumber,
@@ -63,8 +69,10 @@ import {
   IconMoon,
   IconPlay,
   IconPlus,
+  IconRedo,
   IconSpark,
   IconSun,
+  IconUndo,
   VelumStudioEmblem,
 } from '../icons/VelumIcons';
 import { FrameContextMenuAction, FrameStageCanvas } from './FrameStageCanvas';
@@ -73,6 +81,7 @@ import { FramePrototypePlayer } from './FramePrototypePlayer';
 import { FrameTokensDrawer } from './FrameTokensDrawer';
 import { FrameAccessibilityPanel } from './FrameAccessibilityPanel';
 import { FrameLeftRail } from './FrameLeftRail';
+import { FrameAiCommandBar } from './FrameAiCommandBar';
 import { StudioTopBar } from '../ui/StudioTopBar';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioPopover } from '../ui/StudioPopover';
@@ -157,13 +166,21 @@ export function FrameStudioApp({
   const [aiSketchName, setAiSketchName] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [aiIncludeStateMatrix, setAiIncludeStateMatrix] = useState(true);
   const [aiCopyLoading, setAiCopyLoading] = useState(false);
+  const [copilotLoading, setCopilotLoading] = useState(false);
+  const [copilotError, setCopilotError] = useState<string | null>(null);
+  const [pendingAiPatch, setPendingAiPatch] = useState<FrameAiPatchResult | null>(null);
+  const [mobileRailOpen, setMobileRailOpen] = useState(false);
+  const [undoStack, setUndoStack] = useState<Array<{ state: FrameState; title: string }>>([]);
+  const [redoStack, setRedoStack] = useState<Array<{ state: FrameState; title: string }>>([]);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [copiedBundle, setCopiedBundle] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const sceneIdRef = useRef(scene.id);
   const toastTimerRef = useRef<number | null>(null);
+  const aiCommandInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (sceneIdRef.current !== scene.id) {
@@ -177,6 +194,10 @@ export function FrameStudioApp({
       setCanvasBackgroundSelected(false);
       setHighlightedNodeKeys(new Set());
       setWiringSource(null);
+      setUndoStack([]);
+      setRedoStack([]);
+      setPendingAiPatch(null);
+      setCopilotError(null);
     } else if (scene.title !== titleDraft) {
       setTitleDraft(scene.title);
     }
@@ -198,9 +219,8 @@ export function FrameStudioApp({
     };
   }, []);
 
-  const commitFrameState = useCallback(
-    (nextState: FrameState, overrideTitle?: string) => {
-      const nextTitle = overrideTitle !== undefined ? overrideTitle : scene.title;
+  const applySceneSnapshot = useCallback(
+    (nextState: FrameState, nextTitle: string) => {
       setFrameState(nextState);
       const previewElements = syncFrameToPreviewElements(nextTitle, nextState);
       onUpdateScene({
@@ -215,6 +235,41 @@ export function FrameStudioApp({
       });
     },
     [onUpdateScene, scene]
+  );
+
+  const commitFrameState = useCallback(
+    (nextState: FrameState, overrideTitle?: string, options?: { skipHistory?: boolean }) => {
+      const nextTitle = overrideTitle !== undefined ? overrideTitle : scene.title;
+      if (!options?.skipHistory) {
+        setUndoStack((prev) => [...prev.slice(-39), { state: frameState, title: scene.title }]);
+        setRedoStack([]);
+      }
+      applySceneSnapshot(nextState, nextTitle);
+    },
+    [applySceneSnapshot, frameState, scene.title]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    setRedoStack((r) => [...r.slice(-39), { state: frameState, title: scene.title }]);
+    applySceneSnapshot(prev.state, prev.title);
+    showToast('Undid last change');
+  }, [applySceneSnapshot, frameState, scene.title, showToast, undoStack]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((r) => r.slice(0, -1));
+    setUndoStack((s) => [...s.slice(-39), { state: frameState, title: scene.title }]);
+    applySceneSnapshot(next.state, next.title);
+    showToast('Redid change');
+  }, [applySceneSnapshot, frameState, redoStack, scene.title, showToast]);
+
+  const workspaceContext = useMemo(
+    () => extractWorkspaceContextForFrame(allScenes),
+    [allScenes]
   );
 
   const triggerScrollToArtboard = useCallback((artboardId: string) => {
@@ -315,6 +370,24 @@ export function FrameStudioApp({
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !editing) {
         e.preventDefault();
         setPlayerOpen(true);
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        window.setTimeout(() => aiCommandInputRef.current?.focus(), 20);
+        return;
+      }
+
+      if (!editing && !playerOpen && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+      if (!editing && !playerOpen && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
         return;
       }
 
@@ -1052,6 +1125,8 @@ export function FrameStudioApp({
           action: 'frame-generate-flow',
           prompt: aiPrompt.trim(),
           preset: aiPreset,
+          includeStateMatrix: aiIncludeStateMatrix,
+          workspaceContext,
           imageDataUrl: aiSketchDataUrl || undefined,
         }),
       });
@@ -1151,6 +1226,81 @@ export function FrameStudioApp({
     } finally {
       setAiCopyLoading(false);
     }
+  };
+
+  const handleCopilotEdit = async (prompt: string) => {
+    if (!prompt.trim() || copilotLoading) return;
+    setCopilotLoading(true);
+    setCopilotError(null);
+    try {
+      const resp = await fetch('/api/ai/studio-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'frame-copilot-edit',
+          prompt: prompt.trim(),
+          targetArtboardId: selectedArtboard?.id || '',
+          selectedNodeId: selectedNodeId || '',
+          workspaceContext,
+          artboards: frameState.artboards.slice(0, 8).map((ab) => ({
+            id: ab.id,
+            name: ab.name,
+            preset: ab.preset,
+            nodes: ab.nodes.slice(0, 20).map((n) => ({
+              id: n.id,
+              type: n.type,
+              label: n.label,
+              sublabel: n.sublabel,
+              variant: n.variant,
+            })),
+          })),
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'AI Frame copilot returned an error.');
+      }
+      const patched = applyFrameAiEditPatch(
+        frameState,
+        data.result as FrameAiEditPatch,
+        selectedArtboard?.id
+      );
+      setPendingAiPatch(patched);
+    } catch (err) {
+      setCopilotError(err instanceof Error ? err.message : 'AI Frame copilot edit failed.');
+    } finally {
+      setCopilotLoading(false);
+    }
+  };
+
+  const handleApplyPendingPatch = () => {
+    if (!pendingAiPatch) return;
+    commitFrameState(pendingAiPatch.state);
+    const msg = pendingAiPatch.summary;
+    setPendingAiPatch(null);
+    showToast(`Applied AI patch: ${msg}`);
+  };
+
+  const handleCreateResponsivePair = () => {
+    if (!selectedArtboard) return;
+    const paired = duplicateArtboardResponsivePair(selectedArtboard, frameState.artboards);
+    commitFrameState({
+      ...frameState,
+      artboards: [...frameState.artboards, paired],
+    });
+    setSelectedArtboardId(paired.id);
+    setSelectedNodeId(null);
+    triggerScrollToArtboard(paired.id);
+    showToast(`Created responsive pair: ${paired.name}`);
+  };
+
+  const handleTidyArtboards = () => {
+    if (frameState.artboards.length === 0) return;
+    commitFrameState({
+      ...frameState,
+      artboards: arrangeArtboardsGrid(frameState.artboards),
+    });
+    showToast(`Tidied ${frameState.artboards.length} artboards into flow grid`);
   };
 
   const handleCopyArtboardCode = async () => {
@@ -1357,6 +1507,28 @@ export function FrameStudioApp({
           <>
             <button
               type="button"
+              onClick={handleUndo}
+              disabled={undoStack.length === 0}
+              data-testid="frame-undo-btn"
+              title="Undo (⌘Z)"
+              aria-label="Undo"
+              className="calque-icon-btn !h-[28px] !w-[28px] disabled:opacity-35"
+            >
+              <IconUndo size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={redoStack.length === 0}
+              data-testid="frame-redo-btn"
+              title="Redo (⌘⇧Z)"
+              aria-label="Redo"
+              className="calque-icon-btn !h-[28px] !w-[28px] disabled:opacity-35"
+            >
+              <IconRedo size={13} />
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setA11yDrawerOpen(false);
                 setTokensDrawerOpen((v) => !v);
@@ -1443,16 +1615,26 @@ export function FrameStudioApp({
 
       {/* MOBILE / TABLET MODE SWITCHER STRIP (< lg) */}
       <div className="lg:hidden shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] px-3 py-1.5 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
-        <StudioSegmentedControl
-          size="sm"
-          ariaLabel="Calque Frame Modes"
-          value={frameState.mode}
-          onChange={handleSetMode}
-          options={MODE_TABS.map((tab) => ({
-            id: tab.id,
-            label: tab.label,
-          }))}
-        />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="frame-mobile-rail-toggle"
+            onClick={() => setMobileRailOpen((v) => !v)}
+            className="md:hidden calque-btn-secondary !h-7 !px-2 !text-[11px]"
+          >
+            {mobileRailOpen ? 'Close Rail' : 'Layers'}
+          </button>
+          <StudioSegmentedControl
+            size="sm"
+            ariaLabel="Calque Frame Modes"
+            value={frameState.mode}
+            onChange={handleSetMode}
+            options={MODE_TABS.map((tab) => ({
+              id: tab.id,
+              label: tab.label,
+            }))}
+          />
+        </div>
         <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap tabular-nums pr-0.5 shrink-0">
           {frameState.artboards.length} screens · {frameState.edges.length} flows
         </span>
@@ -1465,8 +1647,12 @@ export function FrameStudioApp({
           selectedArtboard={selectedArtboard}
           selectedNodeId={selectedNodeId}
           selectedNodeIds={selectedNodeIds}
+          mobileOpen={mobileRailOpen}
           onAddArtboard={handleAddArtboard}
-          onSelectArtboard={(abId) => handleSelectArtboard(abId, true)}
+          onSelectArtboard={(abId) => {
+            handleSelectArtboard(abId, true);
+            setMobileRailOpen(false);
+          }}
           onSelectNode={handleSelectNode}
           onInsertComponent={handleInsertComponent}
           onReorderNode={handleReorderNode}
@@ -1477,38 +1663,58 @@ export function FrameStudioApp({
           onPropagateMaster={(masterId) => handlePropagateMaster(masterId)}
         />
 
-        {/* CENTER INTERACTIVE ARTBOARD STAGE */}
-        <FrameStageCanvas
-          state={frameState}
-          selectedArtboardId={selectedArtboard?.id || null}
-          selectedNodeId={selectedNodeId}
-          selectedNodeIds={selectedNodeIds}
-          selectedEdgeId={selectedEdgeId}
-          highlightedNodeKeys={highlightedNodeKeys}
-          wiringSource={wiringSource}
-          stageScrollTarget={stageScrollTarget}
-          onSelectArtboard={(abId) => handleSelectArtboard(abId, false)}
-          onSelectNode={handleSelectNode}
-          onSelectCanvasBackground={handleSelectCanvasBackground}
-          onSelectEdge={(edgeId, srcAbId, srcNodeId) => {
-            setSelectedArtboardId(srcAbId);
-            setSelectedNodeId(srcNodeId);
-            setSelectedNodeIds([srcNodeId]);
-            setCanvasBackgroundSelected(false);
-            setSelectedEdgeId(edgeId);
-            triggerScrollToArtboard(srcAbId);
-          }}
-          onUpdateNode={handleUpdateNode}
-          onReorderDragNode={handleReorderDragNode}
-          onMoveNodeBetweenArtboards={handleMoveNodeBetweenArtboards}
-          onResizeArtboardWidth={handleResizeArtboardWidth}
-          onStartWiring={(abId, nodeId) => setWiringSource({ artboardId: abId, nodeId })}
-          onCompleteWiring={handleCompleteWiring}
-          onCancelWiring={() => setWiringSource(null)}
-          onContextAction={handleContextAction}
-          onAddGuide={handleAddGuide}
-          onRemoveGuide={handleRemoveGuide}
-        />
+        {/* CENTER INTERACTIVE ARTBOARD STAGE + FLOATING AI COMMAND BAR */}
+        <div className="relative flex-1 min-w-0 h-full overflow-hidden flex">
+          <FrameStageCanvas
+            state={frameState}
+            selectedArtboardId={selectedArtboard?.id || null}
+            selectedNodeId={selectedNodeId}
+            selectedNodeIds={selectedNodeIds}
+            selectedEdgeId={selectedEdgeId}
+            highlightedNodeKeys={highlightedNodeKeys}
+            wiringSource={wiringSource}
+            stageScrollTarget={stageScrollTarget}
+            onSelectArtboard={(abId) => handleSelectArtboard(abId, false)}
+            onSelectNode={handleSelectNode}
+            onSelectCanvasBackground={handleSelectCanvasBackground}
+            onSelectEdge={(edgeId, srcAbId, srcNodeId) => {
+              setSelectedArtboardId(srcAbId);
+              setSelectedNodeId(srcNodeId);
+              setSelectedNodeIds([srcNodeId]);
+              setCanvasBackgroundSelected(false);
+              setSelectedEdgeId(edgeId);
+              triggerScrollToArtboard(srcAbId);
+            }}
+            onUpdateNode={handleUpdateNode}
+            onReorderDragNode={handleReorderDragNode}
+            onMoveNodeBetweenArtboards={handleMoveNodeBetweenArtboards}
+            onResizeArtboardWidth={handleResizeArtboardWidth}
+            onStartWiring={(abId, nodeId) => setWiringSource({ artboardId: abId, nodeId })}
+            onCompleteWiring={handleCompleteWiring}
+            onCancelWiring={() => setWiringSource(null)}
+            onContextAction={handleContextAction}
+            onAddGuide={handleAddGuide}
+            onRemoveGuide={handleRemoveGuide}
+          />
+
+          <FrameAiCommandBar
+            selectedArtboardName={selectedArtboard?.name || null}
+            selectedNodeLabel={selectedNode?.label || null}
+            loading={copilotLoading}
+            error={copilotError}
+            pendingPatch={pendingAiPatch}
+            onSubmitPrompt={handleCopilotEdit}
+            onPolishCopy={(mode) => {
+              if (selectedArtboard) void handleRunAiCopyPolish(selectedArtboard.id, mode);
+            }}
+            onCreateResponsivePair={handleCreateResponsivePair}
+            onTidyArtboards={handleTidyArtboards}
+            onApplyPendingPatch={handleApplyPendingPatch}
+            onDiscardPendingPatch={() => setPendingAiPatch(null)}
+            onClearError={() => setCopilotError(null)}
+            inputRef={aiCommandInputRef}
+          />
+        </div>
 
         {/* RIGHT CONTEXT INSPECTOR (Desktop) */}
         <div className="hidden lg:flex">
@@ -1581,13 +1787,13 @@ export function FrameStudioApp({
           />
         )}
 
-        {/* FLOATING BOTTOM-CENTER TOAST */}
+        {/* FLOATING TOP-CENTER TOAST */}
         {toastMsg && (
           <div
             role="status"
             aria-live="polite"
             data-testid="frame-toast"
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 py-2 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[12px] font-medium shadow-[var(--shadow-l3)] whitespace-nowrap"
+            className="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 py-2 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[12px] font-medium shadow-[var(--shadow-l3)] whitespace-nowrap"
           >
             {toastMsg}
           </div>
@@ -1699,6 +1905,16 @@ export function FrameStudioApp({
                   ))}
                 </div>
               </div>
+
+              <label className="flex items-center gap-2 text-[12px] cursor-pointer">
+                <input
+                  type="checkbox"
+                  data-testid="frame-ai-state-matrix-toggle"
+                  checked={aiIncludeStateMatrix}
+                  onChange={(e) => setAiIncludeStateMatrix(e.target.checked)}
+                />
+                <span>Include State Matrix (Loading Skeleton + Empty/Error screens)</span>
+              </label>
 
               {aiError && (
                 <div className="rounded-[6px] border border-[var(--velum-danger)]/35 bg-[var(--velum-danger-soft)] px-3 py-2 text-[11.5px] text-[var(--velum-danger)]">

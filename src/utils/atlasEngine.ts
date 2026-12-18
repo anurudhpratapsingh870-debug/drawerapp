@@ -4852,3 +4852,315 @@ export function ingestTelemetrySnapshot(
   };
 }
 
+// =============================================================================
+// AI-NATIVE ATLAS ENGINE HELPERS (COPILOT PATCH, RAG Q&A, BREADCRUMBS, ROLLUP)
+// =============================================================================
+
+export interface AtlasTopologyCostRollup {
+  totalMonthlyUsd: number;
+  serviceCount: number;
+  byCloud: Record<string, number>;
+  byEnvironment: Record<string, number>;
+}
+
+export function deleteAtlasNodePromoteChildren(state: AtlasState, nodeId: string): AtlasState {
+  if (nodeId === state.rootId) return state;
+  const target = state.nodes.find((n) => n.id === nodeId);
+  if (!target) return state;
+  const nextParentId = target.parentId || state.rootId;
+  return {
+    ...state,
+    nodes: state.nodes
+      .filter((n) => n.id !== nodeId)
+      .map((n) => (n.parentId === nodeId ? { ...n, parentId: nextParentId } : n)),
+    relations: (state.relations || []).filter((r) => r.fromId !== nodeId && r.toId !== nodeId),
+    boundaries: (state.boundaries || []).filter((b) => b.nodeId !== nodeId),
+    summaries: (state.summaries || [])
+      .map((s) => ({
+        ...s,
+        parentId: s.parentId === nodeId ? nextParentId : s.parentId,
+        childIds: s.childIds.filter((cid) => cid !== nodeId),
+      }))
+      .filter((s) => s.childIds.length > 0),
+    focusBranchId: state.focusBranchId === nodeId ? nextParentId : state.focusBranchId,
+  };
+}
+
+export function getAtlasNodeAncestryPath(
+  state: AtlasState,
+  nodeId: string | null | undefined
+): AtlasNode[] {
+  if (!nodeId) return [];
+  const byId = new Map(state.nodes.map((n) => [n.id, n]));
+  const chain: AtlasNode[] = [];
+  const visited = new Set<string>();
+  let curr = byId.get(nodeId) || null;
+  while (curr && !visited.has(curr.id)) {
+    visited.add(curr.id);
+    chain.unshift(curr);
+    curr = curr.parentId ? byId.get(curr.parentId) || null : null;
+  }
+  return chain;
+}
+
+export function computeTopologyCostRollup(state: AtlasState): AtlasTopologyCostRollup {
+  let totalMonthlyUsd = 0;
+  let serviceCount = 0;
+  const byCloud: Record<string, number> = {};
+  const byEnvironment: Record<string, number> = {};
+  for (const n of state.nodes) {
+    if (n.floating) continue;
+    const cost = typeof n.monthlyCostUsd === 'number' && Number.isFinite(n.monthlyCostUsd) ? n.monthlyCostUsd : 0;
+    if (cost > 0) {
+      totalMonthlyUsd += cost;
+      serviceCount += 1;
+      const cloud = n.cloudProvider || 'unassigned';
+      byCloud[cloud] = (byCloud[cloud] || 0) + cost;
+      const env = n.environment || 'prod';
+      byEnvironment[env] = (byEnvironment[env] || 0) + cost;
+    }
+  }
+  return {
+    totalMonthlyUsd: Math.round(totalMonthlyUsd),
+    serviceCount,
+    byCloud,
+    byEnvironment,
+  };
+}
+
+export function extractWorkspaceContextForAtlas(allScenes: SceneDocument[], excludeSceneId?: string): string {
+  const parts: string[] = [];
+  allScenes
+    .filter((s) => !s.isTrashed && s.id !== excludeSceneId)
+    .slice(0, 12)
+    .forEach((s) => {
+      const sd = (s.studioData || {}) as {
+        schema?: { nodes?: Array<{ name?: string; title?: string }> };
+        plan?: { issues?: Array<{ key?: string; title?: string }> };
+        atlas?: { rootId?: string; nodes?: AtlasNode[] };
+        frame?: { artboards?: Array<{ name?: string }> };
+      };
+      if (sd.schema && Array.isArray(sd.schema.nodes) && sd.schema.nodes.length > 0) {
+        const names = sd.schema.nodes.slice(0, 6).map((n) => n.name || n.title || '').filter(Boolean);
+        if (names.length > 0) parts.push(`Schema "${s.title}": ${names.join(', ')}`);
+      } else if (sd.plan && Array.isArray(sd.plan.issues) && sd.plan.issues.length > 0) {
+        const titles = sd.plan.issues.slice(0, 5).map((i) => `${i.key || ''} ${i.title || ''}`.trim());
+        parts.push(`Plan "${s.title}": ${titles.join('; ')}`);
+      } else if (sd.atlas && Array.isArray(sd.atlas.nodes) && sd.atlas.nodes.length > 0) {
+        const root = sd.atlas.nodes.find((n) => n.id === sd.atlas?.rootId) || sd.atlas.nodes[0];
+        parts.push(`Atlas "${s.title}" (${sd.atlas.nodes.length} nodes): ${root?.title || ''}`);
+      } else if (sd.frame && Array.isArray(sd.frame.artboards) && sd.frame.artboards.length > 0) {
+        const abs = sd.frame.artboards.slice(0, 4).map((a) => a.name || '').filter(Boolean);
+        parts.push(`Frame "${s.title}": ${abs.join(', ')}`);
+      } else if (s.title) {
+        parts.push(`Board "${s.title}"`);
+      }
+    });
+  return parts.join('\n').slice(0, 2400);
+}
+
+export function buildAtlasRagIndex(state: AtlasState, maxNodes = 60): string {
+  return state.nodes
+    .slice(0, maxNodes)
+    .map((n) => {
+      const bits = [
+        `[${n.id}] ${n.title}`,
+        `status=${n.status}`,
+        n.priority ? `priority=${n.priority}` : '',
+        n.owner ? `owner=${n.owner}` : '',
+        n.serviceTier ? `tier=${n.serviceTier}` : '',
+        typeof n.observedP99Ms === 'number' ? `p99=${n.observedP99Ms}ms` : '',
+        typeof n.availabilityPct === 'number' ? `uptime=${n.availabilityPct}%` : '',
+        typeof n.monthlyCostUsd === 'number' ? `cost=$${n.monthlyCostUsd}/mo` : '',
+        n.onCall ? `onCall=${n.onCall}` : '',
+        n.tags.length > 0 ? `tags=${n.tags.join(',')}` : '',
+        n.pros.length > 0 ? `pros=${n.pros.slice(0, 2).join(' | ')}` : '',
+        n.cons.length > 0 ? `cons=${n.cons.slice(0, 2).join(' | ')}` : '',
+        n.notesMarkdown ? `notes=${n.notesMarkdown.replace(/\s+/g, ' ').slice(0, 180)}` : '',
+      ].filter(Boolean);
+      return bits.join(' · ');
+    })
+    .join('\n');
+}
+
+export interface AtlasAiEditPatch {
+  summary: string;
+  addNodes?: Array<{
+    parentId?: string | null;
+    title: string;
+    owner?: string;
+    priority?: AtlasPriority;
+    status?: AtlasNodeStatus;
+    notesMarkdown?: string;
+    tags?: string[];
+    pros?: string[];
+    cons?: string[];
+    serviceTier?: AtlasServiceTier;
+    cloudProvider?: AtlasCloudProvider;
+    monthlyCostUsd?: number;
+    onCall?: string;
+    runbookUrl?: string;
+  }>;
+  updateNodes?: Array<{
+    id: string;
+    title?: string;
+    owner?: string;
+    priority?: AtlasPriority;
+    status?: AtlasNodeStatus;
+    notesMarkdown?: string;
+    tags?: string[];
+    pros?: string[];
+    cons?: string[];
+    serviceTier?: AtlasServiceTier;
+    cloudProvider?: AtlasCloudProvider;
+    healthStatus?: AtlasServiceHealth;
+    monthlyCostUsd?: number;
+    onCall?: string;
+    runbookUrl?: string;
+    slaMetric?: string;
+  }>;
+  removeNodeIds?: string[];
+  addRelations?: Array<{
+    fromId: string;
+    toId: string;
+    label: string;
+  }>;
+}
+
+export interface AtlasAiPatchResult {
+  nextState: AtlasState;
+  summary: string;
+  delta: {
+    addedNodes: number;
+    updatedNodes: number;
+    removedNodes: number;
+    addedRelations: number;
+  };
+}
+
+export interface AtlasQaCitation {
+  nodeId: string;
+  title: string;
+  snippet: string;
+}
+
+export interface AtlasQaResponse {
+  answer: string;
+  citations: AtlasQaCitation[];
+  followUpQuestions?: string[];
+}
+
+export function applyAtlasAiEditPatch(
+  state: AtlasState,
+  patch: AtlasAiEditPatch,
+  fallbackParentId?: string | null
+): AtlasAiPatchResult {
+  let next = state;
+  let addedNodes = 0;
+  let updatedNodes = 0;
+  let removedNodes = 0;
+  let addedRelations = 0;
+
+  const validIds = new Set(next.nodes.map((n) => n.id));
+  const rootParent = fallbackParentId && validIds.has(fallbackParentId) ? fallbackParentId : next.rootId;
+
+  if (Array.isArray(patch.updateNodes)) {
+    const nextNodes = next.nodes.map((node) => {
+      const upd = patch.updateNodes!.find((u) => u.id === node.id);
+      if (!upd) return node;
+      updatedNodes += 1;
+      return {
+        ...node,
+        title: typeof upd.title === 'string' && upd.title.trim() ? upd.title.trim().slice(0, 140) : node.title,
+        owner: typeof upd.owner === 'string' && upd.owner.trim() ? upd.owner.trim().slice(0, 60) : node.owner,
+        priority: upd.priority || node.priority,
+        status: upd.status || node.status,
+        notesMarkdown:
+          typeof upd.notesMarkdown === 'string' ? upd.notesMarkdown.slice(0, 4000) : node.notesMarkdown,
+        tags: Array.isArray(upd.tags)
+          ? upd.tags.map((t) => String(t).replace(/^#/, '').trim()).filter(Boolean).slice(0, 10)
+          : node.tags,
+        pros: Array.isArray(upd.pros) ? upd.pros.map((p) => String(p).trim()).filter(Boolean).slice(0, 8) : node.pros,
+        cons: Array.isArray(upd.cons) ? upd.cons.map((c) => String(c).trim()).filter(Boolean).slice(0, 8) : node.cons,
+        serviceTier: upd.serviceTier || node.serviceTier,
+        cloudProvider: upd.cloudProvider || node.cloudProvider,
+        healthStatus: upd.healthStatus || node.healthStatus,
+        monthlyCostUsd: typeof upd.monthlyCostUsd === 'number' && Number.isFinite(upd.monthlyCostUsd)
+          ? Math.max(0, Math.round(upd.monthlyCostUsd))
+          : node.monthlyCostUsd,
+        onCall: typeof upd.onCall === 'string' && upd.onCall.trim() ? upd.onCall.trim() : node.onCall,
+        runbookUrl: typeof upd.runbookUrl === 'string' ? sanitizeSafeHttpUrl(upd.runbookUrl) || node.runbookUrl : node.runbookUrl,
+        slaMetric: typeof upd.slaMetric === 'string' && upd.slaMetric.trim() ? upd.slaMetric.trim() : node.slaMetric,
+      };
+    });
+    next = { ...next, nodes: nextNodes };
+  }
+
+  if (Array.isArray(patch.addNodes)) {
+    const added: AtlasNode[] = [];
+    const ts = Date.now().toString(36);
+    patch.addNodes.slice(0, 14).forEach((item, idx) => {
+      if (!item || typeof item.title !== 'string' || !item.title.trim()) return;
+      const pid = item.parentId && validIds.has(item.parentId) ? item.parentId : rootParent;
+      const newId = `an_ai_${ts}_${idx}`;
+      validIds.add(newId);
+      addedNodes += 1;
+      added.push({
+        id: newId,
+        parentId: pid,
+        title: item.title.trim().slice(0, 140),
+        owner: (item.owner || 'Unassigned').trim().slice(0, 60),
+        status: item.status || 'exploring',
+        priority: item.priority || 'P2',
+        color: '#6b7280',
+        tags: Array.isArray(item.tags)
+          ? item.tags.map((t) => String(t).replace(/^#/, '').trim()).filter(Boolean).slice(0, 6)
+          : [],
+        notesMarkdown: typeof item.notesMarkdown === 'string' ? item.notesMarkdown.slice(0, 3000) : '',
+        checklist: [],
+        pros: Array.isArray(item.pros) ? item.pros.map((p) => String(p).trim()).filter(Boolean).slice(0, 5) : [],
+        cons: Array.isArray(item.cons) ? item.cons.map((c) => String(c).trim()).filter(Boolean).slice(0, 5) : [],
+        scores: {},
+        backlinkSceneIds: [],
+        serviceTier: item.serviceTier,
+        cloudProvider: item.cloudProvider,
+        monthlyCostUsd: typeof item.monthlyCostUsd === 'number' && Number.isFinite(item.monthlyCostUsd)
+          ? Math.max(0, Math.round(item.monthlyCostUsd))
+          : undefined,
+        onCall: item.onCall,
+        runbookUrl: item.runbookUrl ? sanitizeSafeHttpUrl(item.runbookUrl) || undefined : undefined,
+      });
+    });
+    if (added.length > 0) {
+      next = { ...next, nodes: [...next.nodes, ...added] };
+    }
+  }
+
+  if (Array.isArray(patch.removeNodeIds)) {
+    for (const rid of patch.removeNodeIds) {
+      if (rid && rid !== next.rootId && next.nodes.some((n) => n.id === rid)) {
+        next = deleteAtlasNodePromoteChildren(next, rid);
+        removedNodes += 1;
+      }
+    }
+  }
+
+  if (Array.isArray(patch.addRelations)) {
+    const finalValid = new Set(next.nodes.map((n) => n.id));
+    for (const rel of patch.addRelations.slice(0, 10)) {
+      if (rel.fromId && rel.toId && rel.fromId !== rel.toId && finalValid.has(rel.fromId) && finalValid.has(rel.toId)) {
+        const beforeCount = (next.relations || []).length;
+        next = addRelationArc(next, rel.fromId, rel.toId, rel.label || 'Relates to');
+        if ((next.relations || []).length > beforeCount) addedRelations += 1;
+      }
+    }
+  }
+
+  return {
+    nextState: next,
+    summary: patch.summary || 'Applied AI edits to Atlas',
+    delta: { addedNodes, updatedNodes, removedNodes, addedRelations },
+  };
+}
+
+

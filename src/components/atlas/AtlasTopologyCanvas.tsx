@@ -779,27 +779,23 @@ export function AtlasTopologyCanvas({
         </div>
       )}
 
-      {/* EMPTY NON-SRE TOPOLOGY CALLOUT CARD */}
+      {/* COMPACT NON-SRE TOPOLOGY CALLOUT BAR */}
       {!hasServiceCatalogData && (
         <div
           data-testid="atlas-empty-sre-starter-card"
-          className="shrink-0 mx-4 mt-3 p-3.5 rounded-[10px] border border-[var(--velum-accent-brand)]/25 bg-[var(--velum-accent-brand-soft)] flex flex-wrap items-center justify-between gap-3"
+          className="shrink-0 mx-3 mt-2 px-3.5 py-2 rounded-[9px] border border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-wrap items-center justify-between gap-2.5"
         >
-          <div>
-            <div className="text-[12.5px] font-bold">
-              Ready to explore Multi-Cloud SRE Topology &amp; Backstage Service Catalog?
-            </div>
-            <div className="text-[11.5px] text-[var(--velum-ink-muted)]">
-              Load the 7-service Production SRE Starter with VPC boundaries, p99 SLO thresholds, and Packet Flow stories.
-            </div>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[12px]">
+            <span className="font-semibold text-[var(--velum-ink)]">SRE Service Catalog</span>
+            <span className="text-[var(--velum-ink-muted)]">Load the 7-service starter with VPC boundaries, p99 SLOs, and Packet Flow stories.</span>
           </div>
           <button
             type="button"
             data-testid="atlas-empty-load-sre-btn"
             onClick={onLoadTopologyTemplate}
-            className="calque-btn-primary"
+            className="calque-btn-secondary !h-7 !text-[11.5px] !border-[var(--velum-accent-brand)]/35 !text-[var(--velum-accent-brand)] hover:!bg-[var(--velum-accent-brand-soft)]"
           >
-            Load Production SRE Starter
+            Load SRE Starter
           </button>
         </div>
       )}
@@ -1221,7 +1217,7 @@ export function AtlasTopologyCanvas({
         <div
           data-testid="atlas-topo-zoom-controls"
           onPointerDown={(e) => e.stopPropagation()}
-          className="fixed bottom-4 left-4 z-30 inline-flex items-center gap-0.5 p-1 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-elevated)] backdrop-blur-md shadow-[var(--shadow-l2)] font-mono text-[11px]"
+          className="absolute bottom-[108px] left-3 z-10 inline-flex items-center gap-0.5 p-1 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-elevated)] backdrop-blur-md shadow-[var(--shadow-l2)] font-mono text-[11px]"
         >
           <button
             type="button"

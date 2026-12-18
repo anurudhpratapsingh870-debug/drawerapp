@@ -1370,20 +1370,29 @@ export interface FindMatchItem {
 
 export function findMatchingElements(
   elements: ExcalidrawElement[],
-  query: string
+  query: string,
+  options?: { caseSensitive?: boolean; field?: 'all' | 'text' | 'frameName' | 'table' }
 ): FindMatchItem[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
+  const raw = query.trim();
+  if (!raw) return [];
+  const caseSensitive = options?.caseSensitive === true;
+  const fieldFilter = options?.field ?? 'all';
+  const q = caseSensitive ? raw : raw.toLowerCase();
+  const norm = (v: string) => (caseSensitive ? v : v.toLowerCase());
   const matches: FindMatchItem[] = [];
   for (const el of elements) {
     if (el.isDeleted) continue;
-    if (el.text && el.text.toLowerCase().includes(q)) {
+    if ((fieldFilter === 'all' || fieldFilter === 'text') && el.text && norm(el.text).includes(q)) {
       matches.push({ elementId: el.id, snippet: el.text.slice(0, 64), field: 'text' });
-    } else if (el.frameName && el.frameName.toLowerCase().includes(q)) {
+    } else if (
+      (fieldFilter === 'all' || fieldFilter === 'frameName') &&
+      el.frameName &&
+      norm(el.frameName).includes(q)
+    ) {
       matches.push({ elementId: el.id, snippet: el.frameName.slice(0, 64), field: 'frameName' });
-    } else if (el.tableData) {
+    } else if ((fieldFilter === 'all' || fieldFilter === 'table') && el.tableData) {
       const joined = el.tableData.rows.flat().join(' · ');
-      if (joined.toLowerCase().includes(q)) {
+      if (norm(joined).includes(q)) {
         matches.push({ elementId: el.id, snippet: joined.slice(0, 64), field: 'table' });
       }
     }
@@ -1395,11 +1404,13 @@ export function replaceTextInElements(
   elements: ExcalidrawElement[],
   findText: string,
   replaceText: string,
-  onlyElementId?: string
+  onlyElementId?: string,
+  options?: { caseSensitive?: boolean }
 ): { elements: ExcalidrawElement[]; replacedCount: number } {
   const q = findText.trim();
   if (!q) return { elements, replacedCount: 0 };
-  const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+  const flags = options?.caseSensitive ? 'g' : 'gi';
+  const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
   let replacedCount = 0;
 
   const updated = elements.map((el) => {

@@ -8,6 +8,7 @@ import {
   computeWordCloudLayout,
   isDarkColorHex,
   resolveLivePortalSummary,
+  sanitizeDeckSvg,
 } from '../../utils/deckEngine';
 
 interface DeckSlideStageProps {
@@ -25,6 +26,7 @@ interface DeckSlideStageProps {
   onSubmitWord?: (word: string) => void;
   onOpenPortalScene?: (sceneId: string) => void;
   onRequestPickPortal?: () => void;
+  onUpdateSlide?: (patch: Partial<DeckSlide>) => void;
 }
 
 const CHART_PALETTE_LIGHT = ['#000000', '#52525b', '#16a34a', '#d97706'];
@@ -315,8 +317,12 @@ export function DeckSlideStage({
   onSubmitWord,
   onOpenPortalScene,
   onRequestPickPortal,
+  onUpdateSlide,
 }: DeckSlideStageProps) {
   const [wordInput, setWordInput] = useState('');
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(slide.title);
+  const sanitizedSvg = useMemo(() => sanitizeDeckSvg(slide.customSvg), [slide.customSvg]);
   const isInk = slide.surface === 'ink';
   const surfaceClass = isInk
     ? 'bg-[#0a0a0b] text-[#ffffff] border-[#2a2a2e]'
@@ -449,13 +455,54 @@ export function DeckSlideStage({
       >
         {slide.layout === 'title' && (
           <div className="max-w-3xl space-y-4">
-            <h1
-              className={`font-bold tracking-tight leading-[1.12] text-balance ${headingFontClass} ${
-                denseBullets ? 'text-[24px] sm:text-[32px]' : 'text-[28px] sm:text-[38px]'
-              }`}
-            >
-              {slide.title}
-            </h1>
+            {editingTitle && !isPresenting && onUpdateSlide ? (
+              <input
+                type="text"
+                autoFocus
+                data-testid="deck-inline-title-input"
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={() => {
+                  setEditingTitle(false);
+                  const clean = titleDraft.trim();
+                  if (clean && clean !== slide.title) onUpdateSlide({ title: clean });
+                  else setTitleDraft(slide.title);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
+                  if (e.key === 'Escape') {
+                    setTitleDraft(slide.title);
+                    setEditingTitle(false);
+                  }
+                }}
+                className={`w-full bg-transparent border-b border-[var(--velum-accent-brand)] !outline-none font-bold tracking-tight leading-[1.12] ${headingFontClass} ${
+                  denseBullets ? 'text-[24px] sm:text-[32px]' : 'text-[28px] sm:text-[38px]'
+                }`}
+              />
+            ) : isPresenting ? (
+              <h1
+                className={`font-bold tracking-tight leading-[1.12] text-balance ${headingFontClass} ${
+                  denseBullets ? 'text-[24px] sm:text-[32px]' : 'text-[28px] sm:text-[38px]'
+                }`}
+              >
+                {slide.title}
+              </h1>
+            ) : (
+              <h2
+                title={onUpdateSlide ? 'Double-click to edit headline inline' : undefined}
+                onDoubleClick={() => {
+                  if (onUpdateSlide) {
+                    setTitleDraft(slide.title);
+                    setEditingTitle(true);
+                  }
+                }}
+                className={`font-bold tracking-tight leading-[1.12] text-balance ${headingFontClass} ${
+                  onUpdateSlide ? 'cursor-text hover:opacity-90' : ''
+                } ${denseBullets ? 'text-[24px] sm:text-[32px]' : 'text-[28px] sm:text-[38px]'}`}
+              >
+                {slide.title}
+              </h2>
+            )}
             {slide.subtitle && (
               <p className="text-[14px] sm:text-[16px] opacity-75 leading-relaxed max-w-2xl">
                 {slide.subtitle}
@@ -891,13 +938,46 @@ export function DeckSlideStage({
 
         {(slide.layout === 'split' || slide.layout === 'closing') && (
           <div className="max-w-3xl space-y-4">
-            <h2
-              className={`font-bold tracking-tight leading-tight ${headingFontClass} ${
-                denseBullets ? 'text-[22px] sm:text-[28px]' : 'text-[26px] sm:text-[34px]'
-              }`}
-            >
-              {slide.title}
-            </h2>
+            {editingTitle && !isPresenting && onUpdateSlide ? (
+              <input
+                type="text"
+                autoFocus
+                data-testid="deck-inline-title-input"
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={() => {
+                  setEditingTitle(false);
+                  const clean = titleDraft.trim();
+                  if (clean && clean !== slide.title) onUpdateSlide({ title: clean });
+                  else setTitleDraft(slide.title);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
+                  if (e.key === 'Escape') {
+                    setTitleDraft(slide.title);
+                    setEditingTitle(false);
+                  }
+                }}
+                className={`w-full bg-transparent border-b border-[var(--velum-accent-brand)] !outline-none font-bold tracking-tight leading-tight ${headingFontClass} ${
+                  denseBullets ? 'text-[22px] sm:text-[28px]' : 'text-[26px] sm:text-[34px]'
+                }`}
+              />
+            ) : (
+              <h2
+                title={!isPresenting && onUpdateSlide ? 'Double-click to edit headline inline' : undefined}
+                onDoubleClick={() => {
+                  if (!isPresenting && onUpdateSlide) {
+                    setTitleDraft(slide.title);
+                    setEditingTitle(true);
+                  }
+                }}
+                className={`font-bold tracking-tight leading-tight ${headingFontClass} ${
+                  !isPresenting && onUpdateSlide ? 'cursor-text hover:opacity-90' : ''
+                } ${denseBullets ? 'text-[22px] sm:text-[28px]' : 'text-[26px] sm:text-[34px]'}`}
+              >
+                {slide.title}
+              </h2>
+            )}
             {slide.subtitle && (
               <p className="text-[14px] sm:text-[15.5px] opacity-75 leading-relaxed">
                 {slide.subtitle}
@@ -921,6 +1001,46 @@ export function DeckSlideStage({
               </ul>
             )}
           </div>
+        )}
+
+        {/* Structured Data Table Block (Audit #6) */}
+        {slide.tableData && slide.tableData.headers.length > 0 && (
+          <div
+            data-testid="deck-slide-table"
+            className={`mt-4 rounded-[8px] border overflow-hidden ${subtleBorder} ${cardBg}`}
+          >
+            <table className="w-full text-left border-collapse text-[11.5px]">
+              <thead>
+                <tr className={`border-b ${subtleBorder}`}>
+                  {slide.tableData.headers.map((h, i) => (
+                    <th key={i} className="px-3 py-2 font-mono text-[10px] uppercase tracking-[0.05em] opacity-70 font-semibold">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {slide.tableData.rows.map((row, ri) => (
+                  <tr key={ri} className={ri > 0 ? `border-t ${subtleBorder}` : ''}>
+                    {row.map((cell, ci) => (
+                      <td key={ci} className={`px-3 py-1.5 ${ci === 0 ? 'font-semibold' : 'opacity-85'}`}>
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Sanitized AI-Generated SVG Infographic / Diagram (Audit #40) */}
+        {sanitizedSvg && (
+          <div
+            data-testid="deck-slide-custom-svg"
+            className={`mt-4 rounded-[8px] border p-3 flex items-center justify-center overflow-hidden ${subtleBorder} ${cardBg} [&>svg]:max-h-52 [&>svg]:w-full`}
+            dangerouslySetInnerHTML={{ __html: sanitizedSvg }}
+          />
         )}
       </div>
 

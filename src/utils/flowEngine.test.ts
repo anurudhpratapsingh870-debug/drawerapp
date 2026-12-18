@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   analyzeProcessEventLogCsv,
+  applyAllFlowOptimizations,
+  applyFlowAiEditPatch,
   applyFlowOptimization,
   autoFixFlowLintIssues,
   buildFlowStateFromGeminiPayload,
@@ -13,10 +15,12 @@ import {
   createDefaultFlowState,
   createSopRunInstance,
   deleteFlowLane,
+  detectDmnIssues,
   evaluateDmnTable,
   exportComplianceAuditCsv,
   exportDmnTablesToXml,
   exportFlowToBpmnXml,
+  exportFlowToStepFunctionsAsl,
   exportRaciCsv,
   exportSopToPrintHtml,
   hydrateFlowState,
@@ -24,6 +28,8 @@ import {
   importDrawioXmlToFlowState,
   lintFlowProcess,
   moveFlowLane,
+  normalizeGatewayProbabilities,
+  previewFlowOptimizationImpact,
   runMonteCarloSimulation,
   simulateFlowRun,
   suggestFlowOptimizations,
@@ -580,4 +586,170 @@ test('Phase B: Boundary event docking, cross-pool Message Flow, SVG export, and 
   assert.ok(ellipses.every((el) => el.width === 48 && el.height === 48));
 });
 
+test('AI-Native Flow: applyFlowAiEditPatch adds lane, AI node, balanced gateway edge, DMN table, and updates existing nodes non-destructively', () => {
+  const base = createDefaultFlowState();
+  const originalCount = base.nodes.length;
+  const result = applyFlowAiEditPatch(base, {
+    summary: 'Add AI Triage lane and autonomous agent step',
+    addLanes: [{ tempId: 'ln_ai', name: 'AI Agents', role: 'Autonomous Triage' }],
+    addNodes: [
+      {
+        tempId: 'n_agent',
+        laneTempId: 'ln_ai',
+        type: 'service_task',
+        label: 'AI Triage Agent',
+        description: 'Score incoming KYB dossier',
+        durationMinutes: 1,
+        costAmount: 0.25,
+        aiConfig: { mode: 'autonomous', prompt: 'Classify risk tier', confidenceThresholdPct: 88 },
+      },
+    ],
+    updateNodes: [
+      {
+        id: 'fn_4',
+        aiConfig: { mode: 'human_gate', prompt: 'Approve edge cases', confidenceThresholdPct: 95 },
+      },
+    ],
+    addEdges: [
+      { sourceId: 'fn_3', targetTempId: 'n_agent', conditionLabel: 'AI Fast Path', probabilityPct: 50 },
+    ],
+    addDmnTables: [
+      {
+        name: 'AI Triage Rules',
+        hitPolicy: 'FIRST',
+        linkedNodeTempId: 'n_agent',
+        inputs: [{ name: 'Risk', type: 'number' }],
+        outputs: [{ name: 'Route' }],
+        rules: [
+          { inputExprs: ['< 50'], outputValues: ['Auto'], annotation: 'Low risk' },
+          { inputExprs: ['*'], outputValues: ['Human Gate'], annotation: 'Fallback' },
+        ],
+      },
+    ],
+  });
 
+  assert.equal(result.delta.addedLanes, 1);
+  assert.equal(result.delta.addedNodes, 1);
+  assert.equal(result.delta.updatedNodes, 1);
+  assert.equal(result.delta.addedDmnTables, 1);
+  assert.equal(result.state.nodes.length, originalCount + 1);
+  const added = result.state.nodes.find((n) => n.label === 'AI Triage Agent');
+  assert.ok(added);
+  assert.equal(added.aiConfig?.mode, 'autonomous');
+  assert.equal(result.state.nodes.find((n) => n.id === 'fn_4')?.aiConfig?.mode, 'human_gate');
+  // Untouched node stays intact
+  assert.equal(result.state.nodes.find((n) => n.id === 'fn_1')?.label, base.nodes.find((n) => n.id === 'fn_1')?.label);
+  // Gateway probabilities normalized to 100
+  const gwOuts = result.state.edges.filter((e) => e.sourceId === 'fn_3');
+  assert.equal(gwOuts.reduce((s, e) => s + e.probabilityPct, 0), 100);
+});
+
+test('AI-Native Flow: normalizeGatewayProbabilities, previewFlowOptimizationImpact, and applyAllFlowOptimizations work cleanly', () => {
+  const base = createDefaultFlowState();
+  const skewed = base.edges.map((e) =>
+    e.sourceId === 'fn_3' ? { ...e, probabilityPct: 90 } : e
+  );
+  const balanced = normalizeGatewayProbabilities(skewed, 'fn_3');
+  const sum = balanced.filter((e) => e.sourceId === 'fn_3').reduce((s, e) => s + e.probabilityPct, 0);
+  assert.equal(sum, 100);
+
+  const suggestions = suggestFlowOptimizations(base);
+  assert.ok(suggestions.length >= 1);
+  const roi = previewFlowOptimizationImpact(base, suggestions);
+  assert.ok(roi.afterP90Minutes <= roi.beforeP90Minutes);
+  assert.ok(roi.afterAvgCost <= roi.beforeAvgCost);
+  assert.ok(roi.afterAutomatedPct >= roi.beforeAutomatedPct);
+
+  const allApplied = applyAllFlowOptimizations(base, suggestions);
+  const mcAfter = runMonteCarloSimulation(allApplied, { trials: 400, seed: 42 });
+  assert.ok(mcAfter.p90Minutes <= roi.beforeP90Minutes);
+});
+
+test('AI-Native Flow: detectDmnIssues flags duplicate UNIQUE rules and missing catch-all fallback', () => {
+  const issues = detectDmnIssues({
+    id: 'dmn_test',
+    name: 'Conflict Check',
+    hitPolicy: 'UNIQUE',
+    inputs: [{ id: 'tier', name: 'Tier', type: 'string' }],
+    outputs: [{ id: 'act', name: 'Action' }],
+    rules: [
+      { id: 'r1', inputExprs: ['Gold'], outputValues: ['Approve'] },
+      { id: 'r2', inputExprs: ['Gold'], outputValues: ['Review'] },
+    ],
+  });
+  assert.ok(issues.some((i) => i.severity === 'error'));
+  assert.ok(issues.some((i) => i.severity === 'warning'));
+});
+
+test('AI-Native Flow: exportFlowToStepFunctionsAsl outputs valid ASL JSON with Bedrock invoke for AI nodes', () => {
+  const base = createDefaultFlowState();
+  const stateWithAi = {
+    ...base,
+    nodes: base.nodes.map((n) =>
+      n.id === 'fn_2'
+        ? {
+            ...n,
+            aiConfig: {
+              mode: 'autonomous' as const,
+              prompt: 'Verify KYB records',
+              confidenceThresholdPct: 90,
+            },
+          }
+        : n
+    ),
+  };
+  const aslText = exportFlowToStepFunctionsAsl('AI KYC Flow', stateWithAi);
+  const parsed = JSON.parse(aslText);
+  assert.ok(parsed.StartAt);
+  assert.ok(parsed.States);
+  const values = Object.values(parsed.States) as Array<{ Type?: string; Resource?: string }>;
+  assert.ok(values.some((s) => s.Type === 'Choice'));
+  assert.ok(values.some((s) => s.Type === 'Succeed'));
+  assert.ok(values.some((s) => s.Type === 'Task' && s.Resource?.includes('bedrock:invokeModel')));
+});
+
+test('AI-Native Flow: buildFlowStateFromGeminiPayload preserves aiConfig and links generated dmnTables', () => {
+  const built = buildFlowStateFromGeminiPayload({
+    title: 'AI Claims Intake',
+    lanes: [{ tempId: 'l1', name: 'AI Intake', role: 'Agent' }],
+    nodes: [
+      { tempId: 's', laneTempId: 'l1', type: 'start', label: 'Claim Filed', description: '', durationMinutes: 0, costAmount: 0 },
+      {
+        tempId: 'a',
+        laneTempId: 'l1',
+        type: 'business_rule_task',
+        label: 'Score Claim',
+        description: 'Run AI rules',
+        durationMinutes: 1,
+        costAmount: 0.1,
+        slaMinutes: 5,
+        aiConfig: { mode: 'autonomous', prompt: 'Score fraud risk', confidenceThresholdPct: 85 },
+      },
+      { tempId: 'e', laneTempId: 'l1', type: 'end', label: 'Closed', description: '', durationMinutes: 0, costAmount: 0 },
+    ],
+    edges: [
+      { sourceTempId: 's', targetTempId: 'a', probabilityPct: 100 },
+      { sourceTempId: 'a', targetTempId: 'e', probabilityPct: 100 },
+    ],
+    dmnTables: [
+      {
+        name: 'Claim Fraud Matrix',
+        hitPolicy: 'FIRST',
+        linkedNodeTempId: 'a',
+        inputs: [{ name: 'Amount', type: 'number' }],
+        outputs: [{ name: 'Decision' }],
+        rules: [
+          { inputExprs: ['<= 1000'], outputValues: ['Auto Pay'] },
+          { inputExprs: ['*'], outputValues: ['Adjuster Review'] },
+        ],
+      },
+    ],
+  });
+
+  const ruleNode = built.state.nodes.find((n) => n.label === 'Score Claim');
+  assert.equal(ruleNode?.aiConfig?.mode, 'autonomous');
+  assert.equal(ruleNode?.slaMinutes, 5);
+  assert.ok(ruleNode?.dmnTableId);
+  assert.equal(built.state.dmnTables?.length, 1);
+  assert.equal(built.state.dmnTables?.[0].linkedNodeId, ruleNode?.id);
+});

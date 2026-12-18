@@ -203,29 +203,29 @@ function SuiteHeroPreviewStage({
   return (
     <div
       data-testid="suite-hero-stage"
-      className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden flex flex-col"
+      className="rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[0_8px_30px_-10px_rgba(16,24,40,0.08)] overflow-hidden flex flex-col"
     >
-      {/* Interactive 8-App Product Mode Switcher Header */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] space-y-2.5">
+      {/* Clean Segmented 8-Studio Switcher Header */}
+      <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000]/65 dark:text-[#ffffff]/65">
-            {SUB_APP_DEFINITIONS[activeApp].number} / 08 · {SUB_APP_DEFINITIONS[activeApp].fullName}
+          <span className="text-[12.5px] font-medium text-[var(--velum-ink-muted)] tabular-nums">
+            {SUB_APP_DEFINITIONS[activeApp].number} of 08 · <span className="text-[var(--velum-ink)] font-semibold">{SUB_APP_DEFINITIONS[activeApp].fullName}</span>
           </span>
           <button
             type="button"
             data-testid="suite-hero-stage-launch"
             onClick={() => onLaunchSubApp(activeApp)}
-            className="text-[13.5px] font-medium text-[#000000] dark:text-[#ffffff] hover:opacity-70 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
+            className="text-[13px] font-medium text-[#4f46e5] dark:text-[#818cf8] hover:opacity-80 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
           >
             <span>Open {SUB_APP_DEFINITIONS[activeApp].name}</span>
-            <IconArrowRight size={14} />
+            <IconArrowRight size={13} />
           </button>
         </div>
 
         <div
           role="tablist"
           aria-label="Preview all 8 Calque Studio Apps"
-          className="grid grid-cols-2 sm:grid-cols-4 gap-1.5"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-[10px] bg-[var(--velum-surface-muted)]"
         >
           {SUB_APP_ORDER.map((appId) => {
             const def = SUB_APP_DEFINITIONS[appId];
@@ -238,14 +238,14 @@ function SuiteHeroPreviewStage({
                 aria-selected={selected}
                 data-testid={`suite-hero-tab-${appId}`}
                 onClick={() => onSelectApp(appId)}
-                className={`min-h-[34px] px-2.5 rounded-[6px] text-[12.5px] font-medium tracking-[-0.01em] inline-flex items-center justify-center gap-1.5 transition-[background-color,color,transform] duration-150 active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+                className={`h-[32px] px-2 rounded-[7px] text-[12.5px] tracking-[-0.01em] inline-flex items-center justify-center gap-1.5 transition-[background-color,color,box-shadow] duration-150 whitespace-nowrap cursor-pointer ${
                   selected
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                    : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f1f1f1] dark:hover:bg-[#26262b]'
+                    ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-[0_1px_3px_rgba(16,24,40,0.08)]'
+                    : 'text-[var(--velum-ink-muted)] font-medium hover:text-[var(--velum-ink)]'
                 }`}
               >
-                <VelumStudioEmblem app={appId} size={14} />
-                <span>{def.name}</span>
+                <VelumStudioEmblem app={appId} size={13} />
+                <span className="truncate">{def.name}</span>
               </button>
             );
           })}
@@ -739,17 +739,17 @@ export function VelumSuiteLanding({
       {/* ---------------------------------------------------------------------
        * 1. HERO SECTION (Monochrome Editorial White Canvas + Interactive Stage)
        * --------------------------------------------------------------------- */}
-      <section className="bg-[#ffffff] dark:bg-[#0a0a0b] pt-14 sm:pt-20 lg:pt-24 pb-16 lg:pb-24">
-        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-5 space-y-7">
-            <p className="figma-eyebrow">
-              Calque Suite · 8 Dedicated Visual Studios
+      <section className="bg-[var(--velum-surface)] pt-14 sm:pt-20 lg:pt-24 pb-16 lg:pb-24 border-b border-[var(--velum-border)]">
+        <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          <div className="lg:col-span-5 space-y-6">
+            <p className="text-[13px] font-medium text-[#4f46e5] dark:text-[#818cf8]">
+              Eight dedicated visual studios in one workspace
             </p>
-            <h1 className="figma-display-xl text-[#000000] dark:text-[#ffffff]">
+            <h1 className="text-[clamp(2.25rem,3.6vw,3.35rem)] font-bold leading-[1.08] tracking-[-0.03em] text-[var(--velum-ink)] [text-wrap:balance]">
               One visual suite for every stage of your work.
             </h1>
-            <p className="text-[18px] sm:text-[20px] font-light leading-[1.4] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-[46ch]">
-              Eight purpose-built visual studios—Trace, Huddle, Schema, Plan, Frame, Flow, Atlas, and Deck—each with its own dedicated navbar and workflow, united by one shared workspace.
+            <p className="text-[16px] sm:text-[17px] font-normal leading-[1.6] text-[var(--velum-ink-muted)] max-w-[44ch]">
+              Move smoothly from freehand ideas in Trace and Huddle to architecture in Schema, roadmaps in Plan, prototypes in Frame, workflows in Flow, strategy in Atlas, and live decks.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -757,10 +757,10 @@ export function VelumSuiteLanding({
                 type="button"
                 data-testid="suite-hero-cta-workspace"
                 onClick={() => onNavigate('workspace', { workspaceLens: 'all' })}
-                className="figma-btn figma-btn-primary figma-cta-responsive"
+                className="h-[44px] px-5 rounded-[9px] bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] dark:bg-[#6366f1] dark:hover:bg-[#818cf8] dark:text-[#0c0d10] text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.98]"
               >
-                <span>Enter Calque Workspace</span>
-                <IconArrowRight size={16} />
+                <span>Enter Workspace</span>
+                <IconArrowRight size={15} />
               </button>
               <button
                 type="button"
@@ -768,7 +768,7 @@ export function VelumSuiteLanding({
                 onClick={() => {
                   document.getElementById('suite-catalog')?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="figma-btn figma-btn-secondary figma-cta-responsive"
+                className="h-[44px] px-5 rounded-[9px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[14px] font-medium inline-flex items-center whitespace-nowrap cursor-pointer transition-colors"
               >
                 Explore All 8 Apps
               </button>

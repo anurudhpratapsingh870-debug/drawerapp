@@ -173,6 +173,16 @@ export class ServerYjsRoomStore {
     return encodeStateVectorBase64(rec.doc);
   }
 
+  public async flushAllRooms(): Promise<void> {
+    const ids = new Set<string>();
+    for (const [id, rec] of this.rooms.entries()) {
+      if (rec.dirty || this.flushTimers.has(id)) {
+        ids.add(id);
+      }
+    }
+    await Promise.allSettled(Array.from(ids, (id) => this.flushRoomNow(id)));
+  }
+
   public async listPersistedRoomIds(): Promise<string[]> {
     try {
       const files = await fs.readdir(this.roomsDir);

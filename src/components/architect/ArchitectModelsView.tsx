@@ -15,7 +15,7 @@ import {
   exportArchitectureModelsToJson,
   parseTelemetryDataInput,
 } from '../../utils/architectDataLinkEngine';
-import { extractDataDictionaryRows } from '../../utils/schemaEngine';
+import { classifyColumnSensitivity, extractDataDictionaryRows } from '../../utils/schemaEngine';
 import {
   IconDatabase,
   IconDownload,
@@ -59,6 +59,11 @@ export function ArchitectModelsView({
 }: ArchitectModelsViewProps) {
   const [viewMode, setViewMode] = useState<'registry' | 'dictionary'>('registry');
   const [dictSearchQuery, setDictSearchQuery] = useState('');
+  const [onlySensitiveCols, setOnlySensitiveCols] = useState(false);
+  const [selectedModelIds, setSelectedModelIds] = useState<string[]>([]);
+  const [batchOwner, setBatchOwner] = useState('');
+  const [batchSla, setBatchSla] = useState('');
+  const [batchStatus, setBatchStatus] = useState<'' | ArchitectureModelRecord['status']>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<'all' | ArchitectureModelKind>('all');
   const [showDataLinkPanel, setShowDataLinkPanel] = useState(false);
@@ -71,19 +76,33 @@ export function ArchitectModelsView({
   const dataLinkFileRef = useRef<HTMLInputElement | null>(null);
 
   const models = useMemo(() => extractArchitectureModels(elements), [elements]);
-  const dictionaryRows = useMemo(() => extractDataDictionaryRows(elements), [elements]);
+  const dictionaryRows = useMemo(
+    () =>
+      extractDataDictionaryRows(elements).map((r) => ({
+        ...r,
+        sensitivity: classifyColumnSensitivity(r.columnName),
+      })),
+    [elements]
+  );
+  const sensitiveColCount = useMemo(
+    () => dictionaryRows.filter((r) => r.sensitivity !== null).length,
+    [dictionaryRows]
+  );
   const filteredDictionaryRows = useMemo(() => {
     const q = dictSearchQuery.trim().toLowerCase();
-    if (!q) return dictionaryRows;
-    return dictionaryRows.filter(
-      (r) =>
+    return dictionaryRows.filter((r) => {
+      if (onlySensitiveCols && !r.sensitivity) return false;
+      if (!q) return true;
+      return (
         r.tableName.toLowerCase().includes(q) ||
         r.columnName.toLowerCase().includes(q) ||
         r.dataType.toLowerCase().includes(q) ||
         r.constraint.toLowerCase().includes(q) ||
+        (r.sensitivity && r.sensitivity.toLowerCase().includes(q)) ||
         (r.referencesTarget && r.referencesTarget.toLowerCase().includes(q))
-    );
-  }, [dictionaryRows, dictSearchQuery]);
+      );
+    });
+  }, [dictionaryRows, dictSearchQuery, onlySensitiveCols]);
   const countsByKind = useMemo(() => summarizeModelCounts(models), [models]);
 
   const elementById = useMemo(() => {
@@ -477,8 +496,24 @@ export function ArchitectModelsView({
         {viewMode === 'dictionary' ? (
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="text-[12px] text-[var(--velum-ink-secondary)]">
-                Showing <span className="font-mono-tabular font-semibold text-[var(--velum-ink)]">{filteredDictionaryRows.length}</span> of {dictionaryRows.length} columns across ERD tables on canvas.
+              <div className="flex items-center gap-2.5 flex-wrap text-[12px] text-[var(--velum-ink-secondary)]">
+                <span>
+                  Showing <span className="font-mono-tabular font-semibold text-[var(--velum-ink)]">{filteredDictionaryRows.length}</span> of {dictionaryRows.length} columns across ERD tables on canvas.
+                </span>
+                {sensitiveColCount > 0 && (
+                  <button
+                    type="button"
+                    data-testid="architect-dict-sensitive-filter"
+                    onClick={() => setOnlySensitiveCols((v) => !v)}
+                    className={`h-6 px-2 rounded-[6px] border text-[10.5px] font-semibold cursor-pointer ${
+                      onlySensitiveCols
+                        ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                    }`}
+                  >
+                    Sensitive ({sensitiveColCount})
+                  </button>
+                )}
               </div>
               <div className="relative w-full sm:w-72 shrink-0">
                 <IconSearch className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -487,7 +522,7 @@ export function ArchitectModelsView({
                   data-testid="architect-dictionary-search"
                   value={dictSearchQuery}
                   onChange={(e) => setDictSearchQuery(e.target.value)}
-                  placeholder="Filter column, table, type, or FK..."
+                  placeholder="Filter column, table, PII/PCI, or FK..."
                   className="w-full h-8 pl-8 pr-2.5 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
                 />
               </div>
@@ -514,6 +549,7 @@ export function ArchitectModelsView({
                       <th className="py-2.5 px-3">Column</th>
                       <th className="py-2.5 px-3">Data Type</th>
                       <th className="py-2.5 px-3">Constraints</th>
+                      <th className="py-2.5 px-3">Sensitivity</th>
                       <th className="py-2.5 px-3">References</th>
                       <th className="py-2.5 px-3.5 text-right">Action</th>
                     </tr>
@@ -535,6 +571,23 @@ export function ArchitectModelsView({
                         </td>
                         <td className="py-2.5 px-3 font-mono text-[11px] font-semibold text-[var(--velum-accent)]">
                           {row.constraint}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          {row.sensitivity ? (
+                            <span
+                              className={`inline-block px-1.5 py-0.5 rounded-[4px] font-mono text-[10px] font-bold border ${
+                                row.sensitivity === 'SECRET'
+                                  ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                                  : row.sensitivity === 'PCI'
+                                  ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                                  : 'bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/30'
+                              }`}
+                            >
+                              {row.sensitivity}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-[var(--velum-ink-muted)]">—</span>
+                          )}
                         </td>
                         <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--velum-ink-muted)]">
                           {row.referencesTarget || '—'}
@@ -601,6 +654,74 @@ export function ArchitectModelsView({
           </div>
         </div>
 
+        {/* Batch Edit Bar */}
+        {selectedModelIds.length > 0 && (
+          <div
+            data-testid="architect-models-batch-bar"
+            className="rounded-[8px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)]/35 px-3.5 py-2 flex flex-wrap items-center gap-2 text-[11.5px]"
+          >
+            <span className="font-semibold text-[var(--velum-ink)] shrink-0">
+              {selectedModelIds.length} selected
+            </span>
+            <input
+              type="text"
+              value={batchOwner}
+              onChange={(e) => setBatchOwner(e.target.value)}
+              placeholder="Assign owner team..."
+              className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] w-40"
+            />
+            <input
+              type="text"
+              value={batchSla}
+              onChange={(e) => setBatchSla(e.target.value)}
+              placeholder="SLA (e.g. 99.95%)"
+              className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px] font-mono w-32"
+            />
+            <select
+              aria-label="Batch set status"
+              value={batchStatus}
+              onChange={(e) => setBatchStatus(e.target.value as '' | ArchitectureModelRecord['status'])}
+              className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11.5px]"
+            >
+              <option value="">Keep status</option>
+              {STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              data-testid="architect-models-batch-apply"
+              onClick={() => {
+                const patch: Partial<ExcalidrawElement> = {};
+                if (batchOwner.trim()) patch.ownerName = batchOwner.trim();
+                if (batchSla.trim()) patch.slaMetric = batchSla.trim();
+                if (batchStatus) patch.healthStatus = batchStatus;
+                if (Object.keys(patch).length > 0) {
+                  for (const id of selectedModelIds) {
+                    onPatchElement(id, patch, 'Batch update model metadata');
+                  }
+                }
+                setBatchOwner('');
+                setBatchSla('');
+                setBatchStatus('');
+                setSelectedModelIds([]);
+              }}
+              className="h-7 px-3 rounded-[6px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold cursor-pointer"
+            >
+              Apply
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedModelIds([])}
+              className="h-7 px-2 rounded-[6px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer ml-auto"
+            >
+              Clear
+            </button>
+          </div>
+        )}
+
         {/* Registry Table */}
         <div
           data-testid="architect-models-table"
@@ -619,12 +740,28 @@ export function ArchitectModelsView({
             <table className="w-full text-left border-collapse text-[12px]">
               <thead>
                 <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                  <th className="py-2.5 px-3.5">Component</th>
+                  <th className="py-2.5 pl-3.5 pr-1 w-8">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all components"
+                      checked={
+                        filteredModels.length > 0 &&
+                        filteredModels.every((m) => selectedModelIds.includes(m.elementId))
+                      }
+                      onChange={(e) =>
+                        setSelectedModelIds(
+                          e.target.checked ? filteredModels.map((m) => m.elementId) : []
+                        )
+                      }
+                      className="accent-[var(--velum-accent)] cursor-pointer"
+                    />
+                  </th>
+                  <th className="py-2.5 px-3">Component</th>
                   <th className="py-2.5 px-3">Type</th>
                   <th className="py-2.5 px-3">Technology / Runtime</th>
                   <th className="py-2.5 px-3">Team Owner</th>
                   <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3 text-right">Links</th>
+                  <th className="py-2.5 px-3 text-right">Fan In / Out</th>
                   <th className="py-2.5 px-3.5 text-right">Action</th>
                 </tr>
               </thead>
@@ -633,13 +770,31 @@ export function ArchitectModelsView({
                   const statusTone =
                     STATUS_OPTIONS.find((o) => o.value === model.status)?.toneClass ||
                     'text-[var(--velum-ink-secondary)]';
+                  const isSelected = selectedModelIds.includes(model.elementId);
                   return (
                     <tr
                       key={model.id}
                       data-testid={`architect-model-row-${model.elementId}`}
-                      className="hover:bg-[var(--velum-surface-muted)]/40 transition-colors"
+                      className={`hover:bg-[var(--velum-surface-muted)]/40 transition-colors ${
+                        isSelected ? 'bg-[var(--velum-accent-soft)]/20' : ''
+                      }`}
                     >
-                      <td className="py-2.5 px-3.5 font-semibold text-[var(--velum-ink)] max-w-[220px]">
+                      <td className="py-2.5 pl-3.5 pr-1 w-8">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${model.name}`}
+                          checked={isSelected}
+                          onChange={(e) =>
+                            setSelectedModelIds((prev) =>
+                              e.target.checked
+                                ? [...prev, model.elementId]
+                                : prev.filter((id) => id !== model.elementId)
+                            )
+                          }
+                          className="accent-[var(--velum-accent)] cursor-pointer"
+                        />
+                      </td>
+                      <td className="py-2.5 px-3 font-semibold text-[var(--velum-ink)] max-w-[220px]">
                         <div className="truncate">{model.name}</div>
                         {(() => {
                           const rawEl = elementById.get(model.elementId);
@@ -728,8 +883,14 @@ export function ArchitectModelsView({
                           ))}
                         </select>
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono-tabular text-[var(--velum-ink-secondary)]">
-                        {model.connectionCount}
+                      <td className="py-2.5 px-3 text-right font-mono-tabular text-[11px] whitespace-nowrap">
+                        <span className="text-[var(--velum-ink-secondary)]" title="Incoming dependencies">
+                          ↓{model.fanIn}
+                        </span>
+                        <span className="mx-1 text-[var(--velum-ink-muted)]">/</span>
+                        <span className="text-[var(--velum-ink-secondary)]" title="Outgoing dependencies">
+                          ↑{model.fanOut}
+                        </span>
                       </td>
                       <td className="py-2 px-3.5 text-right whitespace-nowrap">
                         <button

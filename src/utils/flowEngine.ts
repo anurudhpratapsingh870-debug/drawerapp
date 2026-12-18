@@ -56,6 +56,17 @@ export interface FlowWebhookContract {
   payloadSample: string;
 }
 
+export type FlowAiExecutionMode = 'autonomous' | 'copilot' | 'human_gate';
+
+export interface FlowAiNodeConfig {
+  mode: FlowAiExecutionMode;
+  model?: string;
+  prompt?: string;
+  tools?: string[];
+  confidenceThresholdPct?: number;
+  fallbackLabel?: string;
+}
+
 export interface FlowNode {
   id: string;
   laneId: string;
@@ -80,6 +91,7 @@ export interface FlowNode {
   subProcessSceneId?: string;
   dmnTableId?: string;
   webhookConfig?: FlowWebhookContract;
+  aiConfig?: FlowAiNodeConfig;
   attachedToNodeId?: string;
   attachedOffsetPct?: number;
   nonInterrupting?: boolean;
@@ -3285,8 +3297,13 @@ export interface GeminiBpmnPayload {
     description: string;
     durationMinutes: number;
     costAmount: number;
+    slaMinutes?: number;
     itSystem?: string;
     riskLevel?: FlowRiskLevel;
+    regulationTag?: FlowRegulationTag;
+    controlId?: string;
+    auditEvidence?: string;
+    aiConfig?: FlowAiNodeConfig;
   }[];
   edges: {
     sourceTempId: string;
@@ -3294,6 +3311,14 @@ export interface GeminiBpmnPayload {
     conditionLabel?: string;
     probabilityPct: number;
     isFallback?: boolean;
+  }[];
+  dmnTables?: {
+    name: string;
+    linkedNodeTempId?: string;
+    hitPolicy?: DmnHitPolicy;
+    inputs: { name: string; type: 'number' | 'string' | 'boolean' }[];
+    outputs: { name: string }[];
+    rules: { inputExprs: string[]; outputValues: string[]; annotation?: string }[];
   }[];
 }
 
@@ -3325,7 +3350,7 @@ export function buildFlowStateFromGeminiPayload(payload: GeminiBpmnPayload): {
   });
 
   const nodeTempMap = new Map<string, string>();
-  const rawNodes = (payload.nodes || []).slice(0, 20);
+  const rawNodes = (payload.nodes || []).slice(0, 24);
   rawNodes.forEach((n, idx) => {
     nodeTempMap.set(n.tempId, `fn_ai_${idx + 1}`);
   });
@@ -3333,6 +3358,7 @@ export function buildFlowStateFromGeminiPayload(payload: GeminiBpmnPayload): {
   const nodes: FlowNode[] = rawNodes.map((n, idx) => {
     const id = nodeTempMap.get(n.tempId)!;
     const isAuto =
+      Boolean(n.aiConfig && n.aiConfig.mode === 'autonomous') ||
       n.type === 'service_task' ||
       n.type === 'script_task' ||
       n.type === 'business_rule_task' ||
@@ -3352,9 +3378,14 @@ export function buildFlowStateFromGeminiPayload(payload: GeminiBpmnPayload): {
       minDurationMinutes: Math.max(0, Math.round(dur * 0.65)),
       maxDurationMinutes: Math.max(dur, Math.round(dur * 1.6)),
       costAmount: Math.max(0, Number(n.costAmount) || 0),
+      slaMinutes: n.slaMinutes && n.slaMinutes > 0 ? Math.round(n.slaMinutes) : undefined,
       automated: isAuto,
       itSystem: n.itSystem || undefined,
       riskLevel: n.riskLevel || 'none',
+      regulationTag: n.regulationTag && n.regulationTag !== 'none' ? n.regulationTag : undefined,
+      controlId: n.controlId || undefined,
+      auditEvidence: n.auditEvidence || undefined,
+      ...(n.aiConfig ? { aiConfig: n.aiConfig } : {}),
     };
   });
 
@@ -3374,6 +3405,42 @@ export function buildFlowStateFromGeminiPayload(payload: GeminiBpmnPayload): {
     })
     .filter((e): e is FlowEdge => Boolean(e));
 
+  const dmnTables: FlowDmnTable[] = (payload.dmnTables || []).slice(0, 6).map((dt, tIdx) => {
+    const inputs = (dt.inputs || []).slice(0, 6).map((inp, iIdx) => ({
+      id: `in_ai_${tIdx + 1}_${iIdx + 1}`,
+      name: inp.name || `input_${iIdx + 1}`,
+      type: inp.type || 'string',
+    }));
+    const outputs = (dt.outputs || [{ name: 'decision' }]).slice(0, 3).map((out, oIdx) => ({
+      id: `out_ai_${tIdx + 1}_${oIdx + 1}`,
+      name: out.name || `output_${oIdx + 1}`,
+    }));
+    const rules = (dt.rules || []).slice(0, 16).map((r, rIdx) => ({
+      id: `r_ai_${tIdx + 1}_${rIdx + 1}`,
+      inputExprs: inputs.map((_, iIdx) => r.inputExprs?.[iIdx] ?? '*'),
+      outputValues: outputs.map((_, oIdx) => r.outputValues?.[oIdx] ?? ''),
+      annotation: r.annotation || '',
+    }));
+    const linkedNodeId = dt.linkedNodeTempId ? nodeTempMap.get(dt.linkedNodeTempId) : undefined;
+    return {
+      id: `dmn_ai_${tIdx + 1}`,
+      name: dt.name || `Decision Table ${tIdx + 1}`,
+      linkedNodeId,
+      hitPolicy: dt.hitPolicy || 'FIRST',
+      inputs,
+      outputs,
+      rules,
+    };
+  });
+
+  // Back-link DMN tables onto matching rule/gateway nodes
+  const linkedNodes = nodes.map((n) => {
+    const match = dmnTables.find((dt) => dt.linkedNodeId === n.id);
+    return match ? { ...n, dmnTableId: match.id } : n;
+  });
+
+  const arrangedNodes = computeSugiyamaAutoArrange(lanes, linkedNodes, edges);
+
   return {
     title: payload.title || 'AI Synthesized Process',
     state: {
@@ -3382,9 +3449,9 @@ export function buildFlowStateFromGeminiPayload(payload: GeminiBpmnPayload): {
       showMetricsOverlay: true,
       heatmapMode: 'off',
       lanes,
-      nodes,
+      nodes: arrangedNodes,
       edges,
-      dmnTables: [],
+      dmnTables,
       raciOverrides: {},
       monteCarloConfig: { ...DEFAULT_MONTE_CARLO_CONFIG },
       monteCarloBaseline: null,
@@ -3395,6 +3462,556 @@ export function buildFlowStateFromGeminiPayload(payload: GeminiBpmnPayload): {
       miningOverlay: null,
     },
   };
+}
+
+// ============================================================================
+// AI-NATIVE AUTOPILOT HELPERS (PATCHING, ROI PREVIEW, DMN CHECK, ASL EXPORT)
+// ============================================================================
+
+export function normalizeGatewayProbabilities(edges: FlowEdge[], sourceId: string): FlowEdge[] {
+  const outEdges = edges.filter((e) => e.sourceId === sourceId && e.edgeKind !== 'message');
+  if (outEdges.length === 0) return edges;
+  const total = outEdges.reduce((sum, e) => sum + Math.max(0, Number(e.probabilityPct) || 0), 0);
+  const nextById = new Map<string, number>();
+
+  if (total <= 0) {
+    const equal = Math.floor(100 / outEdges.length);
+    const rem = 100 - equal * outEdges.length;
+    outEdges.forEach((e, idx) => nextById.set(e.id, equal + (idx === 0 ? rem : 0)));
+  } else {
+    let assigned = 0;
+    outEdges.forEach((e, idx) => {
+      if (idx === outEdges.length - 1) {
+        nextById.set(e.id, Math.max(1, 100 - assigned));
+      } else {
+        const pct = Math.max(1, Math.round((Math.max(0, e.probabilityPct) / total) * 100));
+        nextById.set(e.id, pct);
+        assigned += pct;
+      }
+    });
+  }
+
+  return edges.map((e) => (nextById.has(e.id) ? { ...e, probabilityPct: nextById.get(e.id)! } : e));
+}
+
+export interface FlowAiEditPatch {
+  summary: string;
+  addLanes?: { tempId: string; name: string; role: string }[];
+  addNodes?: {
+    tempId: string;
+    laneId?: string;
+    laneTempId?: string;
+    type: BpmnNodeType;
+    label: string;
+    description?: string;
+    durationMinutes?: number;
+    costAmount?: number;
+    slaMinutes?: number;
+    itSystem?: string;
+    riskLevel?: FlowRiskLevel;
+    regulationTag?: FlowRegulationTag;
+    controlId?: string;
+    auditEvidence?: string;
+    aiConfig?: FlowAiNodeConfig;
+    webhookUrl?: string;
+  }[];
+  updateNodes?: {
+    id: string;
+    label?: string;
+    description?: string;
+    type?: BpmnNodeType;
+    laneId?: string;
+    durationMinutes?: number;
+    costAmount?: number;
+    slaMinutes?: number;
+    automated?: boolean;
+    itSystem?: string;
+    riskLevel?: FlowRiskLevel;
+    regulationTag?: FlowRegulationTag;
+    controlId?: string;
+    auditEvidence?: string;
+    stepGuideCaption?: string;
+    aiConfig?: FlowAiNodeConfig;
+    webhookUrl?: string;
+  }[];
+  removeNodeIds?: string[];
+  addEdges?: {
+    sourceId?: string;
+    sourceTempId?: string;
+    targetId?: string;
+    targetTempId?: string;
+    conditionLabel?: string;
+    probabilityPct?: number;
+    isFallback?: boolean;
+    edgeKind?: 'sequence' | 'message';
+  }[];
+  removeEdgeIds?: string[];
+  addDmnTables?: {
+    name: string;
+    linkedNodeId?: string;
+    linkedNodeTempId?: string;
+    hitPolicy?: DmnHitPolicy;
+    inputs: { name: string; type: 'number' | 'string' | 'boolean' }[];
+    outputs: { name: string }[];
+    rules: { inputExprs: string[]; outputValues: string[]; annotation?: string }[];
+  }[];
+}
+
+export interface FlowAiPatchResult {
+  state: FlowState;
+  summary: string;
+  delta: {
+    addedLanes: number;
+    addedNodes: number;
+    updatedNodes: number;
+    removedNodes: number;
+    addedEdges: number;
+    removedEdges: number;
+    addedDmnTables: number;
+  };
+}
+
+export function applyFlowAiEditPatch(
+  state: FlowState,
+  patch: FlowAiEditPatch
+): FlowAiPatchResult {
+  const stamp = Date.now().toString(36);
+  const laneTempMap = new Map<string, string>();
+  const newLanes: FlowLane[] = (patch.addLanes || []).slice(0, 6).map((l, idx) => {
+    const id = `ln_cp_${stamp}_${idx}`;
+    laneTempMap.set(l.tempId, id);
+    return {
+      id,
+      poolId: state.pools?.[0]?.id,
+      name: l.name || `Actor ${state.lanes.length + idx + 1}`,
+      role: l.role || 'Owner',
+      color: LANE_COLORS[(state.lanes.length + idx) % LANE_COLORS.length],
+      staffCount: 2,
+      hourlyRate: 90,
+    };
+  });
+
+  const lanes = [...state.lanes, ...newLanes];
+  const validLaneIds = new Set(lanes.map((l) => l.id));
+
+  const removeNodeSet = new Set(patch.removeNodeIds || []);
+  let nodes = state.nodes.filter((n) => !removeNodeSet.has(n.id));
+
+  const updateMap = new Map((patch.updateNodes || []).map((u) => [u.id, u]));
+  let updatedNodes = 0;
+  nodes = nodes.map((n) => {
+    const u = updateMap.get(n.id);
+    if (!u) return n;
+    updatedNodes++;
+    const nextDur = u.durationMinutes !== undefined ? Math.max(0, Number(u.durationMinutes) || 0) : n.durationMinutes;
+    return {
+      ...n,
+      ...(u.label !== undefined ? { label: u.label } : {}),
+      ...(u.description !== undefined ? { description: u.description } : {}),
+      ...(u.type !== undefined ? { type: u.type } : {}),
+      ...(u.laneId && validLaneIds.has(u.laneId) ? { laneId: u.laneId } : {}),
+      durationMinutes: nextDur,
+      ...(u.durationMinutes !== undefined
+        ? {
+            minDurationMinutes: Math.max(0, Math.round(nextDur * 0.65)),
+            maxDurationMinutes: Math.max(nextDur, Math.round(nextDur * 1.6)),
+          }
+        : {}),
+      ...(u.costAmount !== undefined ? { costAmount: Math.max(0, Number(u.costAmount) || 0) } : {}),
+      ...(u.slaMinutes !== undefined ? { slaMinutes: Math.max(0, Math.round(u.slaMinutes)) } : {}),
+      ...(u.automated !== undefined
+        ? { automated: u.automated }
+        : u.aiConfig?.mode === 'autonomous'
+        ? { automated: true }
+        : {}),
+      ...(u.itSystem !== undefined ? { itSystem: u.itSystem || undefined } : {}),
+      ...(u.riskLevel !== undefined ? { riskLevel: u.riskLevel } : {}),
+      ...(u.regulationTag !== undefined ? { regulationTag: u.regulationTag } : {}),
+      ...(u.controlId !== undefined ? { controlId: u.controlId || undefined } : {}),
+      ...(u.auditEvidence !== undefined ? { auditEvidence: u.auditEvidence || undefined } : {}),
+      ...(u.stepGuideCaption !== undefined ? { stepGuideCaption: u.stepGuideCaption || undefined } : {}),
+      ...(u.aiConfig !== undefined ? { aiConfig: u.aiConfig } : {}),
+      ...(u.webhookUrl
+        ? {
+            webhookConfig: {
+              url: u.webhookUrl,
+              method: n.webhookConfig?.method || 'POST',
+              retryCount: n.webhookConfig?.retryCount ?? 3,
+              payloadSample: n.webhookConfig?.payloadSample || '{"event":"step_executed"}',
+            },
+          }
+        : {}),
+    };
+  });
+
+  const nodeTempMap = new Map<string, string>();
+  const createdNodes: FlowNode[] = (patch.addNodes || []).slice(0, 16).map((n, idx) => {
+    const id = `fn_cp_${stamp}_${idx}`;
+    nodeTempMap.set(n.tempId, id);
+    const resolvedLaneId =
+      (n.laneTempId && laneTempMap.get(n.laneTempId)) ||
+      (n.laneId && validLaneIds.has(n.laneId) ? n.laneId : '') ||
+      lanes[0]?.id ||
+      'ln_1';
+    const dur = Math.max(0, Number(n.durationMinutes) ?? 10);
+    const isAuto =
+      n.aiConfig?.mode === 'autonomous' ||
+      n.type === 'service_task' ||
+      n.type === 'script_task' ||
+      n.type === 'business_rule_task' ||
+      n.type === 'start' ||
+      n.type === 'end' ||
+      n.type === 'end_error' ||
+      isGatewayType(n.type);
+    return {
+      id,
+      laneId: resolvedLaneId,
+      type: n.type || 'user_task',
+      label: n.label || `AI Step ${idx + 1}`,
+      description: n.description || '',
+      x: 120 + (nodes.length + idx) * 210,
+      durationMinutes: dur,
+      minDurationMinutes: Math.max(0, Math.round(dur * 0.65)),
+      maxDurationMinutes: Math.max(dur, Math.round(dur * 1.6)),
+      costAmount: Math.max(0, Number(n.costAmount) ?? (isAuto ? 0.5 : 15)),
+      slaMinutes: n.slaMinutes && n.slaMinutes > 0 ? Math.round(n.slaMinutes) : undefined,
+      automated: isAuto,
+      itSystem: n.itSystem || undefined,
+      riskLevel: n.riskLevel || 'none',
+      regulationTag: n.regulationTag && n.regulationTag !== 'none' ? n.regulationTag : undefined,
+      controlId: n.controlId || undefined,
+      auditEvidence: n.auditEvidence || undefined,
+      ...(n.aiConfig ? { aiConfig: n.aiConfig } : {}),
+      ...(n.webhookUrl
+        ? {
+            webhookConfig: {
+              url: n.webhookUrl,
+              method: 'POST',
+              retryCount: 3,
+              payloadSample: '{"event":"step_executed"}',
+            },
+          }
+        : {}),
+    };
+  });
+
+  nodes = [...nodes, ...createdNodes];
+  const validNodeIds = new Set(nodes.map((n) => n.id));
+
+  const removeEdgeSet = new Set(patch.removeEdgeIds || []);
+  let edges = state.edges.filter(
+    (e) =>
+      !removeEdgeSet.has(e.id) &&
+      !removeNodeSet.has(e.sourceId) &&
+      !removeNodeSet.has(e.targetId)
+  );
+  const removedEdges = state.edges.length - edges.length;
+
+  const existingPair = new Set(edges.map((e) => `${e.sourceId}->${e.targetId}`));
+  const touchedGateways = new Set<string>();
+  let addedEdges = 0;
+
+  (patch.addEdges || []).forEach((e, idx) => {
+    const sourceId = (e.sourceTempId && nodeTempMap.get(e.sourceTempId)) || e.sourceId || '';
+    const targetId = (e.targetTempId && nodeTempMap.get(e.targetTempId)) || e.targetId || '';
+    if (!validNodeIds.has(sourceId) || !validNodeIds.has(targetId) || sourceId === targetId) return;
+    const key = `${sourceId}->${targetId}`;
+    if (existingPair.has(key)) return;
+    existingPair.add(key);
+    edges.push({
+      id: `fe_cp_${stamp}_${idx}`,
+      sourceId,
+      targetId,
+      conditionLabel: e.conditionLabel || undefined,
+      probabilityPct: Math.min(100, Math.max(1, Number(e.probabilityPct) || 100)),
+      isFallback: Boolean(e.isFallback),
+      ...(e.edgeKind ? { edgeKind: e.edgeKind } : {}),
+    });
+    addedEdges++;
+    const srcNode = nodes.find((n) => n.id === sourceId);
+    if (srcNode && isGatewayType(srcNode.type) && srcNode.type !== 'and_gateway') {
+      touchedGateways.add(sourceId);
+    }
+  });
+
+  touchedGateways.forEach((gwId) => {
+    edges = normalizeGatewayProbabilities(edges, gwId);
+  });
+
+  const addedDmnTables: FlowDmnTable[] = (patch.addDmnTables || []).slice(0, 4).map((dt, tIdx) => {
+    const inputs = (dt.inputs || []).slice(0, 6).map((inp, iIdx) => ({
+      id: `in_cp_${stamp}_${tIdx}_${iIdx}`,
+      name: inp.name || `input_${iIdx + 1}`,
+      type: inp.type || 'string',
+    }));
+    const outputs = (dt.outputs || [{ name: 'decision' }]).slice(0, 3).map((out, oIdx) => ({
+      id: `out_cp_${stamp}_${tIdx}_${oIdx}`,
+      name: out.name || `output_${oIdx + 1}`,
+    }));
+    const rules = (dt.rules || []).slice(0, 16).map((r, rIdx) => ({
+      id: `r_cp_${stamp}_${tIdx}_${rIdx}`,
+      inputExprs: inputs.map((_, iIdx) => r.inputExprs?.[iIdx] ?? '*'),
+      outputValues: outputs.map((_, oIdx) => r.outputValues?.[oIdx] ?? ''),
+      annotation: r.annotation || '',
+    }));
+    const linkedNodeId =
+      (dt.linkedNodeTempId && nodeTempMap.get(dt.linkedNodeTempId)) ||
+      (dt.linkedNodeId && validNodeIds.has(dt.linkedNodeId) ? dt.linkedNodeId : undefined);
+    return {
+      id: `dmn_cp_${stamp}_${tIdx}`,
+      name: dt.name || `AI Decision Table ${tIdx + 1}`,
+      linkedNodeId,
+      hitPolicy: dt.hitPolicy || 'FIRST',
+      inputs,
+      outputs,
+      rules,
+    };
+  });
+
+  const dmnTables = [...(state.dmnTables || []), ...addedDmnTables];
+  if (addedDmnTables.length > 0) {
+    nodes = nodes.map((n) => {
+      const linked = addedDmnTables.find((dt) => dt.linkedNodeId === n.id);
+      return linked ? { ...n, dmnTableId: linked.id } : n;
+    });
+  }
+
+  const finalNodes =
+    createdNodes.length > 0 || removeNodeSet.size > 0
+      ? computeSugiyamaAutoArrange(lanes, nodes, edges)
+      : nodes;
+
+  return {
+    state: {
+      ...state,
+      lanes,
+      nodes: finalNodes,
+      edges,
+      dmnTables,
+    },
+    summary: patch.summary || 'Applied AI workflow edits.',
+    delta: {
+      addedLanes: newLanes.length,
+      addedNodes: createdNodes.length,
+      updatedNodes,
+      removedNodes: state.nodes.length - (nodes.length - createdNodes.length),
+      addedEdges,
+      removedEdges,
+      addedDmnTables: addedDmnTables.length,
+    },
+  };
+}
+
+export function applyAllFlowOptimizations(
+  state: FlowState,
+  suggestions: FlowOptimizationSuggestion[]
+): FlowState {
+  return suggestions.reduce((curr, s) => applyFlowOptimization(curr, s), state);
+}
+
+export interface FlowOptimizationRoiPreview {
+  beforeP90Minutes: number;
+  afterP90Minutes: number;
+  p90DeltaMinutes: number;
+  beforeAvgCost: number;
+  afterAvgCost: number;
+  costDelta: number;
+  beforeSlaPassPct: number;
+  afterSlaPassPct: number;
+  slaDeltaPct: number;
+  beforeAutomatedPct: number;
+  afterAutomatedPct: number;
+}
+
+export function previewFlowOptimizationImpact(
+  state: FlowState,
+  suggestions: FlowOptimizationSuggestion[]
+): FlowOptimizationRoiPreview {
+  const beforeMc = runMonteCarloSimulation(state);
+  const beforeCx = computeFlowComplexityMetrics(state);
+  const afterState = applyAllFlowOptimizations(state, suggestions);
+  const afterMc = runMonteCarloSimulation(afterState);
+  const afterCx = computeFlowComplexityMetrics(afterState);
+  return {
+    beforeP90Minutes: beforeMc.p90Minutes,
+    afterP90Minutes: afterMc.p90Minutes,
+    p90DeltaMinutes: Math.round((afterMc.p90Minutes - beforeMc.p90Minutes) * 10) / 10,
+    beforeAvgCost: beforeMc.avgCost,
+    afterAvgCost: afterMc.avgCost,
+    costDelta: Math.round((afterMc.avgCost - beforeMc.avgCost) * 100) / 100,
+    beforeSlaPassPct: beforeMc.slaPassPct,
+    afterSlaPassPct: afterMc.slaPassPct,
+    slaDeltaPct: Math.round((afterMc.slaPassPct - beforeMc.slaPassPct) * 10) / 10,
+    beforeAutomatedPct: beforeCx.automatedPct,
+    afterAutomatedPct: afterCx.automatedPct,
+  };
+}
+
+export interface DmnQualityIssue {
+  id: string;
+  severity: 'error' | 'warning';
+  message: string;
+  ruleIds?: string[];
+}
+
+export function detectDmnIssues(table: FlowDmnTable): DmnQualityIssue[] {
+  const issues: DmnQualityIssue[] = [];
+  if (table.rules.length === 0) {
+    issues.push({
+      id: 'dmn_empty',
+      severity: 'error',
+      message: 'Decision table has no rules defined.',
+    });
+    return issues;
+  }
+
+  // Check duplicate/overlapping rule input signatures
+  const sigMap = new Map<string, string[]>();
+  table.rules.forEach((rule) => {
+    const sig = rule.inputExprs.map((e) => e.trim().toLowerCase() || '*').join(' | ');
+    const list = sigMap.get(sig) || [];
+    list.push(rule.id);
+    sigMap.set(sig, list);
+  });
+  sigMap.forEach((ruleIds, sig) => {
+    if (ruleIds.length > 1) {
+      issues.push({
+        id: `dmn_dup_${ruleIds[0]}`,
+        severity: table.hitPolicy === 'UNIQUE' ? 'error' : 'warning',
+        message: `Rules share identical conditions (${sig}). ${
+          table.hitPolicy === 'UNIQUE'
+            ? 'Violates UNIQUE hit policy.'
+            : 'Consider tightening conditions or merging.'
+        }`,
+        ruleIds,
+      });
+    }
+  });
+
+  // Check wildcard catch-all fallback coverage
+  const hasCatchAll = table.rules.some((r) =>
+    r.inputExprs.every((e) => {
+      const t = e.trim();
+      return t === '' || t === '*' || t === '-';
+    })
+  );
+  if (!hasCatchAll) {
+    issues.push({
+      id: 'dmn_missing_fallback',
+      severity: 'warning',
+      message: 'No catch-all fallback rule (*) found — unmatched inputs may leave gateway routing undefined.',
+    });
+  }
+
+  return issues;
+}
+
+export function exportFlowToStepFunctionsAsl(title: string, state: FlowState): string {
+  const startNode = state.nodes.find((n) => n.type === 'start') || state.nodes[0];
+  const nodeMap = new Map(state.nodes.map((n) => [n.id, n]));
+  const stateName = (id: string) => {
+    const n = nodeMap.get(id);
+    const clean = (n?.label || id).replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    return `${clean || 'Step'}_${id.slice(-4)}`;
+  };
+
+  const states: Record<string, Record<string, unknown>> = {};
+  state.nodes.forEach((node) => {
+    const sName = stateName(node.id);
+    const out = state.edges.filter((e) => e.sourceId === node.id && e.edgeKind !== 'message');
+
+    if (node.type === 'end') {
+      states[sName] = { Type: 'Succeed', Comment: node.description || node.label };
+      return;
+    }
+    if (node.type === 'end_error') {
+      states[sName] = {
+        Type: 'Fail',
+        Error: 'ProcessError',
+        Cause: node.description || node.label,
+      };
+      return;
+    }
+    if (node.type === 'timer_event') {
+      states[sName] = {
+        Type: 'Wait',
+        Seconds: Math.max(10, Math.round(node.durationMinutes * 60)),
+        ...(out[0] ? { Next: stateName(out[0].targetId) } : { End: true }),
+      };
+      return;
+    }
+    if (isGatewayType(node.type) && node.type !== 'and_gateway' && out.length > 1) {
+      const fallback = out.find((e) => e.isFallback) || out[out.length - 1];
+      const choices = out
+        .filter((e) => e.id !== fallback.id)
+        .map((e, idx) => ({
+          Variable: '$.route',
+          StringEquals: e.conditionLabel || `branch_${idx + 1}`,
+          Next: stateName(e.targetId),
+        }));
+      states[sName] = {
+        Type: 'Choice',
+        Comment: node.label,
+        Choices: choices,
+        Default: stateName(fallback.targetId),
+      };
+      return;
+    }
+    if (node.type === 'and_gateway' && out.length > 1) {
+      states[sName] = {
+        Type: 'Parallel',
+        Comment: node.label,
+        Branches: out.map((e) => ({
+          StartAt: stateName(e.targetId),
+          States: {
+            [stateName(e.targetId)]: {
+              Type: 'Pass',
+              End: true,
+            },
+          },
+        })),
+        End: true,
+      };
+      return;
+    }
+
+    const isAi = Boolean(node.aiConfig);
+    states[sName] = {
+      Type: 'Task',
+      Comment: `${node.description || node.label}${
+        node.aiConfig ? ` [AI ${node.aiConfig.mode}: ${node.aiConfig.model || 'gemini-4-hydrogen'}]` : ''
+      }`,
+      Resource: isAi
+        ? 'arn:aws:states:::bedrock:invokeModel'
+        : node.webhookConfig?.url
+        ? node.webhookConfig.url
+        : `arn:aws:lambda:us-east-1:000000000000:function:${sName.toLowerCase()}`,
+      ...(node.slaMinutes ? { TimeoutSeconds: Math.max(30, Math.round(node.slaMinutes * 60)) } : {}),
+      ...(node.aiConfig || node.type === 'service_task'
+        ? {
+            Retry: [
+              {
+                ErrorEquals: ['States.TaskFailed', 'States.Timeout'],
+                IntervalSeconds: 2,
+                MaxAttempts: node.webhookConfig?.retryCount ?? 3,
+                BackoffRate: 2.0,
+              },
+            ],
+          }
+        : {}),
+      ...(out[0] ? { Next: stateName(out[0].targetId) } : { End: true }),
+    };
+  });
+
+  return JSON.stringify(
+    {
+      Comment: `${title} — Exported from Calque Flow`,
+      StartAt: startNode ? stateName(startNode.id) : Object.keys(states)[0] || 'Start',
+      States: states,
+    },
+    null,
+    2
+  );
 }
 
 export function syncFlowToPreviewElements(title: string, state: FlowState): ExcalidrawElement[] {

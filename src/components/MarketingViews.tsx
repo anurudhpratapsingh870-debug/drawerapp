@@ -1008,17 +1008,17 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
             Trace, Huddle, and Schema are free forever for solo builders. Upgrade to Calque Plus or Team for cloud collections, 24h Open Sessions, embeds, and SSO.
           </p>
 
-          {/* Pill Billing Cycle Toggle (pricing-tab-default + pricing-tab-selected) */}
-          <div className="pt-2 flex flex-wrap items-center gap-2">
+          {/* Segmented Billing Cycle Toggle */}
+          <div className="pt-2 inline-flex items-center gap-1 p-1 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
             <button
               type="button"
               data-testid="pricing-billing-monthly"
               aria-pressed={billingCycle === 'monthly'}
               onClick={() => setBillingCycle('monthly')}
-              className={`min-h-[40px] px-4 rounded-[8px] text-[15px] font-medium tracking-[-0.10px] transition-all active:scale-[0.97] cursor-pointer ${
+              className={`min-h-[34px] px-4 rounded-[7px] text-[13.5px] font-medium transition-all cursor-pointer ${
                 billingCycle === 'monthly'
-                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                  : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22]'
+                  ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-sm'
+                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
               Monthly
@@ -1028,14 +1028,14 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               data-testid="pricing-billing-annual"
               aria-pressed={billingCycle === 'annual'}
               onClick={() => setBillingCycle('annual')}
-              className={`min-h-[40px] px-4 rounded-[8px] text-[15px] font-medium tracking-[-0.10px] transition-all active:scale-[0.97] cursor-pointer inline-flex items-center gap-2 ${
+              className={`min-h-[34px] px-4 rounded-[7px] text-[13.5px] font-medium transition-all cursor-pointer inline-flex items-center gap-2 ${
                 billingCycle === 'annual'
-                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                  : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22]'
+                  ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#6366f1] shadow-sm'
+                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
               <span>Annual</span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-85">-20%</span>
+              <span className="font-mono text-[10.5px] uppercase tracking-[0.04em] opacity-90">-20%</span>
             </button>
           </div>
         </div>
@@ -1100,11 +1100,11 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
           {/* PLUS (RECOMMENDED) */}
           <article
             data-testid="pricing-card-plus"
-            className="rounded-[12px] border-2 border-[#000000] dark:border-[#ffffff] bg-[#ffffff] dark:bg-[#141416] p-6 flex flex-col justify-between"
+            className="rounded-[12px] border-2 border-[#4f46e5] dark:border-[#6366f1] bg-[var(--velum-surface)] p-6 flex flex-col justify-between shadow-[0_8px_28px_-8px_rgba(79,70,229,0.16)]"
           >
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="inline-block px-2.5 py-1 rounded-[6px] bg-[#dceeb1] text-[#000000] font-mono text-[11px] uppercase tracking-[0.60px] font-medium">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4f46e5] dark:text-[#a5b4fc]">
                   Plus Edition · Most Popular
                 </span>
               </div>
@@ -1627,46 +1627,48 @@ export function RoadmapMarketingView() {
     key: RoadmapItem['status'];
     title: string;
     subtitle: string;
-    bgClass: string;
+    dotClass: string;
   }[] = [
     {
       key: 'backlog',
       title: 'Planned',
       subtitle: 'Queued for upcoming cycles',
-      bgClass: 'bg-[#f7f7f5] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff]',
+      dotClass: 'bg-slate-400',
     },
     {
       key: 'in_progress',
       title: 'In Craft',
       subtitle: 'Currently in active engineering',
-      bgClass: 'bg-[#f4ecd6] text-[#000000]',
+      dotClass: 'bg-amber-500',
     },
     {
       key: 'shipped',
       title: 'Shipped',
       subtitle: 'Live in Calque Studio today',
-      bgClass: 'bg-[#c8e6cd] text-[#000000]',
+      dotClass: 'bg-emerald-500',
     },
   ];
 
   return (
-    <div className="bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff] transition-colors">
-      <div className="max-w-[1280px] mx-auto pt-14 sm:pt-20 pb-24 px-5 sm:px-8 lg:px-12">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-10 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
-          <div className="space-y-3">
-            <p className="figma-eyebrow">Public Release Log</p>
-            <h1 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
+    <div className="bg-[var(--velum-bg)] text-[var(--velum-ink)] transition-colors">
+      <div className="max-w-[1280px] mx-auto pt-12 sm:pt-16 pb-24 px-5 sm:px-8 lg:px-12">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[var(--velum-border)]">
+          <div className="space-y-2.5">
+            <p className="text-[12px] font-medium text-[#4f46e5] dark:text-[#818cf8]">
+              Public Release Log
+            </p>
+            <h1 className="figma-display-lg text-[var(--velum-ink)]">
               Product Releases &amp; Roadmap
             </h1>
-            <p className="text-[18px] font-light leading-[1.45] max-w-xl">
+            <p className="text-[15.5px] text-[var(--velum-ink-muted)] leading-[1.5] max-w-xl">
               Track what has shipped in Calque Studio and upvote the capabilities you want prioritized next.
             </p>
           </div>
 
           <div className="relative w-full md:w-80">
             <IconSearch
-              size={16}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 opacity-60 pointer-events-none"
+              size={15}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--velum-ink-muted)] pointer-events-none"
             />
             <input
               type="text"
@@ -1674,44 +1676,45 @@ export function RoadmapMarketingView() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter capabilities..."
               aria-label="Filter roadmap capabilities"
-              className="figma-input w-full pl-10 text-[16px]"
+              className="figma-input w-full pl-10 text-[14px]"
             />
           </div>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {columns.map((col) => {
             const colItems = filtered.filter((it) => it.status === col.key);
             return (
               <div
                 key={col.key}
-                className={`rounded-[12px] p-6 flex flex-col ${col.bgClass}`}
+                className="rounded-[12px] p-4 bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)] flex flex-col"
               >
-                <div className="flex items-center justify-between pb-4 mb-4 border-b border-black/10 dark:border-white/10">
+                <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--velum-border)]">
                   <div>
-                    <div className="font-sans text-[22px] font-semibold tracking-[-0.02em]">
-                      {col.title}
+                    <div className="flex items-center gap-2 font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--velum-ink)]">
+                      <span className={`w-2 h-2 rounded-full ${col.dotClass}`} aria-hidden="true" />
+                      <span>{col.title}</span>
                     </div>
-                    <p className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-70 mt-0.5">
+                    <p className="text-[12px] text-[var(--velum-ink-muted)] mt-0.5">
                       {col.subtitle}
                     </p>
                   </div>
-                  <span className="w-8 h-8 rounded-[8px] bg-[#ffffff] text-[#000000] font-mono text-[12px] font-semibold flex items-center justify-center">
+                  <span className="font-mono text-[12px] tabular-nums font-medium text-[var(--velum-ink-muted)]">
                     {colItems.length}
                   </span>
                 </div>
 
-                <div className="space-y-3.5 flex-1">
+                <div className="space-y-2.5 flex-1">
                   {colItems.map((item) => {
                     const voted = !!votedIds[item.id];
                     return (
                       <div
                         key={item.id}
-                        className="p-4 rounded-[10px] bg-[#ffffff] text-[#000000] border border-[#e6e6e6] flex items-start justify-between gap-3"
+                        className="p-3.5 rounded-[10px] bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border)] flex items-start justify-between gap-3 transition-colors hover:border-[var(--velum-border-strong)]"
                       >
                         <div className="min-w-0">
-                          <div className="text-[15px] font-semibold leading-snug">{item.title}</div>
-                          <p className="text-[13.5px] font-light mt-1 leading-[1.45] opacity-85">
+                          <div className="text-[14px] font-semibold leading-snug">{item.title}</div>
+                          <p className="text-[13px] text-[var(--velum-ink-muted)] mt-1 leading-[1.45]">
                             {item.description}
                           </p>
                         </div>
@@ -1720,13 +1723,13 @@ export function RoadmapMarketingView() {
                           onClick={() => handleVote(item.id)}
                           aria-label={`Upvote ${item.title}`}
                           aria-pressed={voted}
-                          className={`inline-flex items-center justify-center gap-1 min-h-[32px] px-3 rounded-[6px] text-[12px] font-mono font-medium transition-all active:scale-[0.96] cursor-pointer shrink-0 ${
+                          className={`inline-flex items-center justify-center gap-1 min-h-[30px] px-2.5 rounded-[6px] text-[12px] font-mono tabular-nums font-medium transition-all active:scale-[0.96] cursor-pointer shrink-0 ${
                             voted
-                              ? 'bg-[#000000] text-[#ffffff]'
-                              : 'bg-[#f7f7f5] text-[#000000] border border-[#e6e6e6] hover:bg-[#ebebea]'
+                              ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#6366f1]'
+                              : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] border border-[var(--velum-border)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)]'
                           }`}
                         >
-                          <IconUpvote size={12} filled={voted} />
+                          <IconUpvote size={11} filled={voted} />
                           <span>{item.votes}</span>
                         </button>
                       </div>

@@ -115,8 +115,9 @@ test('Architect Governance Engine extracts Models, BOM, and Rule checks from can
   assert.ok(bom.defaultProposalMarkdown.includes('Checkout Core'));
 
   const rules = evaluateArchitectureRules(els);
-  assert.equal(rules.length, 6);
+  assert.equal(rules.length, 7);
   assert.equal(rules.find((r) => r.id === 'rule_boundary')?.status, 'pass');
   assert.equal(rules.find((r) => r.id === 'rule_protocols')?.status, 'pass');
   assert.equal(rules.find((r) => r.id === 'rule_orphans')?.status, 'pass');
+  assert.equal(rules.find((r) => r.id === 'rule_secrets')?.status, 'pass');
 });

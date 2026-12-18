@@ -19,6 +19,7 @@ import {
   analyzePlanDependencies,
   applyPlanAutomationRules,
   autoResolveConflicts,
+  capacityAwareAutoResolve,
   cascadeShiftDownstream,
   computePlanMetrics,
   computeTotalCustomerArr,
@@ -31,7 +32,9 @@ import {
   getNextPlanKey,
   hydratePlanState,
   parsePlanCsvToItems,
+  promoteSubtaskToItem,
   rolloverActiveSprint,
+  spawnNextRecurringItem,
   syncPlanToPreviewElements,
 } from '../../utils/planEngine';
 import { resolveSceneSubApp } from '../../utils/subAppEngine';
@@ -154,6 +157,10 @@ export function PlanStudioApp({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [multiSelectedIds, setMultiSelectedIds] = useState<Set<string>>(() => new Set());
   const undoActionRef = useRef<(() => void) | null>(null);
+  const historyPastRef = useRef<PlanState[]>([]);
+  const historyFutureRef = useRef<PlanState[]>([]);
+  const planStateRef = useRef(planState);
+  planStateRef.current = planState;
 
   const sceneIdRef = useRef(scene.id);
   const csvFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -167,6 +174,8 @@ export function PlanStudioApp({
       setTitleDraft(scene.title);
       setSelectedItemId(null);
       setMultiSelectedIds(new Set());
+      historyPastRef.current = [];
+      historyFutureRef.current = [];
       setBoardMenuOpen(false);
       setTemplateMenuOpen(false);
       setConflictsOpen(false);
@@ -197,7 +206,11 @@ export function PlanStudioApp({
   }, []);
 
   const commitPlanState = useCallback(
-    (nextState: PlanState, overrideTitle?: string) => {
+    (nextState: PlanState, overrideTitle?: string, opts?: { skipHistory?: boolean }) => {
+      if (!opts?.skipHistory && nextState !== planStateRef.current) {
+        historyPastRef.current = [...historyPastRef.current.slice(-39), planStateRef.current];
+        historyFutureRef.current = [];
+      }
       const nextTitle = overrideTitle !== undefined ? overrideTitle : scene.title;
       setPlanState(nextState);
       const previewElements = syncPlanToPreviewElements(nextTitle, nextState);
@@ -214,6 +227,22 @@ export function PlanStudioApp({
     },
     [onUpdateScene, scene]
   );
+
+  const handleUndo = useCallback(() => {
+    const prev = historyPastRef.current.pop();
+    if (!prev) return;
+    historyFutureRef.current = [...historyFutureRef.current.slice(-39), planStateRef.current];
+    commitPlanState(prev, undefined, { skipHistory: true });
+    showToast('Undid last change');
+  }, [commitPlanState, showToast]);
+
+  const handleRedo = useCallback(() => {
+    const next = historyFutureRef.current.pop();
+    if (!next) return;
+    historyPastRef.current = [...historyPastRef.current.slice(-39), planStateRef.current];
+    commitPlanState(next, undefined, { skipHistory: true });
+    showToast('Redid change');
+  }, [commitPlanState, showToast]);
 
   const analysis = useMemo(() => analyzePlanDependencies(planState.items), [planState.items]);
   const metrics = useMemo(
@@ -330,6 +359,8 @@ export function PlanStudioApp({
     (id: string, patch: Partial<PlanItem>) => {
       const previousState = planState;
       let triggeredNote = '';
+      let spawnedRecurring: PlanItem | null = null;
+      const targetItem = planState.items.find((i) => i.id === id);
       const nextItems = planState.items.map((item) => {
         if (item.id !== id) return item;
         const merged = { ...item, ...patch };
@@ -337,31 +368,79 @@ export function PlanStudioApp({
         if (auto.triggeredRuleNames.length > 0) {
           triggeredNote = auto.triggeredRuleNames[0];
         }
+        if (
+          item.status !== 'shipped' &&
+          auto.item.status === 'shipped' &&
+          auto.item.recurrence &&
+          auto.item.recurrence !== 'none'
+        ) {
+          spawnedRecurring = spawnNextRecurringItem(auto.item, planState.items);
+        }
         return auto.item;
       });
-      const maxEnd = nextItems.reduce(
+      const finalItems = spawnedRecurring ? [...nextItems, spawnedRecurring] : nextItems;
+      const maxEnd = finalItems.reduce(
         (max, it) => Math.max(max, it.startWeek + it.durationWeeks + 1),
         planState.totalWeeks
       );
       commitPlanState({
         ...planState,
         totalWeeks: Math.max(planState.totalWeeks, maxEnd),
-        items: nextItems,
+        items: finalItems,
       });
-      const targetItem = planState.items.find((i) => i.id === id);
-      if (patch.status) {
+      if (spawnedRecurring) {
+        showToast(
+          `Shipped ${targetItem?.key || 'item'} · Scheduled next ${(spawnedRecurring as PlanItem).key}`,
+          () => commitPlanState(previousState, undefined, { skipHistory: true })
+        );
+      } else if (patch.status) {
         showToast(
           `${targetItem?.key || 'Item'} → ${PLAN_STATUS_LABELS[patch.status]}`,
-          () => commitPlanState(previousState)
+          () => commitPlanState(previousState, undefined, { skipHistory: true })
         );
       } else if (patch.priority) {
         showToast(
           `${targetItem?.key || 'Item'} → ${patch.priority.toUpperCase()}`,
-          () => commitPlanState(previousState)
+          () => commitPlanState(previousState, undefined, { skipHistory: true })
         );
       } else if (triggeredNote) {
-        showToast(`Rule fired: ${triggeredNote}`, () => commitPlanState(previousState));
+        showToast(
+          `Rule fired: ${triggeredNote}`,
+          () => commitPlanState(previousState, undefined, { skipHistory: true })
+        );
       }
+    },
+    [commitPlanState, planState, showToast]
+  );
+
+  const handlePromoteSubtask = useCallback(
+    (parentId: string, subtaskId: string) => {
+      const parent = planState.items.find((i) => i.id === parentId);
+      if (!parent) return;
+      const promoted = promoteSubtaskToItem(parent, subtaskId, planState.items);
+      if (!promoted) return;
+      const nextItems = planState.items.map((it) =>
+        it.id === parentId ? promoted.updatedParent : it
+      );
+      nextItems.push(promoted.newItem);
+      commitPlanState({ ...planState, items: nextItems });
+      showToast(`Promoted subtask to ${promoted.newItem.key}`);
+    },
+    [commitPlanState, planState, showToast]
+  );
+
+  const handlePromoteTopScored = useCallback(
+    (itemIds: string[]) => {
+      if (itemIds.length === 0) return;
+      const activeSprint =
+        planState.sprints.find((s) => s.id === planState.activeSprintId) || planState.sprints[0];
+      const startWeek = activeSprint ? activeSprint.startWeek : 0;
+      const idSet = new Set(itemIds);
+      const nextItems = planState.items.map((it) =>
+        idSet.has(it.id) ? { ...it, status: 'planned' as PlanStatus, startWeek } : it
+      );
+      commitPlanState({ ...planState, items: nextItems });
+      showToast(`Promoted ${itemIds.length} top-scored item${itemIds.length === 1 ? '' : 's'} into ${activeSprint?.name || 'active sprint'}`);
     },
     [commitPlanState, planState, showToast]
   );
@@ -489,6 +568,20 @@ export function PlanStudioApp({
         return;
       }
 
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !isEditingField) {
+        if (e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) handleRedo();
+          else handleUndo();
+          return;
+        }
+        if (e.key.toLowerCase() === 'y' && !e.shiftKey) {
+          e.preventDefault();
+          handleRedo();
+          return;
+        }
+      }
+
       if (isEditingField || e.metaKey || e.ctrlKey || e.altKey) return;
 
       const viewByKey: Record<string, PlanViewMode> = {
@@ -586,6 +679,8 @@ export function PlanStudioApp({
     filteredItems,
     handleBulkUpdateItems,
     handleCreateItem,
+    handleRedo,
+    handleUndo,
     handleUpdateItem,
     moreOpsOpen,
     multiSelectedIds,
@@ -629,7 +724,29 @@ export function PlanStudioApp({
     });
     showToast(
       `Resolved ${result.shiftedCount} schedule conflict${result.shiftedCount === 1 ? '' : 's'}`,
-      () => commitPlanState(previousState)
+      () => commitPlanState(previousState, undefined, { skipHistory: true })
+    );
+  }, [commitPlanState, planState, showToast]);
+
+  const handleCapacityAwareResolve = useCallback(() => {
+    const previousState = planState;
+    const result = capacityAwareAutoResolve(planState.items, planState.squads, planState.sprints);
+    if (result.shiftedCount === 0 && result.leveledCount === 0) {
+      showToast('Dependencies and squad capacities are already balanced');
+      return;
+    }
+    const maxEnd = result.items.reduce(
+      (max, it) => Math.max(max, it.startWeek + it.durationWeeks + 1),
+      planState.totalWeeks
+    );
+    commitPlanState({
+      ...planState,
+      totalWeeks: Math.max(planState.totalWeeks, maxEnd),
+      items: result.items,
+    });
+    showToast(
+      `Aligned ${result.shiftedCount} conflict${result.shiftedCount === 1 ? '' : 's'} · Leveled ${result.leveledCount} overloaded item${result.leveledCount === 1 ? '' : 's'}`,
+      () => commitPlanState(previousState, undefined, { skipHistory: true })
     );
   }, [commitPlanState, planState, showToast]);
 
@@ -1357,6 +1474,17 @@ export function PlanStudioApp({
                     type="button"
                     onClick={() => {
                       setConflictsOpen(false);
+                      handleCapacityAwareResolve();
+                    }}
+                    data-testid="plan-capacity-resolve-btn"
+                    className="w-full h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11.5px] font-medium cursor-pointer transition-colors"
+                  >
+                    Capacity-Aware Leveling
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConflictsOpen(false);
                       handleAutoResolveConflicts();
                     }}
                     data-testid="plan-auto-resolve-btn"
@@ -1644,6 +1772,7 @@ export function PlanStudioApp({
                   selectedItemId={selectedItemId}
                   onSelectItem={setSelectedItemId}
                   onUpdateItem={handleUpdateItem}
+                  onPromoteTopScored={handlePromoteTopScored}
                 />
               )}
 
@@ -1656,6 +1785,7 @@ export function PlanStudioApp({
                   }
                   onRolloverSprint={handleRolloverSprint}
                   onPromoteToDeck={onPromoteBoard ? () => onPromoteBoard('board-to-deck') : undefined}
+                  onSelectItem={setSelectedItemId}
                 />
               )}
             </>
@@ -1690,7 +1820,7 @@ export function PlanStudioApp({
             <div className="h-4 w-px bg-[var(--velum-border)]" />
             <div className="flex items-center gap-1">
               <span className="text-[var(--velum-ink-muted)] text-[11px]">Status:</span>
-              {(['planned', 'in_progress', 'review', 'done'] as PlanStatus[]).map((st) => (
+              {(['planned', 'in_progress', 'review', 'shipped'] as PlanStatus[]).map((st) => (
                 <button
                   key={st}
                   type="button"
@@ -1733,6 +1863,7 @@ export function PlanStudioApp({
           onClose={() => setSelectedItemId(null)}
           onUpdate={(patch) => selectedItem && handleUpdateItem(selectedItem.id, patch)}
           onUpdateAnyItem={handleUpdateItem}
+          onPromoteSubtask={handlePromoteSubtask}
           onDelete={() => selectedItem && handleDeleteItem(selectedItem.id)}
           onOpenLinkedScene={(linkedId) => onSwitchScene(linkedId)}
         />
@@ -1871,7 +2002,7 @@ export function PlanStudioApp({
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[12px] text-[var(--velum-ink-muted)]">
-                  Starts {formatWeekLabel(aiStartWeek)} · Auto-links Finish-to-Start blockers
+                  Starts {formatWeekLabel(aiStartWeek, planState.quarterStartIso)} · Auto-links Finish-to-Start blockers
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -1916,7 +2047,7 @@ export function PlanStudioApp({
                               <span className="font-semibold truncate">{it.title}</span>
                             </div>
                             <div className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">
-                              {sq?.name || 'Squad'} · {formatWeekLabel(it.startWeek)} ({it.durationWeeks}w) · {it.points} pts · {PLAN_STATUS_LABELS[it.status]}
+                              {sq?.name || 'Squad'} · {formatWeekLabel(it.startWeek, planState.quarterStartIso)} ({it.durationWeeks}w) · {it.points} pts · {PLAN_STATUS_LABELS[it.status]}
                             </div>
                           </div>
                           <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)] shrink-0">

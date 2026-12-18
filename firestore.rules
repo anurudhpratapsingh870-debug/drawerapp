@@ -364,7 +364,7 @@ service cloud.firestore {
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
           && (
-            (isWorkspaceEditor(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'shareMode', 'shareId', 'appType', 'proposalMarkdown', 'architectureReview', 'pages', 'activePageId', 'guides', 'bookmarks', 'elements', 'appState', 'updatedAt']))
+            (isWorkspaceEditor(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'folderId', 'tags', 'isFavorite', 'isTrashed', 'shareMode', 'shareId', 'appType', 'proposalMarkdown', 'architectureReview', 'studioData', 'pages', 'activePageId', 'guides', 'bookmarks', 'elements', 'appState', 'updatedAt']))
           );
         allow delete: if isVerified() && isValidId(workspaceId) && isValidId(sceneId) && isWorkspaceEditor(workspaceId);
 
@@ -411,7 +411,8 @@ service cloud.firestore {
             && incoming().createdAt == existing().createdAt
             && incoming().updatedAt == request.time
             && (
-              (isWorkspaceMember(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'replies', 'text', 'updatedAt']))
+              (isWorkspaceMember(workspaceId) && incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'replies', 'updatedAt']))
+              || ((existing().authorId == request.auth.uid || isWorkspaceAdmin(workspaceId)) && incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'replies', 'text', 'updatedAt']))
             );
           allow delete: if isVerified()
             && isValidId(workspaceId)
@@ -470,8 +471,8 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          (isVerified() && existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'shareMode', 'appType', 'proposalMarkdown', 'architectureReview', 'elements', 'appState', 'updatedAt']))
-          || (existing().shareMode == 'edit' && incoming().shareMode == existing().shareMode && incoming().diff(existing()).affectedKeys().hasOnly(['appType', 'proposalMarkdown', 'architectureReview', 'elements', 'appState', 'updatedAt']))
+          (isVerified() && existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'shareMode', 'appType', 'proposalMarkdown', 'architectureReview', 'studioData', 'elements', 'appState', 'updatedAt']))
+          || (existing().shareMode == 'edit' && incoming().shareMode == existing().shareMode && incoming().diff(existing()).affectedKeys().hasOnly(['appType', 'proposalMarkdown', 'architectureReview', 'studioData', 'elements', 'appState', 'updatedAt']))
         );
       allow delete: if isVerified() && isValidId(shareId) && existing().ownerId == request.auth.uid;
     }

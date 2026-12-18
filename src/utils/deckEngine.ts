@@ -115,6 +115,8 @@ export interface DeckSlide {
   wordCloudEntries?: DeckWordCloudEntry[];
   codeBlock?: { language: string; code: string } | null;
   quoteCallout?: { quote: string; author: string } | null;
+  tableData?: { headers: string[]; rows: string[][] } | null;
+  customSvg?: string;
   mediaUrl?: string;
   narration?: DeckSlideNarration | null;
   speakerNotes: string;
@@ -3070,4 +3072,267 @@ export function exportDeckToPdfBytes(
 
   return strToU8(chunks.join(''));
 }
+
+// ============================================================================
+// AI-NATIVE DECK ENGINE HELPERS (COPILOT PATCH, SVG SANITIZER, BUDGET, METRICS)
+// ============================================================================
+
+export function sanitizeDeckSvg(raw: string | undefined | null): string {
+  if (!raw || typeof raw !== 'string') return '';
+  let out = raw.trim();
+  if (!out) return '';
+  // Strip dangerous tags and blocks
+  out = out.replace(/<(script|foreignObject|iframe|object|embed|link|meta|style)[\s\S]*?<\/\1>/gi, '');
+  out = out.replace(/<(script|foreignObject|iframe|object|embed|link|meta|base)[^>]*\/?>/gi, '');
+  // Strip inline event handlers
+  out = out.replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  // Strip javascript: / vbscript: / data:text/html URIs
+  out = out.replace(/(href|xlink:href|src)\s*=\s*("|\')\s*(javascript:|vbscript:|data:\s*text\/html)[\s\S]*?\2/gi, '$1=""');
+  if (!/^<svg[\s>]/i.test(out)) return '';
+  return out.slice(0, 12000);
+}
+
+export interface DeckSpeakingBudget {
+  totalWords: number;
+  totalSeconds: number;
+  perSlide: Array<{ slideId: string; words: number; seconds: number }>;
+  formattedTotal: string;
+}
+
+export function computeDeckSpeakingBudget(
+  slides: DeckSlide[],
+  wordsPerMinute = 130
+): DeckSpeakingBudget {
+  const wpm = Math.max(80, wordsPerMinute);
+  let totalWords = 0;
+  let totalSeconds = 0;
+  const perSlide = slides
+    .filter((s) => !s.hidden)
+    .map((s) => {
+      const words = s.speakerNotes.trim() ? s.speakerNotes.trim().split(/\s+/).length : 0;
+      const seconds = Math.max(15, Math.round((words / wpm) * 60));
+      totalWords += words;
+      totalSeconds += seconds;
+      return { slideId: s.id, words, seconds };
+    });
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return {
+    totalWords,
+    totalSeconds,
+    perSlide,
+    formattedTotal: mins > 0 ? `${mins}m ${String(secs).padStart(2, '0')}s` : `${secs}s`,
+  };
+}
+
+export function resetDeckSlidePollVotes(state: DeckState, slideId: string): DeckState {
+  return {
+    ...state,
+    slides: state.slides.map((s) => {
+      if (s.id !== slideId) return s;
+      return {
+        ...s,
+        poll: s.poll
+          ? {
+              ...s.poll,
+              revealed: false,
+              options: s.poll.options.map((o) => ({ ...o, votes: 0 })),
+              ratingScores: s.poll.ratingScores ? [0, 0, 0, 0, 0] : undefined,
+            }
+          : s.poll,
+        wordCloudEntries: s.wordCloudEntries ? [] : s.wordCloudEntries,
+      };
+    }),
+  };
+}
+
+export function extractDeckWorkspaceMetrics(
+  allScenes: SceneDocument[],
+  excludeSceneId?: string
+): string {
+  const lines: string[] = [];
+  allScenes
+    .filter((s) => !s.isTrashed && s.id !== excludeSceneId)
+    .slice(0, 10)
+    .forEach((s) => {
+      const sd = (s.studioData || {}) as {
+        plan?: { issues?: Array<{ status?: string; arrImpact?: number; key?: string; title?: string }> };
+        schema?: { nodes?: Array<{ name?: string; title?: string; monthlyCost?: number }> };
+        atlas?: { nodes?: Array<{ title?: string; healthStatus?: string; monthlyCostUsd?: number }> };
+        frame?: { artboards?: Array<{ name?: string }> };
+      };
+      if (sd.plan && Array.isArray(sd.plan.issues) && sd.plan.issues.length > 0) {
+        const done = sd.plan.issues.filter((i) => i.status === 'done').length;
+        const arr = sd.plan.issues.reduce((sum, i) => sum + (Number(i.arrImpact) || 0), 0);
+        lines.push(`Plan "${s.title}": ${sd.plan.issues.length} issues (${done} done)${arr > 0 ? `, $${Math.round(arr / 1000)}k ARR impact` : ''}`);
+      } else if (sd.schema && Array.isArray(sd.schema.nodes) && sd.schema.nodes.length > 0) {
+        const cost = sd.schema.nodes.reduce((sum, n) => sum + (Number(n.monthlyCost) || 0), 0);
+        lines.push(`Schema "${s.title}": ${sd.schema.nodes.length} nodes${cost > 0 ? `, ~$${Math.round(cost)}/mo` : ''}`);
+      } else if (sd.atlas && Array.isArray(sd.atlas.nodes) && sd.atlas.nodes.length > 0) {
+        const outages = sd.atlas.nodes.filter((n) => n.healthStatus === 'outage').length;
+        const cost = sd.atlas.nodes.reduce((sum, n) => sum + (Number(n.monthlyCostUsd) || 0), 0);
+        lines.push(`Atlas "${s.title}": ${sd.atlas.nodes.length} nodes${outages > 0 ? `, ${outages} outage` : ''}${cost > 0 ? `, $${Math.round(cost)}/mo` : ''}`);
+      } else if (sd.frame && Array.isArray(sd.frame.artboards) && sd.frame.artboards.length > 0) {
+        lines.push(`Frame "${s.title}": ${sd.frame.artboards.length} screens (${sd.frame.artboards.slice(0, 3).map((a) => a.name).join(', ')})`);
+      } else if (s.title) {
+        lines.push(`Board "${s.title}"`);
+      }
+    });
+  return lines.join('\n').slice(0, 2400);
+}
+
+export interface DeckAiEditPatch {
+  summary: string;
+  updateSlides?: Array<{
+    id?: string;
+    layout?: DeckSlideLayout;
+    surface?: DeckSlideSurface;
+    kicker?: string;
+    title?: string;
+    subtitle?: string;
+    bullets?: string[];
+    metrics?: Array<{ label: string; value: string; delta: string }>;
+    tableData?: { headers: string[]; rows: string[][] };
+    customSvg?: string;
+    speakerNotes?: string;
+  }>;
+  addSlides?: Array<{
+    layout: DeckSlideLayout;
+    surface?: DeckSlideSurface;
+    kicker?: string;
+    title: string;
+    subtitle?: string;
+    bullets?: string[];
+    metrics?: Array<{ label: string; value: string; delta: string }>;
+    tableData?: { headers: string[]; rows: string[][] };
+    customSvg?: string;
+    speakerNotes?: string;
+  }>;
+  removeSlideIds?: string[];
+}
+
+export interface DeckAiPatchResult {
+  nextState: DeckState;
+  summary: string;
+  delta: {
+    addedSlides: number;
+    updatedSlides: number;
+    removedSlides: number;
+  };
+}
+
+export function applyDeckAiEditPatch(
+  state: DeckState,
+  patch: DeckAiEditPatch,
+  activeSlideId?: string
+): DeckAiPatchResult {
+  let nextSlides = [...state.slides];
+  let addedSlides = 0;
+  let updatedSlides = 0;
+  let removedSlides = 0;
+
+  if (Array.isArray(patch.updateSlides)) {
+    nextSlides = nextSlides.map((slide) => {
+      const upd = patch.updateSlides!.find(
+        (u) => (u.id && u.id === slide.id) || (!u.id && activeSlideId && slide.id === activeSlideId)
+      );
+      if (!upd) return slide;
+      updatedSlides += 1;
+      const cleanSvg = typeof upd.customSvg === 'string' ? sanitizeDeckSvg(upd.customSvg) : undefined;
+      return {
+        ...slide,
+        layout: upd.layout || slide.layout,
+        surface: upd.surface || slide.surface,
+        kicker: typeof upd.kicker === 'string' ? upd.kicker.slice(0, 60) : slide.kicker,
+        title: typeof upd.title === 'string' && upd.title.trim() ? upd.title.trim().slice(0, 140) : slide.title,
+        subtitle: typeof upd.subtitle === 'string' ? upd.subtitle.slice(0, 280) : slide.subtitle,
+        bullets: Array.isArray(upd.bullets)
+          ? upd.bullets.map((b) => String(b).trim()).filter(Boolean).slice(0, 6)
+          : slide.bullets,
+        metrics: Array.isArray(upd.metrics) && upd.metrics.length > 0
+          ? upd.metrics.slice(0, 4).map((m, i) => ({
+              id: `dm_ai_${Date.now().toString(36)}_${i}`,
+              label: String(m.label || 'Metric').slice(0, 40),
+              value: String(m.value || '—').slice(0, 24),
+              delta: String(m.delta || '').slice(0, 32),
+            }))
+          : slide.metrics,
+        tableData: upd.tableData && Array.isArray(upd.tableData.headers) && Array.isArray(upd.tableData.rows)
+          ? {
+              headers: upd.tableData.headers.slice(0, 6).map((h) => String(h).slice(0, 32)),
+              rows: upd.tableData.rows.slice(0, 8).map((r) =>
+                Array.isArray(r) ? r.slice(0, 6).map((c) => String(c).slice(0, 48)) : []
+              ),
+            }
+          : slide.tableData,
+        customSvg: cleanSvg !== undefined ? cleanSvg || undefined : slide.customSvg,
+        speakerNotes: typeof upd.speakerNotes === 'string' ? upd.speakerNotes.slice(0, 2000) : slide.speakerNotes,
+      };
+    });
+  }
+
+  if (Array.isArray(patch.addSlides)) {
+    const ts = Date.now().toString(36);
+    const additions: DeckSlide[] = [];
+    patch.addSlides.slice(0, 6).forEach((s, idx) => {
+      if (!s || typeof s.title !== 'string' || !s.title.trim()) return;
+      const cleanSvg = typeof s.customSvg === 'string' ? sanitizeDeckSvg(s.customSvg) : '';
+      addedSlides += 1;
+      additions.push({
+        id: `ds_ai_${ts}_${idx}`,
+        layout: s.layout || 'split',
+        surface: s.surface || 'paper',
+        transition: 'fade',
+        status: 'draft',
+        kicker: (s.kicker || 'AI Draft').slice(0, 60),
+        title: s.title.trim().slice(0, 140),
+        subtitle: (s.subtitle || '').slice(0, 280),
+        bullets: Array.isArray(s.bullets)
+          ? s.bullets.map((b) => String(b).trim()).filter(Boolean).slice(0, 6)
+          : [],
+        metrics: Array.isArray(s.metrics)
+          ? s.metrics.slice(0, 4).map((m, mi) => ({
+              id: `dm_ai_${ts}_${idx}_${mi}`,
+              label: String(m.label || 'Metric').slice(0, 40),
+              value: String(m.value || '—').slice(0, 24),
+              delta: String(m.delta || '').slice(0, 32),
+            }))
+          : [],
+        tableData: s.tableData && Array.isArray(s.tableData.headers) && Array.isArray(s.tableData.rows)
+          ? {
+              headers: s.tableData.headers.slice(0, 6).map((h) => String(h).slice(0, 32)),
+              rows: s.tableData.rows.slice(0, 8).map((r) =>
+                Array.isArray(r) ? r.slice(0, 6).map((c) => String(c).slice(0, 48)) : []
+              ),
+            }
+          : null,
+        customSvg: cleanSvg || undefined,
+        speakerNotes: typeof s.speakerNotes === 'string' ? s.speakerNotes.slice(0, 2000) : '',
+        stepBuildEnabled: (s.layout || 'split') !== 'title',
+      });
+    });
+    if (additions.length > 0) {
+      const insertAt = activeSlideId
+        ? Math.max(0, nextSlides.findIndex((sl) => sl.id === activeSlideId) + 1)
+        : nextSlides.length;
+      nextSlides.splice(insertAt, 0, ...additions);
+    }
+  }
+
+  if (Array.isArray(patch.removeSlideIds) && nextSlides.length > 1) {
+    for (const rid of patch.removeSlideIds) {
+      if (nextSlides.length <= 1) break;
+      const before = nextSlides.length;
+      nextSlides = nextSlides.filter((sl) => sl.id !== rid);
+      if (nextSlides.length < before) removedSlides += 1;
+    }
+  }
+
+  return {
+    nextState: { ...state, slides: nextSlides },
+    summary: patch.summary || 'Applied AI edits to Deck',
+    delta: { addedSlides, updatedSlides, removedSlides },
+  };
+}
+
 

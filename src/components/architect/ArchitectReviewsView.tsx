@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArchitectureReviewState,
   ExcalidrawElement,
@@ -10,6 +10,7 @@ import {
 import {
   IconCheck,
   IconCheckCircle,
+  IconDownload,
   IconFlowGraph,
   IconShield,
 } from '../icons/VelumIcons';
@@ -73,6 +74,46 @@ export function ArchitectReviewsView({
 
   const [reviewerName, setReviewerName] = useState(reviewerDefaultName || 'Principal Architect');
   const [notesDraft, setNotesDraft] = useState(currentReview.notes || '');
+  const [ruleFilter, setRuleFilter] = useState<'all' | 'open' | 'pass'>('all');
+
+  useEffect(() => {
+    setNotesDraft(reviewState?.notes || '');
+  }, [reviewState?.notes]);
+
+  const filteredRules = useMemo(() => {
+    if (ruleFilter === 'open') return rules.filter((r) => r.status !== 'pass');
+    if (ruleFilter === 'pass') return rules.filter((r) => r.status === 'pass');
+    return rules;
+  }, [rules, ruleFilter]);
+
+  const handleExportReport = () => {
+    const lines = [
+      '# Architecture Design Review Report',
+      `_Status: ${REVIEW_STATUS_META[currentReview.status].label} · Readiness: ${readinessPct}%_`,
+      '',
+      '## Automated Governance Rules',
+      ...rules.map((r) => `- **[${r.status.toUpperCase()}]** (${r.category}) ${r.title}: ${r.detail}`),
+      '',
+      '## Review Notes',
+      notesDraft.trim() || '_No review notes recorded._',
+      '',
+      ...(currentReview.reviewers.length > 0
+        ? [
+            '## Sign-Off History',
+            ...currentReview.reviewers.map(
+              (rev) => `- **${rev.name}**: ${rev.decision} (${rev.updatedAt})`
+            ),
+          ]
+        : []),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'architecture-review-report.md';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const passCount = rules.filter((r) => r.status === 'pass').length;
   const warnCount = rules.filter((r) => r.status === 'warn').length;
@@ -154,8 +195,43 @@ export function ArchitectReviewsView({
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+              {(
+                [
+                  { id: 'all', label: `All (${rules.length})` },
+                  { id: 'open', label: `Needs Attention (${warnCount + failCount})` },
+                  { id: 'pass', label: `Passing (${passCount})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  data-testid={`review-rule-filter-${tab.id}`}
+                  onClick={() => setRuleFilter(tab.id)}
+                  className={`h-6.5 px-2.5 rounded-[5px] text-[11px] font-semibold cursor-pointer transition-colors ${
+                    ruleFilter === tab.id
+                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
+                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              data-testid="review-export-report-btn"
+              onClick={handleExportReport}
+              className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer"
+            >
+              <IconDownload className="w-3.5 h-3.5" />
+              <span>Export Report</span>
+            </button>
+          </div>
+
           <div className="space-y-2.5">
-            {rules.map((rule) => {
+            {filteredRules.map((rule) => {
               const badge = ruleStatusLabel(rule.status);
               return (
                 <div

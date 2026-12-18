@@ -7,7 +7,9 @@ import {
   addRelationArc,
   addSiblingNode,
   applyAiExpandedNodes,
+  applyAtlasAiEditPatch,
   buildAtlasFromExtractedDoc,
+  buildAtlasRagIndex,
   buildKnowledgeGraph,
   buildPitchSequence,
   computeFishboneLayout,
@@ -16,11 +18,13 @@ import {
   computeServiceReadinessScore,
   computeTeamCatalogRollups,
   computeTimelineLayout,
+  computeTopologyCostRollup,
   computeTopologyLayout,
   computeTopDownTreeLayout,
   computeTreeMatrixRows,
   createDefaultAtlasState,
   deleteAtlasNode,
+  deleteAtlasNodePromoteChildren,
   detectCircularDependencies,
   dockFloatingNode,
   evaluateDecisionMatrix,
@@ -37,6 +41,7 @@ import {
   extractFlashcardsFromAtlas,
   extractWikiLinksFromMarkdown,
   formatStructuredSlaMetric,
+  getAtlasNodeAncestryPath,
   getFocusBranchVisibleIds,
   getMatchingFilterNodeIds,
   hydrateAtlasState,
@@ -521,3 +526,63 @@ test('Structured SLA numeric thresholds, URL sanitizer, Readiness scorecard, Cir
   assert.ok(rollups.length >= 2);
   assert.ok(rollups.some((r) => r.outageCount >= 1 && r.monthlyCostUsd > 0));
 });
+
+test('AI-Native Atlas: promote-children delete, focus breadcrumbs, topology cost rollup, RAG index, and non-destructive patch applier', () => {
+  const state = createDefaultAtlasState('atlas-service-topology');
+  const firstChild = state.nodes.find((n) => n.parentId === state.rootId)!;
+  const grandchildRes = addChildNode(state, firstChild.id, 'Token Bucket Limiter');
+  const withGrandchild = grandchildRes.state;
+  const grandchildId = grandchildRes.newNodeId!;
+
+  // 1. Focus breadcrumbs trace root -> child -> grandchild
+  const path = getAtlasNodeAncestryPath(withGrandchild, grandchildId);
+  assert.equal(path.length, 3);
+  assert.equal(path[0].id, withGrandchild.rootId);
+  assert.equal(path[2].id, grandchildId);
+
+  // 2. Delete & promote children preserves grandchild under root
+  const promoted = deleteAtlasNodePromoteChildren(withGrandchild, firstChild.id);
+  assert.equal(promoted.nodes.some((n) => n.id === firstChild.id), false);
+  const rehomed = promoted.nodes.find((n) => n.id === grandchildId)!;
+  assert.equal(rehomed.parentId, withGrandchild.rootId);
+
+  // 3. Topology cost rollup aggregates monthlyCostUsd by cloud/env
+  const cost = computeTopologyCostRollup(state);
+  assert.ok(cost.totalMonthlyUsd > 0);
+  assert.ok(cost.serviceCount >= 1);
+
+  // 4. RAG index cites exact [nodeId] tokens
+  const rag = buildAtlasRagIndex(state);
+  assert.ok(rag.includes(`[${state.rootId}]`));
+
+  // 5. applyAtlasAiEditPatch adds, updates, relates, and blocks root deletion
+  const patched = applyAtlasAiEditPatch(state, {
+    summary: 'Add Event Bus to decouple services',
+    addNodes: [
+      {
+        parentId: state.rootId,
+        title: 'Kafka Event Bus',
+        serviceTier: 'Tier-1',
+        cloudProvider: 'aws',
+        monthlyCostUsd: 650,
+      },
+    ],
+    updateNodes: [
+      {
+        id: firstChild.id,
+        onCall: '@platform-sre',
+        runbookUrl: 'javascript:alert(1)',
+      },
+    ],
+    removeNodeIds: [state.rootId], // must be ignored!
+    addRelations: [{ fromId: firstChild.id, toId: state.rootId, label: 'Health Ping' }],
+  });
+  assert.equal(patched.delta.addedNodes, 1);
+  assert.equal(patched.delta.updatedNodes, 1);
+  assert.equal(patched.delta.removedNodes, 0);
+  assert.ok(patched.nextState.nodes.some((n) => n.id === state.rootId));
+  const updatedChild = patched.nextState.nodes.find((n) => n.id === firstChild.id)!;
+  assert.equal(updatedChild.onCall, '@platform-sre');
+  assert.notEqual(updatedChild.runbookUrl, 'javascript:alert(1)');
+});
+

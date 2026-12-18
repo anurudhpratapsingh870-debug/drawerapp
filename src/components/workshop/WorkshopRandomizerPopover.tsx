@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Check,
   Dices,
   Focus,
   LayoutGrid,
+  Mic,
   RefreshCw,
   Shuffle,
   Sparkles,
@@ -39,6 +41,19 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
 }) => {
   const [activeTab, setActiveTab] = useState<'idea' | 'groups'>('idea');
   const [breakoutDurationMin, setBreakoutDurationMin] = useState(10);
+  const [spokenNames, setSpokenNames] = useState<string[]>([]);
+  const [currentSpeaker, setCurrentSpeaker] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
 
   // Random Idea Picker state
   const [colorFilter, setColorFilter] = useState<string>('all');
@@ -101,6 +116,23 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
   const handleShuffleGroups = (nextCount = groupCount) => {
     const groups = generateBalancedBreakoutGroups(participantList, nextCount);
     setGeneratedGroups(groups);
+  };
+
+  const remainingSpeakers = useMemo(
+    () => participantList.filter((name) => !spokenNames.includes(name)),
+    [participantList, spokenNames]
+  );
+
+  const handlePickNextSpeaker = () => {
+    if (remainingSpeakers.length === 0) return;
+    const picked = remainingSpeakers[Math.floor(Math.random() * remainingSpeakers.length)];
+    setCurrentSpeaker(picked);
+    setSpokenNames((prev) => (prev.includes(picked) ? prev : [...prev, picked]));
+  };
+
+  const handleResetSpeakerRound = () => {
+    setSpokenNames([]);
+    setCurrentSpeaker(null);
   };
 
   return (
@@ -320,7 +352,69 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
             </div>
           </div>
 
-          <div className="max-h-32 overflow-y-auto space-y-1.5 pr-0.5">
+          {/* Round-Robin Speaker Queue */}
+          <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 p-2 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-[10.5px]">
+              <span className="font-semibold text-[var(--velum-ink-secondary)] inline-flex items-center gap-1">
+                <Mic className="w-3 h-3 text-[var(--velum-accent)]" />
+                Round-Robin ({remainingSpeakers.length} left)
+              </span>
+              <div className="flex items-center gap-1">
+                {spokenNames.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="randomizer-reset-speakers-btn"
+                    onClick={handleResetSpeakerRound}
+                    className="h-5.5 px-1.5 rounded text-[10px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="randomizer-next-speaker-btn"
+                  disabled={remainingSpeakers.length === 0}
+                  onClick={handlePickNextSpeaker}
+                  className="h-5.5 px-2 rounded-[5px] bg-[var(--velum-accent)] disabled:opacity-40 text-white dark:text-[#0b0b0c] text-[10px] font-semibold cursor-pointer"
+                >
+                  {remainingSpeakers.length === 0 ? 'Done' : 'Next Speaker'}
+                </button>
+              </div>
+            </div>
+            {currentSpeaker && (
+              <div className="text-[11px] font-semibold text-[var(--velum-ink)] px-2 py-1 rounded bg-[var(--velum-surface)] border border-[var(--velum-accent)]/40">
+                Up now: {currentSpeaker}
+              </div>
+            )}
+            {participantList.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {participantList.map((name) => {
+                  const done = spokenNames.includes(name);
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() =>
+                        setSpokenNames((prev) =>
+                          prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]
+                        )
+                      }
+                      className={`h-5 px-1.5 rounded-[5px] text-[10px] inline-flex items-center gap-1 border cursor-pointer ${
+                        done
+                          ? 'border-[var(--velum-accent)]/35 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] line-through opacity-80'
+                          : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)]'
+                      }`}
+                    >
+                      {done && <Check className="w-2.5 h-2.5" />}
+                      <span>{name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="max-h-28 overflow-y-auto space-y-1.5 pr-0.5">
             {generatedGroups.map((grp) => (
               <div
                 key={grp.id}

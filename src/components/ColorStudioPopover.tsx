@@ -8,6 +8,42 @@ import {
 } from '../utils/canvasProEngine';
 import { IconClose, IconEyedropper } from './icons/VelumIcons';
 
+function hexToRgb(hex: string): [number, number, number] | null {
+  const raw = hex.replace('#', '').trim();
+  const full =
+    raw.length === 3
+      ? raw
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : raw;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16),
+  ];
+}
+
+function relativeLuminance([r, g, b]: [number, number, number]): number {
+  const s = [r, g, b].map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2];
+}
+
+function computeContrastRatio(hexA: string, hexB: string): number {
+  const rgbA = hexToRgb(hexA);
+  const rgbB = hexToRgb(hexB);
+  if (!rgbA || !rgbB) return 1;
+  const l1 = relativeLuminance(rgbA);
+  const l2 = relativeLuminance(rgbB);
+  const hi = Math.max(l1, l2);
+  const lo = Math.min(l1, l2);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 interface ColorStudioPopoverProps {
   mode: 'stroke' | 'fill';
   value: string;
@@ -86,6 +122,45 @@ export function ColorStudioPopover({
     CURATED_COLOR_GROUPS.find((g) => g.id === activeGroupId) || CURATED_COLOR_GROUPS[0];
   const swatches = mode === 'stroke' ? activeGroup.strokes : activeGroup.fills;
 
+  const hasNativeEyeDropper =
+    typeof window !== 'undefined' && 'EyeDropper' in window;
+  const contrastLight = computeContrastRatio(safeHex, '#ffffff');
+  const contrastDark = computeContrastRatio(safeHex, '#14171a');
+  const bestContrast = Math.max(contrastLight, contrastDark);
+  const wcagLabel = bestContrast >= 7 ? 'AAA' : bestContrast >= 4.5 ? 'AA' : bestContrast >= 3 ? 'AA Lg' : 'Low';
+  const targetSurface = contrastLight >= contrastDark ? 'light' : 'dark';
+
+  const handleAutoFixContrast = () => {
+    const step = contrastLight >= contrastDark ? -6 : 6;
+    let nextL = hsl.l;
+    for (let i = 0; i < 12; i++) {
+      const candidate = hslToHex(hsl.h, hsl.s, nextL);
+      const ratio = Math.max(
+        computeContrastRatio(candidate, '#ffffff'),
+        computeContrastRatio(candidate, '#14171a')
+      );
+      if (ratio >= 4.5) break;
+      nextL = Math.max(8, Math.min(96, nextL + step));
+    }
+    applyHsl({ ...hsl, l: nextL });
+  };
+
+  const handleNativeEyeDropper = async () => {
+    try {
+      const EyeDropperCtor = (
+        window as unknown as {
+          EyeDropper: new () => { open: () => Promise<{ sRGBHex: string }> };
+        }
+      ).EyeDropper;
+      const result = await new EyeDropperCtor().open();
+      if (result?.sRGBHex) {
+        onChangeColor(result.sRGBHex);
+      }
+    } catch {
+      // User cancelled native eyedropper
+    }
+  };
+
   return (
     <div
       ref={popoverRef}
@@ -99,6 +174,16 @@ export function ColorStudioPopover({
           {mode === 'stroke' ? 'Stroke color' : 'Fill & surface'}
         </span>
         <div className="flex items-center gap-1">
+          {hasNativeEyeDropper && (
+            <button
+              type="button"
+              onClick={handleNativeEyeDropper}
+              title="Sample anywhere on screen"
+              className="h-7 px-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] transition-colors cursor-pointer"
+            >
+              Screen
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -273,6 +358,36 @@ export function ColorStudioPopover({
             </div>
           </div>
         </div>
+
+        {/* Live WCAG Contrast Readout */}
+        {value !== 'transparent' && (
+          <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[7px] bg-[var(--velum-surface-muted)]/75 text-[10.5px]">
+            <span className="text-[var(--velum-ink-secondary)] font-mono-tabular">
+              Contrast {bestContrast.toFixed(1)}:1{' '}
+              <span className="text-[var(--velum-ink-muted)]">on {targetSurface}</span>
+            </span>
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`px-1.5 py-0.5 rounded-[4px] font-semibold ${
+                  bestContrast >= 4.5
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                }`}
+              >
+                {wcagLabel}
+              </span>
+              {bestContrast < 4.5 && (
+                <button
+                  type="button"
+                  onClick={handleAutoFixContrast}
+                  className="text-[var(--velum-accent)] hover:underline font-medium cursor-pointer"
+                >
+                  Fix
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Recent Colors */}

@@ -6,9 +6,13 @@ import {
   autoResolveConflicts,
   buildAutoUpdateDraft,
   buildGitBranchName,
+  capacityAwareAutoResolve,
   cascadeShiftDownstream,
   classifyPrioritizationQuadrant,
   compileReleaseChangelogMarkdown,
+  computeArrWeightedRiceScore,
+  computeCapacityAllocation,
+  computeEpicRollup,
   computePlanMetrics,
   computeRiceScore,
   computeSprintInsights,
@@ -25,11 +29,16 @@ import {
   exportPlanToCsv,
   exportPlanToMarkdownDigest,
   findPotentialDuplicates,
+  formatItemMarkdownLink,
   formatWeekCalendarDate,
+  formatWeekLabel,
   generateInitiativePlanItems,
   hydratePlanState,
   parsePlanCsvToItems,
+  promoteSubtaskToItem,
   rolloverActiveSprint,
+  simulateItemSlip,
+  spawnNextRecurringItem,
   syncPlanToPreviewElements,
   wouldCreateDependencyCycle,
 } from './planEngine.ts';
@@ -478,3 +487,80 @@ test('Filter-scoped metrics calculate active counts, story point sums, and shipp
   assert.equal(zeroProg.done, 0);
   assert.equal(zeroProg.pct, 0);
 });
+
+test('dynamic formatWeekLabel, ARR-weighted RICE, and markdown link formatter work cleanly', () => {
+  assert.equal(formatWeekLabel(0, '2026-11-02'), 'Nov W1');
+  assert.equal(formatWeekLabel(4, '2026-11-02'), 'Nov W5');
+  assert.equal(formatWeekLabel(0), 'Jul W1');
+
+  const state = createDefaultPlanState();
+  const pln2 = state.items.find((i) => i.id === 'pln_2')!;
+  const baseRice = computeRiceScore(pln2);
+  const weighted = computeArrWeightedRiceScore(pln2);
+  assert.ok(weighted > baseRice, 'ARR-weighted RICE should boost high-ARR items');
+
+  const md = formatItemMarkdownLink(pln2);
+  assert.equal(md, `[PLN-102] Realtime Yjs Sync Worker Pool (P1 · In Progress · 13 pts)`);
+});
+
+test('spawnNextRecurringItem advances schedule, resets subtasks, and shifts target date', () => {
+  const state = createDefaultPlanState();
+  const base = {
+    ...state.items[0],
+    recurrence: 'biweekly' as const,
+    startWeek: 2,
+    targetDateIso: '2026-08-03',
+    subtasks: [{ id: 's1', title: 'Checklist A', done: true }],
+  };
+  const next = spawnNextRecurringItem(base, state.items);
+  assert.ok(next);
+  assert.equal(next.startWeek, 4);
+  assert.equal(next.status, 'planned');
+  assert.equal(next.targetDateIso, '2026-08-17');
+  assert.equal(next.subtasks?.[0]?.done, false);
+  assert.notEqual(next.key, base.key);
+});
+
+test('capacityAwareAutoResolve levels overloaded sprint items while keeping dependencies conflict-free', () => {
+  const squads = [{ id: 'sq1', name: 'Core', color: '#c8e6cd', capacityPerSprint: 8 }];
+  const sprints = [
+    { id: 'sp1', name: 'S1', shortLabel: 'S1', startWeek: 0, endWeek: 2, monthLabel: 'Jul' },
+    { id: 'sp2', name: 'S2', shortLabel: 'S2', startWeek: 2, endWeek: 4, monthLabel: 'Jul' },
+    { id: 'sp3', name: 'S3', shortLabel: 'S3', startWeek: 4, endWeek: 6, monthLabel: 'Aug' },
+  ];
+  const items: import('./planEngine.ts').PlanItem[] = [
+    { id: 'a', key: 'PLN-1', title: 'A', description: '', kind: 'task', status: 'planned', priority: 'p0', squadId: 'sq1', owner: 'M', startWeek: 0, durationWeeks: 2, points: 6, dependencies: [] },
+    { id: 'b', key: 'PLN-2', title: 'B', description: '', kind: 'task', status: 'planned', priority: 'p1', squadId: 'sq1', owner: 'M', startWeek: 0, durationWeeks: 1, points: 6, dependencies: [] },
+    { id: 'c', key: 'PLN-3', title: 'C', description: '', kind: 'task', status: 'planned', priority: 'p1', squadId: 'sq1', owner: 'M', startWeek: 0, durationWeeks: 1, points: 4, dependencies: ['a'] },
+  ];
+  const res = capacityAwareAutoResolve(items, squads, sprints);
+  assert.equal(analyzePlanDependencies(res.items).conflictEdges.length, 0);
+  assert.ok(res.leveledCount >= 1);
+  assert.ok(res.items.find((i) => i.id === 'b')!.startWeek >= 2);
+});
+
+test('simulateItemSlip, computeEpicRollup, promoteSubtaskToItem, and computeCapacityAllocation work accurately', () => {
+  const state = createDefaultPlanState();
+  const sim = simulateItemSlip(state.items, 'pln_2', 3);
+  assert.ok(sim.impacted.length >= 1);
+  assert.ok(sim.impacted.some((r) => r.itemId === 'pln_5'));
+  assert.ok(sim.maxSlipWeeks >= 3);
+
+  const epic = state.items.find((i) => i.id === 'pln_4')!;
+  const rollup = computeEpicRollup(epic, state.items);
+  assert.ok(rollup.childCount >= 1);
+  assert.ok(rollup.totalPoints > 0);
+
+  const promo = promoteSubtaskToItem(epic, epic.subtasks![0].id, state.items);
+  assert.ok(promo);
+  assert.equal(promo.updatedParent.subtasks?.length, epic.subtasks!.length - 1);
+  assert.equal(promo.newItem.parentEpicId, epic.id);
+  assert.equal(promo.newItem.title, epic.subtasks![0].title);
+
+  const alloc = computeCapacityAllocation(state.items);
+  assert.equal(alloc.length, 4);
+  const totalPts = alloc.reduce((s, b) => s + b.points, 0);
+  const expectedPts = state.items.filter((i) => i.status !== 'triage').reduce((s, i) => s + i.points, 0);
+  assert.equal(totalPts, expectedPts);
+});
+

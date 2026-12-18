@@ -1133,7 +1133,7 @@ export function FrameInspectorPanel({
                       className="text-left min-w-0 flex-1 cursor-pointer"
                     >
                       <div className="font-semibold truncate">
-                        {srcNode?.label || 'Element'} → {dstAb?.name || 'Screen'}
+                        {(srcNode?.label || 'Element').replace(/\s*[→➜➔]+\s*$/, '')} → {dstAb?.name || 'Screen'}
                       </div>
                       <div className="font-mono text-[10px] text-[var(--velum-ink-muted)]">
                         {edge.trigger} · {edge.actionType || 'navigate'} · {edge.transition}

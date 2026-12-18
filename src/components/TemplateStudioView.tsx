@@ -979,7 +979,7 @@ export function TemplateStudioView({
                       data-testid="template-studio-search"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search by diagram, concept, or stack (e.g. postgres, c4, k8s, swimlane, erd)..."
+                      placeholder="Search templates (postgres, c4, k8s, erd)..."
                       className="w-full h-9 pl-9 pr-8 rounded-xl border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:bg-[var(--velum-surface)] focus:border-[var(--velum-accent)] transition-colors"
                     />
                     {searchQuery && (
@@ -1453,7 +1453,7 @@ export function TemplateStudioView({
                           onClick={() => setVariant('populated')}
                           className={`py-1 px-2.5 rounded-[6px] text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                             variant === 'populated'
-                              ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                              ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#6366f1]'
                               : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                           }`}
                         >
@@ -1467,7 +1467,7 @@ export function TemplateStudioView({
                           onClick={() => setVariant('skeleton')}
                           className={`py-1 px-2.5 rounded-[6px] text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                             variant === 'skeleton'
-                              ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                              ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#6366f1]'
                               : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                           }`}
                         >

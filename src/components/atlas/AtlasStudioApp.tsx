@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LocalSaveStatus, SceneDocument } from '../../types/excalidraw';
 import {
   ATLAS_TEMPLATES,
+  AtlasAiPatchResult,
   AtlasCloudProvider,
   AtlasEnvironment,
   AtlasNode,
+  AtlasQaResponse,
   AtlasServiceTier,
   AtlasSkeletonTheme,
   AtlasSourceExcerpt,
@@ -16,21 +18,27 @@ import {
   addRelationArc,
   addSiblingNode,
   applyAiExpandedNodes,
+  applyAtlasAiEditPatch,
   buildAtlasFromExtractedDoc,
+  buildAtlasRagIndex,
   buildKnowledgeGraph,
+  computeTopologyCostRollup,
   createDefaultAtlasState,
   deleteAtlasNode,
+  deleteAtlasNodePromoteChildren,
   deleteRelationArc,
   dockFloatingNode,
   evaluateDecisionMatrix,
   evaluateNodeSlaBreach,
   expandBranchWithSuggestions,
+  extractWorkspaceContextForAtlas,
   exportAtlasToBackstageYaml,
   exportAtlasToMarkdown,
   exportAtlasToObsidianCanvas,
   exportAtlasToOpml,
   exportAtlasToPrintHtml,
   exportAtlasToSvg,
+  getAtlasNodeAncestryPath,
   getMatchingFilterNodeIds,
   hydrateAtlasState,
   importBackstageYamlToAtlas,
@@ -63,8 +71,10 @@ import {
   IconDownload,
   IconMoon,
   IconPlus,
+  IconRedo,
   IconSpark,
   IconSun,
+  IconUndo,
   VelumStudioEmblem,
 } from '../icons/VelumIcons';
 import { AtlasSpatialCanvas } from './AtlasSpatialCanvas';
@@ -83,6 +93,8 @@ import { StudioTopBar } from '../ui/StudioTopBar';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioPopover } from '../ui/StudioPopover';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
+import { LinkedSuiteSwitcher } from '../ui/LinkedSuiteSwitcher';
+import { AtlasAiCommandBar } from './AtlasAiCommandBar';
 
 export interface AtlasStudioAppProps {
   scene: SceneDocument;
@@ -175,6 +187,15 @@ export function AtlasStudioApp({
   const [focusMatchTick, setFocusMatchTick] = useState(0);
   const [isListeningVoice, setIsListeningVoice] = useState(false);
 
+  // Multi-step Undo/Redo + Inline AI Copilot / RAG Q&A
+  const [undoStack, setUndoStack] = useState<Array<{ state: AtlasState; title: string }>>([]);
+  const [redoStack, setRedoStack] = useState<Array<{ state: AtlasState; title: string }>>([]);
+  const [copilotLoading, setCopilotLoading] = useState(false);
+  const [copilotError, setCopilotError] = useState<string | null>(null);
+  const [pendingAiPatch, setPendingAiPatch] = useState<AtlasAiPatchResult | null>(null);
+  const [qaResult, setQaResult] = useState<AtlasQaResponse | null>(null);
+  const aiCommandInputRef = useRef<HTMLInputElement | null>(null);
+
   const sceneIdRef = useRef(scene.id);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -186,6 +207,11 @@ export function AtlasStudioApp({
       setTitleDraft(scene.title);
       setSelectedNodeId(null);
       setFiltersBarOpen(false);
+      setUndoStack([]);
+      setRedoStack([]);
+      setPendingAiPatch(null);
+      setQaResult(null);
+      setCopilotError(null);
     } else if (scene.title !== titleDraft) {
       setTitleDraft(scene.title);
     }
@@ -218,8 +244,12 @@ export function AtlasStudioApp({
   }, []);
 
   const commitAtlasState = useCallback(
-    (nextState: AtlasState, overrideTitle?: string) => {
+    (nextState: AtlasState, overrideTitle?: string, options?: { skipHistory?: boolean }) => {
       const nextTitle = overrideTitle !== undefined ? overrideTitle : scene.title;
+      if (!options?.skipHistory) {
+        setUndoStack((prev) => [...prev.slice(-39), { state: atlasState, title: scene.title }]);
+        setRedoStack([]);
+      }
       setAtlasState(nextState);
       const previewElements = syncAtlasToPreviewElements(nextTitle, nextState);
       onUpdateScene({
@@ -233,8 +263,28 @@ export function AtlasStudioApp({
         },
       });
     },
-    [onUpdateScene, scene]
+    [atlasState, onUpdateScene, scene]
   );
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    setRedoStack((r) => [...r.slice(-39), { state: atlasState, title: scene.title }]);
+    commitAtlasState(prev.state, prev.title, { skipHistory: true });
+    setTitleDraft(prev.title);
+    showToast('Undid last change');
+  }, [atlasState, commitAtlasState, scene.title, showToast, undoStack]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((r) => r.slice(0, -1));
+    setUndoStack((s) => [...s.slice(-39), { state: atlasState, title: scene.title }]);
+    commitAtlasState(next.state, next.title, { skipHistory: true });
+    setTitleDraft(next.title);
+    showToast('Redid change');
+  }, [atlasState, commitAtlasState, redoStack, scene.title, showToast]);
 
   const matrix = useMemo(() => evaluateDecisionMatrix(atlasState), [atlasState]);
 
@@ -262,6 +312,18 @@ export function AtlasStudioApp({
     }
     return { healthy, degraded, outage };
   }, [atlasState.nodes]);
+
+  const costRollup = useMemo(() => computeTopologyCostRollup(atlasState), [atlasState]);
+
+  const focusBreadcrumbs = useMemo(
+    () => (atlasState.focusBranchId ? getAtlasNodeAncestryPath(atlasState, atlasState.focusBranchId) : []),
+    [atlasState]
+  );
+
+  const workspaceContext = useMemo(
+    () => extractWorkspaceContextForAtlas(allScenes, scene.id),
+    [allScenes, scene.id]
+  );
 
   const knowledgeGraph = useMemo(
     () => buildKnowledgeGraph(scene.id, scene.title, atlasState, allScenes),
@@ -394,6 +456,18 @@ export function AtlasStudioApp({
       );
     },
     [atlasState, commitAtlasState, selectedNodeId, showToast]
+  );
+
+  const handleDeleteNodePromoteChildren = useCallback(
+    (nodeId: string) => {
+      if (nodeId === atlasState.rootId) return;
+      const target = atlasState.nodes.find((n) => n.id === nodeId);
+      const next = deleteAtlasNodePromoteChildren(atlasState, nodeId);
+      commitAtlasState(next);
+      setSelectedNodeId(target?.parentId || atlasState.rootId);
+      showToast(`Removed "${target?.title || 'node'}" & promoted its children`);
+    },
+    [atlasState, commitAtlasState, showToast]
   );
 
   const handleToggleCollapse = useCallback(
@@ -544,6 +618,61 @@ export function AtlasStudioApp({
     }
   };
 
+  const handleCopilotSubmit = async (promptText: string, mode: 'edit' | 'qa') => {
+    setCopilotLoading(true);
+    setCopilotError(null);
+    if (mode === 'qa') {
+      setPendingAiPatch(null);
+    } else {
+      setQaResult(null);
+    }
+    try {
+      const ragIndex = buildAtlasRagIndex(atlasState);
+      const res = await fetch('/api/ai/studio-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          mode === 'qa'
+            ? { action: 'atlas-qa', question: promptText, ragIndex, workspaceContext }
+            : {
+                action: 'atlas-copilot-edit',
+                prompt: promptText,
+                ragIndex,
+                workspaceContext,
+                selectedNodeId: selectedNode?.id || '',
+                rootId: atlasState.rootId,
+              }
+        ),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok || !json.result) {
+        setCopilotError(json.error || 'Gemini Atlas Copilot request failed.');
+        return;
+      }
+      if (mode === 'qa') {
+        setQaResult(json.result as AtlasQaResponse);
+      } else {
+        const patchResult = applyAtlasAiEditPatch(
+          atlasState,
+          json.result,
+          selectedNode?.id || atlasState.rootId
+        );
+        setPendingAiPatch(patchResult);
+      }
+    } catch (err) {
+      setCopilotError(err instanceof Error ? err.message : 'Network error calling Gemini AI.');
+    } finally {
+      setCopilotLoading(false);
+    }
+  };
+
+  const handleApplyPendingPatch = () => {
+    if (!pendingAiPatch) return;
+    commitAtlasState(pendingAiPatch.nextState);
+    showToast(pendingAiPatch.summary);
+    setPendingAiPatch(null);
+  };
+
   // Optional Web Speech API Voice Branch Capture
   const handleVoiceCapture = () => {
     const SpeechRec =
@@ -617,6 +746,24 @@ export function AtlasStudioApp({
         return;
       }
 
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        aiCommandInputRef.current?.focus();
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && !editing && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && !editing && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+
       if (pitchModeOpen || editing || e.metaKey || e.ctrlKey) return;
 
       const activeId = selectedNodeId || atlasState.rootId;
@@ -672,8 +819,10 @@ export function AtlasStudioApp({
     handleAddChild,
     handleAddSibling,
     handleInsertParent,
+    handleRedo,
     handleReorderSibling,
     handleToggleCollapse,
+    handleUndo,
     pitchModeOpen,
     selectedNodeId,
     zenModeOpen,
@@ -923,6 +1072,8 @@ export function AtlasStudioApp({
               aria-label="Atlas map title"
               className="hidden sm:block min-w-[110px] w-32 xl:w-40 2xl:w-56 h-7 px-2 rounded-[6px] bg-transparent hover:border-[var(--velum-border)] focus:bg-[var(--velum-surface-muted)] text-[13px] font-semibold truncate border border-transparent focus:border-[var(--velum-accent-brand)] focus:outline-none"
             />
+
+            <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
           </>
         }
         center={
@@ -984,6 +1135,31 @@ export function AtlasStudioApp({
         }
         right={
           <>
+            <div className="hidden sm:inline-flex items-center gap-0.5 mr-0.5">
+              <button
+                type="button"
+                data-testid="atlas-undo-btn"
+                onClick={handleUndo}
+                disabled={undoStack.length === 0}
+                title="Undo (⌘Z)"
+                aria-label="Undo"
+                className="calque-icon-btn !w-7 !h-7 disabled:opacity-35"
+              >
+                <IconUndo size={13} />
+              </button>
+              <button
+                type="button"
+                data-testid="atlas-redo-btn"
+                onClick={handleRedo}
+                disabled={redoStack.length === 0}
+                title="Redo (⌘⇧Z)"
+                aria-label="Redo"
+                className="calque-icon-btn !w-7 !h-7 disabled:opacity-35"
+              >
+                <IconRedo size={13} />
+              </button>
+            </div>
+
             <StudioSyncIndicator
               localSaveStatus={localSaveStatus}
               cloudSyncStatus={cloudSyncStatus}
@@ -1171,6 +1347,16 @@ export function AtlasStudioApp({
               <span className="text-[var(--velum-danger)] font-semibold">{healthCounts.outage} Outage</span>
             </div>
 
+            {costRollup.totalMonthlyUsd > 0 && (
+              <div
+                data-testid="atlas-cost-rollup-chip"
+                title={`Monthly cost across ${costRollup.serviceCount} services`}
+                className="hidden xl:inline-flex items-center h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] font-mono text-[10.5px] tabular-nums text-[var(--velum-ink)] whitespace-nowrap"
+              >
+                ${costRollup.totalMonthlyUsd.toLocaleString()}/mo
+              </div>
+            )}
+
             <button
               type="button"
               data-testid="atlas-telemetry-open-btn"
@@ -1354,6 +1540,49 @@ export function AtlasStudioApp({
       {/* MAIN BODY */}
       <main className="flex-1 min-h-0 flex overflow-hidden relative z-10">
         <div className="flex-1 min-w-0 min-h-0 flex flex-col relative overflow-hidden">
+          {focusBreadcrumbs.length > 0 && (
+            <div
+              data-testid="atlas-focus-breadcrumbs"
+              className="shrink-0 px-3 py-1.5 bg-[var(--velum-surface)] border-b border-[var(--velum-border)] flex items-center justify-between gap-2 text-[11.5px]"
+            >
+              <div className="flex items-center gap-1 min-w-0 overflow-x-auto velum-thin-scroll">
+                <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] mr-1 shrink-0">
+                  Focus:
+                </span>
+                {focusBreadcrumbs.map((crumb, idx) => (
+                  <React.Fragment key={crumb.id}>
+                    {idx > 0 && <span className="text-[var(--velum-ink-muted)]">/</span>}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedNodeId(crumb.id);
+                        commitAtlasState({
+                          ...atlasState,
+                          focusBranchId: crumb.id === atlasState.rootId ? null : crumb.id,
+                        });
+                      }}
+                      className={`truncate max-w-[160px] cursor-pointer hover:text-[var(--velum-accent-brand)] ${
+                        idx === focusBreadcrumbs.length - 1
+                          ? 'font-semibold text-[var(--velum-ink)]'
+                          : 'text-[var(--velum-ink-secondary)]'
+                      }`}
+                    >
+                      {crumb.title}
+                    </button>
+                  </React.Fragment>
+                ))}
+              </div>
+              <button
+                type="button"
+                data-testid="atlas-focus-exit-btn"
+                onClick={() => commitAtlasState({ ...atlasState, focusBranchId: null })}
+                className="calque-btn-secondary !h-6 !px-2 !text-[10.5px] shrink-0"
+              >
+                Exit Focus
+              </button>
+            </div>
+          )}
+
           {filterMatched &&
             filterMatched.size === 0 &&
             (atlasState.viewMode === 'outline' ||
@@ -1463,6 +1692,34 @@ export function AtlasStudioApp({
               }}
             />
           )}
+          <AtlasAiCommandBar
+            selectedNodeTitle={selectedNode?.title || null}
+            viewMode={atlasState.viewMode}
+            loading={copilotLoading}
+            error={copilotError}
+            pendingPatch={pendingAiPatch}
+            qaResult={qaResult}
+            onSubmitPrompt={handleCopilotSubmit}
+            onQuickExpand={() => {
+              if (selectedNode) handleLocalQuickExpand(selectedNode.id);
+              else handleLocalQuickExpand(atlasState.rootId);
+            }}
+            onOpenBrief={() => {
+              setAiTab('brief');
+              setAiModalOpen(true);
+            }}
+            onApplyPendingPatch={handleApplyPendingPatch}
+            onDiscardPendingPatch={() => setPendingAiPatch(null)}
+            onDismissQa={() => setQaResult(null)}
+            onSelectCitation={(nodeId) => {
+              if (atlasState.nodes.some((n) => n.id === nodeId)) {
+                setSelectedNodeId(nodeId);
+                setFocusMatchTick((c) => c + 1);
+              }
+            }}
+            onClearError={() => setCopilotError(null)}
+            inputRef={aiCommandInputRef}
+          />
         </div>
 
         {/* RIGHT RICH NODE NOTE SIDECAR (Desktop - opens only when a node is selected) */}
@@ -1477,6 +1734,7 @@ export function AtlasStudioApp({
               onSelectNode={(id) => setSelectedNodeId(id)}
               onUpdateNode={handleUpdateNode}
               onDeleteNode={handleDeleteNode}
+              onDeleteNodePromoteChildren={handleDeleteNodePromoteChildren}
               onAddChild={handleAddChild}
               onExpandWithAi={handleLocalQuickExpand}
               onToggleFocusBranch={handleToggleFocusBranch}
@@ -1517,13 +1775,13 @@ export function AtlasStudioApp({
           </div>
         )}
 
-        {/* BOTTOM-CENTER TOAST WITH OPTIONAL UNDO */}
+        {/* TOP-CENTER TOAST WITH OPTIONAL UNDO */}
         {toastMsg && (
           <div
             role="status"
             aria-live="polite"
             data-testid="atlas-toast"
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[12px] font-medium shadow-[var(--shadow-l3)] whitespace-nowrap flex items-center gap-2.5 velum-animate-in"
+            className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[12px] font-medium shadow-[var(--shadow-l3)] whitespace-nowrap flex items-center gap-2.5 velum-animate-in"
           >
             <span>{toastMsg}</span>
             {undoEntry && (

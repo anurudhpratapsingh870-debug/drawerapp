@@ -41,6 +41,10 @@ export interface BulkStickyOptions {
   defaultColor?: string;
   author?: string;
   addJitter?: boolean;
+  /** Skip the first row when parsing CSV/TSV spreadsheet input with headers */
+  skipHeader?: boolean;
+  /** Map extra CSV/TSV columns (col 1 = author, col 2 = #tag, col 3 = color) */
+  mapColumns?: boolean;
 }
 
 export const HUDDLE_STICKY_COLORS = [
@@ -61,6 +65,112 @@ export const HUDDLE_STICKY_COLOR_LABELS: Record<string, string> = {
   '#e9d5ff': 'Soft Lavender',
 };
 
+const COLOR_NAME_TO_HEX: Record<string, string> = {
+  yellow: '#fef08a',
+  sunny: '#fef08a',
+  green: '#bbf7d0',
+  mint: '#bbf7d0',
+  blue: '#bfdbfe',
+  sky: '#bfdbfe',
+  pink: '#fbcfe8',
+  coral: '#fbcfe8',
+  rose: '#fbcfe8',
+  orange: '#fed7aa',
+  peach: '#fed7aa',
+  amber: '#fed7aa',
+  purple: '#e9d5ff',
+  lavender: '#e9d5ff',
+};
+
+function parseCsvLine(line: string, delimiter: '\t' | ','): string[] {
+  if (delimiter === '\t') {
+    return line.split('\t').map((cell) => cell.trim());
+  }
+  const cells: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      cells.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function resolveStickyColorToken(token: string | undefined): string | null {
+  const raw = (token || '').trim().toLowerCase();
+  if (!raw) return null;
+  if (/^#[0-9a-f]{6}$/i.test(raw) || /^#[0-9a-f]{3}$/i.test(raw)) return raw;
+  for (const [name, hex] of Object.entries(COLOR_NAME_TO_HEX)) {
+    if (raw.includes(name)) return hex;
+  }
+  return null;
+}
+
+/**
+ * Picks legible dark or light text ink for any sticky background hex color.
+ */
+export function pickReadableInkColor(bgHex: string | undefined): string {
+  const raw = (bgHex || '').trim().replace('#', '');
+  const full =
+    raw.length === 3
+      ? raw
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : raw;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return '#0f172a';
+  const r = parseInt(full.slice(0, 2), 16) / 255;
+  const g = parseInt(full.slice(2, 4), 16) / 255;
+  const b = parseInt(full.slice(4, 6), 16) / 255;
+  const toLinear = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const luminance = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  return luminance < 0.36 ? '#f8fafc' : '#0f172a';
+}
+
+export function detectBulkStickyColumns(rawInput: string): {
+  delimiter: 'tab' | 'csv' | 'lines';
+  columnCount: number;
+  hasHeaderLikely: boolean;
+} {
+  const lines = rawInput
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  if (lines.length === 0) return { delimiter: 'lines', columnCount: 1, hasHeaderLikely: false };
+  const sample = lines[0];
+  const delimiter = sample.includes('\t')
+    ? 'tab'
+    : sample.startsWith('"') && sample.includes('","')
+    ? 'csv'
+    : lines.length > 0 && sample.split(',').length >= 3 && lines.every((l) => l.includes(','))
+    ? 'csv'
+    : 'lines';
+  if (delimiter === 'lines') {
+    return { delimiter: 'lines', columnCount: 1, hasHeaderLikely: false };
+  }
+  const delimChar = delimiter === 'tab' ? '\t' : ',';
+  const cols = parseCsvLine(sample, delimChar);
+  const firstRowLower = cols.map((c) => c.toLowerCase()).join(' ');
+  const hasHeaderLikely =
+    cols.length >= 2 &&
+    /(feedback|idea|note|title|text|summary|comment)\b/.test(firstRowLower) &&
+    /(author|owner|user|customer|tag|category|color|status)\b/.test(firstRowLower);
+  return { delimiter, columnCount: cols.length, hasHeaderLikely };
+}
+
 /**
  * Parses multi-line text or spreadsheet TSV/CSV rows into an organized wall of sticky note elements
  */
@@ -72,45 +182,83 @@ export function parseBulkStickies(
   const originY = options?.originY ?? 100;
   const columns = options?.columns ?? 4;
   const cardWidth = options?.cardWidth ?? 180;
-  const cardHeight = options?.cardHeight ?? 180;
+  const baseCardHeight = options?.cardHeight ?? 180;
   const gapX = options?.gapX ?? 24;
   const gapY = options?.gapY ?? 24;
   const explicitColor =
     options?.defaultColor && options.defaultColor !== 'rainbow'
       ? options.defaultColor
       : null;
-  const author = options?.author || 'Facilitator';
+  const fallbackAuthor = options?.author || 'Facilitator';
   const addJitter = options?.addJitter ?? true;
+  const mapColumns = options?.mapColumns === true;
 
   // Split lines and clean
-  const lines = rawInput
+  const rawLines = rawInput
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
+  const lines = options?.skipHeader && rawLines.length > 1 ? rawLines.slice(1) : rawLines;
 
+  const detected = detectBulkStickyColumns(rawInput);
+  const batchId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const elements: ExcalidrawElement[] = [];
 
-  lines.forEach((line, index) => {
-    // If line has tab or comma separation, pick main cell
-    const text = line.includes('\t')
-      ? line.split('\t')[0].trim()
-      : line.startsWith('"') && line.includes('","')
-      ? line.split('","')[0].replace(/^"/, '').trim()
-      : line;
+  // Track tallest height per row so auto-expanded stickies never collide vertically
+  const parsedRows = lines.map((line) => {
+    const cells =
+      detected.delimiter === 'tab'
+        ? parseCsvLine(line, '\t')
+        : detected.delimiter === 'csv'
+        ? parseCsvLine(line, ',')
+        : [line];
+    const mainText = (cells[0] || '').trim();
+    const rowAuthor = mapColumns && cells[1] ? cells[1].trim() : fallbackAuthor;
+    const rawTag = mapColumns && cells[2] ? cells[2].trim() : '';
+    const rowColor = mapColumns && cells[3] ? resolveStickyColorToken(cells[3]) : null;
+    const normalizedTag = rawTag
+      ? rawTag
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((t) => (t.startsWith('#') ? t : `#${t.replace(/[^a-zA-Z0-9_-]/g, '')}`))
+          .filter((t) => t.length > 1)
+          .join(' ')
+      : '';
+    const text =
+      normalizedTag && !mainText.toLowerCase().includes(normalizedTag.toLowerCase())
+        ? `${mainText}\n${normalizedTag}`
+        : mainText;
+    const extraHeight = text.length > 110 ? Math.min(140, Math.ceil((text.length - 110) / 36) * 26) : 0;
+    return { text, author: rowAuthor || fallbackAuthor, rowColor, height: baseCardHeight + extraHeight };
+  });
 
+  const rowMaxHeights: number[] = [];
+  parsedRows.forEach((row, idx) => {
+    const r = Math.floor(idx / columns);
+    rowMaxHeights[r] = Math.max(rowMaxHeights[r] ?? baseCardHeight, row.height);
+  });
+
+  const rowOffsetsY: number[] = [originY];
+  for (let r = 1; r < rowMaxHeights.length; r++) {
+    rowOffsetsY[r] = rowOffsetsY[r - 1] + rowMaxHeights[r - 1] + gapY;
+  }
+
+  parsedRows.forEach((item, index) => {
     const col = index % columns;
     const row = Math.floor(index / columns);
 
     const x = originX + col * (cardWidth + gapX);
-    const y = originY + row * (cardHeight + gapY);
+    const y = rowOffsetsY[row];
 
     // Subtle organic angle between -1.5 and +1.5 degrees
     const angle = addJitter ? ((index % 5) - 2) * 0.015 : 0;
     const color =
+      item.rowColor ||
       explicitColor ||
       HUDDLE_STICKY_COLORS[index % HUDDLE_STICKY_COLORS.length] ||
       '#fef08a';
-    const id = `sticky_bulk_${Date.now()}_${index}`;
+    const textColor = pickReadableInkColor(color);
+    const id = `sticky_bulk_${batchId}_${index}`;
 
     elements.push({
       id,
@@ -118,7 +266,7 @@ export function parseBulkStickies(
       x,
       y,
       width: cardWidth,
-      height: cardHeight,
+      height: item.height,
       angle,
       strokeColor: color,
       backgroundColor: color,
@@ -132,13 +280,14 @@ export function parseBulkStickies(
       version: 1,
       isDeleted: false,
       shapeVariant: 'sticky',
-      text,
+      text: item.text,
       fontSize: 16,
       fontFamily: 2,
       textAlign: 'center',
       verticalAlign: 'middle',
-      textColor: '#0f172a',
-      author,
+      textColor,
+      author: item.author,
+      authorName: item.author,
       shadow: 'subtle',
       votes: 0,
     });
@@ -147,24 +296,77 @@ export function parseBulkStickies(
   return elements;
 }
 
+export function extractStickyTags(text: string | undefined): string[] {
+  if (!text) return [];
+  const matches = text.match(/#([a-zA-Z0-9_-]+)/g) || [];
+  return Array.from(new Set(matches.map((m) => m.toLowerCase())));
+}
+
 /**
  * Sorts and clusters sticky notes cleanly into grouped columns by color, author, tag, or vote count
  */
 export function magicSortStickies(
   stickies: ExcalidrawElement[],
   criterion: 'color' | 'author' | 'tag' | 'votes',
-  options?: { originX?: number; originY?: number; colWidth?: number; gapX?: number; gapY?: number }
-): { updatedStickies: ExcalidrawElement[]; headers: ExcalidrawElement[] } {
+  options?: {
+    originX?: number;
+    originY?: number;
+    colWidth?: number;
+    gapX?: number;
+    gapY?: number;
+    wrapInFrames?: boolean;
+    tagStrategy?: 'first' | 'all';
+  }
+): {
+  updatedStickies: ExcalidrawElement[];
+  headers: ExcalidrawElement[];
+  frames?: ExcalidrawElement[];
+  previousPositions?: Record<string, { x: number; y: number; angle: number }>;
+} {
   const originX = options?.originX ?? 100;
   const originY = options?.originY ?? 100;
   const colWidth = options?.colWidth ?? 200;
   const gapX = options?.gapX ?? 40;
   const gapY = options?.gapY ?? 20;
+  const wrapInFrames = options?.wrapInFrames === true;
+  const tagStrategy = options?.tagStrategy ?? 'first';
+
+  // Snapshot original coordinates for 1-click Undo / Revert Sort
+  const previousPositions: Record<string, { x: number; y: number; angle: number }> = {};
+  for (const s of stickies) {
+    previousPositions[s.id] = { x: s.x, y: s.y, angle: s.angle || 0 };
+  }
 
   // Group items by criterion
   const groups = new Map<string, ExcalidrawElement[]>();
+  const crossTagCopies: ExcalidrawElement[] = [];
+  const batchId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
   for (const item of stickies) {
+    if (criterion === 'tag' && tagStrategy === 'all') {
+      const tags = extractStickyTags(item.text);
+      if (tags.length === 0) {
+        if (!groups.has('Untagged')) groups.set('Untagged', []);
+        groups.get('Untagged')!.push(item);
+      } else {
+        tags.forEach((tag, idx) => {
+          if (!groups.has(tag)) groups.set(tag, []);
+          if (idx === 0) {
+            groups.get(tag)!.push(item);
+          } else {
+            const copy: ExcalidrawElement = {
+              ...item,
+              id: `${item.id}_tag_${batchId}_${idx}`,
+              version: 1,
+            };
+            crossTagCopies.push(copy);
+            groups.get(tag)!.push(copy);
+          }
+        });
+      }
+      continue;
+    }
+
     let key = 'Other';
     if (criterion === 'color') {
       key = (item.backgroundColor || '#fef08a').toLowerCase();
@@ -174,8 +376,8 @@ export function magicSortStickies(
       const count = item.voteDots?.length ?? (typeof item.votes === 'number' ? item.votes : 0);
       key = count >= 3 ? 'Top Voted (3+)' : count > 0 ? `${count} Vote${count === 1 ? '' : 's'}` : 'Unvoted';
     } else if (criterion === 'tag') {
-      const match = (item.text || '').match(/#([a-zA-Z0-9_-]+)/);
-      key = match ? `#${match[1].toLowerCase()}` : 'Untagged';
+      const tags = extractStickyTags(item.text);
+      key = tags.length > 0 ? tags[0] : 'Untagged';
     }
 
     if (!groups.has(key)) {
@@ -186,6 +388,8 @@ export function magicSortStickies(
 
   const updatedStickies: ExcalidrawElement[] = [];
   const headers: ExcalidrawElement[] = [];
+  const frames: ExcalidrawElement[] = [];
+  const framePad = wrapInFrames ? 18 : 0;
 
   let colIdx = 0;
   let cursorX = originX;
@@ -194,11 +398,16 @@ export function magicSortStickies(
       colWidth,
       ...groupItems.map((it) => Math.ceil(it.width || 0))
     );
-    const colX = cursorX;
-    let curY = originY;
+    const colX = cursorX + framePad;
+    let curY = originY + framePad;
+    const readableTitle =
+      criterion === 'color'
+        ? (HUDDLE_STICKY_COLOR_LABELS[groupName] || groupName).toUpperCase()
+        : groupName.toUpperCase();
+    const headerLabel = `${readableTitle} (${groupItems.length})`;
 
     // Create a group header banner element
-    const headerId = `magic_hdr_${Date.now()}_${colIdx}`;
+    const headerId = `magic_hdr_${batchId}_${colIdx}`;
     headers.push({
       id: headerId,
       type: 'text',
@@ -218,7 +427,7 @@ export function magicSortStickies(
       seed: 2000 + colIdx,
       version: 1,
       isDeleted: false,
-      text: `${groupName.toUpperCase()} (${groupItems.length})`,
+      text: headerLabel,
       fontSize: 13,
       fontFamily: 2,
       fontWeight: 'bold',
@@ -240,11 +449,79 @@ export function magicSortStickies(
       curY += (item.height || 180) + gapY;
     }
 
-    cursorX += effectiveColWidth + gapX;
+    if (wrapInFrames) {
+      const colHeight = Math.max(220, curY - originY - gapY + framePad);
+      frames.push({
+        id: `magic_frame_${batchId}_${colIdx}`,
+        type: 'frame',
+        frameName: headerLabel,
+        x: cursorX,
+        y: originY,
+        width: effectiveColWidth + framePad * 2,
+        height: colHeight,
+        angle: 0,
+        strokeColor: '#94a3b8',
+        backgroundColor: 'rgba(148, 163, 184, 0.06)',
+        fillStyle: 'solid',
+        strokeWidth: 1,
+        strokeStyle: 'solid',
+        roughness: 0,
+        opacity: 100,
+        roundness: true,
+        borderRadius: 12,
+        seed: 2500 + colIdx,
+        version: 1,
+        isDeleted: false,
+      });
+    }
+
+    cursorX += effectiveColWidth + framePad * 2 + gapX;
     colIdx++;
   }
 
-  return { updatedStickies, headers };
+  return {
+    updatedStickies,
+    headers,
+    ...(wrapInFrames ? { frames } : {}),
+    previousPositions,
+  };
+}
+
+/**
+ * Exports filtered sticky notes to clean Markdown for meeting recaps or Linear/Notion paste.
+ */
+export function exportStickiesToMarkdown(
+  stickies: ExcalidrawElement[],
+  options?: { minVotes?: number; includeAuthor?: boolean; includeVotes?: boolean; title?: string }
+): string {
+  const minVotes = options?.minVotes ?? 0;
+  const includeAuthor = options?.includeAuthor !== false;
+  const includeVotes = options?.includeVotes !== false;
+
+  const filtered = stickies
+    .filter((el) => !el.isDeleted && isStickyElement(el))
+    .map((el) => ({
+      el,
+      votes: el.voteDots?.length ?? el.votes ?? 0,
+      text: (el.text || '').trim().replace(/\s+/g, ' '),
+      author: (el.authorName || el.author || '').trim(),
+    }))
+    .filter((entry) => entry.text.length > 0 && entry.votes >= minVotes)
+    .sort((a, b) => b.votes - a.votes);
+
+  const lines: string[] = [];
+  if (options?.title) lines.push(`## ${options.title}`, '');
+  if (filtered.length === 0) {
+    lines.push('_No matching sticky notes._');
+    return lines.join('\n');
+  }
+  for (const entry of filtered) {
+    const meta: string[] = [];
+    if (includeVotes && entry.votes > 0) meta.push(`${entry.votes} vote${entry.votes === 1 ? '' : 's'}`);
+    if (includeAuthor && entry.author) meta.push(entry.author);
+    lines.push(`- ${entry.text}${meta.length > 0 ? ` _(${meta.join(' · ')})_` : ''}`);
+  }
+  return lines.join('\n');
 }
 
 // ==========================================

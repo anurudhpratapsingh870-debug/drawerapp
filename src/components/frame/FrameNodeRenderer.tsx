@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import {
   FrameDesignTokens,
   FrameNode,
+  interpolateFrameVariables,
   resolveActiveTokenPalette,
   resolveNodeEffectiveColors,
+  sanitizeCustomFrameHtml,
 } from '../../utils/frameEngine';
 
 interface FrameNodeRendererProps {
@@ -12,6 +14,8 @@ interface FrameNodeRendererProps {
   interactive?: boolean;
   hasEdge?: boolean;
   showHotspot?: boolean;
+  runtimeVars?: Record<string, string | number | boolean>;
+  onInputVarChange?: (varKey: string, value: string) => void;
   onInteractiveClick?: () => void;
   onInteractiveHover?: () => void;
 }
@@ -36,6 +40,8 @@ export function FrameNodeRenderer({
   interactive = false,
   hasEdge = false,
   showHotspot = false,
+  runtimeVars,
+  onInputVarChange,
   onInteractiveClick,
   onInteractiveHover,
 }: FrameNodeRendererProps) {
@@ -44,6 +50,10 @@ export function FrameNodeRenderer({
 
   const palette = resolveActiveTokenPalette(tokens);
   const { fgHex: fg, bgHex: bg } = resolveNodeEffectiveColors(node, tokens);
+  const displayLabel = runtimeVars ? interpolateFrameVariables(node.label, runtimeVars) : node.label;
+  const displaySublabel = runtimeVars
+    ? interpolateFrameVariables(node.sublabel, runtimeVars)
+    : node.sublabel;
   const radius = node.radius ?? tokens.radiusScale;
   const borderCol = node.strokeColor || palette.border;
   const borderWidth = node.strokeWidth ?? 1;
@@ -170,20 +180,39 @@ export function FrameNodeRenderer({
           </div>
         );
 
-      case 'input':
+      case 'input': {
+        const varKey = node.label
+          .replace(/[^a-zA-Z0-9]+/g, '_')
+          .replace(/^_+|_+$/g, '')
+          .toLowerCase() || node.id;
+        const boundVal = runtimeVars && runtimeVars[varKey] !== undefined ? String(runtimeVars[varKey]) : '';
         return (
           <div className="w-full h-full px-3 py-2 flex flex-col justify-center gap-1">
             <span
               className="font-mono text-[10px] uppercase tracking-[0.04em]"
               style={{ color: subFg }}
             >
-              {node.label}
+              {displayLabel}
             </span>
-            <div className="text-[12.5px] truncate opacity-85" style={typographyStyle}>
-              {node.sublabel || 'Enter value…'}
-            </div>
+            {interactive && !isDisabled ? (
+              <input
+                type={node.label.toLowerCase().includes('password') ? 'password' : 'text'}
+                data-testid={`player-input-${node.id}`}
+                value={boundVal}
+                placeholder={displaySublabel || 'Enter value…'}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => onInputVarChange?.(varKey, e.target.value)}
+                className="w-full bg-transparent border-0 !outline-none focus:!outline-none focus-visible:!outline-none focus:!ring-0 p-0 text-[12.5px] placeholder:opacity-60"
+                style={{ ...typographyStyle, color: fg }}
+              />
+            ) : (
+              <div className="text-[12.5px] truncate opacity-85" style={typographyStyle}>
+                {displaySublabel || 'Enter value…'}
+              </div>
+            )}
           </div>
         );
+      }
 
       case 'tabs': {
         const tabs =
@@ -437,16 +466,57 @@ export function FrameNodeRenderer({
                   fontSize: Math.round((node.fontSize || 14) * sizeScale),
                 }}
               >
-                {node.label}
+                {displayLabel}
               </div>
-              {node.sublabel && (
+              {displaySublabel && (
                 <p className="text-[12px] leading-relaxed line-clamp-3" style={{ color: subFg }}>
-                  {node.sublabel}
+                  {displaySublabel}
                 </p>
               )}
             </div>
           </div>
         );
+
+      case 'custom_html': {
+        const safeHtml = node.customHtml
+          ? sanitizeCustomFrameHtml(
+              runtimeVars ? interpolateFrameVariables(node.customHtml, runtimeVars) : node.customHtml
+            )
+          : '';
+        const cssVars = {
+          '--frame-surface': palette.surface,
+          '--frame-surface-alt': palette.surfaceAlt,
+          '--frame-ink': palette.textPrimary,
+          '--frame-muted': palette.textMuted,
+          '--frame-border': palette.border,
+          '--frame-accent': palette.accent,
+          '--frame-accent-text': palette.accentText,
+        } as React.CSSProperties;
+        if (!safeHtml) {
+          return (
+            <div
+              className="w-full h-full p-3.5 flex flex-col justify-center gap-1"
+              style={cssVars}
+            >
+              <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] opacity-65">
+                ✦ AI Custom Widget
+              </span>
+              <div className="text-[13px] font-semibold truncate">{displayLabel}</div>
+              <div className="text-[11.5px] line-clamp-2" style={{ color: subFg }}>
+                {displaySublabel || 'Use ⌘I command bar to generate custom token-bound UI here.'}
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div
+            data-testid={`frame-custom-widget-${node.id}`}
+            className="w-full h-full overflow-hidden p-2.5 text-[12px]"
+            style={cssVars}
+            dangerouslySetInnerHTML={{ __html: safeHtml }}
+          />
+        );
+      }
     }
   })();
 

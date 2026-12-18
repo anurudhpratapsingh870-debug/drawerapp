@@ -40,6 +40,46 @@ function clampString(val: unknown, maxLen: number, fallback = ''): string {
   return (str || fallback).slice(0, maxLen);
 }
 
+/**
+ * Strips undefined/non-finite values via JSON normalization and guards against
+ * Firestore's map-key rule limits and 1 MiB document ceiling.
+ */
+function sanitizeMapForFirestore(
+  raw: unknown,
+  maxTopLevelKeys = 20,
+  maxSerializedBytes = 650_000
+): Record<string, unknown> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return undefined;
+  }
+  try {
+    const normalized = JSON.parse(
+      JSON.stringify(raw, (_key, value) => {
+        if (typeof value === 'number' && !Number.isFinite(value)) {
+          return 0;
+        }
+        return value;
+      })
+    ) as unknown;
+    if (!normalized || typeof normalized !== 'object' || Array.isArray(normalized)) {
+      return undefined;
+    }
+    const entries = Object.entries(normalized as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .slice(0, maxTopLevelKeys);
+    const trimmed = Object.fromEntries(entries);
+    if (JSON.stringify(trimmed).length > maxSerializedBytes) {
+      console.warn(
+        `[cloudWorkspaceService] Skipped oversized Firestore map payload (> ${maxSerializedBytes} bytes).`
+      );
+      return undefined;
+    }
+    return trimmed;
+  } catch {
+    return undefined;
+  }
+}
+
 function sanitizeElementsForFirestore(elements: ExcalidrawElement[]): Record<string, unknown>[] {
   return elements.slice(0, 400).map((el) => {
     const clean: Record<string, unknown> = {
@@ -397,11 +437,13 @@ export async function saveCloudScene(
     appState: safeAppState,
     updatedAt: serverTimestamp(),
   };
-  if (scene.architectureReview && typeof scene.architectureReview === 'object') {
-    basePayload.architectureReview = scene.architectureReview;
+  const safeArchReview = sanitizeMapForFirestore(scene.architectureReview, 20, 120_000);
+  if (safeArchReview) {
+    basePayload.architectureReview = safeArchReview;
   }
-  if (scene.studioData && typeof scene.studioData === 'object') {
-    basePayload.studioData = scene.studioData;
+  const safeStudioData = sanitizeMapForFirestore(scene.studioData, 20, 650_000);
+  if (safeStudioData) {
+    basePayload.studioData = safeStudioData;
   }
   const safePages = sanitizePagesForFirestore(scene.pages);
   if (safePages) basePayload.pages = safePages;
@@ -602,11 +644,23 @@ export async function updateWorkspacePolicies(
   updates: { name?: string; ssoEnabled?: boolean; domainCaptureEnabled?: boolean; verifiedDomain?: string }
 ): Promise<void> {
   const path = `workspaces/${workspaceId}`;
+  const cleanUpdates: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  if (typeof updates.name === 'string') {
+    cleanUpdates.name = clampString(updates.name, 120, 'Calque Workspace');
+  }
+  if (typeof updates.ssoEnabled === 'boolean') {
+    cleanUpdates.ssoEnabled = updates.ssoEnabled;
+  }
+  if (typeof updates.domainCaptureEnabled === 'boolean') {
+    cleanUpdates.domainCaptureEnabled = updates.domainCaptureEnabled;
+  }
+  if (typeof updates.verifiedDomain === 'string') {
+    cleanUpdates.verifiedDomain = updates.verifiedDomain.trim().slice(0, 120);
+  }
   try {
-    await updateDoc(doc(db, 'workspaces', workspaceId), {
-      ...updates,
-      updatedAt: serverTimestamp(),
-    });
+    await updateDoc(doc(db, 'workspaces', workspaceId), cleanUpdates);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -645,11 +699,13 @@ export async function publishPublicShare(
     appState: safeAppState,
     updatedAt: serverTimestamp(),
   };
-  if (scene.architectureReview && typeof scene.architectureReview === 'object') {
-    sharePayload.architectureReview = scene.architectureReview;
+  const safeShareArchReview = sanitizeMapForFirestore(scene.architectureReview, 20, 120_000);
+  if (safeShareArchReview) {
+    sharePayload.architectureReview = safeShareArchReview;
   }
-  if (scene.studioData && typeof scene.studioData === 'object') {
-    sharePayload.studioData = scene.studioData;
+  const safeShareStudioData = sanitizeMapForFirestore(scene.studioData, 20, 650_000);
+  if (safeShareStudioData) {
+    sharePayload.studioData = safeShareStudioData;
   }
 
   try {

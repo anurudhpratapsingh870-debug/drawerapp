@@ -30,6 +30,8 @@ export interface ArchitectureModelRecord {
   status: 'healthy' | 'degraded' | 'staging' | 'production';
   slaMetric: string;
   connectionCount: number;
+  fanIn: number;
+  fanOut: number;
 }
 
 export interface ArchitectureRuleCheck {
@@ -123,9 +125,9 @@ export function extractArchitectureModels(elements: ExcalidrawElement[]): Archit
         ? `${el.tableData.rows.length} columns`
         : '';
     const technology = el.subtitle?.trim() || techFromErd || el.roleLayer?.trim() || 'Unspecified';
-    const connectionCount = connectors.filter(
-      (c) => c.startBinding?.elementId === el.id || c.endBinding?.elementId === el.id
-    ).length;
+    const fanIn = connectors.filter((c) => c.endBinding?.elementId === el.id).length;
+    const fanOut = connectors.filter((c) => c.startBinding?.elementId === el.id).length;
+    const connectionCount = fanIn + fanOut;
 
     const criticality: ArchitectureModelRecord['criticality'] =
       kind === 'Gateway' || kind === 'Datastore' || kind === 'Service' || kind === 'Event Bus'
@@ -146,6 +148,8 @@ export function extractArchitectureModels(elements: ExcalidrawElement[]): Archit
       status: el.healthStatus || 'production',
       slaMetric: el.slaMetric?.trim() || '—',
       connectionCount,
+      fanIn,
+      fanOut,
     };
   });
 }
@@ -319,7 +323,29 @@ export function evaluateArchitectureRules(elements: ExcalidrawElement[]): Archit
     affectedElementIds: [],
   };
 
-  return [ruleMeta, ruleBoundary, ruleProtocols, ruleOrphans, ruleResilience, ruleLegend];
+  // Rule 7: Secret / Credential Hygiene Check
+  const secretPattern = /(postgres(?:ql)?:\/\/[^\s:]+:[^\s@]+@|mongodb(?:\+srv)?:\/\/[^\s:]+:[^\s@]+@|sk_(?:live|test)_[A-Za-z0-9]{10,}|AKIA[0-9A-Z]{16}|(?:password|api_key|secret)\s*=\s*["']?[^\s"']{6,})/i;
+  const exposedSecrets = active.filter((e) => {
+    const notesVal = (e as { notes?: string }).notes || '';
+    const sample = `${e.text || ''} ${e.subtitle || ''} ${e.link || ''} ${notesVal}`;
+    return secretPattern.test(sample);
+  });
+  const ruleSecrets: ArchitectureRuleCheck = {
+    id: 'rule_secrets',
+    title: 'No Hardcoded Secrets or Credentials',
+    category: 'Security',
+    status: exposedSecrets.length === 0 ? 'pass' : 'fail',
+    detail:
+      exposedSecrets.length === 0
+        ? 'No connection strings, API keys, or passwords detected inside diagram labels or notes.'
+        : `Detected potential secret/credential in ${exposedSecrets.length} element(s): ${exposedSecrets
+            .map((e) => (e.text || e.name || e.id).split('\n')[0].trim())
+            .slice(0, 3)
+            .join(', ')}. Replace with secret manager references.`,
+    affectedElementIds: exposedSecrets.map((e) => e.id),
+  };
+
+  return [ruleMeta, ruleBoundary, ruleProtocols, ruleOrphans, ruleResilience, ruleLegend, ruleSecrets];
 }
 
 export const DEFAULT_ARCHITECT_TEAM_RULES: ArchitectCustomRule[] = [

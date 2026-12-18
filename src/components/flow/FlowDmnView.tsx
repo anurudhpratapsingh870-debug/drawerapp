@@ -3,10 +3,11 @@ import {
   DmnHitPolicy,
   FlowDmnTable,
   FlowState,
+  detectDmnIssues,
   evaluateDmnTable,
   exportDmnTablesToXml,
 } from '../../utils/flowEngine';
-import { IconCheck, IconDownload, IconPlus, IconTrash } from '../icons/VelumIcons';
+import { IconCheck, IconDownload, IconPlus, IconSpark, IconTrash } from '../icons/VelumIcons';
 
 interface FlowDmnViewProps {
   title: string;
@@ -23,11 +24,10 @@ export function FlowDmnView({
 }: FlowDmnViewProps) {
   const tables = state.dmnTables || [];
   const [selectedTableId, setSelectedTableId] = useState<string>(tables[0]?.id || '');
-  const [testInputs, setTestInputs] = useState<Record<string, string>>({
-    in_risk: '22',
-    in_tier: 'Tier1',
-    in_arr: '45000',
-  });
+  const [testInputs, setTestInputs] = useState<Record<string, string>>({});
+  const [aiDmnPrompt, setAiDmnPrompt] = useState('');
+  const [aiDmnLoading, setAiDmnLoading] = useState(false);
+  const [aiDmnError, setAiDmnError] = useState<string | null>(null);
   const [simPulseTick, setSimPulseTick] = useState(0);
 
   useEffect(() => {
@@ -41,10 +41,111 @@ export function FlowDmnView({
     [selectedTableId, tables]
   );
 
+  // Keep test evaluator input keys synced dynamically with the active table columns (audit #21)
+  useEffect(() => {
+    if (!activeTable) return;
+    setTestInputs((prev) => {
+      const next: Record<string, string> = {};
+      activeTable.inputs.forEach((col) => {
+        if (prev[col.id] !== undefined) {
+          next[col.id] = prev[col.id];
+        } else if (col.type === 'number') {
+          const lower = col.name.toLowerCase();
+          next[col.id] = lower.includes('score') || lower.includes('pct') || lower.includes('rate')
+            ? '22'
+            : '25000';
+        } else if (col.type === 'boolean') {
+          next[col.id] = 'true';
+        } else {
+          next[col.id] = col.name.toLowerCase().includes('tier') ? 'Tier1' : 'Enterprise';
+        }
+      });
+      return next;
+    });
+  }, [activeTable]);
+
+  const dmnIssues = useMemo(
+    () => (activeTable ? detectDmnIssues(activeTable) : []),
+    [activeTable]
+  );
+
   const evalResult = useMemo(() => {
     if (!activeTable) return null;
     return evaluateDmnTable(activeTable, testInputs);
   }, [activeTable, testInputs]);
+
+  const handleAiGenerateDmn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const prompt = aiDmnPrompt.trim();
+    if (!prompt && !activeTable) {
+      setAiDmnError('Describe the decision policy you want AI to build.');
+      return;
+    }
+    setAiDmnLoading(true);
+    setAiDmnError(null);
+    try {
+      const linkedNode = activeTable?.linkedNodeId
+        ? state.nodes.find((n) => n.id === activeTable.linkedNodeId) || null
+        : ruleNodes[0] || null;
+      const resp = await fetch('/api/ai/studio-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'flow-generate-dmn',
+          prompt: prompt || `Create routing rules for ${linkedNode?.label || title}`,
+          linkedNode: linkedNode
+            ? { id: linkedNode.id, label: linkedNode.label, description: linkedNode.description }
+            : null,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok || !data.result) {
+        throw new Error(data.error || 'Gemini DMN generation failed.');
+      }
+      const r = data.result;
+      const stamp = Date.now().toString(36);
+      const inputs = (Array.isArray(r.inputs) ? r.inputs : []).slice(0, 6).map(
+        (col: { name?: string; type?: 'number' | 'string' | 'boolean' }, idx: number) => ({
+          id: `in_${stamp}_${idx}`,
+          name: col.name || `input_${idx + 1}`,
+          type: col.type || 'string',
+        })
+      );
+      const outputs = (Array.isArray(r.outputs) && r.outputs.length > 0
+        ? r.outputs
+        : [{ name: 'decision' }]
+      )
+        .slice(0, 3)
+        .map((out: { name?: string }, idx: number) => ({
+          id: `out_${stamp}_${idx}`,
+          name: out.name || `output_${idx + 1}`,
+        }));
+      const newTable: FlowDmnTable = {
+        id: `dmn_${stamp}`,
+        name: r.name || 'AI Decision Table',
+        linkedNodeId: linkedNode?.id,
+        hitPolicy: r.hitPolicy || 'FIRST',
+        inputs,
+        outputs,
+        rules: (Array.isArray(r.rules) ? r.rules : []).slice(0, 16).map(
+          (row: { inputExprs?: string[]; outputValues?: string[]; annotation?: string }, rIdx: number) => ({
+            id: `r_${stamp}_${rIdx}`,
+            inputExprs: inputs.map((_: unknown, iIdx: number) => row.inputExprs?.[iIdx] ?? '*'),
+            outputValues: outputs.map((_: unknown, oIdx: number) => row.outputValues?.[oIdx] ?? ''),
+            annotation: row.annotation || '',
+          })
+        ),
+      };
+      onUpdateState({ ...state, dmnTables: [...tables, newTable] });
+      setSelectedTableId(newTable.id);
+      setAiDmnPrompt('');
+      onShowToast(`AI generated "${newTable.name}" (${newTable.rules.length} rules)`);
+    } catch (err) {
+      setAiDmnError(err instanceof Error ? err.message : 'DMN generation failed.');
+    } finally {
+      setAiDmnLoading(false);
+    }
+  };
 
   const handleSimulateDecision = () => {
     if (!activeTable) return;
@@ -168,6 +269,40 @@ export function FlowDmnView({
           </div>
         </div>
 
+        {/* AI DMN Rule Generator Bar */}
+        <form
+          onSubmit={handleAiGenerateDmn}
+          data-testid="flow-dmn-ai-form"
+          className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center gap-2.5"
+        >
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <IconSpark size={14} className="text-[var(--velum-accent-brand)] shrink-0" />
+            <input
+              type="text"
+              aria-label="Describe policy for AI rule generation"
+              data-testid="flow-dmn-ai-input"
+              value={aiDmnPrompt}
+              onChange={(e) => setAiDmnPrompt(e.target.value)}
+              disabled={aiDmnLoading}
+              placeholder="Describe policy in plain English (e.g. Auto-approve < $5k, VP > $25k, Security review for PII)..."
+              className="w-full bg-transparent text-[12.5px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            data-testid="flow-dmn-ai-btn"
+            disabled={aiDmnLoading}
+            className="calque-btn-primary shrink-0 disabled:opacity-50"
+          >
+            {aiDmnLoading ? 'Generating…' : 'Generate Rules with AI'}
+          </button>
+        </form>
+        {aiDmnError && (
+          <div className="rounded-[8px] border border-[var(--velum-danger)]/40 bg-[var(--velum-danger)]/10 px-3 py-2 text-[12px] text-[var(--velum-danger)]">
+            {aiDmnError}
+          </div>
+        )}
+
         {/* Table Switcher Tabs */}
         {tables.length === 0 ? (
           <div className="rounded-[10px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-8 text-center space-y-3">
@@ -208,14 +343,39 @@ export function FlowDmnView({
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                 {/* Decision Table Matrix (2/3 width) */}
                 <div className="lg:col-span-2 space-y-4">
+                  {/* Inline Quality / Overlap / Gap Analysis (audit #22) */}
+                  {dmnIssues.length > 0 && (
+                    <div
+                      data-testid="flow-dmn-issues-banner"
+                      className="rounded-[8px] border border-[var(--velum-brass)]/45 bg-[var(--velum-surface)] px-3.5 py-2.5 space-y-1 text-[12px]"
+                    >
+                      <div className="font-mono text-[10px] uppercase font-semibold text-[var(--velum-brass)]">
+                        Decision Rule Check ({dmnIssues.length})
+                      </div>
+                      {dmnIssues.map((iss) => (
+                        <div
+                          key={iss.id}
+                          className={
+                            iss.severity === 'error'
+                              ? 'text-[var(--velum-danger)]'
+                              : 'text-[var(--velum-ink-secondary)]'
+                          }
+                        >
+                          • {iss.message}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   {/* Table Metadata Controls */}
                   <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
                     <label className="sm:col-span-2 block space-y-1">
-                      <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                      <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                         Table Name
                       </span>
                       <input
                         type="text"
+                        aria-label="DMN table name"
                         value={activeTable.name}
                         onChange={(e) =>
                           updateTable(activeTable.id, (t) => ({ ...t, name: e.target.value }))
@@ -225,10 +385,11 @@ export function FlowDmnView({
                     </label>
 
                     <label className="block space-y-1">
-                      <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                      <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                         Hit Policy
                       </span>
                       <select
+                        aria-label="DMN hit policy"
                         value={activeTable.hitPolicy}
                         onChange={(e) =>
                           updateTable(activeTable.id, (t) => ({
@@ -245,10 +406,11 @@ export function FlowDmnView({
                     </label>
 
                     <label className="block space-y-1">
-                      <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                      <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                         Linked Step
                       </span>
                       <select
+                        aria-label="Linked BPMN step"
                         value={activeTable.linkedNodeId || ''}
                         onChange={(e) =>
                           updateTable(activeTable.id, (t) => ({
@@ -272,7 +434,7 @@ export function FlowDmnView({
                   <div className="rounded-[10px] border border-[var(--velum-border)] overflow-x-auto velum-thin-scroll bg-[var(--velum-surface)]">
                     <table className="w-full min-w-[600px] text-left text-[12px] border-collapse">
                       <thead>
-                        <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[10px] uppercase text-[var(--velum-ink-secondary)]">
+                        <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[11px] uppercase text-[var(--velum-ink-secondary)]">
                           <th className="px-3 py-2.5 w-10">#</th>
                           {activeTable.inputs.map((inp, cIdx) => (
                             <th
@@ -293,7 +455,7 @@ export function FlowDmnView({
                                       ),
                                     }))
                                   }
-                                  className="w-24 bg-transparent border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent)] rounded-[4px] px-1 py-0.5 font-mono text-[10.5px] normal-case font-semibold text-[var(--velum-ink)] focus:outline-none"
+                                  className="min-w-[132px] w-full bg-transparent border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent-brand)] rounded-[4px] px-1 py-0.5 font-mono text-[10.5px] normal-case font-semibold text-[var(--velum-ink)] focus:outline-none"
                                 />
                               </div>
                             </th>
@@ -301,7 +463,7 @@ export function FlowDmnView({
                           {activeTable.outputs.map((out, oIdx) => (
                             <th
                               key={out.id}
-                              className="px-2.5 py-2 border-l-2 border-[var(--velum-border-strong)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]"
+                              className="px-2.5 py-2 border-l-2 border-[var(--velum-border-strong)] bg-[var(--velum-accent-brand-soft)] text-[var(--velum-ink)]"
                             >
                               <div className="flex items-center gap-1">
                                 <span className="opacity-70 shrink-0">OUT·</span>
@@ -317,7 +479,7 @@ export function FlowDmnView({
                                       ),
                                     }))
                                   }
-                                  className="w-24 bg-transparent border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent)] rounded-[4px] px-1 py-0.5 font-mono text-[10.5px] normal-case font-semibold focus:outline-none"
+                                  className="min-w-[120px] w-full bg-transparent border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent-brand)] rounded-[4px] px-1 py-0.5 font-mono text-[10.5px] normal-case font-semibold focus:outline-none"
                                 />
                               </div>
                             </th>
@@ -347,7 +509,7 @@ export function FlowDmnView({
                                   {isMatched && (
                                     <span
                                       key={`${rule.id}-${simPulseTick}`}
-                                      className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-pine)] text-[#ffffff] text-[9px] font-bold tracking-wider"
+                                      className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-pine)] text-[#ffffff] text-[10px] font-bold tracking-wider"
                                     >
                                       FIRED
                                     </span>
@@ -361,6 +523,7 @@ export function FlowDmnView({
                                 >
                                   <input
                                     type="text"
+                                    aria-label={`Rule ${rIdx + 1} input ${inp.name}`}
                                     value={rule.inputExprs[cIdx] ?? '*'}
                                     onChange={(e) =>
                                       updateTable(activeTable.id, (t) => ({
@@ -388,6 +551,7 @@ export function FlowDmnView({
                                 >
                                   <input
                                     type="text"
+                                    aria-label={`Rule ${rIdx + 1} output ${out.name}`}
                                     value={rule.outputValues[oIdx] ?? ''}
                                     onChange={(e) =>
                                       updateTable(activeTable.id, (t) => ({

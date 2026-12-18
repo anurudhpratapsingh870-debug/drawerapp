@@ -718,43 +718,57 @@ export function FrameStageCanvas({
                 return (
                   <g
                     key={edge.id}
-                    className="pointer-events-auto cursor-pointer"
+                    className="group pointer-events-auto cursor-pointer"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelectEdge?.(edge.id, edge.sourceArtboardId, edge.sourceNodeId);
                     }}
                   >
+                    {/* Wide invisible hit target for easy clicking */}
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke="transparent"
+                      strokeWidth={14}
+                    />
                     <path
                       d={d}
                       fill="none"
                       stroke={isSelected ? '#1d4ed8' : '#2563eb'}
-                      strokeWidth={isSelected ? 3.2 : 2.1}
-                      strokeOpacity={isSelected ? 1 : 0.85}
+                      strokeWidth={isSelected ? 2.8 : 1.75}
+                      strokeOpacity={isSelected ? 1 : 0.62}
                       strokeDasharray={edge.condition?.variableName ? '6 4' : undefined}
+                      className="transition-all duration-150 group-hover:stroke-opacity-100"
                       markerEnd={
                         isSelected ? 'url(#frameProtoArrowSelected)' : 'url(#frameProtoArrow)'
                       }
                     />
-                    <rect
-                      x={pillX - pillWidth / 2}
-                      y={pillY - 10}
-                      width={pillWidth}
-                      height={20}
-                      rx={6}
-                      fill={isSelected ? '#000000' : '#2563eb'}
-                      stroke="#ffffff"
-                      strokeWidth={isSelected ? 1.5 : 1}
-                    />
-                    <text
-                      x={pillX}
-                      y={pillY + 3.5}
-                      textAnchor="middle"
-                      fontSize="10"
-                      fontFamily="monospace"
-                      fill="#ffffff"
+                    <g
+                      className={`transition-opacity duration-150 ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
                     >
-                      {labelText}
-                    </text>
+                      <rect
+                        x={pillX - pillWidth / 2}
+                        y={pillY - 10}
+                        width={pillWidth}
+                        height={20}
+                        rx={6}
+                        fill={isSelected ? '#0f172a' : '#2563eb'}
+                        stroke="#ffffff"
+                        strokeWidth={1.5}
+                      />
+                      <text
+                        x={pillX}
+                        y={pillY + 3.5}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fontFamily="monospace"
+                        fill="#ffffff"
+                      >
+                        {labelText}
+                      </text>
+                    </g>
                   </g>
                 );
               })}

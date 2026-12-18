@@ -1859,7 +1859,13 @@ export function getNextPlanKey(items: PlanItem[]): string {
   return `PLN-${maxNum + 1}`;
 }
 
-export function formatWeekLabel(weekIndex: number): string {
+export function formatWeekLabel(weekIndex: number, quarterStartIso?: string): string {
+  if (quarterStartIso && /^\d{4}-\d{2}-\d{2}$/.test(quarterStartIso)) {
+    const dt = getWeekStartDate(weekIndex, quarterStartIso);
+    const month = dt.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+    const weekInMonth = Math.floor((dt.getUTCDate() - 1) / 7) + 1;
+    return `${month} W${weekInMonth}`;
+  }
   const months = ['Jul', 'Jul', 'Jul', 'Jul', 'Aug', 'Aug', 'Aug', 'Aug', 'Sep', 'Sep', 'Sep', 'Sep', 'Oct', 'Oct', 'Oct', 'Oct'];
   const month = months[weekIndex] || `W${weekIndex + 1}`;
   const weekInMonth = (weekIndex % 4) + 1;
@@ -2457,4 +2463,300 @@ export function syncPlanToPreviewElements(title: string, state: PlanState): Exca
   });
 
   return elements;
+}
+
+// ============================================================================
+// Audit Phase Upgrades: Recurrence, Capacity-Aware Resolve, What-If, Rollups
+// ============================================================================
+
+export function computeArrWeightedRiceScore(item: PlanItem): number {
+  const baseRice = computeRiceScore(item);
+  const arr = computeTotalCustomerArr(item);
+  const multiplier = 1 + Math.min(2.0, arr / 200_000);
+  return Math.round(baseRice * multiplier * 10) / 10;
+}
+
+export function formatItemMarkdownLink(item: Pick<PlanItem, 'key' | 'title' | 'priority' | 'status' | 'points'>): string {
+  return `[${item.key}] ${item.title} (${item.priority.toUpperCase()} · ${PLAN_STATUS_LABELS[item.status]} · ${item.points} pts)`;
+}
+
+export function spawnNextRecurringItem(
+  completedItem: PlanItem,
+  existingItems: PlanItem[]
+): PlanItem | null {
+  const rec = completedItem.recurrence || 'none';
+  if (rec === 'none') return null;
+  const weekStep = rec === 'weekly' ? 1 : rec === 'biweekly' ? 2 : 4;
+  const nextStart = completedItem.startWeek + weekStep;
+  const nextKey = getNextPlanKey(existingItems);
+  const nowIso = new Date().toISOString();
+  const nextTargetDateIso = completedItem.targetDateIso && /^\d{4}-\d{2}-\d{2}$/.test(completedItem.targetDateIso)
+    ? new Date(Date.parse(`${completedItem.targetDateIso}T00:00:00Z`) + weekStep * 7 * 86400_000)
+        .toISOString()
+        .slice(0, 10)
+    : undefined;
+  return {
+    ...completedItem,
+    id: `pln_rec_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    key: nextKey,
+    status: 'planned',
+    startWeek: nextStart,
+    dependencies: [],
+    prUrl: undefined,
+    actualPoints: undefined,
+    createdAtIso: nowIso,
+    targetDateIso: nextTargetDateIso,
+    subtasks: (completedItem.subtasks || []).map((st, idx) => ({
+      ...st,
+      id: `st_rec_${Date.now()}_${idx}`,
+      done: false,
+    })),
+  };
+}
+
+export function capacityAwareAutoResolve(
+  items: PlanItem[],
+  squads: PlanSquad[],
+  sprints: PlanSprint[]
+): {
+  items: PlanItem[];
+  shiftedCount: number;
+  leveledCount: number;
+  requiredWeeks: number;
+} {
+  const base = autoResolveConflicts(items);
+  const next = base.items.map((it) => ({ ...it, dependencies: [...it.dependencies] }));
+  const squadCapMap = new Map(squads.map((s) => [s.id, Math.max(1, s.capacityPerSprint)]));
+  const sortedSprints = [...sprints].sort((a, b) => a.startWeek - b.startWeek);
+
+  const loadFor = (squadId: string, startW: number, endW: number, excludeId: string) =>
+    next
+      .filter(
+        (i) =>
+          i.id !== excludeId &&
+          i.status !== 'triage' &&
+          i.status !== 'shipped' &&
+          i.squadId === squadId &&
+          i.startWeek >= startW &&
+          i.startWeek < endW
+      )
+      .reduce((sum, i) => sum + i.points, 0);
+
+  let leveledCount = 0;
+  // Level lower-priority items first so P0/high-priority work keeps its scheduled sprint slot
+  const priorityRank: Record<PlanPriority, number> = { p0: 0, p1: 1, p2: 2, p3: 3 };
+  const candidates = next
+    .filter((i) => i.status !== 'triage' && i.status !== 'shipped')
+    .sort((a, b) => a.startWeek - b.startWeek || priorityRank[b.priority] - priorityRank[a.priority]);
+
+  const byId = new Map(next.map((i) => [i.id, i]));
+  for (const item of candidates) {
+    const cap = squadCapMap.get(item.squadId);
+    if (!cap || sortedSprints.length === 0) continue;
+    const spIdx = sortedSprints.findIndex(
+      (s) => item.startWeek >= s.startWeek && item.startWeek < s.endWeek
+    );
+    if (spIdx === -1) continue;
+    const currSp = sortedSprints[spIdx];
+    const currentLoad = loadFor(item.squadId, currSp.startWeek, currSp.endWeek, item.id);
+    if (currentLoad + item.points <= cap) continue;
+
+    // Look for earliest subsequent sprint with capacity headroom
+    for (let j = spIdx + 1; j < sortedSprints.length; j++) {
+      const targetSp = sortedSprints[j];
+      const latestBlockerEnd = item.dependencies.reduce((maxEnd, depId) => {
+        const b = byId.get(depId);
+        return b ? Math.max(maxEnd, b.startWeek + b.durationWeeks) : maxEnd;
+      }, 0);
+      const proposedStart = Math.max(targetSp.startWeek, latestBlockerEnd);
+      if (proposedStart >= targetSp.endWeek) continue;
+      const targetLoad = loadFor(item.squadId, targetSp.startWeek, targetSp.endWeek, item.id);
+      if (targetLoad + item.points <= cap) {
+        item.startWeek = proposedStart;
+        leveledCount += 1;
+        break;
+      }
+    }
+  }
+
+  // Re-run dependency alignment pass if leveling shifted any upstream blockers
+  const finalPass = leveledCount > 0 ? autoResolveConflicts(next) : { items: next, shiftedCount: 0, requiredWeeks: base.requiredWeeks };
+  const requiredWeeks = finalPass.items.reduce(
+    (maxW, it) => Math.max(maxW, it.startWeek + it.durationWeeks),
+    12
+  );
+
+  return {
+    items: finalPass.items,
+    shiftedCount: base.shiftedCount + finalPass.shiftedCount,
+    leveledCount,
+    requiredWeeks,
+  };
+}
+
+export interface SlippageImpactRow {
+  itemId: string;
+  key: string;
+  title: string;
+  kind: PlanItemKind;
+  oldStartWeek: number;
+  newStartWeek: number;
+  slipWeeks: number;
+}
+
+export function simulateItemSlip(
+  items: PlanItem[],
+  itemId: string,
+  slipWeeks: number
+): {
+  impacted: SlippageImpactRow[];
+  impactedMilestoneCount: number;
+  maxSlipWeeks: number;
+} {
+  const delta = Math.max(0, Math.round(slipWeeks));
+  if (delta === 0) return { impacted: [], impactedMilestoneCount: 0, maxSlipWeeks: 0 };
+
+  const baselineMap = new Map(items.map((i) => [i.id, i]));
+  const mutated = items.map((i) =>
+    i.id === itemId ? { ...i, startWeek: i.startWeek + delta } : { ...i, dependencies: [...i.dependencies] }
+  );
+  const cascaded = cascadeShiftDownstream(mutated, itemId);
+
+  const impacted: SlippageImpactRow[] = [];
+  let maxSlipWeeks = delta;
+  for (const after of cascaded.items) {
+    if (after.id === itemId) continue;
+    const before = baselineMap.get(after.id);
+    if (!before) continue;
+    const diff = after.startWeek - before.startWeek;
+    if (diff > 0) {
+      if (diff > maxSlipWeeks) maxSlipWeeks = diff;
+      impacted.push({
+        itemId: after.id,
+        key: after.key,
+        title: after.title,
+        kind: after.kind,
+        oldStartWeek: before.startWeek,
+        newStartWeek: after.startWeek,
+        slipWeeks: diff,
+      });
+    }
+  }
+
+  return {
+    impacted: impacted.sort((a, b) => a.newStartWeek - b.newStartWeek),
+    impactedMilestoneCount: impacted.filter((r) => r.kind === 'milestone').length,
+    maxSlipWeeks,
+  };
+}
+
+export function computeEpicRollup(
+  epic: PlanItem,
+  allItems: PlanItem[]
+): {
+  childCount: number;
+  totalPoints: number;
+  completedPoints: number;
+  completionPct: number;
+  minStartWeek: number;
+  maxEndWeek: number;
+} {
+  const children = allItems.filter((i) => i.parentEpicId === epic.id);
+  if (children.length === 0) {
+    return {
+      childCount: 0,
+      totalPoints: epic.points,
+      completedPoints: epic.status === 'shipped' ? epic.points : 0,
+      completionPct: epic.status === 'shipped' ? 100 : 0,
+      minStartWeek: epic.startWeek,
+      maxEndWeek: epic.startWeek + epic.durationWeeks,
+    };
+  }
+  const totalPoints = children.reduce((s, c) => s + c.points, 0);
+  const completedPoints = children
+    .filter((c) => c.status === 'shipped')
+    .reduce((s, c) => s + c.points, 0);
+  const completionPct = totalPoints > 0 ? Math.round((completedPoints / totalPoints) * 100) : 0;
+  const minStartWeek = Math.min(...children.map((c) => c.startWeek));
+  const maxEndWeek = Math.max(...children.map((c) => c.startWeek + c.durationWeeks));
+  return {
+    childCount: children.length,
+    totalPoints,
+    completedPoints,
+    completionPct,
+    minStartWeek,
+    maxEndWeek,
+  };
+}
+
+export function promoteSubtaskToItem(
+  parentItem: PlanItem,
+  subtaskId: string,
+  existingItems: PlanItem[]
+): { updatedParent: PlanItem; newItem: PlanItem } | null {
+  const sub = (parentItem.subtasks || []).find((s) => s.id === subtaskId);
+  if (!sub) return null;
+  const key = getNextPlanKey(existingItems);
+  const newItem: PlanItem = {
+    id: `pln_sub_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    key,
+    title: sub.title,
+    description: `Promoted from subtask of ${parentItem.key} (${parentItem.title}).`,
+    kind: 'task',
+    status: sub.done ? 'shipped' : 'planned',
+    priority: parentItem.priority,
+    squadId: parentItem.squadId,
+    owner: sub.owner || parentItem.owner,
+    startWeek: parentItem.startWeek,
+    durationWeeks: 1,
+    points: Math.max(1, Math.min(5, Math.round(parentItem.points / Math.max(1, (parentItem.subtasks || []).length)))),
+    dependencies: [],
+    parentEpicId: parentItem.kind === 'epic' ? parentItem.id : parentItem.parentEpicId,
+    createdAtIso: new Date().toISOString(),
+  };
+  const updatedParent: PlanItem = {
+    ...parentItem,
+    subtasks: (parentItem.subtasks || []).filter((s) => s.id !== subtaskId),
+  };
+  return { updatedParent, newItem };
+}
+
+export interface CapacityAllocationBucket {
+  id: 'features' | 'bugs' | 'security' | 'escalations';
+  label: string;
+  points: number;
+  count: number;
+  pct: number;
+}
+
+export function computeCapacityAllocation(items: PlanItem[]): CapacityAllocationBucket[] {
+  const active = items.filter((i) => i.status !== 'triage');
+  const totals: Record<CapacityAllocationBucket['id'], { points: number; count: number; label: string }> = {
+    features: { label: 'Feature Delivery', points: 0, count: 0 },
+    bugs: { label: 'Bugs & Reliability', points: 0, count: 0 },
+    security: { label: 'Security & Infra', points: 0, count: 0 },
+    escalations: { label: 'Customer Escalations', points: 0, count: 0 },
+  };
+  for (const item of active) {
+    const text = `${item.title} ${item.description}`.toLowerCase();
+    const hasHighArr = computeTotalCustomerArr(item) >= 100_000;
+    const key: CapacityAllocationBucket['id'] =
+      /\b(bug|fix|jitter|lag|spike|regression|retry|error|incident)\b/.test(text)
+        ? 'bugs'
+        : /\b(soc\s*2|security|audit|rbac|sso|scim|auth|vpc|vault)\b/.test(text)
+        ? 'security'
+        : hasHighArr
+        ? 'escalations'
+        : 'features';
+    totals[key].points += item.points;
+    totals[key].count += 1;
+  }
+  const sumPts = Object.values(totals).reduce((s, b) => s + b.points, 0);
+  return (['features', 'security', 'escalations', 'bugs'] as CapacityAllocationBucket['id'][]).map((id) => ({
+    id,
+    label: totals[id].label,
+    points: totals[id].points,
+    count: totals[id].count,
+    pct: sumPts > 0 ? Math.round((totals[id].points / sumPts) * 100) : 0,
+  }));
 }

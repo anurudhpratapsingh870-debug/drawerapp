@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { CommentThread, ExcalidrawElement, MentionNotificationItem } from '../../types/excalidraw';
 import { COMMENT_REACTION_EMOJIS } from '../../utils/workshopPhase3Engine';
-import { IconClose, IconComment, IconTrash } from '../icons/VelumIcons';
+import { IconClose, IconComment, IconSearch, IconTrash } from '../icons/VelumIcons';
 
 interface WorkshopCommentsDrawerProps {
   comments: CommentThread[];
@@ -44,13 +44,49 @@ export function WorkshopCommentsDrawer({
   onToggleCommentReaction,
   onAddReplyToThread,
 }: WorkshopCommentsDrawerProps) {
-  const filteredComments = comments.filter((c) =>
-    commentsFilter === 'open'
-      ? !c.resolved
-      : commentsFilter === 'resolved'
-      ? c.resolved
-      : true
-  );
+  const [searchQuery, setSearchQuery] = useState('');
+  const [onlyMine, setOnlyMine] = useState(false);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const normalizedMe = (currentUserName || '').trim().toLowerCase();
+
+  const filteredComments = useMemo(() => {
+    return comments.filter((c) => {
+      const statusOk =
+        commentsFilter === 'open'
+          ? !c.resolved
+          : commentsFilter === 'resolved'
+          ? c.resolved
+          : true;
+      if (!statusOk) return false;
+      if (onlyMine && normalizedMe) {
+        const isMine =
+          c.messages.some(
+            (m) =>
+              m.author.toLowerCase().includes(normalizedMe) ||
+              m.text.toLowerCase().includes(`@${normalizedMe}`)
+          );
+        if (!isMine) return false;
+      }
+      if (normalizedQuery) {
+        const hay = [
+          c.anchoredLabel || '',
+          ...c.messages.map((m) => `${m.author} ${m.text}`),
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(normalizedQuery)) return false;
+      }
+      return true;
+    });
+  }, [comments, commentsFilter, onlyMine, normalizedMe, normalizedQuery]);
+
+  const filteredNotifications = useMemo(() => {
+    if (!normalizedQuery) return workshopNotifications.items;
+    return workshopNotifications.items.filter((n) =>
+      `${n.title} ${n.author} ${n.preview}`.toLowerCase().includes(normalizedQuery)
+    );
+  }, [workshopNotifications.items, normalizedQuery]);
 
   return (
     <aside
@@ -90,35 +126,65 @@ export function WorkshopCommentsDrawer({
         </div>
       </div>
 
-      <div className="px-3 py-2 border-b border-[var(--velum-border)] grid grid-cols-4 gap-1 bg-[var(--velum-surface-muted)]/35 shrink-0">
-        {(
-          [
-            { id: 'all', label: 'All' },
-            { id: 'open', label: 'Open' },
-            { id: 'resolved', label: 'Done' },
-            {
-              id: 'inbox',
-              label:
-                workshopNotifications.unreadCount > 0
-                  ? `Inbox (${workshopNotifications.unreadCount})`
-                  : 'Inbox',
-            },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            data-testid={`comments-tab-${tab.id}`}
-            onClick={() => onChangeFilter(tab.id)}
-            className={`h-7 rounded-[6px] text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-              commentsFilter === tab.id
-                ? 'bg-[var(--velum-surface)] text-[var(--velum-accent)] shadow-xs border border-[var(--velum-border)]'
-                : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="px-3 py-2 border-b border-[var(--velum-border)] space-y-2 bg-[var(--velum-surface-muted)]/35 shrink-0">
+        <div className="grid grid-cols-4 gap-1">
+          {(
+            [
+              { id: 'all', label: 'All' },
+              { id: 'open', label: 'Open' },
+              { id: 'resolved', label: 'Done' },
+              {
+                id: 'inbox',
+                label:
+                  workshopNotifications.unreadCount > 0
+                    ? `Inbox (${workshopNotifications.unreadCount})`
+                    : 'Inbox',
+              },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              data-testid={`comments-tab-${tab.id}`}
+              onClick={() => onChangeFilter(tab.id)}
+              className={`h-7 rounded-[6px] text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                commentsFilter === tab.id
+                  ? 'bg-[var(--velum-surface)] text-[var(--velum-accent)] shadow-xs border border-[var(--velum-border)]'
+                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <div className="relative flex-1">
+            <IconSearch className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              data-testid="comments-search-input"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search threads or @author..."
+              className="w-full h-7 pl-7 pr-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] text-[var(--velum-ink)] outline-none focus:border-[var(--velum-accent)]"
+            />
+          </div>
+          {commentsFilter !== 'inbox' && (
+            <button
+              type="button"
+              data-testid="comments-mine-toggle"
+              onClick={() => setOnlyMine((v) => !v)}
+              className={`h-7 px-2 rounded-[6px] border text-[10.5px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                onlyMine
+                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                  : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              Mine
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto velum-thin-scroll p-3 space-y-2.5">
@@ -139,12 +205,14 @@ export function WorkshopCommentsDrawer({
                 </button>
               )}
             </div>
-            {workshopNotifications.items.length === 0 ? (
+            {filteredNotifications.length === 0 ? (
               <div className="text-center py-8 px-3 text-[12px] text-[var(--velum-ink-muted)]">
-                No @mentions or replies yet. Mention a teammate like <code className="font-mono">@Maya</code> in a comment or sticky note.
+                {normalizedQuery
+                  ? 'No inbox notifications match your search.'
+                  : <>No @mentions or replies yet. Mention a teammate like <code className="font-mono">@Maya</code> in a comment or sticky note.</>}
               </div>
             ) : (
-              workshopNotifications.items.map((notif) => (
+              filteredNotifications.map((notif) => (
                 <button
                   key={notif.id}
                   type="button"

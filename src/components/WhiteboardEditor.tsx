@@ -2317,6 +2317,20 @@ export function WhiteboardEditor({
     [activeGuides, scene, activePageId, onUpdateScene]
   );
 
+  const handleMoveGuide = useCallback(
+    (guideId: string, position: number) => {
+      const nextGuides = activeGuides.map((g) => (g.id === guideId ? { ...g, position } : g));
+      onUpdateScene({
+        ...scene,
+        guides: nextGuides,
+        pages: scene.pages
+          ? scene.pages.map((p) => (p.id === activePageId ? { ...p, guides: nextGuides } : p))
+          : undefined,
+      });
+    },
+    [activeGuides, scene, activePageId, onUpdateScene]
+  );
+
   const handleFlipSelected = useCallback(
     (axis: 'horizontal' | 'vertical') => {
       if (selectedIds.length === 0) return;
@@ -15247,6 +15261,7 @@ export function WhiteboardEditor({
         viewportHeight={viewportSize.height}
         guides={activeGuides}
         onAddGuide={handleAddGuide}
+        onMoveGuide={handleMoveGuide}
         onRemoveGuide={handleRemoveGuide}
       />
 
@@ -19963,23 +19978,26 @@ export function WhiteboardEditor({
             focusElementInViewport(target);
           }
         }}
-        onReplaceOne={(elId, findText, replaceText) => {
+        onReplaceOne={(elId, findText, replaceText, options) => {
           const { elements: nextEls, replacedCount } = replaceTextInElements(
             scene.elements,
             findText,
             replaceText,
-            elId
+            elId,
+            options
           );
           if (replacedCount > 0) {
             commitElements(nextEls, true, 'Replace Text');
             triggerToast(`Replaced ${replacedCount} match`);
           }
         }}
-        onReplaceAll={(findText, replaceText) => {
+        onReplaceAll={(findText, replaceText, options) => {
           const { elements: nextEls, replacedCount } = replaceTextInElements(
             scene.elements,
             findText,
-            replaceText
+            replaceText,
+            undefined,
+            options
           );
           if (replacedCount > 0) {
             commitElements(nextEls, true, 'Replace All Text');

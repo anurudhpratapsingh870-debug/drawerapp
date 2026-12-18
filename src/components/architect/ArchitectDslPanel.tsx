@@ -24,6 +24,7 @@ import { authorizedFetch } from '../../services/clientAuth';
 import {
   SchemaDocument,
   computeSchemaDiffMigration,
+  convertDbmlToEraserDsl,
   convertPrismaToEraserDsl,
   convertSqlToEraserDsl,
   detectArchitectureDrift,
@@ -33,6 +34,7 @@ import {
   generateDbml,
   generateDrizzleSchema,
   generatePrismaSchema,
+  generateSampleSeedSql,
   generateSqlDdl,
   generateTerraformHcl,
   parseInfraDefinitionForDrift,
@@ -215,9 +217,10 @@ export function ArchitectDslPanel({
   const [sqlCode, setSqlCode] = useState('');
   const [schemaDialect, setSchemaDialect] = useState<'postgresql' | 'mysql' | 'sqlite'>('postgresql');
   const [prismaCode, setPrismaCode] = useState('');
+  const [dbmlCode, setDbmlCode] = useState('');
   const [drizzleOutputFormat, setDrizzleOutputFormat] = useState<'drizzle' | 'dbml'>('drizzle');
   const [dictSearch, setDictSearch] = useState('');
-  const [showMigrationDiff, setShowMigrationDiff] = useState(false);
+  const [sqlViewMode, setSqlViewMode] = useState<'ddl' | 'diff' | 'seed'>('ddl');
   const [baselineSchemaDoc, setBaselineSchemaDoc] = useState<SchemaDocument | null>(null);
 
   const [importStatus, setImportStatus] = useState<string | null>(null);
@@ -227,6 +230,7 @@ export function ArchitectDslPanel({
 
   // Parse Eraser DSL
   const parsed = useMemo(() => parseArchitectDsl(dslCode), [dslCode]);
+  const errorLineSet = useMemo(() => new Set(parsed.errors.map((e) => e.line)), [parsed.errors]);
   const overrideCount = Object.keys(manualOverrides).length;
   const lineCount = useMemo(() => Math.max(12, dslCode.split(/\r?\n/).length), [dslCode]);
 
@@ -245,6 +249,11 @@ export function ArchitectDslPanel({
     const base = baselineSchemaDoc || { dialect: schemaDialect, tables: [], relationships: [] };
     return computeSchemaDiffMigration(base, currentSchemaDoc, schemaDialect);
   }, [baselineSchemaDoc, currentSchemaDoc, schemaDialect]);
+
+  const sampleSeedSql = useMemo(
+    () => generateSampleSeedSql(currentSchemaDoc, 3),
+    [currentSchemaDoc]
+  );
 
   const handleJumpToDslLine = (lineNumber: number) => {
     const ta = textareaRef.current;
@@ -316,7 +325,14 @@ model Team {
 }`);
       }
     }
-  }, [activeTab, currentSchemaDoc, schemaDialect, sqlCode, prismaCode]);
+    if (activeTab === 'drizzle' && drizzleOutputFormat === 'dbml' && !dbmlCode.trim()) {
+      if (currentSchemaDoc.tables.length > 0) {
+        setDbmlCode(generateDbml(currentSchemaDoc));
+      } else {
+        setDbmlCode(`// Write or paste DBML here\nTable users {\n  id uuid [pk]\n  email varchar [unique, not null]\n}\n\nTable orders {\n  id uuid [pk]\n  user_id uuid [not null]\n}\n\nRef: orders.user_id > users.id [delete: cascade]`);
+      }
+    }
+  }, [activeTab, drizzleOutputFormat, currentSchemaDoc, schemaDialect, sqlCode, prismaCode, dbmlCode]);
 
   const statsSummary = useMemo(() => {
     if (parsed.diagramType === 'erd') {
@@ -376,6 +392,18 @@ model Team {
     }
   };
 
+  // Compile DBML directly to Canvas
+  const handleCompileDbmlToCanvas = () => {
+    try {
+      const generatedDsl = convertDbmlToEraserDsl(dbmlCode);
+      onChangeDslCode(generatedDsl);
+      compileSource(generatedDsl, true, `Compiled DBML schema to ERD canvas`);
+      setImportStatus(`Successfully compiled DBML schema to visual ERD!`);
+    } catch (e: any) {
+      setImportStatus(`DBML Parse Error: ${e.message || 'Check syntax'}`);
+    }
+  };
+
   // Copy helper
   const handleCopy = (text: string, key: string) => {
     navigator.clipboard.writeText(text);
@@ -423,11 +451,72 @@ model Team {
   };
 
   const handleInsertSnippet = (snippet: string) => {
-    const next = `${dslCode.trimEnd()}\n${snippet.trimStart()}`;
-    onChangeDslCode(next);
-    if (textareaRef.current) {
-      textareaRef.current.focus();
+    const clean = snippet.trim();
+    const ta = textareaRef.current;
+    if (ta && typeof ta.selectionStart === 'number') {
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd ?? start;
+      const before = dslCode.slice(0, start);
+      const after = dslCode.slice(end);
+      const prefix = before.length > 0 && !before.endsWith('\n') ? '\n' : '';
+      const suffix = after.length > 0 && !after.startsWith('\n') ? '\n' : '';
+      const next = `${before}${prefix}${clean}${suffix}${after}`;
+      onChangeDslCode(next);
+      const caret = (before + prefix + clean).length;
+      window.requestAnimationFrame(() => {
+        ta.focus();
+        ta.setSelectionRange(caret, caret);
+      });
+      return;
     }
+    const next = `${dslCode.trimEnd()}\n${clean}`;
+    onChangeDslCode(next);
+    ta?.focus();
+  };
+
+  const handleExportBundle = () => {
+    const slug = (boardTitle || 'architecture')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    const bundleSections = [
+      `# ${boardTitle || 'System Architecture'} — Complete Architecture Bundle`,
+      `_Exported ${new Date().toISOString()}_`,
+      '',
+      '## 1. Diagram-as-Code (DSL)',
+      '```dsl',
+      dslCode.trim(),
+      '```',
+      '',
+      `## 2. SQL DDL (${schemaDialect.toUpperCase()})`,
+      '```sql',
+      currentSchemaDoc.tables.length > 0 ? generateSqlDdl(currentSchemaDoc, schemaDialect) : sqlCode.trim(),
+      '```',
+      '',
+      '## 3. Prisma Schema',
+      '```prisma',
+      currentSchemaDoc.tables.length > 0 ? generatePrismaSchema(currentSchemaDoc, schemaDialect) : prismaCode.trim(),
+      '```',
+      '',
+      `## 4. Drizzle ORM (${schemaDialect.toUpperCase()})`,
+      '```ts',
+      generateDrizzleSchema(currentSchemaDoc, schemaDialect),
+      '```',
+      '',
+      '## 5. Terraform HCL',
+      '```hcl',
+      terraformCode,
+      '```',
+      '',
+      '## 6. Cloud Cost BOM Summary',
+      `- Estimated Monthly: $${costEstimate.totalMonthly.toFixed(2)}`,
+      `- Estimated Annual: $${costEstimate.totalAnnual.toFixed(2)}`,
+      ...costEstimate.items.map(
+        (i) => `- **${i.name}** (${i.cloud} · ${i.tier}) × ${i.count}: $${i.monthlyTotal.toFixed(2)}/mo`
+      ),
+    ];
+    handleDownload(bundleSections.join('\n'), `${slug || 'architecture'}-bundle.md`, 'text/markdown');
+    setImportStatus('Exported complete Architecture Bundle (.md).');
   };
 
   const handleSyncFromCanvas = () => {
@@ -816,11 +905,24 @@ model Team {
             <div
               ref={gutterRef}
               aria-hidden="true"
-              className="w-8 py-3 pr-2 text-right font-mono-tabular text-[10.5px] leading-[1.6] text-[var(--velum-ink-muted)]/65 bg-[var(--velum-surface-muted)]/40 border-r border-[var(--velum-border)]/70 select-none overflow-hidden shrink-0"
+              className="w-8 py-3 pr-1.5 text-right font-mono-tabular text-[10.5px] leading-[1.6] text-[var(--velum-ink-muted)]/65 bg-[var(--velum-surface-muted)]/40 border-r border-[var(--velum-border)]/70 select-none overflow-hidden shrink-0"
             >
-              {Array.from({ length: lineCount }, (_, idx) => (
-                <div key={idx}>{idx + 1}</div>
-              ))}
+              {Array.from({ length: lineCount }, (_, idx) => {
+                const ln = idx + 1;
+                const hasError = errorLineSet.has(ln);
+                return (
+                  <div
+                    key={idx}
+                    className={
+                      hasError
+                        ? 'bg-rose-500/20 text-rose-600 dark:text-rose-300 font-bold pr-0.5 rounded-l-[2px]'
+                        : ''
+                    }
+                  >
+                    {ln}
+                  </div>
+                );
+              })}
             </div>
             <textarea
               ref={textareaRef}
@@ -905,6 +1007,16 @@ model Team {
               <IconRefresh className="w-3.5 h-3.5" />
               <span>From Canvas</span>
             </button>
+            <button
+              type="button"
+              data-testid="architect-dsl-bundle-export-btn"
+              title="Export complete Architecture Bundle (DSL, SQL, Prisma, Drizzle, Terraform, BOM)"
+              onClick={handleExportBundle}
+              className="h-7.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <IconDownload className="w-3.5 h-3.5" />
+              <span>Bundle</span>
+            </button>
           </div>
         </div>
       )}
@@ -936,9 +1048,9 @@ model Team {
               <button
                 type="button"
                 data-testid="sql-migration-diff-toggle"
-                onClick={() => setShowMigrationDiff((v) => !v)}
+                onClick={() => setSqlViewMode((m) => (m === 'diff' ? 'ddl' : 'diff'))}
                 className={`h-5 px-1.5 rounded border text-[10px] font-semibold cursor-pointer ${
-                  showMigrationDiff
+                  sqlViewMode === 'diff'
                     ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                     : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                 }`}
@@ -947,7 +1059,24 @@ model Team {
               </button>
               <button
                 type="button"
-                onClick={() => handleCopy(showMigrationDiff ? migrationSql : sqlCode, 'sql')}
+                data-testid="sql-seed-preview-toggle"
+                onClick={() => setSqlViewMode((m) => (m === 'seed' ? 'ddl' : 'seed'))}
+                className={`h-5 px-1.5 rounded border text-[10px] font-semibold cursor-pointer ${
+                  sqlViewMode === 'seed'
+                    ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
+                    : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                }`}
+              >
+                Seed
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleCopy(
+                    sqlViewMode === 'diff' ? migrationSql : sqlViewMode === 'seed' ? sampleSeedSql : sqlCode,
+                    'sql'
+                  )
+                }
                 className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 {copiedKey === 'sql' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
@@ -957,8 +1086,12 @@ model Team {
                 type="button"
                 onClick={() =>
                   handleDownload(
-                    showMigrationDiff ? migrationSql : sqlCode,
-                    showMigrationDiff ? `migration-${schemaDialect}.sql` : `schema-${schemaDialect}.sql`
+                    sqlViewMode === 'diff' ? migrationSql : sqlViewMode === 'seed' ? sampleSeedSql : sqlCode,
+                    sqlViewMode === 'diff'
+                      ? `migration-${schemaDialect}.sql`
+                      : sqlViewMode === 'seed'
+                      ? `seed-${schemaDialect}.sql`
+                      : `schema-${schemaDialect}.sql`
                   )
                 }
                 className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
@@ -969,7 +1102,7 @@ model Team {
             </div>
           </div>
 
-          {showMigrationDiff ? (
+          {sqlViewMode === 'diff' ? (
             <div className="flex-1 min-h-0 flex flex-col">
               <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/20 flex items-center justify-between text-[10.5px] shrink-0">
                 <span className="text-[var(--velum-ink-secondary)]">
@@ -992,6 +1125,20 @@ model Team {
                 className="flex-1 w-full p-3 bg-[var(--velum-bg)]/55 font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] overflow-y-auto velum-thin-scroll whitespace-pre-wrap break-words"
               >
                 {migrationSql}
+              </pre>
+            </div>
+          ) : sqlViewMode === 'seed' ? (
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/20 flex items-center justify-between text-[10.5px] shrink-0">
+                <span className="text-[var(--velum-ink-secondary)]">
+                  Sample INSERT Seed Preview (3 rows / table)
+                </span>
+              </div>
+              <pre
+                data-testid="sql-seed-preview"
+                className="flex-1 w-full p-3 bg-[var(--velum-bg)]/55 font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] overflow-y-auto velum-thin-scroll whitespace-pre-wrap break-words"
+              >
+                {sampleSeedSql}
               </pre>
             </div>
           ) : (
@@ -1184,16 +1331,51 @@ model Team {
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 p-3 bg-[var(--velum-bg)]/55 overflow-y-auto overflow-x-hidden velum-thin-scroll">
-            <pre
-              data-testid="schema-drizzle-preview"
-              className="w-full max-w-full font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] whitespace-pre-wrap break-words"
-            >
-              {drizzleOutputFormat === 'drizzle'
-                ? generateDrizzleSchema(currentSchemaDoc, schemaDialect)
-                : generateDbml(currentSchemaDoc)}
-            </pre>
-          </div>
+          {drizzleOutputFormat === 'drizzle' ? (
+            <div className="flex-1 min-h-0 p-3 bg-[var(--velum-bg)]/55 overflow-y-auto overflow-x-hidden velum-thin-scroll">
+              <pre
+                data-testid="schema-drizzle-preview"
+                className="w-full max-w-full font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] whitespace-pre-wrap break-words"
+              >
+                {generateDrizzleSchema(currentSchemaDoc, schemaDialect)}
+              </pre>
+            </div>
+          ) : (
+            <div className="flex-1 min-h-0 flex flex-col">
+              <textarea
+                data-testid="schema-dbml-textarea"
+                aria-label="DBML Schema Editor"
+                spellCheck={false}
+                value={dbmlCode}
+                onChange={(e) => setDbmlCode(e.target.value)}
+                className="flex-1 w-full resize-none p-3 bg-[var(--velum-bg)]/55 font-mono text-[11.5px] leading-[1.6] text-[var(--velum-ink)] focus:outline-none velum-thin-scroll whitespace-pre"
+              />
+              <div className="p-2 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  data-testid="compile-dbml-btn"
+                  onClick={handleCompileDbmlToCanvas}
+                  className="flex-1 h-7.5 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <IconPlay className="w-3.5 h-3.5" />
+                  <span>Compile DBML to Canvas</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (currentSchemaDoc.tables.length > 0) {
+                      setDbmlCode(generateDbml(currentSchemaDoc));
+                      setImportStatus('Re-generated DBML from live canvas tables.');
+                    }
+                  }}
+                  className="h-7.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <IconRefresh className="w-3.5 h-3.5" />
+                  <span>Pull Canvas</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

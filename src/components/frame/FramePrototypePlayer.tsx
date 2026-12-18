@@ -507,6 +507,10 @@ export function FramePrototypePlayer({
                         interactive={!commentPinMode}
                         hasEdge={hasEdge}
                         showHotspot={showHotspots && !commentPinMode}
+                        runtimeVars={runtimeVars}
+                        onInputVarChange={(varKey, value) =>
+                          setRuntimeVars((prev) => ({ ...prev, [varKey]: value }))
+                        }
                         onInteractiveClick={() => {
                           if (recordHeatmap) {
                             setClickLog((prev) => [
@@ -617,6 +621,10 @@ export function FramePrototypePlayer({
                               interactive
                               hasEdge={oHasEdge}
                               showHotspot={showHotspots}
+                              runtimeVars={runtimeVars}
+                              onInputVarChange={(varKey, value) =>
+                                setRuntimeVars((prev) => ({ ...prev, [varKey]: value }))
+                              }
                               onInteractiveClick={() =>
                                 triggerNodeInteraction(overlayArtboard.id, oNode.id, 'click')
                               }

@@ -1190,14 +1190,78 @@ export function generateDrizzleSchema(doc: SchemaDocument, dialect: 'postgresql'
     tableDefinitions.push(`export const ${exportVar} = ${tableNameFn}('${table.name}', {\n${colLines.join('\n')}\n}${idxExtraArg});`);
   }
 
+  // Emit Drizzle relations() helpers when relationships exist
+  const relationBlocks: string[] = [];
+  if (normalizedRels.length > 0) {
+    const outByTable = new Map<string, NormalizedRelation[]>();
+    const inByTable = new Map<string, NormalizedRelation[]>();
+    for (const rel of normalizedRels) {
+      if (rel.isManyToMany) continue;
+      const ck = rel.childTable.toLowerCase();
+      const pk = rel.parentTable.toLowerCase();
+      if (!outByTable.has(ck)) outByTable.set(ck, []);
+      if (!inByTable.has(pk)) inByTable.set(pk, []);
+      outByTable.get(ck)!.push(rel);
+      inByTable.get(pk)!.push(rel);
+    }
+    for (const table of orderedTables) {
+      const tk = table.name.toLowerCase();
+      const outs = outByTable.get(tk) || [];
+      const ins = inByTable.get(tk) || [];
+      if (outs.length === 0 && ins.length === 0) continue;
+      const tableVar = toSafeJsVarName(table.name);
+      const args = new Set<string>();
+      const entries: string[] = [];
+      for (const rel of outs) {
+        args.add('one');
+        const parentVar = toSafeJsVarName(rel.parentTable);
+        const relField = singularizeFieldName(rel.parentTable);
+        entries.push(
+          `  ${relField}: one(${parentVar}, { fields: [${tableVar}.${rel.fkColumn}], references: [${parentVar}.${rel.pkColumn}] }),`
+        );
+      }
+      for (const rel of ins) {
+        const childVar = toSafeJsVarName(rel.childTable);
+        if (rel.isOneToOne) {
+          args.add('one');
+          const relField = singularizeFieldName(rel.childTable);
+          entries.push(`  ${relField}: one(${childVar}),`);
+        } else {
+          args.add('many');
+          const relField = pluralizeFieldName(rel.childTable);
+          entries.push(`  ${relField}: many(${childVar}),`);
+        }
+      }
+      relationBlocks.push(
+        `export const ${tableVar}Relations = relations(${tableVar}, ({ ${Array.from(args).join(', ')} }) => ({\n${entries.join('\n')}\n}));`
+      );
+    }
+  }
+
+  // Emit TypeScript row inference types ($inferSelect / $inferInsert)
+  const typeDefs = orderedTables.map((table) => {
+    const tableVar = toSafeJsVarName(table.name);
+    const baseName = (table.name.includes('.') ? table.name.split('.').pop()! : table.name)
+      .split(/[^a-zA-Z0-9]+/)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join('');
+    const typeName = baseName || 'Row';
+    return `export type ${typeName} = typeof ${tableVar}.$inferSelect;\nexport type New${typeName} = typeof ${tableVar}.$inferInsert;`;
+  });
+
   const corePkg =
     dialect === 'postgresql'
       ? 'drizzle-orm/pg-core'
       : dialect === 'mysql'
       ? 'drizzle-orm/mysql-core'
       : 'drizzle-orm/sqlite-core';
-  const importStatement = `import { ${Array.from(imports).join(', ')} } from '${corePkg}';\n\n`;
-  return importStatement + [...enumDefs, ...tableDefinitions].join('\n\n');
+  const relationsImport = relationBlocks.length > 0 ? `import { relations } from 'drizzle-orm';\n` : '';
+  const importStatement = `${relationsImport}import { ${Array.from(imports).join(', ')} } from '${corePkg}';\n\n`;
+  return (
+    importStatement +
+    [...enumDefs, ...tableDefinitions, ...relationBlocks, ...typeDefs].join('\n\n')
+  );
 }
 
 export function generateEraserErdDsl(doc: SchemaDocument): string {
@@ -2302,6 +2366,252 @@ export function extractDataDictionaryRows(elements: any[]): DataDictionaryEntry[
 // 8. CONVERTERS & CANVAS SERIALIZER
 // ==========================================
 
+export function parseDbml(dbml: string): SchemaDocument {
+  const tables: SchemaTable[] = [];
+  const relationships: SchemaRelationship[] = [];
+  const enums: SchemaEnum[] = [];
+
+  const clean = dbml.replace(/\/\*[\s\S]*?\*\//g, '');
+  const enumRegex = /\bEnum\s+([a-zA-Z0-9_."]+)\s*\{([\s\S]*?)\}/gi;
+  let enMatch: RegExpExecArray | null;
+  while ((enMatch = enumRegex.exec(clean)) !== null) {
+    const name = enMatch[1].replace(/["`]/g, '').trim();
+    const values = enMatch[2]
+      .split('\n')
+      .map((l) => l.replace(/\/\/.*$/, '').trim().replace(/^['"]|['"]$/g, '').split(/\s+/)[0])
+      .filter(Boolean);
+    if (name && values.length > 0) enums.push({ name, values });
+  }
+
+  const tableRegex = /\bTable\s+([a-zA-Z0-9_."]+)(?:\s+as\s+[a-zA-Z0-9_]+)?(?:\s*\[[^\]]*\])?\s*\{([\s\S]*?)\n\}/gi;
+  let tblMatch: RegExpExecArray | null;
+  while ((tblMatch = tableRegex.exec(clean)) !== null) {
+    const tableName = tblMatch[1].replace(/["`]/g, '').trim();
+    const body = tblMatch[2];
+    const columns: SchemaColumn[] = [];
+    const indexes: SchemaIndex[] = [];
+    let inIndexes = false;
+
+    for (const rawLine of body.split('\n')) {
+      const line = rawLine.replace(/\/\/.*$/, '').trim();
+      if (!line) continue;
+      if (/^Indexes\s*\{$/i.test(line)) {
+        inIndexes = true;
+        continue;
+      }
+      if (inIndexes) {
+        if (line === '}') {
+          inIndexes = false;
+          continue;
+        }
+        const compositeMatch = line.match(/^\(([^)]+)\)(?:\s*\[([^\]]*)\])?/);
+        const singleMatch = !compositeMatch ? line.match(/^([a-zA-Z0-9_"]+)(?:\s*\[([^\]]*)\])?/) : null;
+        if (compositeMatch) {
+          const cols = compositeMatch[1].split(',').map((c) => c.replace(/["`]/g, '').trim()).filter(Boolean);
+          const attrs = (compositeMatch[2] || '').toLowerCase();
+          if (attrs.includes('pk')) {
+            for (const c of columns) {
+              if (cols.includes(c.name)) c.isPrimaryKey = true;
+            }
+          } else if (cols.length > 0) {
+            indexes.push({
+              name: `${attrs.includes('unique') ? 'uq' : 'idx'}_${tableName}_${cols.join('_')}`,
+              columns: cols,
+              unique: attrs.includes('unique'),
+            });
+          }
+        } else if (singleMatch) {
+          const col = singleMatch[1].replace(/["`]/g, '').trim();
+          const attrs = (singleMatch[2] || '').toLowerCase();
+          indexes.push({
+            name: `${attrs.includes('unique') ? 'uq' : 'idx'}_${tableName}_${col}`,
+            columns: [col],
+            unique: attrs.includes('unique'),
+          });
+        }
+        continue;
+      }
+
+      const colMatch = line.match(/^([a-zA-Z0-9_"]+)\s+([a-zA-Z0-9_().,"']+)(?:\s*\[([^\]]*)\])?/);
+      if (!colMatch) continue;
+      const colName = colMatch[1].replace(/["`]/g, '').trim();
+      const colType = colMatch[2].replace(/["`]/g, '').trim();
+      const meta = colMatch[3] || '';
+      const metaLower = meta.toLowerCase();
+
+      const isPrimaryKey = /\b(?:pk|primary\s+key)\b/.test(metaLower);
+      const isUnique = /\bunique\b/.test(metaLower);
+      const isNotNull = /\bnot\s+null\b/.test(metaLower);
+      const defaultMatch = meta.match(/default:\s*(?:`([^`]+)`|'([^']+)'|"([^"]+)"|([^,\]]+))/i);
+      const defaultValue = defaultMatch
+        ? (defaultMatch[1] || defaultMatch[2] || defaultMatch[3] || defaultMatch[4] || '').trim()
+        : undefined;
+
+      const inlineRefMatch = meta.match(/ref:\s*([><\-])\s*([a-zA-Z0-9_."]+)\.([a-zA-Z0-9_"]+)/i);
+      let references: SchemaColumn['references'];
+      if (inlineRefMatch) {
+        const op = inlineRefMatch[1];
+        const toTable = inlineRefMatch[2].replace(/["`]/g, '').trim();
+        const toCol = inlineRefMatch[3].replace(/["`]/g, '').trim();
+        references = { table: toTable, column: toCol };
+        relationships.push({
+          id: `${tableName}_${colName}_${toTable}_${toCol}`,
+          fromTable: tableName,
+          fromColumn: colName,
+          toTable,
+          toColumn: toCol,
+          cardinality: op === '-' ? 'one-to-one' : op === '<' ? 'one-to-many' : 'many-to-one',
+          fromMandatory: isNotNull,
+          toMandatory: true,
+        });
+      }
+
+      columns.push({
+        name: colName,
+        type: colType,
+        isPrimaryKey,
+        isForeignKey: Boolean(references),
+        isUnique,
+        isNullable: !isNotNull && !isPrimaryKey,
+        ...(defaultValue ? { defaultValue } : {}),
+        ...(references ? { references } : {}),
+      });
+    }
+
+    tables.push({
+      name: tableName,
+      columns,
+      ...(indexes.length > 0 ? { indexes } : {}),
+    });
+  }
+
+  // Standalone Ref: a.b > c.d [delete: cascade]
+  const refRegex = /\bRef(?:\s+[a-zA-Z0-9_]+)?\s*:\s*([a-zA-Z0-9_."]+)\.([a-zA-Z0-9_"]+)\s*([><\-]+)\s*([a-zA-Z0-9_."]+)\.([a-zA-Z0-9_"]+)(?:\s*\[([^\]]*)\])?/gi;
+  let refMatch: RegExpExecArray | null;
+  while ((refMatch = refRegex.exec(clean)) !== null) {
+    const fromTable = refMatch[1].replace(/["`]/g, '').trim();
+    const fromColumn = refMatch[2].replace(/["`]/g, '').trim();
+    const op = refMatch[3];
+    const toTable = refMatch[4].replace(/["`]/g, '').trim();
+    const toColumn = refMatch[5].replace(/["`]/g, '').trim();
+    const meta = refMatch[6] || '';
+    const delMatch = meta.match(/delete:\s*(cascade|set\s*null|restrict|no\s*action)/i);
+    const onDelete = delMatch
+      ? (delMatch[1].toUpperCase().replace(/\s+/g, ' ') as SchemaRelationship['onDelete'])
+      : undefined;
+
+    const cardinality: Cardinality =
+      op === '-' || op === '<>' ? 'one-to-one' : op === '<' ? 'one-to-many' : 'many-to-one';
+
+    const fkTbl = tables.find((t) => t.name.toLowerCase() === (cardinality === 'one-to-many' ? toTable : fromTable).toLowerCase());
+    const fkCol = fkTbl?.columns.find((c) => c.name === (cardinality === 'one-to-many' ? toColumn : fromColumn));
+    if (fkCol) {
+      fkCol.isForeignKey = true;
+      fkCol.references =
+        cardinality === 'one-to-many'
+          ? { table: fromTable, column: fromColumn }
+          : { table: toTable, column: toColumn };
+    }
+
+    const relId = `${fromTable}_${fromColumn}_${toTable}_${toColumn}`;
+    if (!relationships.some((r) => r.id === relId)) {
+      relationships.push({
+        id: relId,
+        fromTable,
+        fromColumn,
+        toTable,
+        toColumn,
+        cardinality,
+        fromMandatory: !fkCol?.isNullable,
+        toMandatory: true,
+        ...(onDelete ? { onDelete } : {}),
+      });
+    }
+  }
+
+  return {
+    dialect: 'postgresql',
+    tables,
+    relationships,
+    ...(enums.length > 0 ? { enums } : {}),
+  };
+}
+
+export type DataSensitivityTier = 'PII' | 'PCI' | 'SECRET' | null;
+
+export function classifyColumnSensitivity(columnName: string): DataSensitivityTier {
+  const name = (columnName || '').trim().toLowerCase();
+  if (!name) return null;
+  if (/(password|passwd|secret|api_?key|access_?token|refresh_?token|private_?key|salt|totp|credential)/.test(name)) {
+    return 'SECRET';
+  }
+  if (/(card_?number|pan\b|cvv|cvc|iban|routing_?number|bank_?account|payment_?token|credit_?card)/.test(name)) {
+    return 'PCI';
+  }
+  if (/(email|phone|mobile|ssn|social_?security|dob|birth|address|postal|zip_?code|passport|license|ip_?address|first_?name|last_?name|full_?name)/.test(name)) {
+    return 'PII';
+  }
+  return null;
+}
+
+export function generateSampleSeedSql(doc: SchemaDocument, rowsPerTable = 3): string {
+  const count = Math.max(1, Math.min(10, Math.round(rowsPerTable)));
+  const tables = deduplicateSchemaTables(doc.tables);
+  if (tables.length === 0) {
+    return '-- Add ERD tables or compile SQL/Prisma/DBML to preview sample seed rows.';
+  }
+  const enumValues = new Map<string, string[]>();
+  for (const en of doc.enums || []) {
+    enumValues.set(en.name.toLowerCase(), en.values);
+  }
+
+  const formatSampleValue = (tableName: string, col: SchemaColumn, rowIdx: number): string => {
+    const n = rowIdx + 1;
+    const cName = col.name.toLowerCase();
+    const tName = col.type.toLowerCase();
+    const matchedEnum = enumValues.get(tName);
+    if (matchedEnum && matchedEnum.length > 0) {
+      return `'${matchedEnum[rowIdx % matchedEnum.length]}'`;
+    }
+    if (tName.includes('uuid')) {
+      const prefix = tableName.replace(/[^a-f0-9]/gi, '').slice(0, 4).padEnd(4, '0').toLowerCase();
+      return `'00000000-${prefix}-4000-8000-00000000000${n}'`;
+    }
+    if (tName.includes('bool')) {
+      return n % 2 === 1 ? 'TRUE' : 'FALSE';
+    }
+    if (tName.includes('int') || tName.includes('serial')) {
+      return String(n);
+    }
+    if (tName.includes('float') || tName.includes('numeric') || tName.includes('decimal') || tName.includes('double')) {
+      return (n * 49.5).toFixed(2);
+    }
+    if (tName.includes('time') || tName.includes('date')) {
+      return `'2026-0${Math.min(9, n)}-15T10:00:00Z'`;
+    }
+    if (tName.includes('json')) {
+      return `'{"sample": ${n}}'`;
+    }
+    if (cName.includes('email')) return `'user${n}@example.com'`;
+    if (cName.includes('status')) return `'active'`;
+    if (cName.includes('slug')) return `'${tableName.toLowerCase()}-${n}'`;
+    if (cName.includes('name') || cName.includes('title')) return `'Sample ${tableName} ${n}'`;
+    return `'${cName}_${n}'`;
+  };
+
+  const blocks: string[] = [`-- Sample Seed Data (${count} rows/table, generated by Calque Schema)`];
+  for (const tbl of tables) {
+    if (tbl.columns.length === 0) continue;
+    const cols = tbl.columns.map((c) => `"${c.name}"`).join(', ');
+    const rows: string[] = [];
+    for (let r = 0; r < count; r++) {
+      rows.push(`  (${tbl.columns.map((c) => formatSampleValue(tbl.name, c, r)).join(', ')})`);
+    }
+    blocks.push(`INSERT INTO "${tbl.name}" (${cols}) VALUES\n${rows.join(',\n')};`);
+  }
+  return blocks.join('\n\n');
+}
+
 export function convertSqlToEraserDsl(sql: string, dialect: 'postgresql' | 'mysql' | 'sqlite' = 'postgresql'): string {
   const doc = parseSqlDdl(sql, dialect);
   return generateEraserErdDsl(doc);
@@ -2309,6 +2619,11 @@ export function convertSqlToEraserDsl(sql: string, dialect: 'postgresql' | 'mysq
 
 export function convertPrismaToEraserDsl(prismaCode: string): string {
   const doc = parsePrismaSchema(prismaCode);
+  return generateEraserErdDsl(doc);
+}
+
+export function convertDbmlToEraserDsl(dbml: string): string {
+  const doc = parseDbml(dbml);
   return generateEraserErdDsl(doc);
 }
 

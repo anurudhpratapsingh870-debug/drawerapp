@@ -11,9 +11,9 @@ interface VelumButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] border border-[#000000] dark:bg-[#ffffff] dark:hover:bg-[#ededed] dark:text-[#000000] dark:border-[#ffffff]',
+    'bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] border border-transparent dark:bg-[#6366f1] dark:hover:bg-[#4f46e5] dark:text-[#ffffff]',
   secondary:
-    'bg-[#ffffff] hover:bg-[#f7f7f5] text-[#000000] border border-[#e6e6e6] dark:bg-[#141416] dark:hover:bg-[#1e1e22] dark:text-[#ffffff] dark:border-[#27272a]',
+    'bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border border-[var(--velum-border-strong)]',
   magenta:
     'bg-[#ff3d8b] hover:bg-[#e82c78] text-[#ffffff] border border-transparent',
   inverse:
@@ -43,7 +43,7 @@ export function VelumButton({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--velum-bg)] disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4f46e5]/35 dark:focus-visible:ring-[#818cf8]/40 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--velum-bg)] disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       {...props}
     />
   );
@@ -68,11 +68,11 @@ export function VelumIconButton({
     <button
       type={type}
       data-active={active ? 'true' : 'false'}
-      className={`velum-instrument-btn inline-flex items-center justify-center shrink-0 border border-transparent transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 disabled:opacity-35 disabled:pointer-events-none cursor-pointer ${dims} ${
+      className={`velum-instrument-btn inline-flex items-center justify-center shrink-0 border border-transparent transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4f46e5]/35 dark:focus-visible:ring-[#818cf8]/40 disabled:opacity-35 disabled:pointer-events-none cursor-pointer ${dims} ${
         inverse
           ? 'bg-white/16 hover:bg-white/24 text-white'
           : active
-          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+          ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#6366f1] dark:text-[#ffffff]'
           : 'bg-transparent text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] border-[var(--velum-border)]/60'
       } ${className}`}
       {...props}

@@ -23,6 +23,7 @@ interface FrameLeftRailProps {
   onUpdateNode: (artboardId: string, nodeId: string, patch: Partial<FrameNode>) => void;
   onInsertMasterInstance: (masterId: string) => void;
   onPropagateMaster: (masterId: string) => void;
+  mobileOpen?: boolean;
 }
 
 export function FrameLeftRail({
@@ -40,6 +41,7 @@ export function FrameLeftRail({
   onUpdateNode,
   onInsertMasterInstance,
   onPropagateMaster,
+  mobileOpen = false,
 }: FrameLeftRailProps) {
   const [railTab, setRailTab] = useState<'kit' | 'layers' | 'components'>('kit');
   const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
@@ -53,7 +55,14 @@ export function FrameLeftRail({
     );
 
   return (
-    <aside className="hidden md:flex w-[240px] shrink-0 border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex-col overflow-hidden">
+    <aside
+      data-testid="frame-left-rail"
+      className={`${
+        mobileOpen
+          ? 'flex fixed top-[44px] bottom-0 left-0 z-40 shadow-[var(--shadow-l3)]'
+          : 'hidden md:flex'
+      } w-[240px] shrink-0 border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex-col overflow-hidden`}
+    >
       {/* Artboards Section */}
       <div className="p-3 border-b border-[var(--velum-border)] space-y-2">
         <div className="flex items-center justify-between">
@@ -147,17 +156,17 @@ export function FrameLeftRail({
               Click to insert into{' '}
               <strong className="font-semibold text-[var(--velum-ink)]">{selectedArtboard?.name || 'screen'}</strong>.
             </p>
-            <div className="grid grid-cols-1 gap-1.5">
+            <div className="space-y-0.5">
               {UI_COMPONENT_KIT.map((kit) => (
                 <button
                   key={kit.type}
                   type="button"
                   data-testid={`frame-kit-${kit.type}`}
                   onClick={() => onInsertComponent(kit.type)}
-                  className="w-full text-left px-2.5 py-2 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-accent-brand)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer flex items-center justify-between gap-2"
+                  className="w-full text-left px-2.5 py-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer flex items-center justify-between gap-2 group"
                 >
-                  <span className="text-[12px] font-medium truncate">{kit.name}</span>
-                  <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] shrink-0">{kit.category}</span>
+                  <span className="text-[12.5px] font-medium text-[var(--velum-ink-secondary)] group-hover:text-[var(--velum-ink)] truncate">{kit.name}</span>
+                  <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">{kit.category}</span>
                 </button>
               ))}
             </div>

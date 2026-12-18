@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Clock, Copy, DollarSign, GitBranch, Plus, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Check, Clock, Copy, DollarSign, GitBranch, Plus, Trash2 } from 'lucide-react';
 import { SceneDocument } from '../../types/excalidraw';
 import {
   PLAN_ALL_STATUSES,
@@ -14,11 +14,13 @@ import {
   PlanState,
   PlanStatus,
   buildGitBranchName,
+  computeEpicRollup,
   computeRiceScore,
   computeSubtaskProgress,
   computeTotalCustomerArr,
   evaluateItemSla,
   evaluateMilestoneCountdown,
+  formatItemMarkdownLink,
   formatUsdCompact,
   formatWeekLabel,
   getItemTargetDateIso,
@@ -38,6 +40,7 @@ interface PlanItemInspectorProps {
   onClose: () => void;
   onUpdate: (patch: Partial<PlanItem>) => void;
   onUpdateAnyItem?: (targetId: string, patch: Partial<PlanItem>) => void;
+  onPromoteSubtask?: (parentId: string, subtaskId: string) => void;
   onDelete: () => void;
   onOpenLinkedScene: (sceneId: string) => void;
 }
@@ -52,17 +55,21 @@ export function PlanItemInspector({
   onClose,
   onUpdate,
   onUpdateAnyItem,
+  onPromoteSubtask,
   onDelete,
   onOpenLinkedScene,
 }: PlanItemInspectorProps) {
   const [blockerToAdd, setBlockerToAdd] = useState('');
+  const [blockerSearch, setBlockerSearch] = useState('');
   const [downstreamToAdd, setDownstreamToAdd] = useState('');
+  const [downstreamSearch, setDownstreamSearch] = useState('');
   const [customOwnerMode, setCustomOwnerMode] = useState(false);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
   const [newAccountName, setNewAccountName] = useState('');
   const [newAccountArr, setNewAccountArr] = useState('50000');
   const [newAccountQuote, setNewAccountQuote] = useState('');
   const [branchCopied, setBranchCopied] = useState(false);
+  const [mdCopied, setMdCopied] = useState(false);
 
   const ownerOptions = useMemo(() => {
     if (!item) return DEFAULT_TEAM_OWNERS;
@@ -205,6 +212,18 @@ export function PlanItemInspector({
         ) : undefined
       }
       actions={[
+        {
+          id: 'copy-md',
+          label: mdCopied ? 'Copied Markdown Link' : 'Copy Markdown Link',
+          icon: <Copy className="w-3.5 h-3.5" />,
+          testId: 'inspector-copy-markdown',
+          onClick: () => {
+            const md = formatItemMarkdownLink(item);
+            navigator.clipboard?.writeText(md).catch(() => {});
+            setMdCopied(true);
+            window.setTimeout(() => setMdCopied(false), 1800);
+          },
+        },
         {
           id: 'delete',
           label: 'Delete Work Item',
@@ -432,7 +451,7 @@ export function PlanItemInspector({
                 />
               </div>
               <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] shrink-0 tabular-nums">
-                {formatWeekLabel(item.startWeek)}→{formatWeekLabel(item.startWeek + item.durationWeeks - 1)}
+                {formatWeekLabel(item.startWeek, state.quarterStartIso)}→{formatWeekLabel(item.startWeek + item.durationWeeks - 1, state.quarterStartIso)}
               </span>
             </div>
           </StudioPropertyRow>
@@ -484,6 +503,34 @@ export function PlanItemInspector({
               </div>
             );
           })()}
+          {item.kind === 'epic' && (() => {
+            const rollup = computeEpicRollup(item, state.items);
+            if (rollup.childCount === 0) return null;
+            return (
+              <div
+                data-testid="inspector-epic-rollup"
+                className="mt-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-2.5 space-y-1.5"
+              >
+                <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                  <span className="font-semibold text-[var(--velum-ink)]">
+                    Epic Rollup · {rollup.childCount} child{rollup.childCount === 1 ? '' : 'ren'}
+                  </span>
+                  <span className="text-[var(--velum-pine)] font-semibold">
+                    {rollup.completedPoints}/{rollup.totalPoints}p ({rollup.completionPct}%)
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-[var(--velum-border)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[var(--velum-pine)]"
+                    style={{ width: `${rollup.completionPct}%` }}
+                  />
+                </div>
+                <div className="font-mono text-[10px] text-[var(--velum-ink-muted)] tabular-nums">
+                  Span: {formatWeekLabel(rollup.minStartWeek, state.quarterStartIso)} → {formatWeekLabel(Math.max(rollup.minStartWeek, rollup.maxEndWeek - 1), state.quarterStartIso)}
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Sub-Tasks Checklist */}
@@ -525,14 +572,28 @@ export function PlanItemInspector({
                     {st.title}
                   </span>
                 </label>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteSubtask(st.id)}
-                  aria-label={`Remove subtask ${st.title}`}
-                  className="opacity-50 hover:opacity-100 hover:text-[var(--velum-danger)] shrink-0 cursor-pointer"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  {onPromoteSubtask && (
+                    <button
+                      type="button"
+                      data-testid={`inspector-subtask-promote-${st.id}`}
+                      onClick={() => onPromoteSubtask(item.id, st.id)}
+                      title="Promote subtask to standalone ticket"
+                      aria-label={`Promote subtask ${st.title} to ticket`}
+                      className="opacity-55 hover:opacity-100 hover:text-[var(--velum-accent-brand)] cursor-pointer p-0.5"
+                    >
+                      <ArrowUpRight className="w-3 h-3" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSubtask(st.id)}
+                    aria-label={`Remove subtask ${st.title}`}
+                    className="opacity-50 hover:opacity-100 hover:text-[var(--velum-danger)] cursor-pointer p-0.5"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -780,35 +841,53 @@ export function PlanItemInspector({
             <p className="text-[12px] text-[var(--velum-ink-muted)]">No upstream blockers assigned.</p>
           )}
 
-          {eligibleBlockers.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              <select
-                aria-label="Add upstream blocker"
-                value={blockerToAdd}
-                onChange={(e) => setBlockerToAdd(e.target.value)}
-                className="flex-1 min-w-0 h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-2 text-[12px] text-[var(--velum-ink)]"
-              >
-                <option value="">Add blocker (cycle-safe)…</option>
-                {eligibleBlockers.map((cand) => (
-                  <option key={cand.id} value={cand.id}>
-                    {cand.key} · {cand.title}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                disabled={!blockerToAdd}
-                onClick={() => {
-                  if (!blockerToAdd) return;
-                  onUpdate({ dependencies: [...item.dependencies, blockerToAdd] });
-                  setBlockerToAdd('');
-                }}
-                className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium disabled:opacity-40 cursor-pointer"
-              >
-                Link
-              </button>
-            </div>
-          )}
+          {eligibleBlockers.length > 0 && (() => {
+            const bq = blockerSearch.trim().toLowerCase();
+            const filteredBlockers = bq
+              ? eligibleBlockers.filter((c) => c.key.toLowerCase().includes(bq) || c.title.toLowerCase().includes(bq))
+              : eligibleBlockers;
+            return (
+              <div className="space-y-1">
+                {eligibleBlockers.length > 6 && (
+                  <input
+                    type="text"
+                    value={blockerSearch}
+                    onChange={(e) => setBlockerSearch(e.target.value)}
+                    placeholder="Filter blockers by key or title…"
+                    className="w-full h-6.5 rounded-[6px] border border-[var(--velum-border)] bg-transparent px-2 text-[11px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                  />
+                )}
+                <div className="flex items-center gap-1.5">
+                  <select
+                    aria-label="Add upstream blocker"
+                    value={blockerToAdd}
+                    onChange={(e) => setBlockerToAdd(e.target.value)}
+                    className="flex-1 min-w-0 h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-2 text-[12px] text-[var(--velum-ink)]"
+                  >
+                    <option value="">Add blocker (cycle-safe)…</option>
+                    {filteredBlockers.map((cand) => (
+                      <option key={cand.id} value={cand.id}>
+                        {cand.key} · {cand.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!blockerToAdd}
+                    onClick={() => {
+                      if (!blockerToAdd) return;
+                      onUpdate({ dependencies: [...item.dependencies, blockerToAdd] });
+                      setBlockerToAdd('');
+                      setBlockerSearch('');
+                    }}
+                    className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium disabled:opacity-40 cursor-pointer"
+                  >
+                    Link
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Downstream "Blocks" Management */}
           <div className="pt-2.5 mt-2 border-t border-[var(--velum-border)] space-y-2">
@@ -844,40 +923,58 @@ export function PlanItemInspector({
             ) : (
               <p className="text-[12px] text-[var(--velum-ink-muted)]">No downstream items blocked by this work item.</p>
             )}
-            {onUpdateAnyItem && eligibleDownstreamTargets.length > 0 && (
-              <div className="flex items-center gap-1.5">
-                <select
-                  aria-label="Add downstream item blocked by this item"
-                  data-testid="inspector-blocks-select"
-                  value={downstreamToAdd}
-                  onChange={(e) => setDownstreamToAdd(e.target.value)}
-                  className="flex-1 min-w-0 h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-2 text-[12px] text-[var(--velum-ink)]"
-                >
-                  <option value="">Blocks item (cycle-safe)…</option>
-                  {eligibleDownstreamTargets.map((cand) => (
-                    <option key={cand.id} value={cand.id}>
-                      {cand.key} · {cand.title}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  data-testid="inspector-blocks-link-btn"
-                  disabled={!downstreamToAdd}
-                  onClick={() => {
-                    const target = state.items.find((i) => i.id === downstreamToAdd);
-                    if (!target) return;
-                    onUpdateAnyItem(target.id, {
-                      dependencies: Array.from(new Set([...(target.dependencies || []), item.id])),
-                    });
-                    setDownstreamToAdd('');
-                  }}
-                  className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium disabled:opacity-40 cursor-pointer"
-                >
-                  Link
-                </button>
-              </div>
-            )}
+            {onUpdateAnyItem && eligibleDownstreamTargets.length > 0 && (() => {
+              const dq = downstreamSearch.trim().toLowerCase();
+              const filteredTargets = dq
+                ? eligibleDownstreamTargets.filter((c) => c.key.toLowerCase().includes(dq) || c.title.toLowerCase().includes(dq))
+                : eligibleDownstreamTargets;
+              return (
+                <div className="space-y-1">
+                  {eligibleDownstreamTargets.length > 6 && (
+                    <input
+                      type="text"
+                      value={downstreamSearch}
+                      onChange={(e) => setDownstreamSearch(e.target.value)}
+                      placeholder="Filter downstream items by key or title…"
+                      className="w-full h-6.5 rounded-[6px] border border-[var(--velum-border)] bg-transparent px-2 text-[11px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                    />
+                  )}
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      aria-label="Add downstream item blocked by this item"
+                      data-testid="inspector-blocks-select"
+                      value={downstreamToAdd}
+                      onChange={(e) => setDownstreamToAdd(e.target.value)}
+                      className="flex-1 min-w-0 h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-2 text-[12px] text-[var(--velum-ink)]"
+                    >
+                      <option value="">Blocks item (cycle-safe)…</option>
+                      {filteredTargets.map((cand) => (
+                        <option key={cand.id} value={cand.id}>
+                          {cand.key} · {cand.title}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      data-testid="inspector-blocks-link-btn"
+                      disabled={!downstreamToAdd}
+                      onClick={() => {
+                        const target = state.items.find((i) => i.id === downstreamToAdd);
+                        if (!target) return;
+                        onUpdateAnyItem(target.id, {
+                          dependencies: Array.from(new Set([...(target.dependencies || []), item.id])),
+                        });
+                        setDownstreamToAdd('');
+                        setDownstreamSearch('');
+                      }}
+                      className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium disabled:opacity-40 cursor-pointer"
+                    >
+                      Link
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
 

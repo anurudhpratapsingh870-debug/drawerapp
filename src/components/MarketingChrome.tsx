@@ -400,7 +400,7 @@ export function MarketingNavbar({
                   onNavigate('editor');
                 }
               }}
-              className="min-h-[38px] sm:min-h-[40px] px-4 rounded-[8px] bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] dark:bg-[#ffffff] dark:hover:bg-[#ededed] dark:text-[#000000] text-[14px] font-medium tracking-[-0.10px] inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.97]"
+              className="min-h-[36px] sm:min-h-[38px] px-4 rounded-[8px] bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] dark:bg-[#6366f1] dark:hover:bg-[#818cf8] dark:text-[#0c0d10] text-[13.5px] font-medium tracking-[-0.01em] inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.98]"
             >
               <span className="sm:hidden">Launch</span>
               <span className="hidden sm:inline">{productSpec.ctaLabel}</span>
@@ -521,7 +521,7 @@ export function MarketingNavbar({
     >
       <div
         className={`max-w-[1440px] mx-auto flex min-[960px]:grid min-[960px]:grid-cols-[1fr_auto_1fr] items-center justify-between gap-4 px-5 sm:px-8 ${
-          isWorkspaceNav ? 'lg:px-6 h-[52px]' : 'lg:px-12 h-16'
+          isWorkspaceNav ? 'lg:px-5 h-[48px]' : 'lg:px-10 h-16'
         }`}
       >
         {/* Zone 1: Single-line Calque Brand Wordmark */}
@@ -556,8 +556,8 @@ export function MarketingNavbar({
               aria-expanded={productsMenuOpen}
               aria-haspopup="menu"
               onClick={() => setProductsMenuOpen((v) => !v)}
-              className={`relative py-2 inline-flex items-center gap-1.5 tracking-[-0.01em] text-[var(--velum-ink)] hover:opacity-75 transition-opacity whitespace-nowrap shrink-0 cursor-pointer ${
-                isWorkspaceNav ? 'text-[13px] font-medium' : 'text-[16px] font-normal'
+              className={`relative py-2 inline-flex items-center gap-1.5 tracking-[-0.01em] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                isWorkspaceNav ? 'text-[13px] font-medium' : 'text-[14.5px] font-medium'
               }`}
             >
               <span>Products</span>
@@ -630,16 +630,18 @@ export function MarketingNavbar({
               type="button"
               data-testid={item.testId}
               onClick={item.onClick}
-              className={`relative py-2 tracking-[-0.01em] text-[var(--velum-ink)] hover:opacity-75 transition-opacity whitespace-nowrap shrink-0 cursor-pointer group ${
-                isWorkspaceNav ? 'text-[13px]' : 'text-[16px]'
+              className={`relative py-2 tracking-[-0.01em] transition-colors whitespace-nowrap shrink-0 cursor-pointer group ${
+                isWorkspaceNav ? 'text-[13px]' : 'text-[14.5px]'
               } ${
-                item.isActive ? 'font-semibold' : isWorkspaceNav ? 'font-medium' : 'font-normal'
+                item.isActive
+                  ? 'font-semibold text-[var(--velum-ink)]'
+                  : 'font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
               }`}
             >
               {item.label}
               <span
                 aria-hidden="true"
-                className={`absolute inset-x-0 -bottom-[1px] h-[1.5px] bg-[#000000] dark:bg-[#ffffff] transition-transform duration-150 origin-left ${
+                className={`absolute inset-x-0 -bottom-[1px] h-[2px] rounded-full bg-[#4f46e5] dark:bg-[#818cf8] transition-transform duration-150 origin-left ${
                   item.isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
                 }`}
               />
@@ -679,7 +681,7 @@ export function MarketingNavbar({
                 setMobileMenuOpen(false);
                 onNavigate('workspace', { workspaceLens: 'all' });
               }}
-              className="min-h-[38px] sm:min-h-[40px] px-4 rounded-[8px] bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] dark:bg-[#ffffff] dark:hover:bg-[#ededed] dark:text-[#000000] text-[14px] font-medium tracking-[-0.10px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.97]"
+              className="min-h-[36px] sm:min-h-[38px] px-4 rounded-[8px] bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] dark:bg-[#6366f1] dark:hover:bg-[#818cf8] dark:text-[#0c0d10] text-[13.5px] font-medium tracking-[-0.01em] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.98]"
             >
               <span>{user ? 'Open Workspace' : 'Enter Workspace'}</span>
             </button>

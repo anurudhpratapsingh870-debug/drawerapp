@@ -3,6 +3,8 @@ import { LocalSaveStatus, SceneDocument } from '../../types/excalidraw';
 import {
   BPMN_NODE_PALETTE,
   BpmnNodeType,
+  FlowAiEditPatch,
+  FlowAiPatchResult,
   FlowEdge,
   FlowHeatmapMode,
   FlowNode,
@@ -11,6 +13,8 @@ import {
   FlowStudioMode,
   GeminiBpmnPayload,
   LANE_COLORS,
+  applyAllFlowOptimizations,
+  applyFlowAiEditPatch,
   applyFlowOptimization,
   autoFixFlowLintIssues,
   buildFlowStateFromGeminiPayload,
@@ -21,6 +25,7 @@ import {
   exportComplianceAuditCsv,
   exportDmnTablesToXml,
   exportFlowToBpmnXml,
+  exportFlowToStepFunctionsAsl,
   exportFlowToSvg,
   exportRaciCsv,
   exportSopToPrintHtml,
@@ -31,6 +36,7 @@ import {
   isGatewayType,
   lintFlowProcess,
   moveFlowLane,
+  previewFlowOptimizationImpact,
   runMonteCarloSimulation,
   simulateFlowRun,
   suggestFlowOptimizations,
@@ -61,6 +67,7 @@ import { FlowSopView } from './FlowSopView';
 import { FlowDmnView } from './FlowDmnView';
 import { FlowRaciComplianceView } from './FlowRaciComplianceView';
 import { FlowGovernanceDrawer } from './FlowGovernanceDrawer';
+import { FlowAiCommandBar } from './FlowAiCommandBar';
 import { StudioTopBar } from '../ui/StudioTopBar';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioPopover } from '../ui/StudioPopover';
@@ -157,6 +164,9 @@ export function FlowStudioApp({
   const [geminiOptimizations, setGeminiOptimizations] = useState<FlowOptimizationSuggestion[] | null>(
     null
   );
+  const [copilotLoading, setCopilotLoading] = useState(false);
+  const [copilotError, setCopilotError] = useState<string | null>(null);
+  const [pendingAiPatch, setPendingAiPatch] = useState<FlowAiPatchResult | null>(null);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [ioTab, setIoTab] = useState<'export' | 'import'>('export');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -165,6 +175,7 @@ export function FlowStudioApp({
   const toastTimerRef = useRef<number | null>(null);
   const importFileRef = useRef<HTMLInputElement | null>(null);
   const aiPhotoRef = useRef<HTMLInputElement | null>(null);
+  const aiCommandInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (sceneIdRef.current !== scene.id) {
@@ -271,6 +282,11 @@ export function FlowStudioApp({
   );
   const monteCarlo = useMemo(() => runMonteCarloSimulation(flowState), [flowState]);
   const localOptimizations = useMemo(() => suggestFlowOptimizations(flowState), [flowState]);
+  const activeOptimizations = geminiOptimizations || localOptimizations;
+  const optimizationRoiPreview = useMemo(
+    () => previewFlowOptimizationImpact(flowState, activeOptimizations),
+    [flowState, activeOptimizations]
+  );
 
   // Automatic interval stepping while playing simulation
   useEffect(() => {
@@ -314,6 +330,14 @@ export function FlowStudioApp({
       if (!editing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         handleRedo();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        if (flowState.mode !== 'model') {
+          commitFlowState({ ...flowState, mode: 'model' }, undefined, { skipHistory: true });
+        }
+        window.setTimeout(() => aiCommandInputRef.current?.focus(), 40);
         return;
       }
 
@@ -699,6 +723,86 @@ export function FlowStudioApp({
     const nextState = applyFlowOptimization(flowState, suggestion);
     commitFlowState(nextState);
     showToast(`Applied: ${suggestion.impactLabel}`);
+  };
+
+  const handleApplyAllOptimizations = (suggestions: FlowOptimizationSuggestion[]) => {
+    if (suggestions.length === 0) return;
+    const nextState = applyAllFlowOptimizations(flowState, suggestions);
+    commitFlowState(nextState);
+    setGeminiOptimizations(null);
+    showToast(`Applied ${suggestions.length} AI optimization${suggestions.length === 1 ? '' : 's'}`);
+  };
+
+  const handleCopilotEdit = async (prompt: string) => {
+    if (!prompt.trim() || copilotLoading) return;
+    setCopilotLoading(true);
+    setCopilotError(null);
+    try {
+      const resp = await fetch('/api/ai/studio-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'flow-copilot-edit',
+          prompt: prompt.trim(),
+          flowState,
+          selectedNodeId,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'AI copilot returned an error.');
+      }
+      const patched = applyFlowAiEditPatch(flowState, data.result as FlowAiEditPatch);
+      setPendingAiPatch(patched);
+      if (flowState.mode !== 'model') {
+        commitFlowState({ ...flowState, mode: 'model' }, undefined, { skipHistory: true });
+      }
+    } catch (err) {
+      setCopilotError(err instanceof Error ? err.message : 'AI copilot edit failed.');
+    } finally {
+      setCopilotLoading(false);
+    }
+  };
+
+  const handleAutopilotEnrich = async () => {
+    if (copilotLoading) return;
+    setCopilotLoading(true);
+    setCopilotError(null);
+    try {
+      const resp = await fetch('/api/ai/studio-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'flow-autopilot-fill',
+          title: scene.title,
+          nodes: flowState.nodes,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'AI autopilot enrichment failed.');
+      }
+      const patched = applyFlowAiEditPatch(flowState, {
+        summary: data.result?.summary || 'Enriched SOP instructions, SLAs, compliance & AI modes',
+        updateNodes: Array.isArray(data.result?.updateNodes) ? data.result.updateNodes : [],
+      });
+      setPendingAiPatch(patched);
+      if (flowState.mode !== 'model') {
+        commitFlowState({ ...flowState, mode: 'model' }, undefined, { skipHistory: true });
+      }
+    } catch (err) {
+      setCopilotError(err instanceof Error ? err.message : 'AI autopilot enrichment failed.');
+    } finally {
+      setCopilotLoading(false);
+    }
+  };
+
+  const handleApplyPendingPatch = () => {
+    if (!pendingAiPatch) return;
+    commitFlowState(pendingAiPatch.state);
+    const msg = pendingAiPatch.summary;
+    setPendingAiPatch(null);
+    showToast(`Applied AI patch: ${msg}`);
   };
 
   const handleGeminiOptimize = async () => {
@@ -1382,6 +1486,27 @@ export function FlowStudioApp({
                 onDrillSubProcess={(targetId) => onSwitchScene(targetId)}
               />
 
+              {/* FLOATING AI COPILOT & AUTOPILOT COMMAND BAR */}
+              {flowState.mode === 'model' && (
+                <FlowAiCommandBar
+                  selectedNodeLabel={selectedNode?.label || null}
+                  loading={copilotLoading}
+                  error={copilotError}
+                  pendingPatch={pendingAiPatch}
+                  onSubmitPrompt={handleCopilotEdit}
+                  onRunAutopilotEnrich={handleAutopilotEnrich}
+                  onOpenOptimizeRoi={() => {
+                    setAiTab('optimize');
+                    setAiError(null);
+                    setAiModalOpen(true);
+                  }}
+                  onApplyPendingPatch={handleApplyPendingPatch}
+                  onDiscardPendingPatch={() => setPendingAiPatch(null)}
+                  onClearError={() => setCopilotError(null)}
+                  inputRef={aiCommandInputRef}
+                />
+              )}
+
               {/* FIGMA-STYLE FLOATING BPMN QUICK DOCK */}
               {flowState.mode === 'model' && (
                 <div
@@ -1532,6 +1657,8 @@ export function FlowStudioApp({
                   }
                   onOpenDmnTab={() => handleSetMode('dmn')}
                   onDrillSubProcess={(targetId) => onSwitchScene(targetId)}
+                  aiStepLoading={copilotLoading}
+                  onRunStepAiAction={(prompt) => handleCopilotEdit(prompt)}
                   onShowToast={showToast}
                 />
               </div>
@@ -1682,22 +1809,78 @@ export function FlowStudioApp({
                     <span className="font-mono text-[10.5px] uppercase text-[var(--velum-ink-muted)]">
                       Bottleneck &amp; Automation Analysis
                     </span>
-                    <button
-                      type="button"
-                      onClick={handleGeminiOptimize}
-                      disabled={aiLoading}
-                      className="calque-btn-secondary !h-7 !text-[11.5px] disabled:opacity-50"
-                    >
-                      {aiLoading ? 'Analyzing…' : 'Deep AI Scan'}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {activeOptimizations.length > 0 && (
+                        <button
+                          type="button"
+                          data-testid="flow-opt-apply-all"
+                          onClick={() => handleApplyAllOptimizations(activeOptimizations)}
+                          className="calque-btn-primary !h-7 !text-[11.5px]"
+                        >
+                          Apply All ({activeOptimizations.length})
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleGeminiOptimize}
+                        disabled={aiLoading}
+                        className="calque-btn-secondary !h-7 !text-[11.5px] disabled:opacity-50"
+                      >
+                        {aiLoading ? 'Analyzing…' : 'Deep AI Scan'}
+                      </button>
+                    </div>
                   </div>
 
-                  {(geminiOptimizations || localOptimizations).length === 0 ? (
+                  {activeOptimizations.length > 0 && (
+                    <div
+                      data-testid="flow-opt-roi-preview"
+                      className="rounded-[8px] border border-[var(--velum-pine)]/30 bg-[var(--velum-pine)]/5 px-3.5 py-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px] tabular-nums"
+                    >
+                      <div>
+                        <div className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">P90 Latency</div>
+                        <div className="font-semibold">
+                          {optimizationRoiPreview.beforeP90Minutes}m →{' '}
+                          <span className="text-[var(--velum-pine)]">
+                            {optimizationRoiPreview.afterP90Minutes}m
+                          </span>
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">Avg Cost</div>
+                        <div className="font-semibold">
+                          ${optimizationRoiPreview.beforeAvgCost} →{' '}
+                          <span className="text-[var(--velum-pine)]">
+                            ${optimizationRoiPreview.afterAvgCost}
+                          </span>
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">SLA Pass</div>
+                        <div className="font-semibold">
+                          {optimizationRoiPreview.beforeSlaPassPct}% →{' '}
+                          <span className="text-[var(--velum-pine)]">
+                            {optimizationRoiPreview.afterSlaPassPct}%
+                          </span>
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">Automated</div>
+                        <div className="font-semibold">
+                          {optimizationRoiPreview.beforeAutomatedPct}% →{' '}
+                          <span className="text-[var(--velum-pine)]">
+                            {optimizationRoiPreview.afterAutomatedPct}%
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {activeOptimizations.length === 0 ? (
                     <p className="text-[var(--velum-ink-muted)]">
                       No major manual bottlenecks detected—your process is already lean!
                     </p>
                   ) : (
-                    (geminiOptimizations || localOptimizations).map((opt) => (
+                    activeOptimizations.map((opt) => (
                       <div
                         key={opt.id}
                         className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 p-3.5 flex items-center justify-between gap-3"
@@ -1870,6 +2053,22 @@ export function FlowStudioApp({
                   className="calque-btn-secondary w-full !h-9 !px-3.5 justify-between"
                 >
                   <span>DMN 1.3 Decision Tables (.dmn)</span>
+                  <IconDownload size={14} />
+                </button>
+                <button
+                  type="button"
+                  data-testid="flow-export-asl-btn"
+                  onClick={() => {
+                    triggerDownload(
+                      `${slug}.asl.json`,
+                      exportFlowToStepFunctionsAsl(scene.title, flowState),
+                      'application/json;charset=utf-8'
+                    );
+                    showToast('Downloaded AWS Step Functions ASL');
+                  }}
+                  className="calque-btn-secondary w-full !h-9 !px-3.5 justify-between"
+                >
+                  <span>AWS Step Functions ASL (.asl.json)</span>
                   <IconDownload size={14} />
                 </button>
                 <button

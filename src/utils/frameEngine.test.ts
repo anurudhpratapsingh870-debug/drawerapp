@@ -4,7 +4,9 @@ import {
   DEVICE_PRESETS,
   alignArtboardNodes,
   applyAutoLayoutToArtboard,
+  applyFrameAiEditPatch,
   applyLayoutToArtboard,
+  arrangeArtboardsGrid,
   auditArtboardAccessibility,
   autoFixNodeContrast,
   bringNodeToFront,
@@ -22,6 +24,7 @@ import {
   detachComponentInstance,
   distributeArtboardNodes,
   duplicateArtboardNode,
+  duplicateArtboardResponsivePair,
   emitArtboardCssTokens,
   emitArtboardHtmlCss,
   emitArtboardReactTailwind,
@@ -36,6 +39,7 @@ import {
   emitStandaloneHtmlPrototype,
   evaluatePrototypeInteraction,
   exportTokensToCssVariables,
+  exportTokensToTailwindV4Theme,
   exportTokensToW3cJson,
   findMatchingNodeRefs,
   generateAiUiFlow,
@@ -45,6 +49,7 @@ import {
   groupArtboardNodes,
   hydrateFrameState,
   importW3cTokensJson,
+  interpolateFrameVariables,
   moveLayerInStack,
   moveNodeBetweenArtboards,
   normalizeSeededArtboards,
@@ -58,6 +63,8 @@ import {
   resolveNodeEffectiveContrast,
   resolvePrototypeNavigation,
   rotateArtboardOrientation,
+  sanitizeCustomFrameHtml,
+  snapHexColorsToTokens,
   snapToGrid,
   syncFrameToPreviewElements,
 } from './frameEngine';
@@ -563,5 +570,97 @@ test('Studio 5 V2 Parity: normalized presets/prefixes, override-safe Master sync
   assert.ok(smartMatches.length >= 1);
 });
 
+test('AI-Native Frame: sanitizeCustomFrameHtml strips scripts, handlers, and javascript URIs while keeping safe token-bound markup', () => {
+  const dirty = `<div style="background:var(--frame-surface)" onclick="alert(1)"><script>alert(2)</script><a href="javascript:alert(3)">Pay</a><img src=x onerror="evil()"/><span>$99</span></div>`;
+  const clean = sanitizeCustomFrameHtml(dirty);
+  assert.doesNotMatch(clean, /<script/i);
+  assert.doesNotMatch(clean, /onclick=/i);
+  assert.doesNotMatch(clean, /onerror=/i);
+  assert.doesNotMatch(clean, /javascript:/i);
+  assert.match(clean, /var\(--frame-surface\)/);
+  assert.match(clean, /\$99/);
+});
 
+test('AI-Native Frame: interpolateFrameVariables, snapHexColorsToTokens, exportTokensToTailwindV4Theme, arrangeArtboardsGrid, and duplicateArtboardResponsivePair work accurately', () => {
+  assert.equal(
+    interpolateFrameVariables('Welcome, {{userName}} · {{seatCount}} seats ({{unknown}})', {
+      userName: 'Maya',
+      seatCount: 12,
+    }),
+    'Welcome, Maya · 12 seats ({{unknown}})'
+  );
 
+  const base = createDefaultFrameState();
+  const withHardcoded = {
+    ...base,
+    artboards: base.artboards.map((ab, i) =>
+      i === 0
+        ? {
+            ...ab,
+            nodes: ab.nodes.map((n, j) => (j === 0 ? { ...n, fill: '#fefefe', textColor: '#050505' } : n)),
+          }
+        : ab
+    ),
+  };
+  const snapped = snapHexColorsToTokens(withHardcoded);
+  assert.ok(snapped.snappedCount >= 2);
+  assert.equal(snapped.state.artboards[0].nodes[0].fill, '#ffffff');
+  assert.equal(snapped.state.artboards[0].nodes[0].textColor, '#000000');
+
+  const tw4 = exportTokensToTailwindV4Theme(base.tokens);
+  assert.match(tw4, /@theme \{/);
+  assert.match(tw4, /--color-frame-accent:/);
+
+  const tidied = arrangeArtboardsGrid(base.artboards);
+  assert.equal(tidied[0].x, 48);
+  assert.equal(tidied[0].y, 40);
+
+  const pair = duplicateArtboardResponsivePair(base.artboards[0], base.artboards);
+  assert.equal(pair.preset, 'desktop');
+  assert.match(pair.name, /\(Desktop\)$/);
+  assert.equal(pair.nodes.length, base.artboards[0].nodes.length);
+});
+
+test('AI-Native Frame: applyFrameAiEditPatch and buildArtboardsFromGeminiPayload support custom_html widgets, >3 screens, and sanitized output', () => {
+  const base = createDefaultFrameState();
+  const patched = applyFrameAiEditPatch(
+    base,
+    {
+      summary: 'Added bespoke KPI widget and Loading/Error state matrix',
+      addNodes: [
+        {
+          type: 'custom_html',
+          label: 'MRR Sparkline Card',
+          height: 140,
+          customHtml: '<div style="color:var(--frame-ink)">MRR $48k<script>bad()</script></div>',
+        },
+      ],
+      addArtboards: [
+        { name: 'Loading State', nodes: [{ type: 'custom_html', label: 'Skeleton' }] },
+        { name: 'Empty State', nodes: [{ type: 'hero', label: 'No invoices yet' }] },
+        { name: 'Error State', nodes: [{ type: 'toast', label: 'Payment declined' }] },
+        { name: 'Recovery State', nodes: [{ type: 'button', label: 'Retry Charge', variant: 'primary' }] },
+      ],
+    },
+    base.artboards[0].id
+  );
+
+  assert.equal(patched.delta.addedNodes, 1);
+  assert.equal(patched.delta.addedArtboards, 4);
+  const customNode = patched.state.artboards[0].nodes.find((n) => n.type === 'custom_html');
+  assert.ok(customNode);
+  assert.doesNotMatch(customNode.customHtml || '', /<script/i);
+  assert.match(customNode.customHtml || '', /MRR \$48k/);
+
+  const built = buildArtboardsFromGeminiPayload(
+    [
+      { name: 'S1', nodes: [{ type: 'button', label: 'Next', variant: 'primary' }] },
+      { name: 'S2', nodes: [{ type: 'card', label: 'Mid' }] },
+      { name: 'S3', nodes: [{ type: 'card', label: 'Loading' }] },
+      { name: 'S4', nodes: [{ type: 'toast', label: 'Error' }] },
+    ],
+    [],
+    'mobile'
+  );
+  assert.equal(built.artboards.length, 4);
+});

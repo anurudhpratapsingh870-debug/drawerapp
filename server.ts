@@ -16,6 +16,7 @@ import {
 import { ServerGovernanceStore } from './src/utils/serverGovernanceStore.ts';
 import { ServerYjsRoomStore } from './src/utils/serverYjsRoomStore.ts';
 import { ServerBlobStore } from './src/utils/serverBlobStore.ts';
+import { safeAtomicWriteFile } from './src/utils/serverAtomicWrite.ts';
 import {
   ServerSessionSigner,
   type VerifiedRequestAuth,
@@ -215,10 +216,58 @@ async function startServer() {
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()');
     next();
   });
   app.use(cookieParser());
   app.use(express.json({ limit: '16mb' }));
+
+  // Bounded sliding-window rate limiter with periodic expiry cleanup
+  const MAX_RATE_LIMIT_BUCKETS = 10_000;
+  const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>();
+  const rateLimitCleanupTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [k, b] of rateLimitBuckets.entries()) {
+      if (now > b.resetAt) {
+        rateLimitBuckets.delete(k);
+      }
+    }
+  }, 60_000);
+  rateLimitCleanupTimer.unref?.();
+
+  const createRateLimiter = (maxRequests: number, windowMs: number, actionName: string) => {
+    return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+      const ip = req.ip || req.socket.remoteAddress || 'unknown-client';
+      const key = `${actionName}:${ip}`;
+      const now = Date.now();
+      const bucket = rateLimitBuckets.get(key);
+
+      if (!bucket || now > bucket.resetAt) {
+        if (rateLimitBuckets.size >= MAX_RATE_LIMIT_BUCKETS) {
+          const oldestKey = rateLimitBuckets.keys().next().value;
+          if (oldestKey !== undefined) rateLimitBuckets.delete(oldestKey);
+        }
+        rateLimitBuckets.set(key, { count: 1, resetAt: now + windowMs });
+        return next();
+      }
+
+      if (bucket.count >= maxRequests) {
+        res.setHeader('Retry-After', Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)));
+        return res.status(429).json({
+          ok: false,
+          error: `Too many requests for ${actionName}. Please try again later.`,
+        });
+      }
+
+      bucket.count++;
+      return next();
+    };
+  };
+
+  const guestAuthLimiter = createRateLimiter(30, 60_000, 'guest session issuance');
+  const aiAssistLimiter = createRateLimiter(45, 60_000, 'AI studio assist');
+  const aiPipelineLimiter = createRateLimiter(15, 60_000, 'AI suite pipeline');
+  const analyticsResetLimiter = createRateLimiter(15, 60_000, 'analytics reset');
 
   const obsTracker = new ServerObservabilityTracker();
   app.use('/api', (req, res, next) => {
@@ -442,38 +491,13 @@ async function startServer() {
 
   async function writePersistedWorkspace(payload: PersistedWorkspacePayload): Promise<void> {
     const serialized = JSON.stringify(payload);
-    const run = async () => {
-      await fs.mkdir(dataDir, { recursive: true });
-      const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
-      const tmpFile = `${workspaceStateFile}.${uniqueSuffix}.tmp`;
-      try {
-        await fs.writeFile(tmpFile, serialized, 'utf-8');
-        try {
-          await fs.rename(tmpFile, workspaceStateFile);
-        } catch (renameErr: unknown) {
-          const code = (renameErr as NodeJS.ErrnoException)?.code;
-          if (code === 'ENOSPC') {
-            throw renameErr;
-          }
-          // Retry rename once briefly in case an AV/indexer lock held workspace.json, then fall back to direct write
-          await new Promise((r) => setTimeout(r, 25));
-          try {
-            await fs.rename(tmpFile, workspaceStateFile);
-          } catch {
-            await fs.writeFile(workspaceStateFile, serialized, 'utf-8');
-          }
-        }
-      } finally {
-        await fs.unlink(tmpFile).catch(() => {});
-      }
-    };
-
+    const run = () => safeAtomicWriteFile(workspaceStateFile, serialized, 0o600);
     const next = workspaceWriteQueue.then(run, run);
     workspaceWriteQueue = next.catch(() => {});
     return next;
   }
 
-  app.post('/api/auth/guest', async (req, res) => {
+  app.post('/api/auth/guest', guestAuthLimiter, async (req, res) => {
     try {
       const label =
         typeof req.body?.name === 'string' && req.body.name.trim()
@@ -494,17 +518,27 @@ async function startServer() {
     return total;
   };
 
-  app.get('/api/health', (_req, res) => {
+  app.get('/api/health', async (_req, res) => {
     const activePeers = getActivePeerCount();
     const snap = obsTracker.getSnapshot({
       activeRooms: collabRooms.size,
       activePeers,
     });
-    res.json({
-      status: 'ok',
+    let storageReady = false;
+    try {
+      await fs.mkdir(dataDir, { recursive: true });
+      storageReady = true;
+    } catch {
+      storageReady = false;
+    }
+    const mem = process.memoryUsage();
+    res.status(storageReady ? 200 : 503).json({
+      status: storageReady ? 'ok' : 'degraded',
+      storageReady,
       activeRooms: collabRooms.size,
       activePeers,
       uptimeSeconds: snap.uptimeSeconds,
+      memoryRssMb: Math.round((mem.rss / (1024 * 1024)) * 10) / 10,
       timestamp: new Date().toISOString(),
     });
   });
@@ -1547,33 +1581,6 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     }
   });
 
-  // Sliding-window rate limiter for sensitive token creation, 2FA validation, and webhook dispatch
-  const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>();
-  const createRateLimiter = (maxRequests: number, windowMs: number, actionName: string) => {
-    return (req: express.Request, res: express.Response, next: express.NextFunction) => {
-      const ip = req.ip || req.socket.remoteAddress || 'unknown-client';
-      const key = `${actionName}:${ip}`;
-      const now = Date.now();
-      const bucket = rateLimitBuckets.get(key);
-
-      if (!bucket || now > bucket.resetAt) {
-        rateLimitBuckets.set(key, { count: 1, resetAt: now + windowMs });
-        return next();
-      }
-
-      if (bucket.count >= maxRequests) {
-        res.setHeader('Retry-After', Math.ceil((bucket.resetAt - now) / 1000));
-        return res.status(429).json({
-          ok: false,
-          error: `Too many requests for ${actionName}. Please try again later.`,
-        });
-      }
-
-      bucket.count++;
-      return next();
-    };
-  };
-
   const totpLimiter = createRateLimiter(15, 60_000, '2fa verification');
   const tokenLimiter = createRateLimiter(25, 60_000, 'API token creation');
   const webhookLimiter = createRateLimiter(25, 60_000, 'webhook creation');
@@ -2587,7 +2594,7 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
   });
 
   // POST /api/ai/studio-assist — Structured Gemini Interactions API for Calque Studio Co-Planners & Triage
-  app.post('/api/ai/studio-assist', async (req, res) => {
+  app.post('/api/ai/studio-assist', aiAssistLimiter, async (req, res) => {
     const aiAuth = await resolveAuthorizedAiClient();
     if (!aiAuth.ok) {
       res.status(aiAuth.status).json({
@@ -2740,6 +2747,11 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     if (action === 'frame-generate-flow') {
       const preset =
         req.body?.preset === 'desktop' || req.body?.preset === 'tablet' ? req.body.preset : 'mobile';
+      const includeStateMatrix = Boolean(req.body?.includeStateMatrix);
+      const workspaceContext =
+        typeof req.body?.workspaceContext === 'string'
+          ? req.body.workspaceContext.slice(0, 1800)
+          : '';
       const imageDataUrl =
         typeof req.body?.imageDataUrl === 'string' && req.body.imageDataUrl.startsWith('data:image/')
           ? req.body.imageDataUrl.slice(0, 6_000_000)
@@ -2753,9 +2765,17 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
       }
 
       try {
-        const textInstruction = `Design 2 realistic, cleanly structured ${preset} product screens for: "${prompt || 'Uploaded UI wireframe sketch'}".
-Return 2 screens, each with 4 to 6 UI components using only these exact types: navbar, hero, button, input, card, metric, list, tabs, avatar, modal, sidebar, table, toast, tabbar.
-Ensure Screen 1 includes a clear primary CTA button that transitions to Screen 2.`;
+        const screenCountHint = includeStateMatrix
+          ? 'Return 4 screens: the primary flow (2 screens) plus synchronized Loading/Empty State and Error/Recovery State screens.'
+          : 'Return 2 to 3 complete, production-ready screens covering the full journey.';
+        const ctxHint = workspaceContext
+          ? `\nUse these real entities/labels from the user's workspace (do NOT use lorem ipsum):\n${workspaceContext}\n`
+          : '';
+        const textInstruction = `Design realistic, cohesive ${preset} product screens for: "${prompt || 'Uploaded UI wireframe sketch'}".
+${screenCountHint}${ctxHint}
+Each screen should include 6 to 12 UI components chosen from: navbar, hero, button, input, card, metric, list, tabs, avatar, modal, sidebar, table, toast, tabbar, icon, custom_html.
+When a bespoke widget (e.g., pricing tier matrix, analytics sparkline, stepper, checkout breakdown, skeleton loader, or interactive card) exceeds standard presets, use type="custom_html" with crisp semantic HTML + inline Tailwind/style using var(--frame-surface), var(--frame-surface-alt), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text). Never emit <script> tags or inline event handlers.
+Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
 
         const inputPayload: unknown = imageDataUrl
           ? (() => {
@@ -2773,7 +2793,7 @@ Ensure Screen 1 includes a clear primary CTA button that transitions to Screen 2
             model: 'gemini-4-hydrogen',
             store: false,
             system_instruction:
-              'You are a Staff Product Designer generating structured multi-screen UI artboards for a Figma-class prototyping studio. Keep copy crisp, domain-authentic, and accessible.',
+              'You are a Principal Product Designer building AI-native, token-bound multi-screen UI artboards. Keep copy crisp, domain-authentic, accessible, and never emit script tags or inline JS handlers inside customHtml.',
             input: inputPayload as string,
             response_format: {
               type: 'text',
@@ -2810,6 +2830,8 @@ Ensure Screen 1 includes a clear primary CTA button that transitions to Screen 2
                                   'table',
                                   'toast',
                                   'tabbar',
+                                  'icon',
+                                  'custom_html',
                                 ],
                               },
                               label: { type: 'string' },
@@ -2818,6 +2840,8 @@ Ensure Screen 1 includes a clear primary CTA button that transitions to Screen 2
                                 type: 'string',
                                 enum: ['primary', 'secondary', 'surface', 'pastel'],
                               },
+                              height: { type: 'number' },
+                              customHtml: { type: 'string' },
                               items: { type: 'array', items: { type: 'string' } },
                             },
                             required: ['type', 'label', 'variant'],
@@ -2851,7 +2875,7 @@ Ensure Screen 1 includes a clear primary CTA button that transitions to Screen 2
         req.body?.mode === 'stress-de' || req.body?.mode === 'concise'
           ? req.body.mode
           : 'realistic';
-      const nodes = Array.isArray(req.body?.nodes) ? req.body.nodes.slice(0, 14) : [];
+      const nodes = Array.isArray(req.body?.nodes) ? req.body.nodes.slice(0, 60) : [];
       if (nodes.length === 0) {
         res.status(400).json({ ok: false, error: 'Artboard nodes are required.' });
         return;
@@ -2909,6 +2933,208 @@ Ensure Screen 1 includes a clear primary CTA button that transitions to Screen 2
       return;
     }
 
+    if (action === 'frame-copilot-edit') {
+      const targetArtboardId =
+        typeof req.body?.targetArtboardId === 'string' ? req.body.targetArtboardId : '';
+      const selectedNodeId =
+        typeof req.body?.selectedNodeId === 'string' ? req.body.selectedNodeId : '';
+      const artboardsSummary = Array.isArray(req.body?.artboards)
+        ? req.body.artboards.slice(0, 8)
+        : [];
+      const workspaceContext =
+        typeof req.body?.workspaceContext === 'string'
+          ? req.body.workspaceContext.slice(0, 1500)
+          : '';
+      if (!prompt) {
+        res.status(400).json({ ok: false, error: 'Enter a design edit instruction.' });
+        return;
+      }
+
+      try {
+        const ctxNote = workspaceContext ? `\nWorkspace context:\n${workspaceContext}\n` : '';
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are an AI-Native Product Design Copilot emitting a minimal, non-destructive JSON patch for Calque Frame. Never delete unrelated nodes. Use type="custom_html" with clean semantic HTML/SVG and CSS variables (var(--frame-surface), var(--frame-surface-alt), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text)) whenever the user asks for bespoke widgets (pricing cards, charts, steppers, skeletons, date pickers, KPI grids). Never include <script> tags or inline on*= event handlers.',
+            input: `Instruction: "${prompt}"\nTarget artboard: "${targetArtboardId}"\nSelected node: "${selectedNodeId || 'none'}"${ctxNote}\nCurrent artboards:\n${JSON.stringify(artboardsSummary).slice(0, 9000)}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string' },
+                  targetArtboardId: { type: 'string' },
+                  addNodes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        type: {
+                          type: 'string',
+                          enum: [
+                            'navbar', 'hero', 'button', 'input', 'card', 'metric',
+                            'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
+                            'toast', 'tabbar', 'icon', 'custom_html',
+                          ],
+                        },
+                        label: { type: 'string' },
+                        sublabel: { type: 'string' },
+                        variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
+                        height: { type: 'number' },
+                        customHtml: { type: 'string' },
+                        aiPrompt: { type: 'string' },
+                        items: { type: 'array', items: { type: 'string' } },
+                      },
+                      required: ['type', 'label'],
+                    },
+                  },
+                  updateNodes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        type: {
+                          type: 'string',
+                          enum: [
+                            'navbar', 'hero', 'button', 'input', 'card', 'metric',
+                            'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
+                            'toast', 'tabbar', 'icon', 'custom_html',
+                          ],
+                        },
+                        label: { type: 'string' },
+                        sublabel: { type: 'string' },
+                        variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
+                        height: { type: 'number' },
+                        customHtml: { type: 'string' },
+                        aiPrompt: { type: 'string' },
+                        items: { type: 'array', items: { type: 'string' } },
+                      },
+                      required: ['id'],
+                    },
+                  },
+                  removeNodeIds: { type: 'array', items: { type: 'string' } },
+                  addArtboards: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        name: { type: 'string' },
+                        nodes: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: [
+                                  'navbar', 'hero', 'button', 'input', 'card', 'metric',
+                                  'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
+                                  'toast', 'tabbar', 'icon', 'custom_html',
+                                ],
+                              },
+                              label: { type: 'string' },
+                              sublabel: { type: 'string' },
+                              variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
+                              height: { type: 'number' },
+                              customHtml: { type: 'string' },
+                              items: { type: 'array', items: { type: 'string' } },
+                            },
+                            required: ['type', 'label'],
+                          },
+                        },
+                      },
+                      required: ['name', 'nodes'],
+                    },
+                  },
+                },
+                required: ['summary'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini Frame copilot failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'frame-generate-tokens') {
+      if (!prompt) {
+        res.status(400).json({ ok: false, error: 'Describe a brand style or paste hex colors.' });
+        return;
+      }
+
+      try {
+        const paletteSchema = {
+          type: 'object',
+          properties: {
+            surface: { type: 'string' },
+            surfaceAlt: { type: 'string' },
+            textPrimary: { type: 'string' },
+            textMuted: { type: 'string' },
+            border: { type: 'string' },
+            accent: { type: 'string' },
+            accentText: { type: 'string' },
+          },
+          required: ['surface', 'surfaceAlt', 'textPrimary', 'textMuted', 'border', 'accent', 'accentText'],
+        };
+
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are a Design Systems Architect. Synthesize accessible WCAG AA-compliant 6-digit hex color token palettes for light, dark, high-contrast, and warm-editorial modes matching the brand brief.',
+            input: `Synthesize complete design tokens for brand direction: "${prompt}"`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string' },
+                  radiusScale: { type: 'number', enum: [4, 10, 16] },
+                  accentSwatch: { type: 'string' },
+                  modes: {
+                    type: 'object',
+                    properties: {
+                      light: paletteSchema,
+                      dark: paletteSchema,
+                      'high-contrast': paletteSchema,
+                      'warm-editorial': paletteSchema,
+                    },
+                    required: ['light', 'dark', 'high-contrast', 'warm-editorial'],
+                  },
+                },
+                required: ['summary', 'radiusScale', 'modes'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini token synthesizer failed.',
+        });
+      }
+      return;
+    }
+
     if (action === 'flow-generate-bpmn') {
       const imageDataUrl =
         typeof req.body?.imageDataUrl === 'string' && req.body.imageDataUrl.startsWith('data:image/')
@@ -2923,8 +3149,10 @@ Ensure Screen 1 includes a clear primary CTA button that transitions to Screen 2
       }
 
       try {
-        const textInstruction = `Synthesize a clean, valid multi-lane BPMN 2.0 process workflow for: "${prompt || 'Uploaded process whiteboard diagram'}".
-Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending with 'end', using 'user_task', 'service_task', 'business_rule_task', 'xor_gateway', 'and_gateway', 'or_gateway', 'timer_event'), and probability-balanced sequence flow edges totaling 100% at every gateway.`;
+        const textInstruction = `Synthesize a complete, AI-native, valid multi-lane BPMN 2.0 process workflow for: "${prompt || 'Uploaded process whiteboard diagram'}".
+Return 2 to 4 actor swimlanes (include an 'AI Automation Agent' lane when steps can be automated!), 6 to 11 BPMN steps (starting with 'start', ending with 'end' and optionally 'end_error', using 'user_task', 'service_task', 'script_task', 'business_rule_task', 'xor_gateway', 'and_gateway', 'or_gateway', 'timer_event', 'boundary_sla_event', 'call_subprocess').
+Populate aiConfig for steps where AI agents run autonomously ('autonomous'), draft recommendations ('copilot'), or require human sign-off ('human_gate').
+Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decision table (dmnTables) if the workflow has a decision/gateway step. Probability-balance outgoing gateway edges to 100%.`;
 
         const inputPayload: unknown = imageDataUrl
           ? (() => {
@@ -2942,7 +3170,7 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
             model: 'gemini-4-hydrogen',
             store: false,
             system_instruction:
-              'You are a Principal Business Process Architect generating strictly valid BPMN 2.0 swimlane workflows with realistic step durations (minutes), costs, IT systems, and probability-balanced gateway edges.',
+              'You are a Principal AI-Native Process Architect generating complete BPMN 2.0 + AI agent + DMN workflows where AI executes repetitive steps and humans approve high-risk gates. Always return strictly valid JSON matching the schema.',
             input: inputPayload as string,
             response_format: {
               type: 'text',
@@ -2977,21 +3205,44 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
                             'start',
                             'user_task',
                             'service_task',
+                            'script_task',
                             'business_rule_task',
                             'task',
                             'xor_gateway',
                             'and_gateway',
                             'or_gateway',
                             'timer_event',
+                            'boundary_sla_event',
+                            'call_subprocess',
                             'end',
+                            'end_error',
                           ],
                         },
                         label: { type: 'string' },
                         description: { type: 'string' },
                         durationMinutes: { type: 'number' },
                         costAmount: { type: 'number' },
+                        slaMinutes: { type: 'number' },
                         itSystem: { type: 'string' },
                         riskLevel: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
+                        regulationTag: {
+                          type: 'string',
+                          enum: ['none', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'],
+                        },
+                        controlId: { type: 'string' },
+                        auditEvidence: { type: 'string' },
+                        aiConfig: {
+                          type: 'object',
+                          properties: {
+                            mode: { type: 'string', enum: ['autonomous', 'copilot', 'human_gate'] },
+                            model: { type: 'string' },
+                            prompt: { type: 'string' },
+                            tools: { type: 'array', items: { type: 'string' } },
+                            confidenceThresholdPct: { type: 'number' },
+                            fallbackLabel: { type: 'string' },
+                          },
+                          required: ['mode'],
+                        },
                       },
                       required: [
                         'tempId',
@@ -3018,6 +3269,49 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
                       required: ['sourceTempId', 'targetTempId', 'probabilityPct'],
                     },
                   },
+                  dmnTables: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        name: { type: 'string' },
+                        linkedNodeTempId: { type: 'string' },
+                        hitPolicy: { type: 'string', enum: ['FIRST', 'UNIQUE', 'COLLECT'] },
+                        inputs: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              name: { type: 'string' },
+                              type: { type: 'string', enum: ['number', 'string', 'boolean'] },
+                            },
+                            required: ['name', 'type'],
+                          },
+                        },
+                        outputs: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: { name: { type: 'string' } },
+                            required: ['name'],
+                          },
+                        },
+                        rules: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              inputExprs: { type: 'array', items: { type: 'string' } },
+                              outputValues: { type: 'array', items: { type: 'string' } },
+                              annotation: { type: 'string' },
+                            },
+                            required: ['inputExprs', 'outputValues'],
+                          },
+                        },
+                      },
+                      required: ['name', 'inputs', 'outputs', 'rules'],
+                    },
+                  },
                 },
                 required: ['title', 'summary', 'lanes', 'nodes', 'edges'],
               },
@@ -3032,6 +3326,399 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
         res.status(502).json({
           ok: false,
           error: err instanceof Error ? err.message : 'Gemini BPMN generation failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'flow-copilot-edit') {
+      const instruction = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 2000) : '';
+      const currentState = req.body?.flowState || {};
+      const selectedNodeId = typeof req.body?.selectedNodeId === 'string' ? req.body.selectedNodeId : '';
+      if (!instruction) {
+        res.status(400).json({ ok: false, error: 'Enter an instruction for the Flow AI copilot.' });
+        return;
+      }
+
+      try {
+        const compactGraph = {
+          selectedNodeId: selectedNodeId || undefined,
+          lanes: Array.isArray(currentState.lanes)
+            ? currentState.lanes.slice(0, 12).map((l: Record<string, unknown>) => ({
+                id: l.id,
+                name: l.name,
+                role: l.role,
+              }))
+            : [],
+          nodes: Array.isArray(currentState.nodes)
+            ? currentState.nodes.slice(0, 40).map((n: Record<string, unknown>) => ({
+                id: n.id,
+                laneId: n.laneId,
+                type: n.type,
+                label: n.label,
+                description: typeof n.description === 'string' ? n.description.slice(0, 140) : '',
+                durationMinutes: n.durationMinutes,
+                costAmount: n.costAmount,
+                slaMinutes: n.slaMinutes,
+                automated: n.automated,
+                itSystem: n.itSystem,
+                regulationTag: n.regulationTag,
+                aiConfig: n.aiConfig,
+              }))
+            : [],
+          edges: Array.isArray(currentState.edges)
+            ? currentState.edges.slice(0, 60).map((e: Record<string, unknown>) => ({
+                id: e.id,
+                sourceId: e.sourceId,
+                targetId: e.targetId,
+                conditionLabel: e.conditionLabel,
+                probabilityPct: e.probabilityPct,
+              }))
+            : [],
+        };
+
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are an AI-Native BPMN Process Editor. Apply the user request as a minimal, non-destructive JSON patch against the existing lanes, nodes, and edges. Reuse existing lane IDs and node IDs whenever possible. Use tempId/laneTempId/sourceTempId/targetTempId only for newly created lanes/nodes. Set aiConfig on steps handled autonomously by AI ("autonomous"), assisted by AI ("copilot"), or requiring human approval ("human_gate"). Return strictly valid JSON matching the schema.',
+            input: `Current Process Graph:\n${JSON.stringify(compactGraph)}\n\nUser Edit Request:\n"${instruction}"`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string' },
+                  addLanes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        tempId: { type: 'string' },
+                        name: { type: 'string' },
+                        role: { type: 'string' },
+                      },
+                      required: ['tempId', 'name', 'role'],
+                    },
+                  },
+                  addNodes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        tempId: { type: 'string' },
+                        laneId: { type: 'string' },
+                        laneTempId: { type: 'string' },
+                        type: {
+                          type: 'string',
+                          enum: [
+                            'start',
+                            'task',
+                            'user_task',
+                            'service_task',
+                            'script_task',
+                            'business_rule_task',
+                            'xor_gateway',
+                            'and_gateway',
+                            'or_gateway',
+                            'timer_event',
+                            'boundary_sla_event',
+                            'call_subprocess',
+                            'end',
+                            'end_error',
+                          ],
+                        },
+                        label: { type: 'string' },
+                        description: { type: 'string' },
+                        durationMinutes: { type: 'number' },
+                        costAmount: { type: 'number' },
+                        slaMinutes: { type: 'number' },
+                        itSystem: { type: 'string' },
+                        riskLevel: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
+                        regulationTag: {
+                          type: 'string',
+                          enum: ['none', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'],
+                        },
+                        controlId: { type: 'string' },
+                        auditEvidence: { type: 'string' },
+                        webhookUrl: { type: 'string' },
+                        aiConfig: {
+                          type: 'object',
+                          properties: {
+                            mode: { type: 'string', enum: ['autonomous', 'copilot', 'human_gate'] },
+                            model: { type: 'string' },
+                            prompt: { type: 'string' },
+                            tools: { type: 'array', items: { type: 'string' } },
+                            confidenceThresholdPct: { type: 'number' },
+                            fallbackLabel: { type: 'string' },
+                          },
+                          required: ['mode'],
+                        },
+                      },
+                      required: ['tempId', 'type', 'label'],
+                    },
+                  },
+                  updateNodes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        label: { type: 'string' },
+                        description: { type: 'string' },
+                        type: { type: 'string' },
+                        laneId: { type: 'string' },
+                        durationMinutes: { type: 'number' },
+                        costAmount: { type: 'number' },
+                        slaMinutes: { type: 'number' },
+                        automated: { type: 'boolean' },
+                        itSystem: { type: 'string' },
+                        riskLevel: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
+                        regulationTag: {
+                          type: 'string',
+                          enum: ['none', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'],
+                        },
+                        controlId: { type: 'string' },
+                        auditEvidence: { type: 'string' },
+                        stepGuideCaption: { type: 'string' },
+                        webhookUrl: { type: 'string' },
+                        aiConfig: {
+                          type: 'object',
+                          properties: {
+                            mode: { type: 'string', enum: ['autonomous', 'copilot', 'human_gate'] },
+                            model: { type: 'string' },
+                            prompt: { type: 'string' },
+                            tools: { type: 'array', items: { type: 'string' } },
+                            confidenceThresholdPct: { type: 'number' },
+                            fallbackLabel: { type: 'string' },
+                          },
+                          required: ['mode'],
+                        },
+                      },
+                      required: ['id'],
+                    },
+                  },
+                  removeNodeIds: { type: 'array', items: { type: 'string' } },
+                  addEdges: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        sourceId: { type: 'string' },
+                        sourceTempId: { type: 'string' },
+                        targetId: { type: 'string' },
+                        targetTempId: { type: 'string' },
+                        conditionLabel: { type: 'string' },
+                        probabilityPct: { type: 'number' },
+                        isFallback: { type: 'boolean' },
+                        edgeKind: { type: 'string', enum: ['sequence', 'message'] },
+                      },
+                    },
+                  },
+                  removeEdgeIds: { type: 'array', items: { type: 'string' } },
+                  addDmnTables: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        name: { type: 'string' },
+                        linkedNodeId: { type: 'string' },
+                        linkedNodeTempId: { type: 'string' },
+                        hitPolicy: { type: 'string', enum: ['FIRST', 'UNIQUE', 'COLLECT'] },
+                        inputs: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              name: { type: 'string' },
+                              type: { type: 'string', enum: ['number', 'string', 'boolean'] },
+                            },
+                            required: ['name', 'type'],
+                          },
+                        },
+                        outputs: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: { name: { type: 'string' } },
+                            required: ['name'],
+                          },
+                        },
+                        rules: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              inputExprs: { type: 'array', items: { type: 'string' } },
+                              outputValues: { type: 'array', items: { type: 'string' } },
+                              annotation: { type: 'string' },
+                            },
+                            required: ['inputExprs', 'outputValues'],
+                          },
+                        },
+                      },
+                      required: ['name', 'inputs', 'outputs', 'rules'],
+                    },
+                  },
+                },
+                required: ['summary'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini Flow copilot edit failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'flow-generate-dmn') {
+      const desc = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 1500) : '';
+      const linkedNode = req.body?.linkedNode || null;
+      if (!desc && !linkedNode) {
+        res.status(400).json({ ok: false, error: 'Describe the decision policy or link a gateway step.' });
+        return;
+      }
+      try {
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are a DMN 1.3 Decision Architect. Generate crisp, conflict-free decision rules using standard expressions (>= 10000, < 500, == "Enterprise", *, true, false). Always include a final catch-all fallback row with "*" inputs so every case routes safely.',
+            input: `Decision Goal: "${desc || 'Business routing policy'}"\nLinked Node: ${JSON.stringify(linkedNode)}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  hitPolicy: { type: 'string', enum: ['FIRST', 'UNIQUE', 'COLLECT'] },
+                  inputs: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        name: { type: 'string' },
+                        type: { type: 'string', enum: ['number', 'string', 'boolean'] },
+                      },
+                      required: ['name', 'type'],
+                    },
+                  },
+                  outputs: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: { name: { type: 'string' } },
+                      required: ['name'],
+                    },
+                  },
+                  rules: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        inputExprs: { type: 'array', items: { type: 'string' } },
+                        outputValues: { type: 'array', items: { type: 'string' } },
+                        annotation: { type: 'string' },
+                      },
+                      required: ['inputExprs', 'outputValues'],
+                    },
+                  },
+                },
+                required: ['name', 'hitPolicy', 'inputs', 'outputs', 'rules'],
+              },
+            },
+          })
+        );
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini DMN generation failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'flow-autopilot-fill') {
+      const nodes = Array.isArray(req.body?.nodes) ? req.body.nodes.slice(0, 30) : [];
+      const processTitle = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 120) : 'Process';
+      if (nodes.length === 0) {
+        res.status(400).json({ ok: false, error: 'Add at least one step before running AI autopilot enrichment.' });
+        return;
+      }
+      try {
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are an AI Operations & Compliance Architect. Enrich every process step with concise SOP execution instructions, realistic stepGuideCaption, itSystem, riskLevel, regulationTag, controlId, auditEvidence, slaMinutes, and aiConfig (autonomous / copilot / human_gate). Preserve every exact node id.',
+            input: `Process: "${processTitle}"\nSteps:\n${JSON.stringify(nodes)}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string' },
+                  updateNodes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        description: { type: 'string' },
+                        stepGuideCaption: { type: 'string' },
+                        itSystem: { type: 'string' },
+                        slaMinutes: { type: 'number' },
+                        riskLevel: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
+                        regulationTag: {
+                          type: 'string',
+                          enum: ['none', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'],
+                        },
+                        controlId: { type: 'string' },
+                        auditEvidence: { type: 'string' },
+                        aiConfig: {
+                          type: 'object',
+                          properties: {
+                            mode: { type: 'string', enum: ['autonomous', 'copilot', 'human_gate'] },
+                            model: { type: 'string' },
+                            prompt: { type: 'string' },
+                            confidenceThresholdPct: { type: 'number' },
+                          },
+                          required: ['mode'],
+                        },
+                      },
+                      required: ['id', 'description'],
+                    },
+                  },
+                },
+                required: ['summary', 'updateNodes'],
+              },
+            },
+          })
+        );
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini autopilot enrichment failed.',
         });
       }
       return;
@@ -3254,6 +3941,179 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
       return;
     }
 
+    if (action === 'atlas-copilot-edit') {
+      const instruction =
+        typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 1200) : '';
+      const ragIndex =
+        typeof req.body?.ragIndex === 'string' ? req.body.ragIndex.slice(0, 12000) : '';
+      const workspaceContext =
+        typeof req.body?.workspaceContext === 'string'
+          ? req.body.workspaceContext.slice(0, 2400)
+          : '';
+      const selectedNodeId =
+        typeof req.body?.selectedNodeId === 'string' ? req.body.selectedNodeId : '';
+      const rootId = typeof req.body?.rootId === 'string' ? req.body.rootId : '';
+
+      if (!instruction) {
+        res.status(400).json({ ok: false, error: 'Provide an instruction for the Atlas AI Copilot.' });
+        return;
+      }
+
+      try {
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are a Principal Strategy, Knowledge & SRE Topology Copilot editing a structured Calque Atlas graph. Return a minimal, high-signal JSON patch using existing node IDs for updateNodes/removeNodeIds/addRelations/parentId. Never delete the rootId. Use only enum values for status/priority/serviceTier/cloudProvider/healthStatus. When breaking circular dependencies, propose an Async Event Bus or facade node and clear relation arcs. When filling SRE specs, supply realistic target onCall handles, monthlyCostUsd estimates, and concise slaMetric strings.',
+            input: `Root Node ID: ${rootId || '(unknown)'}\nSelected Node ID: ${selectedNodeId || '(none)'}\n\nCurrent Atlas Nodes:\n${ragIndex || '(empty)'}\n\nCross-Studio Workspace Context:\n${workspaceContext || '(none)'}\n\nUser Instruction:\n${instruction}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string' },
+                  addNodes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        parentId: { type: 'string' },
+                        title: { type: 'string' },
+                        owner: { type: 'string' },
+                        priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
+                        status: { type: 'string', enum: ['exploring', 'aligned', 'decided', 'parked'] },
+                        notesMarkdown: { type: 'string' },
+                        tags: { type: 'array', items: { type: 'string' } },
+                        pros: { type: 'array', items: { type: 'string' } },
+                        cons: { type: 'array', items: { type: 'string' } },
+                        serviceTier: { type: 'string', enum: ['Tier-1', 'Tier-2', 'Tier-3'] },
+                        cloudProvider: { type: 'string', enum: ['aws', 'gcp', 'on-prem'] },
+                        monthlyCostUsd: { type: 'number' },
+                        onCall: { type: 'string' },
+                      },
+                      required: ['title'],
+                    },
+                  },
+                  updateNodes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        title: { type: 'string' },
+                        owner: { type: 'string' },
+                        priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
+                        status: { type: 'string', enum: ['exploring', 'aligned', 'decided', 'parked'] },
+                        notesMarkdown: { type: 'string' },
+                        tags: { type: 'array', items: { type: 'string' } },
+                        pros: { type: 'array', items: { type: 'string' } },
+                        cons: { type: 'array', items: { type: 'string' } },
+                        serviceTier: { type: 'string', enum: ['Tier-1', 'Tier-2', 'Tier-3'] },
+                        cloudProvider: { type: 'string', enum: ['aws', 'gcp', 'on-prem'] },
+                        healthStatus: { type: 'string', enum: ['healthy', 'degraded', 'outage'] },
+                        monthlyCostUsd: { type: 'number' },
+                        onCall: { type: 'string' },
+                        slaMetric: { type: 'string' },
+                      },
+                      required: ['id'],
+                    },
+                  },
+                  removeNodeIds: { type: 'array', items: { type: 'string' } },
+                  addRelations: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        fromId: { type: 'string' },
+                        toId: { type: 'string' },
+                        label: { type: 'string' },
+                      },
+                      required: ['fromId', 'toId', 'label'],
+                    },
+                  },
+                },
+                required: ['summary'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini Atlas copilot edit failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'atlas-qa') {
+      const question =
+        typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 800) : '';
+      const ragIndex =
+        typeof req.body?.ragIndex === 'string' ? req.body.ragIndex.slice(0, 14000) : '';
+      const workspaceContext =
+        typeof req.body?.workspaceContext === 'string'
+          ? req.body.workspaceContext.slice(0, 2400)
+          : '';
+
+      if (!question) {
+        res.status(400).json({ ok: false, error: 'Ask a question about this Atlas knowledge base.' });
+        return;
+      }
+
+      try {
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You answer questions strictly grounded in the provided Calque Atlas knowledge index and cross-studio workspace context. Cite exact nodeIds from the index in citations (with short verbatim or faithful snippet). If information is missing from the map, say so clearly and suggest what node to add.',
+            input: `Knowledge Base Index:\n${ragIndex || '(empty)'}\n\nWorkspace Context:\n${workspaceContext || '(none)'}\n\nQuestion:\n${question}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  answer: { type: 'string' },
+                  citations: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        nodeId: { type: 'string' },
+                        title: { type: 'string' },
+                        snippet: { type: 'string' },
+                      },
+                      required: ['nodeId', 'title', 'snippet'],
+                    },
+                  },
+                  followUpQuestions: { type: 'array', items: { type: 'string' } },
+                },
+                required: ['answer', 'citations'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini Atlas Q&A failed.',
+        });
+      }
+      return;
+    }
+
     if (action === 'deck-storyteller') {
       const brief =
         typeof req.body?.brief === 'string' ? req.body.brief.trim().slice(0, 8000) : prompt;
@@ -3423,11 +4283,197 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
       return;
     }
 
+    if (action === 'deck-copilot-edit') {
+      const instruction =
+        typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 1200) : '';
+      const deckSummary =
+        typeof req.body?.deckSummary === 'string' ? req.body.deckSummary.slice(0, 8000) : '';
+      const workspaceMetrics =
+        typeof req.body?.workspaceMetrics === 'string'
+          ? req.body.workspaceMetrics.slice(0, 2400)
+          : '';
+      const activeSlideId =
+        typeof req.body?.activeSlideId === 'string' ? req.body.activeSlideId : '';
+
+      if (!instruction) {
+        res.status(400).json({ ok: false, error: 'Provide an instruction for the Deck AI Copilot.' });
+        return;
+      }
+
+      try {
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'You are a Principal Presentation Designer & Executive Storyteller editing a Calque Deck. Return a minimal, crisp JSON patch using existing slide IDs in updateSlides/removeSlideIds, or addSlides for new slides. Ground KPIs in the provided workspaceMetrics whenever relevant—never fabricate numbers if real ones exist. Keep bullets concise (<=12 words each) and headlines punchy (<=10 words). When asked for a comparison/pricing/feature matrix, include tableData { headers, rows }. When asked for a visual diagram/infographic, include a clean self-contained inline <svg viewBox="0 0 640 260" ...> in customSvg using neutral strokes (#18181b / #71717a / #4f46e5) with zero scripts or external URLs.',
+            input: `Active Slide ID: ${activeSlideId || '(none)'}\n\nCurrent Deck Slides:\n${deckSummary || '(empty)'}\n\nReal Workspace Metrics:\n${workspaceMetrics || '(none)'}\n\nUser Instruction:\n${instruction}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string' },
+                  updateSlides: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        layout: {
+                          type: 'string',
+                          enum: ['title', 'split', 'metrics', 'portal', 'comparison', 'chart', 'word-cloud', 'code-quote', 'closing'],
+                        },
+                        surface: { type: 'string', enum: ['paper', 'cream', 'ink'] },
+                        kicker: { type: 'string' },
+                        title: { type: 'string' },
+                        subtitle: { type: 'string' },
+                        bullets: { type: 'array', items: { type: 'string' } },
+                        metrics: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              label: { type: 'string' },
+                              value: { type: 'string' },
+                              delta: { type: 'string' },
+                            },
+                            required: ['label', 'value', 'delta'],
+                          },
+                        },
+                        tableData: {
+                          type: 'object',
+                          properties: {
+                            headers: { type: 'array', items: { type: 'string' } },
+                            rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
+                          },
+                          required: ['headers', 'rows'],
+                        },
+                        customSvg: { type: 'string' },
+                        speakerNotes: { type: 'string' },
+                      },
+                    },
+                  },
+                  addSlides: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        layout: {
+                          type: 'string',
+                          enum: ['title', 'split', 'metrics', 'portal', 'comparison', 'chart', 'word-cloud', 'code-quote', 'closing'],
+                        },
+                        surface: { type: 'string', enum: ['paper', 'cream', 'ink'] },
+                        kicker: { type: 'string' },
+                        title: { type: 'string' },
+                        subtitle: { type: 'string' },
+                        bullets: { type: 'array', items: { type: 'string' } },
+                        metrics: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            properties: {
+                              label: { type: 'string' },
+                              value: { type: 'string' },
+                              delta: { type: 'string' },
+                            },
+                            required: ['label', 'value', 'delta'],
+                          },
+                        },
+                        tableData: {
+                          type: 'object',
+                          properties: {
+                            headers: { type: 'array', items: { type: 'string' } },
+                            rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
+                          },
+                          required: ['headers', 'rows'],
+                        },
+                        customSvg: { type: 'string' },
+                        speakerNotes: { type: 'string' },
+                      },
+                      required: ['layout', 'title'],
+                    },
+                  },
+                  removeSlideIds: { type: 'array', items: { type: 'string' } },
+                },
+                required: ['summary'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini Deck copilot edit failed.',
+        });
+      }
+      return;
+    }
+
+    if (action === 'deck-auto-condense') {
+      const denseSlides = Array.isArray(req.body?.slides) ? req.body.slides.slice(0, 12) : [];
+      if (denseSlides.length === 0) {
+        res.status(400).json({ ok: false, error: 'No dense slides provided to condense.' });
+        return;
+      }
+
+      try {
+        const interaction = await withGeminiRetry(() =>
+          ai.interactions.create({
+            model: 'gemini-4-hydrogen',
+            store: false,
+            system_instruction:
+              'Condense each dense presentation slide for executive back-row readability: 6-9 word headline, crisp 1-sentence subtitle, max 3 bullets under 11 words each. Preserve exact meaning and numbers.',
+            input: `Dense slides to condense:\n${JSON.stringify(denseSlides)}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string' },
+                  updateSlides: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        title: { type: 'string' },
+                        subtitle: { type: 'string' },
+                        bullets: { type: 'array', items: { type: 'string' } },
+                      },
+                      required: ['id', 'title', 'subtitle', 'bullets'],
+                    },
+                  },
+                },
+                required: ['summary', 'updateSlides'],
+              },
+            },
+          })
+        );
+
+        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+        const parsed = JSON.parse(rawText);
+        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gemini batch condense failed.',
+        });
+      }
+      return;
+    }
+
     res.status(400).json({ ok: false, error: `Unsupported studio-assist action: ${action || '(none)'}` });
   });
 
   // POST /api/ai/suite-pipeline — Cross-Studio AI Suite Compiler (Schema + Flow + Plan + Deck)
-  app.post('/api/ai/suite-pipeline', async (req, res) => {
+  app.post('/api/ai/suite-pipeline', aiPipelineLimiter, async (req, res) => {
     const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 3000) : '';
     const infraFilename =
       typeof req.body?.infraFilename === 'string' ? req.body.infraFilename.trim().slice(0, 120) : '';
@@ -3604,7 +4650,7 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
   });
 
   // POST /api/ai/kernel — Pluggable Studio AI Copilot & Skill Router (supports all 8 studios cleanly)
-  app.post('/api/ai/kernel', async (req, res) => {
+  app.post('/api/ai/kernel', aiAssistLimiter, async (req, res) => {
     const skillId = typeof req.body?.skillId === 'string' ? req.body.skillId.trim().slice(0, 80) : '';
     const studio = typeof req.body?.studio === 'string' ? req.body.studio.trim().slice(0, 40) : 'sketch';
     const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 2000) : '';
@@ -3710,7 +4756,7 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
   });
 
   // POST /api/ai/selection-action — Contextual Inline AI Transform on Selected Canvas Elements
-  app.post('/api/ai/selection-action', async (req, res) => {
+  app.post('/api/ai/selection-action', aiAssistLimiter, async (req, res) => {
     const action = typeof req.body?.action === 'string' ? req.body.action.trim() : '';
     const workspaceMode =
       typeof req.body?.workspaceMode === 'string' ? req.body.workspaceMode.trim() : 'pro';
@@ -5361,7 +6407,7 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
     });
   });
 
-  app.delete('/api/deck-analytics/:deckId', async (req, res) => {
+  app.delete('/api/deck-analytics/:deckId', analyticsResetLimiter, async (req, res) => {
     const deckId = String(req.params.deckId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80);
     const all = await readJsonMap<ServerDeckAnalyticsRecord>(deckAnalyticsFile);
     delete all[deckId];
@@ -5481,6 +6527,31 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
     res.status(404).json({ ok: false, error: 'API route not found.' });
   });
 
+  // Centralized JSON error handler (malformed JSON, payload-too-large, unexpected runtime errors)
+  app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    const errObj = err as { status?: number; statusCode?: number; type?: string; message?: string };
+    if (errObj?.type === 'entity.too.large' || errObj?.status === 413) {
+      res.status(413).json({ ok: false, error: 'Request payload is too large.' });
+      return;
+    }
+    if (err instanceof SyntaxError && (errObj?.status === 400 || 'body' in err)) {
+      res.status(400).json({ ok: false, error: 'Malformed JSON request body.' });
+      return;
+    }
+    const status = typeof errObj?.statusCode === 'number' && errObj.statusCode >= 400 && errObj.statusCode < 600
+      ? errObj.statusCode
+      : 500;
+    console.error(`[server] Unhandled error on ${req.method} ${req.originalUrl}:`, err);
+    res.status(status).json({
+      ok: false,
+      error: status >= 500 ? 'Internal server error.' : (errObj?.message || 'Request failed.'),
+    });
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -5490,8 +6561,28 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(__dirname, 'dist');
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          const normalized = filePath.replace(/\\/g, '/');
+          if (normalized.includes('/assets/')) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (
+            normalized.endsWith('/index.html') ||
+            normalized.endsWith('/sw.js') ||
+            normalized.endsWith('/registerSW.js') ||
+            normalized.endsWith('/manifest.webmanifest')
+          ) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+          }
+        },
+      })
+    );
     app.get(/^(?!\/api\/|\/ws\/|\/auth\/).*/, (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
@@ -5499,8 +6590,34 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
   const server = http.createServer(app);
 
   // Real-time WebSocket Collaboration Rooms (/ws/collab) & Live Deck Channel (/ws/deck-live)
-  const wss = new WebSocketServer({ noServer: true });
-  const deckLiveWss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 });
+  const deckLiveWss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+  const aliveSockets = new WeakSet<WebSocket>();
+
+  const registerHeartbeat = (ws: WebSocket) => {
+    aliveSockets.add(ws);
+    ws.on('pong', () => {
+      aliveSockets.add(ws);
+    });
+  };
+
+  const wsHeartbeatTimer = setInterval(() => {
+    for (const group of [wss, deckLiveWss]) {
+      for (const client of group.clients) {
+        if (!aliveSockets.has(client)) {
+          client.terminate();
+          continue;
+        }
+        aliveSockets.delete(client);
+        try {
+          client.ping();
+        } catch {
+          client.terminate();
+        }
+      }
+    }
+  }, 30_000);
+  wsHeartbeatTimer.unref?.();
 
   server.on('upgrade', (request, socket, head) => {
     const reqUrl = new URL(request.url || '/', 'http://localhost');
@@ -5518,6 +6635,7 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
   });
 
   deckLiveWss.on('connection', async (ws, req) => {
+    registerHeartbeat(ws);
     const reqUrl = new URL(req.url || '/ws/deck-live', 'http://localhost');
     const sessionId = String(reqUrl.searchParams.get('sessionId') || '')
       .replace(/[^a-zA-Z0-9_-]/g, '')
@@ -5566,6 +6684,7 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
   });
 
   wss.on('connection', async (ws, req) => {
+    registerHeartbeat(ws);
     const reqUrl = new URL(req.url || '/ws/collab', 'http://localhost');
     const queryToken = reqUrl.searchParams.get('token') || undefined;
     const headerToken = req.headers.authorization;
@@ -5974,6 +7093,37 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Calque Studio full-stack server (HTTP + WS) running on http://localhost:${PORT}`);
+  });
+
+  // Graceful shutdown: flush Yjs rooms and close WebSocket / HTTP servers cleanly
+  let shuttingDown = false;
+  const shutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[server] Received ${signal}, flushing state and shutting down...`);
+    clearInterval(rateLimitCleanupTimer);
+    clearInterval(wsHeartbeatTimer);
+    const forceTimer = setTimeout(() => process.exit(1), 5000);
+    forceTimer.unref?.();
+    try {
+      await yjsRoomStore.flushAllRooms();
+    } catch (err) {
+      console.error('[server] Error flushing Yjs rooms during shutdown:', err);
+    }
+    for (const client of wss.clients) client.close(1001, 'Server restarting');
+    for (const client of deckLiveWss.clients) client.close(1001, 'Server restarting');
+    wss.close();
+    deckLiveWss.close();
+    server.close(() => {
+      clearTimeout(forceTimer);
+      process.exit(0);
+    });
+  };
+
+  process.once('SIGTERM', () => void shutdown('SIGTERM'));
+  process.once('SIGINT', () => void shutdown('SIGINT'));
+  process.on('unhandledRejection', (reason) => {
+    console.error('[server] Unhandled promise rejection:', reason);
   });
 }
 

@@ -17,35 +17,104 @@ function perpendicularDistance(pt: Point, a: Point, b: Point): number {
 }
 
 /**
- * Ramer-Douglas-Peucker polyline simplification keeping corners crisp while removing jitter.
+ * Returns true when vertex `i` forms a sharp corner/cusp that RDP should keep intact
+ * (e.g. handwritten 'M', 'W', '4', 'V', sharp arrow tips).
  */
-export function simplifyPolylineRDP(points: Point[], epsilon = 1.4): Point[] {
-  if (points.length <= 2 || epsilon <= 0) return points.map((p) => ({ x: p.x, y: p.y }));
-  let maxDist = 0;
-  let splitIdx = 0;
-  const first = points[0];
-  const last = points[points.length - 1];
-  for (let i = 1; i < points.length - 1; i++) {
-    const d = perpendicularDistance(points[i], first, last);
-    if (d > maxDist) {
-      maxDist = d;
-      splitIdx = i;
+function isSharpCorner(points: Point[], i: number, cosThreshold = 0.25): boolean {
+  if (i <= 0 || i >= points.length - 1) return false;
+  const a = points[i - 1];
+  const b = points[i];
+  const c = points[i + 1];
+  const v1x = b.x - a.x;
+  const v1y = b.y - a.y;
+  const v2x = c.x - b.x;
+  const v2y = c.y - b.y;
+  const len1 = Math.hypot(v1x, v1y);
+  const len2 = Math.hypot(v2x, v2y);
+  if (len1 < 2.2 || len2 < 2.2) return false;
+  const cos = (v1x * v2x + v1y * v2y) / (len1 * len2);
+  return cos <= cosThreshold;
+}
+
+function simplifyPolylineWithIndices(
+  points: Point[],
+  epsilon: number,
+  preserveCorners: boolean,
+  cosThreshold = 0.25
+): number[] {
+  if (points.length <= 2 || epsilon <= 0) {
+    return points.map((_, i) => i);
+  }
+  const keep = new Uint8Array(points.length);
+  keep[0] = 1;
+  keep[points.length - 1] = 1;
+
+  if (preserveCorners) {
+    for (let i = 1; i < points.length - 1; i++) {
+      if (isSharpCorner(points, i, cosThreshold)) {
+        keep[i] = 1;
+      }
     }
   }
-  if (maxDist > epsilon) {
-    const left = simplifyPolylineRDP(points.slice(0, splitIdx + 1), epsilon);
-    const right = simplifyPolylineRDP(points.slice(splitIdx), epsilon);
-    return [...left.slice(0, -1), ...right];
+
+  const rdpRange = (start: number, end: number) => {
+    if (end - start <= 1) return;
+    let maxDist = 0;
+    let splitIdx = -1;
+    const first = points[start];
+    const last = points[end];
+    for (let i = start + 1; i < end; i++) {
+      const d = perpendicularDistance(points[i], first, last);
+      if (d > maxDist) {
+        maxDist = d;
+        splitIdx = i;
+      }
+    }
+    if (splitIdx !== -1 && maxDist > epsilon) {
+      keep[splitIdx] = 1;
+      rdpRange(start, splitIdx);
+      rdpRange(splitIdx, end);
+    }
+  };
+
+  // Run RDP independently between locked sharp corners so cusps never get rounded off
+  let segStart = 0;
+  for (let i = 1; i < points.length; i++) {
+    if (keep[i] === 1) {
+      rdpRange(segStart, i);
+      segStart = i;
+    }
   }
-  return [
-    { x: first.x, y: first.y },
-    { x: last.x, y: last.y },
-  ];
+
+  const indices: number[] = [];
+  for (let i = 0; i < points.length; i++) {
+    if (keep[i] === 1) indices.push(i);
+  }
+  return indices;
+}
+
+/**
+ * Ramer-Douglas-Peucker polyline simplification keeping corners crisp while removing jitter.
+ */
+export function simplifyPolylineRDP(
+  points: Point[],
+  epsilon = 1.4,
+  options?: { preserveCorners?: boolean; cornerCosThreshold?: number }
+): Point[] {
+  if (points.length <= 2 || epsilon <= 0) return points.map((p) => ({ x: p.x, y: p.y }));
+  const indices = simplifyPolylineWithIndices(
+    points,
+    epsilon,
+    options?.preserveCorners ?? false,
+    options?.cornerCosThreshold ?? 0.25
+  );
+  return indices.map((i) => ({ x: points[i].x, y: points[i].y }));
 }
 
 /**
  * Stabilizes raw mouse/touch pointer coordinates into a smooth calligraphic path.
  * `smoothingPct` ranges from 0 (raw jitter) to 100 (heavy architectural ink stabilization).
+ * Preserves sharp corners/cusps and simplifies pressure arrays in lockstep.
  */
 export function stabilizeStrokePoints(
   points: Point[],
@@ -66,6 +135,14 @@ export function stabilizeStrokePoints(
   let working = points.map((p) => ({ x: p.x, y: p.y }));
   let workingP = pressures ? [...pressures] : undefined;
 
+  // Detect sharp cusps before smoothing so corners in handwriting stay crisp
+  const cuspFlags = new Uint8Array(working.length);
+  for (let i = 1; i < working.length - 1; i++) {
+    if (isSharpCorner(working, i, 0.2)) {
+      cuspFlags[i] = 1;
+    }
+  }
+
   for (let pass = 0; pass < passes; pass++) {
     const nextPts: Point[] = [{ ...working[0] }];
     const nextP: number[] = workingP ? [workingP[0] ?? 0.55] : [];
@@ -73,17 +150,20 @@ export function stabilizeStrokePoints(
       const prev = working[i - 1];
       const curr = working[i];
       const next = working[i + 1];
+      const localWeight = cuspFlags[i] === 1 ? weight * 0.18 : weight;
       const avgX = (prev.x + next.x) * 0.5;
       const avgY = (prev.y + next.y) * 0.5;
       nextPts.push({
-        x: Number((curr.x * (1 - weight) + avgX * weight).toFixed(2)),
-        y: Number((curr.y * (1 - weight) + avgY * weight).toFixed(2)),
+        x: Number((curr.x * (1 - localWeight) + avgX * localWeight).toFixed(2)),
+        y: Number((curr.y * (1 - localWeight) + avgY * localWeight).toFixed(2)),
       });
       if (workingP) {
         const pPrev = workingP[i - 1] ?? 0.55;
         const pCurr = workingP[i] ?? 0.55;
         const pNext = workingP[i + 1] ?? 0.55;
-        nextP.push(Number((pCurr * (1 - weight) + ((pPrev + pNext) * 0.5) * weight).toFixed(3)));
+        nextP.push(
+          Number((pCurr * (1 - localWeight) + ((pPrev + pNext) * 0.5) * localWeight).toFixed(3))
+        );
       }
     }
     nextPts.push({ ...working[working.length - 1] });
@@ -94,8 +174,13 @@ export function stabilizeStrokePoints(
     working = nextPts;
   }
 
-  if (working.length > 14 && !workingP) {
-    working = simplifyPolylineRDP(working, 0.55 + (clamped / 100) * 0.75);
+  if (working.length > 14) {
+    const eps = 0.55 + (clamped / 100) * 0.75;
+    const kept = simplifyPolylineWithIndices(working, eps, true, 0.2);
+    working = kept.map((i) => ({ x: working[i].x, y: working[i].y }));
+    if (workingP) {
+      workingP = kept.map((i) => workingP![i] ?? 0.55);
+    }
   }
 
   return { points: working, pressures: workingP };
@@ -118,6 +203,8 @@ export function computeChiselInkOutline(
   const leftEdge: Point[] = [];
   const rightEdge: Point[] = [];
   const nibAngleRad = Math.PI / 5;
+  let prevNx: number | null = null;
+  let prevNy: number | null = null;
 
   for (let i = 0; i < smoothPts.length; i++) {
     const prev = smoothPts[Math.max(0, i - 1)];
@@ -125,14 +212,44 @@ export function computeChiselInkOutline(
     const next = smoothPts[Math.min(smoothPts.length - 1, i + 1)];
     const dx = next.x - prev.x;
     const dy = next.y - prev.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const tx = dx / len;
-    const ty = dy / len;
-    const nx = -ty;
-    const ny = tx;
+    const len = Math.hypot(dx, dy);
 
-    const stepDist =
+    // Handle coincident or zero-length hairpin reversals without undefined normals
+    const tx: number = len > 0.01 ? dx / len : prevNy !== null ? prevNy : 1;
+    const ty: number = len > 0.01 ? dy / len : prevNx !== null ? -prevNx : 0;
+    let nx: number = -ty;
+    let ny: number = tx;
+
+    // Prevent bowtie self-intersection on tight loops or sharp direction reversals
+    let tightTurnClamp = 1;
+    if (prevNx !== null && prevNy !== null) {
+      const dot = nx * prevNx + ny * prevNy;
+      if (dot < -0.1) {
+        // Clamp half-width inside hairpin turns and align normal smoothly rather than flipping 180°
+        tightTurnClamp = Math.max(0.32, 0.72 + dot * 0.3);
+        const blendX = prevNx * 0.55 + nx * 0.45;
+        const blendY = prevNy * 0.55 + ny * 0.45;
+        const bLen = Math.hypot(blendX, blendY);
+        if (bLen > 0.05) {
+          nx = blendX / bLen;
+          ny = blendY / bLen;
+        } else {
+          nx = prevNx;
+          ny = prevNy;
+        }
+      } else if (dot < 0.5) {
+        tightTurnClamp = 0.78;
+      }
+    }
+    prevNx = nx;
+    prevNy = ny;
+
+    const stepPrev =
       i > 0 ? Math.hypot(curr.x - smoothPts[i - 1].x, curr.y - smoothPts[i - 1].y) : 4;
+    const stepNext =
+      i < smoothPts.length - 1 ? Math.hypot(smoothPts[i + 1].x - curr.x, smoothPts[i + 1].y - curr.y) : stepPrev;
+    const stepDist = stepPrev;
+
     const velocityFactor =
       brushStyle === 'fineliner'
         ? Math.max(0.55, Math.min(1.16, 1.08 - stepDist * 0.011))
@@ -162,7 +279,11 @@ export function computeChiselInkOutline(
         ? 0.68 + 0.52 * Math.abs(Math.sin(Math.atan2(dy, dx) - nibAngleRad))
         : 1;
     const scale = brushStyle === 'marker' ? 1.48 : brushStyle === 'fineliner' ? 0.62 : 0.78;
-    const halfW = Math.max(0.55, baseWidth * p * endTaper * chiselBias * scale);
+    const rawHalfW = baseWidth * p * endTaper * chiselBias * scale * tightTurnClamp;
+    // Cap half-width against tight segment spacing during sharp bends to prevent edge inversion
+    const minLocalStep = Math.min(stepPrev, stepNext);
+    const miterLimit = tightTurnClamp < 1 && minLocalStep > 0 ? Math.max(0.9, minLocalStep * 0.95) : rawHalfW;
+    const halfW = Math.max(0.55, Math.min(rawHalfW, miterLimit));
 
     leftEdge.push({
       x: Number((curr.x + nx * halfW).toFixed(2)),
@@ -175,6 +296,15 @@ export function computeChiselInkOutline(
   }
 
   return [...leftEdge, ...rightEdge.reverse()];
+}
+
+export function sanitizeSvgColor(color: string | undefined, fallback = '#111827'): string {
+  const raw = (color || '').trim();
+  if (/^#[0-9a-fA-F]{3,8}$/.test(raw)) return raw;
+  if (/^rgba?\(\s*[\d.\s,%]+\)$/i.test(raw)) return raw;
+  if (/^hsla?\(\s*[\d.\s,%deg]+\)$/i.test(raw)) return raw;
+  if (/^[a-zA-Z]{3,20}$/.test(raw)) return raw;
+  return fallback;
 }
 
 export function buildSmoothInkSvgPath(pts: Point[], offsetX = 0, offsetY = 0): string {
@@ -210,13 +340,14 @@ function renderWashiSvgFragment(el: ExcalidrawElement, opacity: number): string 
   const bandW = Math.max(18, el.strokeWidth * 6);
   const pathD = buildSmoothInkSvgPath(el.points, el.x, el.y);
   const pattern = el.washiPattern || 'diagonal';
+  const safeColor = sanitizeSvgColor(el.strokeColor);
   const baseOpacity = (opacity * 0.56).toFixed(3);
   const overlayOpacity = (opacity * 0.45).toFixed(3);
 
   let overlay = '';
   if (pattern === 'grid') {
     overlay = `<path d="${pathD}" fill="none" stroke="rgba(255,255,255,0.72)" stroke-width="${(bandW * 0.48).toFixed(1)}" stroke-dasharray="2 7" stroke-linecap="butt" opacity="${overlayOpacity}" />` +
-      `<path d="${pathD}" fill="none" stroke="${el.strokeColor}" stroke-width="1.2" stroke-dasharray="8 4" opacity="${(opacity * 0.5).toFixed(3)}" />`;
+      `<path d="${pathD}" fill="none" stroke="${safeColor}" stroke-width="1.2" stroke-dasharray="8 4" opacity="${(opacity * 0.5).toFixed(3)}" />`;
   } else if (pattern === 'botanical') {
     const dots: string[] = [];
     let acc = 0;
@@ -241,15 +372,20 @@ function renderWashiSvgFragment(el: ExcalidrawElement, opacity: number): string 
     overlay = `<path d="${pathD}" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="${Math.max(8, el.strokeWidth * 2.5).toFixed(1)}" stroke-dasharray="4 8" stroke-linecap="butt" opacity="${overlayOpacity}" />`;
   }
 
-  return `<g data-washi-pattern="${pattern}"><path d="${pathD}" fill="none" stroke="${el.strokeColor}" stroke-width="${bandW}" stroke-linecap="butt" stroke-linejoin="round" opacity="${baseOpacity}" />${overlay}</g>`;
+  return `<g data-washi-pattern="${pattern}"><path d="${pathD}" fill="none" stroke="${safeColor}" stroke-width="${bandW}" stroke-linecap="butt" stroke-linejoin="round" opacity="${baseOpacity}" />${overlay}</g>`;
 }
 
-export function freedrawToSvgFragment(el: ExcalidrawElement, opacity: number): string {
+export function freedrawToSvgFragment(
+  el: ExcalidrawElement,
+  opacity: number,
+  options?: { isDark?: boolean }
+): string {
   if (el.type !== 'freedraw' || !el.points || el.points.length < 2) return '';
+  const safeColor = sanitizeSvgColor(el.strokeColor);
   if (!el.brushStyle && !el.isHighlighter) {
     const d = el.points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${el.x + p.x} ${el.y + p.y}`).join(' ');
     const strokeW = el.strokeWidth + 1;
-    return `<path d="${d}" fill="none" stroke="${el.strokeColor}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}" />`;
+    return `<path d="${d}" fill="none" stroke="${safeColor}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}" />`;
   }
 
   const brush = el.isHighlighter || el.brushStyle === 'highlighter'
@@ -263,7 +399,10 @@ export function freedrawToSvgFragment(el: ExcalidrawElement, opacity: number): s
   if (brush === 'highlighter') {
     const d = buildSmoothInkSvgPath(el.points, el.x, el.y);
     const sw = Math.max(16, el.strokeWidth * 5);
-    return `<path d="${d}" fill="none" stroke="${el.strokeColor}" stroke-width="${sw}" stroke-linecap="butt" stroke-linejoin="round" opacity="${(opacity * 0.36).toFixed(3)}" style="mix-blend-mode:multiply" />`;
+    const isDark = options?.isDark === true;
+    const blend = isDark ? 'screen' : 'multiply';
+    const hlOpacity = (opacity * (isDark ? 0.42 : 0.36)).toFixed(3);
+    return `<path d="${d}" fill="none" stroke="${safeColor}" stroke-width="${sw}" stroke-linecap="butt" stroke-linejoin="round" opacity="${hlOpacity}" style="mix-blend-mode:${blend}" />`;
   }
 
   if (brush === 'calligraphy' || brush === 'fineliner' || brush === 'marker') {
@@ -279,7 +418,7 @@ export function freedrawToSvgFragment(el: ExcalidrawElement, opacity: number): s
           .map((p, i) => `${i === 0 ? 'M' : 'L'} ${(el.x + p.x).toFixed(2)} ${(el.y + p.y).toFixed(2)}`)
           .join(' ') + ' Z';
       const effOp = brush === 'marker' ? opacity * 0.88 : opacity;
-      return `<path d="${d}" fill="${el.strokeColor}" stroke="none" opacity="${effOp.toFixed(3)}" />`;
+      return `<path d="${d}" fill="${safeColor}" stroke="none" opacity="${effOp.toFixed(3)}" />`;
     }
   }
 
@@ -289,7 +428,7 @@ export function freedrawToSvgFragment(el: ExcalidrawElement, opacity: number): s
       ? Math.max(6, el.strokeWidth * 2.4)
       : Math.max(1, el.strokeWidth);
   const effOp = brush === 'marker' ? opacity * 0.88 : opacity;
-  return `<path d="${d}" fill="none" stroke="${el.strokeColor}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${effOp.toFixed(3)}" />`;
+  return `<path d="${d}" fill="none" stroke="${safeColor}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${effOp.toFixed(3)}" />`;
 }
 
 function cleanHex6(hex: string | undefined, fallback = '1E293B'): string {

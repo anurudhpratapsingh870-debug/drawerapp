@@ -56,6 +56,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
   );
   const [isPlaying, setIsPlaying] = useState(false);
   const [playheadSec, setPlayheadSec] = useState(0);
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -87,22 +88,68 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
     return () => window.clearInterval(id);
   }, [recordingActive]);
 
+  // Drive playhead via interval only for silent camera-only tracks;
+  // tracks with real audio stay locked to <audio> onTimeUpdate/onEnded to avoid drift.
   useEffect(() => {
-    if (!isPlaying || !activeTrack) return;
+    if (!isPlaying || !activeTrack || activeTrack.audioDataUrl) return;
     const maxSec = Math.max(1, activeTrack.durationSec || 5);
     const id = window.setInterval(() => {
       setPlayheadSec((prev) => {
-        const next = prev + 0.25;
+        const next = prev + 0.25 * playbackRate;
         if (next >= maxSec) {
           setIsPlaying(false);
-          audioPlayerRef.current?.pause();
           return maxSec;
         }
         return next;
       });
     }, 250);
     return () => window.clearInterval(id);
-  }, [isPlaying, activeTrack]);
+  }, [isPlaying, activeTrack, playbackRate]);
+
+  useEffect(() => {
+    if (audioPlayerRef.current) {
+      audioPlayerRef.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate, activeTrack?.id]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (
+        e.key === ' ' &&
+        tag !== 'INPUT' &&
+        tag !== 'TEXTAREA' &&
+        tag !== 'BUTTON' &&
+        tag !== 'SELECT' &&
+        activeTrack
+      ) {
+        e.preventDefault();
+        if (isPlaying) {
+          setIsPlaying(false);
+          audioPlayerRef.current?.pause();
+        } else {
+          const maxSec = Math.max(1, activeTrack.durationSec || 5);
+          const startSec = playheadSec >= maxSec ? 0 : playheadSec;
+          if (startSec === 0) setPlayheadSec(0);
+          lastJumpedChapterRef.current = null;
+          if (activeTrack.audioDataUrl && audioPlayerRef.current) {
+            audioPlayerRef.current.currentTime = startSec;
+            audioPlayerRef.current.playbackRate = playbackRate;
+            void audioPlayerRef.current.play().catch(() => {});
+          }
+          setIsPlaying(true);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [isOpen, onClose, activeTrack, isPlaying, playheadSec, playbackRate]);
 
   useEffect(() => {
     if (!isPlaying || !activeTrack) return;
@@ -263,6 +310,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
     lastJumpedChapterRef.current = null;
     if (activeTrack.audioDataUrl && audioPlayerRef.current) {
       audioPlayerRef.current.currentTime = startSec;
+      audioPlayerRef.current.playbackRate = playbackRate;
       void audioPlayerRef.current.play().catch(() => {});
     }
     setIsPlaying(true);
@@ -394,6 +442,16 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
                       {formatTalktrackTime(ch.timeSec)}
                     </span>
                     <span className="truncate max-w-[140px]">{ch.label}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove chapter ${ch.label}`}
+                      onClick={() =>
+                        setCapturedChapters((prev) => prev.filter((item) => item.id !== ch.id))
+                      }
+                      className="text-[var(--velum-ink-muted)] hover:text-rose-500 cursor-pointer"
+                    >
+                      <X className="w-2.5 h-2.5" />
+                    </button>
                   </span>
                 ))}
               </div>
@@ -474,19 +532,55 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
                           By {activeTrack.author} · {activeTrack.createdAt}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        data-testid="talktrack-play-toggle-btn"
-                        onClick={handleTogglePlayback}
-                        className="h-8 px-3 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white dark:text-[#0b0b0c] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                        <span>{isPlaying ? 'Pause' : 'Play'}</span>
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="inline-flex p-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
+                          {[1, 1.25, 1.5, 2].map((rate) => (
+                            <button
+                              key={rate}
+                              type="button"
+                              data-testid={`talktrack-speed-${rate}`}
+                              onClick={() => setPlaybackRate(rate)}
+                              className={`h-6 px-1.5 rounded-[4px] text-[10px] font-mono-tabular font-semibold cursor-pointer ${
+                                playbackRate === rate
+                                  ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs'
+                                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                              }`}
+                            >
+                              {rate}×
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          data-testid="talktrack-play-toggle-btn"
+                          onClick={handleTogglePlayback}
+                          className="h-8 px-3 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-white dark:text-[#0b0b0c] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        >
+                          {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                          <span>{isPlaying ? 'Pause' : 'Play'}</span>
+                        </button>
+                      </div>
                     </div>
 
                     {activeTrack.audioDataUrl && (
-                      <audio ref={audioPlayerRef} src={activeTrack.audioDataUrl} preload="metadata" />
+                      <audio
+                        ref={audioPlayerRef}
+                        src={activeTrack.audioDataUrl}
+                        preload="metadata"
+                        onTimeUpdate={(e) => {
+                          if (!isPlaying) return;
+                          setPlayheadSec(e.currentTarget.currentTime);
+                        }}
+                        onEnded={() => {
+                          setIsPlaying(false);
+                          const audioDur = audioPlayerRef.current?.duration;
+                          const safeDur =
+                            typeof audioDur === 'number' && Number.isFinite(audioDur) && audioDur > 0
+                              ? audioDur
+                              : activeTrack.durationSec || 1;
+                          setPlayheadSec(Math.max(1, safeDur));
+                        }}
+                      />
                     )}
 
                     <div className="space-y-1">

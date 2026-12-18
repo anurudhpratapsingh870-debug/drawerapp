@@ -761,9 +761,10 @@ export function DeckAnalyticsAndRoomView({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12.5px]">
             <label className="block space-y-1">
-              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Room Headline</span>
+              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Room Headline</span>
               <input
                 type="text"
+                aria-label="Review room headline"
                 value={deckState.reviewRoom.title}
                 onChange={(e) =>
                   onUpdateReviewRoom({ ...deckState.reviewRoom, title: e.target.value })
@@ -772,9 +773,10 @@ export function DeckAnalyticsAndRoomView({
               />
             </label>
             <label className="block space-y-1">
-              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Primary CTA Label</span>
+              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Primary CTA Label</span>
               <input
                 type="text"
+                aria-label="Primary CTA label"
                 value={deckState.reviewRoom.ctaLabel}
                 onChange={(e) =>
                   onUpdateReviewRoom({ ...deckState.reviewRoom, ctaLabel: e.target.value })
@@ -786,7 +788,7 @@ export function DeckAnalyticsAndRoomView({
 
           {otherBoards.length > 0 && (
             <div className="space-y-1.5">
-              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                 Bundle Connected Workspace Boards ({deckState.reviewRoom.linkedBoardIds.length} selected)
               </span>
               <div className="flex flex-wrap gap-2">

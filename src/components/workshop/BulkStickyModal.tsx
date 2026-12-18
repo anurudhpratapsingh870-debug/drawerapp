@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ExcalidrawElement } from '../../types/excalidraw';
 import {
+  detectBulkStickyColumns,
   parseBulkStickies,
   HUDDLE_STICKY_COLORS,
   HUDDLE_STICKY_COLOR_LABELS,
@@ -26,8 +27,8 @@ const PRESETS = [
     text: `Instant full-text global search\nCustom design tokens\nReal-time presence avatars\n1-click PDF/PPTX export\nMulti-layer undo/redo tree`,
   },
   {
-    label: 'Backlog Triage',
-    text: `#p0 Fix billing webhook signature\n#p0 Migrate to PostgreSQL 16\n#p1 Polish mobile dock layout\n#p2 Add keyboard shortcut cheat sheet`,
+    label: 'CSV Feedback',
+    text: `Feedback\tAuthor\tTag\tColor\nOnboarding step 2 feels slow\tMaya\t#ux\tamber\nExport PDF drops dark theme\tAlex\t#bug\tpink\nLove live voting reveal\tPriya\t#win\tgreen`,
   },
 ];
 
@@ -42,6 +43,7 @@ export function BulkStickyModal({
   const [columns, setColumns] = useState(4);
   const [selectedColor, setSelectedColor] = useState<string>('rainbow');
   const [addJitter, setAddJitter] = useState(true);
+  const [skipHeader, setSkipHeader] = useState(true);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -55,23 +57,30 @@ export function BulkStickyModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
+  const detectedCols = useMemo(() => detectBulkStickyColumns(text), [text]);
+  const isMultiCol = detectedCols.delimiter !== 'lines' && detectedCols.columnCount >= 2;
+  const shouldSkipHeader = isMultiCol && skipHeader && detectedCols.hasHeaderLikely;
+
   if (!isOpen) return null;
 
-  const lineCount = text
+  const rawLineCount = text
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l.length > 0).length;
+  const lineCount = shouldSkipHeader ? Math.max(0, rawLineCount - 1) : rawLineCount;
 
   const handleSpawn = () => {
-    if (!text.trim()) return;
+    if (!text.trim() || lineCount === 0) return;
 
     const stickies = parseBulkStickies(text, {
-      originX: Math.round(viewportCenter.x - ((columns * (180 + 24)) / 2)),
+      originX: Math.round(viewportCenter.x - (columns * (180 + 24)) / 2),
       originY: Math.round(viewportCenter.y - 120),
       columns,
       defaultColor: selectedColor,
       author: currentUserName,
       addJitter,
+      skipHeader: shouldSkipHeader,
+      mapColumns: isMultiCol,
     });
 
     onInsertStickies(stickies, `Bulk added ${stickies.length} stickies`);
@@ -99,7 +108,7 @@ export function BulkStickyModal({
                 Bulk Add Sticky Notes
               </h3>
               <p className="text-[11px] text-[var(--velum-ink-muted)]">
-                Paste lines or spreadsheet rows to spawn an auto-arranged sticky wall.
+                Paste lines or spreadsheet rows (Text · Author · #Tag · Color).
               </p>
             </div>
           </div>
@@ -131,18 +140,45 @@ export function BulkStickyModal({
         </div>
 
         {/* Text Area */}
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <textarea
             data-testid="bulk-sticky-textarea"
             rows={7}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Paste multiple lines or spreadsheet rows...&#10;Each non-empty line becomes a separate sticky note."
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                e.preventDefault();
+                handleSpawn();
+              }
+            }}
+            placeholder="Paste lines or TSV/CSV rows: Text | Author | #tag | color&#10;Press ⌘+Enter to spawn instantly."
             className="w-full p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-sans text-[12.5px] text-[var(--velum-ink)] focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] resize-none"
           />
-          <div className="flex items-center justify-between text-[11px] text-[var(--velum-ink-muted)] px-1">
-            <span>{lineCount} sticky {lineCount === 1 ? 'note' : 'notes'} ready</span>
-            <span>Tab / CSV columns auto-split</span>
+          <div className="flex items-center justify-between text-[11px] text-[var(--velum-ink-muted)] px-1 gap-2 flex-wrap">
+            <span className="font-mono-tabular">
+              {lineCount} sticky {lineCount === 1 ? 'note' : 'notes'} ready
+            </span>
+            {isMultiCol ? (
+              <div className="flex items-center gap-2">
+                <span className="text-[var(--velum-accent)] font-medium">
+                  Detected {detectedCols.columnCount} {detectedCols.delimiter.toUpperCase()} cols
+                </span>
+                {detectedCols.hasHeaderLikely && (
+                  <label className="inline-flex items-center gap-1 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={skipHeader}
+                      onChange={(e) => setSkipHeader(e.target.checked)}
+                      className="rounded accent-[var(--velum-accent)]"
+                    />
+                    <span>Skip header</span>
+                  </label>
+                )}
+              </div>
+            ) : (
+              <span>Tab / CSV columns auto-map</span>
+            )}
           </div>
         </div>
 

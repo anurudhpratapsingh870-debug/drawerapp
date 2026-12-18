@@ -7,11 +7,13 @@ import {
   FrameTokenPalette,
   computeDesignSystemAudit,
   exportTokensToCssVariables,
+  exportTokensToTailwindV4Theme,
   exportTokensToW3cJson,
   importW3cTokensJson,
   resolveActiveTokenPalette,
+  snapHexColorsToTokens,
 } from '../../utils/frameEngine';
-import { IconCheck, IconClose, IconCopy, IconDownload } from '../icons/VelumIcons';
+import { IconCheck, IconClose, IconCopy, IconDownload, IconSpark } from '../icons/VelumIcons';
 
 interface FrameTokensDrawerProps {
   state: FrameState;
@@ -47,12 +49,16 @@ export function FrameTokensDrawer({
   const [copiedCode, setCopiedCode] = useState(false);
   const [importDraft, setImportDraft] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
+  const [aiBrandPrompt, setAiBrandPrompt] = useState('');
+  const [aiTokensLoading, setAiTokensLoading] = useState(false);
+  const [aiTokensError, setAiTokensError] = useState<string | null>(null);
 
   const activeMode: FrameTokenModeId =
     state.tokens.activeMode || state.tokens.previewMode || 'light';
   const palette = useMemo(() => resolveActiveTokenPalette(state.tokens), [state.tokens]);
   const dsAudit = useMemo(() => computeDesignSystemAudit(state), [state]);
   const cssCode = useMemo(() => exportTokensToCssVariables(state.tokens), [state.tokens]);
+  const twThemeCode = useMemo(() => exportTokensToTailwindV4Theme(state.tokens), [state.tokens]);
   const w3cJson = useMemo(() => exportTokensToW3cJson(state.tokens), [state.tokens]);
 
   const updateTokens = (patch: Partial<FrameDesignTokens>) => {
@@ -150,6 +156,48 @@ export function FrameTokensDrawer({
     onShowToast('Imported W3C design tokens');
   };
 
+  const handleAiGenerateTokens = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!aiBrandPrompt.trim() || aiTokensLoading) return;
+    setAiTokensLoading(true);
+    setAiTokensError(null);
+    try {
+      const resp = await fetch('/api/ai/studio-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'frame-generate-tokens',
+          prompt: aiBrandPrompt.trim(),
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok || !data.result?.modes) {
+        throw new Error(data.error || 'AI token synthesis failed.');
+      }
+      updateTokens({
+        modes: data.result.modes,
+        ...(data.result.radiusScale ? { radiusScale: data.result.radiusScale } : {}),
+        ...(data.result.accentSwatch ? { accentSwatch: data.result.accentSwatch } : {}),
+      });
+      setAiBrandPrompt('');
+      onShowToast(data.result.summary || 'Synthesized brand design tokens');
+    } catch (err) {
+      setAiTokensError(err instanceof Error ? err.message : 'AI token synthesis failed.');
+    } finally {
+      setAiTokensLoading(false);
+    }
+  };
+
+  const handleSnapColorsToTokens = () => {
+    const res = snapHexColorsToTokens(state);
+    if (res.snappedCount === 0) {
+      onShowToast('All node colors already match active tokens');
+      return;
+    }
+    onUpdateState(res.state);
+    onShowToast(`Snapped ${res.snappedCount} hardcoded color${res.snappedCount === 1 ? '' : 's'} to tokens`);
+  };
+
   return (
     <div
       data-testid="frame-tokens-drawer"
@@ -199,6 +247,38 @@ export function FrameTokensDrawer({
       <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-4 text-[12px]">
         {activeTab === 'tokens' && (
           <>
+            {/* AI Brand Token Synthesizer */}
+            <form
+              data-testid="frame-ai-tokens-form"
+              onSubmit={handleAiGenerateTokens}
+              className="rounded-[8px] border border-[var(--velum-accent-brand)]/35 bg-[var(--velum-accent-soft)]/35 p-2.5 space-y-2"
+            >
+              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[var(--velum-accent-ink)]">
+                <IconSpark size={12} className="text-[var(--velum-accent-brand)] shrink-0" />
+                <span>AI Brand Token Synthesizer</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={aiBrandPrompt}
+                  onChange={(e) => setAiBrandPrompt(e.target.value)}
+                  disabled={aiTokensLoading}
+                  placeholder="e.g. Fintech cobalt + crisp slate..."
+                  className="flex-1 min-w-0 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[11.5px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                />
+                <button
+                  type="submit"
+                  disabled={aiTokensLoading || !aiBrandPrompt.trim()}
+                  className="calque-btn-primary !h-7 !px-2.5 !text-[11px] disabled:opacity-40 shrink-0"
+                >
+                  {aiTokensLoading ? '…' : 'Apply'}
+                </button>
+              </div>
+              {aiTokensError && (
+                <div className="text-[11px] text-[var(--velum-danger)]">{aiTokensError}</div>
+              )}
+            </form>
+
             {/* Mode Switcher */}
             <div className="space-y-1.5">
               <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
@@ -336,10 +416,20 @@ export function FrameTokensDrawer({
               </div>
             </div>
 
-            {/* Design System Adoption Audit */}
-            <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3 space-y-2">
-              <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
-                Design System Coverage
+            {/* Design System Adoption Audit + 1-click Snap Auto-Fix */}
+            <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                  Design System Coverage
+                </div>
+                <button
+                  type="button"
+                  data-testid="frame-snap-tokens-btn"
+                  onClick={handleSnapColorsToTokens}
+                  className="font-mono text-[10px] font-semibold text-[var(--velum-accent-ink)] underline cursor-pointer"
+                >
+                  Snap Hexes → Tokens
+                </button>
               </div>
               <div className="grid grid-cols-3 gap-2 font-mono tabular-nums">
                 <div>
@@ -380,6 +470,26 @@ export function FrameTokensDrawer({
             >
               {cssCode}
             </pre>
+
+            <div className="pt-2 border-t border-[var(--velum-border)] space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10.5px] uppercase text-[var(--velum-ink-muted)]">
+                  Tailwind v4 @theme
+                </span>
+                <button
+                  type="button"
+                  data-testid="frame-tokens-copy-tw4"
+                  onClick={() => handleCopyText(twThemeCode, 'Tailwind v4 @theme')}
+                  className="calque-btn-secondary !h-7 !px-2.5 !text-[11px]"
+                >
+                  <IconCopy size={12} />
+                  <span>Copy @theme</span>
+                </button>
+              </div>
+              <pre className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[10.5px] leading-relaxed overflow-x-auto">
+                {twThemeCode}
+              </pre>
+            </div>
           </div>
         )}
 

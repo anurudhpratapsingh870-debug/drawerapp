@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -11,8 +11,11 @@ import {
 } from 'lucide-react';
 import {
   PlanState,
+  computeCapacityAllocation,
   computeSprintInsights,
+  formatWeekLabel,
   getWeekStartDate,
+  simulateItemSlip,
 } from '../../utils/planEngine';
 
 function formatSprintMonthLabel(
@@ -38,6 +41,7 @@ interface PlanInsightsViewProps {
   onSelectSprint: (sprintId: string) => void;
   onRolloverSprint: () => void;
   onPromoteToDeck?: () => void;
+  onSelectItem?: (itemId: string) => void;
 }
 
 export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
@@ -46,8 +50,23 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
   onSelectSprint,
   onRolloverSprint,
   onPromoteToDeck,
+  onSelectItem,
 }) => {
   const insights = useMemo(() => computeSprintInsights(planState), [planState]);
+  const allocation = useMemo(() => computeCapacityAllocation(planState.items), [planState.items]);
+  const activeItemsList = useMemo(
+    () => planState.items.filter((i) => i.status !== 'triage' && i.status !== 'shipped'),
+    [planState.items]
+  );
+  const [simItemId, setSimItemId] = useState<string>('');
+  const [simSlipWeeks, setSimSlipWeeks] = useState<number>(2);
+  const effectiveSimId = simItemId && activeItemsList.some((i) => i.id === simItemId)
+    ? simItemId
+    : activeItemsList[0]?.id || '';
+  const slipResult = useMemo(
+    () => (effectiveSimId ? simulateItemSlip(planState.items, effectiveSimId, simSlipWeeks) : null),
+    [effectiveSimId, planState.items, simSlipWeeks]
+  );
 
   const teamCapacity = useMemo(
     () =>
@@ -129,11 +148,12 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
         <div className="bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] p-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
                 Active Cycle
               </p>
               <div className="flex items-center gap-2 mt-0.5">
                 <select
+                  aria-label="Active cycle"
                   value={insights.activeSprint.id}
                   onChange={(e) => onSelectSprint(e.target.value)}
                   className="text-sm font-semibold bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border)] rounded-[6px] px-2.5 py-1"
@@ -153,7 +173,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-5 tabular-nums">
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-[var(--velum-ink-muted)]">
+              <p className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">
                 Burn Progress
               </p>
               <p className="text-base font-bold text-[var(--velum-ink)]">
@@ -161,7 +181,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
               </p>
             </div>
             <div data-testid="insights-capacity-gauge" className="min-w-[130px]">
-              <p className="text-[10px] uppercase tracking-wider text-[var(--velum-ink-muted)]">
+              <p className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">
                 Capacity Load
               </p>
               <p
@@ -575,6 +595,161 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+
+        {/* Row 3: Capacity Allocation & What-If Slippage Simulator */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div
+            data-testid="insights-capacity-allocation"
+            className="lg:col-span-5 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] p-4 space-y-3"
+          >
+            <div>
+              <h3 className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
+                Capacity Allocation Mix
+              </h3>
+              <p className="text-[11px] text-[var(--velum-ink-muted)]">
+                Active story points grouped by investment category
+              </p>
+            </div>
+            <div className="h-2.5 rounded-full overflow-hidden flex bg-[var(--velum-surface-muted)]">
+              {allocation.map((bucket) => {
+                if (bucket.pct === 0) return null;
+                const colorClass =
+                  bucket.id === 'features'
+                    ? 'bg-[var(--velum-ink)]'
+                    : bucket.id === 'security'
+                    ? 'bg-[var(--velum-pine)]'
+                    : bucket.id === 'escalations'
+                    ? 'bg-[var(--velum-brass)]'
+                    : 'bg-[var(--velum-danger)]';
+                return (
+                  <div
+                    key={bucket.id}
+                    className={colorClass}
+                    style={{ width: `${bucket.pct}%` }}
+                    title={`${bucket.label}: ${bucket.points} pts (${bucket.pct}%)`}
+                  />
+                );
+              })}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 tabular-nums">
+              {allocation.map((bucket) => {
+                const dotClass =
+                  bucket.id === 'features'
+                    ? 'bg-[var(--velum-ink)]'
+                    : bucket.id === 'security'
+                    ? 'bg-[var(--velum-pine)]'
+                    : bucket.id === 'escalations'
+                    ? 'bg-[var(--velum-brass)]'
+                    : 'bg-[var(--velum-danger)]';
+                return (
+                  <div
+                    key={bucket.id}
+                    className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 px-3 py-2 flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`} />
+                      <div className="min-w-0">
+                        <div className="text-[11.5px] font-medium truncate">{bucket.label}</div>
+                        <div className="text-[10px] text-[var(--velum-ink-muted)]">
+                          {bucket.count} item{bucket.count === 1 ? '' : 's'} · {bucket.points}p
+                        </div>
+                      </div>
+                    </div>
+                    <span className="font-mono text-xs font-semibold shrink-0">{bucket.pct}%</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div
+            data-testid="insights-what-if-simulator"
+            className="lg:col-span-7 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
+                  What-If Slippage Simulator
+                </h3>
+                <p className="text-[11px] text-[var(--velum-ink-muted)]">
+                  Preview downstream blockers &amp; milestones affected if an active item slips.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  aria-label="Select item to simulate slip"
+                  value={effectiveSimId}
+                  onChange={(e) => setSimItemId(e.target.value)}
+                  className="max-w-[210px] text-xs bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border)] rounded-[6px] px-2 py-1"
+                >
+                  {activeItemsList.map((it) => (
+                    <option key={it.id} value={it.id}>
+                      {it.key} · {it.title.slice(0, 28)}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4].map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => setSimSlipWeeks(w)}
+                      className={`px-2 py-1 rounded-[5px] font-mono text-[11px] border cursor-pointer ${
+                        simSlipWeeks === w
+                          ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] border-[var(--velum-accent-brand)]/40 font-semibold'
+                          : 'border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                      }`}
+                    >
+                      +{w}w
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {slipResult && slipResult.impacted.length === 0 ? (
+              <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 px-3 py-3 text-xs text-[var(--velum-pine)]">
+                No downstream dependents would slip if this item moves by +{simSlipWeeks}w.
+              </div>
+            ) : slipResult ? (
+              <div className="space-y-2">
+                <div className="flex items-center gap-3 text-[11px] font-mono tabular-nums text-[var(--velum-ink-muted)]">
+                  <span>
+                    <strong className="text-[var(--velum-ink)]">{slipResult.impacted.length}</strong> downstream impacted
+                  </span>
+                  <span>
+                    Max slip: <strong className="text-[var(--velum-brass)]">+{slipResult.maxSlipWeeks}w</strong>
+                  </span>
+                  {slipResult.impactedMilestoneCount > 0 && (
+                    <span className="text-[var(--velum-danger)] font-semibold">
+                      ◆ {slipResult.impactedMilestoneCount} milestone{slipResult.impactedMilestoneCount === 1 ? '' : 's'} at risk
+                    </span>
+                  )}
+                </div>
+                <div className="max-h-36 overflow-y-auto divide-y divide-[var(--velum-border)] rounded-[8px] border border-[var(--velum-border)]">
+                  {slipResult.impacted.map((row) => (
+                    <button
+                      key={row.itemId}
+                      type="button"
+                      onClick={() => onSelectItem?.(row.itemId)}
+                      className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs text-left hover:bg-[var(--velum-surface-muted)]/60 cursor-pointer"
+                    >
+                      <span className="truncate">
+                        <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] mr-1.5">
+                          {row.kind === 'milestone' ? '◆ ' : ''}{row.key}
+                        </span>
+                        <span className="font-medium text-[var(--velum-ink)]">{row.title}</span>
+                      </span>
+                      <span className="font-mono text-[10.5px] shrink-0 tabular-nums text-[var(--velum-brass)] font-semibold">
+                        {formatWeekLabel(row.oldStartWeek, planState.quarterStartIso)} → {formatWeekLabel(row.newStartWeek, planState.quarterStartIso)} (+{row.slipWeeks}w)
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

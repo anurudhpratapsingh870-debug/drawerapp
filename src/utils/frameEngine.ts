@@ -18,7 +18,8 @@ export type FrameNodeType =
   | 'table'
   | 'toast'
   | 'tabbar'
-  | 'icon';
+  | 'icon'
+  | 'custom_html';
 
 export type PrototypeTrigger = 'click' | 'hover' | 'submit' | 'delay';
 export type PrototypeTransition =
@@ -246,6 +247,8 @@ export interface FrameNode {
   codeConnect?: string;
   devAnnotation?: FrameNodeDevAnnotation;
   exportSlices?: ('1x-svg' | '2x-png' | '3x-webp')[];
+  customHtml?: string;
+  aiPrompt?: string;
 }
 
 export interface FrameArtboard {
@@ -493,6 +496,16 @@ export const UI_COMPONENT_KIT: FrameKitDefinition[] = [
     defaultHeight: 48,
     defaultLabel: 'Spark',
     defaultSublabel: 'star',
+    defaultVariant: 'surface',
+  },
+  {
+    type: 'custom_html',
+    name: 'AI Custom Widget',
+    category: 'Data',
+    defaultWidth: 342,
+    defaultHeight: 168,
+    defaultLabel: 'Custom AI Component',
+    defaultSublabel: 'Token-bound interactive HTML/Tailwind widget',
     defaultVariant: 'surface',
   },
 ];
@@ -3740,7 +3753,428 @@ export interface GeminiFrameScreenInput {
     sublabel?: string;
     variant?: FrameNode['variant'];
     items?: string[];
+    height?: number;
+    customHtml?: string;
+    aiPrompt?: string;
   }[];
+}
+
+export function sanitizeCustomFrameHtml(rawHtml: string): string {
+  if (!rawHtml) return '';
+  let clean = String(rawHtml);
+  // Strip executable or embedded-document tags completely
+  clean = clean.replace(/<(script|style|iframe|object|embed|applet|foreignObject|link|meta|base)\b[\s\S]*?<\/\1>/gi, '');
+  clean = clean.replace(/<(script|style|iframe|object|embed|applet|foreignObject|link|meta|base)\b[^>]*\/?>/gi, '');
+  // Strip inline event handlers (onclick=, onerror=, onload=, etc.)
+  clean = clean.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  // Neutralize javascript: and data:text/html URIs
+  clean = clean.replace(/(href|src|xlink:href|action|formaction)\s*=\s*(["'])\s*(?:javascript:|vbscript:|data:text\/html)[^"']*\2/gi, '$1="#"');
+  clean = clean.replace(/(href|src|xlink:href|action|formaction)\s*=\s*(?:javascript:|vbscript:|data:text\/html)[^\s>]+/gi, '$1="#"');
+  // Strip CSS expression() / url(javascript:...)
+  clean = clean.replace(/expression\s*\([^)]*\)/gi, 'none');
+  clean = clean.replace(/url\s*\(\s*['"]?\s*javascript:[^)]*\)/gi, 'none');
+  return clean.trim();
+}
+
+export function interpolateFrameVariables(
+  text: string | undefined,
+  vars: Record<string, string | number | boolean>
+): string {
+  if (!text) return '';
+  return text.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, key) => {
+    if (Object.prototype.hasOwnProperty.call(vars, key)) {
+      return String(vars[key]);
+    }
+    return match;
+  });
+}
+
+function parseHexToRgb(hex: string): [number, number, number] | null {
+  const m = hex.trim().match(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+  if (!m) return null;
+  const raw = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1];
+  return [
+    parseInt(raw.slice(0, 2), 16),
+    parseInt(raw.slice(2, 4), 16),
+    parseInt(raw.slice(4, 6), 16),
+  ];
+}
+
+function colorDistanceSq(a: [number, number, number], b: [number, number, number]): number {
+  return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+}
+
+export function snapHexColorsToTokens(state: FrameState): {
+  state: FrameState;
+  snappedCount: number;
+} {
+  const palette = resolveActiveTokenPalette(state.tokens);
+  const candidates = [
+    palette.surface,
+    palette.surfaceAlt,
+    palette.textPrimary,
+    palette.textMuted,
+    palette.border,
+    palette.accent,
+    palette.accentText,
+  ]
+    .map((hex) => ({ hex, rgb: parseHexToRgb(hex) }))
+    .filter((c): c is { hex: string; rgb: [number, number, number] } => Boolean(c.rgb));
+  const candidateSet = new Set(candidates.map((c) => c.hex.toLowerCase()));
+
+  const nearest = (hex?: string): string | undefined => {
+    if (!hex) return hex;
+    if (candidateSet.has(hex.toLowerCase())) return hex;
+    const rgb = parseHexToRgb(hex);
+    if (!rgb || candidates.length === 0) return hex;
+    let best = candidates[0];
+    let bestDist = colorDistanceSq(rgb, best.rgb);
+    for (let i = 1; i < candidates.length; i++) {
+      const d = colorDistanceSq(rgb, candidates[i].rgb);
+      if (d < bestDist) {
+        bestDist = d;
+        best = candidates[i];
+      }
+    }
+    return best.hex;
+  };
+
+  let snappedCount = 0;
+  const artboards = state.artboards.map((ab) => ({
+    ...ab,
+    nodes: ab.nodes.map((n) => {
+      const nextFill = nearest(n.fill);
+      const nextText = nearest(n.textColor);
+      const nextStroke = nearest(n.strokeColor);
+      if (nextFill !== n.fill) snappedCount++;
+      if (nextText !== n.textColor) snappedCount++;
+      if (nextStroke !== n.strokeColor) snappedCount++;
+      if (nextFill === n.fill && nextText === n.textColor && nextStroke === n.strokeColor) {
+        return n;
+      }
+      return {
+        ...n,
+        ...(n.fill ? { fill: nextFill } : {}),
+        ...(n.textColor ? { textColor: nextText } : {}),
+        ...(n.strokeColor ? { strokeColor: nextStroke } : {}),
+      };
+    }),
+  }));
+  return { state: { ...state, artboards }, snappedCount };
+}
+
+export function arrangeArtboardsGrid(artboards: FrameArtboard[]): FrameArtboard[] {
+  if (artboards.length === 0) return artboards;
+  const colCount = artboards.length <= 3 ? artboards.length : artboards.length <= 6 ? 3 : 4;
+  const gapX = 64;
+  const gapY = 80;
+  const startX = 48;
+  const startY = 40;
+  const placed: FrameArtboard[] = [];
+  let rowY = startY;
+  let rowMaxH = 0;
+  let cursorX = startX;
+
+  artboards.forEach((ab, idx) => {
+    const col = idx % colCount;
+    if (col === 0 && idx > 0) {
+      rowY += rowMaxH + gapY;
+      rowMaxH = 0;
+      cursorX = startX;
+    }
+    placed.push({ ...ab, x: cursorX, y: rowY });
+    cursorX += ab.width + gapX;
+    rowMaxH = Math.max(rowMaxH, ab.height);
+  });
+  return placed;
+}
+
+export function duplicateArtboardResponsivePair(
+  source: FrameArtboard,
+  existingArtboards: FrameArtboard[]
+): FrameArtboard {
+  const targetPreset: DevicePresetId = source.preset === 'desktop' ? 'mobile' : 'desktop';
+  const ts = Date.now().toString(36);
+  const cloned: FrameArtboard = {
+    ...source,
+    id: `ab_pair_${ts}`,
+    name: `${source.name.replace(/\s*\((Desktop|Mobile|Tablet)\)$/i, '')} (${
+      targetPreset === 'desktop' ? 'Desktop' : 'Mobile'
+    })`,
+    x: source.x + source.width + 64,
+    y: source.y,
+    isStartScreen: false,
+    baselineSnapshot: undefined,
+    nodes: source.nodes.map((n, i) => ({
+      ...n,
+      id: `fn_pair_${ts}_${i}`,
+      items: n.items ? [...n.items] : undefined,
+    })),
+  };
+  const reflowed = reflowArtboardToPreset(cloned, targetPreset, existingArtboards);
+  const maxRight = existingArtboards.reduce((m, ab) => Math.max(m, ab.x + ab.width), 0);
+  return {
+    ...reflowed,
+    x: Math.max(cloned.x, maxRight + 64),
+  };
+}
+
+export function exportTokensToTailwindV4Theme(tokens: FrameDesignTokens): string {
+  const p = resolveActiveTokenPalette(tokens);
+  const modeName = tokens.activeMode || tokens.previewMode || 'light';
+  return [
+    `/* Calque Frame Design Tokens — ${modeName} mode (Tailwind v4) */`,
+    '@theme {',
+    `  --color-frame-surface: ${p.surface};`,
+    `  --color-frame-surface-alt: ${p.surfaceAlt};`,
+    `  --color-frame-ink: ${p.textPrimary};`,
+    `  --color-frame-ink-muted: ${p.textMuted};`,
+    `  --color-frame-border: ${p.border};`,
+    `  --color-frame-accent: ${p.accent};`,
+    `  --color-frame-accent-text: ${p.accentText};`,
+    `  --radius-frame: ${tokens.radiusScale}px;`,
+    `  --spacing-frame-unit: ${tokens.spacingUnit}px;`,
+    '}',
+  ].join('\n');
+}
+
+export function extractWorkspaceContextForFrame(allScenes: SceneDocument[]): string {
+  const parts: string[] = [];
+  allScenes
+    .filter((s) => !s.isTrashed)
+    .slice(0, 12)
+    .forEach((s) => {
+      const sd = s.studioData as Record<string, unknown> | undefined;
+      if (sd?.schema && typeof sd.schema === 'object') {
+        const schemaObj = sd.schema as { tables?: Array<{ name?: string; fields?: Array<{ name?: string }> }> };
+        if (Array.isArray(schemaObj.tables) && schemaObj.tables.length > 0) {
+          const tableSummary = schemaObj.tables
+            .slice(0, 6)
+            .map((t) => `${t.name}(${(t.fields || []).slice(0, 4).map((f) => f.name).join(',')})`)
+            .join(', ');
+          parts.push(`Schema "${s.title}": ${tableSummary}`);
+        }
+      }
+      if (sd?.flow && typeof sd.flow === 'object') {
+        const flowObj = sd.flow as { nodes?: Array<{ label?: string }> };
+        if (Array.isArray(flowObj.nodes) && flowObj.nodes.length > 0) {
+          parts.push(
+            `Flow "${s.title}": ${flowObj.nodes
+              .slice(0, 6)
+              .map((n) => n.label)
+              .filter(Boolean)
+              .join(' -> ')}`
+          );
+        }
+      }
+      if (sd?.plan && typeof sd.plan === 'object') {
+        const planObj = sd.plan as { items?: Array<{ title?: string }> };
+        if (Array.isArray(planObj.items) && planObj.items.length > 0) {
+          parts.push(
+            `Plan "${s.title}": ${planObj.items
+              .slice(0, 5)
+              .map((i) => i.title)
+              .filter(Boolean)
+              .join('; ')}`
+          );
+        }
+      }
+    });
+  return parts.join('\n').slice(0, 1800);
+}
+
+export interface FrameAiEditPatch {
+  summary: string;
+  targetArtboardId?: string;
+  addNodes?: Array<{
+    type: FrameNodeType;
+    label: string;
+    sublabel?: string;
+    variant?: FrameNode['variant'];
+    items?: string[];
+    height?: number;
+    customHtml?: string;
+    aiPrompt?: string;
+  }>;
+  updateNodes?: Array<{
+    id: string;
+    type?: FrameNodeType;
+    label?: string;
+    sublabel?: string;
+    variant?: FrameNode['variant'];
+    items?: string[];
+    height?: number;
+    customHtml?: string;
+    aiPrompt?: string;
+    fill?: string;
+    textColor?: string;
+  }>;
+  removeNodeIds?: string[];
+  addArtboards?: GeminiFrameScreenInput[];
+  updateTokens?: {
+    accentSwatch?: string;
+    radiusScale?: 4 | 10 | 16;
+    activeMode?: FrameTokenModeId;
+    modes?: Partial<Record<FrameTokenModeId, FrameTokenPalette>>;
+  };
+}
+
+export interface FrameAiPatchResult {
+  state: FrameState;
+  summary: string;
+  delta: {
+    addedNodes: number;
+    updatedNodes: number;
+    removedNodes: number;
+    addedArtboards: number;
+    updatedTokens: boolean;
+  };
+}
+
+export function applyFrameAiEditPatch(
+  state: FrameState,
+  patch: FrameAiEditPatch,
+  fallbackArtboardId?: string | null
+): FrameAiPatchResult {
+  const ts = Date.now().toString(36);
+  const targetId =
+    (patch.targetArtboardId && state.artboards.some((a) => a.id === patch.targetArtboardId)
+      ? patch.targetArtboardId
+      : fallbackArtboardId) ||
+    state.artboards[0]?.id ||
+    null;
+
+  const validTypes = new Set<FrameNodeType>(UI_COMPONENT_KIT.map((k) => k.type));
+  const removeSet = new Set(patch.removeNodeIds || []);
+  const updateMap = new Map((patch.updateNodes || []).map((u) => [u.id, u]));
+
+  let addedNodes = 0;
+  let updatedNodes = 0;
+  let removedNodes = 0;
+
+  let artboards = state.artboards.map((ab) => {
+    let nodes = ab.nodes.filter((n) => {
+      if (removeSet.has(n.id)) {
+        removedNodes++;
+        return false;
+      }
+      return true;
+    });
+
+    nodes = nodes.map((n) => {
+      const u = updateMap.get(n.id);
+      if (!u) return n;
+      updatedNodes++;
+      const nextType = u.type && validTypes.has(u.type) ? u.type : n.type;
+      return {
+        ...n,
+        type: nextType,
+        ...(u.label !== undefined ? { label: String(u.label).slice(0, 120) } : {}),
+        ...(u.sublabel !== undefined ? { sublabel: String(u.sublabel).slice(0, 220) } : {}),
+        ...(u.variant ? { variant: u.variant } : {}),
+        ...(Array.isArray(u.items) ? { items: u.items.slice(0, 8).map(String) } : {}),
+        ...(u.height && u.height >= 28 ? { height: Math.min(720, Math.round(u.height)) } : {}),
+        ...(u.customHtml !== undefined ? { customHtml: sanitizeCustomFrameHtml(u.customHtml) } : {}),
+        ...(u.aiPrompt !== undefined ? { aiPrompt: String(u.aiPrompt).slice(0, 400) } : {}),
+        ...(u.fill !== undefined ? { fill: u.fill } : {}),
+        ...(u.textColor !== undefined ? { textColor: u.textColor } : {}),
+      };
+    });
+
+    if (ab.id === targetId && Array.isArray(patch.addNodes) && patch.addNodes.length > 0) {
+      const specPad = ab.padding || 20;
+      const created: FrameNode[] = patch.addNodes.slice(0, 12).map((nd, idx) => {
+        const safeType: FrameNodeType = validTypes.has(nd.type) ? nd.type : 'card';
+        const kit = UI_COMPONENT_KIT.find((k) => k.type === safeType) || UI_COMPONENT_KIT[0];
+        addedNodes++;
+        return {
+          id: `fn_cp_${ts}_${idx}`,
+          type: safeType,
+          label: String(nd.label || kit.defaultLabel).slice(0, 120),
+          sublabel: nd.sublabel ? String(nd.sublabel).slice(0, 220) : undefined,
+          x: specPad,
+          y: specPad,
+          width: Math.max(120, ab.width - specPad * 2),
+          height:
+            nd.height && nd.height >= 28
+              ? Math.min(720, Math.round(nd.height))
+              : kit.defaultHeight,
+          variant: nd.variant || kit.defaultVariant,
+          radius: state.tokens.radiusScale,
+          padding: 14,
+          fontSize: safeType === 'hero' ? 18 : safeType === 'metric' ? 22 : 13,
+          fontWeight: safeType === 'hero' || safeType === 'button' ? 'semibold' : 'medium',
+          items: Array.isArray(nd.items) ? nd.items.slice(0, 8).map(String) : undefined,
+          ...(nd.customHtml ? { customHtml: sanitizeCustomFrameHtml(nd.customHtml) } : {}),
+          ...(nd.aiPrompt ? { aiPrompt: String(nd.aiPrompt).slice(0, 400) } : {}),
+        };
+      });
+      nodes = [...nodes, ...created];
+    }
+
+    const updatedAb = { ...ab, nodes };
+    return updatedAb.layoutMode !== 'free' && (addedNodes > 0 || removedNodes > 0 || updatedNodes > 0)
+      ? applyLayoutToArtboard(updatedAb)
+      : updatedAb;
+  });
+
+  let edges = state.edges.filter((e) => !removeSet.has(e.sourceNodeId));
+  let addedArtboards = 0;
+
+  if (Array.isArray(patch.addArtboards) && patch.addArtboards.length > 0) {
+    const targetPreset =
+      artboards.find((a) => a.id === targetId)?.preset || artboards[0]?.preset || 'mobile';
+    const built = buildArtboardsFromGeminiPayload(patch.addArtboards, artboards, targetPreset);
+    artboards = [...artboards, ...built.artboards];
+    edges = [...edges, ...built.edges];
+    addedArtboards = built.artboards.length;
+  }
+
+  let tokens = state.tokens;
+  let updatedTokens = false;
+  if (patch.updateTokens) {
+    updatedTokens = true;
+    const baseModes = state.tokens.modes || {
+      light: { ...DEFAULT_TOKEN_MODES.light },
+      dark: { ...DEFAULT_TOKEN_MODES.dark },
+      'high-contrast': { ...DEFAULT_TOKEN_MODES['high-contrast'] },
+      'warm-editorial': { ...DEFAULT_TOKEN_MODES['warm-editorial'] },
+    };
+    const nextModes = { ...baseModes };
+    if (patch.updateTokens.modes) {
+      (['light', 'dark', 'high-contrast', 'warm-editorial'] as FrameTokenModeId[]).forEach((m) => {
+        if (patch.updateTokens?.modes?.[m]) {
+          nextModes[m] = { ...baseModes[m], ...patch.updateTokens.modes[m] };
+        }
+      });
+    }
+    const nextActiveMode = patch.updateTokens.activeMode || state.tokens.activeMode || 'light';
+    tokens = {
+      ...state.tokens,
+      activeMode: nextActiveMode,
+      previewMode: nextActiveMode === 'dark' ? 'dark' : 'light',
+      ...(patch.updateTokens.radiusScale ? { radiusScale: patch.updateTokens.radiusScale } : {}),
+      ...(patch.updateTokens.accentSwatch ? { accentSwatch: patch.updateTokens.accentSwatch } : {}),
+      modes: nextModes,
+    };
+  }
+
+  return {
+    state: {
+      ...state,
+      artboards,
+      edges,
+      tokens,
+    },
+    summary: patch.summary || 'Applied AI Frame edits.',
+    delta: {
+      addedNodes,
+      updatedNodes,
+      removedNodes,
+      addedArtboards,
+      updatedTokens,
+    },
+  };
 }
 
 export function buildArtboardsFromGeminiPayload(
@@ -3755,20 +4189,21 @@ export function buildArtboardsFromGeminiPayload(
   const ts = Date.now().toString(36);
   const validTypes = new Set<FrameNodeType>(UI_COMPONENT_KIT.map((k) => k.type));
 
-  const artboards: FrameArtboard[] = screens.slice(0, 3).map((scr, sIdx) => {
+  const artboards: FrameArtboard[] = screens.slice(0, 6).map((scr, sIdx) => {
     const abId = `ab_gai_${ts}_${sIdx + 1}`;
-    const rawNodes: FrameNode[] = (scr.nodes || []).slice(0, 8).map((nd, nIdx) => {
+    const rawNodes: FrameNode[] = (scr.nodes || []).slice(0, 16).map((nd, nIdx) => {
       const safeType: FrameNodeType = validTypes.has(nd.type) ? nd.type : 'card';
       const kit = UI_COMPONENT_KIT.find((k) => k.type === safeType) || UI_COMPONENT_KIT[0];
       return {
         id: `fn_gai_${ts}_${sIdx}_${nIdx}`,
         type: safeType,
-        label: String(nd.label || kit.defaultLabel).slice(0, 80),
-        sublabel: nd.sublabel ? String(nd.sublabel).slice(0, 140) : undefined,
+        label: String(nd.label || kit.defaultLabel).slice(0, 120),
+        sublabel: nd.sublabel ? String(nd.sublabel).slice(0, 220) : undefined,
         x: padding,
         y: padding,
         width: spec.width - padding * 2,
-        height: kit.defaultHeight,
+        height:
+          nd.height && nd.height >= 28 ? Math.min(720, Math.round(nd.height)) : kit.defaultHeight,
         variant:
           nd.variant === 'primary' ||
           nd.variant === 'secondary' ||
@@ -3781,13 +4216,15 @@ export function buildArtboardsFromGeminiPayload(
         padding: 14,
         fontSize: safeType === 'hero' ? 18 : safeType === 'metric' ? 22 : 13,
         fontWeight: safeType === 'hero' || safeType === 'button' ? 'semibold' : 'medium',
-        items: Array.isArray(nd.items) ? nd.items.slice(0, 5).map(String) : undefined,
+        items: Array.isArray(nd.items) ? nd.items.slice(0, 8).map(String) : undefined,
+        ...(nd.customHtml ? { customHtml: sanitizeCustomFrameHtml(nd.customHtml) } : {}),
+        ...(nd.aiPrompt ? { aiPrompt: String(nd.aiPrompt).slice(0, 400) } : {}),
       };
     });
 
     const baseAb: FrameArtboard = {
       id: abId,
-      name: String(scr.name || `Screen ${sIdx + 1}`).slice(0, 42),
+      name: String(scr.name || `Screen ${sIdx + 1}`).slice(0, 48),
       preset,
       x: startX + sIdx * (spec.width + 64),
       y: 40,

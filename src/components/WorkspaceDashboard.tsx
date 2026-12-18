@@ -38,6 +38,7 @@ import {
   IconListView,
   IconLibrary,
   IconChevronRight,
+  IconChevronDown,
   IconUsers,
   IconTerminal,
   IconShield,
@@ -337,6 +338,8 @@ export function WorkspaceDashboard({
   >('all');
   const [appFilter, setAppFilter] = useState<'all' | SubAppId>(initialAppFilter);
   const [selectedTagFilter, setSelectedTagFilter] = useState<string | null>(null);
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+  const [showTagFilters, setShowTagFilters] = useState(false);
   const [shareModalSceneId, setShareModalSceneId] = useState<string | null>(null);
   const [promoteModalSceneId, setPromoteModalSceneId] = useState<string | null>(null);
   const [tagEditorSceneId, setTagEditorSceneId] = useState<string | null>(null);
@@ -880,7 +883,7 @@ export function WorkspaceDashboard({
               type="button"
               disabled={!canEditWorkspace}
               onClick={() => triggerNewCanvasModal('all')}
-              className="w-8 h-8 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] flex items-center justify-center transition-all active:scale-[0.97] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-8 h-8 rounded-[8px] bg-[#4f46e5] hover:bg-[#4338ca] dark:bg-[#6366f1] dark:hover:bg-[#4f46e5] text-white flex items-center justify-center transition-all active:scale-[0.97] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               aria-label="New canvas"
               title={canEditWorkspace ? 'Create new board' : 'Viewer role cannot create boards'}
             >
@@ -1276,77 +1279,130 @@ export function WorkspaceDashboard({
               : 'mb-5 pb-3 border-b border-[var(--velum-border)]/70'
           }`}
         >
-          <div className="flex items-center gap-1.5 text-xs text-[var(--velum-ink-secondary)] min-w-0">
-            <span className="font-mono uppercase tracking-[0.06em] text-[10.5px] font-semibold text-[var(--velum-ink-muted)] shrink-0">
-              Calque Hub
-            </span>
-            <IconChevronRight size={12} className="text-[var(--velum-ink-muted)] shrink-0" />
-            <span className="font-medium text-[var(--velum-ink)] truncate">{currentFolderName}</span>
+          <div className="flex items-center gap-1.5 text-[13px] text-[var(--velum-ink-muted)] min-w-0">
+            <span className="font-medium shrink-0">Calque Hub</span>
+            <IconChevronRight size={13} className="text-[var(--velum-ink-muted)]/60 shrink-0" />
+            <span className="font-semibold text-[var(--velum-ink)] truncate">{currentFolderName}</span>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap min-w-0 max-w-full">
+          <div className="flex items-center gap-2 min-w-0 max-w-full">
             <button
               type="button"
               data-testid="workspace-global-search-btn"
               onClick={() => setShowWorkspacePalette(true)}
-              className="calque-btn-secondary"
+              className="calque-btn-secondary !bg-[var(--velum-surface-muted)] !border-transparent hover:!bg-[var(--velum-surface-hover)]"
               title="Open global command & deep board search (⌘K)"
             >
-              <IconSearch size={13} />
-              <span className="hidden sm:inline">Search</span>
-              <kbd className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[10px]">
+              <IconSearch size={13} className="text-[var(--velum-ink-muted)]" />
+              <span className="hidden sm:inline text-[var(--velum-ink-secondary)]">Search</span>
+              <kbd className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface)] text-[var(--velum-ink-muted)] font-mono text-[10px]">
                 ⌘K
               </kbd>
             </button>
-            <button
-              type="button"
-              data-testid="workspace-ai-suite-btn"
-              onClick={() => window.dispatchEvent(new CustomEvent('calque-open-suite-pipeline'))}
-              className="calque-btn-secondary !px-2.5"
-              title="Compile 1 prompt or schema into linked Schema, Flow, Plan & Deck boards"
-            >
-              <IconSpark size={13} />
-              <span>AI Suite</span>
-            </button>
-            <button
-              type="button"
-              data-testid="workspace-ai-copilot-btn"
-              onClick={() => window.dispatchEvent(new CustomEvent('calque-open-studio-copilot'))}
-              className="calque-btn-secondary !px-2.5"
-              title="Studio AI Copilot (⌘J) — Audits, Auto-healing, and Smart Expansions"
-            >
-              <IconSpark size={13} />
-              <span>Copilot</span>
-              <kbd className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[9px] hidden md:inline">
-                ⌘J
-              </kbd>
-            </button>
-            <button
-              type="button"
-              data-testid="workspace-cloud-scanner-btn"
-              onClick={() => {
-                const target = scenes.find((s) => s.id === activeSceneId && !s.isTrashed) || scenes.find((s) => !s.isTrashed) || scenes[0];
-                if (target) setCloudScannerScene(target);
-              }}
-              className="calque-btn-secondary"
-              title="Scan AWS / GCP / Azure / ServiceNow / Cisco cloud topology"
-            >
-              <IconCloud size={14} />
-              <span>Cloud Infra</span>
-            </button>
-            <button
-              type="button"
-              data-testid="workspace-eraserbot-btn"
-              onClick={() => {
-                const target = scenes.find((s) => s.id === activeSceneId && !s.isTrashed) || scenes.find((s) => !s.isTrashed) || scenes[0];
-                if (target) setEraserbotScene(target);
-              }}
-              className="calque-btn-secondary"
-              title="Eraserbot CI Git Sync (.eraserdiagram & PR)"
-            >
-              <IconTerminal size={14} />
-              <span>Eraserbot CI</span>
-            </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                data-testid="workspace-tools-menu-btn"
+                aria-expanded={toolsMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setToolsMenuOpen((v) => !v)}
+                className="calque-btn-secondary"
+                title="AI Suite, Copilot, Cloud Infra & CI Tools"
+              >
+                <IconSpark size={13} className="text-[#4f46e5] dark:text-[#818cf8]" />
+                <span>AI &amp; Tools</span>
+                <IconChevronDown size={12} className={`transition-transform duration-150 ${toolsMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {toolsMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setToolsMenuOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <div
+                    role="menu"
+                    data-testid="workspace-tools-menu"
+                    className="absolute right-0 top-10 w-[268px] rounded-[12px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] p-1.5 z-50 space-y-0.5"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="workspace-ai-suite-btn"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        window.dispatchEvent(new CustomEvent('calque-open-suite-pipeline'));
+                      }}
+                      className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-[8px] text-left hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+                    >
+                      <IconSpark size={14} className="mt-0.5 text-[#4f46e5] dark:text-[#818cf8] shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-[12.5px] font-semibold text-[var(--velum-ink)]">AI Suite Pipeline</div>
+                        <div className="text-[11px] text-[var(--velum-ink-muted)]">1 prompt into 4 linked studios</div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="workspace-ai-copilot-btn"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        window.dispatchEvent(new CustomEvent('calque-open-studio-copilot'));
+                      }}
+                      className="w-full flex items-start justify-between gap-2 px-2.5 py-2 rounded-[8px] text-left hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <IconSpark size={14} className="mt-0.5 text-[#4f46e5] dark:text-[#818cf8] shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-[12.5px] font-semibold text-[var(--velum-ink)]">Studio Copilot</div>
+                          <div className="text-[11px] text-[var(--velum-ink-muted)]">Audits, fixes &amp; expansions</div>
+                        </div>
+                      </div>
+                      <kbd className="mt-0.5 px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[10px] text-[var(--velum-ink-muted)] shrink-0">
+                        ⌘J
+                      </kbd>
+                    </button>
+                    <div className="my-1 border-t border-[var(--velum-border)]" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="workspace-cloud-scanner-btn"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        const target = scenes.find((s) => s.id === activeSceneId && !s.isTrashed) || scenes.find((s) => !s.isTrashed) || scenes[0];
+                        if (target) setCloudScannerScene(target);
+                      }}
+                      className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-[8px] text-left hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+                    >
+                      <IconCloud size={14} className="mt-0.5 text-[var(--velum-ink-secondary)] shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-[12.5px] font-semibold text-[var(--velum-ink)]">Cloud Infra Scanner</div>
+                        <div className="text-[11px] text-[var(--velum-ink-muted)]">AWS, GCP, Azure &amp; Cisco maps</div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="workspace-eraserbot-btn"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        const target = scenes.find((s) => s.id === activeSceneId && !s.isTrashed) || scenes.find((s) => !s.isTrashed) || scenes[0];
+                        if (target) setEraserbotScene(target);
+                      }}
+                      className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-[8px] text-left hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+                    >
+                      <IconTerminal size={14} className="mt-0.5 text-[var(--velum-ink-secondary)] shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-[12.5px] font-semibold text-[var(--velum-ink)]">Eraserbot CI Sync</div>
+                        <div className="text-[11px] text-[var(--velum-ink-muted)]">Git diagram &amp; PR automation</div>
+                      </div>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
             <button
               type="button"
               data-testid="workspace-inbox-bell-btn"
@@ -1359,7 +1415,7 @@ export function WorkspaceDashboard({
               {getUnreadNotificationCount(notifications) > 0 && (
                 <span
                   data-testid="workspace-inbox-unread-badge"
-                  className="absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono text-[10px] font-bold flex items-center justify-center shadow-[var(--shadow-l1)]"
+                  className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono text-[9.5px] font-bold flex items-center justify-center shadow-[var(--shadow-l1)]"
                 >
                   {getUnreadNotificationCount(notifications)}
                 </span>
@@ -1555,7 +1611,7 @@ export function WorkspaceDashboard({
                     <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
                       <div className="min-w-0">
                         <div className="font-mono-tabular text-[10.5px] uppercase tracking-wider text-[var(--velum-accent)] mb-0.5">
-                          {lib.category} · {lib.elements.length} shapes
+                          {lib.category} · {lib.elements.length} {lib.elements.length === 1 ? 'shape' : 'shapes'}
                         </div>
                         <h3 className="text-sm font-semibold truncate">{lib.name}</h3>
                       </div>
@@ -2097,87 +2153,80 @@ export function WorkspaceDashboard({
                       <div
                         key={appId}
                         data-testid={`overview-app-card-${appId}`}
-                        className="rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] transition-all p-4 flex flex-col justify-between gap-3.5"
+                        className="group relative rounded-[12px] bg-[var(--velum-surface)] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:shadow-[0_4px_14px_-4px_rgba(16,24,40,0.08)] transition-[border-color,box-shadow,transform] duration-150 flex items-center justify-between gap-2 p-3"
                       >
-                        <div className="flex items-start justify-between gap-2.5">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div
-                              style={{ backgroundColor: def.blockBg }}
-                              className="w-9 h-9 rounded-[8px] border border-black/10 text-[#000000] flex items-center justify-center shrink-0"
-                            >
-                              <VelumStudioEmblem app={appId} size={20} />
-                            </div>
-                            <div className="min-w-0">
-                              <div className="font-display text-[14px] font-semibold tracking-[-0.015em] text-[var(--velum-ink)] leading-tight truncate">
+                        <button
+                          type="button"
+                          data-testid={`overview-launch-${appId}`}
+                          onClick={() => {
+                            if (onLaunchSubApp) {
+                              onLaunchSubApp(appId);
+                            } else {
+                              const first = scenes.find(
+                                (s) => !s.isTrashed && !s.isArchived && resolveSceneSubApp(s) === appId
+                              );
+                              if (first) onOpenScene(first.id);
+                            }
+                          }}
+                          className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-none"
+                        >
+                          <div
+                            style={{ backgroundColor: def.blockBg }}
+                            className="w-9 h-9 rounded-[9px] text-[#101828] flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-[1.04]"
+                          >
+                            <VelumStudioEmblem app={appId} size={19} />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--velum-ink)] truncate">
                                 {def.name}
-                              </div>
-                              <div className="text-[11.5px] text-[var(--velum-ink-muted)] mt-0.5 truncate">
-                                {def.shortTagline}
-                              </div>
+                              </span>
+                              <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] tabular-nums shrink-0">
+                                {boardCount}
+                              </span>
+                            </div>
+                            <div className="text-[11.5px] text-[var(--velum-ink-muted)] mt-0.5 truncate">
+                              {def.shortTagline}
                             </div>
                           </div>
-                          <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
-                            {boardCount}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            data-testid={`overview-launch-${appId}`}
-                            onClick={() => {
-                              if (onLaunchSubApp) {
-                                onLaunchSubApp(appId);
-                              } else {
-                                const first = scenes.find(
-                                  (s) => !s.isTrashed && !s.isArchived && resolveSceneSubApp(s) === appId
-                                );
-                                if (first) onOpenScene(first.id);
-                              }
-                            }}
-                            className="calque-btn-secondary flex-1 active:scale-[0.97]"
-                          >
-                            <span>Open {def.name}</span>
-                            <IconArrowRight size={12} />
-                          </button>
-                          <button
-                            type="button"
-                            data-testid={`overview-new-${appId}`}
-                            aria-label={`New ${def.name} board`}
-                            title={`Create new ${def.name} board`}
-                            onClick={() => {
-                              if (onCreateSubAppScene) {
-                                onCreateSubAppScene(appId);
-                              } else {
-                                onCreateScene(
-                                  def.defaultTitle,
-                                  folders[0]?.id || 'folder_arch',
-                                  appId === 'architect'
-                                    ? 'architecture'
-                                    : appId === 'workshop'
-                                    ? 'sprint'
-                                    : 'blank'
-                                );
-                              }
-                            }}
-                            className="w-8 h-8 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                          >
-                            <IconPlus size={14} />
-                          </button>
-                        </div>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`overview-new-${appId}`}
+                          aria-label={`New ${def.name} board`}
+                          title={`Create new ${def.name} board`}
+                          onClick={() => {
+                            if (onCreateSubAppScene) {
+                              onCreateSubAppScene(appId);
+                            } else {
+                              onCreateScene(
+                                def.defaultTitle,
+                                folders[0]?.id || 'folder_arch',
+                                appId === 'architect'
+                                  ? 'architecture'
+                                  : appId === 'workshop'
+                                  ? 'sprint'
+                                  : 'blank'
+                              );
+                            }
+                          }}
+                          className="w-7 h-7 rounded-[7px] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                        >
+                          <IconPlus size={14} />
+                        </button>
                       </div>
                     );
                   })}
                 </div>
 
-                {/* Compact Jump-Back-In Recents Strip */}
+                {/* Whisper-Quiet Jump-Back-In Recents Strip */}
                 {activeHomeCount > 0 && (
                   <div
                     data-testid="dashboard-recent-card"
-                    className="rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] px-4 py-3 flex flex-wrap items-center gap-2"
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 pt-0.5 text-[12px]"
                   >
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mr-1">
-                      <IconHistory size={13} />
+                    <span className="inline-flex items-center gap-1.5 font-medium text-[var(--velum-ink-muted)] shrink-0">
+                      <IconHistory size={12} />
                       Recent
                     </span>
                     {scenes
@@ -2191,14 +2240,14 @@ export function WorkspaceDashboard({
                             key={recent.id}
                             type="button"
                             onClick={() => onOpenScene(recent.id)}
-                            className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] border border-[var(--velum-border)] text-xs font-medium text-[var(--velum-ink)] transition-colors cursor-pointer max-w-[230px]"
+                            className="inline-flex items-center gap-1.5 text-[var(--velum-ink-secondary)] hover:text-[#4f46e5] dark:hover:text-[#818cf8] transition-colors cursor-pointer max-w-[240px]"
                           >
                             <span
                               style={{ backgroundColor: rDot }}
-                              className="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
+                              className="w-2 h-2 rounded-full shrink-0"
                             />
-                            <span className="truncate">{recent.title}</span>
-                            <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
+                            <span className="font-medium truncate">{recent.title}</span>
+                            <span className="text-[11px] text-[var(--velum-ink-muted)] tabular-nums shrink-0">
                               {formatCompactTime(recent.updatedAt)}
                             </span>
                           </button>
@@ -2279,184 +2328,197 @@ export function WorkspaceDashboard({
             )}
 
             {/* Unified Clean Search & App Filter Strip */}
-            <div className="rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] p-2.5 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
-                <div className="relative flex-1 min-w-[250px] max-w-[360px]">
-                  <IconSearch
-                    size={15}
-                    className="text-[var(--velum-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2"
-                  />
-                  <input
-                    type="text"
-                    aria-label="Full-text scene search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search boards, text, tags..."
-                    className="w-full h-9 pl-9 pr-12 text-[13px] rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] focus:bg-[var(--velum-surface)] focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none transition-colors"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowWorkspacePalette(true)}
-                    title="Open Command Palette (⌘K)"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] font-mono text-[10px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+                  <div className="relative flex-1 min-w-[220px] max-w-[300px]">
+                    <IconSearch
+                      size={14}
+                      className="text-[var(--velum-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2"
+                    />
+                    <input
+                      type="text"
+                      aria-label="Full-text scene search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search boards..."
+                      className="w-full h-9 pl-8.5 pr-3 text-[13px] rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none transition-colors"
+                    />
+                  </div>
+
+                  {/* Clean Segmented Filters across all 8 Studios */}
+                  <div
+                    role="tablist"
+                    aria-label="Filter boards by sub-app"
+                    className="calque-segment-track flex-wrap !h-auto"
                   >
-                    ⌘K
-                  </button>
-                </div>
-
-                {/* Clean Pill Filters across all 8 Studios */}
-                <div
-                  role="tablist"
-                  aria-label="Filter boards by sub-app"
-                  className="calque-segment-track flex-wrap !h-auto"
-                >
-                  {(
-                    [
-                      { id: 'all' as const, label: 'All' },
-                      ...SUB_APP_ORDER.map((id) => ({
-                        id,
-                        label: SUB_APP_DEFINITIONS[id].name,
-                      })),
-                    ]
-                  ).map((tab) => {
-                    const active = appFilter === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        data-testid={`overview-filter-${tab.id}`}
-                        onClick={() => handleSelectAppFilter(tab.id)}
-                        className={`calque-segment-btn !h-7 ${
-                          active ? '!font-semibold' : ''
-                        }`}
-                        data-active={active ? 'true' : 'false'}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <VelumSelect
-                  ariaLabel="Sort scenes"
-                  value={sortMode}
-                  onChange={(v) => setSortMode(v as WorkspaceSortMode)}
-                  className="w-34"
-                  options={[
-                    { value: 'recent', label: 'Recent' },
-                    { value: 'title', label: 'Title A–Z' },
-                    { value: 'objects', label: 'Most items' },
-                  ]}
-                />
-
-                <div className="calque-segment-track">
-                  <button
-                    type="button"
-                    data-active={viewLayout === 'grid' ? 'true' : 'false'}
-                    aria-label="Grid layout"
-                    onClick={() => setViewLayout('grid')}
-                    className="calque-segment-btn !w-7 !px-0"
-                  >
-                    <IconGridView size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    data-active={viewLayout === 'list' ? 'true' : 'false'}
-                    aria-label="List layout"
-                    onClick={() => setViewLayout('list')}
-                    className="calque-segment-btn !w-7 !px-0"
-                  >
-                    <IconListView size={14} />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Workspace Insights Status Filters + Interactive Tag Filter Strip */}
-            {selectedNav !== 'trash' && selectedNav !== 'archived' && (
-              <div
-                aria-label="Filter boards by status and tag"
-                className="flex flex-wrap items-center gap-1.5 text-xs"
-              >
-                <button
-                  type="button"
-                  data-testid="workspace-filter-comments"
-                  aria-pressed={statusFilter === 'comments'}
-                  onClick={() =>
-                    setStatusFilter((prev) => (prev === 'comments' ? 'all' : 'comments'))
-                  }
-                  className={`h-6.5 px-2.5 rounded-[6px] border text-[11px] font-semibold transition-colors cursor-pointer ${
-                    statusFilter === 'comments'
-                      ? 'border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                      : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:border-[var(--velum-border-strong)]'
-                  }`}
-                >
-                  Open Comments{' '}
-                  <span className="font-mono-tabular opacity-75">
-                    {workspaceInsights.openCommentsCount}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="workspace-filter-shared"
-                  aria-pressed={statusFilter === 'shared'}
-                  onClick={() =>
-                    setStatusFilter((prev) => (prev === 'shared' ? 'all' : 'shared'))
-                  }
-                  className={`h-6.5 px-2.5 rounded-[6px] border text-[11px] font-semibold transition-colors cursor-pointer ${
-                    statusFilter === 'shared'
-                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
-                      : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:border-[var(--velum-border-strong)]'
-                  }`}
-                >
-                  Shared Live{' '}
-                  <span className="font-mono-tabular opacity-75">
-                    {workspaceInsights.sharedLiveBoards}
-                  </span>
-                </button>
-                {workspaceTags.length > 0 && (
-                  <>
-                    <span className="w-px h-4 bg-[var(--velum-border)] mx-1" aria-hidden="true" />
-                    <span className="text-[11px] font-medium text-[var(--velum-ink-muted)] mr-0.5">
-                      Tags:
-                    </span>
-                    {(selectedTagFilter || statusFilter !== 'all') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedTagFilter(null);
-                          setStatusFilter('all');
-                        }}
-                        className="h-6.5 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink)] hover:bg-[var(--velum-border)] cursor-pointer"
-                      >
-                        Clear ×
-                      </button>
-                    )}
-                    {workspaceTags.slice(0, 10).map(({ tag, count }) => {
-                      const active = selectedTagFilter?.toLowerCase() === tag.toLowerCase();
+                    {(
+                      [
+                        { id: 'all' as const, label: 'All' },
+                        ...SUB_APP_ORDER.map((id) => ({
+                          id,
+                          label: SUB_APP_DEFINITIONS[id].name,
+                        })),
+                      ]
+                    ).map((tab) => {
+                      const active = appFilter === tab.id;
                       return (
                         <button
-                          key={tag}
+                          key={tab.id}
                           type="button"
-                          onClick={() => setSelectedTagFilter(active ? null : tag)}
-                          className={`h-6.5 px-2.5 rounded-[6px] border text-[11px] font-medium transition-colors cursor-pointer ${
-                            active
-                              ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                              : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:border-[var(--velum-border-strong)]'
+                          role="tab"
+                          aria-selected={active}
+                          data-testid={`overview-filter-${tab.id}`}
+                          onClick={() => handleSelectAppFilter(tab.id)}
+                          className={`calque-segment-btn !h-7 ${
+                            active ? '!font-semibold' : ''
                           }`}
+                          data-active={active ? 'true' : 'false'}
                         >
-                          #{tag} <span className="font-mono-tabular opacity-65">{count}</span>
+                          {tab.label}
                         </button>
                       );
                     })}
-                  </>
-                )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {selectedNav !== 'trash' && selectedNav !== 'archived' && (
+                    <button
+                      type="button"
+                      data-testid="workspace-tags-toggle-btn"
+                      aria-expanded={showTagFilters}
+                      onClick={() => setShowTagFilters((v) => !v)}
+                      className={`h-8 px-2.5 rounded-[7px] border text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                        showTagFilters || selectedTagFilter || statusFilter !== 'all'
+                          ? 'border-[var(--velum-accent-brand)]/40 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
+                          : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                      }`}
+                    >
+                      <span>Filters</span>
+                      {(selectedTagFilter ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0) > 0 && (
+                        <span className="tabular-nums font-semibold">
+                          {(selectedTagFilter ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0)}
+                        </span>
+                      )}
+                      <IconChevronDown size={12} className={`transition-transform duration-150 ${showTagFilters ? 'rotate-180' : ''}`} />
+                    </button>
+                  )}
+
+                  <VelumSelect
+                    ariaLabel="Sort scenes"
+                    value={sortMode}
+                    onChange={(v) => setSortMode(v as WorkspaceSortMode)}
+                    className="w-32"
+                    options={[
+                      { value: 'recent', label: 'Recent' },
+                      { value: 'title', label: 'Title A–Z' },
+                      { value: 'objects', label: 'Most items' },
+                    ]}
+                  />
+
+                  <div className="calque-segment-track">
+                    <button
+                      type="button"
+                      data-active={viewLayout === 'grid' ? 'true' : 'false'}
+                      aria-label="Grid layout"
+                      onClick={() => setViewLayout('grid')}
+                      className="calque-segment-btn !w-7 !px-0"
+                    >
+                      <IconGridView size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      data-active={viewLayout === 'list' ? 'true' : 'false'}
+                      aria-label="List layout"
+                      onClick={() => setViewLayout('list')}
+                      className="calque-segment-btn !w-7 !px-0"
+                    >
+                      <IconListView size={14} />
+                    </button>
+                  </div>
+                </div>
               </div>
-            )}
+
+              {/* Progressive Disclosure Status & Tag Filter Strip */}
+              {selectedNav !== 'trash' && selectedNav !== 'archived' && (showTagFilters || selectedTagFilter || statusFilter !== 'all') && (
+                <div
+                  aria-label="Filter boards by status and tag"
+                  className="flex flex-wrap items-center gap-1.5 px-3 py-2 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-xs"
+                >
+                  <button
+                    type="button"
+                    data-testid="workspace-filter-comments"
+                    aria-pressed={statusFilter === 'comments'}
+                    onClick={() =>
+                      setStatusFilter((prev) => (prev === 'comments' ? 'all' : 'comments'))
+                    }
+                    className={`h-6.5 px-2.5 rounded-[6px] text-[11.5px] font-medium transition-colors cursor-pointer ${
+                      statusFilter === 'comments'
+                        ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold'
+                        : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                    }`}
+                  >
+                    Open Comments{' '}
+                    <span className="tabular-nums opacity-70">
+                      {workspaceInsights.openCommentsCount}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="workspace-filter-shared"
+                    aria-pressed={statusFilter === 'shared'}
+                    onClick={() =>
+                      setStatusFilter((prev) => (prev === 'shared' ? 'all' : 'shared'))
+                    }
+                    className={`h-6.5 px-2.5 rounded-[6px] text-[11.5px] font-medium transition-colors cursor-pointer ${
+                      statusFilter === 'shared'
+                        ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-semibold'
+                        : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                    }`}
+                  >
+                    Shared Live{' '}
+                    <span className="tabular-nums opacity-70">
+                      {workspaceInsights.sharedLiveBoards}
+                    </span>
+                  </button>
+                  {workspaceTags.length > 0 && (
+                    <>
+                      <span className="w-px h-4 bg-[var(--velum-border)] mx-1" aria-hidden="true" />
+                      {workspaceTags.slice(0, 12).map(({ tag, count }) => {
+                        const active = selectedTagFilter?.toLowerCase() === tag.toLowerCase();
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => setSelectedTagFilter(active ? null : tag)}
+                            className={`h-6.5 px-2 rounded-[6px] text-[11.5px] font-medium transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                                : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
+                            }`}
+                          >
+                            #{tag} <span className="tabular-nums opacity-60">{count}</span>
+                          </button>
+                        );
+                      })}
+                    </>
+                  )}
+                  {(selectedTagFilter || statusFilter !== 'all') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedTagFilter(null);
+                        setStatusFilter('all');
+                      }}
+                      className="ml-auto h-6.5 px-2.5 rounded-[6px] text-[11.5px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                    >
+                      Clear filters
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
 
             {selectedSceneIds.size > 0 && (
               <div

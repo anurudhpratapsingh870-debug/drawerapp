@@ -3,6 +3,7 @@ import { LocalSaveStatus, SceneDocument } from '../../types/excalidraw';
 import {
   DECK_LAYOUT_META,
   DECK_STARTER_TEMPLATES,
+  DeckAiPatchResult,
   DeckSlashCommandId,
   DeckSlideLayout,
   DeckSlideStatus,
@@ -11,9 +12,11 @@ import {
   TeamMasterSlide,
   addDeckSlide,
   applyAiDeckStorytellerResult,
+  applyDeckAiEditPatch,
   applySlashCommand,
   attachPortalToSlide,
   auditDeckReadability,
+  computeDeckSpeakingBudget,
   createDefaultDeckState,
   deleteDeckSlide,
   deleteTeamMasterSlide,
@@ -22,6 +25,7 @@ import {
   exportDeckToPdfBytes,
   exportDeckToPptxBytes,
   exportDeckToStandaloneHtml,
+  extractDeckWorkspaceMetrics,
   generateDeckFromWorkspaceScenes,
   getPresentableSlides,
   hydrateDeckState,
@@ -31,6 +35,7 @@ import {
   loadTeamMasterSlides,
   moveDeckSlideToIndex,
   reorderDeckSlide,
+  resetDeckSlidePollVotes,
   saveTeamMasterSlide,
   submitWordCloudEntry,
   syncDeckToPreviewElements,
@@ -48,8 +53,10 @@ import {
   IconMoon,
   IconPlay,
   IconPlus,
+  IconRedo,
   IconSpark,
   IconSun,
+  IconUndo,
   VelumStudioEmblem,
 } from '../icons/VelumIcons';
 import { StudioPopover } from '../ui/StudioPopover';
@@ -67,6 +74,7 @@ import {
   DeckReadabilityModal,
   DeckSlashCommandModal,
 } from './DeckModalsAndPanels';
+import { DeckAiCommandBar } from './DeckAiCommandBar';
 
 export interface DeckStudioAppProps {
   scene: SceneDocument;
@@ -160,6 +168,14 @@ export function DeckStudioApp({
   const [aiError, setAiError] = useState<string | null>(null);
   const [mdImportDraft, setMdImportDraft] = useState('');
 
+  // Multi-step Undo/Redo + Inline AI Copilot Bar
+  const [undoStack, setUndoStack] = useState<Array<{ state: DeckState; title: string }>>([]);
+  const [redoStack, setRedoStack] = useState<Array<{ state: DeckState; title: string }>>([]);
+  const [copilotLoading, setCopilotLoading] = useState(false);
+  const [copilotError, setCopilotError] = useState<string | null>(null);
+  const [pendingAiPatch, setPendingAiPatch] = useState<DeckAiPatchResult | null>(null);
+  const aiCommandInputRef = useRef<HTMLInputElement | null>(null);
+
   const sceneIdRef = useRef(scene.id);
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
@@ -180,6 +196,10 @@ export function DeckStudioApp({
       setIsRecording(false);
       setRecordSeconds(0);
       setIsPlayingAll(false);
+      setUndoStack([]);
+      setRedoStack([]);
+      setPendingAiPatch(null);
+      setCopilotError(null);
     } else if (scene.title !== titleDraft) {
       setTitleDraft(scene.title);
     }
@@ -208,9 +228,13 @@ export function DeckStudioApp({
   }, []);
 
   const commitDeckState = useCallback(
-    (nextState: DeckState, overrideTitle?: string) => {
+    (nextState: DeckState, overrideTitle?: string, options?: { skipHistory?: boolean }) => {
       const latestScene = sceneRef.current;
       const nextTitle = overrideTitle !== undefined ? overrideTitle : latestScene.title;
+      if (!options?.skipHistory) {
+        setUndoStack((prev) => [...prev.slice(-39), { state: deckStateRef.current, title: latestScene.title }]);
+        setRedoStack([]);
+      }
       deckStateRef.current = nextState;
       setDeckState(nextState);
       const previewElements = syncDeckToPreviewElements(nextTitle, nextState);
@@ -227,6 +251,32 @@ export function DeckStudioApp({
     },
     [onUpdateScene]
   );
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    setRedoStack((r) => [...r.slice(-39), { state: deckStateRef.current, title: sceneRef.current.title }]);
+    commitDeckState(prev.state, prev.title, { skipHistory: true });
+    setTitleDraft(prev.title);
+    if (!prev.state.slides.some((sl) => sl.id === activeSlideId)) {
+      setActiveSlideId(prev.state.slides[0]?.id || '');
+    }
+    showToast('Undid last change');
+  }, [activeSlideId, commitDeckState, showToast, undoStack]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((r) => r.slice(0, -1));
+    setUndoStack((s) => [...s.slice(-39), { state: deckStateRef.current, title: sceneRef.current.title }]);
+    commitDeckState(next.state, next.title, { skipHistory: true });
+    setTitleDraft(next.title);
+    if (!next.state.slides.some((sl) => sl.id === activeSlideId)) {
+      setActiveSlideId(next.state.slides[0]?.id || '');
+    }
+    showToast('Redid change');
+  }, [activeSlideId, commitDeckState, redoStack, showToast]);
 
   const deckBoards = useMemo(
     () => allScenes.filter((s) => !s.isTrashed && resolveSceneSubApp(s) === 'deck'),
@@ -308,6 +358,29 @@ export function DeckStudioApp({
         return;
       }
 
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        aiCommandInputRef.current?.focus();
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && !editing && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && !editing && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && !editing && e.key.toLowerCase() === 'd' && activeSlideId) {
+        e.preventDefault();
+        handleDuplicateSlide(activeSlideId);
+        return;
+      }
+
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') {
         e.preventDefault();
         setPresenterOpen(true);
@@ -361,6 +434,9 @@ export function DeckStudioApp({
     commitDeckState,
     deckState,
     exportModalOpen,
+    handleRedo,
+    handleUndo,
+    activeSlideId,
     portalModalOpen,
     presenterOpen,
     slashModalOpen,
@@ -556,10 +632,102 @@ export function DeckStudioApp({
     return deckState.slides.filter((s) => (s.status || 'draft') === gridStatusFilter);
   }, [deckState.slides, gridStatusFilter]);
 
+  const handleCopilotSubmit = async (promptText: string) => {
+    setCopilotLoading(true);
+    setCopilotError(null);
+    try {
+      const deckSummary = deckState.slides
+        .map(
+          (s, i) =>
+            `${i + 1}. [${s.id}] (${s.layout}/${s.surface}) "${s.title}" — ${s.subtitle} | bullets=${s.bullets.slice(0, 3).join('; ')}`
+        )
+        .join('\n');
+      const workspaceMetrics = extractDeckWorkspaceMetrics(allScenes, scene.id);
+      const resp = await fetch('/api/ai/studio-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'deck-copilot-edit',
+          prompt: promptText,
+          deckSummary,
+          workspaceMetrics,
+          activeSlideId: activeSlide?.id || '',
+        }),
+      });
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok || !json.ok || !json.result) {
+        setCopilotError(json.error || 'Gemini Deck Copilot failed.');
+        return;
+      }
+      setPendingAiPatch(applyDeckAiEditPatch(deckState, json.result, activeSlide?.id));
+    } catch (err) {
+      setCopilotError(err instanceof Error ? err.message : 'Network error calling Gemini AI.');
+    } finally {
+      setCopilotLoading(false);
+    }
+  };
+
+  const handleAutoCondenseDense = async () => {
+    const denseIds = new Set(
+      readabilityIssues
+        .filter((i) => i.severity === 'warning' || /word|bullet|title|dense|length/i.test(i.message))
+        .map((i) => i.slideId)
+    );
+    const targets = deckState.slides.filter(
+      (s) => denseIds.has(s.id) || s.bullets.length > 4 || s.title.length > 62
+    );
+    if (targets.length === 0) {
+      showToast('All slides already pass readability conciseness checks');
+      return;
+    }
+    setCopilotLoading(true);
+    setCopilotError(null);
+    try {
+      const resp = await fetch('/api/ai/studio-assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'deck-auto-condense',
+          slides: targets.map((s) => ({
+            id: s.id,
+            title: s.title,
+            subtitle: s.subtitle,
+            bullets: s.bullets,
+          })),
+        }),
+      });
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok || !json.ok || !json.result) {
+        setCopilotError(json.error || 'Batch condense failed.');
+        return;
+      }
+      setPendingAiPatch(applyDeckAiEditPatch(deckState, json.result, activeSlide?.id));
+    } catch (err) {
+      setCopilotError(err instanceof Error ? err.message : 'Network error calling Gemini AI.');
+    } finally {
+      setCopilotLoading(false);
+    }
+  };
+
+  const handleApplyPendingPatch = () => {
+    if (!pendingAiPatch) return;
+    commitDeckState(pendingAiPatch.nextState);
+    if (!pendingAiPatch.nextState.slides.some((s) => s.id === activeSlideId)) {
+      setActiveSlideId(pendingAiPatch.nextState.slides[0]?.id || '');
+    }
+    showToast(pendingAiPatch.summary);
+    setPendingAiPatch(null);
+  };
+
+  const speakingBudget = useMemo(
+    () => computeDeckSpeakingBudget(deckState.slides, 130),
+    [deckState.slides]
+  );
+
   const notesWordCount = activeSlide?.speakerNotes.trim()
     ? activeSlide.speakerNotes.trim().split(/\s+/).length
     : 0;
-  const estSeconds = Math.max(10, Math.round((notesWordCount / 140) * 60));
+  const estSeconds = Math.max(15, Math.round((notesWordCount / 130) * 60));
 
   const syncLabel =
     cloudSyncStatus === 'saving' || localSaveStatus === 'saving'
@@ -708,6 +876,30 @@ export function DeckStudioApp({
         }
         right={
           <>
+            <div className="hidden sm:inline-flex items-center gap-0.5 mr-0.5">
+              <button
+                type="button"
+                data-testid="deck-undo-btn"
+                onClick={handleUndo}
+                disabled={undoStack.length === 0}
+                title="Undo (⌘Z)"
+                aria-label="Undo"
+                className="calque-icon-btn !w-7 !h-7 disabled:opacity-35"
+              >
+                <IconUndo size={13} />
+              </button>
+              <button
+                type="button"
+                data-testid="deck-redo-btn"
+                onClick={handleRedo}
+                disabled={redoStack.length === 0}
+                title="Redo (⌘⇧Z)"
+                aria-label="Redo"
+                className="calque-icon-btn !w-7 !h-7 disabled:opacity-35"
+              >
+                <IconRedo size={13} />
+              </button>
+            </div>
             <StudioSyncIndicator
               localSaveStatus={localSaveStatus}
               cloudSyncStatus={cloudSyncStatus}
@@ -1227,20 +1419,20 @@ export function DeckStudioApp({
                             : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)]'
                         } ${slide.hidden ? 'opacity-50' : ''}`}
                       >
-                        <div className="flex items-center justify-between font-mono text-[9.5px] text-[var(--velum-ink-muted)] mb-1">
-                          <span>{String(idx + 1).padStart(2, '0')}</span>
-                          <span className="uppercase">{slide.layout}</span>
+                        <div className="flex items-center justify-between text-[10px] text-[var(--velum-ink-muted)] mb-1">
+                          <span className="font-mono tabular-nums">{String(idx + 1).padStart(2, '0')}</span>
+                          <span className="capitalize">{slide.layout}</span>
                         </div>
                         <div
-                          className={`rounded-[6px] border px-2 py-2 text-[11px] font-semibold leading-tight line-clamp-2 ${
+                          className={`rounded-[7px] border px-2.5 py-2 text-[11px] font-semibold leading-[1.3] overflow-hidden ${
                             slide.surface === 'ink'
-                              ? 'bg-[#0a0a0b] text-[#ffffff] border-[#2a2a2e]'
+                              ? 'bg-[#0c0d10] text-[#ffffff] border-[#27272a]'
                               : slide.surface === 'cream'
-                              ? 'bg-[#f7f7f5] text-[#000000] border-[#e6e6e6]'
-                              : 'bg-[#ffffff] text-[#000000] border-[#e6e6e6]'
+                              ? 'bg-[#f6f7f9] text-[#101828] border-[var(--velum-border)]'
+                              : 'bg-[#ffffff] text-[#101828] border-[var(--velum-border)]'
                           }`}
                         >
-                          {slide.title}
+                          <div className="line-clamp-2 overflow-hidden">{slide.title}</div>
                         </div>
                       </button>
                     </React.Fragment>
@@ -1260,12 +1452,31 @@ export function DeckStudioApp({
 
             {/* CENTER STAGE (EDIT OR SPEAKER NOTES MODE) */}
             {activeSlide && (
-              <div className="flex-1 min-w-0 overflow-y-auto velum-thin-scroll bg-[var(--velum-canvas-bg)] p-4 sm:p-8 flex flex-col items-center gap-5">
+              <div className="relative flex-1 min-w-0 flex flex-col overflow-hidden">
+              <div className={`flex-1 min-w-0 overflow-y-auto velum-thin-scroll bg-[var(--velum-canvas-bg)] p-4 sm:p-6 ${deckState.mode === 'notes' ? 'pb-36' : 'pb-28'} flex flex-col items-center gap-4`}>
                 {/* Format Toggle (16:9 Fixed Slide vs Fluid Card Scroll) + Brand Kit quick info */}
-                <div className="w-full max-w-4xl flex items-center justify-between gap-2 text-[11.5px]">
-                  <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-                    {activeSlide.status || 'draft'} · {activeSlide.owner || 'Team'}
-                    {deckState.brandKit.locked ? ' · Brand Locked' : ''}
+                <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                  <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    <span>
+                      {activeSlide.status || 'draft'} · {activeSlide.owner || 'Team'}
+                      {deckState.brandKit.locked ? ' · Brand Locked' : ''}
+                    </span>
+                    <span data-testid="deck-speaking-budget" className="hidden sm:inline tabular-nums opacity-80">
+                      · ~{speakingBudget.formattedTotal} deck
+                    </span>
+                    {(activeSlide.poll || (activeSlide.wordCloudEntries && activeSlide.wordCloudEntries.length > 0)) && (
+                      <button
+                        type="button"
+                        data-testid="deck-reset-poll-btn"
+                        onClick={() => {
+                          commitDeckState(resetDeckSlidePollVotes(deckState, activeSlide.id));
+                          showToast('Reset live poll & word cloud responses');
+                        }}
+                        className="ml-1 underline hover:text-[var(--velum-ink)] cursor-pointer normal-case"
+                      >
+                        Reset responses
+                      </button>
+                    )}
                   </div>
                   <StudioSegmentedControl
                     ariaLabel="Slide View Format"
@@ -1296,6 +1507,9 @@ export function DeckStudioApp({
                     }}
                     onOpenPortalScene={onSwitchScene}
                     onRequestPickPortal={() => setPortalModalOpen(true)}
+                    onUpdateSlide={(patch) =>
+                      commitDeckState(updateDeckSlide(deckState, activeSlide.id, patch))
+                    }
                   />
                 </div>
 
@@ -1378,6 +1592,20 @@ export function DeckStudioApp({
                   </>
                 )}
               </div>
+              <DeckAiCommandBar
+                activeSlideTitle={activeSlide.title}
+                flaggedCount={readabilityIssues.length}
+                loading={copilotLoading}
+                error={copilotError}
+                pendingPatch={pendingAiPatch}
+                onSubmitPrompt={handleCopilotSubmit}
+                onAutoCondense={handleAutoCondenseDense}
+                onApplyPendingPatch={handleApplyPendingPatch}
+                onDiscardPendingPatch={() => setPendingAiPatch(null)}
+                onClearError={() => setCopilotError(null)}
+                inputRef={aiCommandInputRef}
+              />
+              </div>
             )}
 
             {/* RIGHT SLIDE INSPECTOR (Edit mode on Desktop) */}
@@ -1412,7 +1640,7 @@ export function DeckStudioApp({
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-bg)] text-[12px] font-medium shadow-[var(--shadow-l3)] whitespace-nowrap velum-animate-in"
+            className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-bg)] text-[12px] font-medium shadow-[var(--shadow-l3)] whitespace-nowrap velum-animate-in"
           >
             {toastMsg}
           </div>

@@ -1360,6 +1360,26 @@ export function FlowSwimlaneCanvas({
                   {node.label}
                 </div>
 
+                {/* AI Execution Mode Badge */}
+                {node.aiConfig && (
+                  <div
+                    data-testid={`flow-node-ai-badge-${node.id}`}
+                    className={`mt-0.5 inline-flex w-fit items-center gap-1 px-1.5 py-[1px] rounded-[4px] font-mono text-[8.5px] font-bold uppercase tracking-[0.04em] ${
+                      node.aiConfig.mode === 'autonomous'
+                        ? 'bg-[#ede9fe] text-[#5b21b6] border border-[#c4b5fd]'
+                        : node.aiConfig.mode === 'copilot'
+                        ? 'bg-[#e0f2fe] text-[#075985] border border-[#7dd3fc]'
+                        : 'bg-[#fef3c7] text-[#92400e] border border-[#fcd34d]'
+                    }`}
+                  >
+                    {node.aiConfig.mode === 'autonomous'
+                      ? '✦ AI Agent'
+                      : node.aiConfig.mode === 'copilot'
+                      ? '✦ AI Copilot'
+                      : 'Human Gate'}
+                  </div>
+                )}
+
                 {/* Expanded Sub-Process Inline Preview */}
                 {node.type === 'call_subprocess' && node.expanded && (
                   <div className="mt-1 pt-1 border-t border-[#000000]/15 text-[10px] font-mono opacity-80 truncate">

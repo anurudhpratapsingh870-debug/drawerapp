@@ -4,6 +4,7 @@ import {
   createTraceUnderlayElement,
   freedrawToSvgFragment,
   traceMonochromeContourPaths,
+  traceMultiColorMarkerPaths,
 } from '../../utils/traceEngine';
 import { IconClose, IconImage, IconLayers, IconSpark, IconUpload } from '../icons/VelumIcons';
 
@@ -25,12 +26,15 @@ interface LoadedBitmap {
   sampleWidth: number;
   sampleHeight: number;
   luma: Uint8Array;
+  rgba: Uint8ClampedArray;
 }
+
+type VectorEdgeMode = 'dark-ink' | 'sobel-edge' | 'multi-color';
 
 function buildSampleSketchDataUrl(): string {
   const canvas = document.createElement('canvas');
-  canvas.width = 420;
-  canvas.height = 280;
+  canvas.width = 480;
+  canvas.height = 300;
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
   ctx.fillStyle = '#ffffff';
@@ -42,24 +46,27 @@ function buildSampleSketchDataUrl(): string {
   ctx.lineJoin = 'round';
 
   // Left card
-  ctx.strokeRect(42, 84, 118, 92);
-  // Arrow to diamond
+  ctx.strokeRect(48, 92, 128, 98);
+  // Arrow to circle (blue marker accent)
+  ctx.strokeStyle = '#2563eb';
   ctx.beginPath();
-  ctx.moveTo(160, 130);
-  ctx.lineTo(208, 130);
-  ctx.lineTo(196, 120);
-  ctx.moveTo(208, 130);
-  ctx.lineTo(196, 140);
+  ctx.moveTo(176, 141);
+  ctx.lineTo(232, 141);
+  ctx.lineTo(218, 129);
+  ctx.moveTo(232, 141);
+  ctx.lineTo(218, 153);
   ctx.stroke();
 
   // Decision circle
+  ctx.strokeStyle = '#111827';
   ctx.beginPath();
-  ctx.arc(262, 130, 44, 0, Math.PI * 2);
+  ctx.arc(288, 141, 48, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Star accent top-right
+  // Highlighted endpoint circle (red marker accent)
+  ctx.strokeStyle = '#dc2626';
   ctx.beginPath();
-  ctx.arc(360, 130, 28, 0, Math.PI * 2);
+  ctx.arc(402, 141, 32, 0, Math.PI * 2);
   ctx.stroke();
   return canvas.toDataURL('image/png');
 }
@@ -70,7 +77,7 @@ function sampleImageToBitmap(dataUrl: string): Promise<LoadedBitmap> {
     img.onload = () => {
       const nw = Math.max(16, img.naturalWidth || img.width || 400);
       const nh = Math.max(16, img.naturalHeight || img.height || 300);
-      const maxDim = 220;
+      const maxDim = 400;
       const scale = Math.min(1, maxDim / Math.max(nw, nh));
       const sw = Math.max(16, Math.round(nw * scale));
       const sh = Math.max(16, Math.round(nh * scale));
@@ -87,7 +94,7 @@ function sampleImageToBitmap(dataUrl: string): Promise<LoadedBitmap> {
       ctx.fillRect(0, 0, sw, sh);
       ctx.drawImage(img, 0, 0, sw, sh);
 
-      const rgba = ctx.getImageData(0, 0, sw, sh).data;
+      const rgba = new Uint8ClampedArray(ctx.getImageData(0, 0, sw, sh).data);
       const luma = new Uint8Array(sw * sh);
       for (let i = 0; i < sw * sh; i++) {
         const idx = i * 4;
@@ -105,6 +112,7 @@ function sampleImageToBitmap(dataUrl: string): Promise<LoadedBitmap> {
         sampleWidth: sw,
         sampleHeight: sh,
         luma,
+        rgba,
       });
     };
     img.onerror = () => reject(new Error('Could not decode image'));
@@ -125,9 +133,15 @@ export function TraceReferenceModal({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<'underlay' | 'vectorize'>('vectorize');
   const [underlayOpacity, setUnderlayOpacity] = useState(34);
-  const [edgeMode, setEdgeMode] = useState<'dark-ink' | 'sobel-edge'>('dark-ink');
+  const [edgeMode, setEdgeMode] = useState<VectorEdgeMode>('dark-ink');
+  const [traceStyle, setTraceStyle] = useState<'centerline' | 'outline'>('centerline');
   const [threshold, setThreshold] = useState(145);
-  const [simplifyEps, setSimplifyEps] = useState(1.3);
+  const [contrastBoost, setContrastBoost] = useState(0);
+  const [simplifyEps, setSimplifyEps] = useState(1.2);
+  const [maxStrokes, setMaxStrokes] = useState(240);
+  const [previewZoom, setPreviewZoom] = useState<1 | 2 | 3>(1);
+  const [showCompareOverlay, setShowCompareOverlay] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
   const [bitmap, setBitmap] = useState<LoadedBitmap | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -171,6 +185,25 @@ export function TraceReferenceModal({
     const scale = targetSpan / Math.max(bitmap.sampleWidth, bitmap.sampleHeight);
     const drawnW = bitmap.sampleWidth * scale;
     const drawnH = bitmap.sampleHeight * scale;
+    const targetOrigin = {
+      x: Math.round(viewportCenter.x - drawnW / 2),
+      y: Math.round(viewportCenter.y - drawnH / 2),
+    };
+
+    if (edgeMode === 'multi-color') {
+      return traceMultiColorMarkerPaths(bitmap.rgba, bitmap.sampleWidth, bitmap.sampleHeight, {
+        threshold: Math.min(230, threshold + 20),
+        traceStyle,
+        contrastBoost,
+        minChainLength: 4,
+        simplifyEpsilon: simplifyEps,
+        targetScale: scale,
+        targetOrigin,
+        strokeWidth: Math.max(1.5, strokeWidth),
+        maxStrokes,
+      });
+    }
+
     return traceMonochromeContourPaths(
       bitmap.luma,
       bitmap.sampleWidth,
@@ -178,19 +211,30 @@ export function TraceReferenceModal({
       {
         threshold,
         edgeMode,
+        traceStyle,
+        contrastBoost,
         minChainLength: 4,
         simplifyEpsilon: simplifyEps,
         targetScale: scale,
-        targetOrigin: {
-          x: Math.round(viewportCenter.x - drawnW / 2),
-          y: Math.round(viewportCenter.y - drawnH / 2),
-        },
+        targetOrigin,
         strokeColor,
         strokeWidth: Math.max(1.5, strokeWidth),
-        maxStrokes: 140,
+        maxStrokes,
       }
     );
-  }, [bitmap, mode, threshold, edgeMode, simplifyEps, viewportCenter, strokeColor, strokeWidth]);
+  }, [
+    bitmap,
+    mode,
+    threshold,
+    edgeMode,
+    traceStyle,
+    contrastBoost,
+    simplifyEps,
+    maxStrokes,
+    viewportCenter,
+    strokeColor,
+    strokeWidth,
+  ]);
 
   const previewSvg = useMemo(() => {
     if (!bitmap || previewStrokes.length === 0) return '';
@@ -238,7 +282,7 @@ export function TraceReferenceModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-3.5">
           <input
             ref={fileInputRef}
             type="file"
@@ -251,13 +295,34 @@ export function TraceReferenceModal({
             }}
           />
 
-          {/* Dropzone / Loader */}
-          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-[8px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/45">
+          {/* Dropzone / Loader with drag-and-drop */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragOver(true);
+            }}
+            onDragLeave={() => setIsDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragOver(false);
+              const file = e.dataTransfer.files?.[0];
+              if (file && file.type.startsWith('image/')) {
+                handleFile(file);
+              } else if (file) {
+                setLoadError('Please drop a PNG, JPG, SVG, or WebP image.');
+              }
+            }}
+            className={`flex flex-wrap items-center justify-between gap-2 p-3 rounded-[8px] border border-dashed transition-colors ${
+              isDragOver
+                ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)]/50'
+                : 'border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/45'
+            }`}
+          >
             <div className="space-y-0.5">
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">
                 {bitmap
-                  ? `Loaded ${bitmap.naturalWidth}×${bitmap.naturalHeight}px reference`
-                  : 'Upload photo, napkin sketch, or UI screenshot'}
+                  ? `Loaded ${bitmap.naturalWidth}×${bitmap.naturalHeight}px · sampled at ${bitmap.sampleWidth}×${bitmap.sampleHeight}px`
+                  : 'Drop or upload a photo, napkin sketch, or whiteboard'}
               </div>
               <p className="text-[11px] text-[var(--velum-ink-muted)]">
                 Runs 100% locally in your browser — trace by hand or vectorize contours into ink paths.
@@ -285,20 +350,20 @@ export function TraceReferenceModal({
           </div>
 
           {loadError && (
-            <div className="p-2.5 rounded-[8px] bg-rose-500/10 border border-rose-500/30 text-[11.5px] text-rose-700 dark:text-rose-300">
+            <div className="p-2.5 rounded-[8px] border border-[var(--velum-danger,#dc2626)]/35 bg-[var(--velum-danger,#dc2626)]/10 text-[11.5px] text-[var(--velum-danger,#dc2626)]">
               {loadError}
             </div>
           )}
 
           {/* Mode Tabs */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
             <button
               type="button"
               data-testid="trace-mode-vectorize"
               onClick={() => setMode('vectorize')}
-              className={`h-8 rounded-[8px] text-[12px] font-medium cursor-pointer transition-colors ${
+              className={`h-8 rounded-[6px] text-[12px] font-medium cursor-pointer transition-colors ${
                 mode === 'vectorize'
-                  ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-xs'
+                  ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -308,9 +373,9 @@ export function TraceReferenceModal({
               type="button"
               data-testid="trace-mode-underlay"
               onClick={() => setMode('underlay')}
-              className={`h-8 rounded-[8px] text-[12px] font-medium cursor-pointer transition-colors ${
+              className={`h-8 rounded-[6px] text-[12px] font-medium cursor-pointer transition-colors ${
                 mode === 'underlay'
-                  ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-xs'
+                  ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -321,96 +386,207 @@ export function TraceReferenceModal({
           {/* Controls & Live Preview */}
           {mode === 'vectorize' ? (
             <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-[8px] bg-[var(--velum-surface-muted)]/45 border border-[var(--velum-border)]">
-                <div className="space-y-1">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                    Edge Detection
+              <div className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)]/45 border border-[var(--velum-border)] space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      Detection Mode
+                    </div>
+                    <div className="grid grid-cols-3 gap-1 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)]">
+                      {([
+                        { id: 'dark-ink', label: 'Dark Lines' },
+                        { id: 'sobel-edge', label: 'Edges' },
+                        { id: 'multi-color', label: 'Markers' },
+                      ] as const).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setEdgeMode(opt.id)}
+                          className={`h-6.5 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
+                            edgeMode === opt.id
+                              ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
+                              : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setEdgeMode('dark-ink')}
-                      className={`h-7 rounded-[6px] text-[11px] font-medium cursor-pointer ${
-                        edgeMode === 'dark-ink'
-                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                          : 'bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)]'
-                      }`}
-                    >
-                      Dark Lines
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEdgeMode('sobel-edge')}
-                      className={`h-7 rounded-[6px] text-[11px] font-medium cursor-pointer ${
-                        edgeMode === 'sobel-edge'
-                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                          : 'bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)]'
-                      }`}
-                    >
-                      Photo Edges
-                    </button>
+
+                  <div className="space-y-1">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      Line Extraction
+                    </div>
+                    <div className="grid grid-cols-2 gap-1 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)]">
+                      {([
+                        { id: 'centerline', label: 'Centerline' },
+                        { id: 'outline', label: 'Outline' },
+                      ] as const).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setTraceStyle(opt.id)}
+                          className={`h-6.5 rounded-[5px] text-[11px] font-medium cursor-pointer transition-colors ${
+                            traceStyle === opt.id
+                              ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
+                              : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[10.5px]">
-                    <span className="font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                      Threshold
-                    </span>
-                    <span className="font-mono-tabular">{threshold}</span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className="font-semibold uppercase tracking-[0.04em] text-[var(--velum-ink-muted)]">
+                        Threshold
+                      </span>
+                      <span className="font-mono-tabular">{threshold}</span>
+                    </div>
+                    <input
+                      type="range"
+                      aria-label="Trace Threshold"
+                      min={50}
+                      max={220}
+                      value={threshold}
+                      onChange={(e) => setThreshold(Number(e.target.value))}
+                      className="w-full accent-[var(--velum-accent)] cursor-pointer"
+                    />
                   </div>
-                  <input
-                    type="range"
-                    aria-label="Trace Threshold"
-                    min={50}
-                    max={220}
-                    value={threshold}
-                    onChange={(e) => setThreshold(Number(e.target.value))}
-                    className="w-full accent-[#2563eb] cursor-pointer"
-                  />
-                </div>
 
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[10.5px]">
-                    <span className="font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-                      Simplification
-                    </span>
-                    <span className="font-mono-tabular">{simplifyEps.toFixed(1)}px</span>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className="font-semibold uppercase tracking-[0.04em] text-[var(--velum-ink-muted)]">
+                        Contrast
+                      </span>
+                      <span className="font-mono-tabular">{contrastBoost}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      aria-label="Contrast Boost"
+                      min={0}
+                      max={100}
+                      value={contrastBoost}
+                      onChange={(e) => setContrastBoost(Number(e.target.value))}
+                      className="w-full accent-[var(--velum-accent)] cursor-pointer"
+                    />
                   </div>
-                  <input
-                    type="range"
-                    aria-label="Contour Simplification"
-                    min={0.5}
-                    max={4.0}
-                    step={0.1}
-                    value={simplifyEps}
-                    onChange={(e) => setSimplifyEps(Number(e.target.value))}
-                    className="w-full accent-[#2563eb] cursor-pointer"
-                  />
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className="font-semibold uppercase tracking-[0.04em] text-[var(--velum-ink-muted)]">
+                        Simplify
+                      </span>
+                      <span className="font-mono-tabular">{simplifyEps.toFixed(1)}px</span>
+                    </div>
+                    <input
+                      type="range"
+                      aria-label="Contour Simplification"
+                      min={0.5}
+                      max={4.0}
+                      step={0.1}
+                      value={simplifyEps}
+                      onChange={(e) => setSimplifyEps(Number(e.target.value))}
+                      className="w-full accent-[var(--velum-accent)] cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className="font-semibold uppercase tracking-[0.04em] text-[var(--velum-ink-muted)]">
+                        Max Paths
+                      </span>
+                      <span className="font-mono-tabular">{maxStrokes}</span>
+                    </div>
+                    <input
+                      type="range"
+                      aria-label="Max Vector Paths"
+                      min={60}
+                      max={400}
+                      step={20}
+                      value={maxStrokes}
+                      onChange={(e) => setMaxStrokes(Number(e.target.value))}
+                      className="w-full accent-[var(--velum-accent)] cursor-pointer"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="h-52 rounded-[8px] border border-[var(--velum-border)] bg-white dark:bg-[#111318] flex items-center justify-center overflow-hidden p-3">
-                {bitmap ? (
-                  previewStrokes.length > 0 ? (
-                    <div
-                      data-testid="trace-vector-preview"
-                      className="w-full h-full flex items-center justify-center"
-                      dangerouslySetInnerHTML={{ __html: previewSvg }}
-                    />
-                  ) : (
-                    <div className="text-[11.5px] text-[var(--velum-ink-muted)]">
-                      No strokes above threshold — increase Threshold or switch to Photo Edges.
-                    </div>
-                  )
-                ) : (
-                  <div className="text-center space-y-1.5 text-[var(--velum-ink-muted)]">
-                    <IconImage className="w-6 h-6 mx-auto opacity-50" />
-                    <div className="text-[11.5px]">
-                      Choose an image or click <strong>Load Sample</strong> to preview vectorized ink paths.
+              <div className="space-y-1.5">
+                {bitmap && (
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--velum-ink-secondary)]">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={showCompareOverlay}
+                        onChange={(e) => setShowCompareOverlay(e.target.checked)}
+                        className="rounded accent-[var(--velum-accent)]"
+                      />
+                      <span>Overlay original photo</span>
+                    </label>
+                    <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)]">
+                      {([1, 2, 3] as const).map((z) => (
+                        <button
+                          key={z}
+                          type="button"
+                          onClick={() => setPreviewZoom(z)}
+                          className={`px-2 py-0.5 rounded-[4px] font-mono-tabular text-[10.5px] cursor-pointer ${
+                            previewZoom === z
+                              ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold'
+                              : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                          }`}
+                        >
+                          {z}x
+                        </button>
+                      ))}
                     </div>
                   </div>
                 )}
+
+                <div className="relative h-56 rounded-[8px] border border-[var(--velum-border)] bg-white dark:bg-[#111318] flex items-center justify-center overflow-auto p-3">
+                  {bitmap ? (
+                    previewStrokes.length > 0 ? (
+                      <div
+                        className="relative flex items-center justify-center transition-transform origin-center"
+                        style={{
+                          width: `${previewZoom * 100}%`,
+                          height: `${previewZoom * 100}%`,
+                          minWidth: '100%',
+                          minHeight: '100%',
+                        }}
+                      >
+                        {showCompareOverlay && (
+                          <img
+                            src={bitmap.dataUrl}
+                            alt="Original reference overlay"
+                            className="absolute inset-0 w-full h-full object-contain opacity-30 pointer-events-none select-none"
+                          />
+                        )}
+                        <div
+                          data-testid="trace-vector-preview"
+                          className="relative w-full h-full flex items-center justify-center"
+                          dangerouslySetInnerHTML={{ __html: previewSvg }}
+                        />
+                      </div>
+                    ) : (
+                      <div className="text-[11.5px] text-[var(--velum-ink-muted)]">
+                        No strokes above threshold — raise Threshold, increase Contrast, or switch to Edges.
+                      </div>
+                    )
+                  ) : (
+                    <div className="text-center space-y-1.5 text-[var(--velum-ink-muted)]">
+                      <IconImage className="w-6 h-6 mx-auto opacity-50" />
+                      <div className="text-[11.5px]">
+                        Drop an image or click <strong>Load Sample</strong> to preview vectorized ink paths.
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           ) : (
@@ -430,11 +606,11 @@ export function TraceReferenceModal({
                   max={90}
                   value={underlayOpacity}
                   onChange={(e) => setUnderlayOpacity(Number(e.target.value))}
-                  className="w-full accent-[#2563eb] cursor-pointer"
+                  className="w-full accent-[var(--velum-accent)] cursor-pointer"
                 />
               </div>
 
-              <div className="h-52 rounded-[8px] border border-[var(--velum-border)] bg-[#FAF7F2] dark:bg-[#111318] flex items-center justify-center overflow-hidden p-3">
+              <div className="h-56 rounded-[8px] border border-[var(--velum-border)] bg-[#FAF7F2] dark:bg-[#111318] flex items-center justify-center overflow-hidden p-3">
                 {bitmap ? (
                   <img
                     src={bitmap.dataUrl}

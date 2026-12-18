@@ -6,6 +6,7 @@ import {
   PlanPrioritizationFramework,
   PlanQuadrantId,
   PlanSquad,
+  computeArrWeightedRiceScore,
   computeRiceScore,
   computeTotalCustomerArr,
   computeWsjfScore,
@@ -21,6 +22,7 @@ interface PlanPrioritizeViewProps {
   selectedItemId: string | null;
   onSelectItem: (id: string) => void;
   onUpdateItem: (id: string, patch: Partial<PlanItem>) => void;
+  onPromoteTopScored?: (itemIds: string[]) => void;
 }
 
 const QUADRANT_META: Record<
@@ -55,8 +57,9 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
   selectedItemId,
   onSelectItem,
   onUpdateItem,
+  onPromoteTopScored,
 }) => {
-  const [framework, setFramework] = useState<PlanPrioritizationFramework>('rice');
+  const [framework, setFramework] = useState<PlanPrioritizationFramework | 'rice_arr'>('rice');
   const [quadrantFilter, setQuadrantFilter] = useState<PlanQuadrantId | 'all'>('all');
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -67,10 +70,11 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
     const active = items.filter((i) => i.status !== 'triage');
     const enriched = active.map((item) => {
       const riceScore = computeRiceScore(item);
+      const riceArrScore = computeArrWeightedRiceScore(item);
       const wsjfScore = computeWsjfScore(item);
       const arr = computeTotalCustomerArr(item);
       const pos = getNormalizedImpactEffort(item);
-      return { item, riceScore, wsjfScore, arr, ...pos };
+      return { item, riceScore, riceArrScore, wsjfScore, arr, ...pos };
     });
 
     const filtered =
@@ -79,9 +83,22 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
         : enriched.filter((e) => e.quadrant === quadrantFilter);
 
     return filtered.sort((a, b) =>
-      framework === 'rice' ? b.riceScore - a.riceScore : b.wsjfScore - a.wsjfScore
+      framework === 'rice'
+        ? b.riceScore - a.riceScore
+        : framework === 'rice_arr'
+        ? b.riceArrScore - a.riceArrScore
+        : b.wsjfScore - a.wsjfScore
     );
   }, [items, framework, quadrantFilter]);
+
+  const promotableBacklogIds = useMemo(
+    () =>
+      rankedItems
+        .filter((e) => e.item.status === 'backlog')
+        .slice(0, 3)
+        .map((e) => e.item.id),
+    [rankedItems]
+  );
 
   const totalBackedArr = useMemo(
     () => rankedItems.reduce((s, e) => s + e.arr, 0),
@@ -130,7 +147,16 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                 onClick={() => setFramework('rice')}
                 className="calque-segment-btn"
               >
-                RICE Scoring
+                RICE
+              </button>
+              <button
+                type="button"
+                data-testid="prioritize-rice-arr-btn"
+                data-active={framework === 'rice_arr' ? 'true' : 'false'}
+                onClick={() => setFramework('rice_arr')}
+                className="calque-segment-btn"
+              >
+                RICE + ARR
               </button>
               <button
                 type="button"
@@ -138,7 +164,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                 onClick={() => setFramework('wsjf')}
                 className="calque-segment-btn"
               >
-                WSJF (Cost of Delay)
+                WSJF
               </button>
             </div>
 
@@ -160,18 +186,32 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-4 text-xs tabular-nums">
+          <div className="flex items-center gap-3 text-xs tabular-nums">
             <div className="flex items-center gap-1.5 text-[var(--velum-ink-muted)]">
               <DollarSign className="w-3.5 h-3.5 text-[var(--velum-pine)]" />
               <span>Backed ARR:</span>
               <span className="font-semibold text-[var(--velum-ink)]">{formatUsdCompact(totalBackedArr)}</span>
             </div>
-            <div className="text-[var(--velum-ink-muted)]">
+            <div className="hidden sm:block text-[var(--velum-ink-muted)]">
               Formula:{' '}
               <span className="font-mono text-[11px] text-[var(--velum-ink)]">
-                {framework === 'rice' ? '(R × I × C%) / E' : '(BV + TC + RR) / Size'}
+                {framework === 'rice'
+                  ? '(R × I × C%) / E'
+                  : framework === 'rice_arr'
+                  ? 'RICE × (1 + ARR/$200k)'
+                  : '(BV + TC + RR) / Size'}
               </span>
             </div>
+            {onPromoteTopScored && promotableBacklogIds.length > 0 && (
+              <button
+                type="button"
+                data-testid="prioritize-promote-top-btn"
+                onClick={() => onPromoteTopScored(promotableBacklogIds)}
+                className="calque-btn-primary h-[28px] text-[11.5px]"
+              >
+                Promote Top {promotableBacklogIds.length}
+              </button>
+            )}
           </div>
         </div>
 
@@ -273,27 +313,75 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                 {/* Draggable Item Nodes (de-overlapped cleanly below quadrant headers) */}
                 {(() => {
                   const placed: Array<{ x: number; y: number }> = [];
-                  return rankedItems.map(({ item, impactPct, effortPct, arr }, idx) => {
-                    // Map impact 0..100 into plot Y [56..270] so nodes never collide with top/bottom quadrant headers
-                    let cx = 62 + (effortPct / 100) * 356;
-                    let cy = 58 + (1 - impactPct / 100) * 206;
+                  const candidates = [
+                    [0, 0],
+                    [0, 38],
+                    [58, 0],
+                    [0, -38],
+                    [-58, 0],
+                    [58, 38],
+                    [-58, 38],
+                    [58, -38],
+                    [-58, -38],
+                    [116, 0],
+                    [0, 76],
+                    [116, 38],
+                    [58, 76],
+                    [-116, 0],
+                    [0, -76],
+                    [-58, 76],
+                    [116, 76],
+                    [174, 0],
+                    [0, 114],
+                    [174, 38],
+                    [116, -38],
+                    [-116, 38],
+                  ];
+                  return rankedItems.map(({ item, impactPct, effortPct, arr }) => {
+                    // Map impact 0..100 into plot Y [58..264] so nodes never collide with top/bottom quadrant headers
+                    const baseX = 76 + (effortPct / 100) * 326;
+                    const baseY = 60 + (1 - impactPct / 100) * 202;
 
-                    // Deterministic micro-offset if another dot sits within 28px horizontally and 18px vertically
-                    for (let tries = 0; tries < 6; tries++) {
-                      const tooClose = placed.some(
-                        (p) => Math.abs(p.x - cx) < 34 && Math.abs(p.y - cy) < 22
+                    let cx = baseX;
+                    let cy = baseY;
+                    let foundClear = false;
+                    let bestMinDist = -1;
+
+                    for (const [dx, dy] of candidates) {
+                      const candX = Math.max(76, Math.min(402, baseX + dx));
+                      const candY = Math.max(60, Math.min(264, baseY + dy));
+                      const collides = placed.some(
+                        (p) => Math.abs(p.x - candX) < 56 && Math.abs(p.y - candY) < 38
                       );
-                      if (!tooClose) break;
-                      const dir = tries % 2 === 0 ? 1 : -1;
-                      cy = Math.max(58, Math.min(266, cy + dir * 20));
-                      cx = Math.max(66, Math.min(416, cx + (idx % 2 === 0 ? 12 : -12)));
+                      if (!collides) {
+                        cx = candX;
+                        cy = candY;
+                        foundClear = true;
+                        break;
+                      }
+                      const minDist = placed.reduce(
+                        (min, p) => Math.min(min, Math.hypot(p.x - candX, p.y - candY)),
+                        Infinity
+                      );
+                      if (minDist > bestMinDist) {
+                        bestMinDist = minDist;
+                        cx = candX;
+                        cy = candY;
+                      }
+                    }
+                    if (!foundClear && placed.length === 0) {
+                      cx = baseX;
+                      cy = baseY;
                     }
                     placed.push({ x: cx, y: cy });
 
                     const isSelected = selectedItemId === item.id;
                     const squad = squadMap.get(item.squadId);
                     const radius = arr >= 100000 ? 10 : arr > 0 ? 8.5 : 7;
-                    const labelBelow = cy < 72;
+                    const nearbyAbove = placed.slice(0, -1).some(
+                      (p) => Math.abs(p.x - cx) < 56 && p.y < cy && cy - p.y < 42
+                    );
+                    const labelBelow = cy < 74 || nearbyAbove;
 
                     return (
                       <g
@@ -318,15 +406,18 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                         <circle
                           r={radius}
                           fill={squad?.color || '#d4d4d8'}
-                          stroke="#000000"
+                          stroke="#101828"
                           strokeWidth={isSelected ? 2 : 1.25}
                         />
                         <text
-                          y={labelBelow ? radius + 11 : -radius - 4}
+                          y={labelBelow ? radius + 12 : -radius - 5}
                           textAnchor="middle"
                           fontSize="8.5"
                           fontWeight="700"
                           fill="currentColor"
+                          stroke="var(--velum-surface)"
+                          strokeWidth="3"
+                          paintOrder="stroke"
                         >
                           {item.key}
                         </text>
@@ -344,7 +435,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
               <div className="flex items-center gap-2">
                 <ArrowUpDown className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
                 <h2 className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
-                  Ranked {framework.toUpperCase()} Backlog ({rankedItems.length})
+                  Ranked {framework === 'rice_arr' ? 'RICE + ARR' : framework.toUpperCase()} Backlog ({rankedItems.length})
                 </h2>
               </div>
               <span className="text-[11px] text-[var(--velum-ink-muted)] inline-flex items-center gap-1">
@@ -358,7 +449,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                   <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[10px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
                     <th className="py-2.5 px-3 w-10">#</th>
                     <th className="py-2.5 px-3">Work Item</th>
-                    {framework === 'rice' ? (
+                    {framework === 'rice' || framework === 'rice_arr' ? (
                       <>
                         <th className="py-2.5 px-2 text-right">Reach</th>
                         <th className="py-2.5 px-2 text-right">Impact</th>
@@ -378,7 +469,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--velum-border)]">
-                  {rankedItems.map(({ item, riceScore, wsjfScore, arr, quadrant }, idx) => {
+                  {rankedItems.map(({ item, riceScore, riceArrScore, wsjfScore, arr, quadrant }, idx) => {
                     const rice = getDefaultRiceForItem(item);
                     const wsjf = getDefaultWsjfForItem(item);
                     const isSelected = selectedItemId === item.id;
@@ -414,7 +505,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                           </div>
                         </td>
 
-                        {framework === 'rice' ? (
+                        {framework === 'rice' || framework === 'rice_arr' ? (
                           <>
                             <td className="py-2 px-1.5 text-right" onClick={(e) => e.stopPropagation()}>
                               <input
@@ -544,7 +635,11 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                           {arr > 0 ? formatUsdCompact(arr) : '—'}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono font-bold text-[var(--velum-ink)]">
-                          {framework === 'rice' ? riceScore.toLocaleString() : wsjfScore.toFixed(1)}
+                          {framework === 'rice'
+                            ? riceScore.toLocaleString()
+                            : framework === 'rice_arr'
+                            ? riceArrScore.toLocaleString()
+                            : wsjfScore.toFixed(1)}
                         </td>
                       </tr>
                     );

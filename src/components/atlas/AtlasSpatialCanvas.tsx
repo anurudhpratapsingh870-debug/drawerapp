@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ATLAS_PRIORITY_META,
   ATLAS_STATUS_META,
@@ -46,6 +46,8 @@ export function AtlasSpatialCanvas({
   isPresentation = false,
 }: AtlasSpatialCanvasProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [zoomPct, setZoomPct] = useState(100);
+  const zoomScale = zoomPct / 100;
   const mode =
     state.viewMode === 'tree' ||
     state.viewMode === 'fishbone' ||
@@ -180,6 +182,7 @@ export function AtlasSpatialCanvas({
       : 'atlas-mindmap-canvas';
 
   return (
+    <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
     <div
       ref={scrollRef}
       data-testid={canvasTestId}
@@ -189,12 +192,20 @@ export function AtlasSpatialCanvas({
           : 'bg-[var(--velum-canvas-bg,var(--velum-bg))] text-[var(--velum-ink)]'
       }`}
     >
-      {/* Subtle dot-grid backdrop */}
+      {/* Subtle dot-grid backdrop with zoom wrapper */}
       <div
-        className="relative mx-auto"
+        className="relative mx-auto mt-12 mb-24"
+        style={{
+          width: Math.round(layout.width * zoomScale),
+          height: Math.round(layout.height * zoomScale),
+        }}
+      >
+      <div
+        className="relative origin-top-left"
         style={{
           width: layout.width,
           height: layout.height,
+          transform: zoomScale === 1 ? undefined : `scale(${zoomScale})`,
           backgroundImage:
             skeletonTheme === 'print'
               ? 'none'
@@ -620,6 +631,7 @@ export function AtlasSpatialCanvas({
           );
         })}
       </div>
+      </div>
 
       {/* FLOATING PARKING LOT PANEL (WHEN FLOATING TOPICS EXIST) */}
       {!isPresentation && floatingNodes.length > 0 && (
@@ -664,7 +676,7 @@ export function AtlasSpatialCanvas({
       {!isPresentation && filterMatched && filterMatched.size === 0 && (
         <div
           data-testid="atlas-spatial-empty-filter"
-          className="sticky top-4 left-1/2 -translate-x-1/2 w-fit z-30 mx-auto px-4 py-2.5 rounded-[8px] border border-[var(--velum-danger)]/35 bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] shadow-[var(--shadow-l2)] flex items-center gap-3 text-[12px]"
+          className="sticky top-14 left-1/2 -translate-x-1/2 w-fit z-30 mx-auto px-4 py-2.5 rounded-[8px] border border-[var(--velum-danger)]/35 bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] shadow-[var(--shadow-l2)] flex items-center gap-3 text-[12px]"
         >
           <span>
             No branches or services match &ldquo;{state.searchQuery || `#${state.tagFilter}`}&rdquo;.
@@ -681,20 +693,61 @@ export function AtlasSpatialCanvas({
           )}
         </div>
       )}
+    </div>
 
-      {/* BOTTOM HUD: KEYBOARD SHORTCUTS + SKELETON THEME + PARKING LOT */}
+      {/* TOP HUD: ZOOM CONTROLS + PARKING LOT + SKELETON THEME (leaves bottom clear for AI Command Bar) */}
       {!isPresentation && (
-        <div className="sticky bottom-3 left-2 right-2 px-2 flex flex-wrap items-center justify-between gap-1.5 z-30 pointer-events-none text-[var(--velum-ink)]">
-          <div className="pointer-events-auto hidden sm:flex px-2.5 py-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-elevated)] font-mono text-[10px] text-[var(--velum-ink-secondary)] items-center gap-1.5 shadow-[var(--shadow-l2)] whitespace-nowrap">
-            <span>Tab · Child</span>
-            <span aria-hidden="true">/</span>
-            <span>Enter · Sibling</span>
-            <span aria-hidden="true" className="hidden 2xl:inline">/</span>
-            <span className="hidden 2xl:inline">Shift+Enter · Parent</span>
-            <span className="hidden 2xl:inline" aria-hidden="true">/</span>
-            <span className="hidden 2xl:inline">Alt+↑↓ · Reorder</span>
-            <span aria-hidden="true">/</span>
-            <span>Space · Collapse</span>
+        <div className="absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-1.5 z-20 pointer-events-none text-[var(--velum-ink)]">
+          <div
+            data-testid="atlas-spatial-zoom-controls"
+            className="pointer-events-auto inline-flex items-center gap-0.5 p-0.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-elevated)]/95 backdrop-blur-sm shadow-[var(--shadow-l2)] font-mono text-[10px]"
+          >
+            <button
+              type="button"
+              data-testid="atlas-spatial-zoom-out"
+              onClick={() => setZoomPct((z) => Math.max(50, z - 10))}
+              aria-label="Zoom out"
+              className="w-6 h-6 rounded-[5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer font-semibold"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              data-testid="atlas-spatial-zoom-reset"
+              onClick={() => setZoomPct(100)}
+              title="Reset zoom to 100%"
+              className="h-6 px-1.5 rounded-[5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer tabular-nums min-w-[42px]"
+            >
+              {zoomPct}%
+            </button>
+            <button
+              type="button"
+              data-testid="atlas-spatial-zoom-in"
+              onClick={() => setZoomPct((z) => Math.min(160, z + 10))}
+              aria-label="Zoom in"
+              className="w-6 h-6 rounded-[5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer font-semibold"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              data-testid="atlas-spatial-zoom-fit"
+              onClick={() => {
+                const el = scrollRef.current;
+                if (!el) return;
+                const fit = Math.min(
+                  100,
+                  Math.max(
+                    50,
+                    Math.floor(Math.min((el.clientWidth - 48) / layout.width, (el.clientHeight - 96) / layout.height) * 100)
+                  )
+                );
+                setZoomPct(fit);
+              }}
+              className="h-6 px-1.5 rounded-[5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer text-[var(--velum-ink-secondary)]"
+            >
+              Fit
+            </button>
           </div>
 
           <div className="pointer-events-auto flex items-center gap-1.5 ml-auto">

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   parseSqlDdl,
   parsePrismaSchema,
+  parseDbml,
   parseEraserErdDsl,
   generateSqlDdl,
   generatePrismaSchema,
@@ -10,6 +11,8 @@ import {
   generateEraserErdDsl,
   generateMermaidErd,
   generateDbml,
+  generateSampleSeedSql,
+  classifyColumnSensitivity,
   computeCrowsFootGlyph,
   computeTableFieldPort,
   detectArchitectureDrift,
@@ -21,10 +24,15 @@ import {
   parseInfraDefinitionForDrift,
   convertSqlToEraserDsl,
   convertPrismaToEraserDsl,
+  convertDbmlToEraserDsl,
   serializeElementsToSchemaDocument,
   computeSchemaDiffMigration,
   SchemaDocument,
 } from './schemaEngine';
+import {
+  extractArchitectureModels,
+  evaluateArchitectureRules,
+} from './architectGovernanceEngine';
 
 describe('schemaEngine - SQL DDL Parser', () => {
   it('parses CREATE TABLE with primary key and foreign key references', () => {
@@ -693,6 +701,147 @@ describe('schemaEngine - Prisma/Drizzle Relation Semantics, Drift HCL, Terraform
     const diff = computeSchemaDiffMigration(baseDoc, targetDoc, 'postgresql');
     assert.ok(diff.includes('ALTER TABLE "users" ADD COLUMN "full_name"'));
     assert.ok(diff.includes('CREATE TABLE "audit_logs"'));
+  });
+
+  it('parses DBML with enums, indexes, inline refs, standalone refs, and round-trips cleanly', () => {
+    const dbml = `
+Enum order_status {
+  pending
+  paid
+  shipped
+}
+
+Table users {
+  id uuid [pk]
+  email varchar [not null, unique]
+  Indexes {
+    email [unique]
+  }
+}
+
+Table orders {
+  id uuid [pk]
+  user_id uuid [not null, ref: > users.id]
+  status order_status [not null, default: 'pending']
+  reviewer_id uuid
+  Indexes {
+    (user_id, status)
+  }
+}
+
+Ref: orders.reviewer_id > users.id [delete: cascade]
+`;
+    const parsed = parseDbml(dbml);
+    assert.equal(parsed.enums?.[0]?.name, 'order_status');
+    assert.deepEqual(parsed.enums?.[0]?.values, ['pending', 'paid', 'shipped']);
+    assert.equal(parsed.tables.length, 2);
+
+    const users = parsed.tables.find((t) => t.name === 'users')!;
+    assert.equal(users.columns.find((c) => c.name === 'id')?.isPrimaryKey, true);
+    assert.equal(users.columns.find((c) => c.name === 'email')?.isUnique, true);
+    assert.equal(users.indexes?.[0]?.unique, true);
+
+    const orders = parsed.tables.find((t) => t.name === 'orders')!;
+    assert.equal(orders.columns.find((c) => c.name === 'user_id')?.isForeignKey, true);
+    assert.equal(orders.columns.find((c) => c.name === 'status')?.defaultValue, 'pending');
+    assert.deepEqual(orders.indexes?.[0]?.columns, ['user_id', 'status']);
+
+    const cascadeRef = parsed.relationships.find((r) => r.fromColumn === 'reviewer_id');
+    assert.equal(cascadeRef?.onDelete, 'CASCADE');
+
+    const dsl = convertDbmlToEraserDsl(dbml);
+    assert.ok(dsl.includes('users {'));
+    assert.ok(dsl.includes('orders {'));
+    assert.ok(dsl.includes('orders.user_id'));
+
+    const roundTrip = parseDbml(generateDbml(parsed));
+    assert.equal(roundTrip.tables.length, 2);
+    assert.equal(roundTrip.enums?.[0]?.name, 'order_status');
+    assert.equal(roundTrip.relationships.length, 2);
+  });
+
+  it('emits Drizzle relations helpers and $inferSelect / $inferInsert row types', () => {
+    const sql = `
+      CREATE TABLE users (
+        id uuid PRIMARY KEY,
+        email text NOT NULL UNIQUE
+      );
+      CREATE TABLE posts (
+        id uuid PRIMARY KEY,
+        author_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        title text NOT NULL
+      );
+    `;
+    const doc = parseSqlDdl(sql, 'postgresql');
+    const drizzle = generateDrizzleSchema(doc, 'postgresql');
+    assert.ok(drizzle.includes("import { relations } from 'drizzle-orm';"));
+    assert.ok(drizzle.includes('export const usersRelations = relations(users,'));
+    assert.ok(drizzle.includes('export const postsRelations = relations(posts,'));
+    assert.ok(drizzle.includes('many(posts)'));
+    assert.ok(drizzle.includes('one(users,'));
+    assert.ok(drizzle.includes('export type Users = typeof users.$inferSelect;'));
+    assert.ok(drizzle.includes('export type NewUsers = typeof users.$inferInsert;'));
+    assert.ok(drizzle.includes('export type Posts = typeof posts.$inferSelect;'));
+    assert.ok(drizzle.includes('export type NewPosts = typeof posts.$inferInsert;'));
+  });
+
+  it('classifies column sensitivity tiers and generates typed sample seed SQL', () => {
+    assert.equal(classifyColumnSensitivity('email'), 'PII');
+    assert.equal(classifyColumnSensitivity('full_name'), 'PII');
+    assert.equal(classifyColumnSensitivity('card_number'), 'PCI');
+    assert.equal(classifyColumnSensitivity('api_key'), 'SECRET');
+    assert.equal(classifyColumnSensitivity('password_hash'), 'SECRET');
+    assert.equal(classifyColumnSensitivity('title'), null);
+
+    const doc: SchemaDocument = {
+      dialect: 'postgresql',
+      enums: [{ name: 'plan_tier', values: ['free', 'pro'] }],
+      tables: [
+        {
+          name: 'accounts',
+          columns: [
+            { name: 'id', type: 'uuid', isPrimaryKey: true, isForeignKey: false, isUnique: true, isNullable: false },
+            { name: 'email', type: 'text', isPrimaryKey: false, isForeignKey: false, isUnique: true, isNullable: false },
+            { name: 'is_active', type: 'boolean', isPrimaryKey: false, isForeignKey: false, isUnique: false, isNullable: false },
+            { name: 'seats', type: 'integer', isPrimaryKey: false, isForeignKey: false, isUnique: false, isNullable: false },
+            { name: 'tier', type: 'plan_tier', isPrimaryKey: false, isForeignKey: false, isUnique: false, isNullable: false },
+          ],
+        },
+      ],
+      relationships: [],
+    };
+    const seed = generateSampleSeedSql(doc, 2);
+    assert.ok(seed.includes('INSERT INTO "accounts"'));
+    assert.ok(seed.includes("'user1@example.com'"));
+    assert.ok(seed.includes("'user2@example.com'"));
+    assert.ok(seed.includes('TRUE'));
+    assert.ok(seed.includes('FALSE'));
+    assert.ok(seed.includes("'free'"));
+    assert.ok(seed.includes("'pro'"));
+  });
+
+  it('computes fanIn/fanOut degrees and flags hardcoded secrets in governance rules', () => {
+    const els: any[] = [
+      { id: 'svc_a', type: 'rectangle', text: 'API Gateway', x: 0, y: 0, width: 160, height: 80, ownerName: 'Platform', slaMetric: '99.9%' },
+      { id: 'svc_b', type: 'rectangle', text: 'Auth Service', notes: 'postgres://admin:supersecret@db:5432/app', x: 260, y: 0, width: 160, height: 80 },
+      { id: 'db_1', type: 'rectangle', iconKey: 'database', text: 'Primary DB', x: 520, y: 0, width: 160, height: 80 },
+      { id: 'e1', type: 'arrow', text: 'gRPC', startBinding: { elementId: 'svc_a' }, endBinding: { elementId: 'svc_b' }, x: 160, y: 40, width: 100, height: 0 },
+      { id: 'e2', type: 'arrow', text: 'SQL', startBinding: { elementId: 'svc_b' }, endBinding: { elementId: 'db_1' }, x: 420, y: 40, width: 100, height: 0 },
+    ];
+    const models = extractArchitectureModels(els);
+    const byId = new Map(models.map((m) => [m.elementId, m]));
+    assert.equal(byId.get('svc_a')?.fanIn, 0);
+    assert.equal(byId.get('svc_a')?.fanOut, 1);
+    assert.equal(byId.get('svc_b')?.fanIn, 1);
+    assert.equal(byId.get('svc_b')?.fanOut, 1);
+    assert.equal(byId.get('db_1')?.fanIn, 1);
+    assert.equal(byId.get('db_1')?.fanOut, 0);
+
+    const rules = evaluateArchitectureRules(els);
+    const secretRule = rules.find((r) => r.id === 'rule_secrets');
+    assert.ok(secretRule);
+    assert.equal(secretRule.status, 'fail');
+    assert.deepEqual(secretRule.affectedElementIds, ['svc_b']);
   });
 });
 

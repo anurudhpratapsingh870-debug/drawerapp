@@ -56,7 +56,6 @@ interface PlanRoadmapViewProps {
   onQuickAdd: (squadId: string, startWeek: number) => void;
 }
 
-const WEEK_COL_PX = 88;
 const SQUAD_RAIL_PX = 200;
 const ROW_H_PX = 48;
 const LANE_HEADER_PX = 34;
@@ -72,11 +71,13 @@ export function PlanRoadmapView({
   onUpdateItem,
   onQuickAdd,
 }: PlanRoadmapViewProps) {
+  const [weekColPx, setWeekColPx] = useState<number>(88);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const totalWeeks = Math.max(
     state.totalWeeks,
     items.reduce((m, i) => Math.max(m, i.startWeek + i.durationWeeks + 1), 12)
   );
-  const timelineWidth = totalWeeks * WEEK_COL_PX;
+  const timelineWidth = totalWeeks * weekColPx;
   const canvasRef = useRef<HTMLDivElement | null>(null);
 
   const dragStateRef = useRef<{
@@ -115,12 +116,10 @@ export function PlanRoadmapView({
 
   // Compute vertical Today indicator relative to quarterStartIso
   const todayOffsetWeeks = useMemo(() => {
-    const firstDate = formatWeekCalendarDate(0, state.quarterStartIso);
-    void firstDate;
     const baseMs = state.quarterStartIso
-      ? Date.parse(`${state.quarterStartIso}T00:00:00`)
+      ? Date.parse(`${state.quarterStartIso}T00:00:00Z`)
       : NaN;
-    if (Number.isNaN(baseMs)) return 2.25;
+    if (Number.isNaN(baseMs)) return null;
     const diffWeeks = (Date.now() - baseMs) / (7 * 24 * 60 * 60 * 1000);
     if (diffWeeks < 0 || diffWeeks >= totalWeeks) return null;
     return diffWeeks;
@@ -147,11 +146,11 @@ export function PlanRoadmapView({
         const effectiveDur =
           dragPreview && dragPreview.itemId === item.id ? dragPreview.durationWeeks : item.durationWeeks;
         const y = cursorY + LANE_HEADER_PX + idx * ROW_H_PX + 6;
-        const x = effectiveStart * WEEK_COL_PX + 4;
+        const x = effectiveStart * weekColPx + 4;
         const w =
           item.kind === 'milestone'
-            ? Math.max(220, effectiveDur * WEEK_COL_PX - 8)
-            : Math.max(WEEK_COL_PX - 8, effectiveDur * WEEK_COL_PX - 8);
+            ? Math.max(220, effectiveDur * weekColPx - 8)
+            : Math.max(weekColPx - 8, effectiveDur * weekColPx - 8);
         itemRects.set(item.id, { x, y, w, h: ROW_H_PX - 12 });
         return { item, y };
       });
@@ -161,7 +160,7 @@ export function PlanRoadmapView({
     }
 
     return { lanes, itemRects, totalHeight: Math.max(320, cursorY) };
-  }, [state.squads, items, dragPreview]);
+  }, [state.squads, items, dragPreview, weekColPx]);
 
   const handleBarPointerDown = (
     e: React.PointerEvent,
@@ -190,7 +189,7 @@ export function PlanRoadmapView({
       suppressNextClickRef.current = true;
     }
     if (!drag.didMove) return;
-    const deltaWeeks = Math.round((e.clientX - drag.startX) / WEEK_COL_PX);
+    const deltaWeeks = Math.round((e.clientX - drag.startX) / weekColPx);
     if (drag.mode === 'move') {
       const nextStart = Math.max(0, Math.min(totalWeeks - 1, drag.origStart + deltaWeeks));
       setDragPreview({
@@ -300,6 +299,7 @@ export function PlanRoadmapView({
 
   return (
     <div
+      ref={scrollContainerRef}
       data-testid="plan-roadmap-view"
       className="flex-1 overflow-auto bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)]"
     >
@@ -311,11 +311,48 @@ export function PlanRoadmapView({
         <div className="sticky top-0 z-30 flex border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]">
           <div
             style={{ width: SQUAD_RAIL_PX }}
-            className="shrink-0 sticky left-0 z-40 bg-[var(--velum-surface-muted)] border-r border-[var(--velum-border)] px-4 py-2.5 flex items-center justify-between"
+            className="shrink-0 sticky left-0 z-40 bg-[var(--velum-surface-muted)] border-r border-[var(--velum-border)] px-3 py-2 flex flex-col justify-between gap-1"
           >
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] truncate">
+            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] truncate">
               Squads · {state.quarterLabel}
             </span>
+            <div className="flex items-center justify-between gap-1">
+              <div className="inline-flex items-center rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-0.5">
+                {[
+                  { px: 56, label: 'S' },
+                  { px: 88, label: 'M' },
+                  { px: 128, label: 'L' },
+                ].map((opt) => (
+                  <button
+                    key={opt.px}
+                    type="button"
+                    data-testid={`roadmap-zoom-${opt.label.toLowerCase()}`}
+                    onClick={() => setWeekColPx(opt.px)}
+                    title={`Timeline zoom: ${opt.label === 'S' ? 'Compact' : opt.label === 'M' ? 'Default' : 'Wide'}`}
+                    className={`px-1.5 py-0.5 rounded-[3px] font-mono text-[9.5px] leading-none cursor-pointer transition-colors ${
+                      weekColPx === opt.px
+                        ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-bold'
+                        : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {todayOffsetWeeks !== null && (
+                <button
+                  type="button"
+                  data-testid="roadmap-jump-today-btn"
+                  onClick={() => {
+                    const targetX = Math.max(0, todayOffsetWeeks * weekColPx - 220);
+                    scrollContainerRef.current?.scrollTo({ left: targetX, behavior: 'smooth' });
+                  }}
+                  className="font-mono text-[9.5px] px-1.5 py-0.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] cursor-pointer"
+                >
+                  Today
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-col relative" style={{ width: timelineWidth }}>
@@ -331,7 +368,7 @@ export function PlanRoadmapView({
                 return (
                   <div
                     key={sp.id}
-                    style={{ width: (sp.endWeek - sp.startWeek) * WEEK_COL_PX }}
+                    style={{ width: (sp.endWeek - sp.startWeek) * weekColPx }}
                     className="px-3 py-1.5 border-r border-[var(--velum-border)] flex items-center justify-between text-[11.5px] font-medium whitespace-nowrap overflow-hidden"
                   >
                     <span className="truncate text-[var(--velum-ink)]">{sp.name}</span>
@@ -343,7 +380,7 @@ export function PlanRoadmapView({
               })}
               {overflowWeeks > 0 && (
                 <div
-                  style={{ width: overflowWeeks * WEEK_COL_PX }}
+                  style={{ width: overflowWeeks * weekColPx }}
                   title="Overflow / Next Quarter"
                   className="px-2 py-1.5 text-[11px] font-medium text-[var(--velum-ink-muted)] truncate whitespace-nowrap"
                 >
@@ -357,11 +394,11 @@ export function PlanRoadmapView({
               {Array.from({ length: totalWeeks }).map((_, wIdx) => (
                 <div
                   key={wIdx}
-                  style={{ width: WEEK_COL_PX }}
+                  style={{ width: weekColPx }}
                   className="px-1.5 pt-3.5 pb-1 border-r border-[var(--velum-border)] text-center"
                 >
                   <div className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-[var(--velum-ink-secondary)] leading-tight tabular-nums">
-                    {formatWeekLabel(wIdx)}
+                    {formatWeekLabel(wIdx, state.quarterStartIso)}
                   </div>
                   <div className="font-mono text-[9.5px] text-[var(--velum-ink-muted)] leading-tight tabular-nums">
                     {formatWeekCalendarDate(wIdx, state.quarterStartIso)}
@@ -371,7 +408,7 @@ export function PlanRoadmapView({
               {todayOffsetWeeks !== null && (
                 <div
                   data-testid="roadmap-today-badge"
-                  style={{ left: todayOffsetWeeks * WEEK_COL_PX }}
+                  style={{ left: todayOffsetWeeks * weekColPx }}
                   className="absolute top-0.5 -translate-x-1/2 px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-danger)] text-white font-mono text-[8.5px] leading-none uppercase tracking-[0.04em] font-semibold pointer-events-none z-10 whitespace-nowrap"
                 >
                   Today
@@ -432,7 +469,7 @@ export function PlanRoadmapView({
               {Array.from({ length: totalWeeks }).map((_, wIdx) => (
                 <div
                   key={wIdx}
-                  style={{ width: WEEK_COL_PX }}
+                  style={{ width: weekColPx }}
                   className={`h-full border-r border-[var(--velum-border)]/60 ${
                     wIdx % 4 >= 2 ? 'bg-[var(--velum-surface-muted)]/45' : ''
                   }`}
@@ -444,7 +481,7 @@ export function PlanRoadmapView({
             {todayOffsetWeeks !== null && (
               <div
                 data-testid="roadmap-today-line"
-                style={{ left: todayOffsetWeeks * WEEK_COL_PX }}
+                style={{ left: todayOffsetWeeks * weekColPx }}
                 className="absolute top-0 bottom-0 w-[1.5px] bg-[var(--velum-danger)]/75 pointer-events-none z-10"
               />
             )}
@@ -567,6 +604,8 @@ export function PlanRoadmapView({
                   <React.Fragment key={item.id}>
                     <div
                       data-testid={`roadmap-bar-${item.id}`}
+                      tabIndex={0}
+                      title={`${item.key} · ${item.title}\n${item.owner} · ${item.points} pts · ${PLAN_STATUS_LABELS[item.status]} · ${formatWeekLabel(item.startWeek, state.quarterStartIso)} (${item.durationWeeks}w)\nTip: ←/→ move week · Shift+←/→ resize duration`}
                       style={{
                         left: rect.x,
                         top: rect.y,
@@ -578,6 +617,22 @@ export function PlanRoadmapView({
                             : isConflict
                             ? '#f3c9b6'
                             : squad?.color || '#c8e6cd',
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const dir = e.key === 'ArrowRight' ? 1 : -1;
+                          if (e.shiftKey && item.kind !== 'milestone') {
+                            onUpdateItem(item.id, {
+                              durationWeeks: Math.max(1, Math.min(16, item.durationWeeks + dir)),
+                            });
+                          } else {
+                            onUpdateItem(item.id, {
+                              startWeek: Math.max(0, Math.min(totalWeeks - 1, item.startWeek + dir)),
+                            });
+                          }
+                        }
                       }}
                       onMouseEnter={() => setHoveredItemId(item.id)}
                       onMouseLeave={() => setHoveredItemId((curr) => (curr === item.id ? null : curr))}
@@ -1278,7 +1333,7 @@ export function PlanKanbanView({
                           <div className="flex items-center justify-between text-[11.5px] text-[var(--velum-ink-muted)]">
                             <span className="truncate">{item.owner}</span>
                             <span className="font-mono text-[11px] tabular-nums shrink-0">
-                              {item.points}p · {formatWeekLabel(item.startWeek)}
+                              {item.points}p · {formatWeekLabel(item.startWeek, state.quarterStartIso)}
                             </span>
                           </div>
 
@@ -2022,7 +2077,7 @@ export function PlanTableView({
                         />
                       </div>
                     ) : (
-                      <span>{formatWeekLabel(item.startWeek)} ({item.durationWeeks}w)</span>
+                      <span>{formatWeekLabel(item.startWeek, state.quarterStartIso)} ({item.durationWeeks}w)</span>
                     )}
                   </td>
                   <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>

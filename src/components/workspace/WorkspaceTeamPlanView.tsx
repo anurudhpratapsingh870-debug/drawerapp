@@ -708,11 +708,13 @@ export function WorkspaceTeamPlanView({
               </select>
             </label>
           )}
-          <span>{totalBoardsCount} boards</span>
-          <span>·</span>
-          <span>{sharedBoardsCount} shared links</span>
-          <span>·</span>
-          <span>{members.length + 1} seats</span>
+          <span className="inline-flex items-center gap-2 whitespace-nowrap shrink-0">
+            <span>{totalBoardsCount} boards</span>
+            <span>·</span>
+            <span>{sharedBoardsCount} shared links</span>
+            <span>·</span>
+            <span>{members.length + 1} seats</span>
+          </span>
         </div>
       </div>
 
@@ -761,24 +763,20 @@ export function WorkspaceTeamPlanView({
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
-                    <span className="font-display text-lg font-medium tracking-[-0.02em] text-[var(--velum-ink)] min-w-0">
-                      {tier.name}
-                    </span>
-                    {active ? (
-                      <span className="px-2 py-0.5 rounded-[4px] bg-[var(--velum-pine)]/15 text-[var(--velum-pine)] font-mono text-[10px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap shrink-0">
-                        Active
+                    <div className="min-w-0">
+                      <span className="font-display text-lg font-semibold tracking-[-0.02em] text-[var(--velum-ink)] block">
+                        {tier.name}
                       </span>
-                    ) : (
-                      <span className="font-mono-tabular text-xs font-semibold text-[var(--velum-ink)] whitespace-nowrap shrink-0 pt-0.5">
-                        {tier.price}
-                      </span>
-                    )}
-                  </div>
-                  {active && (
-                    <div className="font-mono-tabular text-sm font-semibold text-[var(--velum-ink)] mt-1 whitespace-nowrap">
-                      {tier.price}
+                      {active && (
+                        <span className="inline-block mt-1 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[#4f46e5] dark:text-[#a5b4fc]">
+                          Current plan
+                        </span>
+                      )}
                     </div>
-                  )}
+                    <span className="font-mono-tabular text-xs font-semibold text-[var(--velum-ink)] whitespace-nowrap shrink-0 pt-1">
+                      {tier.price}
+                    </span>
+                  </div>
                   <p className="text-[13px] text-[var(--velum-ink-secondary)] mt-2.5 leading-relaxed">
                     {tier.summary}
                   </p>

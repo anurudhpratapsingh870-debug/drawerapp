@@ -3,6 +3,7 @@ import {
   BPMN_NODE_PALETTE,
   BpmnNodeType,
   DEFAULT_MONTE_CARLO_CONFIG,
+  FlowAiExecutionMode,
   FlowEdge,
   FlowLintReport,
   FlowMonteCarloConfig,
@@ -15,8 +16,9 @@ import {
   isCrossPoolEdge,
   isEventType,
   isGatewayType,
+  normalizeGatewayProbabilities,
 } from '../../utils/flowEngine';
-import { IconCheck, IconClose, IconPlay, IconTrash } from '../icons/VelumIcons';
+import { IconCheck, IconClose, IconPlay, IconSpark, IconTrash } from '../icons/VelumIcons';
 import { SceneDocument } from '../../types/excalidraw';
 
 interface FlowRightPanelProps {
@@ -51,6 +53,8 @@ interface FlowRightPanelProps {
   onClearMonteCarloBaseline: () => void;
   onOpenDmnTab: () => void;
   onDrillSubProcess?: (sceneId: string) => void;
+  aiStepLoading?: boolean;
+  onRunStepAiAction?: (prompt: string) => void;
   onShowToast: (msg: string) => void;
 }
 
@@ -86,6 +90,8 @@ export function FlowRightPanel({
   onClearMonteCarloBaseline,
   onOpenDmnTab,
   onDrillSubProcess,
+  aiStepLoading = false,
+  onRunStepAiAction,
   onShowToast,
 }: FlowRightPanelProps) {
   const [simSubTab, setSimSubTab] = useState<'token' | 'montecarlo'>('token');
@@ -746,6 +752,68 @@ export function FlowRightPanel({
               />
             </label>
 
+            {!isPublishedLocked && onRunStepAiAction && (
+              <div
+                data-testid="flow-step-ai-actions"
+                className="rounded-[8px] border border-[var(--velum-accent-brand)]/30 bg-[var(--velum-accent-soft)]/35 p-2.5 space-y-2"
+              >
+                <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[var(--velum-accent-ink)]">
+                  <IconSpark size={12} className="text-[var(--velum-accent-brand)] shrink-0" />
+                  <span>AI Step Actions</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={aiStepLoading}
+                    onClick={() =>
+                      onRunStepAiAction(
+                        `Convert "${selectedNode.label}" into an AI-assisted step (set aiConfig.mode="autonomous" or "copilot", lower durationMinutes and costAmount realistically, keep compliance guardrails).`
+                      )
+                    }
+                    className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent-brand)]/50 text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                  >
+                    Automate w/ AI
+                  </button>
+                  <button
+                    type="button"
+                    disabled={aiStepLoading}
+                    onClick={() =>
+                      onRunStepAiAction(
+                        `Attach a boundary SLA timer and escalation/error fallback path to "${selectedNode.label}" with realistic slaMinutes.`
+                      )
+                    }
+                    className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent-brand)]/50 text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                  >
+                    Add SLA Guard
+                  </button>
+                  <button
+                    type="button"
+                    disabled={aiStepLoading}
+                    onClick={() =>
+                      onRunStepAiAction(
+                        `Split "${selectedNode.label}" into 2 clearer sequential steps preserving incoming/outgoing edges and total SLA budget.`
+                      )
+                    }
+                    className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent-brand)]/50 text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                  >
+                    Split Steps
+                  </button>
+                  <button
+                    type="button"
+                    disabled={aiStepLoading}
+                    onClick={() =>
+                      onRunStepAiAction(
+                        `Draft clear SOP instructions, stepGuideCaption, compliance controlId/auditEvidence, and webhook/system details for "${selectedNode.label}".`
+                      )
+                    }
+                    className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent-brand)]/50 text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                  >
+                    Draft SOP &amp; Hook
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-2.5">
               <label className="block space-y-1">
                 <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">BPMN Type</span>
@@ -876,6 +944,86 @@ export function FlowRightPanel({
               />
               <span>Automated system execution (no human wait)</span>
             </label>
+
+            {/* AI Execution Mode */}
+            <div className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2 bg-[var(--velum-surface-muted)]/60">
+              <label className="block space-y-1">
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                  AI Execution Mode
+                </span>
+                <select
+                  data-testid="flow-node-ai-mode"
+                  disabled={isPublishedLocked}
+                  value={selectedNode.aiConfig?.mode || 'off'}
+                  onChange={(e) => {
+                    const val = e.target.value as 'off' | FlowAiExecutionMode;
+                    if (val === 'off') {
+                      onUpdateNode(selectedNode.id, { aiConfig: undefined });
+                    } else {
+                      onUpdateNode(selectedNode.id, {
+                        aiConfig: {
+                          mode: val,
+                          prompt: selectedNode.aiConfig?.prompt || '',
+                          confidenceThresholdPct:
+                            selectedNode.aiConfig?.confidenceThresholdPct ?? (val === 'autonomous' ? 88 : 75),
+                          fallbackLabel:
+                            selectedNode.aiConfig?.fallbackLabel ||
+                            (val === 'human_gate' ? 'Final approval required' : 'Low confidence escalation'),
+                        },
+                        ...(val === 'autonomous' ? { automated: true } : {}),
+                      });
+                    }
+                  }}
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                >
+                  <option value="off">Off (Standard BPMN Step)</option>
+                  <option value="autonomous">Autonomous AI Agent</option>
+                  <option value="copilot">AI Copilot (Draft + Human Review)</option>
+                  <option value="human_gate">Human Approval Gate</option>
+                </select>
+              </label>
+              {selectedNode.aiConfig && (
+                <div className="space-y-2 pt-1">
+                  <textarea
+                    rows={2}
+                    disabled={isPublishedLocked}
+                    placeholder="Agent goal or review instruction..."
+                    value={selectedNode.aiConfig.prompt || ''}
+                    onChange={(e) =>
+                      onUpdateNode(selectedNode.id, {
+                        aiConfig: {
+                          ...selectedNode.aiConfig!,
+                          prompt: e.target.value,
+                        },
+                      })
+                    }
+                    className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[11.5px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+                  />
+                  <label className="flex items-center justify-between gap-2 text-[11px] font-mono text-[var(--velum-ink-muted)]">
+                    <span>Confidence Threshold %</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      disabled={isPublishedLocked}
+                      value={selectedNode.aiConfig.confidenceThresholdPct ?? 85}
+                      onChange={(e) =>
+                        onUpdateNode(selectedNode.id, {
+                          aiConfig: {
+                            ...selectedNode.aiConfig!,
+                            confidenceThresholdPct: Math.min(
+                              100,
+                              Math.max(1, Number(e.target.value) || 85)
+                            ),
+                          },
+                        })
+                      }
+                      className="w-16 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-0.5 text-[11px] text-[var(--velum-ink)] tabular-nums"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
 
             {/* Boundary Event Host Docking Controls */}
             {(selectedNode.type === 'boundary_sla_event' || selectedNode.type === 'timer_event') && (
@@ -1116,8 +1264,28 @@ export function FlowRightPanel({
 
             {/* Outgoing Sequence Flows */}
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
-                Outgoing Branches ({outgoingEdges.length})
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                  Outgoing Branches ({outgoingEdges.length})
+                </div>
+                {!isPublishedLocked &&
+                  outgoingEdges.length > 1 &&
+                  outgoingEdges.reduce((sum, e) => sum + (Number(e.probabilityPct) || 0), 0) !== 100 && (
+                    <button
+                      type="button"
+                      data-testid="flow-edge-autobalance-btn"
+                      onClick={() => {
+                        onUpdateState({
+                          ...state,
+                          edges: normalizeGatewayProbabilities(state.edges, selectedNode.id),
+                        });
+                        onShowToast('Balanced outgoing branch probabilities to 100%');
+                      }}
+                      className="text-[10.5px] font-mono font-semibold text-[var(--velum-accent-ink)] underline cursor-pointer shrink-0"
+                    >
+                      Auto-Balance 100%
+                    </button>
+                  )}
               </div>
               {outgoingEdges.length === 0 ? (
                 <p className="text-[11.5px] text-[var(--velum-ink-muted)]">
