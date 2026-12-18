@@ -105,10 +105,10 @@ export function ArchitectFilterBar({
     <div
       data-testid="architect-map-filter-bar"
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto mx-auto max-w-[min(920px,calc(100%-24px))] rounded-[16px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border-strong)] shadow-lg px-3 py-2 flex flex-wrap items-center gap-2 text-[11.5px]"
+      className="pointer-events-auto mx-auto max-w-[min(920px,calc(100%-24px))] rounded-[10px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border-strong)] shadow-[var(--shadow-l2)] px-3 py-2 flex flex-wrap items-center gap-2 text-[11.5px]"
     >
       <div className="flex items-center gap-1.5 font-semibold text-[var(--velum-ink)] shrink-0">
-        <IconFilter className="w-3.5 h-3.5 text-[var(--velum-accent)]" />
+        <IconFilter className="w-3.5 h-3.5 text-[var(--velum-accent-ink)]" />
         <span>Map Filters</span>
         <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)]">
           {matchedCount}/{totalModelCount}
@@ -129,7 +129,7 @@ export function ArchitectFilterBar({
               onClick={() => toggleKind(kind)}
               className={`h-6 px-2 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
                 active
-                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
+                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
                   : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -151,9 +151,9 @@ export function ArchitectFilterBar({
               type="button"
               data-testid={`map-filter-tier-${tier.toLowerCase().replace(/\s+/g, '-')}`}
               onClick={() => toggleTier(tier)}
-              className={`h-6 px-2.5 rounded-[50px] border text-[11px] font-medium cursor-pointer transition-colors ${
+              className={`h-6 px-2.5 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
                 active
-                  ? 'border-[#000000] bg-[#000000] text-[#ffffff] dark:border-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold'
                   : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -174,9 +174,9 @@ export function ArchitectFilterBar({
                   key={owner}
                   type="button"
                   onClick={() => toggleOwner(owner)}
-                  className={`h-6 px-2.5 rounded-[50px] border text-[11px] font-medium cursor-pointer transition-colors ${
+                  className={`h-6 px-2.5 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
                     active
-                      ? 'border-[#000000] bg-[#000000] text-[#ffffff] dark:border-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                      ? 'border-[var(--velum-accent)] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold'
                       : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
                   }`}
                 >
@@ -200,9 +200,9 @@ export function ArchitectFilterBar({
                   type="button"
                   data-testid={`map-filter-tag-${entry.tag}`}
                   onClick={() => toggleTag(entry.tag)}
-                  className={`h-6 px-2.5 rounded-[50px] border font-mono text-[10.5px] font-medium cursor-pointer transition-colors ${
+                  className={`h-6 px-2.5 rounded-[6px] border font-mono text-[10.5px] font-medium cursor-pointer transition-colors ${
                     active
-                      ? 'border-[#000000] bg-[#000000] text-[#ffffff] dark:border-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
+                      ? 'border-[var(--velum-accent)] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold'
                       : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
                   }`}
                 >
@@ -596,6 +596,7 @@ export interface ArchitectVerifyDrawerProps {
   onUpdateCustomRules: (next: ArchitectCustomRule[]) => void;
   onToggleDismissRule: (ruleId: string) => void;
   onFocusElements: (elementIds: string[]) => void;
+  onAutoFixIssues?: () => void;
   onClose: () => void;
 }
 
@@ -607,6 +608,7 @@ export function ArchitectVerifyDrawer({
   onUpdateCustomRules,
   onToggleDismissRule,
   onFocusElements,
+  onAutoFixIssues,
   onClose,
 }: ArchitectVerifyDrawerProps) {
   const [showDismissed, setShowDismissed] = useState(false);
@@ -654,7 +656,7 @@ export function ArchitectVerifyDrawer({
       data-testid="architect-verify-drawer"
       onPointerDown={(e) => e.stopPropagation()}
       style={{ right: `${16 + rightOffsetPx}px` }}
-      className="fixed top-[84px] z-40 w-[336px] max-h-[calc(100vh-176px)] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
+      className="fixed top-[84px] z-40 w-[336px] max-h-[calc(100vh-176px)] rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-[var(--shadow-l3)] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -669,6 +671,17 @@ export function ArchitectVerifyDrawer({
           </div>
         </div>
         <div className="flex items-center gap-1">
+          {onAutoFixIssues && openIssues.length > 0 && (
+            <button
+              type="button"
+              data-testid="verify-autofix-btn"
+              title="Automatically label connectors, add VPC isolation, owner/SLA specs & legend"
+              onClick={onAutoFixIssues}
+              className="h-7 px-2 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <span>Auto-Fix</span>
+            </button>
+          )}
           <button
             type="button"
             data-testid="verify-rerun-btn"

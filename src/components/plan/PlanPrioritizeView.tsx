@@ -30,22 +30,22 @@ const QUADRANT_META: Record<
   quick_win: {
     label: 'Quick Wins',
     short: 'Quick Win',
-    toneClass: 'text-[#16a34a] dark:text-emerald-400',
+    toneClass: 'text-[var(--velum-pine)]',
   },
   big_bet: {
     label: 'Big Bets',
     short: 'Big Bet',
-    toneClass: 'text-black dark:text-white',
+    toneClass: 'text-[var(--velum-ink)]',
   },
   fill_in: {
     label: 'Fill-Ins',
     short: 'Fill-In',
-    toneClass: 'text-[#5c5c5c] dark:text-[#a1a1aa]',
+    toneClass: 'text-[var(--velum-ink-muted)]',
   },
   avoid: {
     label: 'Reconsider',
     short: 'Reconsider',
-    toneClass: 'text-[#d97706] dark:text-amber-400',
+    toneClass: 'text-[var(--velum-brass)]',
   },
 };
 
@@ -118,31 +118,25 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
   };
 
   return (
-    <div className="h-full overflow-auto bg-[#f7f7f5] dark:bg-[#0e0e11] p-4 sm:p-5">
+    <div className="h-full overflow-auto bg-[var(--velum-bg)] text-[var(--velum-ink)] p-4 sm:p-5">
       <div className="max-w-[1440px] mx-auto space-y-4">
         {/* Framework & Quadrant Filter Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] rounded-xl px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex items-center p-0.5 rounded-lg bg-[#f2f2ef] dark:bg-[#1c1c20] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="calque-segment-track">
               <button
                 type="button"
+                data-active={framework === 'rice' ? 'true' : 'false'}
                 onClick={() => setFramework('rice')}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                  framework === 'rice'
-                    ? 'bg-black text-white dark:bg-white dark:text-black'
-                    : 'text-[#5c5c5c] dark:text-[#a1a1aa] hover:text-black dark:hover:text-white'
-                }`}
+                className="calque-segment-btn"
               >
                 RICE Scoring
               </button>
               <button
                 type="button"
+                data-active={framework === 'wsjf' ? 'true' : 'false'}
                 onClick={() => setFramework('wsjf')}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-                  framework === 'wsjf'
-                    ? 'bg-black text-white dark:bg-white dark:text-black'
-                    : 'text-[#5c5c5c] dark:text-[#a1a1aa] hover:text-black dark:hover:text-white'
-                }`}
+                className="calque-segment-btn"
               >
                 WSJF (Cost of Delay)
               </button>
@@ -154,10 +148,10 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                   key={q}
                   type="button"
                   onClick={() => setQuadrantFilter(q)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${
+                  className={`px-2.5 py-1 rounded-[6px] text-[11px] font-medium border transition-colors cursor-pointer ${
                     quadrantFilter === q
-                      ? 'bg-black text-white border-black dark:bg-white dark:text-black dark:border-white'
-                      : 'bg-transparent border-[#e6e6e6] dark:border-[#2a2a2e] text-[#5c5c5c] dark:text-[#a1a1aa] hover:text-black dark:hover:text-white'
+                      ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] border-[var(--velum-accent-brand)]/35 font-semibold'
+                      : 'bg-transparent border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)]'
                   }`}
                 >
                   {q === 'all' ? 'All Quadrants' : QUADRANT_META[q].label}
@@ -167,14 +161,14 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
           </div>
 
           <div className="flex items-center gap-4 text-xs tabular-nums">
-            <div className="flex items-center gap-1.5 text-[#5c5c5c] dark:text-[#a1a1aa]">
-              <DollarSign className="w-3.5 h-3.5 text-[#16a34a]" />
+            <div className="flex items-center gap-1.5 text-[var(--velum-ink-muted)]">
+              <DollarSign className="w-3.5 h-3.5 text-[var(--velum-pine)]" />
               <span>Backed ARR:</span>
-              <span className="font-semibold text-black dark:text-white">{formatUsdCompact(totalBackedArr)}</span>
+              <span className="font-semibold text-[var(--velum-ink)]">{formatUsdCompact(totalBackedArr)}</span>
             </div>
-            <div className="text-[#5c5c5c] dark:text-[#a1a1aa]">
+            <div className="text-[var(--velum-ink-muted)]">
               Formula:{' '}
-              <span className="font-mono text-[11px] text-black dark:text-white">
+              <span className="font-mono text-[11px] text-[var(--velum-ink)]">
                 {framework === 'rice' ? '(R × I × C%) / E' : '(BV + TC + RR) / Size'}
               </span>
             </div>
@@ -184,17 +178,17 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
         {/* Interactive 2x2 Impact vs. Effort Matrix + Ranked Table */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
           {/* 2x2 Matrix Card */}
-          <div className="xl:col-span-5 bg-white dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] rounded-xl p-4 flex flex-col">
+          <div className="xl:col-span-5 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] p-4 flex flex-col">
             <div className="flex items-center justify-between gap-2 mb-3">
               <div>
-                <h2 className="text-sm font-semibold text-black dark:text-white">
+                <h2 className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
                   2×2 Impact vs. Effort Matrix
                 </h2>
-                <p className="text-[11px] text-[#5c5c5c] dark:text-[#a1a1aa]">
-                  Drag any initiative dot to re-score Impact & Effort in real time.
+                <p className="text-[11px] text-[var(--velum-ink-muted)]">
+                  Drag any initiative dot to re-score Impact &amp; Effort in real time.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1 text-[11px] text-[#5c5c5c] dark:text-[#a1a1aa]">
+              <span className="inline-flex items-center gap-1 text-[11px] text-[var(--velum-ink-muted)]">
                 <GripHorizontal className="w-3.5 h-3.5" /> Draggable
               </span>
             </div>
@@ -345,15 +339,15 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
           </div>
 
           {/* Ranked Scoring Table */}
-          <div className="xl:col-span-7 bg-white dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] rounded-xl overflow-hidden flex flex-col">
-            <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+          <div className="xl:col-span-7 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] overflow-hidden flex flex-col">
+            <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <ArrowUpDown className="w-3.5 h-3.5 text-[#5c5c5c]" />
-                <h2 className="text-sm font-semibold text-black dark:text-white">
+                <ArrowUpDown className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
+                <h2 className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
                   Ranked {framework.toUpperCase()} Backlog ({rankedItems.length})
                 </h2>
               </div>
-              <span className="text-[11px] text-[#5c5c5c] dark:text-[#a1a1aa] inline-flex items-center gap-1">
+              <span className="text-[11px] text-[var(--velum-ink-muted)] inline-flex items-center gap-1">
                 <Sparkles className="w-3 h-3" /> Auto-sorted descending
               </span>
             </div>
@@ -361,7 +355,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs tabular-nums">
                 <thead>
-                  <tr className="border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#18181b] text-[10px] font-semibold uppercase tracking-wider text-[#5c5c5c] dark:text-[#a1a1aa]">
+                  <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[10px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
                     <th className="py-2.5 px-3 w-10">#</th>
                     <th className="py-2.5 px-3">Work Item</th>
                     {framework === 'rice' ? (
@@ -383,7 +377,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                     <th className="py-2.5 px-3 text-right">Score</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#ecece8] dark:divide-[#232328]">
+                <tbody className="divide-y divide-[var(--velum-border)]">
                   {rankedItems.map(({ item, riceScore, wsjfScore, arr, quadrant }, idx) => {
                     const rice = getDefaultRiceForItem(item);
                     const wsjf = getDefaultWsjfForItem(item);
@@ -395,17 +389,17 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                         onClick={() => onSelectItem(item.id)}
                         className={`cursor-pointer transition-colors ${
                           isSelected
-                            ? 'bg-[#f2f2ef] dark:bg-[#222228]'
-                            : 'hover:bg-[#fafaf8] dark:hover:bg-[#18181c]'
+                            ? 'bg-[var(--velum-surface-muted)]'
+                            : 'hover:bg-[var(--velum-surface-muted)]/60'
                         }`}
                       >
-                        <td className="py-2.5 px-3 font-mono text-[11px] text-[#737373]">{idx + 1}</td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--velum-ink-muted)]">{idx + 1}</td>
                         <td className="py-2.5 px-3 min-w-[200px]">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-[10px] font-semibold text-[#5c5c5c] dark:text-[#a1a1aa]">
+                            <span className="font-mono text-[10px] font-semibold text-[var(--velum-ink-muted)]">
                               {item.key}
                             </span>
-                            <span className="font-medium text-black dark:text-white truncate max-w-[220px]">
+                            <span className="font-medium text-[var(--velum-ink)] truncate max-w-[220px]">
                               {item.title}
                             </span>
                           </div>
@@ -413,8 +407,8 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                             <span className={QUADRANT_META[quadrant].toneClass}>
                               {QUADRANT_META[quadrant].short}
                             </span>
-                            <span className="text-[#a1a1aa]">·</span>
-                            <span className="text-[#5c5c5c] dark:text-[#a1a1aa]">
+                            <span className="text-[var(--velum-ink-muted)]">·</span>
+                            <span className="text-[var(--velum-ink-muted)]">
                               {PLAN_STATUS_LABELS[item.status]}
                             </span>
                           </div>
@@ -434,7 +428,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                                     rice: { ...rice, reach: Math.max(0, Number(e.target.value) || 0) },
                                   })
                                 }
-                                className="w-16 text-right px-1.5 py-1 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] bg-transparent text-black dark:text-white"
+                                className="w-16 text-right px-1.5 py-1 rounded-[5px] border border-[var(--velum-border)] bg-transparent text-[var(--velum-ink)]"
                               />
                             </td>
                             <td className="py-2 px-1.5 text-right" onClick={(e) => e.stopPropagation()}>
@@ -445,7 +439,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                                     rice: { ...rice, impact: Number(e.target.value) || 1 },
                                   })
                                 }
-                                className="w-14 px-1 py-1 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] bg-white dark:bg-[#141416] text-black dark:text-white"
+                                className="w-14 px-1 py-1 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)]"
                               >
                                 <option value={0.25}>0.25</option>
                                 <option value={0.5}>0.5</option>
@@ -462,7 +456,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                                     rice: { ...rice, confidence: Number(e.target.value) || 80 },
                                   })
                                 }
-                                className="w-[68px] px-1.5 py-1 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] bg-white dark:bg-[#141416] text-black dark:text-white"
+                                className="w-[68px] px-1.5 py-1 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)]"
                               >
                                 <option value={50}>50%</option>
                                 <option value={80}>80%</option>
@@ -481,7 +475,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                                     rice: { ...rice, effort: Math.max(0.5, Number(e.target.value) || 0.5) },
                                   })
                                 }
-                                className="w-14 text-right px-1.5 py-1 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] bg-transparent text-black dark:text-white"
+                                className="w-14 text-right px-1.5 py-1 rounded-[5px] border border-[var(--velum-border)] bg-transparent text-[var(--velum-ink)]"
                               />
                             </td>
                           </>
@@ -498,7 +492,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                                     wsjf: { ...wsjf, businessValue: Math.max(1, Math.min(10, Number(e.target.value) || 1)) },
                                   })
                                 }
-                                className="w-12 text-right px-1.5 py-1 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] bg-transparent text-black dark:text-white"
+                                className="w-12 text-right px-1.5 py-1 rounded-[5px] border border-[var(--velum-border)] bg-transparent text-[var(--velum-ink)]"
                               />
                             </td>
                             <td className="py-2 px-1.5 text-right" onClick={(e) => e.stopPropagation()}>
@@ -512,7 +506,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                                     wsjf: { ...wsjf, timeCriticality: Math.max(1, Math.min(10, Number(e.target.value) || 1)) },
                                   })
                                 }
-                                className="w-12 text-right px-1.5 py-1 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] bg-transparent text-black dark:text-white"
+                                className="w-12 text-right px-1.5 py-1 rounded-[5px] border border-[var(--velum-border)] bg-transparent text-[var(--velum-ink)]"
                               />
                             </td>
                             <td className="py-2 px-1.5 text-right" onClick={(e) => e.stopPropagation()}>
@@ -526,7 +520,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                                     wsjf: { ...wsjf, riskReduction: Math.max(1, Math.min(10, Number(e.target.value) || 1)) },
                                   })
                                 }
-                                className="w-12 text-right px-1.5 py-1 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] bg-transparent text-black dark:text-white"
+                                className="w-12 text-right px-1.5 py-1 rounded-[5px] border border-[var(--velum-border)] bg-transparent text-[var(--velum-ink)]"
                               />
                             </td>
                             <td className="py-2 px-1.5 text-right" onClick={(e) => e.stopPropagation()}>
@@ -540,16 +534,16 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                                     wsjf: { ...wsjf, jobSize: Math.max(1, Math.min(10, Number(e.target.value) || 1)) },
                                   })
                                 }
-                                className="w-12 text-right px-1.5 py-1 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] bg-transparent text-black dark:text-white"
+                                className="w-12 text-right px-1.5 py-1 rounded-[5px] border border-[var(--velum-border)] bg-transparent text-[var(--velum-ink)]"
                               />
                             </td>
                           </>
                         )}
 
-                        <td className="py-2.5 px-3 text-right font-medium text-[#16a34a] dark:text-emerald-400">
+                        <td className="py-2.5 px-3 text-right font-medium text-[var(--velum-pine)]">
                           {arr > 0 ? formatUsdCompact(arr) : '—'}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold text-black dark:text-white">
+                        <td className="py-2.5 px-3 text-right font-mono font-bold text-[var(--velum-ink)]">
                           {framework === 'rice' ? riceScore.toLocaleString() : wsjfScore.toFixed(1)}
                         </td>
                       </tr>

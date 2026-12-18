@@ -72,7 +72,7 @@ export function EditorialShowcaseMedia({
   return (
     <figure
       data-testid={`editorial-showcase-${variant}`}
-      className={`rounded-[24px] bg-[#ffffff] border border-[#000000]/12 overflow-hidden flex flex-col ${className}`}
+      className={`rounded-[12px] bg-[#ffffff] border border-[#000000]/12 overflow-hidden flex flex-col ${className}`}
     >
       <div className={`relative w-full ${meta.aspectClass} bg-[#ffffff] overflow-hidden`}>
         {failed ? (

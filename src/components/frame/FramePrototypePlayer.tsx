@@ -274,9 +274,9 @@ export function FramePrototypePlayer({
       className="fixed inset-0 z-50 bg-[#0a0a0b] text-[#ffffff] flex flex-col overflow-hidden"
     >
       {/* Top Prototype Player Chrome */}
-      <header className="h-14 shrink-0 border-b border-[#2a2a2e] bg-[#141416] px-4 flex items-center justify-between gap-2 overflow-x-auto">
+      <header className="h-[44px] shrink-0 border-b border-[#2a2a2e] bg-[#141416] px-3.5 flex items-center justify-between gap-2 overflow-x-auto">
         <div className="flex items-center gap-2 min-w-0 shrink-0">
-          <span className="font-mono text-[11px] uppercase tracking-[0.06em] px-2.5 py-0.5 rounded-[50px] bg-[#ffffff] text-[#000000] shrink-0 whitespace-nowrap font-semibold">
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] px-2 py-0.5 rounded-[4px] bg-[#ffffff] text-[#000000] shrink-0 whitespace-nowrap font-semibold">
             Prototype
           </span>
           <select
@@ -352,7 +352,7 @@ export function FramePrototypePlayer({
             type="button"
             onClick={() => setShowHotspots((v) => !v)}
             aria-pressed={showHotspots}
-            className={`h-8 px-3 rounded-[50px] border text-[12px] cursor-pointer hidden sm:inline-flex items-center whitespace-nowrap transition-colors ${
+            className={`h-8 px-3 rounded-[6px] border text-[12px] cursor-pointer hidden sm:inline-flex items-center whitespace-nowrap transition-colors ${
               showHotspots
                 ? 'border-[#ffffff] bg-[#ffffff] text-[#000000] font-medium'
                 : 'border-[#2a2a2e] opacity-75'
@@ -365,7 +365,7 @@ export function FramePrototypePlayer({
             data-testid="player-comments-toggle"
             onClick={() => setShowComments((v) => !v)}
             aria-pressed={showComments}
-            className={`h-8 px-3 rounded-[50px] border text-[12px] cursor-pointer inline-flex items-center whitespace-nowrap tabular-nums transition-colors ${
+            className={`h-8 px-3 rounded-[6px] border text-[12px] cursor-pointer inline-flex items-center whitespace-nowrap tabular-nums transition-colors ${
               showComments
                 ? 'border-[#ffffff] bg-[#ffffff] text-[#000000] font-medium'
                 : 'border-[#2a2a2e] opacity-80 hover:opacity-100'
@@ -381,7 +381,7 @@ export function FramePrototypePlayer({
             }}
             data-testid="player-comment-mode-btn"
             aria-pressed={commentPinMode}
-            className={`h-8 px-2.5 rounded-[8px] border text-[12px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+            className={`h-8 px-2.5 rounded-[6px] border text-[12px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
               commentPinMode
                 ? 'border-[#ffffff] bg-[#ffffff] text-[#000000] font-semibold'
                 : 'border-[#2a2a2e] hover:bg-[#1f1f23]'
@@ -395,7 +395,7 @@ export function FramePrototypePlayer({
             onClick={onClose}
             data-testid="player-close-btn"
             aria-label="Close prototype player"
-            className="w-8 h-8 rounded-full border border-[#2a2a2e] hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-[6px] border border-[#2a2a2e] hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer shrink-0"
           >
             <IconClose size={15} />
           </button>
@@ -588,9 +588,9 @@ export function FramePrototypePlayer({
                 <div
                   onClick={(e) => e.stopPropagation()}
                   style={{ backgroundColor: palette.surface, color: palette.textPrimary }}
-                  className="w-full max-h-[82%] rounded-[24px] border border-[#2a2a2e] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 overflow-y-auto space-y-3 frame-transition-modal-sheet"
+                  className="w-full max-h-[82%] rounded-[10px] border border-[var(--velum-border-strong)] shadow-[var(--shadow-l3)] p-4 overflow-y-auto space-y-3 frame-transition-modal-sheet"
                 >
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--velum-border)]">
                     <span className="text-[13px] font-semibold">{overlayArtboard.name}</span>
                     <button
                       type="button"
@@ -638,7 +638,7 @@ export function FramePrototypePlayer({
                   left: `${Math.min(62, Math.max(8, pendingPin.xPct))}%`,
                   top: `${Math.min(72, Math.max(10, pendingPin.yPct))}%`,
                 }}
-                className="absolute z-40 w-60 rounded-[16px] bg-[#141416] text-[#ffffff] border border-[#2a2a2e] p-3 shadow-[0_12px_32px_rgba(0,0,0,0.18)] space-y-2"
+                className="absolute z-40 w-60 rounded-[10px] bg-[#141416] text-[#ffffff] border border-[#2a2a2e] p-3 shadow-[var(--shadow-l3)] space-y-2"
               >
                 <div className="font-mono text-[10px] uppercase opacity-65">
                   Pin Review Comment
@@ -663,7 +663,7 @@ export function FramePrototypePlayer({
                   <button
                     type="submit"
                     data-testid="player-comment-submit"
-                    className="px-3 py-1 rounded-[50px] bg-[#ffffff] text-[#000000] text-[11px] font-medium cursor-pointer hover:opacity-90"
+                    className="px-3 py-1 rounded-[6px] bg-[#ffffff] text-[#000000] text-[11px] font-medium cursor-pointer hover:opacity-90"
                   >
                     Post
                   </button>

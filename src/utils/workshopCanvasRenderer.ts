@@ -11,6 +11,7 @@
 
 import { ExcalidrawElement } from '../types/excalidraw';
 import { BoundsRect } from './excalidrawGeometry';
+import { getUnifiedCanvasNodeTokens } from './studioPalette';
 import { tokenizeCodeLine } from './workshopProEngine';
 
 export interface WorkshopRenderCtx {
@@ -39,11 +40,12 @@ export function drawWorkshopWidgetVariant({
   const variant = el.shapeVariant;
   if (!variant) return false;
   const textHidden = editingElementId === el.id;
+  const tokens = getUnifiedCanvasNodeTokens(theme, 'workshop');
 
   // 1. Native Code Block with Syntax Highlighting
   if (variant === 'code-block') {
     const headerH = 30;
-    const rad = 12;
+    const rad = tokens.radius;
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
@@ -120,8 +122,8 @@ export function drawWorkshopWidgetVariant({
     ctx.restore();
 
     ctx.save();
-    ctx.strokeStyle = theme === 'dark' ? '#334155' : '#1E293B';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = tokens.border;
+    ctx.lineWidth = tokens.strokeWidth;
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
     ctx.stroke();
@@ -139,27 +141,27 @@ export function drawWorkshopWidgetVariant({
       ],
     };
     const totalVotes = poll.options.reduce((s, o) => s + (o.votes || 0), 0);
-    const rad = 14;
+    const rad = tokens.radius;
 
     ctx.save();
-    ctx.fillStyle = fill || (theme === 'dark' ? '#131826' : '#FFFFFF');
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = fill || tokens.surface;
+    ctx.strokeStyle = tokens.border;
+    ctx.lineWidth = tokens.strokeWidth;
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
     ctx.fill();
     ctx.stroke();
 
     // Header badge + question
-    ctx.fillStyle = accentHex;
+    ctx.fillStyle = tokens.badgeAccentText;
     ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.fillText(poll.closed ? 'POLL CLOSED' : `LIVE POLL · ${totalVotes} VOTES`, b.minX + 16, b.minY + 14);
 
     if (!textHidden) {
-      ctx.fillStyle = theme === 'dark' ? '#F8FAFC' : '#0F172A';
-      ctx.font = `700 14px ${fontName}`;
+      ctx.fillStyle = tokens.textPrimary;
+      ctx.font = `600 14px ${fontName}`;
       ctx.fillText((poll.question || el.text || '').split('\n')[0], b.minX + 16, b.minY + 32, b.width - 32);
     }
 
@@ -173,8 +175,8 @@ export function drawWorkshopWidgetVariant({
       if (oy + 26 > b.maxY) return;
       const pct = totalVotes > 0 ? Math.round((opt.votes / totalVotes) * 100) : 0;
 
-      ctx.fillStyle = theme === 'dark' ? 'rgba(255,255,255,0.05)' : '#F8FAFC';
-      ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.12)' : '#E2E8F0';
+      ctx.fillStyle = tokens.headerSurface;
+      ctx.strokeStyle = tokens.border;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.roundRect(b.minX + 14, oy, b.width - 28, rowH - 6, 8);
@@ -182,20 +184,20 @@ export function drawWorkshopWidgetVariant({
       ctx.stroke();
 
       if (pct > 0) {
-        ctx.fillStyle = theme === 'dark' ? 'rgba(99,102,241,0.32)' : 'rgba(99,102,241,0.16)';
+        ctx.fillStyle = tokens.badgeAccentBg;
         const barW = Math.max(8, ((b.width - 28) * pct) / 100);
         ctx.beginPath();
         ctx.roundRect(b.minX + 14, oy, barW, rowH - 6, 8);
         ctx.fill();
       }
 
-      ctx.fillStyle = theme === 'dark' ? '#F1F5F9' : '#0F172A';
+      ctx.fillStyle = tokens.textPrimary;
       ctx.font = `600 12px ${fontName}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(opt.label, b.minX + 24, oy + (rowH - 6) / 2, b.width - 96);
 
-      ctx.fillStyle = theme === 'dark' ? '#A5B4FC' : '#4338CA';
+      ctx.fillStyle = tokens.badgeAccentText;
       ctx.font = '700 11px "JetBrains Mono", ui-monospace, monospace';
       ctx.textAlign = 'right';
       ctx.fillText(`${opt.votes} (${pct}%)`, b.maxX - 24, oy + (rowH - 6) / 2);
@@ -211,17 +213,17 @@ export function drawWorkshopWidgetVariant({
       title: el.text || 'Project Tracker',
       items: [],
     };
-    const rad = 14;
+    const rad = tokens.radius;
     ctx.save();
-    ctx.fillStyle = fill || (theme === 'dark' ? '#111827' : '#FFFFFF');
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = fill || tokens.surface;
+    ctx.strokeStyle = tokens.border;
+    ctx.lineWidth = tokens.strokeWidth;
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = theme === 'dark' ? '#34D399' : '#059669';
+    ctx.fillStyle = tokens.badgeSuccessText;
     ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
@@ -229,8 +231,8 @@ export function drawWorkshopWidgetVariant({
     ctx.fillText(`TRACKER · ${doneCount}/${tracker.items.length} DONE`, b.minX + 16, b.minY + 13);
 
     if (!textHidden) {
-      ctx.fillStyle = theme === 'dark' ? '#F8FAFC' : '#0F172A';
-      ctx.font = `700 14px ${fontName}`;
+      ctx.fillStyle = tokens.textPrimary;
+      ctx.font = `600 14px ${fontName}`;
       ctx.fillText(tracker.title || 'Project Tracker', b.minX + 16, b.minY + 30, b.width - 32);
     }
 
@@ -239,7 +241,7 @@ export function drawWorkshopWidgetVariant({
     tracker.items.forEach((item, idx) => {
       const ry = startY + idx * rowH;
       if (ry + 24 > b.maxY) return;
-      ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.08)' : '#E2E8F0';
+      ctx.strokeStyle = tokens.border;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(b.minX + 14, ry);
@@ -247,41 +249,29 @@ export function drawWorkshopWidgetVariant({
       ctx.stroke();
 
       const midY = ry + rowH / 2;
-      ctx.fillStyle = theme === 'dark' ? '#E2E8F0' : '#0F172A';
+      ctx.fillStyle = tokens.textPrimary;
       ctx.font = `600 11.5px ${fontName}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(item.task, b.minX + 16, midY, b.width - 154);
 
-      ctx.fillStyle = theme === 'dark' ? '#94A3B8' : '#64748B';
+      ctx.fillStyle = tokens.textMuted;
       ctx.font = `500 10.5px ${fontName}`;
       ctx.textAlign = 'right';
       ctx.fillText(`${item.owner} · ${item.due}`, b.maxX - 96, midY);
 
       const pillBg =
         item.status === 'Done'
-          ? theme === 'dark'
-            ? '#064E3B'
-            : '#D1FAE5'
+          ? tokens.badgeSuccessBg
           : item.status === 'In Progress'
-          ? theme === 'dark'
-            ? '#1E1B4B'
-            : '#EEF2FF'
-          : theme === 'dark'
-          ? '#334155'
-          : '#F1F5F9';
+          ? tokens.badgeAccentBg
+          : tokens.badgeNeutralBg;
       const pillFg =
         item.status === 'Done'
-          ? theme === 'dark'
-            ? '#34D399'
-            : '#047857'
+          ? tokens.badgeSuccessText
           : item.status === 'In Progress'
-          ? theme === 'dark'
-            ? '#A5B4FC'
-            : '#4338CA'
-          : theme === 'dark'
-          ? '#CBD5E1'
-          : '#475569';
+          ? tokens.badgeAccentText
+          : tokens.badgeNeutralText;
       ctx.fillStyle = pillBg;
       ctx.beginPath();
       ctx.roundRect(b.maxX - 88, midY - 10, 74, 20, 6);
@@ -386,11 +376,11 @@ export function drawWorkshopWidgetVariant({
 
   // 6. Media Card (Audio / Video / GIF)
   if (variant === 'media-card') {
-    const rad = 14;
+    const rad = tokens.radius;
     ctx.save();
-    ctx.fillStyle = fill || (theme === 'dark' ? '#0F172A' : '#FFFFFF');
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = fill || tokens.surface;
+    ctx.strokeStyle = tokens.border;
+    ctx.lineWidth = tokens.strokeWidth;
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
     ctx.fill();
@@ -410,15 +400,15 @@ export function drawWorkshopWidgetVariant({
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = accentHex;
+    ctx.fillStyle = tokens.badgeAccentText;
     ctx.font = '700 9.5px "JetBrains Mono", ui-monospace, monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.fillText((el.mediaKind || 'audio').toUpperCase() + ' CLIP', b.minX + 64, b.minY + 18);
 
     if (!textHidden) {
-      ctx.fillStyle = theme === 'dark' ? '#F8FAFC' : '#0F172A';
-      ctx.font = `700 13.5px ${fontName}`;
+      ctx.fillStyle = tokens.textPrimary;
+      ctx.font = `600 13.5px ${fontName}`;
       ctx.fillText(el.text || 'Media Attachment', b.minX + 64, b.minY + 34, b.width - 80);
     }
 
@@ -428,7 +418,7 @@ export function drawWorkshopWidgetVariant({
     heights.forEach((wh, i) => {
       const wx = b.minX + 64 + i * 11;
       if (wx + 5 > b.maxX - 16) return;
-      ctx.fillStyle = i < 7 ? accentHex : theme === 'dark' ? '#334155' : '#CBD5E1';
+      ctx.fillStyle = i < 7 ? accentHex : tokens.border;
       ctx.beginPath();
       ctx.roundRect(wx, waveBaseY - wh / 2, 4, wh, 2);
       ctx.fill();
@@ -445,38 +435,38 @@ export function drawWorkshopWidgetVariant({
       periods: ['Q1 · Align', 'Q2 · Build', 'Q3 · Beta', 'Q4 · Scale'],
       bars: [],
     };
-    const rad = 14;
+    const rad = tokens.radius;
     ctx.save();
-    ctx.fillStyle = fill || (theme === 'dark' ? '#111622' : '#FFFFFF');
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = fill || tokens.surface;
+    ctx.strokeStyle = tokens.border;
+    ctx.lineWidth = tokens.strokeWidth;
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
     ctx.fill();
     ctx.stroke();
 
     // Header strip & controls
-    ctx.fillStyle = accentHex;
+    ctx.fillStyle = tokens.badgeAccentText;
     ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.fillText(`ROADMAP · ${timeline.scale.toUpperCase()}`, b.minX + 18, b.minY + 13);
 
     if (!textHidden) {
-      ctx.fillStyle = theme === 'dark' ? '#F8FAFC' : '#0F172A';
-      ctx.font = `700 14.5px ${fontName}`;
+      ctx.fillStyle = tokens.textPrimary;
+      ctx.font = `600 14.5px ${fontName}`;
       ctx.fillText(timeline.title || 'Product Delivery Roadmap', b.minX + 18, b.minY + 29, b.width - 230);
     }
 
     // Header interactive button 1: Scale toggle (Quarters / Weeks) -> [b.maxX - 196 .. b.maxX - 110, b.minY + 12 .. b.minY + 38]
-    ctx.fillStyle = theme === 'dark' ? '#1E293B' : '#F1F5F9';
-    ctx.strokeStyle = theme === 'dark' ? '#334155' : '#CBD5E1';
+    ctx.fillStyle = tokens.headerSurface;
+    ctx.strokeStyle = tokens.border;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.roundRect(b.maxX - 196, b.minY + 12, 86, 26, 7);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = theme === 'dark' ? '#E2E8F0' : '#334155';
+    ctx.fillStyle = tokens.textSecondary;
     ctx.font = '600 10.5px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -501,8 +491,8 @@ export function drawWorkshopWidgetVariant({
     const headerBandY = b.minY + 54;
     const startY = b.minY + 86;
 
-    ctx.fillStyle = theme === 'dark' ? 'rgba(255,255,255,0.04)' : '#F8FAFC';
-    ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.10)' : '#E2E8F0';
+    ctx.fillStyle = tokens.headerSurface;
+    ctx.strokeStyle = tokens.border;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.roundRect(gridLeft, headerBandY, gridW, 26, 6);
@@ -512,13 +502,13 @@ export function drawWorkshopWidgetVariant({
     periods.forEach((pLabel, idx) => {
       const cx = gridLeft + idx * colW;
       if (idx > 0) {
-        ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.08)' : '#E2E8F0';
+        ctx.strokeStyle = tokens.border;
         ctx.beginPath();
         ctx.moveTo(cx, headerBandY);
         ctx.lineTo(cx, b.maxY - 12);
         ctx.stroke();
       }
-      ctx.fillStyle = theme === 'dark' ? '#94A3B8' : '#475569';
+      ctx.fillStyle = tokens.textMuted;
       ctx.font = '700 10.5px "JetBrains Mono", ui-monospace, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -537,30 +527,30 @@ export function drawWorkshopWidgetVariant({
 
       const statusTint =
         bar.status === 'Shipped'
-          ? '#059669'
+          ? tokens.badgeSuccessText
           : bar.status === 'In Progress'
-          ? '#4F46E5'
-          : '#D97706';
+          ? tokens.badgeAccentText
+          : tokens.badgeWarningText;
       const barBg =
-        theme === 'dark'
-          ? bar.status === 'Shipped'
-            ? 'rgba(5,150,105,0.22)'
-            : bar.status === 'In Progress'
-            ? 'rgba(79,70,229,0.24)'
-            : 'rgba(217,119,6,0.22)'
-          : bar.status === 'Shipped'
-          ? '#ECFDF5'
+        bar.status === 'Shipped'
+          ? tokens.badgeSuccessBg
           : bar.status === 'In Progress'
-          ? '#EEF2FF'
-          : '#FFFBEB';
+          ? tokens.badgeAccentBg
+          : tokens.badgeWarningBg;
 
       ctx.fillStyle = barBg;
-      ctx.strokeStyle = statusTint;
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = tokens.border;
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.roundRect(barX, barY, barW, barH, 8);
       ctx.fill();
       ctx.stroke();
+
+      // Subtle 3px left status accent strip
+      ctx.fillStyle = statusTint;
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, 3, barH, [8, 0, 0, 8]);
+      ctx.fill();
 
       // Subtle shift chevrons on left/right inside bar
       ctx.fillStyle = statusTint;
@@ -578,7 +568,7 @@ export function drawWorkshopWidgetVariant({
       // Bar Title + Owner
       const leftPad = bar.startCol > 0 ? 18 : 10;
       const rightPad = bar.startCol + bar.spanCols < colCount ? 84 : 74;
-      ctx.fillStyle = theme === 'dark' ? '#F8FAFC' : '#0F172A';
+      ctx.fillStyle = tokens.textPrimary;
       ctx.font = `600 11.5px ${fontName}`;
       ctx.textAlign = 'left';
       ctx.fillText(bar.title, barX + leftPad, barY + barH / 2, Math.max(28, barW - leftPad - rightPad));
@@ -602,20 +592,20 @@ export function drawWorkshopWidgetVariant({
 
   // 8. Long-Form Markdown Workshop Doc Card
   if (variant === 'workshop-doc') {
-    const rad = 12;
+    const rad = tokens.radius;
     const headerH = 38;
     const isDark = theme === 'dark';
     ctx.save();
-    ctx.shadowColor = isDark ? 'rgba(0,0,0,0.42)' : 'rgba(15,23,42,0.08)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 6;
-    ctx.fillStyle = fill && fill !== 'transparent' ? fill : isDark ? '#141923' : '#FFFFFF';
+    ctx.shadowColor = isDark ? 'rgba(0,0,0,0.34)' : 'rgba(15,23,42,0.06)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = fill && fill !== 'transparent' ? fill : tokens.surface;
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
     ctx.fill();
     ctx.shadowColor = 'transparent';
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = Math.max(1.25, el.strokeWidth || 1.5);
+    ctx.strokeStyle = tokens.border;
+    ctx.lineWidth = tokens.strokeWidth;
     ctx.stroke();
 
     // Header strip
@@ -623,22 +613,22 @@ export function drawWorkshopWidgetVariant({
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
     ctx.clip();
-    ctx.fillStyle = isDark ? '#1E293B' : '#F8FAFC';
+    ctx.fillStyle = tokens.headerSurface;
     ctx.fillRect(b.minX, b.minY, b.width, headerH);
-    ctx.strokeStyle = isDark ? 'rgba(255,255,255,0.08)' : '#E2E8F0';
+    ctx.strokeStyle = tokens.border;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(b.minX, b.minY + headerH);
     ctx.lineTo(b.maxX, b.minY + headerH);
     ctx.stroke();
 
-    ctx.fillStyle = accentHex;
+    ctx.fillStyle = tokens.badgeAccentText;
     ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText('DOC BRIEF · MARKDOWN', b.minX + 16, b.minY + headerH / 2);
 
-    ctx.fillStyle = isDark ? '#94A3B8' : '#64748B';
+    ctx.fillStyle = tokens.textMuted;
     ctx.font = '500 10px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText('Double-click to edit', b.maxX - 16, b.minY + headerH / 2);

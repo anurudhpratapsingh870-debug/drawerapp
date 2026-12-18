@@ -1015,7 +1015,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               data-testid="pricing-billing-monthly"
               aria-pressed={billingCycle === 'monthly'}
               onClick={() => setBillingCycle('monthly')}
-              className={`min-h-[44px] px-5 rounded-[50px] text-[16px] font-medium tracking-[-0.10px] transition-all active:scale-[0.97] cursor-pointer ${
+              className={`min-h-[40px] px-4 rounded-[8px] text-[15px] font-medium tracking-[-0.10px] transition-all active:scale-[0.97] cursor-pointer ${
                 billingCycle === 'monthly'
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22]'
@@ -1028,7 +1028,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               data-testid="pricing-billing-annual"
               aria-pressed={billingCycle === 'annual'}
               onClick={() => setBillingCycle('annual')}
-              className={`min-h-[44px] px-5 rounded-[50px] text-[16px] font-medium tracking-[-0.10px] transition-all active:scale-[0.97] cursor-pointer inline-flex items-center gap-2 ${
+              className={`min-h-[40px] px-4 rounded-[8px] text-[15px] font-medium tracking-[-0.10px] transition-all active:scale-[0.97] cursor-pointer inline-flex items-center gap-2 ${
                 billingCycle === 'annual'
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1e1e22]'
@@ -1100,7 +1100,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
           {/* PLUS (RECOMMENDED) */}
           <article
             data-testid="pricing-card-plus"
-            className="rounded-[24px] border-2 border-[#000000] dark:border-[#ffffff] bg-[#ffffff] dark:bg-[#141416] p-6 flex flex-col justify-between"
+            className="rounded-[12px] border-2 border-[#000000] dark:border-[#ffffff] bg-[#ffffff] dark:bg-[#141416] p-6 flex flex-col justify-between"
           >
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
@@ -1316,8 +1316,8 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
-              <div className="w-10 h-10 rounded-[16px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+            <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
+              <div className="w-9 h-9 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
                 <TrustCredentialIcon credential="soc2" size={20} />
               </div>
               <div>
@@ -1330,8 +1330,8 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               </div>
             </div>
 
-            <div className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
-              <div className="w-10 h-10 rounded-[16px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+            <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
+              <div className="w-9 h-9 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
                 <TrustCredentialIcon credential="encryption" size={20} />
               </div>
               <div>
@@ -1344,8 +1344,8 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               </div>
             </div>
 
-            <div className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
-              <div className="w-10 h-10 rounded-[16px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+            <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
+              <div className="w-9 h-9 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
                 <TrustCredentialIcon credential="local-first" size={20} />
               </div>
               <div>
@@ -1358,8 +1358,8 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               </div>
             </div>
 
-            <div className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
-              <div className="w-10 h-10 rounded-[16px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
+            <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-3">
+              <div className="w-9 h-9 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000] dark:text-[#ffffff]">
                 <TrustCredentialIcon credential="realtime" size={20} />
               </div>
               <div>
@@ -1384,7 +1384,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
           </div>
 
           {/* Desktop 3-Column Comparison Matrix */}
-          <div className="hidden min-[960px]:block rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden">
+          <div className="hidden min-[960px]:block rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden">
             <table className="w-full text-left border-collapse text-[15px]">
               <thead>
                 <tr className="border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f]">
@@ -1484,7 +1484,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                   key={tier.id}
                   type="button"
                   onClick={() => setMobileCompareTier(tier.id)}
-                  className={`min-h-[40px] px-4 rounded-[50px] text-[14px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[38px] px-4 rounded-[8px] text-[14px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                     mobileCompareTier === tier.id
                       ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                       : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e]'
@@ -1685,7 +1685,7 @@ export function RoadmapMarketingView() {
             return (
               <div
                 key={col.key}
-                className={`rounded-[24px] p-6 flex flex-col ${col.bgClass}`}
+                className={`rounded-[12px] p-6 flex flex-col ${col.bgClass}`}
               >
                 <div className="flex items-center justify-between pb-4 mb-4 border-b border-black/10 dark:border-white/10">
                   <div>
@@ -1696,7 +1696,7 @@ export function RoadmapMarketingView() {
                       {col.subtitle}
                     </p>
                   </div>
-                  <span className="w-8 h-8 rounded-full bg-[#ffffff] text-[#000000] font-mono text-[12px] font-semibold flex items-center justify-center">
+                  <span className="w-8 h-8 rounded-[8px] bg-[#ffffff] text-[#000000] font-mono text-[12px] font-semibold flex items-center justify-center">
                     {colItems.length}
                   </span>
                 </div>
@@ -1707,7 +1707,7 @@ export function RoadmapMarketingView() {
                     return (
                       <div
                         key={item.id}
-                        className="p-4 rounded-[16px] bg-[#ffffff] text-[#000000] border border-[#e6e6e6] flex items-start justify-between gap-3"
+                        className="p-4 rounded-[10px] bg-[#ffffff] text-[#000000] border border-[#e6e6e6] flex items-start justify-between gap-3"
                       >
                         <div className="min-w-0">
                           <div className="text-[15px] font-semibold leading-snug">{item.title}</div>
@@ -1720,7 +1720,7 @@ export function RoadmapMarketingView() {
                           onClick={() => handleVote(item.id)}
                           aria-label={`Upvote ${item.title}`}
                           aria-pressed={voted}
-                          className={`inline-flex items-center justify-center gap-1 min-h-[34px] px-3 rounded-[50px] text-[12px] font-mono font-medium transition-all active:scale-[0.96] cursor-pointer shrink-0 ${
+                          className={`inline-flex items-center justify-center gap-1 min-h-[32px] px-3 rounded-[6px] text-[12px] font-mono font-medium transition-all active:scale-[0.96] cursor-pointer shrink-0 ${
                             voted
                               ? 'bg-[#000000] text-[#ffffff]'
                               : 'bg-[#f7f7f5] text-[#000000] border border-[#e6e6e6] hover:bg-[#ebebea]'

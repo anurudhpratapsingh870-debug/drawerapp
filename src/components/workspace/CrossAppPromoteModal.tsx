@@ -43,13 +43,13 @@ export function CrossAppPromoteModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[115] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-[115] flex items-center justify-center bg-[var(--overlay-scrim)] backdrop-blur-xs p-4"
     >
-      <div className="w-full max-w-xl rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden">
+      <div className="velum-animate-in w-full max-w-xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
+        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[var(--velum-border)]">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[11px] font-medium text-[#000000]/55 dark:text-white/55">
+            <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--velum-ink-muted)]">
               <VelumStudioEmblem app={sourceApp} size={15} />
               <span>{sourceDef.name}</span>
               <span>·</span>
@@ -60,7 +60,7 @@ export function CrossAppPromoteModal({
             <h2 className="font-display text-[18px] font-bold tracking-[-0.02em] mt-1 truncate">
               Promote &ldquo;{scene.title}&rdquo;
             </h2>
-            <p className="text-[12px] text-[#000000]/65 dark:text-white/65 mt-0.5">
+            <p className="text-[12px] text-[var(--velum-ink-secondary)] mt-0.5">
               Graduate this board into another Calque studio while keeping the original intact.
             </p>
           </div>
@@ -68,9 +68,9 @@ export function CrossAppPromoteModal({
             type="button"
             onClick={onClose}
             aria-label="Close promote dialog"
-            className="w-8 h-8 rounded-full border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center text-[#000000]/60 dark:text-white/60 hover:text-[#000000] dark:hover:text-[#ffffff] hover:border-[#000000]/40 dark:hover:border-white/40 transition-colors cursor-pointer shrink-0"
+            className="calque-icon-btn shrink-0"
           >
-            <IconClose size={14} />
+            <IconClose size={13} />
           </button>
         </div>
 
@@ -87,25 +87,25 @@ export function CrossAppPromoteModal({
                   onRunBridge(scene, bridge.id);
                   onClose();
                 }}
-                className="w-full text-left p-4 rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60 hover:bg-[#ffffff] dark:hover:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] transition-all group flex items-start gap-3.5 cursor-pointer"
+                className="w-full text-left p-4 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-hover)] hover:border-[var(--velum-border-strong)] transition-all group flex items-start gap-3.5 cursor-pointer"
               >
-                <div className="w-10 h-10 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex items-center justify-center shrink-0 mt-0.5">
-                  <VelumStudioEmblem app={bridge.targetApp} size={20} />
+                <div className="w-8 h-8 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-center shrink-0 mt-0.5">
+                  <VelumStudioEmblem app={bridge.targetApp} size={18} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-[14px] font-bold text-[#000000] dark:text-[#ffffff]">
+                    <span className="font-display text-[14px] font-bold text-[var(--velum-ink)]">
                       {bridge.label}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#000000]/70 dark:text-white/70 group-hover:text-[#000000] dark:group-hover:text-[#ffffff] shrink-0">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--velum-ink-secondary)] group-hover:text-[var(--velum-ink)] shrink-0">
                       <span>{targetDef.name}</span>
                       <IconArrowRight size={12} />
                     </span>
                   </div>
-                  <p className="text-[12px] text-[#000000]/65 dark:text-white/65 mt-1 leading-relaxed">
+                  <p className="text-[12px] text-[var(--velum-ink-secondary)] mt-1 leading-relaxed">
                     {bridge.description}
                   </p>
-                  <div className="text-[11px] font-medium text-[#000000]/50 dark:text-white/50 mt-1.5">
+                  <div className="text-[11px] font-medium text-[var(--velum-ink-muted)] mt-1.5">
                     {bridge.outcomeSummary}
                   </div>
                 </div>
@@ -115,12 +115,12 @@ export function CrossAppPromoteModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/50 dark:bg-[#111113] flex items-center justify-between text-[11px] text-[#000000]/55 dark:text-white/55">
+        <div className="px-6 py-3.5 border-t border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 flex items-center justify-between text-[11px] text-[var(--velum-ink-muted)]">
           <span>Your source {sourceDef.name} board stays untouched and linked.</span>
           <button
             type="button"
             onClick={onClose}
-            className="h-7 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px] font-semibold text-[#000000] dark:text-[#ffffff] hover:bg-[#ffffff] dark:hover:bg-[#1b1b1f] cursor-pointer"
+            className="calque-btn-secondary !h-7 !text-[11.5px]"
           >
             Cancel
           </button>

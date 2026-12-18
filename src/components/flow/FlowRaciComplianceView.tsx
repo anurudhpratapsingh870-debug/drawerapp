@@ -20,11 +20,11 @@ interface FlowRaciComplianceViewProps {
 const RACI_CYCLE: RaciRoleCode[] = ['', 'R', 'A', 'C', 'I'];
 
 function raciToneClass(code: RaciRoleCode): string {
-  if (code === 'A') return 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-bold';
+  if (code === 'A') return 'bg-[var(--velum-ink)] text-[var(--velum-bg)] font-bold';
   if (code === 'R') return 'bg-[#dcfce7] text-[#166534] dark:bg-[#14532d]/50 dark:text-[#86efac] font-bold';
   if (code === 'C') return 'bg-[#fef3c7] text-[#92400e] dark:bg-[#78350f]/45 dark:text-[#fcd34d] font-semibold';
-  if (code === 'I') return 'bg-[#f7f7f5] text-[#52525b] dark:bg-[#27272a] dark:text-[#d4d4d8] font-medium';
-  return 'opacity-35 hover:opacity-80';
+  if (code === 'I') return 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] font-medium';
+  return 'opacity-40 hover:opacity-85';
 }
 
 function downloadText(filename: string, content: string, mime: string) {
@@ -104,41 +104,35 @@ export function FlowRaciComplianceView({
   return (
     <div
       data-testid="flow-raci-view"
-      className="flex-1 overflow-y-auto bg-[#ffffff] dark:bg-[#0a0a0b] p-5 sm:p-8"
+      className="flex-1 overflow-y-auto velum-thin-scroll bg-[var(--velum-bg)] text-[var(--velum-ink)] p-5 sm:p-8"
     >
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Header */}
-        <div className="pb-5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="pb-5 border-b border-[var(--velum-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-60">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               Governance &amp; Controls · Click Any RACI Cell to Cycle (R → A → C → I)
             </div>
             <h1 className="text-[22px] font-bold tracking-tight">RACI Matrix &amp; Risk Compliance</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex p-1 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="calque-segment-track">
               <button
                 type="button"
                 data-testid="flow-raci-subtab-raci"
+                data-active={subTab === 'raci' ? 'true' : 'false'}
                 onClick={() => setSubTab('raci')}
-                className={`h-7 px-3 rounded-[6px] text-[12px] font-medium cursor-pointer ${
-                  subTab === 'raci'
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                    : 'opacity-70'
-                }`}
+                className="calque-segment-btn"
               >
                 RACI Matrix
               </button>
               <button
                 type="button"
                 data-testid="flow-raci-subtab-compliance"
+                data-active={subTab === 'compliance' ? 'true' : 'false'}
                 onClick={() => setSubTab('compliance')}
-                className={`h-7 px-3 rounded-[6px] text-[12px] font-medium cursor-pointer ${
-                  subTab === 'compliance'
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                    : 'opacity-70'
-                }`}
+                className="calque-segment-btn"
               >
                 Risk &amp; Controls ({controlledCount})
               </button>
@@ -151,7 +145,7 @@ export function FlowRaciComplianceView({
                     type="button"
                     data-testid="flow-raci-autoassign-btn"
                     onClick={handleAutoAssignAccountable}
-                    className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium cursor-pointer"
+                    className="calque-btn-secondary"
                   >
                     Auto-Fill Missing (A)
                   </button>
@@ -163,7 +157,7 @@ export function FlowRaciComplianceView({
                     downloadText(`${slug}-raci.csv`, exportRaciCsv(state), 'text/csv;charset=utf-8');
                     onShowToast('Downloaded RACI CSV');
                   }}
-                  className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="calque-btn-primary"
                 >
                   <IconDownload size={13} />
                   <span>Export RACI CSV</span>
@@ -181,7 +175,7 @@ export function FlowRaciComplianceView({
                   );
                   onShowToast('Downloaded Compliance CSV');
                 }}
-                className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="calque-btn-primary"
               >
                 <IconDownload size={13} />
                 <span>Export Audit CSV</span>
@@ -191,12 +185,12 @@ export function FlowRaciComplianceView({
         </div>
 
         {/* Summary Strip */}
-        <div className="flex flex-wrap items-center gap-4 text-[12px] font-mono opacity-80">
+        <div className="flex flex-wrap items-center gap-4 text-[12px] font-mono text-[var(--velum-ink-secondary)]">
           <span>{state.nodes.length} Steps</span>
           <span aria-hidden="true">·</span>
           <span>{state.lanes.length} Actor Lanes</span>
           <span aria-hidden="true">·</span>
-          <span className={raciIssuesCount > 0 ? 'text-[#d97706] font-semibold' : 'text-[#16a34a] font-semibold'}>
+          <span className={raciIssuesCount > 0 ? 'text-[var(--velum-brass)] font-semibold' : 'text-[var(--velum-pine)] font-semibold'}>
             {raciIssuesCount === 0
               ? 'RACI Governance Validated'
               : `${raciIssuesCount} RACI Accountability Gaps`}
@@ -206,28 +200,28 @@ export function FlowRaciComplianceView({
         </div>
 
         {subTab === 'raci' ? (
-          <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-x-auto bg-[#ffffff] dark:bg-[#141416]">
+          <div className="rounded-[10px] border border-[var(--velum-border)] overflow-x-auto velum-thin-scroll bg-[var(--velum-surface)]">
             <table className="w-full min-w-[680px] text-left text-[12.5px] border-collapse">
               <thead>
-                <tr className="bg-[#f7f7f5] dark:bg-[#1b1b1f] border-b border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10.5px] uppercase">
+                <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[10.5px] uppercase text-[var(--velum-ink-secondary)]">
                   <th className="px-4 py-3">Process Step</th>
                   {state.lanes.map((lane) => (
-                    <th key={lane.id} className="px-3 py-3 text-center border-l border-[#e6e6e6] dark:border-[#2a2a2e]">
-                      <div className="font-semibold">{lane.name}</div>
-                      <div className="text-[9.5px] opacity-60 font-normal">{lane.role}</div>
+                    <th key={lane.id} className="px-3 py-3 text-center border-l border-[var(--velum-border)]">
+                      <div className="font-semibold text-[var(--velum-ink)]">{lane.name}</div>
+                      <div className="text-[9.5px] text-[var(--velum-ink-muted)] font-normal">{lane.role}</div>
                     </th>
                   ))}
-                  <th className="px-4 py-3 border-l border-[#e6e6e6] dark:border-[#2a2a2e]">
+                  <th className="px-4 py-3 border-l border-[var(--velum-border)]">
                     Validation
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e6e6e6] dark:divide-[#2a2a2e]">
+              <tbody className="divide-y divide-[var(--velum-border)]">
                 {raciRows.map((row) => (
-                  <tr key={row.nodeId}>
+                  <tr key={row.nodeId} className="hover:bg-[var(--velum-surface-muted)]/40 transition-colors">
                     <td className="px-4 py-2.5">
                       <div className="font-semibold">{row.stepLabel}</div>
-                      <div className="font-mono text-[10px] opacity-55 uppercase">
+                      <div className="font-mono text-[10px] text-[var(--velum-ink-muted)] uppercase">
                         {row.nodeType.replace(/_/g, ' ')}
                       </div>
                     </td>
@@ -236,13 +230,13 @@ export function FlowRaciComplianceView({
                       return (
                         <td
                           key={lane.id}
-                          className="px-2 py-2 text-center border-l border-[#e6e6e6] dark:border-[#2a2a2e]"
+                          className="px-2 py-2 text-center border-l border-[var(--velum-border)]"
                         >
                           <button
                             type="button"
                             data-testid={`raci-cell-${row.nodeId}-${lane.id}`}
                             onClick={() => handleCycleRaciCell(row.nodeId, lane.id, code)}
-                            className={`w-9 h-8 rounded-[8px] font-mono text-[12px] cursor-pointer transition-colors ${raciToneClass(
+                            className={`w-9 h-8 rounded-[6px] font-mono text-[12px] cursor-pointer transition-colors ${raciToneClass(
                               code
                             )}`}
                             title="Click to cycle R / A / C / I"
@@ -252,11 +246,11 @@ export function FlowRaciComplianceView({
                         </td>
                       );
                     })}
-                    <td className="px-4 py-2.5 border-l border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[11px]">
+                    <td className="px-4 py-2.5 border-l border-[var(--velum-border)] font-mono text-[11px]">
                       {row.validationIssue ? (
-                        <span className="text-[#d97706] font-semibold">{row.validationIssue}</span>
+                        <span className="text-[var(--velum-brass)] font-semibold">{row.validationIssue}</span>
                       ) : (
-                        <span className="text-[#16a34a] inline-flex items-center gap-1 font-semibold">
+                        <span className="text-[var(--velum-pine)] inline-flex items-center gap-1 font-semibold">
                           <IconCheck size={12} /> Valid
                         </span>
                       )}
@@ -268,28 +262,29 @@ export function FlowRaciComplianceView({
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[10.5px] uppercase opacity-65">Filter Framework:</span>
-              {['all', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'].map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => setFilterReg(tag)}
-                  className={`h-7 px-2.5 rounded-[8px] font-mono text-[11px] cursor-pointer ${
-                    filterReg === tag
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold'
-                      : 'border border-[#e6e6e6] dark:border-[#2a2a2e] opacity-75'
-                  }`}
-                >
-                  {tag === 'all' ? 'All' : tag}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[10.5px] uppercase text-[var(--velum-ink-muted)]">
+                Filter Framework:
+              </span>
+              <div className="calque-segment-track">
+                {['all', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'].map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    data-active={filterReg === tag ? 'true' : 'false'}
+                    onClick={() => setFilterReg(tag)}
+                    className="calque-segment-btn font-mono !text-[11px]"
+                  >
+                    {tag === 'all' ? 'All' : tag}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-x-auto bg-[#ffffff] dark:bg-[#141416]">
+            <div className="rounded-[10px] border border-[var(--velum-border)] overflow-x-auto velum-thin-scroll bg-[var(--velum-surface)]">
               <table className="w-full min-w-[780px] text-left text-[12px] border-collapse">
                 <thead>
-                  <tr className="bg-[#f7f7f5] dark:bg-[#1b1b1f] border-b border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] uppercase">
+                  <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[10px] uppercase text-[var(--velum-ink-secondary)]">
                     <th className="px-3.5 py-2.5">Step</th>
                     <th className="px-3 py-2.5">IT System</th>
                     <th className="px-3 py-2.5">Risk</th>
@@ -298,9 +293,9 @@ export function FlowRaciComplianceView({
                     <th className="px-3 py-2.5">Audit Evidence Requirement</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#e6e6e6] dark:divide-[#2a2a2e]">
+                <tbody className="divide-y divide-[var(--velum-border)]">
                   {orderedNodes.map((node) => (
-                    <tr key={node.id}>
+                    <tr key={node.id} className="hover:bg-[var(--velum-surface-muted)]/40 transition-colors">
                       <td className="px-3.5 py-2 font-semibold">{node.label}</td>
                       <td className="px-3 py-2">
                         <input
@@ -315,7 +310,7 @@ export function FlowRaciComplianceView({
                               ),
                             })
                           }
-                          className="w-28 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
+                          className="w-28 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] px-2 py-1 text-[11.5px] focus:outline-none focus:border-[var(--velum-accent)]"
                         />
                       </td>
                       <td className="px-3 py-2">
@@ -331,7 +326,7 @@ export function FlowRaciComplianceView({
                               ),
                             })
                           }
-                          className="rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 font-mono text-[11px]"
+                          className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] px-2 py-1 font-mono text-[11px] focus:outline-none focus:border-[var(--velum-accent)]"
                         >
                           <option value="none">None</option>
                           <option value="low">Low</option>
@@ -352,7 +347,7 @@ export function FlowRaciComplianceView({
                               ),
                             })
                           }
-                          className="rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 font-mono text-[11px]"
+                          className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] px-2 py-1 font-mono text-[11px] focus:outline-none focus:border-[var(--velum-accent)]"
                         >
                           <option value="none">None</option>
                           <option value="SOX">SOX</option>
@@ -375,7 +370,7 @@ export function FlowRaciComplianceView({
                               ),
                             })
                           }
-                          className="w-24 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 font-mono text-[11px]"
+                          className="w-24 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] px-2 py-1 font-mono text-[11px] focus:outline-none focus:border-[var(--velum-accent)]"
                         />
                       </td>
                       <td className="px-3 py-2">
@@ -391,7 +386,7 @@ export function FlowRaciComplianceView({
                               ),
                             })
                           }
-                          className="w-full min-w-[180px] rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
+                          className="w-full min-w-[180px] rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] px-2 py-1 text-[11.5px] focus:outline-none focus:border-[var(--velum-accent)]"
                         />
                       </td>
                     </tr>

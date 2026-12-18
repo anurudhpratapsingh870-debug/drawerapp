@@ -263,19 +263,19 @@ export function WorkspaceShareModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-scrim)] p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Share ${scene.title}`}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
+        className="velum-animate-in w-full max-w-xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
+        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[var(--velum-border)]">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[#000000]/70 dark:text-white/70">
+            <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink-muted)]">
               <IconUsers size={13} />
               <span>Share, Embed &amp; Open Session</span>
             </div>
@@ -287,15 +287,15 @@ export function WorkspaceShareModal({
             type="button"
             onClick={onClose}
             aria-label="Close share dialog"
-            className="w-10 h-10 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] transition-colors cursor-pointer shrink-0"
+            className="calque-icon-btn shrink-0"
           >
-            <IconClose size={16} />
+            <IconClose size={14} />
           </button>
         </div>
 
-        <div className="p-6 space-y-5 max-h-[78vh] overflow-y-auto">
+        <div className="p-6 space-y-5 max-h-[78vh] overflow-y-auto velum-thin-scroll">
           <div>
-            <div className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#000000]/65 dark:text-white/65 mb-2.5">
+            <div className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-2.5">
               Access Level
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -308,23 +308,23 @@ export function WorkspaceShareModal({
                     type="button"
                     disabled={disabled}
                     onClick={() => applyMode(mode.id)}
-                    className={`text-left p-3.5 rounded-[16px] transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                    className={`text-left p-3.5 rounded-[8px] transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                       active
-                        ? 'border-2 border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1f1f23]'
-                        : 'border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000]/45 dark:hover:border-white/40'
+                        ? 'border-2 border-[var(--velum-accent-brand)] bg-[var(--velum-surface-muted)]'
+                        : 'border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold text-[#000000] dark:text-[#ffffff]">
+                      <span className="text-[13px] font-semibold text-[var(--velum-ink)]">
                         {mode.title}
                       </span>
                       {active && (
-                        <span className="w-4 h-4 rounded-full bg-[#1ea64a] text-white inline-flex items-center justify-center shrink-0">
+                        <span className="w-4 h-4 rounded-full bg-[var(--velum-pine)] text-white inline-flex items-center justify-center shrink-0">
                           <IconCheck size={10} />
                         </span>
                       )}
                     </div>
-                    <p className="text-[11.5px] text-[#000000]/65 dark:text-white/65 mt-1 leading-snug">
+                    <p className="text-[11.5px] text-[var(--velum-ink-secondary)] mt-1 leading-snug">
                       {disabled ? 'Disabled by workspace security policy' : mode.subtitle}
                     </p>
                   </button>
@@ -339,12 +339,12 @@ export function WorkspaceShareModal({
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="velum-share-url-input"
-                    className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#000000]/65 dark:text-white/65"
+                    className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
                   >
                     Shareable URL
                   </label>
                   {openSessionRemaining && (
-                    <span className="font-mono-tabular text-[11px] font-semibold text-[#1ea64a]">
+                    <span className="font-mono-tabular text-[11px] font-semibold text-[var(--velum-pine)]">
                       {openSessionRemaining}
                     </span>
                   )}
@@ -355,26 +355,26 @@ export function WorkspaceShareModal({
                     type="text"
                     readOnly
                     value={shareUrl}
-                    className="flex-1 h-10 px-3 rounded-[8px] bg-[#f7f7f5] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs font-mono-tabular text-[#000000] dark:text-[#ffffff] outline-none focus:border-[#000000] dark:focus:border-[#ffffff]"
+                    className="flex-1 h-9 px-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-xs font-mono-tabular text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)]"
                   />
-                  <VelumButton
-                    variant="primary"
-                    size="sm"
+                  <button
+                    type="button"
                     onClick={() => handleCopy('url', shareUrl)}
+                    className="calque-btn-primary !h-9 !px-3.5"
                   >
                     {copiedTarget === 'url' ? <IconCheck size={13} /> : <IconCopy size={13} />}
                     {copiedTarget === 'url' ? 'Copied' : 'Copy Link'}
-                  </VelumButton>
+                  </button>
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-3.5">
+              <div className="pt-4 border-t border-[var(--velum-border)] space-y-3.5">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-[13px] font-semibold text-[#000000] dark:text-[#ffffff]">
+                    <div className="text-[13px] font-semibold text-[var(--velum-ink)]">
                       Allow interactive &lt;iframe&gt; embed
                     </div>
-                    <p className="text-[11.5px] text-[#000000]/65 dark:text-white/65">
+                    <p className="text-[11.5px] text-[var(--velum-ink-secondary)]">
                       Embed live boards in Notion, Linear, Confluence, or docs.
                     </p>
                   </div>
@@ -386,15 +386,13 @@ export function WorkspaceShareModal({
                     onClick={handleToggleEmbed}
                     className={`w-10 h-5.5 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 ${
                       allowEmbed
-                        ? 'bg-[#000000] dark:bg-[#ffffff]'
-                        : 'bg-[#e6e6e6] dark:bg-[#2a2a2e]'
+                        ? 'bg-[var(--velum-accent-brand)]'
+                        : 'bg-[var(--velum-border-strong)]'
                     }`}
                   >
                     <span
-                      className={`block w-4.5 h-4.5 rounded-full shadow transition-transform ${
-                        allowEmbed
-                          ? 'translate-x-4.5 bg-[#ffffff] dark:bg-[#000000]'
-                          : 'translate-x-0 bg-[#ffffff]'
+                      className={`block w-4.5 h-4.5 rounded-full shadow transition-transform bg-white ${
+                        allowEmbed ? 'translate-x-4.5' : 'translate-x-0'
                       }`}
                     />
                   </button>
@@ -403,26 +401,26 @@ export function WorkspaceShareModal({
                 {allowEmbed && (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[#000000]/65 dark:text-white/65">
+                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink-muted)]">
                         Embed HTML Snippet
                       </span>
                       <button
                         type="button"
                         onClick={() => handleCopy('embed', embedCode)}
-                        className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#000000] dark:text-[#ffffff] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--velum-ink)] hover:underline cursor-pointer"
                       >
                         {copiedTarget === 'embed' ? <IconCheck size={12} /> : <IconCopy size={12} />}
                         {copiedTarget === 'embed' ? 'Copied Embed' : 'Copy Embed Code'}
                       </button>
                     </div>
-                    <pre className="p-3 rounded-[8px] bg-[#f7f7f5] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10.5px] font-mono-tabular text-[#000000]/80 dark:text-white/80 overflow-x-auto whitespace-pre-wrap break-all">
+                    <pre className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[10.5px] font-mono-tabular text-[var(--velum-ink-secondary)] overflow-x-auto whitespace-pre-wrap break-all">
                       {embedCode}
                     </pre>
                   </div>
                 )}
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
-                  <div className="flex items-center gap-1.5 text-[11.5px] text-[#000000]/70 dark:text-white/70 shrink-0">
+                  <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--velum-ink-secondary)] shrink-0">
                     <IconShield size={13} />
                     <label htmlFor="velum-share-pass-hint">Access Note / Hint</label>
                   </div>
@@ -434,19 +432,19 @@ export function WorkspaceShareModal({
                       onChange={(e) => setPasswordHint(e.target.value)}
                       onBlur={handleSaveHint}
                       placeholder="Optional note for guests (e.g., Q4 Review)"
-                      className="flex-1 h-9 px-3 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs outline-none focus:border-[#000000] dark:focus:border-[#ffffff] focus:ring-2 focus:ring-black/8 dark:focus:ring-white/15"
+                      className="flex-1 h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
                     />
                   </div>
                 </div>
 
                 {/* Server-Enforced Passcode & Link Expiration */}
-                <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5 space-y-2.5">
+                <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] font-semibold text-[#000000] dark:text-[#ffffff]">
+                    <span className="text-[12px] font-semibold text-[var(--velum-ink)]">
                       Server Passcode &amp; Expiration
                     </span>
                     {hasPasscode && (
-                      <span className="text-[10.5px] font-mono-tabular font-semibold text-[#1ea64a]">
+                      <span className="text-[10.5px] font-mono-tabular font-semibold text-[var(--velum-pine)]">
                         Passcode Active
                       </span>
                     )}
@@ -458,7 +456,7 @@ export function WorkspaceShareModal({
                       onChange={(e) => setPasscodeInput(e.target.value)}
                       placeholder={hasPasscode ? 'Enter new passcode to replace' : 'Set required passcode…'}
                       aria-label="Share link passcode"
-                      className="flex-1 min-w-[160px] h-9 px-3 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs outline-none focus:border-[#000000] dark:focus:border-[#ffffff] focus:ring-2 focus:ring-black/8 dark:focus:ring-white/15"
+                      className="flex-1 min-w-[160px] h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)] focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
                     />
                     <select
                       aria-label="Share link expiration"
@@ -468,14 +466,14 @@ export function WorkspaceShareModal({
                         setExpirationWindow(nextExp);
                         void handleSaveProtection({ nextExp });
                       }}
-                      className="h-9 px-2.5 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs cursor-pointer focus:border-[#000000] outline-none"
+                      className="h-9 px-2.5 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] cursor-pointer focus:border-[var(--velum-border-strong)] outline-none"
                     >
                       <option value="none">No expiry</option>
                       <option value="24h">Expires in 24h</option>
                       <option value="7d">Expires in 7d</option>
                     </select>
                     <VelumButton
-                      variant="primary"
+                      variant="secondary"
                       size="xs"
                       disabled={savingProtection}
                       onClick={() => void handleSaveProtection()}
@@ -493,7 +491,7 @@ export function WorkspaceShareModal({
                     )}
                   </div>
                   {protectionNote && (
-                    <div className="text-[11px] text-[#000000] dark:text-[#ffffff] font-medium">
+                    <div className="text-[11px] text-[var(--velum-ink)] font-medium">
                       {protectionNote}
                     </div>
                   )}
@@ -503,7 +501,7 @@ export function WorkspaceShareModal({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e]">
+        <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60">
           {isShared ? (
             <VelumButton
               variant="danger"
@@ -513,7 +511,7 @@ export function WorkspaceShareModal({
               Revoke Public Link
             </VelumButton>
           ) : (
-            <span className="text-[11.5px] text-[#000000]/65 dark:text-white/65">
+            <span className="text-[11.5px] text-[var(--velum-ink-secondary)]">
               Board is currently private to your workspace.
             </span>
           )}

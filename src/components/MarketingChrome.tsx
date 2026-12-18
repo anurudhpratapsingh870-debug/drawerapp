@@ -250,7 +250,7 @@ export function MarketingNavbar({
               aria-expanded={productsMenuOpen}
               aria-haspopup="menu"
               onClick={() => setProductsMenuOpen((v) => !v)}
-              className="inline-flex items-center gap-2.5 h-10 px-2.5 -ml-2.5 rounded-[50px] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2.5 h-9 px-2.5 -ml-2.5 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <VelumBrandMark size={24} />
               <span className="font-sans text-[16px] sm:text-[18px] font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#ffffff]">
@@ -400,7 +400,7 @@ export function MarketingNavbar({
                   onNavigate('editor');
                 }
               }}
-              className="min-h-[40px] sm:min-h-[44px] px-4 sm:px-5 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] dark:bg-[#ffffff] dark:hover:bg-[#ededed] dark:text-[#000000] text-[14px] sm:text-[15px] font-medium tracking-[-0.10px] inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.97]"
+              className="min-h-[38px] sm:min-h-[40px] px-4 rounded-[8px] bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] dark:bg-[#ffffff] dark:hover:bg-[#ededed] dark:text-[#000000] text-[14px] font-medium tracking-[-0.10px] inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.97]"
             >
               <span className="sm:hidden">Launch</span>
               <span className="hidden sm:inline">{productSpec.ctaLabel}</span>
@@ -412,7 +412,7 @@ export function MarketingNavbar({
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
-              className="min-[960px]:hidden w-11 h-11 rounded-full bg-[#f7f7f5] hover:bg-[#ebebea] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center transition-colors cursor-pointer active:scale-[0.96]"
+              className="min-[960px]:hidden w-10 h-10 rounded-[8px] bg-[#f7f7f5] hover:bg-[#ebebea] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center transition-colors cursor-pointer active:scale-[0.96]"
             >
               {mobileMenuOpen ? <IconClose size={18} /> : <IconMenu size={18} />}
             </button>
@@ -533,7 +533,7 @@ export function MarketingNavbar({
             setProductsMenuOpen(false);
             onNavigate('home');
           }}
-          className="inline-flex items-center gap-2.5 justify-self-start group whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 rounded-[50px] py-1 pr-2"
+          className="inline-flex items-center gap-2.5 justify-self-start group whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 rounded-[8px] py-1 pr-2"
         >
           <VelumBrandMark
             size={26}
@@ -679,7 +679,7 @@ export function MarketingNavbar({
                 setMobileMenuOpen(false);
                 onNavigate('workspace', { workspaceLens: 'all' });
               }}
-              className="min-h-[40px] sm:min-h-[44px] px-4 sm:px-5 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] dark:bg-[#ffffff] dark:hover:bg-[#ededed] dark:text-[#000000] text-[14px] sm:text-[15px] font-medium tracking-[-0.10px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.97]"
+              className="min-h-[38px] sm:min-h-[40px] px-4 rounded-[8px] bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] dark:bg-[#ffffff] dark:hover:bg-[#ededed] dark:text-[#000000] text-[14px] font-medium tracking-[-0.10px] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.97]"
             >
               <span>{user ? 'Open Workspace' : 'Enter Workspace'}</span>
             </button>
@@ -690,7 +690,7 @@ export function MarketingNavbar({
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
-            className="min-[960px]:hidden w-11 h-11 rounded-full bg-[#f7f7f5] hover:bg-[#ebebea] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center transition-colors cursor-pointer active:scale-[0.96]"
+            className="min-[960px]:hidden w-10 h-10 rounded-[8px] bg-[#f7f7f5] hover:bg-[#ebebea] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center transition-colors cursor-pointer active:scale-[0.96]"
           >
             {mobileMenuOpen ? <IconClose size={18} /> : <IconMenu size={18} />}
           </button>

@@ -53,7 +53,7 @@ export function WorkshopAiAssistModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl max-h-[90dvh] overflow-y-auto velum-thin-scroll rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[#000000] dark:text-[#ffffff] p-6 space-y-4 velum-animate-in"
+        className="w-full max-w-xl max-h-[90dvh] overflow-y-auto velum-thin-scroll rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl text-[#000000] dark:text-[#ffffff] p-6 space-y-4 velum-animate-in"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -68,7 +68,7 @@ export function WorkshopAiAssistModal({
             type="button"
             aria-label="Close AI Assist Modal"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] cursor-pointer shrink-0"
+            className="w-7 h-7 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] cursor-pointer shrink-0"
           >
             <IconClose className="w-4 h-4" />
           </button>
@@ -142,7 +142,7 @@ export function WorkshopAiAssistModal({
         {proposal && (
           <div
             data-testid="workshop-ai-proposal-preview"
-            className="rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-3.5 space-y-2"
+            className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-3.5 space-y-2"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] font-semibold text-[var(--velum-ink)]">

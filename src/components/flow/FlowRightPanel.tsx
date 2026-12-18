@@ -16,7 +16,7 @@ import {
   isEventType,
   isGatewayType,
 } from '../../utils/flowEngine';
-import { IconCheck, IconPlay, IconTrash } from '../icons/VelumIcons';
+import { IconCheck, IconClose, IconPlay, IconTrash } from '../icons/VelumIcons';
 import { SceneDocument } from '../../types/excalidraw';
 
 interface FlowRightPanelProps {
@@ -33,6 +33,7 @@ interface FlowRightPanelProps {
   gatewayChoices: Record<string, string>;
   selectedNode: FlowNode | null;
   onSelectNode: (nodeId: string) => void;
+  onClose?: () => void;
   onUpdateState: (next: FlowState) => void;
   onUpdateNode: (nodeId: string, patch: Partial<FlowNode>) => void;
   onDeleteNode: (nodeId: string) => void;
@@ -67,6 +68,7 @@ export function FlowRightPanel({
   gatewayChoices,
   selectedNode,
   onSelectNode,
+  onClose,
   onUpdateState,
   onUpdateNode,
   onDeleteNode,
@@ -103,9 +105,9 @@ export function FlowRightPanel({
       <aside
         data-testid="flow-lint-panel"
         aria-label="Process Lint & Audit Panel"
-        className="w-full lg:w-[340px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex flex-col overflow-hidden"
+        className="w-full lg:w-[292px] 2xl:w-[332px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] flex flex-col overflow-hidden"
       >
-        <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+        <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between">
           <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold">
             BPMN Linter &amp; Audit
           </span>
@@ -113,17 +115,17 @@ export function FlowRightPanel({
             data-testid="flow-health-score"
             className={`font-mono text-[12px] font-bold tabular-nums ${
               lint.healthScore === 100
-                ? 'text-[#166534] dark:text-[#86efac]'
-                : 'text-[#b45309] dark:text-[#fcd34d]'
+                ? 'text-[var(--velum-pine)]'
+                : 'text-[var(--velum-brass)]'
             }`}
           >
             {lint.healthScore}/100
           </span>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12.5px]">
-          <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 bg-[#f7f7f5] dark:bg-[#1b1b1f] space-y-2.5">
-            <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+        <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-4 text-[12.5px]">
+          <div className="rounded-[8px] border border-[var(--velum-border)] p-3.5 bg-[var(--velum-surface-muted)] space-y-2.5">
+            <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-[var(--velum-ink-secondary)]">
               <span>{lint.errorCount} Errors</span>
               <span>{lint.warningCount} Warnings</span>
             </div>
@@ -133,7 +135,7 @@ export function FlowRightPanel({
                   type="button"
                   data-testid="flow-lint-validate-btn"
                   onClick={onValidateSyntax}
-                  className="flex-1 h-8 rounded-[8px] border border-[#000000]/25 dark:border-[#ffffff]/25 bg-[#ffffff] dark:bg-[#141416] text-[11.5px] font-semibold cursor-pointer hover:border-[#000000] dark:hover:border-[#ffffff]"
+                  className="calque-btn-secondary flex-1 justify-center"
                 >
                   Validate Syntax
                 </button>
@@ -143,7 +145,7 @@ export function FlowRightPanel({
                   type="button"
                   data-testid="flow-lint-autofix-btn"
                   onClick={onAutoFixLint}
-                  className="flex-1 h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold cursor-pointer hover:opacity-90"
+                  className="calque-btn-primary flex-1 justify-center"
                 >
                   Auto-Fix Issues
                 </button>
@@ -153,7 +155,7 @@ export function FlowRightPanel({
                   type="button"
                   data-testid="flow-lint-undo-autofix-btn"
                   onClick={onUndoAutoFix}
-                  className="h-8 px-2.5 rounded-[8px] border border-[#000000]/30 dark:border-[#ffffff]/30 bg-[#ffffff] dark:bg-[#141416] text-[11px] font-semibold cursor-pointer hover:opacity-85 shrink-0"
+                  className="calque-btn-secondary !px-2.5 shrink-0"
                 >
                   Undo Fix
                 </button>
@@ -162,7 +164,7 @@ export function FlowRightPanel({
             {lint.issues.length === 0 && (
               <div
                 data-testid="flow-lint-clean"
-                className="flex items-center gap-2 text-[#166534] dark:text-[#86efac] font-medium text-[12px]"
+                className="flex items-center gap-2 text-[var(--velum-pine)] font-medium text-[12px]"
               >
                 <IconCheck size={14} />
                 <span>All BPMN 2.0 checks passed</span>
@@ -176,8 +178,8 @@ export function FlowRightPanel({
                 key={issue.id}
                 className={`rounded-[8px] border p-3 space-y-1.5 ${
                   issue.severity === 'error'
-                    ? 'border-[#dc2626]/40 bg-[#f3c9b6]/25 dark:bg-[#7f1d1d]/20'
-                    : 'border-[#d97706]/35 bg-[#f4ecd6]/50 dark:bg-[#78350f]/20'
+                    ? 'border-[var(--velum-danger)]/40 bg-[var(--velum-danger)]/10'
+                    : 'border-[var(--velum-brass)]/40 bg-[var(--velum-brass)]/10'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -188,14 +190,14 @@ export function FlowRightPanel({
                     <button
                       type="button"
                       onClick={() => onSelectNode(issue.nodeId!)}
-                      className="font-mono text-[10.5px] underline cursor-pointer"
+                      className="font-mono text-[10.5px] text-[var(--velum-accent-ink)] underline cursor-pointer"
                     >
                       Focus Node
                     </button>
                   )}
                 </div>
                 <p className="font-medium leading-snug">{issue.message}</p>
-                <p className="text-[11.5px] opacity-70">{issue.fixHint}</p>
+                <p className="text-[11.5px] text-[var(--velum-ink-secondary)]">{issue.fixHint}</p>
               </div>
             ))}
           </div>
@@ -230,44 +232,38 @@ export function FlowRightPanel({
       <aside
         data-testid="flow-sim-panel"
         aria-label="Process Simulator Panel"
-        className="w-full lg:w-[352px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex flex-col overflow-hidden"
+        className="w-full lg:w-[340px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] flex flex-col overflow-hidden"
       >
-        <div className="px-4 py-2.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1 flex-1 p-0.5 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+        <div className="px-4 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
+          <div className="calque-segment-track flex-1 flex">
             <button
               type="button"
               data-testid="flow-sim-subtab-montecarlo"
+              data-active={simSubTab === 'montecarlo' ? 'true' : 'false'}
               onClick={() => setSimSubTab('montecarlo')}
-              className={`flex-1 h-7 rounded-[6px] text-[11.5px] font-medium cursor-pointer ${
-                simSubTab === 'montecarlo'
-                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                  : 'opacity-70'
-              }`}
+              className="calque-segment-btn flex-1 justify-center"
             >
               Monte Carlo ({mcCfg.trials})
             </button>
             <button
               type="button"
               data-testid="flow-sim-subtab-token"
+              data-active={simSubTab === 'token' ? 'true' : 'false'}
               onClick={() => setSimSubTab('token')}
-              className={`flex-1 h-7 rounded-[6px] text-[11.5px] font-medium cursor-pointer ${
-                simSubTab === 'token'
-                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                  : 'opacity-70'
-              }`}
+              className="calque-segment-btn flex-1 justify-center"
             >
               Token Flow
             </button>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12.5px]">
+        <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-4 text-[12.5px]">
           {simSubTab === 'montecarlo' ? (
             <div data-testid="flow-montecarlo-panel" className="space-y-4">
               {/* What-If Arrival & SLA Controls */}
               <div className="grid grid-cols-2 gap-2 font-mono">
                 <label className="block space-y-1">
-                  <span className="text-[10px] uppercase opacity-65">Arrivals / Hr</span>
+                  <span className="text-[10px] uppercase text-[var(--velum-ink-muted)]">Arrivals / Hr</span>
                   <input
                     type="number"
                     min={1}
@@ -279,11 +275,11 @@ export function FlowRightPanel({
                         arrivalRatePerHour: Math.max(1, Number(e.target.value) || 1),
                       })
                     }
-                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[12px] tabular-nums"
+                    className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1 text-[12px] tabular-nums focus:border-[var(--velum-accent-brand)] focus:outline-none"
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="text-[10px] uppercase opacity-65">SLA Target (min)</span>
+                  <span className="text-[10px] uppercase text-[var(--velum-ink-muted)]">SLA Target (min)</span>
                   <input
                     type="number"
                     min={10}
@@ -294,66 +290,66 @@ export function FlowRightPanel({
                         slaTargetMinutes: Math.max(10, Number(e.target.value) || 120),
                       })
                     }
-                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[12px] tabular-nums"
+                    className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1 text-[12px] tabular-nums focus:border-[var(--velum-accent-brand)] focus:outline-none"
                   />
                 </label>
               </div>
 
               {/* P50 / P90 / P99 Lead Time Grid */}
               <div className="grid grid-cols-3 gap-2 font-mono text-center tabular-nums">
-                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
+                <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5">
                   <div className="text-[15px] font-bold">{monteCarlo.p50Minutes}m</div>
-                  <div className="text-[9.5px] uppercase opacity-60 mt-0.5">P50 Median</div>
+                  <div className="text-[9.5px] uppercase text-[var(--velum-ink-muted)] mt-0.5">P50 Median</div>
                 </div>
-                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
+                <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5">
                   <div className="text-[15px] font-bold">{monteCarlo.p90Minutes}m</div>
-                  <div className="text-[9.5px] uppercase opacity-60 mt-0.5">P90 Tail</div>
+                  <div className="text-[9.5px] uppercase text-[var(--velum-ink-muted)] mt-0.5">P90 Tail</div>
                 </div>
-                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
+                <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5">
                   <div className="text-[15px] font-bold">{monteCarlo.p99Minutes}m</div>
-                  <div className="text-[9.5px] uppercase opacity-60 mt-0.5">P99 Worst</div>
+                  <div className="text-[9.5px] uppercase text-[var(--velum-ink-muted)] mt-0.5">P99 Worst</div>
                 </div>
               </div>
 
               {/* SLA Pass %, Throughput & Flow Efficiency */}
-              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2 font-mono text-[11.5px] tabular-nums">
+              <div className="rounded-[8px] border border-[var(--velum-border)] p-3 space-y-2 font-mono text-[11.5px] tabular-nums">
                 <div className="flex justify-between">
-                  <span className="opacity-70">SLA Pass Rate (&le;{mcCfg.slaTargetMinutes}m)</span>
+                  <span className="text-[var(--velum-ink-secondary)]">SLA Pass Rate (&le;{mcCfg.slaTargetMinutes}m)</span>
                   <span
                     className={`font-bold ${
                       monteCarlo.slaPassPct >= 85
-                        ? 'text-[#16a34a]'
+                        ? 'text-[var(--velum-pine)]'
                         : monteCarlo.slaPassPct >= 60
-                        ? 'text-[#d97706]'
-                        : 'text-[#dc2626]'
+                        ? 'text-[var(--velum-brass)]'
+                        : 'text-[var(--velum-danger)]'
                     }`}
                   >
                     {monteCarlo.slaPassPct}%
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="opacity-70">Flow Efficiency (Touch/Lead)</span>
+                  <span className="text-[var(--velum-ink-secondary)]">Flow Efficiency (Touch/Lead)</span>
                   <span className="font-bold">
                     {monteCarlo.flowEfficiencyPct}% ({monteCarlo.activeTouchMinutes}m /{' '}
                     {monteCarlo.queueWaitMinutes}m wait)
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="opacity-70">Effective Throughput</span>
+                  <span className="text-[var(--velum-ink-secondary)]">Effective Throughput</span>
                   <span className="font-bold">{monteCarlo.throughputPerHour} cases/hr</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="opacity-70">Mean Cost per Case</span>
+                  <span className="text-[var(--velum-ink-secondary)]">Mean Cost per Case</span>
                   <span className="font-bold">${monteCarlo.avgCost}</span>
                 </div>
               </div>
 
               {/* Lead-Time Distribution SVG Histogram */}
               <div className="space-y-1.5">
-                <div className="font-mono text-[10px] uppercase opacity-65">
+                <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                   Lead-Time Distribution ({monteCarlo.trials} Trials)
                 </div>
-                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 bg-[#ffffff] dark:bg-[#141416]">
+                <div className="rounded-[8px] border border-[var(--velum-border)] p-3 bg-[var(--velum-surface)]">
                   <svg viewBox="0 0 280 78" className="w-full h-20" aria-label="Monte Carlo histogram">
                     {monteCarlo.histogram.map((bucket, idx) => {
                       const barW = 28;
@@ -370,8 +366,7 @@ export function FlowRightPanel({
                             width={barW}
                             height={h}
                             rx={3}
-                            fill={isOverSla ? '#dc2626' : '#18181b'}
-                            className={!isOverSla ? 'dark:fill-[#e4e4e7]' : ''}
+                            fill={isOverSla ? 'var(--velum-danger)' : 'var(--velum-ink)'}
                           />
                           <text
                             x={x + barW / 2}
@@ -379,7 +374,7 @@ export function FlowRightPanel({
                             textAnchor="middle"
                             fontSize="7.5"
                             fontFamily="monospace"
-                            fill="#71717a"
+                            fill="var(--velum-ink-muted)"
                           >
                             {bucket.minMinutes}m
                           </text>
@@ -391,9 +386,9 @@ export function FlowRightPanel({
               </div>
 
               {/* As-Is vs To-Be Scenario Diff */}
-              <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] uppercase opacity-65">
+                  <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                     As-Is vs. To-Be Compare
                   </span>
                   <div className="flex items-center gap-2">
@@ -401,7 +396,7 @@ export function FlowRightPanel({
                       type="button"
                       data-testid="flow-mc-capture-baseline-btn"
                       onClick={onCaptureMonteCarloBaseline}
-                      className="text-[11px] font-medium underline cursor-pointer"
+                      className="text-[11px] font-medium text-[var(--velum-accent-ink)] underline cursor-pointer"
                     >
                       {baseline ? 'Refresh As-Is' : 'Capture As-Is'}
                     </button>
@@ -409,7 +404,7 @@ export function FlowRightPanel({
                       <button
                         type="button"
                         onClick={onClearMonteCarloBaseline}
-                        className="text-[11px] opacity-65 hover:opacity-100 cursor-pointer"
+                        className="text-[11px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
                       >
                         Clear
                       </button>
@@ -420,9 +415,9 @@ export function FlowRightPanel({
                 {baseline ? (
                   <div
                     data-testid="flow-mc-diff-card"
-                    className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-1.5 font-mono text-[11px] tabular-nums"
+                    className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3 space-y-1.5 font-mono text-[11px] tabular-nums"
                   >
-                    <div className="text-[10px] opacity-65">
+                    <div className="text-[10px] text-[var(--velum-ink-muted)]">
                       Baseline: {baseline.label} ({baseline.capturedAt})
                     </div>
                     {[
@@ -470,10 +465,10 @@ export function FlowRightPanel({
                             <span
                               className={
                                 improved
-                                  ? 'text-[#16a34a] font-bold'
+                                  ? 'text-[var(--velum-pine)] font-bold'
                                   : worsened
-                                  ? 'text-[#dc2626] font-bold'
-                                  : 'opacity-50'
+                                  ? 'text-[var(--velum-danger)] font-bold'
+                                  : 'text-[var(--velum-ink-muted)]'
                               }
                             >
                               ({row.delta === 0 ? '0' : `${sign}${row.unit}`})
@@ -484,7 +479,7 @@ export function FlowRightPanel({
                     })}
                   </div>
                 ) : (
-                  <p className="text-[11.5px] opacity-65">
+                  <p className="text-[11.5px] text-[var(--velum-ink-muted)]">
                     Capture an <strong>As-Is</strong> snapshot, then tweak lane staffing or automate steps to see live To-Be deltas.
                   </p>
                 )}
@@ -499,7 +494,7 @@ export function FlowRightPanel({
                     type="button"
                     onClick={onSimTogglePlay}
                     data-testid="flow-sim-play-toggle"
-                    className="flex-1 h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="calque-btn-primary flex-1 justify-center"
                   >
                     <IconPlay size={12} />
                     <span>{isSimPlaying ? 'Pause' : 'Play'}</span>
@@ -509,7 +504,7 @@ export function FlowRightPanel({
                     data-testid="flow-sim-step-prev"
                     onClick={() => onSimStep(-1)}
                     disabled={activeSimStepIdx <= 0}
-                    className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] disabled:opacity-40 cursor-pointer"
+                    className="calque-btn-secondary !px-2.5 disabled:opacity-40"
                   >
                     ←
                   </button>
@@ -518,14 +513,14 @@ export function FlowRightPanel({
                     onClick={() => onSimStep(1)}
                     data-testid="flow-sim-step-next"
                     disabled={activeSimStepIdx >= simulation.steps.length - 1}
-                    className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] disabled:opacity-40 cursor-pointer"
+                    className="calque-btn-secondary !px-2.5 disabled:opacity-40"
                   >
                     Step →
                   </button>
                   <button
                     type="button"
                     onClick={onSimReset}
-                    className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px] cursor-pointer"
+                    className="calque-btn-secondary !px-2.5"
                   >
                     Reset
                   </button>
@@ -533,8 +528,8 @@ export function FlowRightPanel({
 
                 {onChangeSimSpeed && (
                   <div className="flex items-center justify-between gap-2 font-mono text-[10.5px]">
-                    <span className="uppercase opacity-65">Replay Speed</span>
-                    <div className="flex items-center gap-1">
+                    <span className="uppercase text-[var(--velum-ink-muted)]">Replay Speed</span>
+                    <div className="calque-segment-track flex items-center">
                       {[
                         { label: 'Slow', ms: 1600 },
                         { label: '1x', ms: 950 },
@@ -544,12 +539,9 @@ export function FlowRightPanel({
                           key={sp.label}
                           type="button"
                           data-testid={`flow-sim-speed-${sp.label}`}
+                          data-active={simSpeedMs === sp.ms ? 'true' : 'false'}
                           onClick={() => onChangeSimSpeed(sp.ms)}
-                          className={`h-6 px-2 rounded-[6px] border text-[10.5px] cursor-pointer ${
-                            simSpeedMs === sp.ms
-                              ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent font-bold'
-                              : 'border-[#e6e6e6] dark:border-[#2a2a2e] opacity-75'
-                          }`}
+                          className="calque-segment-btn !h-5 !px-2 !text-[10.5px]"
                         >
                           {sp.label}
                         </button>
@@ -564,26 +556,26 @@ export function FlowRightPanel({
                 data-testid="flow-sim-metrics"
                 className="grid grid-cols-3 gap-2 font-mono text-center tabular-nums"
               >
-                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
+                <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5">
                   <div className="text-[15px] font-bold">{simulation.totalDurationMinutes}m</div>
-                  <div className="text-[9.5px] uppercase opacity-60 mt-0.5">Cycle Time</div>
+                  <div className="text-[9.5px] uppercase text-[var(--velum-ink-muted)] mt-0.5">Cycle Time</div>
                 </div>
-                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
+                <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5">
                   <div className="text-[15px] font-bold">${simulation.totalCost}</div>
-                  <div className="text-[9.5px] uppercase opacity-60 mt-0.5">Run Cost</div>
+                  <div className="text-[9.5px] uppercase text-[var(--velum-ink-muted)] mt-0.5">Run Cost</div>
                 </div>
-                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5">
+                <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5">
                   <div className="text-[15px] font-bold">{simulation.automationPct}%</div>
-                  <div className="text-[9.5px] uppercase opacity-60 mt-0.5">Automated</div>
+                  <div className="text-[9.5px] uppercase text-[var(--velum-ink-muted)] mt-0.5">Automated</div>
                 </div>
               </div>
 
               {bottleneckNode && (
                 <div
                   data-testid="flow-sim-bottleneck"
-                  className="rounded-[8px] border border-[#dc2626]/40 bg-[#f3c9b6]/30 dark:bg-[#7f1d1d]/25 p-3 space-y-1"
+                  className="rounded-[8px] border border-[var(--velum-danger)]/40 bg-[var(--velum-danger)]/10 p-3 space-y-1"
                 >
-                  <div className="font-mono text-[10px] uppercase font-bold text-[#991b1b] dark:text-[#fca5a5]">
+                  <div className="font-mono text-[10px] uppercase font-bold text-[var(--velum-danger)]">
                     Primary Bottleneck
                   </div>
                   <div className="font-semibold">
@@ -594,7 +586,7 @@ export function FlowRightPanel({
 
               {gateways.length > 0 && (
                 <div className="space-y-2">
-                  <div className="font-mono text-[10px] uppercase opacity-65">
+                  <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                     Simulate Gateway Scenario
                   </div>
                   {gateways.map((gw) => {
@@ -610,7 +602,7 @@ export function FlowRightPanel({
                           data-testid={`flow-sim-gw-${gw.id}`}
                           value={selectedEdgeId}
                           onChange={(e) => onSetGatewayChoice(gw.id, e.target.value)}
-                          className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
+                          className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1.5 text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
                         >
                           {outs.map((edge) => {
                             const target = state.nodes.find((n) => n.id === edge.targetId);
@@ -628,7 +620,7 @@ export function FlowRightPanel({
               )}
 
               <div className="space-y-1.5">
-                <div className="font-mono text-[10px] uppercase opacity-65">Execution Trace</div>
+                <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Execution Trace</div>
                 <div className="space-y-1">
                   {simulation.steps.map((step, idx) => {
                     const isActive = idx === activeSimStepIdx;
@@ -637,17 +629,17 @@ export function FlowRightPanel({
                         key={`${step.nodeId}-${idx}`}
                         type="button"
                         onClick={() => onSelectNode(step.nodeId)}
-                        className={`w-full text-left px-2.5 py-2 rounded-[8px] border text-[11.5px] flex items-center justify-between gap-2 cursor-pointer ${
+                        className={`w-full text-left px-2.5 py-2 rounded-[6px] border text-[11.5px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                           isActive
-                            ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-semibold'
-                            : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                            ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                            : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)]'
                         }`}
                       >
                         <div className="min-w-0">
                           <div className="truncate">
                             {step.stepIndex}. {step.label}
                           </div>
-                          <div className="font-mono text-[10px] opacity-65 truncate">
+                          <div className="font-mono text-[10px] opacity-70 truncate">
                             {step.laneName}
                           </div>
                         </div>
@@ -692,27 +684,39 @@ export function FlowRightPanel({
     <aside
       data-testid="flow-model-inspector"
       aria-label="BPMN Step Inspector"
-      className="w-full lg:w-[340px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex flex-col overflow-hidden"
+      className="w-full lg:w-[292px] 2xl:w-[332px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] flex flex-col overflow-hidden velum-animate-in"
     >
-      <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
-        <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold">
+      <div className="px-4 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
+        <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold truncate">
           {selectedNode ? `Step · ${selectedNode.type.replace(/_/g, ' ')}` : 'BPMN Step Inspector'}
         </span>
-        {selectedNode && !isPublishedLocked && (
-          <button
-            type="button"
-            onClick={() => onDeleteNode(selectedNode.id)}
-            aria-label="Delete step"
-            className="text-[#dc2626] p-1 hover:opacity-75 cursor-pointer"
-          >
-            <IconTrash size={14} />
-          </button>
-        )}
+        <div className="flex items-center gap-1 shrink-0">
+          {selectedNode && !isPublishedLocked && (
+            <button
+              type="button"
+              onClick={() => onDeleteNode(selectedNode.id)}
+              aria-label="Delete step"
+              className="calque-icon-btn !text-[var(--velum-danger)]"
+            >
+              <IconTrash size={14} />
+            </button>
+          )}
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close step inspector"
+              className="calque-icon-btn"
+            >
+              <IconClose size={14} />
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12.5px]">
+      <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-4 text-[12.5px]">
         {isPublishedLocked && (
-          <div className="rounded-[8px] border border-[#16a34a]/40 bg-[#dcfce7]/40 dark:bg-[#14532d]/25 px-3 py-2 text-[11.5px]">
+          <div className="rounded-[8px] border border-[var(--velum-pine)]/40 bg-[var(--velum-pine)]/10 px-3 py-2 text-[11.5px]">
             Published SOP is locked. Switch stage back to <strong>Draft</strong> in Approvals to edit.
           </div>
         )}
@@ -720,31 +724,31 @@ export function FlowRightPanel({
         {selectedNode ? (
           <>
             <label className="block space-y-1">
-              <span className="font-mono text-[10px] uppercase opacity-65">Step Name</span>
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Step Name</span>
               <input
                 type="text"
                 disabled={isPublishedLocked}
                 data-testid="flow-node-label-input"
                 value={selectedNode.label}
                 onChange={(e) => onUpdateNode(selectedNode.id, { label: e.target.value })}
-                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[13px] font-medium disabled:opacity-60"
+                className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1.5 text-[13px] font-medium disabled:opacity-60 focus:border-[var(--velum-accent-brand)] focus:outline-none"
               />
             </label>
 
             <label className="block space-y-1">
-              <span className="font-mono text-[10px] uppercase opacity-65">SOP Instructions</span>
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">SOP Instructions</span>
               <textarea
                 rows={2}
                 disabled={isPublishedLocked}
                 value={selectedNode.description}
                 onChange={(e) => onUpdateNode(selectedNode.id, { description: e.target.value })}
-                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px] disabled:opacity-60"
+                className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1.5 text-[12px] disabled:opacity-60 focus:border-[var(--velum-accent-brand)] focus:outline-none"
               />
             </label>
 
             <div className="grid grid-cols-2 gap-2.5">
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">BPMN Type</span>
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">BPMN Type</span>
                 <select
                   disabled={isPublishedLocked}
                   value={selectedNode.type}
@@ -756,7 +760,7 @@ export function FlowRightPanel({
                       ...(palette ? { automated: palette.automated } : {}),
                     });
                   }}
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[12px]"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
                 >
                   {BPMN_NODE_PALETTE.map((item) => (
                     <option key={item.type} value={item.type}>
@@ -767,12 +771,12 @@ export function FlowRightPanel({
               </label>
 
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">Actor Swimlane</span>
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Actor Swimlane</span>
                 <select
                   disabled={isPublishedLocked}
                   value={selectedNode.laneId}
                   onChange={(e) => onUpdateNode(selectedNode.id, { laneId: e.target.value })}
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[12px]"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
                 >
                   {state.lanes.map((lane) => (
                     <option key={lane.id} value={lane.id}>
@@ -785,7 +789,7 @@ export function FlowRightPanel({
 
             <div className="grid grid-cols-3 gap-2 font-mono">
               <label className="block space-y-1">
-                <span className="text-[9.5px] uppercase opacity-65">Avg (m)</span>
+                <span className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">Avg (m)</span>
                 <input
                   type="number"
                   min={0}
@@ -796,12 +800,12 @@ export function FlowRightPanel({
                       durationMinutes: Math.max(0, Number(e.target.value) || 0),
                     })
                   }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[12px] tabular-nums"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 text-[12px] tabular-nums focus:border-[var(--velum-accent-brand)] focus:outline-none"
                 />
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[9.5px] uppercase opacity-65">Max (m)</span>
+                <span className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">Max (m)</span>
                 <input
                   type="number"
                   min={0}
@@ -812,12 +816,12 @@ export function FlowRightPanel({
                       maxDurationMinutes: Math.max(0, Number(e.target.value) || 0),
                     })
                   }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[12px] tabular-nums"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 text-[12px] tabular-nums focus:border-[var(--velum-accent-brand)] focus:outline-none"
                 />
               </label>
 
               <label className="block space-y-1">
-                <span className="text-[9.5px] uppercase opacity-65">Cost ($)</span>
+                <span className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">Cost ($)</span>
                 <input
                   type="number"
                   min={0}
@@ -828,14 +832,14 @@ export function FlowRightPanel({
                       costAmount: Math.max(0, Number(e.target.value) || 0),
                     })
                   }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[12px] tabular-nums"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 text-[12px] tabular-nums focus:border-[var(--velum-accent-brand)] focus:outline-none"
                 />
               </label>
             </div>
 
             <div className="grid grid-cols-2 gap-2 font-mono">
               <label className="block space-y-1">
-                <span className="text-[9.5px] uppercase opacity-65">SLA Target (m)</span>
+                <span className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">SLA Target (m)</span>
                 <input
                   type="number"
                   min={0}
@@ -847,18 +851,18 @@ export function FlowRightPanel({
                       slaMinutes: e.target.value ? Math.max(1, Number(e.target.value)) : undefined,
                     })
                   }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[12px] tabular-nums"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 text-[12px] tabular-nums focus:border-[var(--velum-accent-brand)] focus:outline-none"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-[9.5px] uppercase opacity-65">IT System</span>
+                <span className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">IT System</span>
                 <input
                   type="text"
                   disabled={isPublishedLocked}
                   value={selectedNode.itSystem || ''}
                   placeholder="Stripe, Okta..."
                   onChange={(e) => onUpdateNode(selectedNode.id, { itSystem: e.target.value })}
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[12px] font-sans"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 text-[12px] font-sans focus:border-[var(--velum-accent-brand)] focus:outline-none"
                 />
               </label>
             </div>
@@ -875,8 +879,8 @@ export function FlowRightPanel({
 
             {/* Boundary Event Host Docking Controls */}
             {(selectedNode.type === 'boundary_sla_event' || selectedNode.type === 'timer_event') && (
-              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2 bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60">
-                <span className="font-mono text-[10px] uppercase opacity-65">
+              <div className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2 bg-[var(--velum-surface-muted)]/60">
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                   Boundary Host Task Docking
                 </span>
                 <select
@@ -892,7 +896,7 @@ export function FlowRightPanel({
                       ...(host ? { laneId: host.laneId, x: Math.round(host.x + 128) } : {}),
                     });
                   }}
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[12px]"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[12px]"
                 >
                   <option value="">Standalone (Undocked)</option>
                   {state.nodes
@@ -923,13 +927,13 @@ export function FlowRightPanel({
             {(selectedNode.type === 'business_rule_task' ||
               selectedNode.type === 'xor_gateway' ||
               selectedNode.type === 'or_gateway') && (
-              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2 bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60">
+              <div className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2 bg-[var(--velum-surface-muted)]/60">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] uppercase opacity-65">Linked DMN Table</span>
+                  <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Linked DMN Table</span>
                   <button
                     type="button"
                     onClick={onOpenDmnTab}
-                    className="text-[11px] font-medium underline cursor-pointer"
+                    className="text-[11px] font-medium text-[var(--velum-accent-ink)] underline cursor-pointer"
                   >
                     Open DMN Editor →
                   </button>
@@ -939,7 +943,7 @@ export function FlowRightPanel({
                   onChange={(e) =>
                     onUpdateNode(selectedNode.id, { dmnTableId: e.target.value || undefined })
                   }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[12px]"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[12px]"
                 >
                   <option value="">None linked</option>
                   {(state.dmnTables || []).map((t) => (
@@ -952,8 +956,8 @@ export function FlowRightPanel({
             )}
 
             {selectedNode.type === 'call_subprocess' && (
-              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2 bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60">
-                <span className="font-mono text-[10px] uppercase opacity-65">
+              <div className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2 bg-[var(--velum-surface-muted)]/60">
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                   Linked Child Process Board
                 </span>
                 <select
@@ -963,7 +967,7 @@ export function FlowRightPanel({
                       subProcessSceneId: e.target.value || undefined,
                     })
                   }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[12px]"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[12px]"
                 >
                   <option value="">Select Flow board…</option>
                   {flowBoards.map((b) => (
@@ -976,7 +980,7 @@ export function FlowRightPanel({
                   <button
                     type="button"
                     onClick={() => onDrillSubProcess(selectedNode.subProcessSceneId!)}
-                    className="w-full h-7 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold cursor-pointer"
+                    className="calque-btn-primary w-full !h-7 justify-center !text-[11.5px]"
                   >
                     Drill Into Sub-Process →
                   </button>
@@ -985,8 +989,8 @@ export function FlowRightPanel({
             )}
 
             {/* Risk & Compliance Tags */}
-            <div className="pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-2">
-              <div className="font-mono text-[10px] uppercase opacity-65">
+            <div className="pt-2 border-t border-[var(--velum-border)] space-y-2">
+              <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 Risk, Compliance &amp; Visual Guide
               </div>
               <div className="grid grid-cols-3 gap-1.5 font-mono text-[11px]">
@@ -995,7 +999,7 @@ export function FlowRightPanel({
                   onChange={(e) =>
                     onUpdateNode(selectedNode.id, { riskLevel: e.target.value as FlowRiskLevel })
                   }
-                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-1.5 py-1"
+                  className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1.5 py-1"
                 >
                   <option value="none">No Risk</option>
                   <option value="low">Low</option>
@@ -1009,7 +1013,7 @@ export function FlowRightPanel({
                       regulationTag: e.target.value as FlowRegulationTag,
                     })
                   }
-                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-1.5 py-1"
+                  className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1.5 py-1"
                 >
                   <option value="none">No Reg</option>
                   <option value="SOX">SOX</option>
@@ -1023,7 +1027,7 @@ export function FlowRightPanel({
                   placeholder="CTRL-ID"
                   value={selectedNode.controlId || ''}
                   onChange={(e) => onUpdateNode(selectedNode.id, { controlId: e.target.value })}
-                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1"
+                  className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1"
                 />
               </div>
 
@@ -1034,7 +1038,7 @@ export function FlowRightPanel({
                 onChange={(e) =>
                   onUpdateNode(selectedNode.id, { stepGuideCaption: e.target.value })
                 }
-                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[11.5px]"
+                className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1 text-[11.5px]"
               />
               <div className="flex items-center gap-2">
                 <input
@@ -1047,7 +1051,7 @@ export function FlowRightPanel({
                 <button
                   type="button"
                   onClick={() => guideImgRef.current?.click()}
-                  className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
+                  className="calque-btn-secondary !h-7 !text-[11px]"
                 >
                   {selectedNode.stepGuideImageUrl ? 'Replace Screenshot' : '+ Attach Step Screenshot'}
                 </button>
@@ -1057,7 +1061,7 @@ export function FlowRightPanel({
                     onClick={() =>
                       onUpdateNode(selectedNode.id, { stepGuideImageUrl: undefined })
                     }
-                    className="text-[11px] text-[#dc2626] underline cursor-pointer"
+                    className="text-[11px] text-[var(--velum-danger)] underline cursor-pointer"
                   >
                     Remove
                   </button>
@@ -1067,8 +1071,8 @@ export function FlowRightPanel({
 
             {/* Service Task Executable Webhook Contract */}
             {selectedNode.type === 'service_task' && (
-              <div className="pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-1.5">
-                <div className="font-mono text-[10px] uppercase opacity-65">
+              <div className="pt-2 border-t border-[var(--velum-border)] space-y-1.5">
+                <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                   Executable Webhook Contract
                 </div>
                 <div className="flex gap-1.5">
@@ -1084,7 +1088,7 @@ export function FlowRightPanel({
                         },
                       })
                     }
-                    className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-1.5 py-1 font-mono text-[11px]"
+                    className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1.5 py-1 font-mono text-[11px]"
                   >
                     <option value="POST">POST</option>
                     <option value="PUT">PUT</option>
@@ -1104,19 +1108,19 @@ export function FlowRightPanel({
                         },
                       })
                     }
-                    className="flex-1 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 font-mono text-[11px]"
+                    className="flex-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 font-mono text-[11px]"
                   />
                 </div>
               </div>
             )}
 
             {/* Outgoing Sequence Flows */}
-            <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-              <div className="font-mono text-[10px] uppercase opacity-65">
+            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
+              <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 Outgoing Branches ({outgoingEdges.length})
               </div>
               {outgoingEdges.length === 0 ? (
-                <p className="text-[11.5px] opacity-65">
+                <p className="text-[11.5px] text-[var(--velum-ink-muted)]">
                   No outgoing links. Click the <strong>+</strong> port on this node to connect to a next step.
                 </p>
               ) : (
@@ -1127,13 +1131,13 @@ export function FlowRightPanel({
                     return (
                       <div
                         key={edge.id}
-                        className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2"
+                        className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 p-2.5 space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2 text-[11.5px]">
                           <span className="font-semibold truncate">
                             → {target?.label || edge.targetId}
                             {isMsg && (
-                              <span className="ml-1.5 font-mono text-[9.5px] text-[#0f766e]">
+                              <span className="ml-1.5 font-mono text-[9.5px] text-[var(--velum-pine)]">
                                 (Message)
                               </span>
                             )}
@@ -1142,7 +1146,7 @@ export function FlowRightPanel({
                             type="button"
                             onClick={() => onDeleteEdge(edge.id)}
                             aria-label="Remove flow connection"
-                            className="text-[#dc2626] opacity-70 hover:opacity-100 cursor-pointer"
+                            className="text-[var(--velum-danger)] opacity-75 hover:opacity-100 cursor-pointer"
                           >
                             <IconTrash size={12} />
                           </button>
@@ -1155,7 +1159,7 @@ export function FlowRightPanel({
                             onChange={(e) =>
                               onUpdateEdge(edge.id, { conditionLabel: e.target.value })
                             }
-                            className="col-span-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11px]"
+                            className="col-span-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[11px]"
                           />
                           <input
                             type="number"
@@ -1167,10 +1171,10 @@ export function FlowRightPanel({
                                 probabilityPct: Math.min(100, Math.max(0, Number(e.target.value) || 0)),
                               })
                             }
-                            className="rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11px] font-mono tabular-nums"
+                            className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[11px] font-mono tabular-nums"
                           />
                         </div>
-                        <label className="flex items-center gap-1.5 text-[11px] opacity-80 cursor-pointer">
+                        <label className="flex items-center gap-1.5 text-[11px] text-[var(--velum-ink-secondary)] cursor-pointer">
                           <input
                             type="checkbox"
                             checked={Boolean(edge.isFallback)}
@@ -1188,7 +1192,7 @@ export function FlowRightPanel({
             </div>
           </>
         ) : (
-          <p className="text-[12px] opacity-70 leading-relaxed">
+          <p className="text-[12px] text-[var(--velum-ink-muted)] leading-relaxed">
             Click any BPMN node on the swimlane canvas to edit its actor lane, duration, SLA, IT system, risk tags, DMN link, or conditional branches. Drag any node vertically across lanes to reassign ownership.
           </p>
         )}

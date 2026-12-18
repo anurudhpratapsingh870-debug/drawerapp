@@ -714,7 +714,7 @@ export function HeroInteractiveCanvas({
   return (
     <div
       data-hero-modified={isModified ? 'true' : 'false'}
-      className="relative rounded-[24px] border border-[var(--velum-border)]/75 bg-[var(--velum-surface)] shadow-[var(--velum-plate-shadow)] overflow-hidden text-left velum-ambient-sheen"
+      className="relative rounded-[12px] border border-[var(--velum-border)]/75 bg-[var(--velum-surface)] shadow-[var(--velum-plate-shadow)] overflow-hidden text-left velum-ambient-sheen"
     >
       {/* Tactile Drafting Instrument Chrome */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 px-4 py-2.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]">

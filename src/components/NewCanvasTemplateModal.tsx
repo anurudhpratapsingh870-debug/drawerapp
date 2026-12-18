@@ -92,7 +92,7 @@ export function NewCanvasTemplateModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[1220px] h-[min(840px,92dvh)] rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden flex flex-col"
+        className="w-full max-w-[1220px] h-[min(840px,92dvh)] rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-2xl overflow-hidden flex flex-col select-none"
       >
         <TemplateStudioView
           surface="modal"

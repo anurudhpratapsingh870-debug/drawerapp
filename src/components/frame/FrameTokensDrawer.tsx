@@ -155,54 +155,53 @@ export function FrameTokensDrawer({
       data-testid="frame-tokens-drawer"
       role="dialog"
       aria-label="Design Tokens and Variables"
-      className="fixed inset-y-14 right-0 z-40 w-full max-w-[390px] border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
+      className="fixed top-[44px] bottom-0 right-0 z-40 w-full max-w-[380px] border-l border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] flex flex-col overflow-hidden velum-animate-in"
     >
-      <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
+      <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
         <div>
           <h2 className="text-[13.5px] font-semibold">Design Tokens &amp; Modes</h2>
-          <p className="font-mono text-[10.5px] opacity-60">W3C DTCG Variables · Live Theme Engine</p>
+          <p className="font-mono text-[10.5px] text-[var(--velum-ink-muted)]">W3C DTCG Variables · Live Theme Engine</p>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close Design Tokens drawer"
-          className="w-7 h-7 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+          className="calque-icon-btn !w-7 !h-7"
         >
           <IconClose size={14} />
         </button>
       </div>
 
       {/* Sub-navigation */}
-      <div className="px-4 py-2 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#111113] flex items-center gap-1">
-        {(
-          [
-            { id: 'tokens', label: 'Variables' },
-            { id: 'css', label: 'CSS Vars' },
-            { id: 'w3c', label: 'W3C JSON' },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            data-testid={`frame-tokens-tab-${tab.id}`}
-            onClick={() => setActiveTab(tab.id)}
-            className={`h-7 px-3 rounded-[8px] text-[11.5px] font-medium cursor-pointer whitespace-nowrap ${
-              activeTab === tab.id
-                ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                : 'opacity-70 hover:opacity-100'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="px-4 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60">
+        <div className="calque-segment-track w-full grid grid-cols-3">
+          {(
+            [
+              { id: 'tokens', label: 'Variables' },
+              { id: 'css', label: 'CSS Vars' },
+              { id: 'w3c', label: 'W3C JSON' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              data-testid={`frame-tokens-tab-${tab.id}`}
+              data-active={activeTab === tab.id ? 'true' : 'false'}
+              onClick={() => setActiveTab(tab.id)}
+              className="calque-segment-btn !text-[11.5px]"
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
+      <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-4 text-[12px]">
         {activeTab === 'tokens' && (
           <>
             {/* Mode Switcher */}
             <div className="space-y-1.5">
-              <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
+              <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                 Active Token Mode
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -212,10 +211,10 @@ export function FrameTokensDrawer({
                     type="button"
                     data-testid={`frame-token-mode-${m.id}`}
                     onClick={() => handleSelectMode(m.id)}
-                    className={`h-8 px-2.5 rounded-[8px] border text-[11.5px] font-medium cursor-pointer text-left flex items-center justify-between whitespace-nowrap ${
+                    className={`h-8 px-2.5 rounded-[6px] border text-[11.5px] font-medium cursor-pointer text-left flex items-center justify-between whitespace-nowrap transition-colors ${
                       activeMode === m.id
-                        ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
-                        : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff]'
+                        ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-transparent font-semibold'
+                        : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] bg-[var(--velum-surface)]'
                     }`}
                   >
                     <span>{m.label}</span>
@@ -226,20 +225,17 @@ export function FrameTokensDrawer({
             </div>
 
             {/* Scale, Density & Grid */}
-            <div className="grid grid-cols-2 gap-3 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--velum-border)]">
               <div className="space-y-1.5">
-                <span className="font-mono text-[10px] uppercase opacity-65">Corner Radius</span>
-                <div className="grid grid-cols-3 gap-1">
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Corner Radius</span>
+                <div className="calque-segment-track w-full grid grid-cols-3">
                   {([4, 10, 16] as const).map((r) => (
                     <button
                       key={r}
                       type="button"
+                      data-active={state.tokens.radiusScale === r ? 'true' : 'false'}
                       onClick={() => updateTokens({ radiusScale: r })}
-                      className={`h-7 rounded-[6px] border font-mono text-[11px] cursor-pointer ${
-                        state.tokens.radiusScale === r
-                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
-                      }`}
+                      className="calque-segment-btn !px-1 font-mono !text-[11px]"
                     >
                       {r}px
                     </button>
@@ -248,19 +244,16 @@ export function FrameTokensDrawer({
               </div>
 
               <div className="space-y-1.5">
-                <span className="font-mono text-[10px] uppercase opacity-65">Density Mode</span>
-                <div className="grid grid-cols-2 gap-1">
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Density Mode</span>
+                <div className="calque-segment-track w-full grid grid-cols-2">
                   {(['compact', 'cozy'] as const).map((d) => (
                     <button
                       key={d}
                       type="button"
                       data-testid={`frame-token-density-${d}`}
+                      data-active={(state.tokens.density || 'cozy') === d ? 'true' : 'false'}
                       onClick={() => handleApplyDensity(d)}
-                      className={`h-7 rounded-[6px] border text-[11px] capitalize cursor-pointer ${
-                        (state.tokens.density || 'cozy') === d
-                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
-                      }`}
+                      className="calque-segment-btn !px-1 capitalize !text-[11px]"
                     >
                       {d}
                     </button>
@@ -270,20 +263,20 @@ export function FrameTokensDrawer({
             </div>
 
             {/* Artboard Layout Grid Overlay */}
-            <div className="space-y-1.5 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="space-y-1.5 pt-2 border-t border-[var(--velum-border)]">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] uppercase opacity-65">Artboard Layout Grid</span>
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Artboard Layout Grid</span>
                 <button
                   type="button"
                   onClick={() =>
                     onUpdateState({ ...state, showLayoutGrid: !state.showLayoutGrid })
                   }
-                  className="font-mono text-[10.5px] underline cursor-pointer"
+                  className="font-mono text-[10.5px] text-[var(--velum-accent-ink)] underline cursor-pointer"
                 >
                   {state.showLayoutGrid ? 'Hide Grid' : 'Show Grid'}
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-1">
+              <div className="calque-segment-track w-full grid grid-cols-3">
                 {(
                   [
                     { id: 'baseline', label: '8px Grid' },
@@ -294,6 +287,11 @@ export function FrameTokensDrawer({
                   <button
                     key={g.id}
                     type="button"
+                    data-active={
+                      state.showLayoutGrid && (state.layoutGridStyle || 'baseline') === g.id
+                        ? 'true'
+                        : 'false'
+                    }
                     onClick={() =>
                       onUpdateState({
                         ...state,
@@ -301,11 +299,7 @@ export function FrameTokensDrawer({
                         layoutGridStyle: g.id,
                       })
                     }
-                    className={`h-7 rounded-[6px] border font-mono text-[10.5px] cursor-pointer ${
-                      state.showLayoutGrid && (state.layoutGridStyle || 'baseline') === g.id
-                        ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
-                        : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
-                    }`}
+                    className="calque-segment-btn font-mono !text-[10.5px]"
                   >
                     {g.label}
                   </button>
@@ -314,19 +308,19 @@ export function FrameTokensDrawer({
             </div>
 
             {/* Editable Semantic Color Tokens */}
-            <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-              <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
+            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
+              <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                 Semantic Palette ({activeMode})
               </div>
               <div className="space-y-1.5">
                 {PALETTE_FIELDS.map((field) => (
                   <div
                     key={field.key}
-                    className="flex items-center justify-between gap-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] px-2.5 py-1.5"
+                    className="flex items-center justify-between gap-2 rounded-[6px] border border-[var(--velum-border)] px-2.5 py-1.5 bg-[var(--velum-surface)]"
                   >
                     <span className="text-[11.5px] font-medium">{field.label}</span>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] opacity-70 tabular-nums">
+                      <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
                         {palette[field.key]}
                       </span>
                       <input
@@ -334,7 +328,7 @@ export function FrameTokensDrawer({
                         aria-label={`Edit ${field.label} color`}
                         value={palette[field.key]}
                         onChange={(e) => handleUpdatePaletteKey(field.key, e.target.value)}
-                        className="w-6 h-6 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] cursor-pointer bg-transparent p-0"
+                        className="w-6 h-6 rounded-[4px] border border-[var(--velum-border)] cursor-pointer bg-transparent p-0"
                       />
                     </div>
                   </div>
@@ -343,22 +337,22 @@ export function FrameTokensDrawer({
             </div>
 
             {/* Design System Adoption Audit */}
-            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-2">
-              <div className="font-mono text-[10px] uppercase opacity-65">
+            <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3 space-y-2">
+              <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 Design System Coverage
               </div>
               <div className="grid grid-cols-3 gap-2 font-mono tabular-nums">
                 <div>
                   <div className="text-[15px] font-bold">{dsAudit.tokenCoveragePct}%</div>
-                  <div className="text-[10px] opacity-60">Tokenized</div>
+                  <div className="text-[10px] text-[var(--velum-ink-muted)]">Tokenized</div>
                 </div>
                 <div>
                   <div className="text-[15px] font-bold">{dsAudit.componentAdoptionPct}%</div>
-                  <div className="text-[10px] opacity-60">Components</div>
+                  <div className="text-[10px] text-[var(--velum-ink-muted)]">Components</div>
                 </div>
                 <div>
                   <div className="text-[15px] font-bold">{dsAudit.masterCount}</div>
-                  <div className="text-[10px] opacity-60">Masters</div>
+                  <div className="text-[10px] text-[var(--velum-ink-muted)]">Masters</div>
                 </div>
               </div>
             </div>
@@ -368,13 +362,13 @@ export function FrameTokensDrawer({
         {activeTab === 'css' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10.5px] uppercase opacity-65">
+              <span className="font-mono text-[10.5px] uppercase text-[var(--velum-ink-muted)]">
                 CSS Custom Properties
               </span>
               <button
                 type="button"
                 onClick={() => handleCopyText(cssCode, 'CSS Variables')}
-                className="h-7 px-2.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                className="calque-btn-primary !h-7 !px-2.5 !text-[11px]"
               >
                 {copiedCode ? <IconCheck size={12} /> : <IconCopy size={12} />}
                 <span>{copiedCode ? 'Copied' : 'Copy CSS'}</span>
@@ -382,7 +376,7 @@ export function FrameTokensDrawer({
             </div>
             <pre
               data-testid="frame-tokens-css-output"
-              className="p-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#0a0a0b] font-mono text-[11px] leading-relaxed overflow-x-auto"
+              className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[11px] leading-relaxed overflow-x-auto"
             >
               {cssCode}
             </pre>
@@ -392,14 +386,14 @@ export function FrameTokensDrawer({
         {activeTab === 'w3c' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10.5px] uppercase opacity-65">
+              <span className="font-mono text-[10.5px] uppercase text-[var(--velum-ink-muted)]">
                 W3C Design Tokens (.tokens.json)
               </span>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => handleCopyText(w3cJson, 'W3C JSON')}
-                  className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                  className="calque-btn-secondary !h-7 !px-2.5 !text-[11px]"
                 >
                   <IconCopy size={12} />
                   <span>Copy</span>
@@ -407,7 +401,7 @@ export function FrameTokensDrawer({
                 <button
                   type="button"
                   onClick={handleDownloadW3c}
-                  className="h-7 px-2.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                  className="calque-btn-primary !h-7 !px-2.5 !text-[11px]"
                 >
                   <IconDownload size={12} />
                   <span>Export</span>
@@ -416,13 +410,13 @@ export function FrameTokensDrawer({
             </div>
             <pre
               data-testid="frame-tokens-w3c-output"
-              className="p-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#0a0a0b] font-mono text-[10.5px] leading-relaxed overflow-x-auto max-h-56"
+              className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[10.5px] leading-relaxed overflow-x-auto max-h-56"
             >
               {w3cJson}
             </pre>
 
-            <div className="pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-2">
-              <span className="font-mono text-[10px] uppercase opacity-65">
+            <div className="pt-2 border-t border-[var(--velum-border)] space-y-2">
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 Import W3C JSON into Active Mode
               </span>
               <textarea
@@ -430,15 +424,15 @@ export function FrameTokensDrawer({
                 value={importDraft}
                 onChange={(e) => setImportDraft(e.target.value)}
                 placeholder='{"color": {"accent": {"$value": "#111111"}}}'
-                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5 font-mono text-[11px]"
+                className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5 font-mono text-[11px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
               />
               {importError && (
-                <div className="text-[11px] text-[#dc2626] font-medium">{importError}</div>
+                <div className="text-[11px] text-[var(--velum-danger)] font-medium">{importError}</div>
               )}
               <button
                 type="button"
                 onClick={handleImportW3c}
-                className="w-full h-8 rounded-[8px] border border-[#000000] dark:border-[#ffffff] text-[11.5px] font-semibold hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+                className="calque-btn-secondary w-full !h-8"
               >
                 Apply Imported Tokens
               </button>

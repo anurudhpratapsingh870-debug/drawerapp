@@ -58,23 +58,23 @@ export function ShortcutsModal({
         aria-modal="true"
         aria-label="Keyboard and Mouse Shortcuts Atlas"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl max-h-[88dvh] flex flex-col rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[#000000] dark:text-[#ffffff] overflow-hidden velum-animate-in"
+        className="w-full max-w-3xl max-h-[88dvh] flex flex-col rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-2xl text-[var(--velum-ink)] overflow-hidden velum-animate-in select-none"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] text-[#000000] dark:text-[#ffffff] flex items-center justify-center shrink-0">
-              <IconKey className="w-4 h-4" />
+        <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 border-b border-[var(--velum-border)] shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-7 h-7 rounded-[6px] bg-[var(--velum-ink)] text-[var(--velum-canvas)] flex items-center justify-center shrink-0">
+              <IconKey className="w-3.5 h-3.5" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] leading-tight truncate">
+              <h2 className="font-display text-[15px] font-semibold tracking-tight leading-tight truncate">
                 Keyboard &amp; mouse shortcuts
               </h2>
-              <p className="text-[11px] text-[#000000]/65 dark:text-white/65 truncate flex items-center gap-1.5 mt-0.5">
+              <p className="text-[11px] text-[var(--velum-ink-muted)] truncate flex items-center gap-1.5 mt-0.5">
                 <span>Press</span>
-                <kbd className="px-1.5 py-0.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1f1f23] font-mono-tabular text-[10px] font-semibold text-[#000000] dark:text-[#ffffff]">?</kbd>
+                <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono-tabular text-[10px] font-semibold text-[var(--velum-ink)]">?</kbd>
                 <span>or</span>
-                <kbd className="px-1.5 py-0.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1f1f23] font-mono-tabular text-[10px] font-semibold text-[#000000] dark:text-[#ffffff]">⌘ / Ctrl + /</kbd>
+                <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono-tabular text-[10px] font-semibold text-[var(--velum-ink)]">⌘ / Ctrl + /</kbd>
                 <span className="hidden sm:inline">anytime</span>
               </p>
             </div>
@@ -83,16 +83,16 @@ export function ShortcutsModal({
             type="button"
             aria-label="Close Shortcuts Atlas"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] transition-colors cursor-pointer shrink-0"
+            className="w-7 h-7 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer shrink-0"
           >
-            <IconClose className="w-4 h-4" />
+            <IconClose className="w-3.5 h-3.5" />
           </button>
         </div>
 
         {/* Search & Category Filters */}
-        <div className="px-5 sm:px-6 pt-3.5 pb-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] space-y-3 shrink-0">
+        <div className="px-5 sm:px-6 py-3 border-b border-[var(--velum-border)] space-y-2.5 shrink-0 bg-[var(--velum-surface)]">
           <div className="relative flex items-center">
-            <IconSearch className="w-4 h-4 text-[#000000]/50 dark:text-white/50 absolute left-3 pointer-events-none" />
+            <IconSearch className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-3 pointer-events-none" />
             <input
               type="text"
               autoFocus
@@ -100,18 +100,18 @@ export function ShortcutsModal({
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search keyboard and mouse shortcuts"
               placeholder="Search shortcuts (e.g. zoom, duplicate, alt drag, fit, grid)..."
-              className="w-full h-10 pl-9 pr-16 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#0a0a0b] text-[12.5px] text-[#000000] dark:text-[#ffffff] placeholder:text-[#000000]/45 dark:placeholder:text-white/45 focus:outline-none focus:border-[#000000] dark:focus:border-[#ffffff] focus:ring-2 focus:ring-black/8 dark:focus:ring-white/15 transition-colors"
+              className="w-full h-8 pl-8.5 pr-14 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] transition-colors"
             />
             {query ? (
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="absolute right-3 text-[11px] font-semibold text-[#000000] dark:text-[#ffffff] hover:underline cursor-pointer"
+                className="absolute right-3 text-[11px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
               >
                 Clear
               </button>
             ) : (
-              <span className="absolute right-3 text-[10.5px] font-mono-tabular text-[#000000]/55 dark:text-white/55">
+              <span className="absolute right-3 text-[10px] font-mono-tabular text-[var(--velum-ink-muted)]">
                 {filtered.length}
               </span>
             )}
@@ -120,7 +120,7 @@ export function ShortcutsModal({
           <div
             role="tablist"
             aria-label="Shortcut Categories"
-            className="flex items-center gap-1 p-1 rounded-[50px] bg-[#f7f7f5] dark:bg-[#1a1a1e] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-x-auto no-scrollbar w-fit max-w-full"
+            className="flex items-center gap-1 p-1 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] overflow-x-auto no-scrollbar w-fit max-w-full"
           >
             {CATEGORY_TABS.map((tab) => {
               const selected = category === tab.id;
@@ -131,10 +131,10 @@ export function ShortcutsModal({
                   type="button"
                   aria-selected={selected}
                   onClick={() => setCategory(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-[50px] text-[11.5px] whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  className={`px-3 py-1 rounded-[6px] text-[11px] whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     selected
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold'
-                      : 'text-[#000000]/70 dark:text-white/70 hover:text-[#000000] dark:hover:text-[#ffffff] font-medium'
+                      ? 'bg-[var(--velum-ink)] text-[var(--velum-canvas)] font-semibold'
+                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'
                   }`}
                 >
                   {tab.label}

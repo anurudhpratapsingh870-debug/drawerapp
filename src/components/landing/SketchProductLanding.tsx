@@ -161,7 +161,7 @@ export function SketchProductLanding({
             </p>
           </div>
 
-          <div className="lg:col-span-7 rounded-[24px] bg-[#ffffff] text-[#000000] p-6 space-y-5">
+          <div className="lg:col-span-7 rounded-[12px] bg-[#ffffff] text-[#000000] p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex items-center gap-1.5 flex-wrap">
                 {(
@@ -176,7 +176,7 @@ export function SketchProductLanding({
                     type="button"
                     data-testid={`sketch-spec-rough-${item.id}`}
                     onClick={() => setSampleRoughness(item.id)}
-                    className={`min-h-[36px] px-4 rounded-[50px] text-[13px] font-medium cursor-pointer transition-colors ${
+                    className={`min-h-[34px] px-3.5 rounded-[6px] text-[13px] font-medium cursor-pointer transition-colors ${
                       sampleRoughness === item.id
                         ? 'bg-[#000000] text-[#ffffff]'
                         : 'bg-[#f7f7f5] text-[#000000] hover:bg-[#ebebea]'
@@ -200,7 +200,7 @@ export function SketchProductLanding({
                     type="button"
                     data-testid={`sketch-spec-fill-${item.id}`}
                     onClick={() => setSampleFill(item.id)}
-                    className={`min-h-[36px] px-3.5 rounded-[50px] text-[13px] font-medium cursor-pointer transition-colors ${
+                    className={`min-h-[34px] px-3 rounded-[6px] text-[13px] font-medium cursor-pointer transition-colors ${
                       sampleFill === item.id
                         ? 'bg-[#000000] text-[#ffffff]'
                         : 'bg-[#ffffff] text-[#000000] border border-[#e6e6e6] hover:bg-[#f7f7f5]'
@@ -310,7 +310,7 @@ export function SketchProductLanding({
           </div>
 
           <div className="lg:col-span-6 space-y-5">
-            <div className="rounded-[24px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
+            <div className="rounded-[12px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
               <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
                 <IconComment size={15} />
                 <span>02 — Threaded Canvas Comments</span>
@@ -323,7 +323,7 @@ export function SketchProductLanding({
               </p>
             </div>
 
-            <div className="rounded-[24px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
+            <div className="rounded-[12px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
               <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
                 <IconLayers size={15} />
                 <span>03 — Local Vault + Cloud Sync</span>

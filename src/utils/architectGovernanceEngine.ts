@@ -1,4 +1,9 @@
 import { ArchitectCustomRule, ExcalidrawElement } from '../types/excalidraw';
+import { getNormalizedBounds } from './excalidrawEngine';
+import {
+  createArchitectureLegendElement,
+  createVpcBoundaryElement,
+} from './workspaceModeEngine';
 
 export type ArchitectureModelKind =
   | 'Gateway'
@@ -483,4 +488,207 @@ export function evaluateAllVerificationRules(
   );
   return [...builtIn, ...team];
 }
+
+export interface ArchitectAutoFixResult {
+  nextElements: ExcalidrawElement[];
+  fixedCount: number;
+  appliedFixes: string[];
+}
+
+function inferConnectorProtocol(
+  edge: ExcalidrawElement,
+  byId: Map<string, ExcalidrawElement>
+): string {
+  const src = edge.startBinding?.elementId ? byId.get(edge.startBinding.elementId) : undefined;
+  const dst = edge.endBinding?.elementId ? byId.get(edge.endBinding.elementId) : undefined;
+  const dstSignature = `${dst?.iconKey || ''} ${dst?.shapeVariant || ''} ${dst?.text || ''}`.toLowerCase();
+  const srcSignature = `${src?.iconKey || ''} ${src?.shapeVariant || ''} ${src?.text || ''}`.toLowerCase();
+  if (/postgres|database|sql|erd/.test(dstSignature)) return 'SQL / TLS';
+  if (/redis|cache/.test(dstSignature)) return 'Redis Protocol';
+  if (/queue|kafka|event/.test(dstSignature) || /queue|kafka|event/.test(srcSignature)) return 'Async Event';
+  if (/gateway|cdn|loadbalancer|web|client|browser|user/.test(srcSignature)) return 'HTTPS';
+  return 'gRPC';
+}
+
+export function autoFixArchitectureIssues(
+  elements: ExcalidrawElement[],
+  theme: 'light' | 'dark' = 'light',
+  customRules?: ArchitectCustomRule[],
+  dismissedRuleIds: string[] = []
+): ArchitectAutoFixResult {
+  const dismissed = new Set(dismissedRuleIds);
+  const findings = evaluateAllVerificationRules(elements, customRules, dismissedRuleIds);
+  const openIds = new Set(
+    findings.filter((f) => !f.dismissed && f.status !== 'pass').map((f) => f.id)
+  );
+
+  let working = elements.map((el) => ({ ...el }));
+  const appliedFixes: string[] = [];
+  const byId = new Map(working.map((e) => [e.id, e]));
+
+  // 1. Label any unlabeled connectors (rule_protocols or require_protocol_labels)
+  let labeledEdgeCount = 0;
+  working = working.map((el) => {
+    if (el.isDeleted || el.isHidden) return el;
+    if ((el.type === 'arrow' || el.type === 'line') && (!el.text || !el.text.trim())) {
+      labeledEdgeCount += 1;
+      return {
+        ...el,
+        text: inferConnectorProtocol(el, byId),
+        version: el.version + 1,
+      };
+    }
+    return el;
+  });
+  if (labeledEdgeCount > 0) {
+    appliedFixes.push(
+      `Labeled ${labeledEdgeCount} connector${labeledEdgeCount === 1 ? '' : 's'} with transport protocols`
+    );
+  }
+
+  // 2. Populate missing runtime subtitle / owner / SLA on eligible compute & data nodes
+  let metaPatchedCount = 0;
+  const activeModels = extractArchitectureModels(working);
+  const modelByElId = new Map(activeModels.map((m) => [m.elementId, m]));
+  working = working.map((el) => {
+    const model = modelByElId.get(el.id);
+    if (!model || model.kind === 'Boundary' || model.kind === 'ERD Table') return el;
+    let changed = false;
+    let next = el;
+    if (!el.subtitle || !el.subtitle.trim()) {
+      const defaultTech =
+        model.kind === 'Datastore'
+          ? 'PostgreSQL · Multi-AZ'
+          : model.kind === 'Cache'
+          ? 'Redis Cluster'
+          : model.kind === 'Gateway'
+          ? 'TLS 1.3 · Rate Limit'
+          : model.kind === 'Event Bus'
+          ? 'Kafka / Queue'
+          : `${model.kind} Runtime`;
+      next = { ...next, subtitle: defaultTech };
+      changed = true;
+    }
+    if (model.criticality === 'Tier 1' && (!el.ownerName || !el.ownerName.trim())) {
+      next = { ...next, ownerName: 'Platform Team' };
+      changed = true;
+    }
+    if (model.criticality === 'Tier 1' && (!el.slaMetric || !el.slaMetric.trim())) {
+      next = { ...next, slaMetric: '99.95%' };
+      changed = true;
+    }
+    if (changed) {
+      metaPatchedCount += 1;
+      return { ...next, version: next.version + 1 };
+    }
+    return el;
+  });
+  if (metaPatchedCount > 0) {
+    appliedFixes.push(
+      `Added runtime, owner & SLA specs to ${metaPatchedCount} workload${metaPatchedCount === 1 ? '' : 's'}`
+    );
+  }
+
+  // 3. Wrap exposed Datastores / Caches inside a Private VPC Subnet boundary
+  const boundaries = working.filter(
+    (e) =>
+      !e.isDeleted &&
+      !e.isHidden &&
+      (e.shapeVariant === 'vpc-boundary' || e.shapeVariant === 'swimlane')
+  );
+  const exposedDataNodes = working.filter((el) => {
+    if (el.isDeleted || el.isHidden) return false;
+    const m = modelByElId.get(el.id);
+    if (!m || (m.kind !== 'Datastore' && m.kind !== 'Cache')) return false;
+    const cx = el.x + el.width / 2;
+    const cy = el.y + el.height / 2;
+    return !boundaries.some(
+      (b) => cx >= b.x && cx <= b.x + b.width && cy >= b.y && cy <= b.y + b.height
+    );
+  });
+
+  const needsBoundary =
+    exposedDataNodes.length > 0 ||
+    (openIds.has('rule_boundary') && boundaries.length === 0 && !dismissed.has('rule_boundary'));
+
+  if (needsBoundary) {
+    const targetPool =
+      exposedDataNodes.length > 0
+        ? exposedDataNodes
+        : working.filter((e) => !e.isDeleted && !e.isHidden && e.type !== 'arrow' && e.type !== 'line');
+
+    let minX = 120;
+    let minY = 120;
+    let maxX = 560;
+    let maxY = 400;
+    if (targetPool.length > 0) {
+      minX = Infinity;
+      minY = Infinity;
+      maxX = -Infinity;
+      maxY = -Infinity;
+      for (const el of targetPool) {
+        const b = getNormalizedBounds(el);
+        minX = Math.min(minX, b.minX);
+        minY = Math.min(minY, b.minY);
+        maxX = Math.max(maxX, b.maxX);
+        maxY = Math.max(maxY, b.maxY);
+      }
+    }
+    const padX = 56;
+    const padTop = 58;
+    const padBottom = 42;
+    const baseVpc = createVpcBoundaryElement(
+      { x: (minX + maxX) / 2, y: (minY + maxY) / 2 },
+      theme,
+      'VPC · Private Data Subnet (10.0.2.0/24)'
+    );
+    const wrappedVpc: ExcalidrawElement = {
+      ...baseVpc,
+      x: Math.round(minX - padX),
+      y: Math.round(minY - padTop),
+      width: Math.max(360, Math.round(maxX - minX + padX * 2)),
+      height: Math.max(220, Math.round(maxY - minY + padTop + padBottom)),
+    };
+    working = [wrappedVpc, ...working];
+    appliedFixes.push('Added Private VPC Subnet boundary around data layer');
+  }
+
+  // 4. Add Diagram Legend if missing (rule_legend)
+  const hasLegendOrStatus = working.some(
+    (e) =>
+      !e.isDeleted &&
+      !e.isHidden &&
+      (e.shapeVariant === 'legend-card' || e.shapeVariant === 'status-badge')
+  );
+  if (!hasLegendOrStatus && !dismissed.has('rule_legend')) {
+    const activeBoxes = working.filter(
+      (e) => !e.isDeleted && !e.isHidden && e.type !== 'arrow' && e.type !== 'line'
+    );
+    let maxX = 480;
+    let minY = 120;
+    if (activeBoxes.length > 0) {
+      maxX = -Infinity;
+      minY = Infinity;
+      for (const el of activeBoxes) {
+        const b = getNormalizedBounds(el);
+        maxX = Math.max(maxX, b.maxX);
+        minY = Math.min(minY, b.minY);
+      }
+    }
+    const legend = createArchitectureLegendElement(
+      working,
+      { x: Math.round(maxX + 180), y: Math.round(minY + 120) },
+      theme
+    );
+    working = [...working, legend];
+    appliedFixes.push('Inserted Diagram Legend card');
+  }
+
+  return {
+    nextElements: working,
+    fixedCount: appliedFixes.length,
+    appliedFixes,
+  };
+}
+
 

@@ -296,7 +296,7 @@ export function WorkshopProductLanding({
         <div
           id="workshop-playground"
           data-testid="workshop-live-board"
-          className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden scroll-mt-20"
+          className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden scroll-mt-20"
         >
           {/* Board Facilitation Header */}
           <div className="px-6 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] flex flex-wrap items-center justify-between gap-4">
@@ -310,7 +310,7 @@ export function WorkshopProductLanding({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[50px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[8px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e]">
                 <span
                   data-testid="workshop-demo-timer"
                   className="font-mono text-[13px] font-medium text-[#000000] dark:text-[#ffffff] pl-1"
@@ -321,7 +321,7 @@ export function WorkshopProductLanding({
                   type="button"
                   data-testid="workshop-demo-timer-toggle"
                   onClick={() => setTimerRunning((v) => !v)}
-                  className="px-3 py-1 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium cursor-pointer transition-transform active:scale-[0.97]"
+                  className="px-2.5 py-1 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium cursor-pointer transition-transform active:scale-[0.97]"
                 >
                   {timerRunning ? 'Pause' : 'Start'}
                 </button>
@@ -332,7 +332,7 @@ export function WorkshopProductLanding({
                     setTimerRunning(false);
                     setSecondsLeft(300);
                   }}
-                  className="w-7 h-7 rounded-full bg-[#f7f7f5] dark:bg-[#26262b] hover:bg-[#ebebea] flex items-center justify-center cursor-pointer"
+                  className="w-7 h-7 rounded-[6px] bg-[#f7f7f5] dark:bg-[#26262b] hover:bg-[#ebebea] flex items-center justify-center cursor-pointer"
                 >
                   <IconRotateCcw size={12} />
                 </button>
@@ -341,7 +341,7 @@ export function WorkshopProductLanding({
               <button
                 type="button"
                 onClick={onLaunchWorkshop}
-                className="min-h-[38px] px-4 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[13.5px] font-medium cursor-pointer whitespace-nowrap transition-transform active:scale-[0.97]"
+                className="min-h-[36px] px-3.5 rounded-[8px] bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[13.5px] font-medium cursor-pointer whitespace-nowrap transition-transform active:scale-[0.97]"
               >
                 Open Full Board
               </button>
@@ -384,7 +384,7 @@ export function WorkshopProductLanding({
                         data-testid={`workshop-vote-btn-${sticky.id}`}
                         onClick={() => handleToggleVote(sticky.id)}
                         aria-pressed={Boolean(sticky.votedByMe)}
-                        className={`min-h-[30px] px-3 rounded-[50px] text-[12px] font-mono font-medium inline-flex items-center gap-1 cursor-pointer transition-transform active:scale-[0.96] ${
+                        className={`min-h-[28px] px-2.5 rounded-[6px] text-[12px] font-mono font-medium inline-flex items-center gap-1 cursor-pointer transition-transform active:scale-[0.96] ${
                           sticky.votedByMe
                             ? 'bg-[#000000] text-[#ffffff]'
                             : 'bg-[#ffffff] text-[#000000] hover:bg-[#f7f7f5]'
@@ -487,7 +487,7 @@ export function WorkshopProductLanding({
           </div>
 
           <div className="lg:col-span-6 space-y-5">
-            <div className="rounded-[24px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
+            <div className="rounded-[12px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
               <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
                 <IconPlay size={14} />
                 <span>02 — Built-In Timer &amp; Dot Voting</span>
@@ -500,7 +500,7 @@ export function WorkshopProductLanding({
               </p>
             </div>
 
-            <div className="rounded-[24px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
+            <div className="rounded-[12px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
               <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
                 <IconSpark size={14} />
                 <span>03 — Connected to Your Calque Workspace</span>

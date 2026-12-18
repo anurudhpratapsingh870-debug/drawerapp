@@ -655,3 +655,103 @@ export const STROKE_WIDTH_PRESETS = [
   { id: 'medium', label: '2.5', width: 2.5 },
   { id: 'thick', label: '4', width: 4 },
 ] as const;
+
+export interface UnifiedCanvasNodeTokens {
+  strokeWidth: number;
+  radius: number;
+  surface: string;
+  headerSurface: string;
+  rowAltSurface: string;
+  border: string;
+  borderSelected: string;
+  textPrimary: string;
+  textSecondary: string;
+  textMuted: string;
+  textMono: string;
+  pillBg: string;
+  pillBorder: string;
+  badgeNeutralBg: string;
+  badgeNeutralText: string;
+  badgeAccentBg: string;
+  badgeAccentText: string;
+  badgeSuccessBg: string;
+  badgeSuccessText: string;
+  badgeWarningBg: string;
+  badgeWarningText: string;
+  badgeDangerBg: string;
+  badgeDangerText: string;
+}
+
+export function getUnifiedCanvasNodeTokens(
+  theme: 'light' | 'dark',
+  mode: 'sketch' | 'workshop' | 'pro' = 'pro'
+): UnifiedCanvasNodeTokens {
+  const isDark = theme === 'dark';
+  const modeAccent =
+    mode === 'sketch'
+      ? isDark
+        ? '#c5b0f4'
+        : '#4f46e5'
+      : mode === 'workshop'
+      ? isDark
+        ? '#dceeb1'
+        : '#4f46e5'
+      : isDark
+      ? '#818cf8'
+      : '#4f46e5';
+
+  if (isDark) {
+    return {
+      strokeWidth: 1,
+      radius: 10,
+      surface: '#141417',
+      headerSurface: '#1b1b20',
+      rowAltSurface: 'rgba(255, 255, 255, 0.025)',
+      border: 'rgba(255, 255, 255, 0.12)',
+      borderSelected: modeAccent,
+      textPrimary: '#f4f4f5',
+      textSecondary: '#d4d4d8',
+      textMuted: '#8b8b95',
+      textMono: '#a1a1aa',
+      pillBg: '#1b1b20',
+      pillBorder: 'rgba(255, 255, 255, 0.14)',
+      badgeNeutralBg: 'rgba(255, 255, 255, 0.07)',
+      badgeNeutralText: '#d4d4d8',
+      badgeAccentBg: 'rgba(129, 140, 248, 0.16)',
+      badgeAccentText: '#a5b4fc',
+      badgeSuccessBg: 'rgba(34, 197, 94, 0.16)',
+      badgeSuccessText: '#86efac',
+      badgeWarningBg: 'rgba(251, 191, 36, 0.16)',
+      badgeWarningText: '#fcd34d',
+      badgeDangerBg: 'rgba(248, 113, 113, 0.16)',
+      badgeDangerText: '#fca5a5',
+    };
+  }
+
+  return {
+    strokeWidth: 1,
+    radius: 10,
+    surface: '#ffffff',
+    headerSurface: '#f6f7f9',
+    rowAltSurface: 'rgba(15, 23, 42, 0.02)',
+    border: 'rgba(15, 23, 42, 0.12)',
+    borderSelected: modeAccent,
+    textPrimary: '#0f172a',
+    textSecondary: '#334155',
+    textMuted: '#64748b',
+    textMono: '#475569',
+    pillBg: '#ffffff',
+    pillBorder: 'rgba(15, 23, 42, 0.12)',
+    badgeNeutralBg: '#f1f5f9',
+    badgeNeutralText: '#334155',
+    badgeAccentBg: '#eef2ff',
+    badgeAccentText: '#4338ca',
+    badgeSuccessBg: '#ecfdf5',
+    badgeSuccessText: '#047857',
+    badgeWarningBg: '#fffbeb',
+    badgeWarningText: '#b45309',
+    badgeDangerBg: '#fef2f2',
+    badgeDangerText: '#dc2626',
+  };
+}
+

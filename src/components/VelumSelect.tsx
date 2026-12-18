@@ -20,6 +20,8 @@ interface VelumSelectProps {
   align?: 'left' | 'right';
   tone?: 'auto' | 'dark';
   preferUp?: boolean;
+  variant?: 'boxed' | 'inline';
+  testId?: string;
 }
 
 interface MenuCoords {
@@ -41,6 +43,8 @@ export function VelumSelect({
   align = 'left',
   tone = 'auto',
   preferUp = false,
+  variant = 'boxed',
+  testId,
 }: VelumSelectProps) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<MenuCoords | null>(null);
@@ -131,26 +135,36 @@ export function VelumSelect({
   }, [open]);
 
   const isDarkTone = tone === 'dark';
+  const isInline = variant === 'inline';
 
   const triggerClasses = isDarkTone
     ? open
       ? 'border-white bg-[#18181b] ring-2 ring-white/20 text-white'
       : 'border-[#2a2a2e] bg-[#141416] hover:border-[#4b4b52] text-[#f5f5f7]'
+    : isInline
+    ? open
+      ? 'border-transparent bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
+      : 'border-transparent bg-transparent hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
     : open
-    ? 'border-[#000000] dark:border-[#ffffff] bg-[#ffffff] dark:bg-[#141416] ring-2 ring-black/8 dark:ring-white/15 text-[#000000] dark:text-[#ffffff]'
-    : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#52525b] text-[#000000] dark:text-[#ffffff]';
+    ? 'border-[var(--velum-border-strong)] bg-[var(--velum-surface)] ring-2 ring-[var(--velum-accent-ring)] text-[var(--velum-ink)]'
+    : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[var(--velum-ink)]';
 
   return (
     <div className={`relative ${className}`}>
       <button
         ref={triggerRef}
         type="button"
+        data-testid={testId}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`w-full flex items-center justify-between gap-2 rounded-[8px] border transition-colors cursor-pointer text-left ${
-          compact ? 'h-8 px-2.5 text-[11.5px]' : 'h-9 px-3 text-[12.5px]'
+        className={`w-full flex items-center justify-between gap-2 rounded-[6px] border transition-colors cursor-pointer text-left ${
+          isInline
+            ? 'h-7 px-2 text-[12.5px]'
+            : compact
+            ? 'h-8 px-2.5 text-[12px]'
+            : 'h-9 px-3 text-[13px]'
         } ${triggerClasses}`}
       >
         <span className="flex items-center gap-2 min-w-0">
@@ -176,7 +190,7 @@ export function VelumSelect({
             open
               ? isDarkTone
                 ? 'rotate-180 text-white'
-                : 'rotate-180 text-[#000000] dark:text-[#ffffff]'
+                : 'rotate-180 text-[var(--velum-ink)]'
               : isDarkTone
               ? 'text-white/60'
               : 'text-[var(--velum-ink-muted)]'
@@ -201,10 +215,10 @@ export function VelumSelect({
               minWidth: `${coords.minWidth}px`,
               maxWidth: `${coords.maxWidth}px`,
             }}
-            className={`z-[90] max-h-56 overflow-y-auto velum-thin-scroll rounded-[16px] p-1.5 ${
+            className={`z-[90] max-h-56 overflow-y-auto velum-thin-scroll rounded-[10px] p-1 ${
               isDarkTone
-                ? 'bg-[#141416] border border-[#2a2a2e] shadow-[0_12px_32px_rgba(0,0,0,0.45)] text-[#ffffff] velum-animate-in'
-                : 'bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] shadow-[0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] text-[#000000] dark:text-[#ffffff] velum-animate-in'
+                ? 'bg-[#141417] border border-white/10 shadow-[var(--shadow-l3)] text-[#f4f4f5] velum-animate-in'
+                : 'bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[var(--shadow-l3)] text-[var(--velum-ink)] velum-animate-in'
             }`}
           >
             {options.map((opt) => {
@@ -219,14 +233,14 @@ export function VelumSelect({
                     onChange(opt.value);
                     setOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-[8px] text-[12px] transition-colors cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-[6px] text-[12px] transition-colors cursor-pointer ${
                     isDarkTone
                       ? isSelected
-                        ? 'bg-white text-[#000000] font-semibold'
-                        : 'text-[#f5f5f7] hover:bg-white/10 font-medium'
+                        ? 'bg-white/15 text-white font-semibold'
+                        : 'text-[#f4f4f5] hover:bg-white/10 font-medium'
                       : isSelected
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold'
-                      : 'text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-medium'
+                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                      : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] font-medium'
                   }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
@@ -239,8 +253,8 @@ export function VelumSelect({
                         className={`font-mono-tabular text-[10.5px] ${
                           isSelected
                             ? isDarkTone
-                              ? 'text-[#000000]/70'
-                              : 'text-[#ffffff]/75 dark:text-[#000000]/70'
+                              ? 'text-white/75'
+                              : 'text-[var(--velum-accent-ink)]/75'
                             : isDarkTone
                             ? 'text-white/55'
                             : 'text-[var(--velum-ink-muted)]'
@@ -255,8 +269,8 @@ export function VelumSelect({
                           size={14}
                           className={
                             isDarkTone
-                              ? 'text-[#000000]'
-                              : 'text-[#ffffff] dark:text-[#000000]'
+                              ? 'text-white'
+                              : 'text-[var(--velum-accent-brand)]'
                           }
                         />
                       )}

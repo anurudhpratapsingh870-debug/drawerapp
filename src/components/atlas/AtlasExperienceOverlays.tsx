@@ -74,7 +74,7 @@ export function ZenModeOverlay({
   return (
     <div
       data-testid="atlas-zen-overlay"
-      className="fixed inset-0 z-50 bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#f5f5f5] flex flex-col"
+      className="fixed inset-0 z-50 bg-[var(--velum-bg)] text-[var(--velum-ink)] flex flex-col"
     >
       <div className="flex-1 min-h-0 flex relative">
         <AtlasSpatialCanvas
@@ -93,23 +93,23 @@ export function ZenModeOverlay({
           type="button"
           data-testid="atlas-zen-exit-btn"
           onClick={onExit}
-          className="absolute top-4 right-4 z-40 h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff]/90 dark:bg-[#141416]/90 hover:border-[#000000] dark:hover:border-[#ffffff] font-mono text-[11px] font-medium shadow-sm cursor-pointer"
+          className="calque-btn-secondary absolute top-4 right-4 z-40 font-mono !text-[11px] shadow-[var(--shadow-l2)]"
         >
           Exit Zen (Esc)
         </button>
 
         {/* Subtle Bottom-Center Zen HUD: Goal + Pomodoro + Node Count */}
-        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-40 max-w-[92vw] px-4 py-2 rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff]/95 dark:bg-[#141416]/95 shadow-lg flex flex-wrap items-center gap-3 text-[12px]">
+        <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-40 max-w-[92vw] px-3.5 py-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-elevated)] shadow-[var(--shadow-l3)] flex flex-wrap items-center gap-3 text-[12px]">
           <input
             type="text"
             value={state.sessionGoal || ''}
             onChange={(e) => onUpdateGoal(e.target.value)}
             placeholder="Session goal..."
             aria-label="Zen mode session goal"
-            className="w-64 sm:w-[410px] max-w-[48vw] h-7 px-2.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-medium"
+            className="w-64 sm:w-[410px] max-w-[48vw] h-7 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[12px] font-medium focus:outline-none focus:border-[var(--velum-accent-brand)]"
           />
 
-          <div className="flex items-center gap-1.5 font-mono tabular-nums border-l border-[#e6e6e6] dark:border-[#2a2a2e] pl-3">
+          <div className="flex items-center gap-1.5 font-mono tabular-nums border-l border-[var(--velum-border)] pl-3">
             <span data-testid="atlas-zen-timer" className="text-[13px] font-bold w-12">
               {formatTimer(secondsLeft)}
             </span>
@@ -117,7 +117,7 @@ export function ZenModeOverlay({
               type="button"
               data-testid="atlas-zen-timer-toggle"
               onClick={() => setRunning((r) => !r)}
-              className="h-6 px-2 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[10.5px] font-semibold cursor-pointer"
+              className="calque-btn-primary !h-6 !px-2 !text-[10.5px]"
             >
               {running ? 'Pause' : 'Start'}
             </button>
@@ -127,13 +127,13 @@ export function ZenModeOverlay({
                 setRunning(false);
                 setSecondsLeft(25 * 60);
               }}
-              className="h-6 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[10.5px] cursor-pointer"
+              className="calque-btn-secondary !h-6 !px-2 !text-[10.5px]"
             >
               Reset
             </button>
           </div>
 
-          <span className="font-mono text-[11px] opacity-65 tabular-nums border-l border-[#e6e6e6] dark:border-[#2a2a2e] pl-3">
+          <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums border-l border-[var(--velum-border)] pl-3">
             {state.nodes.length} nodes
           </span>
         </div>
@@ -421,7 +421,7 @@ export function KnowledgeGraphModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#000000]/50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -430,14 +430,14 @@ export function KnowledgeGraphModal({
         aria-labelledby="atlas-kg-title"
         data-testid="atlas-knowledge-graph-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
+        className="w-full max-w-4xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden velum-animate-in"
       >
-        <div className="px-5 py-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
           <div>
-            <h2 id="atlas-kg-title" className="text-[15px] font-semibold">
+            <h2 id="atlas-kg-title" className="text-[14.5px] font-semibold">
               Workspace Knowledge Graph
             </h2>
-            <p className="font-mono text-[11px] opacity-65">
+            <p className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
               {graph.nodes.length} nodes · {graph.edges.length} connections (branches, [[WikiLinks]], relations &amp; cross-board backlinks)
             </p>
           </div>
@@ -445,16 +445,16 @@ export function KnowledgeGraphModal({
             type="button"
             onClick={onClose}
             aria-label="Close knowledge graph"
-            className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+            className="calque-icon-btn"
           >
-            <IconClose size={15} />
+            <IconClose size={14} />
           </button>
         </div>
 
-        <div className="p-4 bg-[#f7f7f5] dark:bg-[#0a0a0b] overflow-auto">
+        <div className="p-4 bg-[var(--velum-surface-muted)] overflow-auto velum-thin-scroll">
           <svg
             viewBox={`0 0 ${positioned.W} ${positioned.H}`}
-            className="w-full h-[430px] rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416]"
+            className="w-full h-[430px] rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)]"
           >
             {graph.edges.map((edge) => {
               const p1 = positioned.map.get(edge.fromId);
@@ -562,7 +562,7 @@ export function FlashcardsStudyModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#000000]/50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -571,14 +571,14 @@ export function FlashcardsStudyModal({
         aria-labelledby="atlas-flashcards-title"
         data-testid="atlas-flashcards-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
+        className="w-full max-w-xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden velum-animate-in"
       >
-        <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
           <div>
-            <h2 id="atlas-flashcards-title" className="text-[15px] font-semibold">
+            <h2 id="atlas-flashcards-title" className="text-[14.5px] font-semibold">
               Spaced-Repetition Study Deck
             </h2>
-            <p className="font-mono text-[11px] opacity-65 tabular-nums">
+            <p className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
               {cards.length} cards generated from branches &amp; notes · {masteredCount} reviewed
             </p>
           </div>
@@ -586,9 +586,9 @@ export function FlashcardsStudyModal({
             type="button"
             onClick={onClose}
             aria-label="Close study flashcards"
-            className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+            className="calque-icon-btn"
           >
-            <IconClose size={15} />
+            <IconClose size={14} />
           </button>
         </div>
 
@@ -598,9 +598,9 @@ export function FlashcardsStudyModal({
               <div
                 onClick={() => setFlipped((f) => !f)}
                 data-testid="atlas-flashcard-surface"
-                className="min-h-[190px] rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-6 flex flex-col justify-between cursor-pointer select-none"
+                className="min-h-[190px] rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-6 flex flex-col justify-between cursor-pointer select-none"
               >
-                <div className="flex items-center justify-between font-mono text-[10.5px] opacity-60">
+                <div className="flex items-center justify-between font-mono text-[10.5px] text-[var(--velum-ink-muted)]">
                   <span>{activeCard.branchLabel}</span>
                   <span>
                     Card {(idx % cards.length) + 1} / {cards.length}
@@ -608,7 +608,7 @@ export function FlashcardsStudyModal({
                 </div>
 
                 <div className="my-4">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-55 mb-1">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
                     {flipped ? 'Answer' : 'Prompt'}
                   </div>
                   <div className="text-[15px] font-semibold whitespace-pre-wrap leading-relaxed">
@@ -616,7 +616,7 @@ export function FlashcardsStudyModal({
                   </div>
                 </div>
 
-                <div className="font-mono text-[10.5px] opacity-60">
+                <div className="font-mono text-[10.5px] text-[var(--velum-ink-muted)]">
                   {flipped ? 'Rate recall confidence below' : `Hint: ${activeCard.hint} · Click card to reveal answer`}
                 </div>
               </div>
@@ -627,21 +627,21 @@ export function FlashcardsStudyModal({
                     type="button"
                     data-testid="atlas-flashcard-flip-btn"
                     onClick={() => setFlipped((f) => !f)}
-                    className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-medium cursor-pointer"
+                    className="calque-btn-secondary"
                   >
                     {flipped ? 'Show Prompt' : 'Reveal Answer'}
                   </button>
                   <button
                     type="button"
                     onClick={() => rateCard('again')}
-                    className="h-8 px-3 rounded-[8px] border border-[#dc2626]/40 text-[#dc2626] text-[12px] font-medium cursor-pointer"
+                    className="h-8 px-3 rounded-[7px] border border-[var(--velum-danger)]/40 bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] text-[12px] font-medium cursor-pointer"
                   >
                     Again
                   </button>
                   <button
                     type="button"
                     onClick={() => rateCard('good')}
-                    className="h-8 px-3.5 rounded-[50px] border border-[#000000] dark:border-[#ffffff] text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] text-[12px] font-medium cursor-pointer"
+                    className="calque-btn-secondary !border-[var(--velum-border-strong)]"
                   >
                     Good
                   </button>
@@ -649,7 +649,7 @@ export function FlashcardsStudyModal({
                     type="button"
                     data-testid="atlas-flashcard-easy-btn"
                     onClick={() => rateCard('easy')}
-                    className="h-8 px-3 rounded-[8px] bg-[#16a34a] text-[#ffffff] text-[12px] font-semibold flex items-center gap-1 cursor-pointer"
+                    className="h-8 px-3 rounded-[7px] bg-[var(--velum-pine)] text-white text-[12px] font-semibold flex items-center gap-1 cursor-pointer"
                   >
                     <IconCheck size={12} />
                     <span>Easy</span>
@@ -668,7 +668,7 @@ export function FlashcardsStudyModal({
                     );
                     onNotify?.('Downloaded Anki CSV deck');
                   }}
-                  className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
+                  className="calque-btn-secondary"
                 >
                   <IconDownload size={12} />
                   <span>Anki .CSV</span>
@@ -676,7 +676,7 @@ export function FlashcardsStudyModal({
               </div>
             </>
           ) : (
-            <div className="p-6 text-center text-[13px] opacity-70">
+            <div className="p-6 text-center text-[13px] text-[var(--velum-ink-muted)]">
               Add branch notes or 2+ child topics to generate study flashcards automatically.
             </div>
           )}

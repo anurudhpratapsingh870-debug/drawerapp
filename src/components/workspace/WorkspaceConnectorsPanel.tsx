@@ -189,21 +189,21 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
       {/* Connected Apps & 3P OAuth + Channel Digest */}
       <section
         aria-label="Connected Apps and Messaging Bridges"
-        className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-6 space-y-5"
+        className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-6 space-y-5"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="text-[15px] font-semibold text-[#000000] dark:text-[#ffffff]">
+            <h2 className="text-[15px] font-semibold text-[var(--velum-ink)]">
               Connected Apps, Slack / Teams &amp; Google Workspace Interop
             </h2>
-            <p className="text-[12px] text-[#000000]/65 dark:text-white/65 mt-0.5">
+            <p className="text-[12px] text-[var(--velum-ink-secondary)] mt-0.5">
               Connect issue trackers via OAuth 2.0, post Block Kit / Adaptive Card board digests, or export boards for Google Docs &amp; Sheets.
             </p>
           </div>
           <button
             type="button"
             onClick={() => void loadOAuthAndMetrics()}
-            className="text-xs font-semibold text-[#000000]/70 dark:text-white/70 hover:text-[#000000] dark:hover:text-[#ffffff] underline underline-offset-4 cursor-pointer self-start sm:self-auto"
+            className="text-xs font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] underline underline-offset-4 cursor-pointer self-start sm:self-auto"
           >
             Refresh Status
           </button>
@@ -216,28 +216,28 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
               <div
                 key={card.id}
                 data-testid={`connector-card-${card.id}`}
-                className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-4 flex flex-col justify-between gap-3"
+                className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 flex flex-col justify-between gap-3"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold text-[#000000] dark:text-[#ffffff]">
+                    <span className="text-[13px] font-semibold text-[var(--velum-ink)]">
                       {card.name}
                     </span>
                     <span
-                      className={`text-[10px] font-mono uppercase tracking-[0.06em] px-2 py-0.5 rounded-[50px] ${
+                      className={`text-[10px] font-mono uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[4px] ${
                         state?.connected
-                          ? 'bg-[#dceeb1] text-[#000000]'
-                          : 'bg-[#e6e6e6] dark:bg-[#2a2a2e] text-[#000000]/70 dark:text-white/70'
+                          ? 'bg-[var(--velum-pine)]/15 text-[var(--velum-pine)] font-semibold'
+                          : 'bg-[var(--velum-surface-hover)] text-[var(--velum-ink-secondary)]'
                       }`}
                     >
                       {state?.connected ? 'Connected' : state?.configured ? 'Ready' : 'Token'}
                     </span>
                   </div>
-                  <p className="text-[11.5px] text-[#000000]/65 dark:text-white/65 mt-1">
+                  <p className="text-[11.5px] text-[var(--velum-ink-secondary)] mt-1">
                     {card.role}
                   </p>
                   {state?.accountLabel && (
-                    <div className="text-[11px] font-mono-tabular text-[#000000]/80 dark:text-white/80 mt-1.5">
+                    <div className="text-[11px] font-mono-tabular text-[var(--velum-ink)] mt-1.5">
                       {state.accountLabel}
                     </div>
                   )}
@@ -252,7 +252,7 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
                   </VelumButton>
                 ) : (
                   <VelumButton
-                    variant="primary"
+                    variant="secondary"
                     size="xs"
                     onClick={() => void handleConnectOAuth(card.id)}
                   >
@@ -266,15 +266,15 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
         </div>
 
         {oauthFeedback && (
-          <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] px-3.5 py-2 text-xs font-medium text-[#000000] dark:text-[#ffffff]">
+          <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-3.5 py-2 text-xs font-medium text-[var(--velum-ink)]">
             {oauthFeedback}
           </div>
         )}
 
         {/* Channel Digest Relay + Google Docs / Sheets Bridge */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-[#f1f1f1] dark:border-[#2a2a2e]">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-[var(--velum-border)]">
           <form onSubmit={handleDispatchDigest} className="space-y-2.5">
-            <div className="text-xs font-semibold text-[#000000] dark:text-[#ffffff]">
+            <div className="text-xs font-semibold text-[var(--velum-ink)]">
               Send Slack / Microsoft Teams Board Digest
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -282,7 +282,7 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
                 aria-label="Target board for digest"
                 value={selectedScene?.id || ''}
                 onChange={(e) => setSelectedSceneId(e.target.value)}
-                className="h-9 px-2.5 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs outline-none"
+                className="h-9 px-2.5 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)]"
               >
                 {scenes.length === 0 ? (
                   <option value="">Default Board</option>
@@ -298,7 +298,7 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
                 aria-label="Channel connector platform"
                 value={channelType}
                 onChange={(e) => setChannelType(e.target.value as 'slack' | 'teams')}
-                className="h-9 px-2.5 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs outline-none"
+                className="h-9 px-2.5 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)]"
               >
                 <option value="slack">Slack (Block Kit)</option>
                 <option value="teams">Microsoft Teams (Adaptive Card)</option>
@@ -312,11 +312,11 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
                 placeholder="https://hooks.slack.com/services/... or Teams webhook URL"
                 aria-label="Channel incoming webhook URL"
                 data-testid="connector-webhook-url-input"
-                className="flex-1 h-9 px-3 rounded-[8px] bg-[#ffffff] dark:bg-[#0a0a0b] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs outline-none focus:border-[#000000]"
+                className="flex-1 h-9 px-3 rounded-[8px] bg-[var(--velum-canvas-bg)] border border-[var(--velum-border)] text-xs text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)]"
               />
               <VelumButton
                 type="submit"
-                variant="primary"
+                variant="secondary"
                 size="xs"
                 disabled={dispatchBusy}
                 data-testid="send-connector-digest-btn"
@@ -325,17 +325,17 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
               </VelumButton>
             </div>
             {dispatchFeedback && (
-              <div className="text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff]">
+              <div className="text-[11.5px] font-medium text-[var(--velum-ink)]">
                 {dispatchFeedback}
               </div>
             )}
           </form>
 
           <div className="space-y-2.5">
-            <div className="text-xs font-semibold text-[#000000] dark:text-[#ffffff]">
+            <div className="text-xs font-semibold text-[var(--velum-ink)]">
               Google Workspace Export Bridge (Docs &amp; Sheets)
             </div>
-            <p className="text-[11.5px] text-[#000000]/65 dark:text-white/65">
+            <p className="text-[11.5px] text-[var(--velum-ink-secondary)]">
               Convert <strong>{selectedScene?.title || 'selected board'}</strong> into a structured Markdown outline for Google Docs or a structured spreadsheet CSV for Google Sheets.
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -367,64 +367,64 @@ export function WorkspaceConnectorsPanel({ scenes = [] }: WorkspaceConnectorsPan
         <section
           aria-label="Workspace Server Observability"
           data-testid="observability-metrics-section"
-          className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-6 space-y-4"
+          className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-6 space-y-4"
         >
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-[15px] font-semibold text-[#000000] dark:text-[#ffffff]">
+              <h2 className="text-[15px] font-semibold text-[var(--velum-ink)]">
                 Server Observability &amp; Realtime Telemetry
               </h2>
-              <p className="text-[12px] text-[#000000]/65 dark:text-white/65 mt-0.5">
+              <p className="text-[12px] text-[var(--velum-ink-secondary)] mt-0.5">
                 Live API latency percentiles, HTTP status distribution, Yjs collaboration rooms, and integration activity.
               </p>
             </div>
-            <span className="font-mono-tabular text-[11px] text-[#000000]/65 dark:text-white/65">
+            <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
               Uptime {metrics.uptimeSeconds}s
             </span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5">
-              <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[#000000]/60 dark:text-white/60">
+            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5">
+              <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 API Requests
               </div>
-              <div className="font-mono-tabular text-lg font-semibold mt-1 text-[#000000] dark:text-[#ffffff]">
+              <div className="font-mono-tabular text-lg font-semibold mt-1 text-[var(--velum-ink)]">
                 {metrics.requests.total}
               </div>
-              <div className="text-[11px] font-mono-tabular text-[#000000]/60 dark:text-white/60">
+              <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
                 {metrics.requests.status4xx + metrics.requests.status5xx} errors
               </div>
             </div>
-            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5">
-              <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[#000000]/60 dark:text-white/60">
+            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5">
+              <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 p50 / p95 Latency
               </div>
-              <div className="font-mono-tabular text-lg font-semibold mt-1 text-[#000000] dark:text-[#ffffff]">
+              <div className="font-mono-tabular text-lg font-semibold mt-1 text-[var(--velum-ink)]">
                 {metrics.requests.p50LatencyMs} / {metrics.requests.p95LatencyMs} ms
               </div>
-              <div className="text-[11px] font-mono-tabular text-[#000000]/60 dark:text-white/60">
+              <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
                 Avg {metrics.requests.avgLatencyMs} ms
               </div>
             </div>
-            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5">
-              <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[#000000]/60 dark:text-white/60">
+            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5">
+              <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Realtime WS
               </div>
-              <div className="font-mono-tabular text-lg font-semibold mt-1 text-[#000000] dark:text-[#ffffff]">
+              <div className="font-mono-tabular text-lg font-semibold mt-1 text-[var(--velum-ink)]">
                 {metrics.realtime.activeRooms} rooms · {metrics.realtime.activePeers} peers
               </div>
-              <div className="text-[11px] font-mono-tabular text-[#000000]/60 dark:text-white/60">
+              <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
                 {metrics.realtime.wsMessagesProcessed} msgs
               </div>
             </div>
-            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] p-3.5">
-              <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[#000000]/60 dark:text-white/60">
+            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5">
+              <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Sync &amp; Blobs
               </div>
-              <div className="font-mono-tabular text-lg font-semibold mt-1 text-[#000000] dark:text-[#ffffff]">
+              <div className="font-mono-tabular text-lg font-semibold mt-1 text-[var(--velum-ink)]">
                 {metrics.integrations.issueSyncOps + metrics.integrations.connectorPosts} ops
               </div>
-              <div className="text-[11px] font-mono-tabular text-[#000000]/60 dark:text-white/60">
+              <div className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
                 {storageSummary?.blobCount ?? 0} blobs · {Math.round((storageSummary?.totalBytes ?? 0) / 1024)} KB
               </div>
             </div>

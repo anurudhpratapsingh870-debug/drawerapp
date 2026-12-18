@@ -579,7 +579,7 @@ export function CanvasDirectOverlays({
                 onClick={(e) => e.stopPropagation()}
                 title={`Open ${el.docsUrl}`}
                 style={{ left: `${sx}px`, top: `${sy - 6}px` }}
-                className="pointer-events-auto absolute -translate-x-full -translate-y-full h-5.5 px-2.5 rounded-[50px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] shadow-[0_4px_16px_rgba(0,0,0,0.06)] text-[10px] font-medium text-[#000000] dark:text-[#ffffff] hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                className="pointer-events-auto absolute -translate-x-full -translate-y-full h-5.5 px-2 rounded-[4px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] shadow-sm text-[10px] font-medium text-[#000000] dark:text-[#ffffff] hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>↗</span>
                 <span className="max-w-[116px] truncate">{host}</span>
@@ -914,7 +914,7 @@ export function CanvasDirectOverlays({
         <div
           data-testid="ghost-starter-cards"
           onPointerDown={(e) => e.stopPropagation()}
-          className="pointer-events-auto fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(560px,calc(100vw-2rem))] rounded-[24px] velum-glass-surface p-5 sm:p-6"
+          className="pointer-events-auto fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(560px,calc(100vw-2rem))] rounded-[14px] velum-glass-surface p-5 sm:p-6"
         >
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>

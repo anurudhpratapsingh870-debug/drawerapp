@@ -115,7 +115,7 @@ export function ColorStudioPopover({
             type="button"
             onClick={onClose}
             aria-label="Close Color Studio"
-            className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
+            className="w-7 h-7 rounded-[6px] flex items-center justify-center hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] transition-colors cursor-pointer"
           >
             <IconClose size={14} />
           </button>
@@ -123,7 +123,7 @@ export function ColorStudioPopover({
       </div>
 
       {/* Palette Set Recessed Segmented Tabs */}
-      <div className="grid grid-cols-4 gap-0.5 bg-[var(--velum-segment-track)] p-0.5 rounded-[50px]">
+      <div className="grid grid-cols-4 gap-0.5 bg-[var(--velum-segment-track)] p-0.5 rounded-[8px]">
         {CURATED_COLOR_GROUPS.map((g) => {
           const shortLabel = g.id === 'architect' ? 'Studio' : g.label.split(' ')[0];
           return (
@@ -131,7 +131,7 @@ export function ColorStudioPopover({
               key={g.id}
               type="button"
               onClick={() => setActiveGroupId(g.id)}
-              className={`py-1.5 px-1 text-[11px] rounded-[8px] truncate transition-all cursor-pointer ${
+              className={`py-1 px-1 text-[11px] rounded-[6px] truncate transition-all cursor-pointer ${
                 activeGroupId === g.id
                   ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-[var(--velum-shadow-xs)]'
                   : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] font-medium'

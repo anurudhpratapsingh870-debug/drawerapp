@@ -172,20 +172,20 @@ export function SmartExportModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[492px] max-h-[90dvh] flex flex-col rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[#000000] dark:text-[#ffffff] overflow-hidden velum-animate-in"
+        className="w-full max-w-[492px] max-h-[90dvh] flex flex-col rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-2xl text-[var(--velum-ink)] overflow-hidden velum-animate-in select-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Clean Editorial Sans Header */}
-        <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-start justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center shrink-0">
-              <VelumPencilLoader size={28} label="Export studio pencil loader" />
+        <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-start justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-8 h-8 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] flex items-center justify-center shrink-0">
+              <VelumPencilLoader size={22} label="Export studio pencil loader" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#ffffff] leading-snug">
+              <h2 className="font-display text-[15px] font-semibold tracking-tight text-[var(--velum-ink)] leading-snug">
                 Export &amp; Vault Backup
               </h2>
-              <p className="text-[12px] text-[#000000]/65 dark:text-white/65 mt-0.5 truncate">
+              <p className="text-[11.5px] text-[var(--velum-ink-muted)] mt-0.5 truncate">
                 {sceneTitle} · 100% local
               </p>
             </div>
@@ -194,9 +194,9 @@ export function SmartExportModal({
             type="button"
             onClick={onClose}
             aria-label="Close Export Modal"
-            className="w-9 h-9 -mt-0.5 -mr-1 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] transition-colors shrink-0 cursor-pointer"
+            className="w-7 h-7 rounded-[6px] border border-[var(--velum-border)] bg-transparent flex items-center justify-center text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors shrink-0 cursor-pointer"
           >
-            <IconClose size={16} />
+            <IconClose size={14} />
           </button>
         </div>
 
@@ -551,7 +551,7 @@ export function SmartExportModal({
                   type="button"
                   data-testid="export-drawio-btn"
                   onClick={onExportDrawioXml}
-                  className="h-7 px-3 rounded-[50px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/70 dark:hover:bg-[#27272a] transition-colors cursor-pointer"
+                  className="h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/70 dark:hover:bg-[#27272a] transition-colors cursor-pointer"
                 >
                   .drawio XML
                 </button>
@@ -561,7 +561,7 @@ export function SmartExportModal({
                   type="button"
                   data-testid="export-mermaid-btn"
                   onClick={onExportMermaid}
-                  className="h-7 px-3 rounded-[50px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#c8e6cd]/60 dark:bg-emerald-500/15 border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#c8e6cd] transition-colors cursor-pointer"
+                  className="h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#c8e6cd]/60 dark:bg-emerald-500/15 border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#c8e6cd] transition-colors cursor-pointer"
                 >
                   Mermaid .mmd
                 </button>
@@ -571,7 +571,7 @@ export function SmartExportModal({
                   type="button"
                   data-testid="copy-mermaid-btn"
                   onClick={onCopyMermaid}
-                  className="h-7 px-3 rounded-[50px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+                  className="h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
                 >
                   Copy Mermaid
                 </button>
@@ -590,7 +590,7 @@ export function SmartExportModal({
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="h-7 px-3 rounded-[50px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/70 dark:hover:bg-[#27272a] transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/70 dark:hover:bg-[#27272a] transition-colors cursor-pointer"
               >
                 SQL DDL .sql
               </button>
@@ -608,7 +608,7 @@ export function SmartExportModal({
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="h-7 px-3 rounded-[50px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/70 dark:hover:bg-[#27272a] transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-[6px] text-[11.5px] font-medium text-[#000000] dark:text-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] hover:bg-[#e6e6e6]/70 dark:hover:bg-[#27272a] transition-colors cursor-pointer"
               >
                 Prisma .prisma
               </button>

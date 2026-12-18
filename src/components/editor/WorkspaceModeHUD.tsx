@@ -471,7 +471,7 @@ export function WorkspaceModeHUD({
               data-testid="workshop-dot-vote-btn"
               aria-pressed={votingSession.active}
               onClick={onToggleVotingSession}
-              className={`h-7 px-2.5 rounded-[50px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+              className={`h-7 px-2.5 rounded-[6px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
                 votingSession.active
                   ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                   : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'

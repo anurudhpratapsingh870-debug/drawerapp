@@ -160,7 +160,7 @@ export function UnifiedCommandPalette({
   return (
     <div
       data-testid="unified-command-palette"
-      className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center pt-[12vh] px-4"
+      className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-start justify-center pt-[12vh] px-4"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -169,10 +169,10 @@ export function UnifiedCommandPalette({
         role="dialog"
         aria-label="Calque Command Palette"
         onKeyDown={handleKeyDown}
-        className="velum-animate-in w-full max-w-[560px] rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden text-[#000000] dark:text-[#ffffff]"
+        className="velum-animate-in w-full max-w-[560px] rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] overflow-hidden text-[var(--velum-ink)] select-none"
       >
-        <div className="flex items-center gap-2.5 px-5 py-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
-          <IconSearch size={16} className="text-[#000000]/50 dark:text-white/50 shrink-0" />
+        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)]">
+          <IconSearch size={15} className="text-[var(--velum-ink-muted)] shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -180,21 +180,21 @@ export function UnifiedCommandPalette({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Jump to board, canvas text, page, or run command..."
             aria-label="Command palette search"
-            className="flex-1 bg-transparent text-sm text-[#000000] dark:text-[#ffffff] placeholder:text-[#000000]/45 dark:placeholder:text-white/45 focus:outline-none"
+            className="flex-1 bg-transparent text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus-visible:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close command palette"
-            className="w-8 h-8 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] cursor-pointer"
+            className="calque-icon-btn !w-7 !h-7 shrink-0"
           >
-            <IconClose size={14} />
+            <IconClose size={13} />
           </button>
         </div>
 
-        <div className="max-h-[380px] overflow-y-auto velum-thin-scroll py-2 px-2">
+        <div className="max-h-[380px] overflow-y-auto velum-thin-scroll py-1.5 px-1.5">
           {rows.length === 0 ? (
-            <div className="py-10 text-center text-xs text-[#000000]/60 dark:text-white/60">
+            <div className="py-10 text-center text-[12px] text-[var(--velum-ink-muted)]">
               No matching boards, text, or commands for &ldquo;{query}&rdquo;.
             </div>
           ) : (
@@ -204,7 +204,7 @@ export function UnifiedCommandPalette({
               return (
                 <React.Fragment key={row.id}>
                   {row.group !== prevGroup && (
-                    <div className="px-3 pt-2.5 pb-1 font-mono text-[10.5px] uppercase tracking-[0.06em] font-medium text-[#000000]/55 dark:text-white/55">
+                    <div className="px-2.5 pt-2 pb-1 font-mono text-[10px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink-muted)]">
                       {row.group}
                     </div>
                   )}
@@ -212,10 +212,10 @@ export function UnifiedCommandPalette({
                     type="button"
                     onMouseEnter={() => setSelectedIdx(idx)}
                     onClick={row.onSelect}
-                    className={`w-full px-3 py-2 rounded-[8px] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                    className={`w-full px-2.5 py-1.5 rounded-[6px] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer text-[12.5px] ${
                       active
-                        ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                        : 'text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23]'
+                        ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-medium'
+                        : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
                     }`}
                   >
                     <div className="min-w-0">
@@ -224,8 +224,8 @@ export function UnifiedCommandPalette({
                         <div
                           className={`text-[11px] truncate mt-0.5 ${
                             active
-                              ? 'text-[#ffffff]/70 dark:text-[#000000]/65'
-                              : 'text-[#000000]/60 dark:text-white/60'
+                              ? 'opacity-80'
+                              : 'text-[var(--velum-ink-muted)]'
                           }`}
                         >
                           {row.subtitle}
@@ -237,14 +237,14 @@ export function UnifiedCommandPalette({
                         <kbd
                           className={`px-1.5 py-0.5 rounded-[6px] border font-mono-tabular text-[10px] font-medium ${
                             active
-                              ? 'border-white/25 bg-white/15 text-white dark:border-black/20 dark:bg-black/10 dark:text-black'
-                              : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1f1f23] text-[#000000]/75 dark:text-white/75'
+                              ? 'border-white/25 bg-white/15 text-current'
+                              : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
                           }`}
                         >
                           {row.shortcut}
                         </kbd>
                       )}
-                      <IconArrowRight size={12} className="opacity-60" />
+                      <IconArrowRight size={12} className="opacity-70" />
                     </div>
                   </button>
                 </React.Fragment>
@@ -253,7 +253,7 @@ export function UnifiedCommandPalette({
           )}
         </div>
 
-        <div className="px-5 py-2.5 border-t border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1a1a1e] flex items-center justify-between text-[11px] text-[#000000]/60 dark:text-white/60">
+        <div className="px-5 py-2.5 border-t border-[var(--velum-border)] bg-[var(--velum-surface-muted)] flex items-center justify-between text-[11px] text-[var(--velum-ink-muted)]">
           <span>↑↓ Navigate · Enter Run · Esc Close</span>
           <span className="font-mono-tabular tabular-nums">{allScenes.filter((s) => !s.isTrashed).length} local boards indexed</span>
         </div>

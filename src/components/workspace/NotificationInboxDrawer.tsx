@@ -8,6 +8,7 @@ import {
   SuiteNotification,
 } from '../../utils/notificationInboxEngine';
 import { IconClose } from '../icons/VelumIcons';
+import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 
 export type NotificationDrawerFilter = 'all' | 'unread' | 'mentions' | 'alerts' | 'git_sync';
 
@@ -58,17 +59,20 @@ export function NotificationInboxDrawer({
       role="dialog"
       aria-modal="true"
       aria-label="Notification Inbox"
-      className="fixed inset-0 z-50 flex justify-end bg-black/60 animate-fade-in"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex justify-end bg-[var(--overlay-scrim)] animate-fade-in"
     >
       <div
-        className="w-full max-w-md bg-white dark:bg-[#141416] border-l border-[#e6e6e6] dark:border-[#27272a] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col h-full text-[#000000] dark:text-[#ffffff]"
+        className="w-full max-w-md bg-[var(--velum-surface)] border-l border-[var(--velum-border)] shadow-[var(--shadow-l3)] flex flex-col h-full text-[var(--velum-ink)]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#e6e6e6] dark:border-[#27272a]">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--velum-border)]">
           <div className="flex items-center gap-2.5">
             <h3 className="font-semibold text-sm tracking-[-0.01em]">Inbox &amp; Activity</h3>
             {unreadCount > 0 && (
-              <span className="px-2 py-0.5 rounded-[50px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] font-mono text-[11px] font-semibold">
+              <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono text-[10px] font-semibold">
                 {unreadCount}
               </span>
             )}
@@ -78,44 +82,38 @@ export function NotificationInboxDrawer({
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="px-2.5 py-1 rounded-[50px] text-xs font-medium bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#27272a] transition-colors cursor-pointer"
+                className="calque-btn-secondary !h-7 !px-2.5 !text-[11.5px]"
               >
                 Mark all read
               </button>
             )}
             <button
+              type="button"
               onClick={onClose}
               aria-label="Close notifications"
-              className="w-8 h-8 rounded-full bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#e6e6e6] dark:hover:bg-[#27272a] text-[#000000] dark:text-[#ffffff] flex items-center justify-center transition-colors cursor-pointer"
+              className="calque-icon-btn"
             >
-              <IconClose className="w-4 h-4" />
+              <IconClose className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 px-5 py-2.5 bg-[#f7f7f5] dark:bg-[#1b1b1f] border-b border-[#e6e6e6] dark:border-[#27272a] text-xs">
-          {FILTER_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setFilter(opt.id)}
-              className={`px-3 py-1 rounded-[50px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                filter === opt.id
-                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                  : 'text-[#52525b] dark:text-[#a1a1aa] hover:bg-[#e6e6e6]/60 dark:hover:bg-[#27272a]'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+        {/* Filter Segmented Control */}
+        <div className="px-5 py-2.5 bg-[var(--velum-surface-muted)]/60 border-b border-[var(--velum-border)] overflow-x-auto no-scrollbar">
+          <StudioSegmentedControl
+            options={FILTER_OPTIONS}
+            value={filter}
+            onChange={(next) => setFilter(next as NotificationDrawerFilter)}
+            ariaLabel="Filter notifications"
+            size="sm"
+          />
         </div>
 
         {/* List */}
-        <div className="flex-1 overflow-y-auto divide-y divide-[#e6e6e6] dark:divide-[#27272a]">
+        <div className="flex-1 overflow-y-auto velum-thin-scroll divide-y divide-[var(--velum-border)]">
           {filtered.length === 0 ? (
-            <div className="text-center py-16 px-4 text-neutral-400">
-              <p className="text-sm font-medium">No notifications in this view</p>
+            <div className="text-center py-16 px-4 text-[var(--velum-ink-muted)]">
+              <p className="text-sm font-medium text-[var(--velum-ink-secondary)]">No notifications in this view</p>
               <p className="text-xs mt-1">You are completely up to date.</p>
             </div>
           ) : (
@@ -123,8 +121,8 @@ export function NotificationInboxDrawer({
               <div
                 key={item.id}
                 onClick={() => handleClickItem(item)}
-                className={`p-4 transition-colors cursor-pointer hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] flex items-start gap-3 ${
-                  !item.read ? 'bg-[#f7f7f5]/80 dark:bg-[#1b1b1f]/80' : ''
+                className={`p-4 transition-colors cursor-pointer hover:bg-[var(--velum-surface-hover)] flex items-start gap-3 ${
+                  !item.read ? 'bg-[var(--velum-surface-muted)]/75' : ''
                 }`}
               >
                 {/* Author Avatar */}
@@ -139,18 +137,18 @@ export function NotificationInboxDrawer({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1">
                     <span className="font-semibold text-xs truncate">{item.title}</span>
-                    <span className="text-[10px] text-[#71717a] dark:text-[#a1a1aa] shrink-0 font-mono uppercase tracking-[0.04em]">
+                    <span className="text-[10px] text-[var(--velum-ink-muted)] shrink-0 font-mono uppercase tracking-[0.04em]">
                       {item.timestamp}
                     </span>
                   </div>
-                  <p className="text-xs text-[#3f3f46] dark:text-[#d4d4d8] mt-0.5 line-clamp-2">
+                  <p className="text-xs text-[var(--velum-ink-secondary)] mt-0.5 line-clamp-2">
                     {item.body}
                   </p>
                   <div className="flex items-center gap-2 mt-1.5">
-                    <span className="px-1.5 py-0.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] text-[10px] font-mono text-[#52525b] dark:text-[#a1a1aa] truncate max-w-[190px]">
+                    <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[10px] font-mono text-[var(--velum-ink-secondary)] truncate max-w-[190px]">
                       {item.boardTitle}
                     </span>
-                    <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.05em] text-[#000000] dark:text-[#ffffff] shrink-0">
+                    <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink)] shrink-0">
                       {formatNotificationTypeLabel(item.type)}
                     </span>
                   </div>
@@ -158,7 +156,7 @@ export function NotificationInboxDrawer({
 
                 {/* Read indicator */}
                 {!item.read && (
-                  <span className="w-2 h-2 rounded-full bg-[#ff3d8b] shrink-0 mt-1" />
+                  <span className="w-2 h-2 rounded-full bg-[var(--velum-accent-brand)] shrink-0 mt-1" />
                 )}
               </div>
             ))

@@ -793,6 +793,15 @@ export function compilePromptToLinkedSuite(input: {
   const planId = `scene_${suiteId}_plan`;
   const deckId = `scene_${suiteId}_deck`;
 
+  const suiteLinks = {
+    suiteId,
+    initiativeTitle,
+    schemaId,
+    flowId,
+    planId,
+    deckId,
+  };
+
   // 1. Schema Scene
   const dslCode =
     spec?.architectureDsl?.trim() ||
@@ -816,6 +825,9 @@ export function compilePromptToLinkedSuite(input: {
       ...makeBaseAppState(),
       complexityMode: 'pro',
     },
+    studioData: {
+      suiteLinks,
+    },
   };
 
   // 2. Flow Scene (100/100 healthy BPMN)
@@ -835,6 +847,7 @@ export function compilePromptToLinkedSuite(input: {
     appState: makeBaseAppState(),
     studioData: {
       flow: flowState,
+      suiteLinks,
     },
   };
 
@@ -855,6 +868,7 @@ export function compilePromptToLinkedSuite(input: {
     appState: makeBaseAppState(),
     studioData: {
       plan: planState,
+      suiteLinks,
     },
   };
 
@@ -882,6 +896,7 @@ export function compilePromptToLinkedSuite(input: {
     appState: makeBaseAppState(),
     studioData: {
       deck: deckState,
+      suiteLinks,
     },
   };
 
@@ -895,6 +910,106 @@ export function compilePromptToLinkedSuite(input: {
     deckScene,
     scenes: [deckScene, schemaScene, flowScene, planScene],
   };
+}
+
+export interface LinkedSuitePeer {
+  id: string;
+  studio: 'architect' | 'flow' | 'plan' | 'deck';
+  label: 'Schema' | 'Flow' | 'Plan' | 'Deck';
+  title: string;
+  isCurrent: boolean;
+}
+
+interface StudioSuiteLinksMeta {
+  suiteId?: string;
+  initiativeTitle?: string;
+  schemaId?: string;
+  flowId?: string;
+  planId?: string;
+  deckId?: string;
+}
+
+export function extractLinkedSuitePeers(
+  scene: SceneDocument | null | undefined,
+  allScenes: SceneDocument[]
+): LinkedSuitePeer[] {
+  if (!scene) return [];
+  const byId = new Map(allScenes.filter((s) => !s.isTrashed).map((s) => [s.id, s]));
+  byId.set(scene.id, scene);
+
+  const rawLinks = (scene.studioData as { suiteLinks?: StudioSuiteLinksMeta } | undefined)?.suiteLinks;
+  const candidateIds: Array<{ id?: string; studio: LinkedSuitePeer['studio']; label: LinkedSuitePeer['label'] }> = [
+    { id: rawLinks?.schemaId, studio: 'architect', label: 'Schema' },
+    { id: rawLinks?.flowId, studio: 'flow', label: 'Flow' },
+    { id: rawLinks?.planId, studio: 'plan', label: 'Plan' },
+    { id: rawLinks?.deckId, studio: 'deck', label: 'Deck' },
+  ];
+
+  const resolved: LinkedSuitePeer[] = [];
+  const seen = new Set<string>();
+
+  for (const item of candidateIds) {
+    if (!item.id || seen.has(item.id)) continue;
+    const match = byId.get(item.id);
+    if (!match) continue;
+    seen.add(item.id);
+    resolved.push({
+      id: match.id,
+      studio: item.studio,
+      label: item.label,
+      title: match.title,
+      isCurrent: match.id === scene.id,
+    });
+  }
+
+  // Fallback inference: discover linked siblings from Deck portal slides or Plan item links
+  if (resolved.length <= 1) {
+    const inferredIds = new Set<string>();
+    const deckSlides = (scene.studioData as { deck?: DeckState } | undefined)?.deck?.slides || [];
+    for (const s of deckSlides) {
+      if (s.portal?.sceneId) inferredIds.add(s.portal.sceneId);
+    }
+    const planItems = (scene.studioData as { plan?: PlanState } | undefined)?.plan?.items || [];
+    for (const it of planItems) {
+      if (it.linkedBoardId) inferredIds.add(it.linkedBoardId);
+    }
+    if (inferredIds.size > 0) {
+      const studioOrder: Record<string, { studio: LinkedSuitePeer['studio']; label: LinkedSuitePeer['label'] }> = {
+        architect: { studio: 'architect', label: 'Schema' },
+        flow: { studio: 'flow', label: 'Flow' },
+        plan: { studio: 'plan', label: 'Plan' },
+        deck: { studio: 'deck', label: 'Deck' },
+      };
+      const curApp = scene.appType || 'sketch';
+      if (studioOrder[curApp] && !seen.has(scene.id)) {
+        seen.add(scene.id);
+        resolved.push({
+          id: scene.id,
+          studio: studioOrder[curApp].studio,
+          label: studioOrder[curApp].label,
+          title: scene.title,
+          isCurrent: true,
+        });
+      }
+      for (const peerId of inferredIds) {
+        const peer = byId.get(peerId);
+        if (!peer || seen.has(peer.id)) continue;
+        const app = peer.appType || 'sketch';
+        const meta = studioOrder[app];
+        if (!meta) continue;
+        seen.add(peer.id);
+        resolved.push({
+          id: peer.id,
+          studio: meta.studio,
+          label: meta.label,
+          title: peer.title,
+          isCurrent: peer.id === scene.id,
+        });
+      }
+    }
+  }
+
+  return resolved.length >= 2 ? resolved : [];
 }
 
 /**

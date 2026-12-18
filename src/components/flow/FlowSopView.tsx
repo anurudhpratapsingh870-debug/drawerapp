@@ -162,18 +162,18 @@ export function FlowSopView({
   return (
     <div
       data-testid="flow-sop-view"
-      className="flex-1 overflow-y-auto bg-[#ffffff] dark:bg-[#0a0a0b] p-5 sm:p-8"
+      className="flex-1 overflow-y-auto velum-thin-scroll bg-[var(--velum-bg)] text-[var(--velum-ink)] p-5 sm:p-8"
     >
       <div className="max-w-4xl mx-auto space-y-6">
         {/* SOP Header */}
-        <div className="pb-5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div className="pb-5 border-b border-[var(--velum-border)] flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-60">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               Live Standard Operating Procedure · {state.approvalState?.stage || 'draft'} (
               {state.approvalState?.versionLabel || 'v1.0'})
             </div>
             <h1 className="text-[24px] font-bold tracking-tight">{title}</h1>
-            <div className="flex flex-wrap items-center gap-3 font-mono text-[11.5px] opacity-75 pt-1 tabular-nums">
+            <div className="flex flex-wrap items-center gap-3 font-mono text-[11.5px] text-[var(--velum-ink-secondary)] pt-1 tabular-nums">
               <span>Health {lint.healthScore}/100</span>
               <span aria-hidden="true">·</span>
               <span>Cycle Time {simulation.totalDurationMinutes} min</span>
@@ -189,7 +189,7 @@ export function FlowSopView({
               type="button"
               onClick={handleCopy}
               data-testid="flow-sop-copy-btn"
-              className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
+              className="calque-btn-secondary"
             >
               {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
               <span>{copied ? 'Copied Markdown' : 'Copy .md'}</span>
@@ -197,7 +197,7 @@ export function FlowSopView({
             <button
               type="button"
               onClick={handleDownloadHtml}
-              className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
+              className="calque-btn-secondary"
             >
               <IconDownload size={13} />
               <span>Print HTML</span>
@@ -205,7 +205,11 @@ export function FlowSopView({
             <button
               type="button"
               onClick={onDownloadMarkdown}
-              className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
+              className={
+                subMode === 'handbook' || subMode === 'diff'
+                  ? 'calque-btn-primary'
+                  : 'calque-btn-secondary'
+              }
             >
               <IconDownload size={13} />
               <span>Download .md</span>
@@ -215,7 +219,7 @@ export function FlowSopView({
 
         {/* Sub-Mode Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex p-1 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]">
+          <div className="calque-segment-track flex-wrap">
             {(
               [
                 { id: 'handbook', label: 'Runbook Handbook' },
@@ -228,12 +232,9 @@ export function FlowSopView({
                 key={t.id}
                 type="button"
                 data-testid={`flow-sop-subtab-${t.id}`}
+                data-active={subMode === t.id ? 'true' : 'false'}
                 onClick={() => setSubMode(t.id)}
-                className={`h-7 px-3 rounded-[6px] text-[12px] font-medium cursor-pointer ${
-                  subMode === t.id
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                    : 'opacity-70 hover:opacity-100'
-                }`}
+                className="calque-segment-btn"
               >
                 {t.label}
               </button>
@@ -247,14 +248,14 @@ export function FlowSopView({
         {(subMode === 'handbook' || subMode === 'portal') && (
           <div className="space-y-8">
             {subMode === 'portal' && (
-              <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-4 flex items-center justify-between gap-3">
+              <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 flex items-center justify-between gap-3">
                 <div className="text-[12.5px]">
                   <strong>Employee Read-Only SOP Portal Preview</strong> — Clean step-by-step operating guide ready for team execution.
                 </div>
                 <button
                   type="button"
                   onClick={handleStartNewRun}
-                  className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold shrink-0 cursor-pointer"
+                  className="calque-btn-primary shrink-0"
                 >
                   Launch Checklist Run
                 </button>
@@ -263,13 +264,13 @@ export function FlowSopView({
 
             {subMode === 'handbook' && (
               <section className="space-y-3">
-                <h2 className="font-mono text-[11.5px] uppercase tracking-[0.06em] opacity-65">
+                <h2 className="font-mono text-[11.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   01 · Role Responsibility Matrix
                 </h2>
-                <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-x-auto">
+                <div className="rounded-[10px] border border-[var(--velum-border)] overflow-x-auto velum-thin-scroll bg-[var(--velum-surface)]">
                   <table className="w-full min-w-[560px] text-left text-[13px] border-collapse">
                     <thead>
-                      <tr className="bg-[#f7f7f5] dark:bg-[#141416] border-b border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10.5px] uppercase">
+                      <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[10.5px] uppercase text-[var(--velum-ink-secondary)]">
                         <th className="px-4 py-2.5">Actor Swimlane</th>
                         <th className="px-4 py-2.5">Responsible Role</th>
                         <th className="px-4 py-2.5">Staff</th>
@@ -278,21 +279,21 @@ export function FlowSopView({
                         <th className="px-4 py-2.5">Direct Cost</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#e6e6e6] dark:divide-[#2a2a2e]">
+                    <tbody className="divide-y divide-[var(--velum-border)]">
                       {state.lanes.map((lane) => {
                         const owned = state.nodes.filter((n) => n.laneId === lane.id);
                         const mins = owned.reduce((s, n) => s + n.durationMinutes, 0);
                         const cost = owned.reduce((s, n) => s + n.costAmount, 0);
                         return (
-                          <tr key={lane.id}>
+                          <tr key={lane.id} className="hover:bg-[var(--velum-surface-muted)]/40 transition-colors">
                             <td className="px-4 py-2.5 font-semibold flex items-center gap-2">
                               <span
-                                className="w-2.5 h-2.5 rounded-full shrink-0 border border-[#000000]/15"
+                                className="w-2.5 h-2.5 rounded-full shrink-0 border border-[var(--velum-border-strong)]"
                                 style={{ backgroundColor: lane.color }}
                               />
                               <span>{lane.name}</span>
                             </td>
-                            <td className="px-4 py-2.5 opacity-80">{lane.role}</td>
+                            <td className="px-4 py-2.5 text-[var(--velum-ink-secondary)]">{lane.role}</td>
                             <td className="px-4 py-2.5 font-mono tabular-nums">{lane.staffCount ?? 2}</td>
                             <td className="px-4 py-2.5 font-mono tabular-nums">{owned.length}</td>
                             <td className="px-4 py-2.5 font-mono tabular-nums">{mins} min</td>
@@ -307,7 +308,7 @@ export function FlowSopView({
             )}
 
             <section className="space-y-3">
-              <h2 className="font-mono text-[11.5px] uppercase tracking-[0.06em] opacity-65">
+              <h2 className="font-mono text-[11.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 {subMode === 'portal' ? 'Step-by-Step Team Playbook' : `02 · Ordered Operating Procedures (${orderedNodes.length} Steps)`}
               </h2>
               <div className="space-y-3">
@@ -317,16 +318,16 @@ export function FlowSopView({
                   return (
                     <article
                       key={node.id}
-                      className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 space-y-2.5"
+                      className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-2.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5">
-                          <span className="font-mono text-[11px] font-bold opacity-60 tabular-nums">
+                          <span className="font-mono text-[11px] font-bold text-[var(--velum-ink-muted)] tabular-nums">
                             {String(idx + 1).padStart(2, '0')}.
                           </span>
                           <h3 className="text-[14.5px] font-semibold">{node.label}</h3>
                         </div>
-                        <div className="font-mono text-[11px] opacity-70 tabular-nums">
+                        <div className="font-mono text-[11px] text-[var(--velum-ink-secondary)] tabular-nums">
                           {lane?.name || 'Unassigned'} · {node.durationMinutes}m · ${node.costAmount}
                           {node.itSystem ? ` · ${node.itSystem}` : ''}
                           {node.regulationTag && node.regulationTag !== 'none'
@@ -334,11 +335,11 @@ export function FlowSopView({
                             : ''}
                         </div>
                       </div>
-                      <p className="text-[13px] opacity-80 leading-relaxed">
+                      <p className="text-[13px] text-[var(--velum-ink-secondary)] leading-relaxed">
                         {node.description || 'Execute this step according to team standard policy.'}
                       </p>
                       {(node.stepGuideCaption || node.stepGuideImageUrl || node.runbookUrl) && (
-                        <div className="rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3 space-y-2 text-[12px]">
+                        <div className="rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] p-3 space-y-2 text-[12px]">
                           {node.stepGuideCaption && (
                             <div className="font-medium">Visual Guide: {node.stepGuideCaption}</div>
                           )}
@@ -346,7 +347,7 @@ export function FlowSopView({
                             <img
                               src={node.stepGuideImageUrl}
                               alt={`Guide for ${node.label}`}
-                              className="max-h-40 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] object-contain"
+                              className="max-h-40 rounded-[6px] border border-[var(--velum-border)] object-contain"
                             />
                           )}
                           {node.runbookUrl && (
@@ -354,7 +355,7 @@ export function FlowSopView({
                               href={node.runbookUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="font-mono text-[11px] underline opacity-80 hover:opacity-100 inline-block"
+                              className="font-mono text-[11px] underline text-[var(--velum-accent-ink)] hover:opacity-80 inline-block"
                             >
                               Open External Runbook →
                             </a>
@@ -362,13 +363,13 @@ export function FlowSopView({
                         </div>
                       )}
                       {outs.length > 0 && (
-                        <div className="pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e] flex flex-wrap gap-2 text-[11.5px] font-mono">
+                        <div className="pt-2 border-t border-[var(--velum-border)] flex flex-wrap gap-2 text-[11.5px] font-mono">
                           {outs.map((edge) => {
                             const target = nodeMap.get(edge.targetId);
                             return (
                               <span
                                 key={edge.id}
-                                className="px-2.5 py-1 rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e]"
+                                className="px-2.5 py-1 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]"
                               >
                                 {edge.conditionLabel ? `${edge.conditionLabel} (${edge.probabilityPct}%) → ` : 'Next → '}
                                 <strong>{target?.label || edge.targetId}</strong>
@@ -392,31 +393,35 @@ export function FlowSopView({
         {subMode === 'runner' && (
           <div data-testid="flow-sop-runner" className="space-y-6">
             {/* Launch New Run Bar */}
-            <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-4 flex flex-col sm:flex-row gap-3 items-end">
+            <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 flex flex-col sm:flex-row gap-3 items-end">
               <label className="flex-1 w-full space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">New Checklist Run Name</span>
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                  New Checklist Run Name
+                </span>
                 <input
                   type="text"
                   data-testid="flow-sop-run-name-input"
                   value={runTitleDraft}
                   onChange={(e) => setRunTitleDraft(e.target.value)}
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] px-3 py-1.5 text-[12.5px]"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-3 py-1.5 text-[12.5px] focus:outline-none focus:border-[var(--velum-accent)]"
                 />
               </label>
               <label className="w-full sm:w-44 space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">Operator</span>
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                  Operator
+                </span>
                 <input
                   type="text"
                   value={runActorDraft}
                   onChange={(e) => setRunActorDraft(e.target.value)}
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] px-3 py-1.5 text-[12.5px]"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-3 py-1.5 text-[12.5px] focus:outline-none focus:border-[var(--velum-accent)]"
                 />
               </label>
               <button
                 type="button"
                 data-testid="flow-sop-start-run-btn"
                 onClick={handleStartNewRun}
-                className="h-9 px-4 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
+                className="calque-btn-primary !h-9 !px-4 shrink-0"
               >
                 <IconPlay size={13} />
                 <span>Start SOP Run</span>
@@ -425,10 +430,10 @@ export function FlowSopView({
 
             {activeRun ? (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <div>
                     <h2 className="text-[16px] font-bold">{activeRun.runName}</h2>
-                    <div className="font-mono text-[11px] opacity-65 tabular-nums">
+                    <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
                       Operator: {activeRun.actor} · Started {activeRun.startedAt} · Elapsed{' '}
                       {activeRun.totalActualMinutes}m · Status: {activeRun.status}
                     </div>
@@ -438,7 +443,7 @@ export function FlowSopView({
                       type="button"
                       data-testid="flow-sop-complete-run-btn"
                       onClick={() => handleCompleteRun(activeRun.id)}
-                      className="h-8 px-3 rounded-[8px] border border-[#16a34a]/50 text-[#166534] dark:text-[#86efac] text-[12px] font-semibold cursor-pointer"
+                      className="calque-btn-secondary !border-[var(--velum-pine)]/50 text-[#166534] dark:text-[#86efac]"
                     >
                       Finish &amp; Archive Run
                     </button>
@@ -454,10 +459,10 @@ export function FlowSopView({
                         key={sl.nodeId}
                         className={`rounded-[8px] border p-3.5 space-y-2 ${
                           sl.completed
-                            ? 'border-[#16a34a]/35 bg-[#dcfce7]/35 dark:bg-[#14532d]/20'
+                            ? 'border-[var(--velum-pine)]/35 bg-[#dcfce7]/35 dark:bg-[#14532d]/20'
                             : activeRun.currentNodeId === sl.nodeId
-                            ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f]'
-                            : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                            ? 'border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]'
+                            : 'border-[var(--velum-border)] bg-[var(--velum-surface)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-3">
@@ -468,7 +473,7 @@ export function FlowSopView({
                               checked={sl.completed}
                               onChange={() => handleToggleRunStep(activeRun.id, sl.nodeId)}
                             />
-                            <span className="font-mono text-[11px] opacity-60">
+                            <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
                               {String(idx + 1).padStart(2, '0')}.
                             </span>
                             <span className={`font-semibold text-[13px] ${sl.completed ? 'line-through opacity-75' : ''}`}>
@@ -486,13 +491,13 @@ export function FlowSopView({
                                   actualMinutes: Math.max(0, Number(e.target.value) || 0),
                                 })
                               }
-                              className="w-16 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-0.5 text-center tabular-nums"
+                              className="w-16 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-2 py-0.5 text-center tabular-nums focus:outline-none focus:border-[var(--velum-accent)]"
                             />
                           </div>
                         </div>
 
                         {node?.auditEvidence && (
-                          <div className="font-mono text-[10.5px] opacity-70">
+                          <div className="font-mono text-[10.5px] text-[var(--velum-ink-secondary)]">
                             Required Evidence: {node.auditEvidence}
                           </div>
                         )}
@@ -506,12 +511,12 @@ export function FlowSopView({
                               notes: e.target.value,
                             })
                           }
-                          className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2.5 py-1 text-[12px]"
+                          className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] px-2.5 py-1 text-[12px] focus:outline-none focus:border-[var(--velum-accent)]"
                         />
 
                         {outs.length > 1 && (
                           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                            <span className="font-mono text-[10px] uppercase opacity-60">
+                            <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                               Branch Decision:
                             </span>
                             {outs.map((edge) => (
@@ -519,10 +524,10 @@ export function FlowSopView({
                                 key={edge.id}
                                 type="button"
                                 onClick={() => handleToggleRunStep(activeRun.id, sl.nodeId, edge.id)}
-                                className={`h-6 px-2.5 rounded-[6px] border text-[11px] font-medium cursor-pointer ${
+                                className={`h-6 px-2.5 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
                                   sl.chosenEdgeId === edge.id
-                                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
-                                    : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                                    ? 'bg-[var(--velum-ink)] text-[var(--velum-bg)] border-transparent'
+                                    : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)]'
                                 }`}
                               >
                                 {edge.conditionLabel || nodeMap.get(edge.targetId)?.label || 'Next'}
@@ -536,7 +541,7 @@ export function FlowSopView({
                 </div>
               </div>
             ) : (
-              <div className="rounded-[16px] border border-dashed border-[#e6e6e6] dark:border-[#2a2a2e] p-8 text-center text-[13px] opacity-75">
+              <div className="rounded-[10px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-8 text-center text-[13px] text-[var(--velum-ink-secondary)]">
                 Start your first SOP checklist run above to track step completions, dynamic gateway decisions, and actual elapsed times.
               </div>
             )}
@@ -549,18 +554,18 @@ export function FlowSopView({
         {subMode === 'diff' && (
           <div data-testid="flow-sop-diff" className="space-y-4">
             {!latestSnapshot ? (
-              <div className="rounded-[16px] border border-dashed border-[#e6e6e6] dark:border-[#2a2a2e] p-8 text-center space-y-2">
+              <div className="rounded-[10px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-8 text-center space-y-2">
                 <div className="font-semibold">No Published Baseline Snapshot Yet</div>
-                <p className="text-[12.5px] opacity-75">
+                <p className="text-[12.5px] text-[var(--velum-ink-secondary)]">
                   Open <strong>Approvals</strong> in the top header and mark a version as <strong>Published SOP</strong> to capture a baseline for structural diffing.
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="font-mono text-[11px] opacity-70">
+                <div className="font-mono text-[11px] text-[var(--velum-ink-secondary)]">
                   Comparing live working process against <strong>{latestSnapshot.versionLabel}</strong> ({latestSnapshot.createdAt})
                 </div>
-                <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] divide-y divide-[#e6e6e6] dark:divide-[#2a2a2e]">
+                <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] divide-y divide-[var(--velum-border)]">
                   {versionDiff.map((item) => (
                     <div
                       key={`${item.nodeId}-${item.change}`}
@@ -568,17 +573,17 @@ export function FlowSopView({
                     >
                       <div>
                         <span className="font-semibold">{item.label}</span>
-                        <div className="font-mono text-[11px] opacity-65">{item.detail}</div>
+                        <div className="font-mono text-[11px] text-[var(--velum-ink-muted)]">{item.detail}</div>
                       </div>
                       <span
                         className={`font-mono text-[10.5px] uppercase font-bold ${
                           item.change === 'added'
-                            ? 'text-[#16a34a]'
+                            ? 'text-[var(--velum-pine)]'
                             : item.change === 'removed'
-                            ? 'text-[#dc2626]'
+                            ? 'text-[var(--velum-danger)]'
                             : item.change === 'modified'
-                            ? 'text-[#d97706]'
-                            : 'opacity-45'
+                            ? 'text-[var(--velum-brass)]'
+                            : 'text-[var(--velum-ink-muted)]'
                         }`}
                       >
                         {item.change}
@@ -594,3 +599,4 @@ export function FlowSopView({
     </div>
   );
 }
+

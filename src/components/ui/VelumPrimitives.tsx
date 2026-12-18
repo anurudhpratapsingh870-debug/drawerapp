@@ -27,10 +27,10 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  xs: 'h-8 px-3.5 text-[12px] font-medium tracking-[-0.01em] rounded-[50px] gap-1.5',
-  sm: 'h-9 px-4 text-[13px] font-medium tracking-[-0.01em] rounded-[50px] gap-1.5',
-  md: 'h-10 px-5 text-[14px] font-medium tracking-[-0.01em] rounded-[50px] gap-2',
-  lg: 'min-h-[44px] px-[22px] py-2.5 text-[16px] font-medium tracking-[-0.10px] rounded-[50px] gap-2',
+  xs: 'h-7 px-2.5 text-[11.5px] font-medium tracking-[-0.01em] rounded-[6px] gap-1.5',
+  sm: 'h-8 px-3 text-[12px] font-medium tracking-[-0.01em] rounded-[6px] gap-1.5',
+  md: 'h-9 px-3.5 text-[13px] font-medium tracking-[-0.01em] rounded-[6px] gap-2',
+  lg: 'min-h-[40px] px-4 py-2 text-[14px] font-medium tracking-[-0.01em] rounded-[8px] gap-2',
 };
 
 export function VelumButton({
@@ -43,7 +43,7 @@ export function VelumButton({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--velum-bg)] disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--velum-bg)] disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       {...props}
     />
   );
@@ -63,17 +63,17 @@ export function VelumIconButton({
   type = 'button',
   ...props
 }: VelumIconButtonProps) {
-  const dims = size === 'sm' ? 'w-8 h-8 rounded-full' : 'w-9 h-9 rounded-full';
+  const dims = size === 'sm' ? 'w-7 h-7 rounded-[6px]' : 'w-8 h-8 rounded-[6px]';
   return (
     <button
       type={type}
       data-active={active ? 'true' : 'false'}
-      className={`velum-instrument-btn inline-flex items-center justify-center shrink-0 transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 disabled:opacity-35 disabled:pointer-events-none cursor-pointer ${dims} ${
+      className={`velum-instrument-btn inline-flex items-center justify-center shrink-0 border border-transparent transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 disabled:opacity-35 disabled:pointer-events-none cursor-pointer ${dims} ${
         inverse
           ? 'bg-white/16 hover:bg-white/24 text-white'
           : active
           ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-          : 'bg-[#f7f7f5] text-[#000000] dark:bg-[#1b1b1f] dark:text-[#ffffff] hover:bg-[#f1f1f1] dark:hover:bg-[#252529]'
+          : 'bg-transparent text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] border-[var(--velum-border)]/60'
       } ${className}`}
       {...props}
     />
@@ -95,9 +95,9 @@ export function VelumThemeToggle({
       onClick={onToggle}
       aria-label={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
       title={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
-      className={`inline-flex items-center justify-center w-11 h-11 sm:w-10 sm:h-10 rounded-full bg-[#f7f7f5] hover:bg-[#ebebea] text-[#000000] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] dark:text-[#ffffff] transition-[background-color,color,transform] duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 cursor-pointer shrink-0 ${className}`}
+      className={`inline-flex items-center justify-center w-8 h-8 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 cursor-pointer shrink-0 ${className}`}
     >
-      {theme === 'dark' ? <IconSun size={17} /> : <IconMoon size={17} />}
+      {theme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
     </button>
   );
 }
@@ -140,11 +140,11 @@ export function getVelumPaperClass(surface: VelumPaperSurface): string {
 export type VelumPlateVariant = 'satin' | 'chamfer' | 'layered' | 'asymmetric' | 'obsidian';
 
 const PLATE_VARIANT_CLASSES: Record<VelumPlateVariant, string> = {
-  satin: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden',
-  chamfer: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden relative',
-  layered: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden',
-  asymmetric: 'rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden',
-  obsidian: 'rounded-[24px] bg-[#1f1d3d] text-[#ffffff] border border-white/10 overflow-hidden',
+  satin: 'rounded-[12px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden',
+  chamfer: 'rounded-[12px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden relative',
+  layered: 'rounded-[12px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden',
+  asymmetric: 'rounded-[12px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] overflow-hidden',
+  obsidian: 'rounded-[12px] bg-[#1f1d3d] text-[#ffffff] border border-white/10 overflow-hidden',
 };
 
 interface VelumDraftingPlateProps extends React.HTMLAttributes<HTMLDivElement> {

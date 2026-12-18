@@ -272,7 +272,7 @@ export function IssueSyncModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] p-6 shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[#000000] dark:text-[#ffffff]"
+        className="w-full max-w-lg rounded-[14px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] p-6 shadow-2xl text-[#000000] dark:text-[#ffffff]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between pb-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
@@ -288,7 +288,7 @@ export function IssueSyncModal({
             type="button"
             onClick={onClose}
             aria-label="Close issue sync modal"
-            className="w-8 h-8 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] cursor-pointer"
+            className="w-7 h-7 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] cursor-pointer"
           >
             ✕
           </button>

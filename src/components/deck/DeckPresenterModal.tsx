@@ -660,7 +660,7 @@ export function DeckPresenterModal({
           <div
             ref={slideStageBoxRef}
             key={`${currentSlide.id}_${slideIdx}`}
-            className={`w-full max-w-5xl mx-auto my-auto relative overflow-hidden rounded-[16px] ${transitionClass}`}
+            className={`w-full max-w-5xl mx-auto my-auto relative overflow-hidden rounded-[10px] ${transitionClass}`}
           >
             <DeckSlideStage
               slide={mergedCurrentSlide}
@@ -762,7 +762,7 @@ export function DeckPresenterModal({
                 onPointerDown={handleDrawPointerDown}
                 onPointerMove={handleDrawPointerMove}
                 onPointerUp={handleDrawPointerUp}
-                className={`absolute inset-0 w-full h-full rounded-[16px] ${
+                className={`absolute inset-0 w-full h-full rounded-[10px] ${
                   drawEnabled ? 'cursor-crosshair pointer-events-auto' : 'pointer-events-none'
                 }`}
               >
@@ -821,7 +821,7 @@ export function DeckPresenterModal({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
+            <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-4 text-[12px]">
               {/* QR Code Card + Audience Window Link */}
               <div className="rounded-[8px] border border-[#2a2a2e] bg-[#1b1b1f] p-3 flex items-center gap-3">
                 <div className="bg-[#ffffff] p-1.5 rounded-[6px] shrink-0" data-testid="deck-live-qr-svg">
@@ -1009,7 +1009,7 @@ export function DeckPresenterModal({
             <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-60">
               Speaker Notes · Slide {slideIdx + 1} of {presentable.length}
             </div>
-            <div className="flex-1 overflow-y-auto text-[14px] leading-relaxed opacity-90 whitespace-pre-wrap">
+            <div className="flex-1 overflow-y-auto velum-thin-scroll text-[14px] leading-relaxed opacity-90 whitespace-pre-wrap">
               {currentSlide.speakerNotes.trim() || 'No speaker notes for this slide.'}
             </div>
             {presentable[slideIdx + 1] && (

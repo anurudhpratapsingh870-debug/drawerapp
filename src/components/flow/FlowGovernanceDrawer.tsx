@@ -161,12 +161,12 @@ export function FlowGovernanceDrawer({
     <aside
       data-testid="flow-governance-drawer"
       aria-label="Approvals, Glossary, and Process Mining Drawer"
-      className="fixed top-14 right-0 bottom-0 w-full max-w-[420px] z-35 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
+      className="fixed top-[44px] right-0 bottom-0 w-full max-w-[380px] z-35 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] flex flex-col overflow-hidden velum-animate-in"
     >
       {/* Header */}
-      <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+      <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between">
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-60">
+          <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             Process Governance
           </div>
           <div className="text-[14px] font-semibold">Approvals, Glossary &amp; Mining</div>
@@ -175,43 +175,42 @@ export function FlowGovernanceDrawer({
           type="button"
           onClick={onClose}
           aria-label="Close governance drawer"
-          className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+          className="calque-icon-btn"
         >
           <IconClose size={15} />
         </button>
       </div>
 
       {/* Sub-Tabs */}
-      <div className="px-4 pt-2.5 pb-2 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center gap-1">
-        {(
-          [
-            { id: 'approvals', label: 'Approvals' },
-            { id: 'glossary', label: 'Roles & Systems' },
-            { id: 'mining', label: 'Process Mining' },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            data-testid={`flow-gov-tab-${t.id}`}
-            onClick={() => setTab(t.id)}
-            className={`flex-1 h-7 rounded-[8px] text-[11.5px] font-medium cursor-pointer ${
-              tab === t.id
-                ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                : 'bg-[#f7f7f5] dark:bg-[#1b1b1f] opacity-75'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="px-4 pt-2.5 pb-2 border-b border-[var(--velum-border)]">
+        <div className="calque-segment-track w-full flex">
+          {(
+            [
+              { id: 'approvals', label: 'Approvals' },
+              { id: 'glossary', label: 'Roles & Systems' },
+              { id: 'mining', label: 'Process Mining' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              data-testid={`flow-gov-tab-${t.id}`}
+              data-active={tab === t.id ? 'true' : 'false'}
+              onClick={() => setTab(t.id)}
+              className="calque-segment-btn flex-1 justify-center"
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12.5px]">
+      <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-4 text-[12.5px]">
         {tab === 'approvals' && (
           <>
-            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-3">
+            <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10.5px] uppercase opacity-65">Lifecycle Stage</span>
+                <span className="font-mono text-[10.5px] uppercase text-[var(--velum-ink-muted)]">Lifecycle Stage</span>
                 <span className="font-mono text-[11px] font-semibold">
                   {approval.versionLabel}
                 </span>
@@ -226,10 +225,10 @@ export function FlowGovernanceDrawer({
                       type="button"
                       data-testid={`flow-stage-btn-${st.id}`}
                       onClick={() => handleTransitionStage(st.id)}
-                      className={`h-8 px-2.5 rounded-[8px] border text-[11.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`h-8 px-2.5 rounded-[6px] border text-[11.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                         active
-                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416]'
+                          ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-transparent font-semibold'
+                          : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)]'
                       }`}
                     >
                       {active && <IconCheck size={12} />}
@@ -244,13 +243,13 @@ export function FlowGovernanceDrawer({
                 placeholder="Sign-off note (optional)..."
                 value={noteDraft}
                 onChange={(e) => setNoteDraft(e.target.value)}
-                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2.5 py-1.5 text-[12px]"
+                className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2.5 py-1.5 text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
               />
             </div>
 
             {/* Role-Owner Change Acknowledgment Log */}
-            <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-              <div className="font-mono text-[10px] uppercase opacity-65">
+            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
+              <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 Role-Owner Read Acknowledgments ({approval.acknowledgments?.length || 0})
               </div>
               <div className="flex gap-1.5">
@@ -259,12 +258,12 @@ export function FlowGovernanceDrawer({
                   placeholder="Role owner name (e.g. Alex T.)"
                   value={ackActorDraft}
                   onChange={(e) => setAckActorDraft(e.target.value)}
-                  className="flex-1 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
+                  className="flex-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1.5 text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleRecordAck}
-                  className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold cursor-pointer"
+                  className="calque-btn-primary shrink-0"
                 >
                   Acknowledge
                 </button>
@@ -272,10 +271,10 @@ export function FlowGovernanceDrawer({
               {(approval.acknowledgments || []).map((ack) => (
                 <div
                   key={ack.id}
-                  className="flex items-center justify-between px-2.5 py-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px]"
+                  className="flex items-center justify-between px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border)] text-[11.5px]"
                 >
                   <span className="font-medium">{ack.roleOwner}</span>
-                  <span className="font-mono text-[10.5px] opacity-65">
+                  <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)]">
                     {ack.versionLabel} · {ack.timestamp}
                   </span>
                 </div>
@@ -283,17 +282,17 @@ export function FlowGovernanceDrawer({
             </div>
 
             {/* Sign-off History */}
-            <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-              <div className="font-mono text-[10px] uppercase opacity-65">Audit Trail</div>
+            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
+              <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Audit Trail</div>
               <div className="space-y-1.5">
                 {approval.history.map((h) => (
                   <div
                     key={h.id}
-                    className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-0.5"
+                    className="rounded-[6px] border border-[var(--velum-border)] p-2.5 space-y-0.5"
                   >
                     <div className="flex items-center justify-between font-mono text-[10.5px]">
                       <span className="font-semibold uppercase">{h.stage}</span>
-                      <span className="opacity-60">{h.timestamp}</span>
+                      <span className="text-[var(--velum-ink-muted)]">{h.timestamp}</span>
                     </div>
                     <div className="text-[12px]">{h.note}</div>
                   </div>
@@ -306,23 +305,23 @@ export function FlowGovernanceDrawer({
         {tab === 'glossary' && (
           <>
             <div className="space-y-2">
-              <div className="font-mono text-[10px] uppercase opacity-65">
+              <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 Actor Swimlanes &amp; Staffing Capacity (Monte Carlo Queueing)
               </div>
               {state.lanes.map((lane) => (
                 <div
                   key={lane.id}
-                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2"
+                  className="rounded-[8px] border border-[var(--velum-border)] p-3 space-y-2"
                 >
                   <div className="flex items-center gap-2">
                     <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0 border border-[#000000]/20"
+                      className="w-2.5 h-2.5 rounded-full shrink-0 border border-[var(--velum-border-strong)]"
                       style={{ backgroundColor: lane.color }}
                     />
                     <span className="font-semibold text-[12.5px] truncate">{lane.name}</span>
                   </div>
                   <label className="block font-mono">
-                    <span className="text-[9.5px] uppercase opacity-60">Lane Name</span>
+                    <span className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">Lane Name</span>
                     <input
                       type="text"
                       aria-label={`Lane name for ${lane.name}`}
@@ -335,12 +334,12 @@ export function FlowGovernanceDrawer({
                           ),
                         })
                       }
-                      className="w-full rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px] font-sans font-medium"
+                      className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 text-[11.5px] font-sans font-medium"
                     />
                   </label>
                   <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
                     <label className="block">
-                      <span className="text-[9.5px] uppercase opacity-60">Role</span>
+                      <span className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">Role</span>
                       <input
                         type="text"
                         value={lane.role}
@@ -352,11 +351,11 @@ export function FlowGovernanceDrawer({
                             ),
                           })
                         }
-                        className="w-full rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1"
+                        className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1"
                       />
                     </label>
                     <label className="block">
-                      <span className="text-[9.5px] uppercase opacity-60">Staff</span>
+                      <span className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">Staff</span>
                       <input
                         type="number"
                         min={1}
@@ -372,11 +371,11 @@ export function FlowGovernanceDrawer({
                             ),
                           })
                         }
-                        className="w-full rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 tabular-nums"
+                        className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 tabular-nums"
                       />
                     </label>
                     <label className="block">
-                      <span className="text-[9.5px] uppercase opacity-60">$/Hr</span>
+                      <span className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">$/Hr</span>
                       <input
                         type="number"
                         min={0}
@@ -391,7 +390,7 @@ export function FlowGovernanceDrawer({
                             ),
                           })
                         }
-                        className="w-full rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 tabular-nums"
+                        className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 tabular-nums"
                       />
                     </label>
                   </div>
@@ -399,8 +398,8 @@ export function FlowGovernanceDrawer({
               ))}
             </div>
 
-            <div className="space-y-2 pt-3 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-              <div className="font-mono text-[10px] uppercase opacity-65">
+            <div className="space-y-2 pt-3 border-t border-[var(--velum-border)]">
+              <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 IT System Dictionary ({(state.systemGlossary || []).length})
               </div>
               <div className="flex gap-1.5">
@@ -409,19 +408,19 @@ export function FlowGovernanceDrawer({
                   placeholder="System (e.g. NetSuite)"
                   value={newSysName}
                   onChange={(e) => setNewSysName(e.target.value)}
-                  className="flex-1 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[12px]"
+                  className="flex-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1 text-[12px]"
                 />
                 <input
                   type="text"
                   placeholder="Category"
                   value={newSysCat}
                   onChange={(e) => setNewSysCat(e.target.value)}
-                  className="w-24 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
+                  className="w-24 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 text-[11.5px]"
                 />
                 <button
                   type="button"
                   onClick={handleAddSystem}
-                  className="w-8 h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] flex items-center justify-center cursor-pointer shrink-0"
+                  className="calque-btn-primary !w-8 !px-0 justify-center shrink-0"
                   aria-label="Add system"
                 >
                   <IconPlus size={13} />
@@ -431,10 +430,10 @@ export function FlowGovernanceDrawer({
                 {(state.systemGlossary || []).map((sys) => (
                   <div
                     key={sys.id}
-                    className="flex items-center justify-between px-2.5 py-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px]"
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border)] text-[12px]"
                   >
                     <span className="font-medium">{sys.name}</span>
-                    <span className="font-mono text-[10.5px] opacity-60">{sys.category}</span>
+                    <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)]">{sys.category}</span>
                   </div>
                 ))}
               </div>
@@ -444,9 +443,9 @@ export function FlowGovernanceDrawer({
 
         {tab === 'mining' && (
           <div className="space-y-4">
-            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-2.5">
+            <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5 space-y-2.5">
               <div className="font-semibold">Event-Log CSV Conformance Overlay</div>
-              <p className="text-[11.5px] opacity-75 leading-relaxed">
+              <p className="text-[11.5px] text-[var(--velum-ink-secondary)] leading-relaxed">
                 Upload a CSV (`case_id, activity, timestamp, duration_min`) to overlay real case counts, observed timings, and off-model conformance deviations directly onto your BPMN canvas.
               </p>
               <input
@@ -460,7 +459,7 @@ export function FlowGovernanceDrawer({
                 <button
                   type="button"
                   onClick={() => csvFileRef.current?.click()}
-                  className="flex-1 h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold cursor-pointer"
+                  className="calque-btn-primary flex-1 justify-center"
                 >
                   Upload Event Log CSV
                 </button>
@@ -468,7 +467,7 @@ export function FlowGovernanceDrawer({
                   type="button"
                   data-testid="flow-mining-sample-btn"
                   onClick={handleLoadSampleEventLog}
-                  className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[11.5px] font-medium cursor-pointer"
+                  className="calque-btn-secondary shrink-0"
                 >
                   Load Sample Log
                 </button>
@@ -478,7 +477,7 @@ export function FlowGovernanceDrawer({
             {state.miningOverlay && (
               <div
                 data-testid="flow-mining-summary"
-                className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 space-y-3"
+                className="rounded-[8px] border border-[var(--velum-border)] p-3.5 space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[11px] font-semibold truncate">
@@ -487,40 +486,40 @@ export function FlowGovernanceDrawer({
                   <button
                     type="button"
                     onClick={() => onUpdateState({ ...state, miningOverlay: null })}
-                    className="text-[11px] text-[#dc2626] underline cursor-pointer"
+                    className="text-[11px] text-[var(--velum-danger)] underline cursor-pointer"
                   >
                     Clear Overlay
                   </button>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 font-mono text-center">
-                  <div className="rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2">
+                  <div className="rounded-[6px] bg-[var(--velum-surface-muted)] p-2">
                     <div className="text-[14px] font-bold tabular-nums">
                       {state.miningOverlay.totalCases}
                     </div>
-                    <div className="text-[9.5px] uppercase opacity-60">Cases</div>
+                    <div className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">Cases</div>
                   </div>
-                  <div className="rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2">
+                  <div className="rounded-[6px] bg-[var(--velum-surface-muted)] p-2">
                     <div className="text-[14px] font-bold tabular-nums">
                       {state.miningOverlay.totalEvents}
                     </div>
-                    <div className="text-[9.5px] uppercase opacity-60">Events</div>
+                    <div className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">Events</div>
                   </div>
-                  <div className="rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2">
+                  <div className="rounded-[6px] bg-[var(--velum-surface-muted)] p-2">
                     <div className="text-[14px] font-bold tabular-nums">
                       {state.miningOverlay.conformancePct}%
                     </div>
-                    <div className="text-[9.5px] uppercase opacity-60">Conformant</div>
+                    <div className="text-[9.5px] uppercase text-[var(--velum-ink-muted)]">Conformant</div>
                   </div>
                 </div>
 
                 {state.miningOverlay.deviations.length > 0 && (
                   <div className="space-y-1">
-                    <div className="font-mono text-[10px] uppercase text-[#d97706] font-semibold">
+                    <div className="font-mono text-[10px] uppercase text-[var(--velum-brass)] font-semibold">
                       Observed Process Deviations
                     </div>
                     {state.miningOverlay.deviations.map((dev, i) => (
-                      <div key={i} className="text-[11.5px] opacity-85">
+                      <div key={i} className="text-[11.5px] text-[var(--velum-ink-secondary)]">
                         • {dev}
                       </div>
                     ))}

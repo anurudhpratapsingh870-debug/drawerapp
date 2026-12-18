@@ -526,10 +526,10 @@ export function FrameStageCanvas({
         }
         onSelectCanvasBackground?.();
       }}
-      className="flex-1 overflow-auto bg-[#f7f7f5] dark:bg-[#0a0a0b] relative select-none"
+      className="flex-1 overflow-auto bg-[var(--velum-canvas-bg)] relative select-none"
       style={{
         backgroundImage:
-          'radial-gradient(circle, rgba(120,120,120,0.22) 1px, transparent 1px)',
+          'radial-gradient(circle, rgba(120,120,120,0.20) 1px, transparent 1px)',
         backgroundSize: '20px 20px',
       }}
     >
@@ -574,13 +574,13 @@ export function FrameStageCanvas({
               onAddGuide?.('x', Math.max(0, Math.round(pt.x)));
             }}
             title="Click horizontal ruler to place vertical guide"
-            className="sticky top-0 left-5 right-0 h-5 z-30 bg-[#ffffff]/95 dark:bg-[#141416]/95 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-end pointer-events-auto cursor-crosshair ml-5 overflow-hidden"
+            className="sticky top-0 left-5 right-0 h-5 z-30 bg-[var(--velum-surface)]/95 border-b border-[var(--velum-border)] flex items-end pointer-events-auto cursor-crosshair ml-5 overflow-hidden"
           >
             {rulerTicksX.map((tick) => (
               <div
                 key={tick}
                 style={{ left: Math.round(tick * state.zoom) }}
-                className="absolute bottom-0 h-2 border-l border-[#a1a1aa] pl-1 font-mono text-[8.5px] leading-none opacity-65 tabular-nums"
+                className="absolute bottom-0 h-2 border-l border-[var(--velum-border-strong)] pl-1 font-mono text-[8.5px] leading-none text-[var(--velum-ink-muted)] tabular-nums"
               >
                 {tick}
               </div>
@@ -595,13 +595,13 @@ export function FrameStageCanvas({
               onAddGuide?.('y', Math.max(0, Math.round(pt.y)));
             }}
             title="Click vertical ruler to place horizontal guide"
-            className="sticky left-0 top-5 bottom-0 w-5 h-[calc(100%-20px)] float-left z-30 bg-[#ffffff]/95 dark:bg-[#141416]/95 border-r border-[#e6e6e6] dark:border-[#2a2a2e] pointer-events-auto cursor-crosshair overflow-hidden"
+            className="sticky left-0 top-5 bottom-0 w-5 h-[calc(100%-20px)] float-left z-30 bg-[var(--velum-surface)]/95 border-r border-[var(--velum-border)] pointer-events-auto cursor-crosshair overflow-hidden"
           >
             {rulerTicksY.map((tick) => (
               <div
                 key={tick}
                 style={{ top: Math.round(tick * state.zoom) }}
-                className="absolute left-0 w-2 border-t border-[#a1a1aa] pt-0.5 pl-0.5 font-mono text-[8px] leading-none opacity-65 tabular-nums"
+                className="absolute left-0 w-2 border-t border-[var(--velum-border-strong)] pt-0.5 pl-0.5 font-mono text-[8px] leading-none text-[var(--velum-ink-muted)] tabular-nums"
               >
                 {tick}
               </div>
@@ -612,14 +612,14 @@ export function FrameStageCanvas({
 
       {/* Active Vision Simulation Banner */}
       {visionMode !== 'none' && (
-        <div className="sticky top-3 left-3 w-fit z-30 px-3 py-1.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-mono text-[11px] shadow-md ml-3 mt-2">
+        <div className="sticky top-3 left-3 w-fit z-30 px-3 py-1.5 rounded-[8px] bg-[var(--velum-ink)] text-[var(--velum-surface)] font-mono text-[11px] shadow-[var(--shadow-l2)] ml-3 mt-2">
           Vision Simulator Active: {visionMode}
         </div>
       )}
 
       {/* Active Prototype Wiring Banner */}
       {wiringSource && (
-        <div className="sticky top-3 left-1/2 -translate-x-1/2 w-fit mx-auto z-40 px-4 py-2 rounded-full bg-[#2563eb] text-[#ffffff] text-[12px] font-medium shadow-lg flex items-center gap-3 whitespace-nowrap">
+        <div className="sticky top-3 left-1/2 -translate-x-1/2 w-fit mx-auto z-40 px-3.5 py-1.5 rounded-[8px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] text-[12px] font-medium shadow-[var(--shadow-l3)] flex items-center gap-3 whitespace-nowrap">
           <span>Click any target artboard (including same screen) to wire interaction</span>
           <button
             type="button"
@@ -850,23 +850,23 @@ export function FrameStageCanvas({
                 <div className="h-8 flex items-center justify-between gap-2 px-1 mb-1">
                   <div className="flex items-center gap-1.5 min-w-0">
                     {ab.isStartScreen && (
-                      <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold shrink-0">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-semibold shrink-0">
                         Start
                       </span>
                     )}
                     {ab.devStatus === 'ready-for-dev' && (
-                      <span className="font-mono text-[9.5px] uppercase tracking-[0.04em] px-1.5 py-0.5 rounded-[6px] bg-[#16a34a]/15 text-[#16a34a] font-semibold shrink-0">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.04em] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-pine)]/15 text-[var(--velum-pine)] font-semibold shrink-0">
                         Ready
                       </span>
                     )}
                     {ab.devStatus === 'in-review' && (
-                      <span className="font-mono text-[9.5px] uppercase tracking-[0.04em] px-1.5 py-0.5 rounded-[6px] bg-[#d97706]/15 text-[#d97706] font-semibold shrink-0">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.04em] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-brass)]/15 text-[var(--velum-brass)] font-semibold shrink-0">
                         Review
                       </span>
                     )}
-                    <span className="text-[12.5px] font-semibold truncate">{ab.name}</span>
+                    <span className="text-[12.5px] font-semibold text-[var(--velum-ink)] truncate">{ab.name}</span>
                   </div>
-                  <span className="font-mono text-[10.5px] opacity-60 shrink-0 tabular-nums whitespace-nowrap">
+                  <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] shrink-0 tabular-nums whitespace-nowrap">
                     {DEVICE_PRESETS[ab.preset].shortLabel} · {ab.width}×{ab.height}
                   </span>
                 </div>
@@ -886,12 +886,12 @@ export function FrameStageCanvas({
                         ? `${state.gridSize * 2}px ${state.gridSize * 2}px`
                         : undefined,
                   }}
-                  className={`relative rounded-[16px] overflow-hidden shadow-sm transition-shadow ${
+                  className={`relative rounded-[12px] overflow-hidden shadow-[var(--shadow-l1)] transition-shadow ${
                     isValidWireTarget || isDropTarget
-                      ? 'ring-2 ring-[#2563eb] cursor-crosshair'
+                      ? 'ring-2 ring-[var(--velum-accent-brand)] cursor-crosshair'
                       : isAbSelected
-                      ? 'ring-2 ring-[#000000] dark:ring-[#ffffff]'
-                      : 'border border-[#e6e6e6] dark:border-[#2a2a2e]'
+                      ? 'ring-2 ring-[var(--velum-ink)]'
+                      : 'border border-[var(--velum-border)]'
                   }`}
                 >
                   {/* Responsive Column Grid Overlay */}
@@ -1268,7 +1268,7 @@ export function FrameStageCanvas({
           role="menu"
           onClick={(e) => e.stopPropagation()}
           style={{ left: contextMenu.x, top: contextMenu.y }}
-          className="fixed z-50 w-52 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-1 text-[12px]"
+          className="fixed z-50 w-52 rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] p-1 text-[12px]"
         >
           {contextMenu.nodeId && (
             <>
@@ -1278,10 +1278,10 @@ export function FrameStageCanvas({
                   onContextAction('duplicate', contextMenu.artboardId, contextMenu.nodeId);
                   setContextMenu(null);
                 }}
-                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
               >
                 <span>Duplicate</span>
-                <span className="font-mono text-[10px] opacity-55">⌘D</span>
+                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">⌘D</span>
               </button>
               <button
                 type="button"
@@ -1289,10 +1289,10 @@ export function FrameStageCanvas({
                   onContextAction('master', contextMenu.artboardId, contextMenu.nodeId);
                   setContextMenu(null);
                 }}
-                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
               >
                 <span>Create Component</span>
-                <span className="font-mono text-[10px] opacity-55">⌥⌘K</span>
+                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">⌥⌘K</span>
               </button>
               <button
                 type="button"
@@ -1300,10 +1300,10 @@ export function FrameStageCanvas({
                   onContextAction('group', contextMenu.artboardId, contextMenu.nodeId);
                   setContextMenu(null);
                 }}
-                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
               >
                 <span>Group Selection</span>
-                <span className="font-mono text-[10px] opacity-55">⌘G</span>
+                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">⌘G</span>
               </button>
               <button
                 type="button"
@@ -1311,12 +1311,12 @@ export function FrameStageCanvas({
                   onContextAction('bring-front', contextMenu.artboardId, contextMenu.nodeId);
                   setContextMenu(null);
                 }}
-                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
               >
                 <span>Bring to Front</span>
-                <span className="font-mono text-[10px] opacity-55">]</span>
+                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">]</span>
               </button>
-              <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
+              <div className="my-1 border-t border-[var(--velum-border)]" />
             </>
           )}
           <button
@@ -1325,10 +1325,10 @@ export function FrameStageCanvas({
               onContextAction('auto-layout', contextMenu.artboardId, contextMenu.nodeId);
               setContextMenu(null);
             }}
-            className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between cursor-pointer"
+            className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
           >
             <span>Wrap in Auto-Layout</span>
-            <span className="font-mono text-[10px] opacity-55">⇧A</span>
+            <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">⇧A</span>
           </button>
           {contextMenu.nodeId && (
             <>
@@ -1338,7 +1338,7 @@ export function FrameStageCanvas({
                   onContextAction('copy-tailwind', contextMenu.artboardId, contextMenu.nodeId);
                   setContextMenu(null);
                 }}
-                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
               >
                 Copy Tailwind Classes
               </button>
@@ -1348,18 +1348,18 @@ export function FrameStageCanvas({
                   onContextAction('copy-css', contextMenu.artboardId, contextMenu.nodeId);
                   setContextMenu(null);
                 }}
-                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
               >
                 Copy CSS
               </button>
-              <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
+              <div className="my-1 border-t border-[var(--velum-border)]" />
               <button
                 type="button"
                 onClick={() => {
                   onContextAction('delete', contextMenu.artboardId, contextMenu.nodeId);
                   setContextMenu(null);
                 }}
-                className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-[#dc2626] hover:bg-[#dc2626]/10 cursor-pointer"
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 cursor-pointer"
               >
                 Delete Layer
               </button>

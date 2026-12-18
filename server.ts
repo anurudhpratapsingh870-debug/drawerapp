@@ -3709,6 +3709,140 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
     }
   });
 
+  // POST /api/ai/selection-action — Contextual Inline AI Transform on Selected Canvas Elements
+  app.post('/api/ai/selection-action', async (req, res) => {
+    const action = typeof req.body?.action === 'string' ? req.body.action.trim() : '';
+    const workspaceMode =
+      typeof req.body?.workspaceMode === 'string' ? req.body.workspaceMode.trim() : 'pro';
+    const context =
+      typeof req.body?.context === 'string' ? req.body.context.trim().slice(0, 5000) : '';
+
+    const allowed = new Set(['clarify', 'expand', 'connect', 'summarize', 'promote-plan']);
+    if (!allowed.has(action)) {
+      res.status(400).json({ ok: false, error: 'Unsupported selection AI action.' });
+      return;
+    }
+    if (!context) {
+      res.status(400).json({ ok: false, error: 'Selection context is required.' });
+      return;
+    }
+
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      res.status(aiAuth.status).json({
+        ok: false,
+        reason: aiAuth.reason,
+        error: aiAuth.error,
+      });
+      return;
+    }
+
+    try {
+      const interactionPromise = withGeminiModelRetry(
+        (model) =>
+          aiAuth.ai.interactions.create({
+            model,
+            store: false,
+            system_instruction:
+              'You are an AI design & architecture copilot operating directly on selected canvas nodes. Return crisp, pragmatic JSON matching the requested action ("clarify", "expand", "connect", "summarize", or "promote-plan"). Keep labels scannable (2-6 words) and subtitles short technical stacks or owners.',
+            input: `Action: ${action}\nWorkspace Mode: ${workspaceMode}\n${context}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string' },
+                  rewrites: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        elementId: { type: 'string' },
+                        text: { type: 'string' },
+                        subtitle: { type: 'string' },
+                      },
+                      required: ['elementId', 'text'],
+                    },
+                  },
+                  newNodes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        label: { type: 'string' },
+                        subtitle: { type: 'string' },
+                        kind: {
+                          type: 'string',
+                          enum: ['service', 'datastore', 'cache', 'gateway', 'sticky', 'card'],
+                        },
+                      },
+                      required: ['label'],
+                    },
+                  },
+                  connectorLabels: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        sourceId: { type: 'string' },
+                        targetId: { type: 'string' },
+                        label: { type: 'string' },
+                      },
+                      required: ['sourceId', 'targetId', 'label'],
+                    },
+                  },
+                  summaryTitle: { type: 'string' },
+                  summaryBullets: {
+                    type: 'array',
+                    items: { type: 'string' },
+                  },
+                  planTasks: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        title: { type: 'string' },
+                        description: { type: 'string' },
+                        priority: { type: 'string', enum: ['p0', 'p1', 'p2'] },
+                      },
+                      required: ['title', 'description', 'priority'],
+                    },
+                  },
+                },
+                required: ['summary'],
+              },
+            },
+          }),
+        aiAuth.modelName
+      );
+
+      let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+      const interaction = await Promise.race([
+        interactionPromise,
+        new Promise<never>((_, reject) => {
+          timeoutHandle = setTimeout(() => reject(new Error('SELECTION_AI_TIMEOUT')), 7000);
+        }),
+      ]).finally(() => {
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+      });
+
+      const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+      const transform = JSON.parse(rawText);
+      res.json({
+        ok: true,
+        aiPowered: true,
+        providerLabel: aiAuth.providerLabel,
+        transform,
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: extractCleanErrorMessage(err, 'Gemini selection transform failed.'),
+      });
+    }
+  });
+
   // POST /api/v1/plan/:sceneId/triage — Webhook / Slack-Asks intake into a Calque Plan board
   app.post('/api/v1/plan/:sceneId/triage', requireAuth('read-write'), async (req: AuthedRequest, res) => {
     const sceneId = String(req.params.sceneId || '').trim();

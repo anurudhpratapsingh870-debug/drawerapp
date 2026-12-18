@@ -121,6 +121,7 @@ import { GovernanceMutationResult } from '../services/workspaceApi';
 import { EraserbotGitSyncModal } from './modals/EraserbotGitSyncModal';
 import { CloudScannerModal } from './modals/CloudScannerModal';
 import { NotificationInboxDrawer } from './workspace/NotificationInboxDrawer';
+import { StudioSegmentedControl } from './ui/StudioSegmentedControl';
 function formatCompactTime(val?: string): string {
   if (!val) return 'Just now';
   const parsed = Date.parse(val);
@@ -1249,7 +1250,7 @@ export function WorkspaceDashboard({
               <p className="text-[11px] text-[var(--velum-ink-muted)] leading-relaxed">
                 Sign in with Google to sync scenes, collections, version snapshots, and shared links across devices.
               </p>
-              <VelumButton variant="primary" size="sm" onClick={() => void onSignInGoogle()} className="w-full">
+              <VelumButton variant="secondary" size="sm" onClick={() => void onSignInGoogle()} className="w-full">
                 <IconSignIn size={14} />
                 Sign in with Google
               </VelumButton>
@@ -1283,7 +1284,7 @@ export function WorkspaceDashboard({
             <span className="font-medium text-[var(--velum-ink)] truncate">{currentFolderName}</span>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0 max-w-full">
             <button
               type="button"
               data-testid="workspace-global-search-btn"
@@ -1301,7 +1302,7 @@ export function WorkspaceDashboard({
               type="button"
               data-testid="workspace-ai-suite-btn"
               onClick={() => window.dispatchEvent(new CustomEvent('calque-open-suite-pipeline'))}
-              className="calque-btn-primary !px-2.5"
+              className="calque-btn-secondary !px-2.5"
               title="Compile 1 prompt or schema into linked Schema, Flow, Plan & Deck boards"
             >
               <IconSpark size={13} />
@@ -1358,7 +1359,7 @@ export function WorkspaceDashboard({
               {getUnreadNotificationCount(notifications) > 0 && (
                 <span
                   data-testid="workspace-inbox-unread-badge"
-                  className="absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-mono text-[10px] font-bold flex items-center justify-center shadow-xs"
+                  className="absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono text-[10px] font-bold flex items-center justify-center shadow-[var(--shadow-l1)]"
                 >
                   {getUnreadNotificationCount(notifications)}
                 </span>
@@ -1370,7 +1371,7 @@ export function WorkspaceDashboard({
         {workspaceNotice && (
           <div
             data-testid="workspace-notice-banner"
-            className="mb-4 px-4 py-2.5 rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#dceeb1] text-xs font-medium text-[#000000] flex items-center justify-between gap-3 shrink-0"
+            className="mb-4 px-4 py-2.5 rounded-[10px] border border-[var(--velum-pine)]/35 bg-[var(--velum-pine)]/15 text-xs font-medium text-[var(--velum-ink)] flex items-center justify-between gap-3 shrink-0"
           >
             <span>{workspaceNotice.text}</span>
             <div className="flex items-center gap-2 shrink-0">
@@ -1383,7 +1384,7 @@ export function WorkspaceDashboard({
                     setWorkspaceNotice(null);
                     action?.();
                   }}
-                  className="px-3 py-1 rounded-[50px] bg-[#000000] text-[#ffffff] text-[11px] font-semibold hover:bg-[#1a1a1a] cursor-pointer"
+                  className="calque-btn-primary !h-7 !px-2.5 !text-[11px]"
                 >
                   {workspaceNotice.actionLabel}
                 </button>
@@ -1391,7 +1392,7 @@ export function WorkspaceDashboard({
               <button
                 type="button"
                 onClick={() => setWorkspaceNotice(null)}
-                className="text-[#000000]/70 hover:text-[#000000] font-semibold cursor-pointer"
+                className="text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-semibold cursor-pointer"
               >
                 Dismiss
               </button>
@@ -1479,47 +1480,30 @@ export function WorkspaceDashboard({
 
             {/* Segmented Switch: Installed Kits vs Public Community Catalog */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div
-                role="tablist"
-                aria-label="Library catalog views"
-                className="inline-flex items-center p-1 rounded-[50px] bg-[#f7f7f5] dark:bg-[#1a1a1e] border border-[#e6e6e6] dark:border-[#2a2a2e] gap-1"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={libraryTab === 'installed'}
-                  data-testid="library-tab-installed"
-                  onClick={() => setLibraryTab('installed')}
-                  className={`h-8 px-4 rounded-[50px] text-xs font-semibold transition-all cursor-pointer ${
-                    libraryTab === 'installed'
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                      : 'text-[#000000]/70 dark:text-white/70 hover:text-[#000000] dark:hover:text-[#ffffff]'
-                  }`}
-                >
-                  Installed Kits ({libraries.length})
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={libraryTab === 'community'}
-                  data-testid="library-tab-community"
-                  onClick={() => setLibraryTab('community')}
-                  className={`h-8 px-4 rounded-[50px] text-xs font-semibold transition-all cursor-pointer ${
-                    libraryTab === 'community'
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                      : 'text-[#000000]/70 dark:text-white/70 hover:text-[#000000] dark:hover:text-[#ffffff]'
-                  }`}
-                >
-                  Community Catalog ({COMMUNITY_LIBRARY_CATALOG.length})
-                </button>
-              </div>
+              <StudioSegmentedControl
+                ariaLabel="Library catalog views"
+                value={libraryTab}
+                onChange={(val) => setLibraryTab(val as 'installed' | 'community')}
+                options={[
+                  {
+                    id: 'installed',
+                    label: `Installed Kits (${libraries.length})`,
+                    testId: 'library-tab-installed',
+                  },
+                  {
+                    id: 'community',
+                    label: `Community Catalog (${COMMUNITY_LIBRARY_CATALOG.length})`,
+                    testId: 'library-tab-community',
+                  },
+                ]}
+              />
 
               {libraryTab === 'community' && (
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative">
                     <IconSearch
                       size={13}
-                      className="text-[#000000]/50 dark:text-white/50 absolute left-3 top-1/2 -translate-y-1/2"
+                      className="text-[var(--velum-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2"
                     />
                     <input
                       type="text"
@@ -1527,23 +1511,20 @@ export function WorkspaceDashboard({
                       onChange={(e) => setCommunitySearch(e.target.value)}
                       placeholder="Filter public packs..."
                       aria-label="Search community library packs"
-                      className="h-9 pl-8 pr-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-xs text-[#000000] dark:text-[#ffffff] outline-none focus:border-[#000000] dark:focus:border-[#ffffff] focus:ring-2 focus:ring-black/8 w-48"
+                      className="h-8 pl-8 pr-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-xs text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] outline-none focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] w-48"
                     />
                   </div>
-                  {(['all', 'sketch', 'workshop'] as const).map((fit) => (
-                    <button
-                      key={fit}
-                      type="button"
-                      onClick={() => setCommunityStudioFilter(fit)}
-                      className={`h-8 px-3.5 rounded-[50px] text-xs font-semibold border transition-colors cursor-pointer capitalize ${
-                        communityStudioFilter === fit
-                          ? 'border-[#000000] bg-[#000000] text-[#ffffff] dark:border-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[#000000]/75 dark:text-white/75 hover:border-[#000000]'
-                      }`}
-                    >
-                      {fit}
-                    </button>
-                  ))}
+                  <StudioSegmentedControl
+                    ariaLabel="Filter community packs by studio"
+                    size="sm"
+                    value={communityStudioFilter}
+                    onChange={(fit) => setCommunityStudioFilter(fit as 'all' | 'sketch' | 'workshop')}
+                    options={[
+                      { id: 'all', label: 'All' },
+                      { id: 'sketch', label: 'Sketch' },
+                      { id: 'workshop', label: 'Workshop' },
+                    ]}
+                  />
                 </div>
               )}
             </div>
@@ -1566,7 +1547,7 @@ export function WorkspaceDashboard({
                 {libraries.map((lib) => (
                   <div
                     key={lib.id}
-                    className="rounded-[24px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden flex flex-col"
+                    className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden flex flex-col"
                   >
                     <div className="h-40 border-b border-[var(--velum-border)] p-2 velum-paper-vellum">
                       <SceneThumbnailSVG elements={lib.elements} backgroundColor="transparent" theme={theme} />
@@ -1580,7 +1561,7 @@ export function WorkspaceDashboard({
                       </div>
                       <div className="flex items-center gap-2">
                         <VelumButton
-                          variant="primary"
+                          variant="secondary"
                           size="xs"
                           className="flex-1 min-w-0"
                           onClick={() => onInsertLibraryToNewScene(lib, 'active')}
@@ -1624,7 +1605,7 @@ export function WorkspaceDashboard({
                     <div
                       key={pack.id}
                       data-testid={`community-pack-${pack.id}`}
-                      className="rounded-[24px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden flex flex-col"
+                      className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden flex flex-col"
                     >
                       <div className="h-40 border-b border-[var(--velum-border)] p-2 velum-paper-vellum">
                         <SceneThumbnailSVG
@@ -1661,7 +1642,7 @@ export function WorkspaceDashboard({
                             </VelumButton>
                           ) : (
                             <VelumButton
-                              variant="primary"
+                              variant="secondary"
                               size="xs"
                               className="flex-1"
                               onClick={() => {
@@ -1740,7 +1721,7 @@ export function WorkspaceDashboard({
               <button
                 type="button"
                 onClick={() => setIsCreateSpaceOpen(true)}
-                className="h-9 px-4 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-xs font-semibold inline-flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+                className="calque-btn-primary"
               >
                 <IconPlus size={14} />
                 <span>New Project Space</span>
@@ -1749,7 +1730,7 @@ export function WorkspaceDashboard({
 
             {/* Create Space Modal / Inline Panel */}
             {isCreateSpaceOpen && (
-              <div className="p-4 rounded-xl border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] space-y-3">
+              <div className="p-4 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-[var(--velum-ink)]">Create New Project Space</h3>
                   <button
@@ -1768,7 +1749,7 @@ export function WorkspaceDashboard({
                       placeholder="e.g. Identity & Auth Cluster"
                       value={newSpaceName}
                       onChange={(e) => setNewSpaceName(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] focus:outline-none"
+                      className="w-full px-3 py-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
                     />
                   </div>
                   <div>
@@ -1778,7 +1759,7 @@ export function WorkspaceDashboard({
                       placeholder="lead@example.com"
                       value={newSpaceLead}
                       onChange={(e) => setNewSpaceLead(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] focus:outline-none"
+                      className="w-full px-3 py-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -1788,7 +1769,7 @@ export function WorkspaceDashboard({
                       placeholder="High-level description of this project scope and architecture boundary"
                       value={newSpaceDesc}
                       onChange={(e) => setNewSpaceDesc(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] focus:outline-none"
+                      className="w-full px-3 py-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
                     />
                   </div>
                   <div>
@@ -1798,7 +1779,7 @@ export function WorkspaceDashboard({
                       placeholder="Q4 2026"
                       value={newSpaceSla}
                       onChange={(e) => setNewSpaceSla(e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] focus:outline-none"
+                      className="w-full px-3 py-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
                     />
                   </div>
                 </div>
@@ -1822,7 +1803,7 @@ export function WorkspaceDashboard({
                       setNewSpaceLead('');
                       setNewSpaceSla('');
                     }}
-                    className="px-4 py-1.5 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-xs font-medium disabled:opacity-50 cursor-pointer transition-opacity"
+                    className="calque-btn-primary disabled:opacity-50"
                   >
                     Save Space
                   </button>
@@ -1839,26 +1820,26 @@ export function WorkspaceDashboard({
                 const isSelected = activeSpaceCheck?.id === space.id;
                 const healthBadgeCls =
                   metrics.riskLevel === 'healthy'
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                    ? 'bg-[var(--velum-pine)]/15 text-[var(--velum-pine)]'
                     : metrics.riskLevel === 'moderate'
-                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
-                    : 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300';
+                    ? 'bg-[var(--velum-brass-soft)] text-[var(--velum-brass)]'
+                    : 'bg-[var(--velum-danger-soft)] text-[var(--velum-danger)]';
                 const riskTextCls =
                   metrics.riskLevel === 'healthy'
-                    ? 'text-emerald-600 dark:text-emerald-400'
+                    ? 'text-[var(--velum-pine)]'
                     : metrics.riskLevel === 'moderate'
-                    ? 'text-amber-600 dark:text-amber-400'
-                    : 'text-rose-600 dark:text-rose-400';
+                    ? 'text-[var(--velum-brass)]'
+                    : 'text-[var(--velum-danger)]';
 
                 return (
                   <div
                     key={space.id}
                     data-testid={`project-space-card-${space.id}`}
                     onClick={() => setSelectedSpaceId(space.id)}
-                    className={`p-4 rounded-[24px] border transition-all cursor-pointer flex flex-col justify-between min-w-0 ${
+                    className={`p-4 rounded-[10px] border transition-all cursor-pointer flex flex-col justify-between min-w-0 ${
                       isSelected
-                        ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f]'
-                        : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[#000000]/30 dark:hover:border-white/30'
+                        ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-surface-muted)] ring-1 ring-[var(--velum-accent-brand)]/25'
+                        : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)]'
                     }`}
                   >
                     <div className="min-w-0">
@@ -1868,7 +1849,7 @@ export function WorkspaceDashboard({
                           <span className="truncate">{space.name}</span>
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold whitespace-nowrap shrink-0 ${healthBadgeCls}`}
+                          className={`px-2 py-0.5 rounded-[4px] font-mono text-[10px] font-bold whitespace-nowrap shrink-0 ${healthBadgeCls}`}
                         >
                           {metrics.overallHealthScore}% Health
                         </span>
@@ -1935,7 +1916,7 @@ export function WorkspaceDashboard({
                   </div>
 
                   {spaceBoards.length === 0 ? (
-                    <div className="p-8 text-center border border-dashed border-[var(--velum-border)] rounded-xl text-xs text-[var(--velum-ink-muted)]">
+                    <div className="p-8 text-center border border-dashed border-[var(--velum-border)] rounded-[10px] text-xs text-[var(--velum-ink-muted)]">
                       No boards linked to this project space yet.
                     </div>
                   ) : (
@@ -1943,7 +1924,7 @@ export function WorkspaceDashboard({
                       {spaceBoards.map((b) => (
                         <div
                           key={b.id}
-                          className="p-3 rounded-lg border border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between gap-3 hover:border-neutral-400 dark:hover:border-neutral-600 transition-colors"
+                          className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between gap-3 hover:border-[var(--velum-border-strong)] transition-colors"
                         >
                           <div className="min-w-0">
                             <span className="font-medium text-xs text-[var(--velum-ink)] truncate block">
@@ -1957,7 +1938,7 @@ export function WorkspaceDashboard({
                             <button
                               type="button"
                               onClick={() => onOpenScene(b.id)}
-                              className="px-2.5 py-1 rounded bg-[var(--velum-surface-muted)] hover:bg-neutral-200 dark:hover:bg-neutral-700 text-xs font-semibold text-[var(--velum-ink)] transition-colors cursor-pointer"
+                              className="calque-btn-secondary !h-7 !text-xs"
                             >
                               Open
                             </button>
@@ -1969,7 +1950,7 @@ export function WorkspaceDashboard({
                                   prev.map((s) => (s.id === updated.id ? updated : s))
                                 );
                               }}
-                              className="p-1 rounded text-neutral-400 hover:text-red-500 transition-colors cursor-pointer"
+                              className="calque-icon-btn !w-7 !h-7 hover:!text-[var(--velum-danger)]"
                               title="Remove board from space"
                             >
                               <IconClose size={14} />
@@ -2116,7 +2097,7 @@ export function WorkspaceDashboard({
                       <div
                         key={appId}
                         data-testid={`overview-app-card-${appId}`}
-                        className="rounded-[24px] bg-[var(--velum-surface)] border border-[var(--velum-border)] hover:border-[#000000]/30 dark:hover:border-white/30 transition-all p-4 flex flex-col justify-between gap-3.5"
+                        className="rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] transition-all p-4 flex flex-col justify-between gap-3.5"
                       >
                         <div className="flex items-start justify-between gap-2.5">
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -2154,7 +2135,7 @@ export function WorkspaceDashboard({
                                 if (first) onOpenScene(first.id);
                               }
                             }}
-                            className="calque-btn-primary flex-1 active:scale-[0.97]"
+                            className="calque-btn-secondary flex-1 active:scale-[0.97]"
                           >
                             <span>Open {def.name}</span>
                             <IconArrowRight size={12} />
@@ -2179,7 +2160,7 @@ export function WorkspaceDashboard({
                                 );
                               }
                             }}
-                            className="w-8 h-8 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                            className="w-8 h-8 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[var(--velum-ink)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                           >
                             <IconPlus size={14} />
                           </button>
@@ -2193,9 +2174,9 @@ export function WorkspaceDashboard({
                 {activeHomeCount > 0 && (
                   <div
                     data-testid="dashboard-recent-card"
-                    className="rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] px-4 py-3 flex flex-wrap items-center gap-2"
+                    className="rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] px-4 py-3 flex flex-wrap items-center gap-2"
                   >
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[#000000]/60 dark:text-white/60 mr-1">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mr-1">
                       <IconHistory size={13} />
                       Recent
                     </span>
@@ -2210,14 +2191,14 @@ export function WorkspaceDashboard({
                             key={recent.id}
                             type="button"
                             onClick={() => onOpenScene(recent.id)}
-                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[50px] bg-[#f7f7f5] dark:bg-[#1a1a1e] hover:bg-[#e6e6e6]/70 dark:hover:bg-[#2a2a2e] border border-[#e6e6e6] dark:border-[#2a2a2e] text-xs font-medium text-[#000000] dark:text-[#ffffff] transition-colors cursor-pointer max-w-[230px]"
+                            className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] border border-[var(--velum-border)] text-xs font-medium text-[var(--velum-ink)] transition-colors cursor-pointer max-w-[230px]"
                           >
                             <span
                               style={{ backgroundColor: rDot }}
                               className="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
                             />
                             <span className="truncate">{recent.title}</span>
-                            <span className="font-mono-tabular text-[10.5px] text-[#000000]/55 dark:text-white/55 shrink-0">
+                            <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
                               {formatCompactTime(recent.updatedAt)}
                             </span>
                           </button>
@@ -2232,7 +2213,7 @@ export function WorkspaceDashboard({
             {activeSelectedFolder && onUpdateFolderContext && (
               <div
                 data-testid="folder-project-context-card"
-                className="p-4 rounded-[24px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[var(--velum-shadow-xs)] space-y-2.5"
+                className="p-4 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div>
@@ -2298,12 +2279,12 @@ export function WorkspaceDashboard({
             )}
 
             {/* Unified Clean Search & App Filter Strip */}
-            <div className="rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] p-2.5 flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
                 <div className="relative flex-1 min-w-[250px] max-w-[360px]">
                   <IconSearch
                     size={15}
-                    className="text-[#000000]/50 dark:text-white/50 absolute left-3 top-1/2 -translate-y-1/2"
+                    className="text-[var(--velum-ink-muted)] absolute left-3 top-1/2 -translate-y-1/2"
                   />
                   <input
                     type="text"
@@ -2311,13 +2292,13 @@ export function WorkspaceDashboard({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search boards, text, tags..."
-                    className="w-full h-9 pl-9 pr-12 text-[13px] rounded-[8px] bg-[#f7f7f5] dark:bg-[#1a1a1e] border border-[#e6e6e6] dark:border-[#2a2a2e] focus:bg-[#ffffff] dark:focus:bg-[#0a0a0b] focus:border-[#000000] dark:focus:border-[#ffffff] focus:ring-2 focus:ring-black/8 dark:focus:ring-white/15 text-[#000000] dark:text-[#ffffff] placeholder:text-[#000000]/45 dark:placeholder:text-white/45 focus:outline-none transition-colors"
+                    className="w-full h-9 pl-9 pr-12 text-[13px] rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] focus:bg-[var(--velum-surface)] focus:border-[var(--velum-accent-brand)] focus:ring-2 focus:ring-[var(--velum-accent-ring)] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowWorkspacePalette(true)}
                     title="Open Command Palette (⌘K)"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-[6px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] text-[#000000]/60 dark:text-white/60 hover:text-[#000000] dark:hover:text-[#ffffff] cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] font-mono text-[10px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
                   >
                     ⌘K
                   </button>
@@ -2480,9 +2461,9 @@ export function WorkspaceDashboard({
             {selectedSceneIds.size > 0 && (
               <div
                 data-testid="workspace-bulk-bar"
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-[16px] bg-[var(--velum-accent-soft)] border border-[var(--velum-accent)]/30 text-xs"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-[10px] bg-[var(--velum-accent-brand-soft)] border border-[var(--velum-accent-brand)]/30 text-xs"
               >
-                <div className="font-semibold text-[var(--velum-accent)] font-mono-tabular">
+                <div className="font-semibold text-[var(--velum-accent-brand)] font-mono-tabular">
                   {selectedSceneIds.size} selected
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -2497,7 +2478,7 @@ export function WorkspaceDashboard({
                     {bulkMoveOpen && (
                       <div
                         role="menu"
-                        className="absolute right-0 top-9 z-50 w-48 max-h-52 overflow-y-auto velum-thin-scroll rounded-[16px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+                        className="absolute right-0 top-9 z-50 w-48 max-h-52 overflow-y-auto velum-thin-scroll rounded-[10px] velum-menu-surface p-1.5 space-y-0.5 text-left"
                       >
                         {folders.map((f) => (
                           <button
@@ -2530,7 +2511,7 @@ export function WorkspaceDashboard({
                       {bulkTagOpen && (
                         <div
                           data-testid="bulk-tag-popover"
-                          className="absolute right-0 top-9 z-50 w-56 rounded-[16px] velum-menu-surface p-2.5 space-y-2 text-left"
+                          className="absolute right-0 top-9 z-50 w-56 rounded-[10px] velum-menu-surface p-2.5 space-y-2 text-left"
                         >
                           <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                             Add Tag to {selectedSceneIds.size} Boards
@@ -2547,13 +2528,13 @@ export function WorkspaceDashboard({
                                 if (e.key === 'Escape') setBulkTagOpen(false);
                               }}
                               placeholder="e.g. Q4-Launch"
-                              className="flex-1 h-7.5 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                              className="flex-1 h-7.5 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent-brand)]"
                             />
                             <button
                               type="button"
                               data-testid="bulk-tag-apply-btn"
                               onClick={handleBulkApplyTag}
-                              className="h-7.5 px-3 rounded-[50px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-medium cursor-pointer"
+                              className="calque-btn-primary !h-7.5 !px-3 !text-[11px]"
                             >
                               Apply
                             </button>
@@ -2564,7 +2545,7 @@ export function WorkspaceDashboard({
                   )}
                   {onCompileSelectedToDeck && (
                     <VelumButton
-                      variant="primary"
+                      variant="secondary"
                       size="xs"
                       data-testid="bulk-compile-deck-btn"
                       onClick={() => {
@@ -2653,14 +2634,14 @@ export function WorkspaceDashboard({
             )}
 
             {cloudLoading ? (
-              <div className="rounded-[16px] border border-[var(--velum-border)] bg-[var(--velum-surface)] py-20 flex flex-col items-center justify-center gap-3">
+              <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] py-20 flex flex-col items-center justify-center gap-3">
                 <VelumLoader size={88} />
                 <p className="text-xs font-medium text-[var(--velum-ink-muted)]">
                   Syncing your Calque workspace...
                 </p>
               </div>
             ) : filteredScenes.length === 0 ? (
-              <div className="rounded-[16px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-12 text-center flex flex-col items-center space-y-3">
+              <div className="rounded-[10px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-12 text-center flex flex-col items-center space-y-3">
                 {selectedNav === 'trash' ? (
                   <EmptyTrashIllustration />
                 ) : selectedNav === 'shared' ? (
@@ -2743,17 +2724,17 @@ export function WorkspaceDashboard({
                       key={scene.id}
                       draggable={editingSceneId !== scene.id}
                       onDragStart={(e) => handleSceneDragStart(e, scene.id)}
-                      className={`group rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border transition-all duration-200 overflow-hidden flex flex-col hover:-translate-y-0.5 ${
+                      className={`group rounded-[10px] bg-[var(--velum-surface)] border transition-colors duration-150 overflow-hidden flex flex-col ${
                         isSelected
-                          ? 'border-2 border-[#000000] dark:border-[#ffffff]'
+                          ? 'border-2 border-[var(--velum-accent-brand)]'
                           : isActive
-                          ? 'border-[#000000]/40 dark:border-white/40'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000]/45 dark:hover:border-white/35'
+                          ? 'border-[var(--velum-border-strong)]'
+                          : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)]'
                       }`}
                     >
                       <div
                         onClick={() => onOpenScene(scene.id, focusElId)}
-                        className="relative h-44 border-b border-[#f1f1f1] dark:border-[#2a2a2e] cursor-pointer overflow-hidden bg-[#f7f7f5] dark:bg-[#111113]"
+                        className="relative h-44 border-b border-[var(--velum-border)] cursor-pointer overflow-hidden bg-[var(--velum-surface-muted)]"
                       >
                         <SceneThumbnailSVG
                           elements={scene.elements}
@@ -2770,8 +2751,8 @@ export function WorkspaceDashboard({
                           aria-pressed={isSelected}
                           className={`absolute top-3 left-3 w-7 h-7 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
                             isSelected
-                              ? 'bg-[#000000] border-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:border-[#ffffff] dark:text-[#000000] opacity-100'
-                              : 'bg-[#ffffff]/95 dark:bg-[#141416]/95 border-[#e6e6e6] dark:border-[#2a2a2e] text-transparent opacity-0 group-hover:opacity-100 focus:opacity-100'
+                              ? 'bg-[var(--velum-accent-brand)] border-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] opacity-100'
+                              : 'bg-[var(--velum-surface)]/95 border-[var(--velum-border)] text-transparent opacity-0 group-hover:opacity-100 focus:opacity-100'
                           }`}
                         >
                           <IconCheck size={12} />
@@ -2783,12 +2764,12 @@ export function WorkspaceDashboard({
                             onToggleFavorite(scene.id);
                           }}
                           aria-label={`Star ${scene.title}`}
-                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center hover:border-[#000000] transition-colors cursor-pointer"
+                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-[var(--velum-surface)] border border-[var(--velum-border)] flex items-center justify-center hover:border-[var(--velum-border-strong)] transition-colors cursor-pointer"
                         >
                           <IconStar
                             size={14}
                             filled={scene.isFavorite}
-                            className={scene.isFavorite ? 'text-[#000000] dark:text-[#ffffff]' : 'text-[#000000]/45 dark:text-white/45'}
+                            className={scene.isFavorite ? 'text-[var(--velum-brass)]' : 'text-[var(--velum-ink-muted)]'}
                           />
                         </button>
                       </div>
@@ -3001,7 +2982,7 @@ export function WorkspaceDashboard({
                                 type="button"
                                 data-testid={`scene-open-btn-${scene.id}`}
                                 onClick={() => onOpenScene(scene.id, focusElId)}
-                                className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[50px] bg-[#f7f7f5] dark:bg-[#1f1f23] hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] text-[12px] font-semibold text-[#000000] dark:text-[#ffffff] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                                className="calque-btn-secondary !h-7 whitespace-nowrap shrink-0"
                               >
                                 <span>Open</span>
                                 <IconArrowRight size={12} />
@@ -3076,7 +3057,7 @@ export function WorkspaceDashboard({
                                     <div
                                       role="menu"
                                       aria-label={`Move ${scene.title} to collection`}
-                                      className="absolute right-0 bottom-9 z-50 w-48 max-h-52 overflow-y-auto velum-thin-scroll rounded-[16px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+                                      className="absolute right-0 bottom-9 z-50 w-48 max-h-52 overflow-y-auto velum-thin-scroll rounded-[10px] velum-menu-surface p-1.5 space-y-0.5 text-left"
                                     >
                                       <div className="px-2.5 py-1 text-[10.5px] font-medium text-[var(--velum-ink-muted)]">
                                         Move to collection
@@ -3140,7 +3121,7 @@ export function WorkspaceDashboard({
               </div>
             ) : (
               /* LIST VIEW */
-              <div className="rounded-[16px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[var(--velum-shadow-sm)] overflow-hidden divide-y divide-[var(--velum-border)]">
+              <div className="rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[var(--shadow-l1)] overflow-hidden divide-y divide-[var(--velum-border)]">
                 {filteredScenes.map((scene) => {
                   const folderName = folders.find((f) => f.id === scene.folderId)?.name || 'Workspace';
                   const activeCount = scene.elements.filter((e) => !e.isDeleted).length;
@@ -3243,7 +3224,7 @@ export function WorkspaceDashboard({
                             className={scene.isFavorite ? 'text-[var(--velum-brass)]' : 'text-[var(--velum-ink-muted)]'}
                           />
                         </button>
-                        <VelumButton variant="primary" size="xs" onClick={() => onOpenScene(scene.id, focusElId)}>
+                        <VelumButton variant="secondary" size="xs" onClick={() => onOpenScene(scene.id, focusElId)}>
                           Open {sceneAppLabel}
                         </VelumButton>
                       </div>
@@ -3260,13 +3241,13 @@ export function WorkspaceDashboard({
       {showWorkspacePalette && (
         <div
           onClick={() => setShowWorkspacePalette(false)}
-          className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center pt-16 sm:pt-20 p-3 sm:p-4"
+          className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-start justify-center pt-16 sm:pt-20 p-3 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="velum-animate-in w-full max-w-lg rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
+            className="velum-animate-in w-full max-w-lg rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] overflow-hidden"
           >
-            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)]/80">
+            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)]">
               <IconSearch size={15} className="text-[var(--velum-ink-muted)]" />
               <input
                 autoFocus
@@ -3274,7 +3255,7 @@ export function WorkspaceDashboard({
                 value={paletteQuery}
                 onChange={(e) => setPaletteQuery(e.target.value)}
                 placeholder="Jump to scene, launch a blueprint, or switch section..."
-                className="flex-1 bg-transparent text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none"
+                className="flex-1 bg-transparent text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus-visible:outline-none"
               />
               <kbd className="px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border-strong)] border-b-2 bg-[var(--velum-surface)] font-mono-tabular text-[10px] text-[var(--velum-ink-secondary)]">Esc</kbd>
             </div>
@@ -3286,11 +3267,11 @@ export function WorkspaceDashboard({
                   setShowWorkspacePalette(false);
                   window.dispatchEvent(new CustomEvent('calque-open-suite-pipeline'));
                 }}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[9px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-left cursor-pointer hover:opacity-90 transition-opacity mb-1.5"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] text-left cursor-pointer hover:opacity-90 transition-opacity mb-1.5"
               >
                 <div className="min-w-0">
                   <div className="font-semibold">AI Suite Pipeline — 1 Prompt → 4 Linked Studios</div>
-                  <div className="text-[10.5px] opacity-75">Generate Schema, Flow, Plan &amp; Live Deck</div>
+                  <div className="text-[10.5px] opacity-80">Generate Schema, Flow, Plan &amp; Live Deck</div>
                 </div>
                 <span className="font-mono text-[10px] uppercase shrink-0">Run</span>
               </button>
@@ -3301,7 +3282,7 @@ export function WorkspaceDashboard({
                   setShowWorkspacePalette(false);
                   window.dispatchEvent(new CustomEvent('calque-open-studio-copilot'));
                 }}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[9px] border border-[var(--velum-border)] hover:border-[#000000] dark:hover:border-[#ffffff] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-left cursor-pointer transition-colors mb-1.5"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-left cursor-pointer transition-colors mb-1.5"
               >
                 <div className="min-w-0">
                   <div className="font-semibold flex items-center gap-1.5">

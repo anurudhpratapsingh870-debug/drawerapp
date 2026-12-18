@@ -203,7 +203,7 @@ function SuiteHeroPreviewStage({
   return (
     <div
       data-testid="suite-hero-stage"
-      className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden flex flex-col"
+      className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden flex flex-col"
     >
       {/* Interactive 8-App Product Mode Switcher Header */}
       <div className="px-4 sm:px-5 py-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] space-y-2.5">
@@ -238,7 +238,7 @@ function SuiteHeroPreviewStage({
                 aria-selected={selected}
                 data-testid={`suite-hero-tab-${appId}`}
                 onClick={() => onSelectApp(appId)}
-                className={`min-h-[34px] px-2.5 rounded-[50px] text-[12.5px] font-medium tracking-[-0.01em] inline-flex items-center justify-center gap-1.5 transition-[background-color,color,transform] duration-150 active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+                className={`min-h-[34px] px-2.5 rounded-[6px] text-[12.5px] font-medium tracking-[-0.01em] inline-flex items-center justify-center gap-1.5 transition-[background-color,color,transform] duration-150 active:scale-[0.97] whitespace-nowrap cursor-pointer ${
                   selected
                     ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                     : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f1f1f1] dark:hover:bg-[#26262b]'
@@ -260,7 +260,7 @@ function SuiteHeroPreviewStage({
             className="h-full w-full rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-col justify-between relative overflow-hidden"
           >
             {/* Mini floating pill toolbar */}
-            <div className="mx-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[50px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]">
+            <div className="mx-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]">
               <span className="w-6 h-6 rounded-full bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] flex items-center justify-center text-[11px] font-mono font-medium">
                 1
               </span>
@@ -353,7 +353,7 @@ function SuiteHeroPreviewStage({
               <div className="text-[14px] font-semibold text-[#000000] dark:text-[#ffffff]">
                 Q4 Sprint Retrospective
               </div>
-              <div className="font-mono text-[11px] uppercase tracking-[0.06em] px-3 py-1 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]">
+              <div className="font-mono text-[11px] uppercase tracking-[0.06em] px-2.5 py-1 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]">
                 04:53 Timer
               </div>
             </div>
@@ -541,7 +541,7 @@ function SuiteHeroPreviewStage({
                     <span className="font-mono text-[10px] opacity-65">{s.meta}</span>
                   </div>
                   <div className="h-14 rounded-[8px]" style={{ backgroundColor: s.bg }} />
-                  <div className="h-6 rounded-[50px] bg-[#000000] dark:bg-[#ffffff]" />
+                  <div className="h-6 rounded-[6px] bg-[#000000] dark:bg-[#ffffff]" />
                 </div>
               ))}
             </div>
@@ -870,7 +870,7 @@ export function VelumSuiteLanding({
                   aria-selected={active}
                   data-testid={`catalog-category-${cat.id}`}
                   onClick={() => setCatalogCategory(cat.id)}
-                  className={`min-h-[36px] px-4 rounded-[50px] text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[34px] px-3.5 rounded-[6px] text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
                       ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                       : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f]'
@@ -890,7 +890,7 @@ export function VelumSuiteLanding({
               <article
                 key={appId}
                 data-testid={`suite-catalog-card-${appId}`}
-                className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-5 flex flex-col justify-between gap-5 transition-colors"
+                className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-5 flex flex-col justify-between gap-5 transition-colors"
               >
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
@@ -929,7 +929,7 @@ export function VelumSuiteLanding({
                     type="button"
                     data-testid={`suite-catalog-open-${appId}`}
                     onClick={() => onLaunchSubApp(appId)}
-                    className="h-8 px-3.5 rounded-[50px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap"
+                    className="h-8 px-3.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap"
                   >
                     Open
                   </button>
@@ -1101,7 +1101,7 @@ export function VelumSuiteLanding({
             </div>
           </div>
 
-          <div className="lg:col-span-7 rounded-[24px] border border-[#e6e6e6] bg-[#ffffff] text-[#000000] p-6 space-y-5">
+          <div className="lg:col-span-7 rounded-[12px] border border-[#e6e6e6] bg-[#ffffff] text-[#000000] p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex items-center gap-1.5 flex-wrap">
                 {(
@@ -1118,7 +1118,7 @@ export function VelumSuiteLanding({
                     type="button"
                     data-testid={`suite-lens-preview-${lens.id}`}
                     onClick={() => setWorkspacePreviewLens(lens.id)}
-                    className={`min-h-[34px] px-3.5 rounded-[50px] text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`min-h-[32px] px-3 rounded-[6px] text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       workspacePreviewLens === lens.id
                         ? 'bg-[#000000] text-[#ffffff]'
                         : 'bg-[#ffffff] text-[#000000] border border-[#f1f1f1] hover:bg-[#f7f7f5]'
@@ -1202,7 +1202,7 @@ export function VelumSuiteLanding({
               type="button"
               data-testid={`workflow-app-card-${wf.id}`}
               onClick={() => onLaunchSubApp(wf.studio)}
-              className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group"
+              className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -1244,7 +1244,7 @@ export function VelumSuiteLanding({
         {/* Verified Security & Reliability Strip */}
         <div
           data-testid="suite-trust-credentials"
-          className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
+          className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
         >
           {VERIFIED_TRUST_CREDENTIALS.map((cred) => (
             <div key={cred.id} className="flex items-start gap-3.5">

@@ -128,16 +128,16 @@ export function SuitePipelineModal({
       aria-label="Cross-Studio AI Suite Pipeline"
       data-testid="suite-pipeline-modal"
       onClick={onClose}
-      className="fixed inset-0 z-[130] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[130] bg-[var(--overlay-scrim)] backdrop-blur-[2px] flex items-center justify-center p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] shadow-[0_18px_48px_rgba(0,0,0,0.22)] overflow-hidden flex flex-col max-h-[88vh]"
+        className="w-full max-w-2xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[88vh]"
       >
-        <div className="px-6 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-3">
+        <div className="px-6 py-4 border-b border-[var(--velum-border)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-[8px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] flex items-center justify-center shrink-0">
-              <IconSpark size={15} />
+            <div className="w-7 h-7 rounded-[6px] bg-[var(--velum-ink)] text-[var(--velum-canvas)] flex items-center justify-center shrink-0">
+              <IconSpark size={14} />
             </div>
             <div className="min-w-0">
               <h2 className="text-[14.5px] font-semibold tracking-tight truncate">
@@ -152,9 +152,9 @@ export function SuitePipelineModal({
             type="button"
             onClick={onClose}
             aria-label="Close AI Suite Pipeline"
-            className="w-8 h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer shrink-0"
+            className="w-7 h-7 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
           >
-            <IconClose size={14} />
+            <IconClose size={13} />
           </button>
         </div>
 
@@ -174,10 +174,10 @@ export function SuitePipelineModal({
                         type="button"
                         data-testid={`suite-preset-${preset.id}`}
                         onClick={() => setPrompt(preset.prompt)}
-                        className={`text-left p-2.5 rounded-[10px] border transition-colors cursor-pointer ${
+                        className={`text-left p-2.5 rounded-[8px] border transition-colors cursor-pointer ${
                           active
-                            ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1f1f23]'
-                            : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000]/40 dark:hover:border-[#ffffff]/40'
+                            ? 'border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]'
+                            : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] bg-[var(--velum-surface)]'
                         }`}
                       >
                         <div className="text-[12px] font-semibold truncate">{preset.label}</div>
@@ -204,17 +204,17 @@ export function SuitePipelineModal({
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder="Describe the architecture, SLA workflow, and rollout plan (e.g., Multi-Region Stripe Billing Pipeline with fraud review & SOC2 audit trail)..."
-                  className="w-full p-3 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[13px] focus:outline-none focus:border-[#000000] dark:focus:border-[#ffffff] resize-none"
+                  className="w-full p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] resize-none"
                 />
               </div>
 
-              <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60 p-3 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
+              <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     data-testid="suite-attach-code-toggle"
                     onClick={() => setShowSourceAttach((v) => !v)}
-                    className="text-[12px] font-medium flex items-center gap-1.5 cursor-pointer hover:underline"
+                    className="text-[12px] font-medium flex items-center gap-1.5 cursor-pointer hover:underline text-[var(--velum-ink)]"
                   >
                     <IconUpload size={13} />
                     <span>
@@ -232,7 +232,7 @@ export function SuitePipelineModal({
                         setInfraCode(SAMPLE_PRISMA_SCHEMA);
                         setShowSourceAttach(true);
                       }}
-                      className="font-mono text-[10.5px] px-2 py-1 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] cursor-pointer"
+                      className="font-mono text-[10.5px] px-2 py-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] cursor-pointer transition-colors"
                     >
                       Load sample .prisma
                     </button>
@@ -249,7 +249,7 @@ export function SuitePipelineModal({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="font-mono text-[10.5px] px-2 py-1 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] cursor-pointer"
+                      className="font-mono text-[10.5px] px-2 py-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] cursor-pointer transition-colors"
                     >
                       Upload file
                     </button>
@@ -264,7 +264,7 @@ export function SuitePipelineModal({
                         value={infraFilename}
                         onChange={(e) => setInfraFilename(e.target.value)}
                         aria-label="Source filename"
-                        className="w-48 h-7 px-2.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] font-mono text-[11px]"
+                        className="w-48 h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] font-mono text-[11px]"
                       />
                       <span className="text-[11px] text-[var(--velum-ink-muted)]">
                         Auto-detected by extension (.prisma / .sql / .yaml / .tf / .eraserdiagram)
@@ -276,14 +276,14 @@ export function SuitePipelineModal({
                       onChange={(e) => setInfraCode(e.target.value)}
                       data-testid="suite-infra-code-input"
                       placeholder="Paste Prisma models, SQL CREATE TABLE statements, OpenAPI YAML, Terraform, or Eraser DSL..."
-                      className="w-full p-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] font-mono text-[11.5px] focus:outline-none focus:border-[#000000] dark:focus:border-[#ffffff]"
+                      className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] font-mono text-[11.5px] focus:outline-none focus:border-[var(--velum-accent)]"
                     />
                   </div>
                 )}
               </div>
 
               {errorMsg && (
-                <div className="px-3 py-2 rounded-[8px] border border-[#dc2626]/40 bg-[#fef2f2] dark:bg-[#3f1616] text-[#b91c1c] dark:text-[#fca5a5] text-[12px]">
+                <div className="px-3 py-2 rounded-[8px] border border-[var(--velum-danger)]/35 bg-[var(--velum-danger)]/10 text-[var(--velum-danger)] text-[12px]">
                   {errorMsg}
                 </div>
               )}
@@ -309,9 +309,9 @@ export function SuitePipelineModal({
             </form>
           ) : (
             <div className="space-y-4" data-testid="suite-compiled-summary">
-              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[12px] bg-[#c8e6cd]/45 dark:bg-[#173021] border border-[#16a34a]/30 text-[12px]">
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[8px] bg-emerald-500/10 border border-emerald-500/30 text-[12px]">
                 <div className="flex items-center gap-2 min-w-0">
-                  <IconCheck size={15} className="text-[#16a34a] shrink-0" />
+                  <IconCheck size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span className="font-semibold truncate">{compiledResult.suite.summary}</span>
                 </div>
                 <span className="font-mono text-[10px] opacity-75 shrink-0">
@@ -351,10 +351,10 @@ export function SuitePipelineModal({
                     type="button"
                     data-testid={`suite-open-${card.studio.toLowerCase()}-btn`}
                     onClick={() => handleOpenScene(card.id)}
-                    className="text-left p-3.5 rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/70 transition-colors cursor-pointer group"
+                    className="text-left p-3.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/60 transition-colors cursor-pointer group"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[4px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-ink)] text-[var(--velum-canvas)]">
                         {card.studio}
                       </span>
                       <IconArrowRight size={13} className="opacity-50 group-hover:opacity-100" />
@@ -365,7 +365,7 @@ export function SuitePipelineModal({
                 ))}
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--velum-border)]">
                 <button
                   type="button"
                   onClick={() => setCompiledResult(null)}

@@ -200,14 +200,14 @@ export function SketchWebEmbedModal({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 px-4 rounded-[50px] border border-[var(--velum-border)] text-[12.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+              className="h-8 px-3.5 rounded-[6px] border border-[var(--velum-border)] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               data-testid="sketch-embed-submit-btn"
-              className="h-9 px-4 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[12.5px] font-medium cursor-pointer transition-opacity"
+              className="h-8 px-3.5 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[12px] font-medium cursor-pointer transition-opacity"
             >
               {editingElementId ? 'Update Embed' : 'Embed on Canvas'}
             </button>

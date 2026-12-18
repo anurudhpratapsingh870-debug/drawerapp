@@ -224,7 +224,7 @@ function ScrubNumberInput({
           scrubRef.current = null;
         }}
         title="Drag horizontally to scrub value"
-        className="block font-mono text-[10px] uppercase opacity-65 cursor-ew-resize select-none truncate"
+        className="block font-mono text-[10px] uppercase text-[var(--velum-ink-muted)] cursor-ew-resize select-none truncate"
       >
         {label}
       </span>
@@ -240,7 +240,7 @@ function ScrubNumberInput({
           const next = Number.isFinite(parsed) ? parsed : min;
           onChange(Math.max(min, Math.min(max, next)));
         }}
-        className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px] font-mono tabular-nums"
+        className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 text-[11.5px] font-mono tabular-nums focus:outline-none focus:border-[var(--velum-accent-brand)]"
       />
     </label>
   );
@@ -327,7 +327,7 @@ export function FrameInspectorPanel({
 
   if (!artboard) {
     return (
-      <aside className="w-full lg:w-[330px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 text-[12.5px] opacity-65">
+      <aside className="w-full lg:w-[316px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 text-[12.5px] text-[var(--velum-ink-muted)]">
         Select an artboard or UI component to inspect properties.
       </aside>
     );
@@ -395,9 +395,9 @@ export function FrameInspectorPanel({
       <aside
         data-testid="frame-dev-inspect-panel"
         aria-label="Dev Inspect Panel"
-        className="w-full lg:w-[356px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex flex-col overflow-hidden"
+        className="w-full lg:w-[332px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col overflow-hidden"
       >
-        <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
+        <div className="px-4 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
           <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold">
             Dev Mode · Handoff
           </span>
@@ -413,7 +413,7 @@ export function FrameInspectorPanel({
                 onUpdateArtboard(artboard.id, { devStatus: nextStatus });
               }
             }}
-            className="h-7 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 font-mono text-[10.5px]"
+            className="h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 font-mono text-[10.5px]"
           >
             <option value="draft">Draft</option>
             <option value="in-review">In Review</option>
@@ -421,11 +421,11 @@ export function FrameInspectorPanel({
           </select>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
+        <div className="flex-1 overflow-y-auto velum-thin-scroll p-3.5 space-y-3.5 text-[12px]">
           {/* Dev Baseline Snapshot & Diff Control */}
-          <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+          <div className="rounded-[8px] border border-[var(--velum-border)] p-3 space-y-2 bg-[var(--velum-surface-muted)]/60">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase opacity-65">
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 Baseline Diff ({baselineDiff?.capturedAt || 'No snapshot'})
               </span>
               <div className="flex items-center gap-1.5">
@@ -433,7 +433,7 @@ export function FrameInspectorPanel({
                   type="button"
                   data-testid="frame-capture-baseline-btn"
                   onClick={() => onCaptureBaseline(artboard.id)}
-                  className="px-2 py-0.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] font-mono text-[10px] cursor-pointer"
+                  className="calque-btn-secondary !h-6 !px-2 font-mono !text-[10px]"
                 >
                   Snapshot
                 </button>
@@ -442,7 +442,7 @@ export function FrameInspectorPanel({
                     type="button"
                     data-testid="frame-toggle-diff-btn"
                     onClick={() => setShowDiffPanel((v) => !v)}
-                    className="px-2 py-0.5 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-mono text-[10px] font-semibold cursor-pointer tabular-nums"
+                    className="calque-btn-primary !h-6 !px-2 font-mono !text-[10px] tabular-nums"
                   >
                     Diff ({baselineDiff.totalChanges})
                   </button>
@@ -453,25 +453,25 @@ export function FrameInspectorPanel({
             {showDiffPanel && baselineDiff?.hasBaseline && (
               <div
                 data-testid="frame-baseline-diff-list"
-                className="pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-1.5 text-[11px]"
+                className="pt-2 border-t border-[var(--velum-border)] space-y-1.5 text-[11px]"
               >
                 {baselineDiff.totalChanges === 0 ? (
-                  <div className="opacity-70 font-mono">Matches baseline snapshot exactly.</div>
+                  <div className="text-[var(--velum-ink-muted)] font-mono">Matches baseline snapshot exactly.</div>
                 ) : (
                   <>
                     {baselineDiff.added.map((a) => (
-                      <div key={a.id} className="text-[#16a34a] font-mono">
+                      <div key={a.id} className="text-[var(--velum-pine)] font-mono">
                         + Added {a.type}: {a.label}
                       </div>
                     ))}
                     {baselineDiff.removed.map((r) => (
-                      <div key={r.id} className="text-[#dc2626] font-mono">
+                      <div key={r.id} className="text-[var(--velum-danger)] font-mono">
                         − Removed {r.type}: {r.label}
                       </div>
                     ))}
                     {baselineDiff.modified.map((m) => (
                       <div key={m.nodeId} className="space-y-0.5">
-                        <div className="font-semibold text-[#d97706]">Δ {m.label}</div>
+                        <div className="font-semibold text-[var(--velum-brass)]">Δ {m.label}</div>
                         {m.changes.map((c, idx) => (
                           <div key={idx} className="font-mono text-[10px] opacity-80 pl-2">
                             {c}
@@ -487,17 +487,17 @@ export function FrameInspectorPanel({
 
           {/* CSS Box-Model Visual Diagram */}
           {inspectTarget && guides && (
-            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2.5">
+            <div className="rounded-[8px] border border-[var(--velum-border)] p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold truncate">{inspectTarget.label}</span>
                 {targetContrast && (
                   <span
                     className={`font-mono text-[10px] font-semibold tabular-nums whitespace-nowrap ${
                       targetContrast.isDisabled
-                        ? 'opacity-70'
+                        ? 'text-[var(--velum-ink-muted)]'
                         : targetContrast.grade === 'Fail'
-                        ? 'text-[#dc2626]'
-                        : 'text-[#16a34a]'
+                        ? 'text-[var(--velum-danger)]'
+                        : 'text-[var(--velum-pine)]'
                     }`}
                   >
                     {targetContrast.isDisabled
@@ -508,16 +508,16 @@ export function FrameInspectorPanel({
               </div>
 
               {/* Nested CSS Box Model */}
-              <div className="rounded-[8px] border border-dashed border-[#a1a1aa] p-2 text-center font-mono text-[10px] tabular-nums bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60">
-                <div className="opacity-60 mb-1">
+              <div className="rounded-[6px] border border-dashed border-[var(--velum-border-strong)] p-2 text-center font-mono text-[10px] tabular-nums bg-[var(--velum-surface-muted)]/60">
+                <div className="text-[var(--velum-ink-muted)] mb-1">
                   Edge Offset: T {guides.top} · R {guides.right} · B {guides.bottom} · L {guides.left}
                 </div>
-                <div className="rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2 bg-[#ffffff] dark:bg-[#141416]">
-                  <div className="opacity-65 mb-1">
+                <div className="rounded-[6px] border border-[var(--velum-border)] p-2 bg-[var(--velum-surface)]">
+                  <div className="text-[var(--velum-ink-muted)] mb-1">
                     Padding {inspectTarget.padding ?? state.tokens.spacingUnit}px · Radius{' '}
                     {inspectTarget.radius ?? state.tokens.radiusScale}px
                   </div>
-                  <div className="rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] py-1 font-semibold">
+                  <div className="rounded-[5px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] py-1 font-semibold">
                     {inspectTarget.width} × {inspectTarget.height}px
                   </div>
                 </div>
@@ -525,8 +525,8 @@ export function FrameInspectorPanel({
 
               {/* Code Connect Snippet */}
               {inspectTarget.codeConnect && (
-                <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2 space-y-1">
-                  <div className="font-mono text-[9.5px] uppercase opacity-60">
+                <div className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2 space-y-1">
+                  <div className="font-mono text-[9.5px] uppercase text-[var(--velum-ink-muted)]">
                     Code Connect (Repo)
                   </div>
                   <code className="block font-mono text-[10.5px] break-all">
@@ -540,26 +540,20 @@ export function FrameInspectorPanel({
           {/* Scope & 5-Target Code Switcher */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-0.5 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+              <div className="calque-segment-track">
                 <button
                   type="button"
+                  data-active={codeScope === 'node' ? 'true' : 'false'}
                   onClick={() => setCodeScope('node')}
-                  className={`px-2 py-1 rounded-[6px] text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                    codeScope === 'node'
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                      : 'opacity-70'
-                  }`}
+                  className="calque-segment-btn !px-2 !text-[11px]"
                 >
                   Element
                 </button>
                 <button
                   type="button"
+                  data-active={codeScope === 'artboard' ? 'true' : 'false'}
                   onClick={() => setCodeScope('artboard')}
-                  className={`px-2 py-1 rounded-[6px] text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                    codeScope === 'artboard'
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                      : 'opacity-70'
-                  }`}
+                  className="calque-segment-btn !px-2 !text-[11px]"
                 >
                   Full Screen
                 </button>
@@ -574,7 +568,7 @@ export function FrameInspectorPanel({
                       'text/markdown;charset=utf-8'
                     )
                   }
-                  className="h-7 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  className="calque-btn-secondary !h-7 !px-2 font-mono !text-[10px]"
                 >
                   <IconDownload size={11} />
                   <span>Spec.md</span>
@@ -588,14 +582,14 @@ export function FrameInspectorPanel({
                       'image/svg+xml;charset=utf-8'
                     )
                   }
-                  className="h-7 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] cursor-pointer whitespace-nowrap"
+                  className="calque-btn-secondary !h-7 !px-2 font-mono !text-[10px]"
                 >
                   SVG
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-5 gap-1 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-0.5 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+            <div className="calque-segment-track w-full grid grid-cols-5">
               {(
                 [
                   { id: 'tailwind', label: 'React' },
@@ -609,12 +603,9 @@ export function FrameInspectorPanel({
                   key={lang.id}
                   type="button"
                   data-testid={`frame-code-lang-${lang.id}`}
+                  data-active={codeLang === lang.id ? 'true' : 'false'}
                   onClick={() => setCodeLang(lang.id)}
-                  className={`py-1 rounded-[6px] text-[10.5px] font-medium cursor-pointer whitespace-nowrap ${
-                    codeLang === lang.id
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                      : 'opacity-70 hover:opacity-100'
-                  }`}
+                  className="calque-segment-btn !px-1 !text-[10.5px]"
                 >
                   {lang.label}
                 </button>
@@ -623,9 +614,9 @@ export function FrameInspectorPanel({
           </div>
 
           {/* Emitted Code Output */}
-          <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] overflow-hidden">
-            <div className="px-3 py-2 bg-[#f7f7f5] dark:bg-[#1b1b1f] border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
-              <span className="font-mono text-[10.5px] opacity-70 truncate">
+          <div className="rounded-[8px] border border-[var(--velum-border)] overflow-hidden">
+            <div className="px-3 py-2 bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
+              <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] truncate">
                 {codeScope === 'artboard'
                   ? codeLang === 'tailwind'
                     ? `${artboard.name}.tsx`
@@ -646,13 +637,13 @@ export function FrameInspectorPanel({
                   ? 'ComponentView.swift'
                   : 'component.dart'}
               </span>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 {codeScope === 'node' && codeLang === 'tailwind' && inspectTarget && (
                   <button
                     type="button"
                     data-testid="frame-copy-classes-btn"
                     onClick={handleCopyTailwindClasses}
-                    className="flex items-center gap-1 text-[10.5px] font-mono px-1.5 py-0.5 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:opacity-80 cursor-pointer whitespace-nowrap"
+                    className="calque-btn-secondary !h-6 !px-1.5 font-mono !text-[10px]"
                   >
                     {copiedClasses ? <IconCheck size={11} /> : <IconCopy size={11} />}
                     <span>{copiedClasses ? 'Copied' : 'Copy Classes'}</span>
@@ -671,7 +662,7 @@ export function FrameInspectorPanel({
             </div>
             <pre
               data-testid="frame-dev-code-output"
-              className="p-3 text-[11px] font-mono leading-relaxed overflow-x-auto bg-[#ffffff] dark:bg-[#0a0a0b] max-h-[240px]"
+              className="p-3 text-[11px] font-mono leading-relaxed overflow-x-auto bg-[var(--velum-surface)] max-h-[240px]"
             >
               {codeSnippet}
             </pre>
@@ -679,8 +670,8 @@ export function FrameInspectorPanel({
 
           {/* Structured Dev Mode Spec Annotations */}
           {inspectTarget && (
-            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2">
-              <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
+            <div className="rounded-[8px] border border-[var(--velum-border)] p-3 space-y-2">
+              <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                 Dev Spec Annotations
               </div>
               <input
@@ -696,7 +687,7 @@ export function FrameInspectorPanel({
                     },
                   })
                 }
-                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 font-mono text-[11px]"
+                className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1.5 font-mono text-[11px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
               />
               <textarea
                 rows={2}
@@ -711,7 +702,7 @@ export function FrameInspectorPanel({
                     },
                   })
                 }
-                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[11.5px]"
+                className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1.5 text-[11.5px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
               />
             </div>
           )}
@@ -758,23 +749,23 @@ export function FrameInspectorPanel({
       <aside
         data-testid="frame-prototype-panel"
         aria-label="Prototype Interactions Panel"
-        className="w-full lg:w-[356px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex flex-col overflow-hidden"
+        className="w-full lg:w-[332px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] flex flex-col overflow-hidden"
       >
-        <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+        <div className="px-4 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between">
           <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold">
             Prototype · Stateful Flows
           </span>
-          <span className="font-mono text-[10.5px] opacity-60 tabular-nums whitespace-nowrap">
+          <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] tabular-nums whitespace-nowrap">
             {state.edges.length} links
           </span>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
+        <div className="flex-1 overflow-y-auto velum-thin-scroll p-3.5 space-y-3.5 text-[12px]">
           {node ? (
-            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5 space-y-3 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+            <div className="rounded-[8px] border border-[var(--velum-border)] p-3.5 space-y-3 bg-[var(--velum-surface-muted)]/60">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-mono text-[10px] uppercase opacity-60">Selected Trigger</div>
+                  <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Selected Trigger</div>
                   <div className="font-semibold mt-0.5 truncate">{node.label}</div>
                 </div>
                 {nodeEdges.length > 0 && (
@@ -786,7 +777,7 @@ export function FrameInspectorPanel({
                       setEdgeTrigger('hover');
                       setEdgeTransition('fade');
                     }}
-                    className="h-6 px-2.5 rounded-[50px] border border-[#000000] dark:border-[#ffffff] text-[#000000] dark:text-[#ffffff] font-mono text-[10px] font-semibold cursor-pointer whitespace-nowrap hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] transition-colors"
+                    className="calque-btn-secondary !h-6 !px-2 font-mono !text-[10px]"
                   >
                     + Add Wire
                   </button>
@@ -806,10 +797,10 @@ export function FrameInspectorPanel({
                           setCreatingNewWire(false);
                           onSelectEdge?.(ne.id, ne.sourceArtboardId, ne.sourceNodeId);
                         }}
-                        className={`px-2.5 py-0.5 rounded-[50px] font-mono text-[10px] cursor-pointer transition-colors ${
+                        className={`px-2 py-0.5 rounded-[5px] font-mono text-[10px] cursor-pointer transition-colors ${
                           active
-                            ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                            : 'bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e]'
+                            ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-semibold'
+                            : 'bg-[var(--velum-surface)] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)]'
                         }`}
                       >
                         Wire {idx + 1} · {ne.trigger}
@@ -821,7 +812,7 @@ export function FrameInspectorPanel({
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="block space-y-1">
-                  <span className="font-mono text-[10px] uppercase opacity-65">Action</span>
+                  <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Action</span>
                   <select
                     value={activeAction}
                     onChange={(e) => {
@@ -829,7 +820,7 @@ export function FrameInspectorPanel({
                       setEdgeActionType(nextAct);
                       if (existingEdge) saveEdgePatch({ actionType: nextAct });
                     }}
-                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
+                    className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1.5 text-[11.5px]"
                   >
                     <option value="navigate">Navigate</option>
                     <option value="open-overlay">Open Overlay</option>
@@ -838,7 +829,7 @@ export function FrameInspectorPanel({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="font-mono text-[10px] uppercase opacity-65">Trigger</span>
+                  <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Trigger</span>
                   <select
                     value={activeTrigger}
                     onChange={(e) => {
@@ -846,7 +837,7 @@ export function FrameInspectorPanel({
                       setEdgeTrigger(nextTr);
                       if (existingEdge) saveEdgePatch({ trigger: nextTr });
                     }}
-                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
+                    className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1.5 text-[11.5px]"
                   >
                     <option value="click">On Click</option>
                     <option value="hover">On Hover</option>
@@ -859,14 +850,14 @@ export function FrameInspectorPanel({
               {activeAction !== 'back' && (
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block space-y-1">
-                    <span className="font-mono text-[10px] uppercase opacity-65">Target Screen</span>
+                    <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Target Screen</span>
                     <select
                       value={activeTarget}
                       onChange={(e) => {
                         setEdgeTargetId(e.target.value);
                         if (existingEdge) saveEdgePatch({ targetArtboardId: e.target.value });
                       }}
-                      className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
+                      className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1.5 text-[11.5px]"
                     >
                       {allArtboards.map((target) => (
                         <option key={target.id} value={target.id}>
@@ -879,7 +870,7 @@ export function FrameInspectorPanel({
                   </label>
 
                   <label className="block space-y-1">
-                    <span className="font-mono text-[10px] uppercase opacity-65">Transition</span>
+                    <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Transition</span>
                     <select
                       value={activeTransition}
                       onChange={(e) => {
@@ -887,7 +878,7 @@ export function FrameInspectorPanel({
                         setEdgeTransition(nextTrans);
                         if (existingEdge) saveEdgePatch({ transition: nextTrans });
                       }}
-                      className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1.5 text-[11.5px]"
+                      className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1.5 text-[11.5px]"
                     >
                       <option value="instant">Instant</option>
                       <option value="fade">Fade</option>
@@ -902,8 +893,8 @@ export function FrameInspectorPanel({
 
               {/* Set Variable Mutation */}
               {variables.length > 0 && (
-                <div className="pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-1.5">
-                  <span className="font-mono text-[10px] uppercase opacity-65">
+                <div className="pt-2 border-t border-[var(--velum-border)] space-y-1.5">
+                  <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                     Update Variable on Trigger
                   </span>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -916,7 +907,7 @@ export function FrameInspectorPanel({
                           setVariable: name ? { name, op: 'toggle' } : undefined,
                         });
                       }}
-                      className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
+                      className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 font-mono text-[11px]"
                     >
                       <option value="">None</option>
                       {variables.map((v) => (
@@ -938,7 +929,7 @@ export function FrameInspectorPanel({
                             },
                           })
                         }
-                        className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
+                        className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 font-mono text-[11px]"
                       >
                         <option value="toggle">Toggle</option>
                         <option value="set">Set True</option>
@@ -951,8 +942,8 @@ export function FrameInspectorPanel({
 
               {/* Conditional Branching */}
               {variables.length > 0 && otherArtboards.length > 1 && (
-                <div className="pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e] space-y-1.5">
-                  <span className="font-mono text-[10px] uppercase opacity-65">
+                <div className="pt-2 border-t border-[var(--velum-border)] space-y-1.5">
+                  <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                     Conditional Branch (IF / ELSE)
                   </span>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -974,7 +965,7 @@ export function FrameInspectorPanel({
                             fallbackTargetArtboardId: vName ? otherArtboards[1]?.id : undefined,
                           });
                         }}
-                        className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 font-mono text-[11px]"
+                        className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 font-mono text-[11px]"
                       >
                         <option value="">Always Navigate</option>
                         {variables.map((v) => (
@@ -994,7 +985,7 @@ export function FrameInspectorPanel({
                         onChange={(e) =>
                           saveEdgePatch({ fallbackTargetArtboardId: e.target.value })
                         }
-                        className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] px-2 py-1 text-[11px]"
+                        className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[11px]"
                       >
                         {otherArtboards.map((t) => (
                           <option key={t.id} value={t.id}>
@@ -1012,7 +1003,7 @@ export function FrameInspectorPanel({
                   <button
                     type="button"
                     onClick={() => saveEdgePatch({})}
-                    className="flex-1 h-8 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium cursor-pointer hover:opacity-90 transition-opacity"
+                    className="calque-btn-primary flex-1 !h-8"
                   >
                     {creatingNewWire ? 'Save Additional Wire' : 'Wire Interaction'}
                   </button>
@@ -1021,7 +1012,7 @@ export function FrameInspectorPanel({
                   <button
                     type="button"
                     onClick={() => setCreatingNewWire(false)}
-                    className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px] cursor-pointer"
+                    className="calque-btn-secondary !h-8"
                   >
                     Cancel
                   </button>
@@ -1030,7 +1021,7 @@ export function FrameInspectorPanel({
                   <button
                     type="button"
                     onClick={() => onDeleteEdge(existingEdge.id)}
-                    className="h-8 px-3 rounded-[8px] border border-[#dc2626]/40 text-[#dc2626] text-[11.5px] font-medium cursor-pointer"
+                    className="h-8 px-3 rounded-[6px] border border-[var(--velum-danger)]/40 text-[var(--velum-danger)] hover:bg-[var(--velum-danger-soft)] text-[11.5px] font-medium cursor-pointer transition-colors"
                   >
                     Remove Link
                   </button>
@@ -1038,31 +1029,31 @@ export function FrameInspectorPanel({
               </div>
             </div>
           ) : (
-            <p className="text-[12px] opacity-70">
+            <p className="text-[12px] text-[var(--velum-ink-muted)]">
               Select any button or component on an artboard—or drag/click its blue{' '}
-              <strong>+</strong> port—to wire a stateful screen transition.
+              <strong className="text-[var(--velum-ink)]">+</strong> port—to wire a stateful screen transition.
             </p>
           )}
 
           {/* Prototype State Variables Manager */}
-          <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-            <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
+          <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
+            <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Prototype State Variables ({variables.length})
             </div>
             <div className="space-y-1">
               {variables.map((v) => (
                 <div
                   key={v.id}
-                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[11px]"
+                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[6px] border border-[var(--velum-border)] font-mono text-[11px]"
                 >
                   <span className="truncate">
-                    {v.name} <span className="opacity-55">= {String(v.initialValue)}</span>
+                    {v.name} <span className="text-[var(--velum-ink-muted)]">= {String(v.initialValue)}</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => onDeletePrototypeVariable(v.id)}
                     aria-label={`Remove variable ${v.name}`}
-                    className="opacity-55 hover:opacity-100 hover:text-[#dc2626] cursor-pointer"
+                    className="text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] cursor-pointer"
                   >
                     <IconTrash size={12} />
                   </button>
@@ -1076,7 +1067,7 @@ export function FrameInspectorPanel({
                 value={newVarName}
                 onChange={(e) => setNewVarName(e.target.value)}
                 placeholder="e.g. cartItems"
-                className="flex-1 min-w-0 h-7 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 font-mono text-[11px]"
+                className="flex-1 min-w-0 h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 font-mono text-[11px]"
               />
               <select
                 aria-label="New prototype variable type"
@@ -1084,7 +1075,7 @@ export function FrameInspectorPanel({
                 onChange={(e) =>
                   setNewVarType(e.target.value as 'boolean' | 'number' | 'string')
                 }
-                className="h-7 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-1.5 font-mono text-[10.5px]"
+                className="h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-1.5 font-mono text-[10.5px]"
               >
                 <option value="boolean">bool</option>
                 <option value="number">num</option>
@@ -1102,7 +1093,7 @@ export function FrameInspectorPanel({
                   });
                   setNewVarName('');
                 }}
-                className="h-7 px-2.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer"
+                className="calque-btn-primary !h-7 !px-2.5 !text-[11px]"
               >
                 +
               </button>
@@ -1110,8 +1101,8 @@ export function FrameInspectorPanel({
           </div>
 
           {/* Flow Connections Ledger */}
-          <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-            <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
+          <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
+            <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Active Flow Connections ({state.edges.length})
             </div>
             <div className="space-y-1.5">
@@ -1123,10 +1114,10 @@ export function FrameInspectorPanel({
                 return (
                   <div
                     key={edge.id}
-                    className={`rounded-[8px] border p-2 flex items-center justify-between gap-2 text-[11.5px] transition-colors ${
+                    className={`rounded-[6px] border p-2 flex items-center justify-between gap-2 text-[11.5px] transition-colors ${
                       isSelected
-                        ? 'border-[#2563eb] bg-[#2563eb]/5'
-                        : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                        ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-soft)]'
+                        : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)]/60'
                     }`}
                   >
                     <button
@@ -1144,7 +1135,7 @@ export function FrameInspectorPanel({
                       <div className="font-semibold truncate">
                         {srcNode?.label || 'Element'} → {dstAb?.name || 'Screen'}
                       </div>
-                      <div className="font-mono text-[10px] opacity-65">
+                      <div className="font-mono text-[10px] text-[var(--velum-ink-muted)]">
                         {edge.trigger} · {edge.actionType || 'navigate'} · {edge.transition}
                         {edge.setVariable ? ` · ${edge.setVariable.name}` : ''}
                       </div>
@@ -1153,7 +1144,7 @@ export function FrameInspectorPanel({
                       type="button"
                       onClick={() => onDeleteEdge(edge.id)}
                       aria-label="Remove prototype link"
-                      className="p-1 opacity-60 hover:opacity-100 hover:text-[#dc2626] cursor-pointer"
+                      className="p-1 text-[var(--velum-ink-muted)] hover:text-[var(--velum-danger)] cursor-pointer"
                     >
                       <IconTrash size={13} />
                     </button>
@@ -1202,10 +1193,10 @@ export function FrameInspectorPanel({
     <aside
       data-testid="frame-design-inspector"
       aria-label="Design Properties Inspector"
-      className="w-full lg:w-[336px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex flex-col overflow-hidden"
+      className="w-full lg:w-[332px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] flex flex-col overflow-hidden"
     >
-      <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold truncate">
+      <div className="px-3.5 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
+        <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] font-semibold text-[var(--velum-ink-secondary)] truncate">
           {canvasBackgroundSelected
             ? 'Canvas · Batch Export'
             : selectedNodeIds.length > 1
@@ -1219,7 +1210,7 @@ export function FrameInspectorPanel({
             type="button"
             onClick={() => onDeleteNode(artboard.id, node.id)}
             aria-label="Delete selected element"
-            className="text-[#dc2626] hover:opacity-75 p-1 cursor-pointer shrink-0"
+            className="text-[var(--velum-danger)] hover:opacity-75 p-1 cursor-pointer shrink-0"
           >
             <IconTrash size={14} />
           </button>
@@ -1230,7 +1221,7 @@ export function FrameInspectorPanel({
       {!canvasBackgroundSelected && (
         <div
           data-testid="frame-align-bar"
-          className="px-3 py-2 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/60 dark:bg-[#111113]/60 space-y-1.5"
+          className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 space-y-1.5"
         >
           <div className="grid grid-cols-6 gap-1">
             {(
@@ -1250,7 +1241,7 @@ export function FrameInspectorPanel({
                 aria-label={btn.title}
                 disabled={alignTargetIds.length === 0 || !onAlignNodes}
                 onClick={() => onAlignNodes?.(artboard.id, alignTargetIds, btn.id)}
-                className="h-6 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] disabled:opacity-35 font-mono text-[11px] cursor-pointer"
+                className="h-6 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] disabled:opacity-35 font-mono text-[11px] cursor-pointer"
               >
                 {btn.label}
               </button>
@@ -1269,7 +1260,7 @@ export function FrameInspectorPanel({
                 type="button"
                 disabled={selectedNodeIds.length < 2 || !onDistributeNodes}
                 onClick={() => onDistributeNodes?.(artboard.id, selectedNodeIds, dist.id)}
-                className="h-6 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] disabled:opacity-35 font-mono text-[10px] cursor-pointer whitespace-nowrap"
+                className="h-6 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] disabled:opacity-35 font-mono text-[10px] cursor-pointer whitespace-nowrap"
               >
                 {dist.label}
               </button>
@@ -1278,21 +1269,21 @@ export function FrameInspectorPanel({
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
+      <div className="flex-1 overflow-y-auto velum-thin-scroll p-3.5 space-y-4 text-[12px]">
         {canvasBackgroundSelected ? (
           <>
             <div
               data-testid="frame-batch-export-panel"
-              className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-3"
+              className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5 space-y-3"
             >
               <div>
-                <div className="font-mono text-[10px] uppercase opacity-65">
+                <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                   Canvas Batch Export
                 </div>
-                <div className="font-semibold text-[13px] mt-0.5">
+                <div className="font-semibold text-[13px] mt-0.5 text-[var(--velum-ink)]">
                   All Exportable Layers &amp; Screens
                 </div>
-                <p className="text-[11.5px] opacity-70 mt-1 leading-snug">
+                <p className="text-[11.5px] text-[var(--velum-ink-secondary)] mt-1 leading-snug">
                   Export every visible layer ({allExportableCount}) and artboard ({state.artboards.length}) across this file at selected scales.
                 </p>
               </div>
@@ -1313,8 +1304,8 @@ export function FrameInspectorPanel({
                       }
                       className={`h-7 rounded-[6px] border font-mono text-[10px] cursor-pointer whitespace-nowrap ${
                         checked
-                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent font-semibold'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416]'
+                          ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-transparent font-semibold'
+                          : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                       }`}
                     >
                       {sliceOpt.label}
@@ -1337,7 +1328,7 @@ export function FrameInspectorPanel({
                       });
                   });
                 }}
-                className="w-full h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
+                className="w-full h-8 calque-btn-primary text-[11.5px] flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
               >
                 <IconDownload size={13} />
                 <span>Batch Export All Exportable Layers</span>
@@ -1347,9 +1338,9 @@ export function FrameInspectorPanel({
         ) : node ? (
           <>
             {/* Component Master / Instance Actions + Multi-Edit */}
-            <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-2.5 space-y-2">
+            <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-2.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] uppercase opacity-70">
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-secondary)]">
                   {node.isMaster
                     ? '◆ Master Component'
                     : node.masterId
@@ -1365,10 +1356,10 @@ export function FrameInspectorPanel({
                     data-testid="frame-node-contrast-badge"
                     className={`font-mono text-[10px] font-semibold tabular-nums whitespace-nowrap ${
                       nodeContrast.isDisabled
-                        ? 'opacity-70'
+                        ? 'text-[var(--velum-ink-muted)]'
                         : nodeContrast.grade === 'Fail'
-                        ? 'text-[#dc2626]'
-                        : 'text-[#16a34a]'
+                        ? 'text-[var(--velum-danger)]'
+                        : 'text-[var(--velum-pine)]'
                     }`}
                   >
                     {nodeContrast.isDisabled
@@ -1384,7 +1375,7 @@ export function FrameInspectorPanel({
                     type="button"
                     data-testid="frame-create-master-btn"
                     onClick={() => onPromoteMaster(artboard.id, node.id)}
-                    className="h-7 px-2.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                    className="h-7 px-2.5 calque-btn-primary text-[11px] cursor-pointer whitespace-nowrap"
                   >
                     Create Master ◆
                   </button>
@@ -1394,7 +1385,7 @@ export function FrameInspectorPanel({
                       type="button"
                       data-testid="frame-sync-master-btn"
                       onClick={() => onPropagateMaster(node.masterId!, node)}
-                      className="h-7 px-2.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                      className="h-7 px-2.5 calque-btn-primary text-[11px] cursor-pointer whitespace-nowrap"
                     >
                       {node.isMaster ? 'Sync to Instances' : 'Push to Instances'}
                     </button>
@@ -1403,7 +1394,7 @@ export function FrameInspectorPanel({
                         type="button"
                         data-testid="frame-reset-overrides-btn"
                         onClick={() => onResetInstanceOverrides(artboard.id, node.id)}
-                        className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer whitespace-nowrap"
+                        className="h-7 px-2 calque-btn-secondary text-[11px] cursor-pointer whitespace-nowrap"
                       >
                         Reset Overrides
                       </button>
@@ -1411,7 +1402,7 @@ export function FrameInspectorPanel({
                     <button
                       type="button"
                       onClick={() => onDetachInstance(artboard.id, node.id)}
-                      className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer whitespace-nowrap"
+                      className="h-7 px-2 calque-btn-secondary text-[11px] cursor-pointer whitespace-nowrap"
                     >
                       Detach
                     </button>
@@ -1421,7 +1412,7 @@ export function FrameInspectorPanel({
                   type="button"
                   data-testid="frame-select-matching-btn"
                   onClick={() => onSelectMatchingNodes(node)}
-                  className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] cursor-pointer whitespace-nowrap"
+                  className="h-7 px-2 calque-btn-secondary text-[11px] cursor-pointer whitespace-nowrap"
                 >
                   Select Matching
                 </button>
@@ -1435,7 +1426,7 @@ export function FrameInspectorPanel({
                         height: fixed.height,
                       });
                     }}
-                    className="h-7 px-2 rounded-[8px] bg-[#dc2626] text-[#ffffff] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                    className="h-7 px-2 rounded-[6px] bg-[var(--velum-danger)] text-[var(--velum-on-accent-brand)] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
                   >
                     Fix Contrast
                   </button>
@@ -1445,18 +1436,18 @@ export function FrameInspectorPanel({
 
             <div className="space-y-2.5">
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">Label / Headline</span>
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Label / Headline</span>
                 <input
                   type="text"
                   data-testid="frame-node-label-input"
                   value={node.label}
                   onChange={(e) => onUpdateNode(artboard.id, node.id, { label: e.target.value })}
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[13px] font-medium"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--velum-ink)]"
                 />
               </label>
 
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                   {node.type === 'icon' ? 'Icon Glyph (star / check / bolt / heart)' : 'Sublabel / Copy'}
                 </span>
                 <textarea
@@ -1465,14 +1456,14 @@ export function FrameInspectorPanel({
                   onChange={(e) =>
                     onUpdateNode(artboard.id, node.id, { sublabel: e.target.value })
                   }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[12px]"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1.5 text-[12px] text-[var(--velum-ink)]"
                 />
               </label>
             </div>
 
             {/* Interactive 5-State Variant Matrix */}
             <div data-testid="frame-state-matrix" className="space-y-1.5">
-              <span className="font-mono text-[10px] uppercase opacity-65">
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 Interactive State Matrix
               </span>
               <div className="grid grid-cols-5 gap-1">
@@ -1486,23 +1477,23 @@ export function FrameInspectorPanel({
                       onClick={() =>
                         onUpdateNode(artboard.id, node.id, { stateVariant: st.id })
                       }
-                      className={`rounded-[8px] border p-1.5 text-center transition cursor-pointer ${
+                      className={`rounded-[6px] border p-1.5 text-center transition cursor-pointer ${
                         active
-                          ? 'border-[#2563eb] bg-[#2563eb]/10'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000]/40'
+                          ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-soft)]'
+                          : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)]'
                       }`}
                     >
                       <div
-                        className={`h-4 rounded-[4px] mb-1 border border-[#000000]/15 dark:border-[#ffffff]/20 flex items-center justify-center text-[8px] font-mono ${
+                        className={`h-4 rounded-[4px] mb-1 border border-[var(--velum-border)] flex items-center justify-center text-[8px] font-mono ${
                           st.id === 'disabled'
-                            ? 'opacity-40 bg-[#e5e5e5] dark:bg-[#27272a]'
+                            ? 'opacity-40 bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]'
                             : st.id === 'hover'
-                            ? 'bg-[#2563eb]/20'
+                            ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
                             : st.id === 'pressed'
-                            ? 'bg-[#000000] text-[#ffffff] scale-95'
+                            ? 'bg-[var(--velum-ink)] text-[var(--velum-surface)] scale-95'
                             : st.id === 'loading'
-                            ? 'bg-[#f4ecd6] text-[#000000]'
-                            : 'bg-[#ffffff] dark:bg-[#1b1b1f]'
+                            ? 'bg-[var(--velum-brass)]/20 text-[var(--velum-ink)]'
+                            : 'bg-[var(--velum-surface)] text-[var(--velum-ink)]'
                         }`}
                       >
                         {st.id === 'loading' ? '•••' : 'Aa'}
@@ -1510,7 +1501,7 @@ export function FrameInspectorPanel({
                       <div className="text-[9.5px] font-medium leading-tight truncate">
                         {st.label}
                       </div>
-                      <div className="text-[8.5px] font-mono opacity-55 leading-tight">
+                      <div className="text-[8.5px] font-mono text-[var(--velum-ink-muted)] leading-tight">
                         {st.hint}
                       </div>
                     </button>
@@ -1522,7 +1513,7 @@ export function FrameInspectorPanel({
             {/* Variants & Interactive States */}
             <div className="grid grid-cols-2 gap-2">
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">Surface Variant</span>
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Surface Variant</span>
                 <select
                   data-testid="frame-node-variant-select"
                   value={node.variant || 'surface'}
@@ -1532,7 +1523,7 @@ export function FrameInspectorPanel({
                       fill: e.target.value === 'pastel' ? node.fill || '#d8e6f8' : undefined,
                     })
                   }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[11.5px]"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[11.5px] text-[var(--velum-ink)]"
                 >
                   <option value="primary">Primary Ink</option>
                   <option value="secondary">Secondary</option>
@@ -1542,7 +1533,7 @@ export function FrameInspectorPanel({
               </label>
 
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">State Variant</span>
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">State Variant</span>
                 <select
                   data-testid="frame-node-state-select"
                   value={node.stateVariant || 'default'}
@@ -1551,7 +1542,7 @@ export function FrameInspectorPanel({
                       stateVariant: e.target.value as FrameNodeStateVariant,
                     })
                   }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[11.5px]"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[11.5px] text-[var(--velum-ink)]"
                 >
                   <option value="default">Default</option>
                   <option value="hover">Hover</option>
@@ -1562,7 +1553,7 @@ export function FrameInspectorPanel({
               </label>
 
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">Size Scale</span>
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Size Scale</span>
                 <select
                   value={node.sizeVariant || 'md'}
                   onChange={(e) =>
@@ -1570,7 +1561,7 @@ export function FrameInspectorPanel({
                       sizeVariant: e.target.value as FrameNodeSizeVariant,
                     })
                   }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[11.5px]"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[11.5px] text-[var(--velum-ink)]"
                 >
                   <option value="sm">Small (sm)</option>
                   <option value="md">Medium (md)</option>
@@ -1580,11 +1571,11 @@ export function FrameInspectorPanel({
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] uppercase opacity-65">Shadow</span>
+                  <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Shadow</span>
                   <button
                     type="button"
                     onClick={() => setShowCustomShadow((v) => !v)}
-                    className="font-mono text-[9.5px] underline opacity-75 cursor-pointer"
+                    className="font-mono text-[9.5px] underline text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                   >
                     {showCustomShadow ? 'Preset' : 'Custom'}
                   </button>
@@ -1597,7 +1588,7 @@ export function FrameInspectorPanel({
                       customShadow: undefined,
                     })
                   }
-                  className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[11.5px]"
+                  className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[11.5px] text-[var(--velum-ink)]"
                 >
                   <option value="none">Flat</option>
                   <option value="sm">Subtle SM</option>
@@ -1608,7 +1599,7 @@ export function FrameInspectorPanel({
             </div>
 
             {showCustomShadow && (
-              <div className="grid grid-cols-4 gap-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2">
+              <div className="grid grid-cols-4 gap-1.5 rounded-[8px] border border-[var(--velum-border)] p-2">
                 {(['x', 'y', 'blur', 'spread'] as const).map((k) => (
                   <ScrubNumberInput
                     key={k}
@@ -1627,10 +1618,10 @@ export function FrameInspectorPanel({
             )}
 
             {/* Fill, Stroke & Opacity */}
-            <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] uppercase opacity-65">Opacity</span>
-                <span className="font-mono text-[10.5px] tabular-nums">
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Opacity</span>
+                <span className="font-mono text-[10.5px] tabular-nums text-[var(--velum-ink)]">
                   {Math.round((node.opacity ?? 1) * 100)}%
                 </span>
               </div>
@@ -1645,11 +1636,11 @@ export function FrameInspectorPanel({
                     opacity: Math.max(0.1, Math.min(1, Number(e.target.value) / 100)),
                   })
                 }
-                className="w-full accent-[#000000] dark:accent-[#ffffff] cursor-pointer"
+                className="w-full accent-[var(--velum-accent-brand)] cursor-pointer"
               />
               <div className="grid grid-cols-3 gap-2 items-end">
                 <label className="block space-y-1">
-                  <span className="font-mono text-[10px] uppercase opacity-65">Fill</span>
+                  <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Fill</span>
                   <input
                     type="color"
                     aria-label="Node fill color"
@@ -1661,11 +1652,11 @@ export function FrameInspectorPanel({
                         fill: e.target.value,
                       })
                     }
-                    className="w-full h-7 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-transparent cursor-pointer"
+                    className="w-full h-7 rounded-[6px] border border-[var(--velum-border)] bg-transparent cursor-pointer"
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="font-mono text-[10px] uppercase opacity-65">Stroke</span>
+                  <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Stroke</span>
                   <input
                     type="color"
                     aria-label="Node stroke color"
@@ -1676,7 +1667,7 @@ export function FrameInspectorPanel({
                         strokeWidth: node.strokeWidth ?? 1,
                       })
                     }
-                    className="w-full h-7 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-transparent cursor-pointer"
+                    className="w-full h-7 rounded-[6px] border border-[var(--velum-border)] bg-transparent cursor-pointer"
                   />
                 </label>
                 <ScrubNumberInput
@@ -1691,7 +1682,7 @@ export function FrameInspectorPanel({
 
             {node.variant === 'pastel' && (
               <div className="space-y-1.5">
-                <span className="font-mono text-[10px] uppercase opacity-65">Pastel Swatches</span>
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Pastel Swatches</span>
                 <div className="flex items-center gap-2">
                   {PASTEL_SWATCHES.map((hex) => (
                     <button
@@ -1702,8 +1693,8 @@ export function FrameInspectorPanel({
                       style={{ backgroundColor: hex }}
                       className={`w-6 h-6 rounded-full border cursor-pointer ${
                         node.fill === hex
-                          ? 'border-[#000000] ring-2 ring-[#000000]/30'
-                          : 'border-[#000000]/20'
+                          ? 'border-[var(--velum-ink)] ring-2 ring-[var(--velum-accent-brand)]/35'
+                          : 'border-[var(--velum-border-strong)]'
                       }`}
                     />
                   ))}
@@ -1712,8 +1703,8 @@ export function FrameInspectorPanel({
             )}
 
             {/* Typography Controls */}
-            <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-              <span className="font-mono text-[10px] uppercase opacity-65">Typography</span>
+            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Typography</span>
               <div className="grid grid-cols-2 gap-2">
                 <select
                   aria-label="Font family"
@@ -1721,7 +1712,7 @@ export function FrameInspectorPanel({
                   onChange={(e) =>
                     onUpdateNode(artboard.id, node.id, { fontFamily: e.target.value })
                   }
-                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1 text-[11.5px]"
+                  className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1 text-[11.5px] text-[var(--velum-ink)]"
                 >
                   {FONT_FAMILIES.map((ff) => (
                     <option key={ff} value={ff}>
@@ -1729,19 +1720,16 @@ export function FrameInspectorPanel({
                     </option>
                   ))}
                 </select>
-                <div className="grid grid-cols-4 gap-0.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-0.5 bg-[#f7f7f5] dark:bg-[#1b1b1f]">
+                <div className="grid grid-cols-4 gap-0.5 calque-segment-track">
                   {FONT_WEIGHT_OPTIONS.map((fw) => (
                     <button
                       key={fw.id}
                       type="button"
+                      data-active={(node.fontWeight || 'semibold') === fw.id ? 'true' : 'false'}
                       onClick={() =>
                         onUpdateNode(artboard.id, node.id, { fontWeight: fw.id })
                       }
-                      className={`rounded-[6px] font-mono text-[10px] cursor-pointer ${
-                        (node.fontWeight || 'semibold') === fw.id
-                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                          : 'opacity-70'
-                      }`}
+                      className="calque-segment-btn !px-0 !h-6 justify-center font-mono text-[10px]"
                     >
                       {fw.label}
                     </button>
@@ -1776,10 +1764,10 @@ export function FrameInspectorPanel({
             </div>
 
             {/* Responsive Pinning, Scroll Position & Corner Radii */}
-            <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
               <div className="grid grid-cols-2 gap-2">
                 <label className="block space-y-1">
-                  <span className="font-mono text-[10px] uppercase opacity-65">H-Constraint</span>
+                  <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">H-Constraint</span>
                   <select
                     value={node.constraints?.horizontal || 'scale'}
                     onChange={(e) =>
@@ -1790,7 +1778,7 @@ export function FrameInspectorPanel({
                         },
                       })
                     }
-                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2 py-1.5 text-[11.5px]"
+                    className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2 py-1.5 text-[11.5px] text-[var(--velum-ink)]"
                   >
                     <option value="scale">Stretch / Scale</option>
                     <option value="left">Pin Left</option>
@@ -1801,12 +1789,12 @@ export function FrameInspectorPanel({
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] uppercase opacity-65">Radius (px)</span>
+                    <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Radius (px)</span>
                     <button
                       type="button"
                       data-testid="frame-individual-radii-toggle"
                       onClick={() => setShowIndividualRadii((v) => !v)}
-                      className="font-mono text-[9.5px] underline opacity-75 cursor-pointer"
+                      className="font-mono text-[9.5px] underline text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                     >
                       {showIndividualRadii ? 'Uniform' : 'Corners'}
                     </button>
@@ -1824,7 +1812,7 @@ export function FrameInspectorPanel({
                         cornerRadii: undefined,
                       });
                     }}
-                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1 text-[12px] font-mono tabular-nums"
+                    className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1 text-[12px] font-mono tabular-nums text-[var(--velum-ink)]"
                   />
                 </div>
               </div>
@@ -1832,7 +1820,7 @@ export function FrameInspectorPanel({
               {(showIndividualRadii || Boolean(node.cornerRadii)) && (
                 <div
                   data-testid="frame-corner-radii-grid"
-                  className="grid grid-cols-4 gap-1.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2"
+                  className="grid grid-cols-4 gap-1.5 rounded-[8px] border border-[var(--velum-border)] p-2"
                 >
                   {(['tl', 'tr', 'br', 'bl'] as const).map((corner) => (
                     <ScrubNumberInput
@@ -1854,7 +1842,7 @@ export function FrameInspectorPanel({
 
               {/* Fix Position While Scrolling */}
               <div className="space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                   Scroll Behavior (Play Mode)
                 </span>
                 <div className="grid grid-cols-3 gap-1">
@@ -1872,8 +1860,8 @@ export function FrameInspectorPanel({
                       onClick={() => onUpdateNode(artboard.id, node.id, { sticky: opt.id })}
                       className={`h-7 rounded-[6px] border text-[11px] font-medium cursor-pointer whitespace-nowrap ${
                         (node.sticky || 'none') === opt.id
-                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                          ? 'border-[var(--velum-accent-brand)]/45 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                          : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                       }`}
                     >
                       {opt.label}
@@ -1914,13 +1902,13 @@ export function FrameInspectorPanel({
             {/* Multi-Scale Asset Slicing (Node Selection) */}
             <div
               data-testid="frame-asset-slicing"
-              className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2"
+              className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2"
             >
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] uppercase opacity-65">
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                   Asset Slicing Export
                 </span>
-                <span className="font-mono text-[10px] opacity-55 tabular-nums">
+                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] tabular-nums">
                   {activeSlices.length} selected
                 </span>
               </div>
@@ -1940,8 +1928,8 @@ export function FrameInspectorPanel({
                       }}
                       className={`h-7 rounded-[6px] border font-mono text-[10px] cursor-pointer whitespace-nowrap ${
                         checked
-                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent font-semibold'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e] opacity-75'
+                          ? 'border-[var(--velum-accent-brand)]/45 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                          : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                       }`}
                     >
                       {sliceOpt.label}
@@ -1956,7 +1944,7 @@ export function FrameInspectorPanel({
                 onClick={() => {
                   activeSlices.forEach((s) => exportNodeAssetSlice(node, state.tokens, s));
                 }}
-                className="w-full h-7 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
+                className="w-full h-7 calque-btn-secondary text-[11px] flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
               >
                 <IconDownload size={12} />
                 <span>Export {activeSlices.length} Asset Slice{activeSlices.length === 1 ? '' : 's'}</span>
@@ -1964,8 +1952,8 @@ export function FrameInspectorPanel({
             </div>
 
             {/* Code Connect Production JSX Mapping */}
-            <label className="block space-y-1 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-              <span className="font-mono text-[10px] uppercase opacity-65">
+            <label className="block space-y-1 pt-2 border-t border-[var(--velum-border)]">
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 Code Connect JSX Snippet
               </span>
               <input
@@ -1975,7 +1963,7 @@ export function FrameInspectorPanel({
                 onChange={(e) =>
                   onUpdateNode(artboard.id, node.id, { codeConnect: e.target.value })
                 }
-                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 font-mono text-[11px]"
+                className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--velum-ink)]"
               />
             </label>
           </>
@@ -1983,26 +1971,26 @@ export function FrameInspectorPanel({
           <>
             {/* Artboard Inspector */}
             <label className="block space-y-1">
-              <span className="font-mono text-[10px] uppercase opacity-65">Screen Name</span>
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Screen Name</span>
               <input
                 type="text"
                 value={artboard.name}
                 onChange={(e) => onUpdateArtboard(artboard.id, { name: e.target.value })}
-                className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-2.5 py-1.5 text-[13px] font-medium"
+                className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--velum-ink)]"
               />
             </label>
 
             {/* Dimensions & Orientation */}
-            <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] uppercase opacity-65">
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                   Viewport &amp; Orientation
                 </span>
                 <button
                   type="button"
                   data-testid="frame-orientation-toggle"
                   onClick={() => onRotateArtboard?.(artboard.id)}
-                  className="h-6 px-2 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] font-mono text-[10px] cursor-pointer whitespace-nowrap"
+                  className="h-6 px-2 calque-btn-secondary font-mono text-[10px] cursor-pointer whitespace-nowrap"
                 >
                   {isLandscape ? 'Landscape ⇄ Portrait' : 'Portrait ⇄ Landscape'}
                 </button>
@@ -2035,7 +2023,7 @@ export function FrameInspectorPanel({
               </div>
 
               <div className="flex items-center justify-between pt-1">
-                <span className="font-mono text-[10px] uppercase opacity-65">
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                   Scrollable Artboard
                 </span>
                 <button
@@ -2046,8 +2034,8 @@ export function FrameInspectorPanel({
                   }
                   className={`h-6 px-2.5 rounded-[6px] border font-mono text-[10px] cursor-pointer ${
                     artboard.scrollable || artboard.height > 852
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
-                      : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                      ? 'border-[var(--velum-accent-brand)]/45 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                      : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                   }`}
                 >
                   {artboard.scrollable || artboard.height > 852 ? 'Vertical Scroll On' : 'Fixed'}
@@ -2058,13 +2046,13 @@ export function FrameInspectorPanel({
             {/* Persistent Artboard Asset Slicing Export */}
             <div
               data-testid="frame-asset-slicing"
-              className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2"
+              className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2"
             >
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] uppercase opacity-65">
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                   Asset Slicing Export
                 </span>
-                <span className="font-mono text-[10px] opacity-55 tabular-nums">
+                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] tabular-nums">
                   {artboardSlices.length} selected
                 </span>
               </div>
@@ -2085,8 +2073,8 @@ export function FrameInspectorPanel({
                       }
                       className={`h-7 rounded-[6px] border font-mono text-[10px] cursor-pointer whitespace-nowrap ${
                         checked
-                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent font-semibold'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e] opacity-75'
+                          ? 'border-[var(--velum-accent-brand)]/45 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                          : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                       }`}
                     >
                       {sliceOpt.label}
@@ -2101,7 +2089,7 @@ export function FrameInspectorPanel({
                 onClick={() => {
                   artboardSlices.forEach((s) => exportArtboardAssetSlice(artboard, state.tokens, s));
                 }}
-                className="w-full h-7 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
+                className="w-full h-7 calque-btn-secondary text-[11px] flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
               >
                 <IconDownload size={12} />
                 <span>
@@ -2111,8 +2099,8 @@ export function FrameInspectorPanel({
             </div>
 
             {/* 2D Flexbox & CSS Grid Auto-Layout Engine */}
-            <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-              <span className="font-mono text-[10px] uppercase opacity-65">
+            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 2D Layout Engine (Flexbox &amp; CSS Grid)
               </span>
               <div className="grid grid-cols-2 gap-1.5">
@@ -2131,10 +2119,10 @@ export function FrameInspectorPanel({
                     onClick={() =>
                       onApplyLayoutMode(artboard.id, mode.id, artboard.gridColumns || 2)
                     }
-                    className={`h-8 rounded-[8px] border text-[11.5px] font-medium cursor-pointer ${
+                    className={`h-8 rounded-[6px] border text-[11.5px] font-medium cursor-pointer ${
                       artboard.layoutMode === mode.id
-                        ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
-                        : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                        ? 'border-[var(--velum-accent-brand)]/45 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                        : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                     }`}
                   >
                     {mode.label}
@@ -2152,8 +2140,8 @@ export function FrameInspectorPanel({
                       onClick={() => onApplyLayoutMode(artboard.id, 'css-grid', cols)}
                       className={`h-7 rounded-[6px] border font-mono text-[11px] cursor-pointer ${
                         (artboard.gridColumns || 2) === cols
-                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                          ? 'border-[var(--velum-accent-brand)]/45 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
+                          : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
                       }`}
                     >
                       {cols} Cols
@@ -2181,8 +2169,8 @@ export function FrameInspectorPanel({
             </div>
 
             {/* Responsive Reflow */}
-            <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-              <span className="font-mono text-[10px] uppercase opacity-65">
+            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 Responsive Reflow (Create Breakpoint Copy)
               </span>
               <div className="grid grid-cols-3 gap-1.5">
@@ -2192,7 +2180,7 @@ export function FrameInspectorPanel({
                     type="button"
                     data-testid={`frame-reflow-${preset}`}
                     onClick={() => onReflowArtboard(artboard.id, preset)}
-                    className="h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium capitalize cursor-pointer"
+                    className="h-8 calque-btn-secondary text-[11.5px] font-medium capitalize cursor-pointer"
                   >
                     {preset}
                   </button>
@@ -2201,8 +2189,8 @@ export function FrameInspectorPanel({
             </div>
 
             {/* AI UX Copy & Localization Stress-Test */}
-            <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-              <span className="font-mono text-[10px] uppercase opacity-65">
+            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 AI UX Copy &amp; Localization Test
               </span>
               <div className="grid grid-cols-2 gap-1.5">
@@ -2210,7 +2198,7 @@ export function FrameInspectorPanel({
                   type="button"
                   disabled={aiCopyLoading}
                   onClick={() => onRunAiCopyPolish(artboard.id, 'realistic')}
-                  className="h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium disabled:opacity-50 cursor-pointer"
+                  className="h-8 calque-btn-secondary text-[11px] font-medium disabled:opacity-50 cursor-pointer"
                 >
                   {aiCopyLoading ? 'Polishing…' : 'Realistic Copy'}
                 </button>
@@ -2218,19 +2206,19 @@ export function FrameInspectorPanel({
                   type="button"
                   disabled={aiCopyLoading}
                   onClick={() => onRunAiCopyPolish(artboard.id, 'stress-de')}
-                  className="h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11px] font-medium disabled:opacity-50 cursor-pointer"
+                  className="h-8 calque-btn-secondary text-[11px] font-medium disabled:opacity-50 cursor-pointer"
                 >
                   DE Length Test
                 </button>
               </div>
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+            <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
               <button
                 type="button"
                 disabled={artboard.isStartScreen}
                 onClick={() => onSetStartScreen(artboard.id)}
-                className="w-full h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-medium disabled:opacity-45 hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+                className="w-full h-8 calque-btn-secondary text-[12px] font-medium disabled:opacity-45 cursor-pointer"
               >
                 {artboard.isStartScreen ? 'Active Flow Start Screen' : 'Set as Flow Start Screen'}
               </button>
@@ -2239,7 +2227,7 @@ export function FrameInspectorPanel({
                 <button
                   type="button"
                   onClick={() => onDeleteArtboard(artboard.id)}
-                  className="w-full h-8 rounded-[8px] border border-[#dc2626]/35 text-[#dc2626] text-[12px] font-medium hover:bg-[#dc2626]/5 cursor-pointer"
+                  className="w-full h-8 rounded-[6px] border border-[var(--velum-danger)]/35 text-[var(--velum-danger)] text-[12px] font-medium hover:bg-[var(--velum-danger)]/5 cursor-pointer"
                 >
                   Delete Artboard
                 </button>

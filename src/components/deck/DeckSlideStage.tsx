@@ -386,7 +386,7 @@ export function DeckSlideStage({
   return (
     <div
       data-testid={`deck-slide-stage-${slide.id}`}
-      className={`w-full rounded-[16px] border shadow-sm flex flex-col justify-between gap-2 p-5 sm:p-7 lg:p-8 transition-colors relative ${containerSizingClass} ${surfaceClass}`}
+      className={`w-full rounded-[10px] border shadow-sm flex flex-col justify-between gap-2 p-5 sm:p-7 lg:p-8 transition-colors relative ${containerSizingClass} ${surfaceClass}`}
     >
       {/* Top Kicker & Brand Kit Row */}
       <div className="flex items-center justify-between gap-4 font-mono text-[11px] uppercase tracking-[0.07em] opacity-65 shrink-0">
@@ -526,7 +526,7 @@ export function DeckSlideStage({
             </div>
             <div
               data-testid="deck-chart-visual"
-              className={`rounded-[16px] border p-4 ${subtleBorder} ${cardBg}`}
+              className={`rounded-[10px] border p-4 ${subtleBorder} ${cardBg}`}
             >
               {slide.chartData ? (
                 <DeckChartVisual chart={slide.chartData} isInk={isInk} />
@@ -552,7 +552,7 @@ export function DeckSlideStage({
 
             <div
               data-testid="deck-word-cloud-stage"
-              className={`rounded-[16px] border p-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 min-h-[160px] ${subtleBorder} ${cardBg}`}
+              className={`rounded-[10px] border p-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-3 min-h-[160px] ${subtleBorder} ${cardBg}`}
             >
               {cloudTokens.length === 0 ? (
                 <span className="font-mono text-[12px] opacity-60">
@@ -627,7 +627,7 @@ export function DeckSlideStage({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
               {slide.quoteCallout?.quote && (
                 <blockquote
-                  className={`rounded-[16px] border p-5 flex flex-col justify-between gap-3 ${subtleBorder} ${cardBg} ${
+                  className={`rounded-[10px] border p-5 flex flex-col justify-between gap-3 ${subtleBorder} ${cardBg} ${
                     !slide.codeBlock?.code && !slide.mediaUrl ? 'md:col-span-2' : ''
                   }`}
                 >
@@ -642,7 +642,7 @@ export function DeckSlideStage({
 
               {slide.codeBlock?.code && (
                 <div
-                  className={`rounded-[16px] border p-4 font-mono text-[12px] leading-relaxed overflow-auto ${subtleBorder} bg-[#0a0a0b] text-[#f4f4f5] ${
+                  className={`rounded-[10px] border p-4 font-mono text-[12px] leading-relaxed overflow-auto ${subtleBorder} bg-[#0a0a0b] text-[#f4f4f5] ${
                     !slide.quoteCallout?.quote && !slide.mediaUrl ? 'md:col-span-2' : ''
                   }`}
                 >
@@ -655,7 +655,7 @@ export function DeckSlideStage({
 
               {slide.mediaUrl && (
                 <div
-                  className={`rounded-[16px] border overflow-hidden flex items-center justify-center max-h-56 ${subtleBorder} ${cardBg} ${
+                  className={`rounded-[10px] border overflow-hidden flex items-center justify-center max-h-56 ${subtleBorder} ${cardBg} ${
                     !slide.quoteCallout?.quote && !slide.codeBlock?.code ? 'md:col-span-2' : ''
                   }`}
                 >
@@ -700,7 +700,7 @@ export function DeckSlideStage({
             {/* LIVE CALQUE PORTAL FRAME */}
             <div
               data-testid="deck-live-portal-frame"
-              className={`flex-1 min-h-0 rounded-[16px] border p-3 flex flex-col justify-between gap-2 overflow-hidden ${subtleBorder} ${cardBg}`}
+              className={`flex-1 min-h-0 rounded-[10px] border p-3 flex flex-col justify-between gap-2 overflow-hidden ${subtleBorder} ${cardBg}`}
             >
               {portalSummary ? (
                 <>
@@ -718,7 +718,7 @@ export function DeckSlideStage({
                     </div>
                   </div>
 
-                  <div className="flex-1 min-h-0 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2 py-1 content-start">
+                  <div className="flex-1 min-h-0 overflow-y-auto velum-thin-scroll grid grid-cols-2 sm:grid-cols-3 gap-2 py-1 content-start">
                     {portalSummary.previewItems.length > 0 ? (
                       portalSummary.previewItems.slice(0, 6).map((item, idx) => {
                         const darkItemBg = isDarkColorHex(item.color);

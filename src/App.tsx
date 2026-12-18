@@ -2945,7 +2945,7 @@ function AppShell() {
         aria-modal="true"
         aria-label={urlSessionError.title}
       >
-        <div className="w-full max-w-md rounded-[16px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-2xl p-6 space-y-4">
+        <div className="w-full max-w-md rounded-[14px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-2xl p-6 space-y-4">
           <div className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-rose-600 dark:text-rose-400">
             {urlSessionError.kind === 'open-session' ? 'Guest Open Session' : 'Board Link Error'}
           </div>
@@ -2962,7 +2962,7 @@ function AppShell() {
                 setUrlSessionError(null);
                 navigateToView('workspace', { replace: true });
               }}
-              className="h-9 px-4 rounded-[50px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] text-xs font-semibold cursor-pointer"
+              className="h-8 px-3.5 rounded-[6px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] text-xs font-semibold cursor-pointer"
             >
               Return to Workspace
             </button>
@@ -2982,7 +2982,7 @@ function AppShell() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="velum-animate-in w-full max-w-xl rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[var(--velum-ink)] shadow-[0_12px_32px_rgba(0,0,0,0.2)] overflow-hidden"
+            className="velum-animate-in w-full max-w-xl rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[var(--velum-ink)] shadow-2xl overflow-hidden"
           >
             <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)]/80">
               <input
@@ -3416,11 +3416,14 @@ function AppShell() {
           scene={activeScene}
           allScenes={scenes}
           onSwitchScene={(id, focusElId) => {
+            const targetScene = scenes.find((s) => s.id === id);
+            const targetSub = targetScene ? resolveSceneSubApp(targetScene) : 'sketch';
             setSharedScene(null);
             setUrlViewMode(false);
             setFocusElementId(focusElId || null);
             setActiveSceneId(id);
             setEditorInitialMode('default');
+            navigateToView('editor', { subApp: targetSub, workspaceLens: targetSub, sceneId: id });
           }}
           onUpdateScene={handleUpdateScene}
           onBackToWorkspace={() => {

@@ -171,7 +171,7 @@ export function ArchitectProductLanding({
           <div
             id="architect-playground"
             data-testid="architect-interactive-stage"
-            className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden scroll-mt-20"
+            className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden scroll-mt-20"
           >
             <div className="px-6 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] flex flex-wrap items-center justify-between gap-3">
               <div
@@ -193,7 +193,7 @@ export function ArchitectProductLanding({
                     aria-selected={demoTab === tab.id}
                     data-testid={`architect-demo-tab-${tab.id}`}
                     onClick={() => setDemoTab(tab.id)}
-                    className={`min-h-[36px] px-4 rounded-[50px] text-[13.5px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`min-h-[34px] px-3.5 rounded-[6px] text-[13.5px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       demoTab === tab.id
                         ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                         : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f1f1f1] dark:hover:bg-[#26262b]'
@@ -463,7 +463,7 @@ export function ArchitectProductLanding({
           </div>
 
           <div className="lg:col-span-6 space-y-5">
-            <div className="rounded-[24px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
+            <div className="rounded-[12px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
               <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
                 <IconSpark size={14} />
                 <span>02 — AI Architecture Copilot</span>
@@ -476,7 +476,7 @@ export function ArchitectProductLanding({
               </p>
             </div>
 
-            <div className="rounded-[24px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
+            <div className="rounded-[12px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
               <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
                 <IconShield size={14} />
                 <span>03 — Versioned Blueprints &amp; Reviews</span>

@@ -40,7 +40,7 @@ export function DeckSlashCommandModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#000000]/45 flex items-start justify-center pt-20 p-4"
+      className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-start justify-center pt-20 p-4"
       onClick={onClose}
     >
       <div
@@ -49,9 +49,9 @@ export function DeckSlashCommandModal({
         aria-label="Slash Quick Insert Slide"
         data-testid="deck-slash-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
+        className="w-full max-w-md rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden velum-animate-in"
       >
-        <div className="p-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center gap-2">
+        <div className="p-3 border-b border-[var(--velum-border)] flex items-center gap-2">
           <input
             type="text"
             autoFocus
@@ -65,31 +65,31 @@ export function DeckSlashCommandModal({
               }
             }}
             placeholder="Type /chart, /metric, /poll, /wordcloud, /quote…"
-            className="flex-1 h-9 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] font-mono text-[12.5px] focus:outline-none"
+            className="flex-1 h-9 px-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono text-[12.5px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close slash menu"
-            className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+            className="calque-icon-btn"
           >
             <IconClose size={14} />
           </button>
         </div>
-        <div className="max-h-72 overflow-y-auto p-2 space-y-1">
+        <div className="max-h-72 overflow-y-auto velum-thin-scroll p-2 space-y-1">
           {filtered.map((item) => (
             <button
               key={item.command}
               type="button"
               data-testid={`deck-slash-cmd-${item.command.slice(1)}`}
               onClick={() => onSelectCommand(item.command)}
-              className="w-full text-left px-3 py-2.5 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-between gap-3 cursor-pointer"
+              className="w-full text-left px-3 py-2.5 rounded-[8px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between gap-3 cursor-pointer transition-colors"
             >
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold">{item.label}</div>
-                <div className="text-[11.5px] opacity-65 truncate">{item.description}</div>
+                <div className="text-[11.5px] text-[var(--velum-ink-muted)] truncate">{item.description}</div>
               </div>
-              <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] shrink-0">
+              <span className="font-mono text-[11px] px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] shrink-0">
                 {item.command}
               </span>
             </button>
@@ -121,7 +121,7 @@ export function DeckBrandKitModal({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#000000]/45 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -130,24 +130,24 @@ export function DeckBrandKitModal({
         aria-label="Brand Kit and Team Master Slides"
         data-testid="deck-brand-masters-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden flex flex-col max-h-[85vh]"
+        className="w-full max-w-2xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[85vh] velum-animate-in"
       >
-        <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold">Brand Kit &amp; Team Master Slides</h2>
+        <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
+          <h2 className="text-[14px] font-semibold">Brand Kit &amp; Team Master Slides</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close Brand Kit modal"
-            className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+            className="calque-icon-btn"
           >
-            <IconClose size={15} />
+            <IconClose size={14} />
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-6 text-[13px]">
+        <div className="p-5 overflow-y-auto velum-thin-scroll space-y-6 text-[13px]">
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
+              <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Deck Brand Kit
               </span>
               <label className="flex items-center gap-2 text-[12px] font-medium cursor-pointer">
@@ -164,7 +164,7 @@ export function DeckBrandKitModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-60">Logo Wordmark</span>
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Logo Wordmark</span>
                 <input
                   type="text"
                   data-testid="deck-brand-logo-input"
@@ -172,12 +172,12 @@ export function DeckBrandKitModal({
                   onChange={(e) =>
                     onUpdateBrandKit({ ...brandKit, logoLabel: e.target.value })
                   }
-                  className="w-full h-9 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f]"
+                  className="w-full h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] focus:border-[var(--velum-accent-brand)] focus:outline-none"
                 />
               </label>
 
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase opacity-60">Heading Font</span>
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Heading Font</span>
                 <select
                   value={brandKit.headingFont}
                   onChange={(e) =>
@@ -186,7 +186,7 @@ export function DeckBrandKitModal({
                       headingFont: e.target.value as DeckBrandKit['headingFont'],
                     })
                   }
-                  className="w-full h-9 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f]"
+                  className="w-full h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] focus:border-[var(--velum-accent-brand)] focus:outline-none"
                 >
                   <option value="geometric">Geometric Sans</option>
                   <option value="editorial">Editorial Serif</option>
@@ -195,21 +195,21 @@ export function DeckBrandKitModal({
               </label>
 
               <label className="block space-y-1 sm:col-span-2">
-                <span className="font-mono text-[10px] uppercase opacity-60">Locked Slide Footer</span>
+                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Locked Slide Footer</span>
                 <input
                   type="text"
                   value={brandKit.footerText}
                   onChange={(e) =>
                     onUpdateBrandKit({ ...brandKit, footerText: e.target.value })
                   }
-                  className="w-full h-9 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f]"
+                  className="w-full h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] focus:border-[var(--velum-accent-brand)] focus:outline-none"
                 />
               </label>
             </div>
           </section>
 
-          <section className="space-y-3 pt-4 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-            <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
+          <section className="space-y-3 pt-4 border-t border-[var(--velum-border)]">
+            <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               Team Master Slides Library ({masters.length})
             </div>
             <div className="space-y-2">
@@ -217,10 +217,10 @@ export function DeckBrandKitModal({
                 <div
                   key={m.id}
                   data-testid={`deck-master-item-${m.id}`}
-                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-center justify-between gap-3"
+                  className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 p-3 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="font-mono text-[10px] uppercase opacity-60">
+                    <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                       {m.category} · {m.slide.layout} · {m.savedAt}
                     </div>
                     <div className="font-semibold truncate">{m.name}</div>
@@ -230,7 +230,7 @@ export function DeckBrandKitModal({
                       type="button"
                       data-testid={`deck-insert-master-${m.id}`}
                       onClick={() => onInsertMaster(m)}
-                      className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold cursor-pointer"
+                      className="calque-btn-primary !h-8 !px-3"
                     >
                       Insert Slide
                     </button>
@@ -239,7 +239,7 @@ export function DeckBrandKitModal({
                         type="button"
                         onClick={() => onDeleteMaster(m.id)}
                         aria-label={`Remove ${m.name}`}
-                        className="w-8 h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-center cursor-pointer"
+                        className="calque-icon-btn hover:text-[var(--velum-danger)]"
                       >
                         <IconTrash size={12} />
                       </button>
@@ -270,7 +270,7 @@ export function DeckReadabilityModal({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#000000]/45 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -279,12 +279,12 @@ export function DeckReadabilityModal({
         aria-label="Deck Readability Audit"
         data-testid="deck-readability-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden flex flex-col max-h-[80vh]"
+        className="w-full max-w-lg rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[80vh] velum-animate-in"
       >
-        <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
           <div>
-            <h2 className="text-[15px] font-semibold">Readability &amp; Back-Row Audit</h2>
-            <p className="text-[11.5px] opacity-65">
+            <h2 className="text-[14px] font-semibold">Readability &amp; Back-Row Audit</h2>
+            <p className="text-[11.5px] text-[var(--velum-ink-muted)]">
               {issues.length === 0
                 ? 'All slides pass legibility and speaker-note readiness checks.'
                 : `${issues.length} legibility or review items detected`}
@@ -294,14 +294,14 @@ export function DeckReadabilityModal({
             type="button"
             onClick={onClose}
             aria-label="Close readability audit"
-            className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+            className="calque-icon-btn"
           >
-            <IconClose size={15} />
+            <IconClose size={14} />
           </button>
         </div>
-        <div className="p-4 overflow-y-auto space-y-2 text-[12.5px]">
+        <div className="p-4 overflow-y-auto velum-thin-scroll space-y-2 text-[12.5px]">
           {issues.length === 0 ? (
-            <div className="rounded-[8px] border border-[#16a34a] bg-[#dcfce7] text-[#000000] p-4 font-medium">
+            <div className="rounded-[8px] border border-[var(--velum-pine)] bg-[var(--velum-pine)]/10 text-[var(--velum-ink)] p-4 font-medium">
               All slides are crisp, scannable, and presenter-ready.
             </div>
           ) : (
@@ -313,22 +313,22 @@ export function DeckReadabilityModal({
                   onSelectSlide(issue.slideId);
                   onClose();
                 }}
-                className="w-full text-left rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] p-3 space-y-1 cursor-pointer"
+                className="w-full text-left rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] p-3 space-y-1 cursor-pointer transition-colors"
               >
                 <div className="flex items-center justify-between font-mono text-[10px] uppercase">
                   <span
                     className={
                       issue.severity === 'warning'
-                        ? 'text-[#d97706] font-bold'
-                        : 'opacity-65'
+                        ? 'text-[var(--velum-brass)] font-bold'
+                        : 'text-[var(--velum-ink-muted)]'
                     }
                   >
                     {issue.severity} · Slide {issue.slideIndex + 1}
                   </span>
-                  <span className="underline">Jump →</span>
+                  <span className="text-[var(--velum-accent-brand)] hover:underline">Jump →</span>
                 </div>
                 <div className="font-semibold truncate">{issue.slideTitle}</div>
-                <div className="opacity-75">{issue.message}</div>
+                <div className="text-[var(--velum-ink-secondary)]">{issue.message}</div>
               </button>
             ))
           )}
@@ -459,13 +459,13 @@ export function DeckNarrationRecorder({
   return (
     <div
       data-testid="deck-narration-bar"
-      className="w-full max-w-4xl rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4 flex flex-wrap items-center justify-between gap-3"
+      className="w-full max-w-4xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] p-4 flex flex-wrap items-center justify-between gap-3"
     >
       <div className="space-y-0.5 min-w-0">
-        <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
+        <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
           Async Slide Narration · Slide Voiceover / Camera PiP
         </div>
-        <div className="text-[12.5px] opacity-80 truncate">
+        <div className="text-[12.5px] text-[var(--velum-ink-secondary)] truncate">
           {slide.narration
             ? `Recorded ${slide.narration.mode} clip (${slide.narration.durationSec}s)`
             : 'Record per-slide voice or video narration for async Review Room playback.'}
@@ -478,7 +478,7 @@ export function DeckNarrationRecorder({
             type="button"
             data-testid="deck-narration-stop-btn"
             onClick={stopRecording}
-            className="h-8 px-3 rounded-[8px] bg-[#dc2626] text-[#ffffff] text-[12px] font-semibold tabular-nums cursor-pointer"
+            className="h-8 px-3 rounded-[7px] bg-[var(--velum-danger)] text-white text-[12px] font-semibold tabular-nums cursor-pointer"
           >
             Stop ({recElapsed}s)
           </button>
@@ -488,14 +488,14 @@ export function DeckNarrationRecorder({
               type="button"
               data-testid="deck-narration-audio-btn"
               onClick={() => void startRecording('audio')}
-              className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium cursor-pointer"
+              className="calque-btn-secondary !h-8 !px-3"
             >
               Record Mic
             </button>
             <button
               type="button"
               onClick={() => void startRecording('video')}
-              className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[12px] font-medium cursor-pointer"
+              className="calque-btn-secondary !h-8 !px-3"
             >
               Record Video PiP
             </button>
@@ -506,7 +506,7 @@ export function DeckNarrationRecorder({
           <button
             type="button"
             onClick={onClearNarration}
-            className="h-8 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11.5px] opacity-75 hover:opacity-100 cursor-pointer"
+            className="calque-btn-secondary !h-8 !px-2.5 !text-[11.5px]"
           >
             Clear Clip
           </button>
@@ -516,11 +516,11 @@ export function DeckNarrationRecorder({
           type="button"
           data-testid="deck-play-all-narrations-btn"
           onClick={onTogglePlayAll}
-          className={`h-8 px-3 rounded-[8px] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer ${
+          className={
             isPlayingAll
-              ? 'bg-[#16a34a] text-[#ffffff]'
-              : 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-          }`}
+              ? 'h-8 px-3 rounded-[7px] bg-[var(--velum-pine)] text-white text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer'
+              : 'calque-btn-primary !h-8 !px-3'
+          }
         >
           <IconPlay size={11} />
           <span>{isPlayingAll ? 'Pause Play-All' : 'Play-All Slides'}</span>
@@ -528,7 +528,7 @@ export function DeckNarrationRecorder({
       </div>
 
       {slide.narration?.mediaUrl && (
-        <div className="w-full pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+        <div className="w-full pt-2 border-t border-[var(--velum-border)]">
           {slide.narration.mode === 'video' ? (
             <video src={slide.narration.mediaUrl} controls className="max-h-36 rounded-[8px]" />
           ) : (
@@ -640,12 +640,12 @@ export function DeckAnalyticsAndRoomView({
   return (
     <div
       data-testid="deck-analytics-view"
-      className="flex-1 overflow-y-auto bg-[#f7f7f5] dark:bg-[#0a0a0b] p-5 sm:p-8"
+      className="flex-1 overflow-y-auto velum-thin-scroll bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)] p-5 sm:p-8"
     >
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-60">
+            <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               Slide Engagement Telemetry &amp; Branded Review Rooms
             </div>
             <h2 className="text-[20px] font-bold mt-0.5">{scene.title}</h2>
@@ -654,7 +654,7 @@ export function DeckAnalyticsAndRoomView({
             <button
               type="button"
               onClick={() => void loadAnalytics()}
-              className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[12px] font-medium cursor-pointer"
+              className="calque-btn-secondary"
             >
               Refresh
             </button>
@@ -667,7 +667,7 @@ export function DeckAnalyticsAndRoomView({
                 void loadAnalytics();
                 onNotify('Cleared analytics history');
               }}
-              className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[12px] font-medium cursor-pointer"
+              className="calque-btn-secondary"
             >
               Reset Telemetry
             </button>
@@ -684,9 +684,9 @@ export function DeckAnalyticsAndRoomView({
           ].map(([label, val]) => (
             <div
               key={label}
-              className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-4"
+              className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4"
             >
-              <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-60">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 {label}
               </div>
               <div className="font-mono text-[26px] font-bold tabular-nums mt-1">
@@ -697,18 +697,18 @@ export function DeckAnalyticsAndRoomView({
         </div>
 
         {/* Per-Slide Retention & Dwell Table */}
-        <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
+        <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden">
+          <div className="px-4 py-3 border-b border-[var(--velum-border)] font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             Per-Slide Views, Avg Dwell &amp; Drop-Off
           </div>
           {!summary || summary.perSlide.length === 0 ? (
-            <div className="p-6 text-[13px] opacity-70">
+            <div className="p-6 text-[13px] text-[var(--velum-ink-muted)]">
               No viewer telemetry recorded yet. Present this deck or share a Review Room link to track per-slide dwell time.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto velum-thin-scroll">
               <table className="w-full text-left text-[12.5px]">
-                <thead className="border-b border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] uppercase opacity-60">
+                <thead className="border-b border-[var(--velum-border)] font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                   <tr>
                     <th className="px-4 py-2.5">Slide</th>
                     <th className="px-4 py-2.5 text-right">Unique Views</th>
@@ -720,7 +720,7 @@ export function DeckAnalyticsAndRoomView({
                   {summary.perSlide.map((row) => (
                     <tr
                       key={row.slideId}
-                      className="border-t border-[#e6e6e6]/60 dark:border-[#2a2a2e]"
+                      className="border-t border-[var(--velum-border)]"
                     >
                       <td className="px-4 py-2.5 font-medium">{row.slideTitle}</td>
                       <td className="px-4 py-2.5 text-right font-mono tabular-nums">{row.views}</td>
@@ -737,11 +737,11 @@ export function DeckAnalyticsAndRoomView({
         {/* Branded Review Room Publisher */}
         <div
           data-testid="deck-review-room-publisher"
-          className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 space-y-4"
+          className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-5 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-60">
+              <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Branded Client Review Room (/room/:roomId)
               </div>
               <h3 className="text-[15px] font-semibold mt-0.5">
@@ -753,7 +753,7 @@ export function DeckAnalyticsAndRoomView({
               data-testid="deck-publish-room-btn"
               disabled={publishing}
               onClick={() => void handlePublishReviewRoom()}
-              className="h-9 px-4 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12.5px] font-semibold cursor-pointer disabled:opacity-45"
+              className="calque-btn-primary !h-9 !px-4 disabled:opacity-45"
             >
               {publishing ? 'Publishing…' : 'Publish Review Room'}
             </button>
@@ -761,32 +761,32 @@ export function DeckAnalyticsAndRoomView({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12.5px]">
             <label className="block space-y-1">
-              <span className="font-mono text-[10px] uppercase opacity-60">Room Headline</span>
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Room Headline</span>
               <input
                 type="text"
                 value={deckState.reviewRoom.title}
                 onChange={(e) =>
                   onUpdateReviewRoom({ ...deckState.reviewRoom, title: e.target.value })
                 }
-                className="w-full h-9 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f]"
+                className="w-full h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] focus:border-[var(--velum-accent-brand)] focus:outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="font-mono text-[10px] uppercase opacity-60">Primary CTA Label</span>
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Primary CTA Label</span>
               <input
                 type="text"
                 value={deckState.reviewRoom.ctaLabel}
                 onChange={(e) =>
                   onUpdateReviewRoom({ ...deckState.reviewRoom, ctaLabel: e.target.value })
                 }
-                className="w-full h-9 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f]"
+                className="w-full h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] focus:border-[var(--velum-accent-brand)] focus:outline-none"
               />
             </label>
           </div>
 
           {otherBoards.length > 0 && (
             <div className="space-y-1.5">
-              <span className="font-mono text-[10px] uppercase opacity-60">
+              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
                 Bundle Connected Workspace Boards ({deckState.reviewRoom.linkedBoardIds.length} selected)
               </span>
               <div className="flex flex-wrap gap-2">
@@ -803,10 +803,10 @@ export function DeckAnalyticsAndRoomView({
                           : [...prev, b.id];
                         onUpdateReviewRoom({ ...deckState.reviewRoom, linkedBoardIds: next });
                       }}
-                      className={`h-7 px-2.5 rounded-[8px] border text-[11.5px] cursor-pointer ${
+                      className={`h-7 px-2.5 rounded-[7px] border text-[11.5px] cursor-pointer transition-colors ${
                         selected
-                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent font-semibold'
-                          : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                          ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-transparent font-semibold'
+                          : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)]'
                       }`}
                     >
                       {SUB_APP_DEFINITIONS[resolveSceneSubApp(b)].name}: {b.title}
@@ -820,14 +820,14 @@ export function DeckAnalyticsAndRoomView({
           {publishedUrl && (
             <div
               data-testid="deck-published-room-banner"
-              className="rounded-[8px] border border-[#16a34a] bg-[#dcfce7] text-[#000000] p-3 flex flex-wrap items-center justify-between gap-2 text-[12px]"
+              className="rounded-[8px] border border-[var(--velum-pine)] bg-[var(--velum-pine)]/10 text-[var(--velum-ink)] p-3 flex flex-wrap items-center justify-between gap-2 text-[12px]"
             >
               <span className="font-mono truncate">{publishedUrl}</span>
               <div className="flex items-center gap-2 shrink-0">
                 <a
                   href={`/room/${encodeURIComponent(deckState.reviewRoom.roomId)}`}
                   data-testid="deck-open-published-room-link"
-                  className="px-2.5 py-1 rounded bg-[#000000] text-[#ffffff] font-semibold"
+                  className="calque-btn-primary !h-7 !px-2.5"
                 >
                   Open Room →
                 </a>

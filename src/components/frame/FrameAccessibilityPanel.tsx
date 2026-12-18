@@ -76,12 +76,12 @@ export function FrameAccessibilityPanel({
       data-testid="frame-a11y-panel"
       role="dialog"
       aria-label="WCAG Accessibility Auditor and Vision Simulator"
-      className="fixed inset-y-14 right-0 z-40 w-full max-w-[390px] border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
+      className="fixed top-[44px] bottom-0 right-0 z-40 w-full max-w-[380px] border-l border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] flex flex-col overflow-hidden velum-animate-in"
     >
-      <div className="px-4 py-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-2">
+      <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
         <div>
           <h2 className="text-[13.5px] font-semibold">WCAG 2.2 A11y &amp; Readiness Gate</h2>
-          <p className="font-mono text-[10.5px] opacity-60 truncate max-w-[280px]">
+          <p className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] truncate max-w-[280px]">
             {artboard ? artboard.name : 'Select an artboard'}
           </p>
         </div>
@@ -89,42 +89,42 @@ export function FrameAccessibilityPanel({
           type="button"
           onClick={onClose}
           aria-label="Close Accessibility panel"
-          className="w-7 h-7 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+          className="calque-icon-btn !w-7 !h-7"
         >
           <IconClose size={14} />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">
+      <div className="flex-1 overflow-y-auto velum-thin-scroll p-4 space-y-4 text-[12px]">
         {/* Score Summary */}
         {report && (
-          <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 space-y-2.5">
+          <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10.5px] uppercase opacity-65">Compliance Score</span>
+              <span className="font-mono text-[10.5px] uppercase text-[var(--velum-ink-muted)]">Compliance Score</span>
               <span
                 data-testid="frame-a11y-score"
                 className={`font-mono text-[18px] font-bold tabular-nums ${
                   report.failCount > 0
-                    ? 'text-[#dc2626]'
+                    ? 'text-[var(--velum-danger)]'
                     : report.warnCount > 0
-                    ? 'text-[#d97706]'
-                    : 'text-[#16a34a]'
+                    ? 'text-[var(--velum-brass)]'
+                    : 'text-[var(--velum-pine)]'
                 }`}
               >
                 {report.score}%
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums">
-              <div className="text-[#16a34a] font-semibold">{report.passCount} Pass</div>
-              <div className="text-[#d97706] font-semibold">{report.warnCount} Warn</div>
-              <div className="text-[#dc2626] font-semibold">{report.failCount} Fail</div>
+              <div className="text-[var(--velum-pine)] font-semibold">{report.passCount} Pass</div>
+              <div className="text-[var(--velum-brass)] font-semibold">{report.warnCount} Warn</div>
+              <div className="text-[var(--velum-danger)] font-semibold">{report.failCount} Fail</div>
             </div>
             {(report.failCount > 0 || report.warnCount > 0) && (
               <button
                 type="button"
                 data-testid="frame-a11y-fix-all"
                 onClick={handleFixAll}
-                className="w-full h-8 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11.5px] font-semibold cursor-pointer"
+                className="calque-btn-primary w-full !h-8 !text-[11.5px]"
               >
                 Audit &amp; Auto-Fix Contrast / Touch Targets
               </button>
@@ -134,8 +134,8 @@ export function FrameAccessibilityPanel({
 
         {/* Cross-Studio Handoff Actions */}
         {onPromoteBoard && (
-          <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 space-y-2">
-            <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
+          <div className="rounded-[8px] border border-[var(--velum-border)] p-3 space-y-2">
+            <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Cross-Studio Handoff
             </div>
             <div className="grid grid-cols-1 gap-1.5">
@@ -146,10 +146,10 @@ export function FrameAccessibilityPanel({
                   onClose();
                   onPromoteBoard('frame-to-trace');
                 }}
-                className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium flex items-center justify-between cursor-pointer"
+                className="calque-btn-secondary w-full !h-8 !justify-between !text-[11.5px]"
               >
                 <span>Promote to Sketch &amp; Annotate</span>
-                <span className="font-mono text-[10px] opacity-60">Trace →</span>
+                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">Trace →</span>
               </button>
               <button
                 type="button"
@@ -158,31 +158,31 @@ export function FrameAccessibilityPanel({
                   onClose();
                   onPromoteBoard('frame-to-plan');
                 }}
-                className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] hover:opacity-90 text-[11.5px] font-semibold flex items-center justify-between cursor-pointer"
+                className="calque-btn-primary w-full !h-8 !justify-between !text-[11.5px]"
               >
                 <span>Create Frontend Tasks</span>
-                <span className="font-mono text-[10px] opacity-75">Plan →</span>
+                <span className="font-mono text-[10px] opacity-80">Plan →</span>
               </button>
             </div>
           </div>
         )}
 
         {/* Stage Overlays: Tab Focus Order + Vision Simulator */}
-        <div className="space-y-2.5 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
+        <div className="space-y-2.5 pt-2 border-t border-[var(--velum-border)]">
           <div className="flex items-center justify-between">
             <div>
               <div className="font-medium text-[12px]">Keyboard Tab Focus Order</div>
-              <div className="text-[11px] opacity-60">Show 1 → 2 → 3 focus badges on stage</div>
+              <div className="text-[11px] text-[var(--velum-ink-muted)]">Show 1 → 2 → 3 focus badges on stage</div>
             </div>
             <button
               type="button"
               data-testid="frame-a11y-tab-order-toggle"
               aria-pressed={Boolean(state.showTabOrder)}
               onClick={() => onUpdateState({ ...state, showTabOrder: !state.showTabOrder })}
-              className={`h-7 px-3 rounded-[8px] border text-[11px] font-medium cursor-pointer ${
+              className={`h-7 px-3 rounded-[6px] border text-[11px] font-medium cursor-pointer transition-colors ${
                 state.showTabOrder
-                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent'
-                  : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                  ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-transparent font-semibold'
+                  : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)]'
               }`}
             >
               {state.showTabOrder ? 'Visible' : 'Off'}
@@ -190,7 +190,7 @@ export function FrameAccessibilityPanel({
           </div>
 
           <div className="space-y-1.5">
-            <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
+            <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Color-Blindness Vision Simulator
             </div>
             <div className="grid grid-cols-1 gap-1">
@@ -205,14 +205,14 @@ export function FrameAccessibilityPanel({
                       onUpdateState({ ...state, visionSimulation: vm.id });
                       onShowToast(`Vision simulation: ${vm.label}`);
                     }}
-                    className={`h-8 px-2.5 rounded-[8px] border text-[11.5px] flex items-center justify-between cursor-pointer ${
+                    className={`h-8 px-2.5 rounded-[6px] border text-[11.5px] flex items-center justify-between cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] border-transparent font-semibold'
-                        : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff]'
+                        ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-transparent font-semibold'
+                        : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)]'
                     }`}
                   >
                     <span>{vm.label}</span>
-                    <span className="font-mono text-[10px] opacity-65">{vm.hint}</span>
+                    <span className="font-mono text-[10px] opacity-75">{vm.hint}</span>
                   </button>
                 );
               })}
@@ -222,15 +222,15 @@ export function FrameAccessibilityPanel({
 
         {/* Contrast & Touch Target Ledger */}
         {report && (
-          <div className="space-y-2 pt-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]">
-            <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
+          <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
+            <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Element Contrast Ledger ({report.issues.length})
             </div>
             <div className="space-y-1.5">
               {report.issues.map((item) => (
                 <div
                   key={item.nodeId}
-                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-1.5"
+                  className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-2.5 space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <button
@@ -243,25 +243,25 @@ export function FrameAccessibilityPanel({
                     <span
                       className={`font-mono text-[10.5px] font-semibold tabular-nums shrink-0 ${
                         item.status === 'fail'
-                          ? 'text-[#dc2626]'
+                          ? 'text-[var(--velum-danger)]'
                           : item.status === 'warn'
-                          ? 'text-[#d97706]'
-                          : 'text-[#16a34a]'
+                          ? 'text-[var(--velum-brass)]'
+                          : 'text-[var(--velum-pine)]'
                       }`}
                     >
                       {item.contrast.ratio}:1 · {item.contrast.grade}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 text-[11px] opacity-70">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--velum-ink-muted)]">
                     <div className="flex items-center gap-1.5 font-mono text-[10px]">
                       <span
-                        className="inline-block w-3 h-3 rounded border border-[#000000]/20"
+                        className="inline-block w-3 h-3 rounded-[3px] border border-[var(--velum-border-strong)]"
                         style={{ backgroundColor: item.fgHex }}
                         title={`Foreground ${item.fgHex}`}
                       />
                       <span>on</span>
                       <span
-                        className="inline-block w-3 h-3 rounded border border-[#000000]/20"
+                        className="inline-block w-3 h-3 rounded-[3px] border border-[var(--velum-border-strong)]"
                         style={{ backgroundColor: item.bgHex }}
                         title={`Background ${item.bgHex}`}
                       />
@@ -272,7 +272,7 @@ export function FrameAccessibilityPanel({
                         type="button"
                         data-testid={`frame-a11y-fix-${item.nodeId}`}
                         onClick={() => handleFixNode(item.nodeId)}
-                        className="px-2 py-0.5 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-mono text-[10px] font-semibold cursor-pointer"
+                        className="calque-btn-primary !h-6 !px-2 font-mono !text-[10px]"
                       >
                         Auto-Fix
                       </button>

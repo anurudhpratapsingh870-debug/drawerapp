@@ -409,16 +409,16 @@ export function AtlasTopologyCanvas({
       data-testid="atlas-topology-canvas"
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      className="flex-1 flex flex-col min-w-0 min-h-0 bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#f5f5f5] relative overflow-hidden"
+      className="flex-1 flex flex-col min-w-0 min-h-0 bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)] relative overflow-hidden"
     >
       {/* SRE TOPOLOGY CONTROL STRIP */}
-      <div className="shrink-0 px-4 py-2 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5]/80 dark:bg-[#141416] flex flex-wrap items-center justify-between gap-2 z-30">
+      <div className="shrink-0 px-4 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/70 flex flex-wrap items-center justify-between gap-2 z-30">
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Multi-Cloud Tag Switcher */}
           <div
             role="group"
             aria-label="Multi-cloud filter"
-            className="inline-flex items-center p-0.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]"
+            className="calque-segment-track"
           >
             {(
               [
@@ -432,12 +432,9 @@ export function AtlasTopologyCanvas({
                 key={key}
                 type="button"
                 data-testid={`atlas-cloud-filter-${key}`}
+                data-active={cloudFilter === key ? 'true' : 'false'}
                 onClick={() => onUpdateAtlasState({ cloudFilter: key })}
-                className={`h-6 px-2.5 rounded-[6px] font-mono text-[10.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                  cloudFilter === key
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold'
-                    : 'text-[#000000] dark:text-[#f5f5f5] opacity-75 hover:opacity-100'
-                }`}
+                className="calque-segment-btn font-mono !text-[10.5px]"
               >
                 {label}
               </button>
@@ -452,10 +449,10 @@ export function AtlasTopologyCanvas({
               const target = traceId ? null : selectedNodeId || state.rootId;
               onUpdateAtlasState({ traceServiceId: target, blastSourceId: null });
             }}
-            className={`h-7 px-3 rounded-[50px] border font-mono text-[10.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+            className={`h-7 px-3 rounded-[6px] border font-mono text-[10.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
               traceId
-                ? 'bg-[#000000] text-[#ffffff] border-[#000000] dark:bg-[#ffffff] dark:text-[#000000] dark:border-[#ffffff]'
-                : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff]'
+                ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-transparent'
+                : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-hover)]'
             }`}
           >
             {traceId
@@ -479,10 +476,10 @@ export function AtlasTopologyCanvas({
                 onUpdateAtlasState({ blastSourceId: candidate, traceServiceId: null });
               }
             }}
-            className={`h-7 px-2.5 rounded-[8px] border font-mono text-[10.5px] font-medium whitespace-nowrap cursor-pointer ${
+            className={`h-7 px-2.5 rounded-[6px] border font-mono text-[10.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
               blastSourceId
                 ? 'bg-[#dc2626] text-[#ffffff] border-[#dc2626]'
-                : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#dc2626]'
+                : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[#dc2626]'
             }`}
           >
             {blastSourceId
@@ -493,7 +490,7 @@ export function AtlasTopologyCanvas({
           {/* Interactive Packet Flow Stories Selector */}
           <div
             data-testid="atlas-packet-story-bar"
-            className="inline-flex items-center gap-1 p-0.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]"
+            className="inline-flex items-center gap-1 p-0.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)]"
           >
             <select
               aria-label="Packet Flow Story"
@@ -503,7 +500,7 @@ export function AtlasTopologyCanvas({
                 setStoryStepIdx(0);
                 onUpdateAtlasState({ activeStoryId: e.target.value || null });
               }}
-              className="h-6 pl-2 pr-4 bg-transparent font-mono text-[10.5px] font-medium max-w-[175px]"
+              className="h-6 pl-2 pr-4 bg-transparent text-[var(--velum-ink)] font-mono text-[10.5px] font-medium max-w-[175px] focus:outline-none"
             >
               <option value="">Packet Flows ({packetStories.length})</option>
               {packetStories.map((st) => (
@@ -518,7 +515,7 @@ export function AtlasTopologyCanvas({
                   type="button"
                   data-testid="atlas-story-play-btn"
                   onClick={() => setStoryPlaying((v) => !v)}
-                  className="h-6 px-2.5 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-mono text-[10px] font-semibold cursor-pointer"
+                  className="h-6 px-2.5 rounded-[5px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono text-[10px] font-semibold cursor-pointer"
                 >
                   {storyPlaying ? 'Pause' : 'Play'}
                 </button>
@@ -529,7 +526,7 @@ export function AtlasTopologyCanvas({
                     setStoryPlaying(false);
                     setStoryStepIdx((i) => (i + 1) % Math.max(1, activeStory.steps.length));
                   }}
-                  className="h-6 px-1.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] font-mono text-[10px] cursor-pointer"
+                  className="h-6 px-1.5 rounded-[5px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-hover)] font-mono text-[10px] cursor-pointer"
                   title="Next hop"
                 >
                   Step →
@@ -540,7 +537,7 @@ export function AtlasTopologyCanvas({
                     setStoryPlaying(false);
                     onUpdateAtlasState({ activeStoryId: null });
                   }}
-                  className="h-6 px-1.5 rounded-[6px] font-mono text-[10px] opacity-65 hover:opacity-100 cursor-pointer"
+                  className="h-6 px-1.5 rounded-[5px] font-mono text-[10px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
                   title="Exit story"
                 >
                   ×
@@ -551,7 +548,7 @@ export function AtlasTopologyCanvas({
               type="button"
               data-testid="atlas-story-new-btn"
               onClick={() => setStoryDraftOpen((v) => !v)}
-              className="h-6 px-1.5 rounded-[6px] border border-dashed border-[#000000]/25 dark:border-[#ffffff]/25 font-mono text-[10px] cursor-pointer"
+              className="h-6 px-1.5 rounded-[5px] border border-dashed border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-hover)] font-mono text-[10px] cursor-pointer"
               title="Author new Packet Flow Story"
             >
               + Story
@@ -565,7 +562,7 @@ export function AtlasTopologyCanvas({
               type="button"
               data-testid="atlas-load-topology-starter"
               onClick={onLoadTopologyTemplate}
-              className="h-7 px-3 rounded-[50px] border border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[#000000] dark:text-[#ffffff] font-mono text-[10.5px] font-semibold cursor-pointer whitespace-nowrap hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] transition-colors"
+              className="calque-btn-secondary !h-7 font-mono !text-[10.5px]"
             >
               Load SRE Starter Catalog
             </button>
@@ -575,7 +572,7 @@ export function AtlasTopologyCanvas({
               type="button"
               data-testid="atlas-reset-vpc-btn"
               onClick={() => onUpdateAtlasState({ vpcOffsets: {} })}
-              className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[10.5px] cursor-pointer whitespace-nowrap"
+              className="calque-btn-secondary !h-7 font-mono !text-[10.5px]"
             >
               Reset VPC Layout
             </button>
@@ -588,9 +585,9 @@ export function AtlasTopologyCanvas({
         <form
           onSubmit={handleCreateStory}
           data-testid="atlas-story-author-form"
-          className="shrink-0 px-4 py-2 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] flex flex-wrap items-center gap-2 text-[11.5px]"
+          className="shrink-0 px-4 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] flex flex-wrap items-center gap-2 text-[11.5px]"
         >
-          <span className="font-mono text-[10px] uppercase tracking-[0.06em] font-semibold">
+          <span className="font-mono text-[10px] uppercase tracking-[0.06em] font-semibold text-[var(--velum-ink-secondary)]">
             New Packet Story:
           </span>
           <input
@@ -598,7 +595,7 @@ export function AtlasTopologyCanvas({
             value={newStoryName}
             onChange={(e) => setNewStoryName(e.target.value)}
             placeholder="Story name (e.g. Checkout Flow)"
-            className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[11.5px] w-48"
+            className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-[11.5px] w-48 focus:outline-none focus:border-[var(--velum-accent-brand)]"
           />
           <div className="flex flex-wrap items-center gap-1">
             {state.nodes
@@ -616,10 +613,10 @@ export function AtlasTopologyCanvas({
                         prev.includes(n.id) ? prev.filter((id) => id !== n.id) : [...prev, n.id]
                       )
                     }
-                    className={`h-6 px-2.5 rounded-[50px] border font-mono text-[10px] cursor-pointer transition-colors ${
+                    className={`h-6 px-2.5 rounded-[6px] border font-mono text-[10px] cursor-pointer transition-colors ${
                       checked
-                        ? 'bg-[#000000] text-[#ffffff] border-[#000000] dark:bg-[#ffffff] dark:text-[#000000] dark:border-[#ffffff]'
-                        : 'bg-[#ffffff] dark:bg-[#141416] border-[#e6e6e6] dark:border-[#2a2a2e]'
+                        ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-transparent'
+                        : 'bg-[var(--velum-surface)] border-[var(--velum-border)] hover:bg-[var(--velum-surface-hover)]'
                     }`}
                   >
                     {checked ? `${idx + 1}. ` : '+ '}
@@ -631,7 +628,7 @@ export function AtlasTopologyCanvas({
           <button
             type="submit"
             disabled={!newStoryName.trim() || newStoryNodeIds.length < 2}
-            className="h-7 px-3 rounded-[6px] bg-[#000000] text-[#ffffff] font-semibold text-[11px] disabled:opacity-40 cursor-pointer"
+            className="calque-btn-primary !h-7 !text-[11px] disabled:opacity-40"
           >
             Save ({newStoryNodeIds.length} hops)
           </button>
@@ -642,9 +639,9 @@ export function AtlasTopologyCanvas({
       {teamRollups.length > 0 && hasServiceCatalogData && (
         <div
           data-testid="atlas-team-rollup-bar"
-          className="shrink-0 px-4 py-1.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#0a0a0b] flex items-center gap-3 overflow-x-auto text-[11px]"
+          className="shrink-0 px-4 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center gap-3 overflow-x-auto no-scrollbar text-[11px]"
         >
-          <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] opacity-55 shrink-0">
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] shrink-0">
             Teams
           </span>
           {teamRollups.map((t) => (
@@ -656,18 +653,18 @@ export function AtlasTopologyCanvas({
                   searchQuery: state.searchQuery === t.team ? '' : t.team,
                 })
               }
-              className={`shrink-0 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] border font-mono text-[10px] tabular-nums cursor-pointer ${
+              className={`shrink-0 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] border font-mono text-[10px] tabular-nums cursor-pointer transition-colors ${
                 state.searchQuery === t.team
-                  ? 'border-[#000000] bg-[#f7f7f5] dark:border-[#ffffff] dark:bg-[#1b1b1f] font-semibold'
-                  : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000]/40'
+                  ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-brand-soft)] font-semibold'
+                  : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]'
               }`}
             >
               <span className="font-semibold">{t.team}:</span>
-              <span className="opacity-75">
+              <span className="text-[var(--velum-ink-muted)]">
                 {t.serviceCount} svc · ${t.monthlyCostUsd}/mo
               </span>
               {t.outageCount > 0 && (
-                <span className="text-[#dc2626] font-bold">· {t.outageCount} outage</span>
+                <span className="text-[var(--velum-danger)] font-bold">· {t.outageCount} outage</span>
               )}
             </button>
           ))}
@@ -786,13 +783,13 @@ export function AtlasTopologyCanvas({
       {!hasServiceCatalogData && (
         <div
           data-testid="atlas-empty-sre-starter-card"
-          className="shrink-0 mx-4 mt-3 p-3.5 rounded-[16px] border border-[#bfdbfe] dark:border-[#1e3a8a] bg-[#eff6ff]/70 dark:bg-[#172554]/50 flex flex-wrap items-center justify-between gap-3"
+          className="shrink-0 mx-4 mt-3 p-3.5 rounded-[10px] border border-[var(--velum-accent-brand)]/25 bg-[var(--velum-accent-brand-soft)] flex flex-wrap items-center justify-between gap-3"
         >
           <div>
             <div className="text-[12.5px] font-bold">
               Ready to explore Multi-Cloud SRE Topology &amp; Backstage Service Catalog?
             </div>
-            <div className="text-[11.5px] opacity-75">
+            <div className="text-[11.5px] text-[var(--velum-ink-muted)]">
               Load the 7-service Production SRE Starter with VPC boundaries, p99 SLO thresholds, and Packet Flow stories.
             </div>
           </div>
@@ -800,7 +797,7 @@ export function AtlasTopologyCanvas({
             type="button"
             data-testid="atlas-empty-load-sre-btn"
             onClick={onLoadTopologyTemplate}
-            className="h-8 px-3.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold cursor-pointer"
+            className="calque-btn-primary"
           >
             Load Production SRE Starter
           </button>
@@ -812,7 +809,7 @@ export function AtlasTopologyCanvas({
         ref={stageRef}
         onPointerDown={handleStagePointerDown}
         onWheel={handleStageWheel}
-        className={`flex-1 overflow-auto relative select-none ${
+        className={`flex-1 overflow-auto relative select-none velum-thin-scroll ${
           isPanning ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
@@ -843,7 +840,7 @@ export function AtlasTopologyCanvas({
                 key={zone.id}
                 data-testid={`atlas-vpc-zone-${zone.id}`}
                 style={{ left: zone.x, top: zone.y, width: zone.w, height: zone.h }}
-                className={`absolute z-[5] rounded-[16px] border-2 border-dashed border-[#000000]/25 dark:border-[#ffffff]/25 bg-[#f7f7f5]/55 dark:bg-[#141416]/65 transition-opacity ${
+                className={`absolute z-[5] rounded-[10px] border-2 border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/60 transition-opacity ${
                   zoneDimmed ? 'opacity-30' : 'opacity-100'
                 }`}
               >
@@ -851,7 +848,7 @@ export function AtlasTopologyCanvas({
                   onPointerDown={(e) => handleZonePointerDown(zone.label, e)}
                   data-testid={`atlas-vpc-drag-${zone.id}`}
                   title="Drag VPC boundary header to reposition network zone"
-                  className="px-3 py-1.5 flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing border-b border-dashed border-[#000000]/15 dark:border-[#ffffff]/15"
+                  className="px-3 py-1.5 flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing border-b border-dashed border-[var(--velum-border)]"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="font-mono text-[10px] uppercase tracking-[0.06em] font-bold truncate">
@@ -859,7 +856,7 @@ export function AtlasTopologyCanvas({
                     </span>
                   </div>
                   <span
-                    className={`px-1.5 py-0.5 rounded-[6px] border font-mono text-[9px] font-semibold shrink-0 ${cMeta.badgeClass}`}
+                    className={`px-1.5 py-0.5 rounded-[5px] border font-mono text-[9px] font-semibold shrink-0 ${cMeta.badgeClass}`}
                   >
                     {cMeta.label}
                   </span>
@@ -1057,10 +1054,10 @@ export function AtlasTopologyCanvas({
                   onSelectNode(node.id);
                   setContextMenu({ nodeId: node.id, x: e.clientX, y: e.clientY });
                 }}
-                className={`absolute z-20 rounded-[16px] px-3 py-2 flex flex-col justify-between transition-all cursor-pointer ${
+                className={`absolute z-20 rounded-[10px] px-3 py-2 flex flex-col justify-between transition-all cursor-pointer ${
                   darkCardBg ? 'text-[#ffffff]' : 'text-[#000000]'
                 } ${healthBorderClass} ${
-                  isSelected ? 'ring-2 ring-[#000000] dark:ring-[#ffffff] z-[25]' : ''
+                  isSelected ? 'ring-2 ring-[var(--velum-selection-halo)] z-[25]' : ''
                 } ${dimmed ? 'opacity-25' : 'opacity-100'}`}
               >
                 {/* Flash Match Ring */}
@@ -1068,7 +1065,7 @@ export function AtlasTopologyCanvas({
                   <span
                     data-testid="atlas-topo-flash-ring"
                     aria-hidden="true"
-                    className="pointer-events-none absolute -inset-1.5 rounded-[15px] border-2 border-[#2563eb] ring-4 ring-[#2563eb]/35"
+                    className="pointer-events-none absolute -inset-1.5 rounded-[12px] border-2 border-[#2563eb] ring-4 ring-[#2563eb]/35"
                   />
                 )}
 
@@ -1077,7 +1074,7 @@ export function AtlasTopologyCanvas({
                   <span
                     aria-hidden="true"
                     data-testid={`atlas-health-aura-${node.id}`}
-                    className={`pointer-events-none absolute -inset-1 rounded-[16px] border-2 ${
+                    className={`pointer-events-none absolute -inset-1 rounded-[12px] border-2 ${
                       effectiveHealth === 'outage'
                         ? 'border-[#dc2626]/75'
                         : 'border-[#d97706]/65'
@@ -1224,14 +1221,14 @@ export function AtlasTopologyCanvas({
         <div
           data-testid="atlas-topo-zoom-controls"
           onPointerDown={(e) => e.stopPropagation()}
-          className="fixed bottom-4 left-4 z-30 inline-flex items-center gap-0.5 p-1 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff]/95 dark:bg-[#141416]/95 shadow-md font-mono text-[11px]"
+          className="fixed bottom-4 left-4 z-30 inline-flex items-center gap-0.5 p-1 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-elevated)] backdrop-blur-md shadow-[var(--shadow-l2)] font-mono text-[11px]"
         >
           <button
             type="button"
             data-testid="atlas-topo-zoom-out"
             aria-label="Zoom out topology"
             onClick={() => setZoom((z) => Number(Math.max(0.45, z - 0.15).toFixed(2)))}
-            className="w-7 h-7 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-bold cursor-pointer"
+            className="w-7 h-7 rounded-[6px] hover:bg-[var(--velum-surface-hover)] font-bold cursor-pointer"
           >
             −
           </button>
@@ -1242,7 +1239,7 @@ export function AtlasTopologyCanvas({
               setZoom(1);
               setPan({ x: 0, y: 0 });
             }}
-            className="h-7 px-2 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] tabular-nums cursor-pointer"
+            className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-hover)] tabular-nums cursor-pointer"
             title="Reset zoom to 100%"
           >
             {Math.round(zoom * 100)}%
@@ -1252,7 +1249,7 @@ export function AtlasTopologyCanvas({
             data-testid="atlas-topo-zoom-in"
             aria-label="Zoom in topology"
             onClick={() => setZoom((z) => Number(Math.min(1.85, z + 0.15).toFixed(2)))}
-            className="w-7 h-7 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-bold cursor-pointer"
+            className="w-7 h-7 rounded-[6px] hover:bg-[var(--velum-surface-hover)] font-bold cursor-pointer"
           >
             +
           </button>
@@ -1260,7 +1257,7 @@ export function AtlasTopologyCanvas({
             type="button"
             data-testid="atlas-topo-zoom-fit"
             onClick={handleFitView}
-            className="h-7 px-2.5 rounded-[6px] border-l border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] font-semibold cursor-pointer"
+            className="h-7 px-2.5 rounded-[6px] border-l border-[var(--velum-border)] hover:bg-[var(--velum-surface-hover)] font-semibold cursor-pointer"
             title="Fit Topology View (Shift+1)"
           >
             Fit View (Shift+1)
@@ -1277,9 +1274,9 @@ export function AtlasTopologyCanvas({
             left: Math.min(contextMenu.x, (typeof window !== 'undefined' ? window.innerWidth : 1280) - 230),
             top: Math.min(contextMenu.y, (typeof window !== 'undefined' ? window.innerHeight : 800) - 290),
           }}
-          className="fixed z-50 w-56 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_4px_16px_rgba(0,0,0,0.06)] p-1.5 text-[12px] space-y-0.5"
+          className="fixed z-50 w-56 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-elevated)] backdrop-blur-md shadow-[var(--shadow-l3)] p-1.5 text-[12px] space-y-0.5 velum-animate-in"
         >
-          <div className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] opacity-55 truncate">
+          <div className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] truncate">
             {contextNode.title}
           </div>
           <button
@@ -1288,7 +1285,7 @@ export function AtlasTopologyCanvas({
               onUpdateAtlasState({ traceServiceId: contextNode.id, blastSourceId: null });
               setContextMenu(null);
             }}
-            className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+            className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-hover)] cursor-pointer"
           >
             Trace Dependencies
           </button>
@@ -1298,7 +1295,7 @@ export function AtlasTopologyCanvas({
               onUpdateAtlasState({ blastSourceId: contextNode.id, traceServiceId: null });
               setContextMenu(null);
             }}
-            className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[#fef2f2] dark:hover:bg-[#3f1515] text-[#b91c1c] dark:text-[#fca5a5] cursor-pointer"
+            className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] cursor-pointer"
           >
             Simulate Blast Radius
           </button>
@@ -1308,11 +1305,11 @@ export function AtlasTopologyCanvas({
               onAddService(contextNode.id);
               setContextMenu(null);
             }}
-            className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+            className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-hover)] cursor-pointer"
           >
             + Add Downstream Service
           </button>
-          <div className="my-1 border-t border-[#e6e6e6] dark:border-[#2a2a2e]" />
+          <div className="my-1 border-t border-[var(--velum-border)]" />
           <div className="px-2.5 py-1 flex items-center gap-1">
             {(['healthy', 'degraded', 'outage'] as AtlasServiceHealth[]).map((st) => (
               <button
@@ -1322,10 +1319,10 @@ export function AtlasTopologyCanvas({
                   onUpdateNode(contextNode.id, { healthStatus: st });
                   setContextMenu(null);
                 }}
-                className={`flex-1 h-6 rounded-[6px] border font-mono text-[10px] capitalize cursor-pointer ${
+                className={`flex-1 h-6 rounded-[5px] border font-mono text-[10px] capitalize cursor-pointer ${
                   (contextNode.healthStatus || 'healthy') === st
-                    ? 'bg-[#000000] text-[#ffffff] border-transparent'
-                    : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                    ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] border-transparent'
+                    : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-hover)]'
                 }`}
               >
                 {st}
@@ -1348,7 +1345,7 @@ export function AtlasTopologyCanvas({
               }
               setContextMenu(null);
             }}
-            className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+            className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-hover)] cursor-pointer"
           >
             Copy Runbook Link
           </button>
@@ -1359,7 +1356,7 @@ export function AtlasTopologyCanvas({
                 onUpdateNode(contextNode.id, { vpcBoundary: undefined });
                 setContextMenu(null);
               }}
-              className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+              className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-hover)] cursor-pointer"
             >
               Detach from VPC
             </button>
@@ -1371,7 +1368,7 @@ export function AtlasTopologyCanvas({
                 onDeleteNode(contextNode.id);
                 setContextMenu(null);
               }}
-              className="w-full text-left px-2.5 py-1.5 rounded-[8px] hover:bg-[#fef2f2] dark:hover:bg-[#3f1515] text-[#dc2626] font-medium cursor-pointer"
+              className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] font-medium cursor-pointer"
             >
               Delete Service
             </button>

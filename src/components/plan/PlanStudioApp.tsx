@@ -63,6 +63,11 @@ import { PlanItemInspector } from './PlanItemInspector';
 import { PlanPrioritizeView } from './PlanPrioritizeView';
 import { PlanInsightsView } from './PlanInsightsView';
 import { PlanOpsHubModal, PlanTriageDrawer } from './PlanOpsDrawers';
+import { StudioTopBar } from '../ui/StudioTopBar';
+import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
+import { StudioPopover } from '../ui/StudioPopover';
+import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
+import { LinkedSuiteSwitcher } from '../ui/LinkedSuiteSwitcher';
 
 export interface PlanStudioAppProps {
   scene: SceneDocument;
@@ -126,6 +131,7 @@ export function PlanStudioApp({
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [conflictsOpen, setConflictsOpen] = useState(false);
   const [moreOpsOpen, setMoreOpsOpen] = useState(false);
 
   // Drawers & Modals
@@ -150,8 +156,6 @@ export function PlanStudioApp({
   const undoActionRef = useRef<(() => void) | null>(null);
 
   const sceneIdRef = useRef(scene.id);
-  const boardMenuRef = useRef<HTMLDivElement | null>(null);
-  const templateMenuRef = useRef<HTMLDivElement | null>(null);
   const csvFileInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -165,6 +169,8 @@ export function PlanStudioApp({
       setMultiSelectedIds(new Set());
       setBoardMenuOpen(false);
       setTemplateMenuOpen(false);
+      setConflictsOpen(false);
+      setMoreOpsOpen(false);
     } else if (scene.title !== titleDraft) {
       setTitleDraft(scene.title);
     }
@@ -173,21 +179,6 @@ export function PlanStudioApp({
   useEffect(() => {
     document.title = `Calque Plan — ${scene.title}`;
   }, [scene.title]);
-
-  // Close menus on outside click
-  useEffect(() => {
-    if (!boardMenuOpen && !templateMenuOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (boardMenuOpen && boardMenuRef.current && !boardMenuRef.current.contains(e.target as Node)) {
-        setBoardMenuOpen(false);
-      }
-      if (templateMenuOpen && templateMenuRef.current && !templateMenuRef.current.contains(e.target as Node)) {
-        setTemplateMenuOpen(false);
-      }
-    };
-    window.addEventListener('pointerdown', onPointerDown);
-    return () => window.removeEventListener('pointerdown', onPointerDown);
-  }, [boardMenuOpen, templateMenuOpen]);
 
   const showToast = useCallback((msg: string, undoAction?: () => void) => {
     setToastMessage(msg);
@@ -492,6 +483,8 @@ export function PlanStudioApp({
         else if (triageOpen) setTriageOpen(false);
         else if (boardMenuOpen) setBoardMenuOpen(false);
         else if (templateMenuOpen) setTemplateMenuOpen(false);
+        else if (conflictsOpen) setConflictsOpen(false);
+        else if (moreOpsOpen) setMoreOpsOpen(false);
         else if (selectedItemId) setSelectedItemId(null);
         return;
       }
@@ -588,11 +581,13 @@ export function PlanStudioApp({
     aiModalOpen,
     boardMenuOpen,
     commitPlanState,
+    conflictsOpen,
     exportModalOpen,
     filteredItems,
     handleBulkUpdateItems,
     handleCreateItem,
     handleUpdateItem,
+    moreOpsOpen,
     multiSelectedIds,
     opsHubOpen,
     planState,
@@ -945,57 +940,50 @@ export function PlanStudioApp({
     e.target.value = '';
   };
 
-  const saveLabel =
-    localSaveStatus === 'error'
-      ? 'Save warning'
-      : cloudSyncStatus === 'saving' || localSaveStatus === 'saving'
-      ? 'Saving…'
-      : cloudSyncStatus === 'synced'
-      ? 'Synced'
-      : localSaveStatus === 'saved'
-      ? 'Saved locally'
-      : 'Ready';
-
   return (
     <div
       data-testid="plan-studio-app"
       className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      {/* DEDICATED CALQUE PLAN STUDIO TOP NAVBAR (48px Unified Chrome) */}
-      <header className="calque-header sm:px-4">
-        {/* Left: Back to Workspace, Plan Emblem, Editable Title & Board Switcher */}
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          <button
-            type="button"
-            onClick={onBackToWorkspace}
-            data-testid="plan-back-workspace"
-            aria-label="Back to Workspace"
-            className="calque-btn-secondary !px-2.5"
-          >
-            <IconArrowLeft size={14} />
-            <span className="hidden xl:inline">Workspace</span>
-          </button>
-
-          <div className="relative flex items-center gap-1.5 min-w-0" ref={boardMenuRef}>
+      {/* UNIFIED 44px CALQUE PLAN TOP BAR */}
+      <StudioTopBar
+        testId="plan-top-bar"
+        left={
+          <>
             <button
               type="button"
-              onClick={() => setBoardMenuOpen((v) => !v)}
-              aria-expanded={boardMenuOpen}
-              aria-label="Switch Calque Plan board"
-              className="flex items-center gap-1.5 h-8 px-2 rounded-[8px] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              onClick={onBackToWorkspace}
+              data-testid="plan-back-workspace"
+              aria-label="Back to Workspace"
+              className="calque-btn-secondary !h-[28px] !px-2"
             >
-              <VelumStudioEmblem app="plan" size={20} tileMode={appTheme === 'dark' ? 'dark' : 'light'} />
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold hidden sm:inline">
-                Plan
-              </span>
-              <IconChevronDown size={12} className="opacity-60" />
+              <IconArrowLeft size={14} />
+              <span className="hidden xl:inline">Workspace</span>
             </button>
 
-            {boardMenuOpen && (
-              <div
-                role="menu"
-                className="calque-inspector absolute left-0 top-10 w-64 p-1.5 z-50"
-              >
+            <StudioPopover
+              open={boardMenuOpen}
+              onOpenChange={setBoardMenuOpen}
+              align="left"
+              widthClass="w-64"
+              ariaLabel="Switch Calque Plan board"
+              trigger={
+                <button
+                  type="button"
+                  onClick={() => setBoardMenuOpen((v) => !v)}
+                  aria-expanded={boardMenuOpen}
+                  aria-label="Switch Calque Plan board"
+                  className="flex items-center gap-1.5 h-[28px] px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <VelumStudioEmblem app="plan" size={18} tileMode={appTheme === 'dark' ? 'dark' : 'light'} />
+                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-semibold hidden sm:inline">
+                    Plan
+                  </span>
+                  <IconChevronDown size={12} className="opacity-60" />
+                </button>
+              }
+            >
+              <div role="menu" className="text-[12px]">
                 <div className="px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Plan Boards ({planBoards.length})
                 </div>
@@ -1010,7 +998,7 @@ export function PlanStudioApp({
                           setBoardMenuOpen(false);
                           if (!active) onSwitchScene(board.id);
                         }}
-                        className={`w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                        className={`w-full text-left px-2.5 py-1.5 rounded-[6px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                           active
                             ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
                             : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
@@ -1029,7 +1017,7 @@ export function PlanStudioApp({
                     setBoardMenuOpen(false);
                     onCreatePlanBoard();
                   }}
-                  className="w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center gap-2 cursor-pointer"
+                  className="w-full text-left px-2.5 py-1.5 rounded-[6px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center gap-2 cursor-pointer"
                 >
                   <IconPlus size={14} />
                   <span>New Plan Board</span>
@@ -1047,7 +1035,7 @@ export function PlanStudioApp({
                         setBoardMenuOpen(false);
                         onPromoteBoard('board-to-deck');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 rounded-[6px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
                     >
                       <span>Present Live in Deck</span>
                       <IconArrowRight size={12} className="opacity-60" />
@@ -1059,7 +1047,7 @@ export function PlanStudioApp({
                         setBoardMenuOpen(false);
                         onPromoteBoard('board-to-atlas');
                       }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                      className="w-full text-left px-2.5 py-1.5 rounded-[6px] font-medium hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
                     >
                       <span>Map Concepts in Atlas</span>
                       <IconArrowRight size={12} className="opacity-60" />
@@ -1073,12 +1061,12 @@ export function PlanStudioApp({
                     setBoardMenuOpen(false);
                     onBackToMarketing();
                   }}
-                  className="w-full text-left px-2.5 py-2 rounded-[8px] text-[12px] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                  className="w-full text-left px-2.5 py-1.5 rounded-[6px] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                 >
                   Calque Plan Overview
                 </button>
               </div>
-            )}
+            </StudioPopover>
 
             <input
               type="text"
@@ -1091,163 +1079,157 @@ export function PlanStudioApp({
                   (e.currentTarget as HTMLInputElement).blur();
                 }
               }}
-              className="w-28 sm:w-40 xl:w-48 min-w-0 bg-transparent px-2 h-8 rounded-[8px] text-[13px] font-semibold truncate border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface-muted)] focus:outline-none"
+              className="w-24 sm:w-32 xl:w-36 2xl:w-52 min-w-0 bg-transparent px-2 h-[28px] rounded-[6px] text-[13px] font-semibold truncate border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] focus:bg-[var(--velum-surface-muted)] focus:outline-none"
             />
-          </div>
-        </div>
 
-        {/* Center: 6-Mode Synchronized View Switcher */}
-        <nav
-          aria-label="Plan views"
-          className="hidden lg:inline-flex calque-segment-track"
-        >
-          {VIEW_TABS.map((tab) => {
-            const active = planState.viewMode === tab.id;
-            return (
+            <StudioSyncIndicator
+              localSaveStatus={localSaveStatus}
+              cloudSyncStatus={cloudSyncStatus}
+            />
+          </>
+        }
+        center={
+          <StudioSegmentedControl
+            ariaLabel="Plan views"
+            value={planState.viewMode}
+            onChange={handleSetView}
+            options={VIEW_TABS.map((tab) => ({
+              id: tab.id,
+              label: tab.label,
+              shortLabel: tab.shortLabel,
+              shortcut: tab.shortcut,
+              testId: `plan-view-tab-${tab.id}`,
+            }))}
+          />
+        }
+        right={
+          <>
+            <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
+            <button
+              type="button"
+              onClick={handleOpenAiModal}
+              data-testid="plan-ai-open-btn"
+              className="calque-btn-secondary !h-[28px]"
+            >
+              <IconSpark size={13} className="text-[var(--velum-accent-brand)]" />
+              <span className="hidden sm:inline">AI Plan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setImportFeedback(null);
+                setExportModalOpen(true);
+              }}
+              data-testid="plan-export-open-btn"
+              aria-label="Export or import plan"
+              className="calque-btn-secondary !h-[28px]"
+            >
+              <IconDownload size={13} />
+              <span className="hidden xl:inline">Export</span>
+            </button>
+
+            <div className="flex items-center">
               <button
-                key={tab.id}
                 type="button"
-                data-testid={`plan-view-tab-${tab.id}`}
-                data-active={active ? 'true' : 'false'}
-                aria-pressed={active}
-                onClick={() => handleSetView(tab.id)}
-                className="calque-segment-btn"
+                onClick={() => handleCreateItem()}
+                data-testid="plan-new-item-btn"
+                className="calque-btn-primary !rounded-r-none !pl-2.5 !pr-2"
               >
-                <span>{tab.label}</span>
-                <span className="font-mono text-[10px] opacity-55 hidden xl:inline">{tab.shortcut}</span>
+                <IconPlus size={13} />
+                <span className="hidden sm:inline">New</span>
               </button>
-            );
-          })}
-        </nav>
-
-        {/* Right: Primary Actions (AI Co-Planner, Export, New Item + Templates, Theme) */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className="hidden 2xl:inline font-mono text-[10.5px] text-[var(--velum-ink-muted)] whitespace-nowrap">
-            {saveLabel}
-          </span>
-
-          <button
-            type="button"
-            onClick={handleOpenAiModal}
-            data-testid="plan-ai-open-btn"
-            className="calque-btn-secondary !bg-[var(--velum-surface-muted)]/70"
-          >
-            <IconSpark size={14} className="text-[var(--velum-accent)]" />
-            <span className="hidden sm:inline">AI Plan</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setImportFeedback(null);
-              setExportModalOpen(true);
-            }}
-            data-testid="plan-export-open-btn"
-            aria-label="Export or import plan"
-            className="calque-btn-secondary"
-          >
-            <IconDownload size={14} />
-            <span className="hidden xl:inline">Export</span>
-          </button>
-
-          <div className="relative flex items-center" ref={templateMenuRef}>
-            <button
-              type="button"
-              onClick={() => handleCreateItem()}
-              data-testid="plan-new-item-btn"
-              className="calque-btn-primary !rounded-r-none !pl-3 !pr-2"
-            >
-              <IconPlus size={14} />
-              <span className="hidden sm:inline">New</span>
-            </button>
-            <button
-              type="button"
-              aria-label="New item from template"
-              onClick={() => setTemplateMenuOpen((v) => !v)}
-              className="h-8 px-1.5 rounded-r-[8px] border-l border-white/20 dark:border-black/20 bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] flex items-center justify-center cursor-pointer transition-colors"
-            >
-              <IconChevronDown size={12} />
-            </button>
-            {templateMenuOpen && (
-              <div className="calque-inspector absolute right-0 top-10 w-48 p-1 z-50 text-[12px]">
-                <div className="px-2.5 py-1 font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
-                  Item Templates
-                </div>
-                {(
-                  [
-                    ['epic', 'Product Epic (3 subtasks)'],
-                    ['bug', 'Bug Report (P0 · 4h SLA)'],
-                    ['security', 'Security Audit'],
-                    ['task', 'Standard Task'],
-                  ] as [PlanItemTemplateKind, string][]
-                ).map(([tpl, label]) => (
+              <StudioPopover
+                open={templateMenuOpen}
+                onOpenChange={setTemplateMenuOpen}
+                align="right"
+                widthClass="w-48"
+                ariaLabel="New item from template"
+                trigger={
                   <button
-                    key={tpl}
                     type="button"
-                    onClick={() => {
-                      setTemplateMenuOpen(false);
-                      handleCreateItem({ template: tpl });
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                    aria-label="New item from template"
+                    aria-expanded={templateMenuOpen}
+                    onClick={() => setTemplateMenuOpen((v) => !v)}
+                    className="h-[28px] px-1.5 rounded-r-[6px] border-l border-white/20 bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] flex items-center justify-center cursor-pointer transition-colors"
                   >
-                    {label}
+                    <IconChevronDown size={12} />
                   </button>
-                ))}
-              </div>
-            )}
-          </div>
+                }
+              >
+                <div className="text-[12px] space-y-0.5">
+                  <div className="px-2.5 py-1 font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                    Item Templates
+                  </div>
+                  {(
+                    [
+                      ['epic', 'Product Epic (3 subtasks)'],
+                      ['bug', 'Bug Report (P0 · 4h SLA)'],
+                      ['security', 'Security Audit'],
+                      ['task', 'Standard Task'],
+                    ] as [PlanItemTemplateKind, string][]
+                  ).map(([tpl, label]) => (
+                    <button
+                      key={tpl}
+                      type="button"
+                      onClick={() => {
+                        setTemplateMenuOpen(false);
+                        handleCreateItem({ template: tpl });
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </StudioPopover>
+            </div>
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="w-8 h-8 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
-          >
-            {appTheme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
-          </button>
-        </div>
-      </header>
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={appTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              className="calque-icon-btn !h-[28px] !w-[28px]"
+            >
+              {appTheme === 'dark' ? <IconSun size={14} /> : <IconMoon size={14} />}
+            </button>
+          </>
+        }
+      />
 
       {/* MOBILE / TABLET VIEW SWITCHER STRIP (< lg) */}
-      <div className="lg:hidden shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] px-3 py-1.5 flex items-center gap-1 overflow-x-auto">
-        {VIEW_TABS.map((tab) => {
-          const active = planState.viewMode === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => handleSetView(tab.id)}
-              aria-pressed={active}
-              className={`h-7 px-3 rounded-[8px] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-                active
-                  ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                  : 'text-[#000000]/75 dark:text-[#ffffff]/75'
-              }`}
-            >
-              {tab.shortLabel}
-            </button>
-          );
-        })}
+      <div className="lg:hidden shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] px-3 py-1.5 flex items-center overflow-x-auto no-scrollbar">
+        <StudioSegmentedControl
+          size="sm"
+          ariaLabel="Plan views"
+          value={planState.viewMode}
+          onChange={handleSetView}
+          options={VIEW_TABS.map((tab) => ({
+            id: tab.id,
+            label: tab.shortLabel,
+            testId: `plan-mobile-tab-${tab.id}`,
+          }))}
+        />
       </div>
 
-      {/* SLIM PROGRESSIVE UTILITY STRIP + COLLAPSIBLE FILTER DRAWER */}
-      <div className="shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] px-3 sm:px-4 py-1 flex items-center justify-between gap-2 select-none">
+      {/* SLIM 40px PROGRESSIVE UTILITY STRIP */}
+      <div className="h-[40px] shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-bg)] px-3 sm:px-3.5 flex items-center justify-between gap-2 select-none">
         <div className="flex items-center gap-1.5 min-w-0">
           <button
             type="button"
             data-testid="plan-filters-toggle-btn"
             aria-pressed={filtersOpen || hasActiveFilters}
             onClick={() => setFiltersOpen((v) => !v)}
-            className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
+            className={`h-7 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
               filtersOpen || hasActiveFilters
-                ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                ? 'border-[var(--velum-accent-brand)]/40 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
                 : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
             }`}
           >
             <IconSearch size={12} />
             <span>Filters</span>
             {hasActiveFilters && (
-              <span className="font-mono text-[10px] px-1 rounded bg-[var(--velum-accent)] text-[var(--velum-on-accent)] tabular-nums">
+              <span className="font-mono text-[10px] px-1 rounded bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] tabular-nums">
                 {filteredItems.length}
               </span>
             )}
@@ -1260,9 +1242,9 @@ export function PlanStudioApp({
               data-testid="plan-critical-path-toggle"
               aria-pressed={planState.showCriticalPath}
               title="Toggle Critical Path analysis on timeline"
-              className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`h-7 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 planState.showCriticalPath
-                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                  ? 'border-[var(--velum-accent-brand)]/40 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-semibold'
                   : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
               }`}
             >
@@ -1271,7 +1253,7 @@ export function PlanStudioApp({
           )}
 
           <div
-            className="hidden xl:flex items-center gap-1.5 pl-1 font-mono opacity-70 whitespace-nowrap tabular-nums text-[11px] text-[var(--velum-ink-muted)]"
+            className="hidden xl:flex items-center gap-1.5 pl-1.5 font-mono whitespace-nowrap tabular-nums text-[11px] text-[var(--velum-ink-muted)]"
             data-testid="plan-metrics-strip"
           >
             {hasActiveFilters ? (
@@ -1286,23 +1268,27 @@ export function PlanStudioApp({
           </div>
         </div>
 
-        {/* Right: Triage Inbox, Updates, Conflict Banner & More Ops */}
-        <div className="flex items-center gap-1.5 text-[11.5px] shrink-0 relative">
+        {/* Right: Quiet Triage Inbox, Updates, Conflict Popover & Ops Popover */}
+        <div className="flex items-center gap-1.5 text-[11.5px] shrink-0">
           <button
             type="button"
             data-testid="plan-triage-open-btn"
             title="Open Triage Inbox (Shortcut: T)"
             onClick={() => setTriageOpen(true)}
-            className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
-              hasBreachedTriageSla
-                ? 'border-[#dc2626] bg-red-50 text-[#dc2626] dark:bg-red-950/30 dark:text-red-300 font-semibold'
-                : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-            }`}
+            className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
           >
-            <Inbox className="w-3.5 h-3.5" />
+            {hasBreachedTriageSla ? (
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-danger)] shrink-0" aria-hidden="true" />
+            ) : (
+              <Inbox className="w-3.5 h-3.5 opacity-75" />
+            )}
             <span>Triage</span>
-            <span className="font-mono text-[10.5px] font-bold tabular-nums">
-              ({metrics.triageCount})
+            <span
+              className={`font-mono text-[10.5px] font-semibold tabular-nums ${
+                hasBreachedTriageSla ? 'text-[var(--velum-danger)]' : 'text-[var(--velum-ink-muted)]'
+              }`}
+            >
+              {metrics.triageCount}
             </span>
           </button>
 
@@ -1314,91 +1300,129 @@ export function PlanStudioApp({
               setOpsHubTab('updates');
               setOpsHubOpen(true);
             }}
-            className="h-6.5 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+            className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
           >
-            <Layers className="w-3.5 h-3.5" />
+            <Layers className="w-3.5 h-3.5 opacity-75" />
             <span className="hidden sm:inline">Updates</span>
           </button>
 
           {analysis.conflictEdges.length > 0 ? (
-            <div
-              data-testid="plan-conflict-banner"
-              className="flex items-center gap-1.5 px-2 py-0.5 h-6.5 rounded-[6px] border border-[#dc2626]/40 bg-[#f3c9b6]/45 dark:bg-[#7f1d1d]/30 text-[#991b1b] dark:text-[#fca5a5] font-mono shrink-0"
+            <StudioPopover
+              open={conflictsOpen}
+              onOpenChange={setConflictsOpen}
+              align="right"
+              widthClass="w-72"
+              ariaLabel="Dependency schedule conflicts"
+              trigger={
+                <button
+                  type="button"
+                  data-testid="plan-conflict-banner"
+                  aria-expanded={conflictsOpen}
+                  onClick={() => setConflictsOpen((v) => !v)}
+                  className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-danger)]/35 bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors hover:border-[var(--velum-danger)]/60"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-danger)] shrink-0" />
+                  <span className="font-mono font-semibold tabular-nums">
+                    {analysis.conflictEdges.length} {analysis.conflictEdges.length === 1 ? 'conflict' : 'conflicts'}
+                  </span>
+                  <IconChevronDown size={11} className="opacity-70" />
+                </button>
+              }
             >
-              <span className="font-semibold text-[11px] whitespace-nowrap tabular-nums">
-                {analysis.conflictEdges.length} conflicts
-              </span>
-              <button
-                type="button"
-                onClick={handleCascadeShiftDownstream}
-                data-testid="plan-cascade-shift-btn"
-                title="Shift downstream blockers forward (+weeks)"
-                className="px-2 py-0.5 rounded-[4px] bg-[#dc2626] text-[#ffffff] text-[10.5px] font-semibold whitespace-nowrap cursor-pointer hover:bg-red-700 shrink-0"
-              >
-                Cascade Shift (+{cascadePreview?.maxShiftWeeks || 1}w)
-              </button>
-              <button
-                type="button"
-                onClick={handleAutoResolveConflicts}
-                data-testid="plan-auto-resolve-btn"
-                className="px-2 py-0.5 rounded-[4px] bg-[var(--velum-ink)] text-[var(--velum-canvas)] text-[10.5px] font-semibold whitespace-nowrap cursor-pointer hover:opacity-90 shrink-0"
-              >
-                Auto-Resolve
-              </button>
-            </div>
+              <div className="p-2 space-y-2.5 text-[12px]">
+                <div className="space-y-0.5">
+                  <div className="font-semibold text-[var(--velum-ink)]">
+                    {analysis.conflictEdges.length} Finish-to-Start Overlap{analysis.conflictEdges.length === 1 ? '' : 's'}
+                  </div>
+                  <p className="text-[11.5px] text-[var(--velum-ink-muted)] leading-snug">
+                    Downstream items start before an upstream blocker completes. Shift conflicted timelines forward to align dependencies.
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1.5 pt-1 border-t border-[var(--velum-border)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConflictsOpen(false);
+                      handleCascadeShiftDownstream();
+                    }}
+                    data-testid="plan-cascade-shift-btn"
+                    className="w-full h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11.5px] font-medium flex items-center justify-between cursor-pointer transition-colors"
+                  >
+                    <span>Cascade Shift</span>
+                    <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)]">
+                      +{cascadePreview?.maxShiftWeeks || 1}w
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConflictsOpen(false);
+                      handleAutoResolveConflicts();
+                    }}
+                    data-testid="plan-auto-resolve-btn"
+                    className="w-full h-7 px-2.5 rounded-[6px] bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] text-[11.5px] font-medium cursor-pointer transition-colors"
+                  >
+                    Auto-Resolve All Conflicts
+                  </button>
+                </div>
+              </div>
+            </StudioPopover>
           ) : (
             <span
               data-testid="plan-conflicts-clear"
-              className="hidden sm:inline text-[11px] font-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap shrink-0 px-1"
+              className="hidden sm:inline text-[11px] font-mono text-[var(--velum-pine)] whitespace-nowrap shrink-0 px-1"
             >
               0 conflicts
             </span>
           )}
 
-          <div className="relative">
-            <button
-              type="button"
-              data-testid="plan-more-ops-btn"
-              aria-expanded={moreOpsOpen}
-              onClick={() => setMoreOpsOpen((v) => !v)}
-              className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
-            >
-              <span>Ops</span>
-              <IconChevronDown size={11} className="opacity-60" />
-            </button>
-            {moreOpsOpen && (
-              <div
-                role="menu"
-                className="calque-inspector absolute right-0 top-8 w-56 p-1.5 z-50 text-[12px] space-y-0.5 shadow-lg"
+          <StudioPopover
+            open={moreOpsOpen}
+            onOpenChange={setMoreOpsOpen}
+            align="right"
+            widthClass="w-56"
+            ariaLabel="More plan operations"
+            trigger={
+              <button
+                type="button"
+                data-testid="plan-more-ops-btn"
+                aria-expanded={moreOpsOpen}
+                onClick={() => setMoreOpsOpen((v) => !v)}
+                className="h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
               >
+                <span>Ops</span>
+                <IconChevronDown size={11} className="opacity-60" />
+              </button>
+            }
+          >
+            <div role="menu" className="text-[12px] space-y-0.5">
+              <button
+                type="button"
+                data-testid="plan-stress-test-btn"
+                onClick={() => {
+                  setMoreOpsOpen(false);
+                  const stressed = injectPlanDemoStressTest(planState);
+                  commitPlanState(stressed);
+                  showToast('Triggered dependency conflict & P0 SLA breach simulation');
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+              >
+                Simulate Schedule Conflict
+              </button>
+              {analysis.conflictEdges.length > 0 && (
                 <button
                   type="button"
-                  data-testid="plan-stress-test-btn"
                   onClick={() => {
                     setMoreOpsOpen(false);
-                    const stressed = injectPlanDemoStressTest(planState);
-                    commitPlanState(stressed);
-                    showToast('Triggered dependency conflict & P0 SLA breach simulation');
+                    handleAutoResolveConflicts();
                   }}
-                  className="w-full text-left px-2.5 py-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                  className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                 >
-                  Simulate Schedule Conflict
+                  Auto-Resolve All Conflicts
                 </button>
-                {analysis.conflictEdges.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMoreOpsOpen(false);
-                      handleAutoResolveConflicts();
-                    }}
-                    className="w-full text-left px-2.5 py-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
-                  >
-                    Auto-Resolve All Conflicts
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          </StudioPopover>
         </div>
       </div>
 
@@ -1548,7 +1572,7 @@ export function PlanStudioApp({
                 type="button"
                 data-testid="plan-reset-filters-btn"
                 onClick={handleClearAllFilters}
-                className="h-8 px-4 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium hover:opacity-90 cursor-pointer"
+                className="calque-btn-primary !h-8 !px-4"
               >
                 Reset Filters ×
               </button>
@@ -1642,12 +1666,12 @@ export function PlanStudioApp({
         {multiSelectedIds.size >= 2 && (
           <div
             data-testid="plan-floating-bulk-bar"
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-[16px] bg-[#111113] text-[#ffffff] shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-neutral-700 flex items-center gap-3 text-[12px] animate-in fade-in slide-in-from-bottom-2 duration-150"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-3.5 py-2 rounded-[10px] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] border border-[var(--velum-border-strong)] flex items-center gap-2.5 text-[12px] velum-animate-in"
           >
-            <span className="font-semibold">{multiSelectedIds.size} items selected</span>
-            <div className="h-4 w-px bg-neutral-700" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-neutral-400 text-[11px]">Priority:</span>
+            <span className="font-semibold tabular-nums">{multiSelectedIds.size} selected</span>
+            <div className="h-4 w-px bg-[var(--velum-border)]" />
+            <div className="flex items-center gap-1">
+              <span className="text-[var(--velum-ink-muted)] text-[11px]">Priority:</span>
               {(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => (
                 <button
                   key={p}
@@ -1657,15 +1681,15 @@ export function PlanStudioApp({
                     handleBulkUpdateItems(ids, { priority: p });
                     showToast(`Updated ${ids.length} items to ${p.toUpperCase()}`);
                   }}
-                  className="px-2 py-0.5 rounded-[4px] bg-neutral-800 hover:bg-neutral-700 font-mono text-[10.5px] uppercase cursor-pointer"
+                  className="px-2 py-0.5 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] font-mono text-[10.5px] uppercase cursor-pointer"
                 >
                   {p}
                 </button>
               ))}
             </div>
-            <div className="h-4 w-px bg-neutral-700" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-neutral-400 text-[11px]">Status:</span>
+            <div className="h-4 w-px bg-[var(--velum-border)]" />
+            <div className="flex items-center gap-1">
+              <span className="text-[var(--velum-ink-muted)] text-[11px]">Status:</span>
               {(['planned', 'in_progress', 'review', 'done'] as PlanStatus[]).map((st) => (
                 <button
                   key={st}
@@ -1675,24 +1699,24 @@ export function PlanStudioApp({
                     handleBulkUpdateItems(ids, { status: st });
                     showToast(`Moved ${ids.length} items to ${PLAN_STATUS_LABELS[st]}`);
                   }}
-                  className="px-2 py-0.5 rounded-[4px] bg-neutral-800 hover:bg-neutral-700 text-[10.5px] cursor-pointer"
+                  className="px-2 py-0.5 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[10.5px] cursor-pointer"
                 >
                   {PLAN_STATUS_LABELS[st]}
                 </button>
               ))}
             </div>
-            <div className="h-4 w-px bg-neutral-700" />
+            <div className="h-4 w-px bg-[var(--velum-border)]" />
             <button
               type="button"
               onClick={() => handleBulkDeleteItems(Array.from(multiSelectedIds))}
-              className="px-2.5 py-1 rounded-[6px] bg-red-600 hover:bg-red-700 text-white font-medium text-[11px] cursor-pointer"
+              className="px-2.5 py-1 rounded-[6px] bg-[var(--velum-danger)] text-white font-medium text-[11px] cursor-pointer hover:opacity-90"
             >
               Delete
             </button>
             <button
               type="button"
               onClick={() => setMultiSelectedIds(new Set())}
-              className="p-1 hover:bg-neutral-800 rounded-full cursor-pointer ml-1"
+              className="p-1 hover:bg-[var(--velum-surface-muted)] rounded-[6px] cursor-pointer"
               aria-label="Clear selection"
             >
               <IconClose size={13} />
@@ -1700,22 +1724,18 @@ export function PlanStudioApp({
           </div>
         )}
 
-        {/* RIGHT INSPECTOR DRAWER */}
-        {selectedItem && (
-          <div className="fixed inset-y-14 right-0 z-30 w-full sm:static sm:inset-auto sm:w-auto flex">
-            <PlanItemInspector
-              item={selectedItem}
-              state={planState}
-              analysis={analysis}
-              allScenes={allScenes}
-              onClose={() => setSelectedItemId(null)}
-              onUpdate={(patch) => handleUpdateItem(selectedItem.id, patch)}
-              onUpdateAnyItem={handleUpdateItem}
-              onDelete={() => handleDeleteItem(selectedItem.id)}
-              onOpenLinkedScene={(linkedId) => onSwitchScene(linkedId)}
-            />
-          </div>
-        )}
+        {/* RIGHT INSPECTOR SLIDE-OVER DRAWER */}
+        <PlanItemInspector
+          item={selectedItem}
+          state={planState}
+          analysis={analysis}
+          allScenes={allScenes}
+          onClose={() => setSelectedItemId(null)}
+          onUpdate={(patch) => selectedItem && handleUpdateItem(selectedItem.id, patch)}
+          onUpdateAnyItem={handleUpdateItem}
+          onDelete={() => selectedItem && handleDeleteItem(selectedItem.id)}
+          onOpenLinkedScene={(linkedId) => onSwitchScene(linkedId)}
+        />
 
         {/* TRANSIENT ACTION TOAST WITH UNDO */}
         {toastMessage && (
@@ -1723,7 +1743,7 @@ export function PlanStudioApp({
             role="status"
             aria-live="polite"
             data-testid="plan-toast"
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12.5px] font-medium shadow-lg whitespace-nowrap flex items-center gap-3"
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-[10px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[12px] font-medium shadow-[var(--shadow-l3)] whitespace-nowrap flex items-center gap-3"
           >
             <span>{toastMessage}</span>
             {undoActionRef.current && (
@@ -1735,7 +1755,7 @@ export function PlanStudioApp({
                   undoActionRef.current = null;
                   setToastMessage(null);
                 }}
-                className="px-2 py-0.5 rounded-full bg-white/20 dark:bg-black/20 hover:bg-white/30 dark:hover:bg-black/30 text-[11px] font-bold uppercase tracking-wider cursor-pointer"
+                className="px-2 py-0.5 rounded-[5px] bg-white/15 hover:bg-white/25 text-[10.5px] font-bold uppercase tracking-wider cursor-pointer"
               >
                 Undo
               </button>
@@ -1784,7 +1804,7 @@ export function PlanStudioApp({
       {/* AI CO-PLANNER MODAL (Real Gemini Interactions API + Offline Blueprint) */}
       {aiModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#000000]/45 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
           onClick={() => setAiModalOpen(false)}
         >
           <div
@@ -1793,16 +1813,16 @@ export function PlanStudioApp({
             aria-labelledby="plan-ai-modal-title"
             data-testid="plan-ai-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden flex flex-col max-h-[86vh]"
+            className="w-full max-w-xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[86vh]"
           >
-            <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-3">
+            <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <IconSpark size={16} />
+                <IconSpark size={16} className="text-[var(--velum-accent-brand)]" />
                 <div>
-                  <h2 id="plan-ai-modal-title" className="text-[15px] font-semibold">
+                  <h2 id="plan-ai-modal-title" className="text-[14.5px] font-semibold">
                     AI Co-Planner — Initiative Breakdown
                   </h2>
-                  <p className="text-[12px] opacity-65">
+                  <p className="text-[12px] text-[var(--velum-ink-muted)]">
                     Decompose an objective into dependency-linked epics, RICE scores, and subtasks.
                   </p>
                 </div>
@@ -1811,16 +1831,16 @@ export function PlanStudioApp({
                 type="button"
                 onClick={() => setAiModalOpen(false)}
                 aria-label="Close AI Co-Planner"
-                className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+                className="w-7 h-7 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center cursor-pointer"
               >
-                <IconClose size={15} />
+                <IconClose size={14} />
               </button>
             </div>
 
             <form onSubmit={handleGenerateAiPlan} className="p-5 space-y-4 overflow-y-auto">
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <label className="sm:col-span-3 block space-y-1">
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-65">
+                  <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                     Initiative Objective
                   </span>
                   <input
@@ -1830,12 +1850,12 @@ export function PlanStudioApp({
                     value={aiGoalInput}
                     onChange={(e) => setAiGoalInput(e.target.value)}
                     placeholder="e.g. Zero-Downtime Postgres Sharding"
-                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-3 py-2 text-[13px] focus:outline-none focus:border-[#000000] dark:focus:border-[#ffffff]"
+                    className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-3 py-2 text-[13px] focus:outline-none focus:border-[var(--velum-accent-brand)]"
                   />
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-65">
+                  <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                     Start Week
                   </span>
                   <input
@@ -1844,20 +1864,20 @@ export function PlanStudioApp({
                     max={20}
                     value={aiStartWeek}
                     onChange={(e) => setAiStartWeek(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] px-3 py-2 text-[13px] font-mono"
+                    className="w-full rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] px-3 py-2 text-[13px] font-mono"
                   />
                 </label>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12px] opacity-65">
+                <span className="text-[12px] text-[var(--velum-ink-muted)]">
                   Starts {formatWeekLabel(aiStartWeek)} · Auto-links Finish-to-Start blockers
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={handleGenerateLocalBlueprint}
-                    className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer whitespace-nowrap"
+                    className="calque-btn-secondary !h-8"
                   >
                     Offline Blueprint
                   </button>
@@ -1865,7 +1885,7 @@ export function PlanStudioApp({
                     type="submit"
                     disabled={aiLoading}
                     data-testid="plan-ai-generate-btn"
-                    className="h-8 px-3.5 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    className="calque-btn-primary !h-8 !px-3.5 disabled:opacity-50"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     {aiLoading ? 'Generating…' : 'Generate with AI'}
@@ -1874,32 +1894,32 @@ export function PlanStudioApp({
               </div>
 
               {aiError && (
-                <div className="rounded-[8px] border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30 px-3 py-2 text-[12px] text-red-700 dark:text-red-300">
+                <div className="rounded-[6px] border border-[var(--velum-danger)]/35 bg-[var(--velum-danger-soft)] px-3 py-2 text-[12px] text-[var(--velum-danger)]">
                   {aiError} You can retry or click <strong>Offline Blueprint</strong> above.
                 </div>
               )}
 
               {aiPreviewItems.length > 0 && (
                 <div className="space-y-2 pt-1">
-                  <div className="flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-65">
+                  <div className="flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                     <span>Preview ({aiPreviewItems.length} Linked Work Items)</span>
                     {aiSourceLabel && <span>{aiSourceLabel}</span>}
                   </div>
-                  <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] divide-y divide-[#e6e6e6] dark:divide-[#2a2a2e]">
+                  <div className="rounded-[8px] border border-[var(--velum-border)] divide-y divide-[var(--velum-border)]">
                     {aiPreviewItems.map((it) => {
                       const sq = planState.squads.find((s) => s.id === it.squadId);
                       return (
                         <div key={it.id} className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-[12.5px]">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="font-mono text-[10.5px] opacity-65">{it.key}</span>
+                              <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)]">{it.key}</span>
                               <span className="font-semibold truncate">{it.title}</span>
                             </div>
-                            <div className="text-[11px] opacity-65 mt-0.5">
+                            <div className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">
                               {sq?.name || 'Squad'} · {formatWeekLabel(it.startWeek)} ({it.durationWeeks}w) · {it.points} pts · {PLAN_STATUS_LABELS[it.status]}
                             </div>
                           </div>
-                          <span className="font-mono text-[10px] uppercase opacity-60 shrink-0">
+                          <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)] shrink-0">
                             {it.kind}
                           </span>
                         </div>
@@ -1909,11 +1929,11 @@ export function PlanStudioApp({
                 </div>
               )}
 
-              <div className="pt-2 border-t border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-end gap-2">
+              <div className="pt-3 border-t border-[var(--velum-border)] flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setAiModalOpen(false)}
-                  className="h-9 px-4 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[12.5px] font-medium hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer"
+                  className="calque-btn-secondary !h-8 !px-3.5"
                 >
                   Cancel
                 </button>
@@ -1922,7 +1942,7 @@ export function PlanStudioApp({
                   disabled={aiPreviewItems.length === 0}
                   onClick={handleInsertAiItems}
                   data-testid="plan-ai-insert-btn"
-                  className="h-9 px-4 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12.5px] font-semibold disabled:opacity-40 cursor-pointer"
+                  className="calque-btn-primary !h-8 !px-3.5 disabled:opacity-40"
                 >
                   Insert {aiPreviewItems.length} Items into Plan
                 </button>
@@ -1935,7 +1955,7 @@ export function PlanStudioApp({
       {/* EXPORT / IMPORT / STAKEHOLDER ROADMAP MODAL */}
       {exportModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#000000]/45 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
           onClick={() => setExportModalOpen(false)}
         >
           <div
@@ -1944,14 +1964,14 @@ export function PlanStudioApp({
             aria-labelledby="plan-export-modal-title"
             data-testid="plan-export-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
+            className="w-full max-w-lg rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] overflow-hidden"
           >
-            <div className="px-5 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-3">
+            <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-3">
               <div>
-                <h2 id="plan-export-modal-title" className="text-[15px] font-semibold">
+                <h2 id="plan-export-modal-title" className="text-[14.5px] font-semibold">
                   Export, Import &amp; Stakeholder Roadmap
                 </h2>
-                <p className="text-[12px] opacity-65">
+                <p className="text-[12px] text-[var(--velum-ink-muted)]">
                   Round-trip CSV schedules, share a stakeholder-safe roadmap brief, or download JSON.
                 </p>
               </div>
@@ -1959,17 +1979,17 @@ export function PlanStudioApp({
                 type="button"
                 onClick={() => setExportModalOpen(false)}
                 aria-label="Close export modal"
-                className="w-8 h-8 rounded-full hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+                className="w-7 h-7 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-center cursor-pointer"
               >
-                <IconClose size={15} />
+                <IconClose size={14} />
               </button>
             </div>
 
             <div className="p-5 space-y-4 text-[13px]">
               {/* CSV Export & Import */}
-              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-4 space-y-3">
+              <div className="rounded-[8px] border border-[var(--velum-border)] p-4 space-y-3">
                 <div className="font-semibold">CSV Schedule Sync (includes RICE &amp; ARR)</div>
-                <p className="text-[12px] opacity-70">
+                <p className="text-[12px] text-[var(--velum-ink-muted)]">
                   Export all {planState.items.length} work items to spreadsheets or import rows directly into this roadmap.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1977,7 +1997,7 @@ export function PlanStudioApp({
                     type="button"
                     onClick={handleExportCsv}
                     data-testid="plan-export-csv-btn"
-                    className="h-8 px-3 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                    className="calque-btn-primary !h-8"
                   >
                     <IconDownload size={13} />
                     <span>Download CSV</span>
@@ -1986,7 +2006,7 @@ export function PlanStudioApp({
                     type="button"
                     onClick={() => csvFileInputRef.current?.click()}
                     data-testid="plan-import-csv-btn"
-                    className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
+                    className="calque-btn-secondary !h-8"
                   >
                     <IconUpload size={13} />
                     <span>Import CSV</span>
@@ -2000,14 +2020,14 @@ export function PlanStudioApp({
                   />
                 </div>
                 {importFeedback && (
-                  <p className="text-[12px] font-mono text-[#166534] dark:text-[#86efac]">
+                  <p className="text-[12px] font-mono text-[var(--velum-pine)]">
                     {importFeedback}
                   </p>
                 )}
               </div>
 
               {/* Markdown Executive / Stakeholder Digest */}
-              <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-4 space-y-3">
+              <div className="rounded-[8px] border border-[var(--velum-border)] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-semibold">Roadmap Digest (Markdown)</div>
                   <label className="inline-flex items-center gap-1.5 text-[11.5px] cursor-pointer">
@@ -2015,12 +2035,12 @@ export function PlanStudioApp({
                       type="checkbox"
                       checked={stakeholderSafeExport}
                       onChange={(e) => setStakeholderSafeExport(e.target.checked)}
-                      className="accent-black dark:accent-white"
+                      className="accent-[var(--velum-accent-brand)]"
                     />
                     <span>Stakeholder-safe (hide points &amp; triage)</span>
                   </label>
                 </div>
-                <p className="text-[12px] opacity-70">
+                <p className="text-[12px] text-[var(--velum-ink-muted)]">
                   {stakeholderSafeExport
                     ? 'Generates a clean executive milestone brief hiding internal story points, triage queue, and bug tickets.'
                     : 'Includes completion %, critical path duration, schedule conflicts, RICE scores, and customer ARR.'}
@@ -2030,7 +2050,7 @@ export function PlanStudioApp({
                     type="button"
                     onClick={handleCopyMarkdownDigest}
                     data-testid="plan-copy-digest-btn"
-                    className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
+                    className="calque-btn-secondary !h-8"
                   >
                     {digestCopied ? <IconCheck size={13} /> : <IconCopy size={13} />}
                     <span>{digestCopied ? 'Copied Digest' : 'Copy Markdown'}</span>
@@ -2038,7 +2058,7 @@ export function PlanStudioApp({
                   <button
                     type="button"
                     onClick={handleDownloadMarkdownDigest}
-                    className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer"
+                    className="calque-btn-secondary !h-8"
                   >
                     <IconDownload size={13} />
                     <span>Download .md</span>
@@ -2046,7 +2066,7 @@ export function PlanStudioApp({
                   <button
                     type="button"
                     onClick={handleExportJson}
-                    className="h-8 px-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-[12px] font-medium cursor-pointer"
+                    className="calque-btn-secondary !h-8"
                   >
                     Download JSON
                   </button>

@@ -81,7 +81,7 @@ export function WireframeCodeExportModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-6xl rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] p-6 shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[#000000] dark:text-[#ffffff] space-y-4"
+        className="w-full max-w-6xl rounded-[14px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] p-6 shadow-2xl text-[#000000] dark:text-[#ffffff] space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
@@ -107,7 +107,7 @@ export function WireframeCodeExportModal({
                   type="button"
                   data-testid={`wireframe-width-${preset.id}`}
                   onClick={() => setWidthMode(preset.id)}
-                  className={`px-2.5 py-1 rounded-[8px] text-[11px] font-medium cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors ${
                     widthMode === preset.id
                       ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                       : 'text-[#52525b] dark:text-[#a1a1aa] hover:text-[#000000] dark:hover:text-[#ffffff]'
@@ -130,7 +130,7 @@ export function WireframeCodeExportModal({
                   type="button"
                   data-testid={`wireframe-theme-${t}`}
                   onClick={() => setPreviewTheme(t)}
-                  className={`px-2.5 py-1 rounded-[8px] text-[11px] font-medium capitalize cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1 rounded-[6px] text-[11px] font-medium capitalize cursor-pointer transition-colors ${
                     previewTheme === t
                       ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                       : 'text-[#52525b] dark:text-[#a1a1aa] hover:text-[#000000] dark:hover:text-[#ffffff]'
@@ -145,7 +145,7 @@ export function WireframeCodeExportModal({
               type="button"
               onClick={onClose}
               aria-label="Close wireframe code modal"
-              className="w-9 h-9 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] cursor-pointer"
+              className="w-7 h-7 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] cursor-pointer"
             >
               ✕
             </button>
@@ -154,7 +154,7 @@ export function WireframeCodeExportModal({
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
           {/* Left: Generated React + Tailwind TSX */}
-          <div className="flex flex-col rounded-[16px] border border-[#2a2a2e] bg-[#0a0a0b] overflow-hidden">
+          <div className="flex flex-col rounded-[10px] border border-[#2a2a2e] bg-[#0a0a0b] overflow-hidden">
             <div className="flex items-center justify-between px-3.5 py-2 border-b border-[#242429] text-[11px] font-mono text-[#a1a1aa]">
               <span>{activeCompiled.componentName}.tsx</span>
               <span>React + Tailwind CSS</span>
@@ -168,7 +168,7 @@ export function WireframeCodeExportModal({
           </div>
 
           {/* Right: CSP-Safe Offline Deterministic Live Preview */}
-          <div className="flex flex-col rounded-[16px] border border-[#e4e4e7] dark:border-[#2a2a2e] bg-[#f4f4f5] dark:bg-[#0b0d12] overflow-hidden">
+          <div className="flex flex-col rounded-[10px] border border-[#e4e4e7] dark:border-[#2a2a2e] bg-[#f4f4f5] dark:bg-[#0b0d12] overflow-hidden">
             <div className="flex items-center justify-between px-3.5 py-2 border-b border-[#e4e4e7] dark:border-[#2a2a2e] text-[11px] text-[#52525b] dark:text-[#a1a1aa]">
               <span className="font-semibold text-[#18181b] dark:text-[#f4f4f5]">
                 Live Interactive Preview
@@ -192,7 +192,7 @@ export function WireframeCodeExportModal({
                       : '100%',
                   maxWidth: '100%',
                 }}
-                className="h-full min-h-[310px] rounded-[8px] border border-[#e4e4e7] dark:border-[#2a2a2e] bg-white shadow-sm transition-all duration-200"
+                className="h-full min-h-[310px] rounded-[6px] border border-[#e4e4e7] dark:border-[#2a2a2e] bg-white shadow-sm transition-all duration-200"
               />
             </div>
           </div>
@@ -210,7 +210,7 @@ export function WireframeCodeExportModal({
               type="button"
               data-testid="download-wireframe-code-btn"
               onClick={handleDownload}
-              className="px-4 py-2 rounded-[50px] border border-[#000000] dark:border-[#ffffff]/35 text-xs font-semibold hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer transition-colors"
+              className="h-8 px-3.5 rounded-[6px] border border-[#000000] dark:border-[#ffffff]/35 text-xs font-semibold hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] cursor-pointer transition-colors"
             >
               Download .tsx
             </button>
@@ -218,7 +218,7 @@ export function WireframeCodeExportModal({
               type="button"
               data-testid="copy-wireframe-code-btn"
               onClick={handleCopy}
-              className="px-5 py-2 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-xs font-semibold cursor-pointer transition-all active:scale-[0.97]"
+              className="h-8 px-4 rounded-[6px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-xs font-semibold cursor-pointer transition-all active:scale-[0.97]"
             >
               {copied ? 'Copied to Clipboard!' : 'Copy Code'}
             </button>

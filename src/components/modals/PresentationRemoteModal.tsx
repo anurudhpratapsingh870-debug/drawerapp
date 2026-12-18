@@ -41,7 +41,7 @@ export function PresentationRemoteModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-[24px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] p-6 shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[#000000] dark:text-[#ffffff] text-center space-y-4"
+        className="w-full max-w-sm rounded-[14px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] p-6 shadow-2xl text-[#000000] dark:text-[#ffffff] text-center space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between pb-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
@@ -57,7 +57,7 @@ export function PresentationRemoteModal({
             type="button"
             onClick={onClose}
             aria-label="Close presentation remote modal"
-            className="w-9 h-9 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] cursor-pointer"
+            className="w-7 h-7 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] cursor-pointer"
           >
             ✕
           </button>
@@ -126,13 +126,13 @@ export function PresentationRemoteModal({
             type="text"
             readOnly
             value={remoteUrl}
-            className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[11px] font-mono text-[var(--velum-ink-muted)] truncate"
+            className="flex-1 h-8 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[11px] font-mono text-[var(--velum-ink-muted)] truncate"
           />
           <button
             type="button"
             data-testid="copy-remote-url-btn"
             onClick={handleCopy}
-            className="h-8 px-3 rounded-lg bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
+            className="h-8 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
           >
             {copied ? 'Copied' : 'Copy'}
           </button>
@@ -155,7 +155,7 @@ export function PresentationRemoteModal({
                 canvasAudio.play('snap');
               }}
               disabled={activeSlide <= 0}
-              className="py-2.5 rounded-xl border border-[var(--velum-border)] bg-[var(--velum-bg)] hover:bg-[var(--velum-surface-muted)] text-xs font-bold cursor-pointer disabled:opacity-40"
+              className="py-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] hover:bg-[var(--velum-surface-muted)] text-xs font-bold cursor-pointer disabled:opacity-40"
             >
               ◀ Previous
             </button>
@@ -167,7 +167,7 @@ export function PresentationRemoteModal({
                 canvasAudio.play('snap');
               }}
               disabled={activeSlide >= totalSlides - 1}
-              className="py-2.5 rounded-xl bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-xs font-bold cursor-pointer disabled:opacity-40"
+              className="py-2 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-xs font-bold cursor-pointer disabled:opacity-40"
             >
               Next Slide ▶
             </button>
@@ -179,7 +179,7 @@ export function PresentationRemoteModal({
               onToggleSpotlight();
               canvasAudio.play('pop');
             }}
-            className="w-full py-1.5 rounded-lg border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+            className="w-full py-1.5 rounded-[6px] border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
           >
             Toggle Presenter Spotlight
           </button>

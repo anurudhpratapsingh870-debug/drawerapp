@@ -153,23 +153,23 @@ export function StudioAiCopilotModal({
       aria-label="Calque Studio AI Copilot"
       data-testid="studio-ai-copilot-modal"
       onClick={onClose}
-      className="fixed inset-0 z-[128] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[128] bg-[var(--overlay-scrim)] backdrop-blur-[2px] flex items-center justify-center p-4 select-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] shadow-[0_20px_56px_rgba(0,0,0,0.24)] overflow-hidden flex flex-col max-h-[88vh]"
+        className="w-full max-w-2xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[88vh]"
       >
-        <div className="px-6 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] flex items-center justify-between gap-3">
+        <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-[8px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] flex items-center justify-center shrink-0">
-              <IconSpark size={15} />
+            <div className="w-7 h-7 rounded-[6px] bg-[var(--velum-ink)] text-[var(--velum-canvas)] flex items-center justify-center shrink-0">
+              <IconSpark size={14} />
             </div>
             <div className="min-w-0">
-              <h2 className="text-[14.5px] font-semibold tracking-tight truncate">
+              <h2 className="text-[14px] font-semibold tracking-tight truncate">
                 {studioDef.name} AI Copilot · {scene.title}
               </h2>
               <p className="text-[11.5px] text-[var(--velum-ink-muted)] truncate tabular-nums">
-                {sceneSummary.headline} · Press ⌘J anywhere
+                {sceneSummary.headline} · ⌘J
               </p>
             </div>
           </div>
@@ -177,13 +177,13 @@ export function StudioAiCopilotModal({
             type="button"
             onClick={onClose}
             aria-label="Close AI Copilot"
-            className="w-8 h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer shrink-0"
+            className="w-7 h-7 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
           >
-            <IconClose size={14} />
+            <IconClose size={13} />
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto space-y-4">
+        <div className="p-5 overflow-y-auto space-y-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
@@ -196,10 +196,10 @@ export function StudioAiCopilotModal({
                   onClose();
                   onOpenSuitePipeline();
                 }}
-                className="text-[11.5px] font-medium hover:underline cursor-pointer flex items-center gap-1"
+                className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer flex items-center gap-1 transition-colors"
               >
                 <IconSpark size={12} />
-                <span>Compile 4-Studio Suite Instead</span>
+                <span>Compile 4-Studio Suite</span>
               </button>
             </div>
 
@@ -212,24 +212,24 @@ export function StudioAiCopilotModal({
                     type="button"
                     data-testid={`copilot-skill-${skill.id}`}
                     onClick={() => handleSelectSkill(skill)}
-                    className={`text-left p-3 rounded-[12px] border transition-colors cursor-pointer ${
+                    className={`text-left p-2.5 rounded-[8px] border transition-colors cursor-pointer ${
                       selected
-                        ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1f1f23]'
-                        : 'border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000]/45 dark:hover:border-[#ffffff]/45'
+                        ? 'border-[var(--velum-accent)] bg-[var(--velum-surface-muted)] font-semibold'
+                        : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] bg-[var(--velum-surface)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-65">
+                      <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                         {CATEGORY_LABEL[skill.category]}
                       </span>
                       {skill.spawnsBoard && (
                         <IconArrowRight size={11} className="opacity-55 shrink-0" />
                       )}
                     </div>
-                    <div className="text-[12.5px] font-semibold mt-1 leading-snug">
+                    <div className="text-[12px] font-medium mt-1 leading-snug">
                       {skill.title}
                     </div>
-                    <div className="text-[11px] text-[var(--velum-ink-muted)] mt-1 line-clamp-2">
+                    <div className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5 line-clamp-2">
                       {skill.description}
                     </div>
                   </button>
@@ -252,12 +252,12 @@ export function StudioAiCopilotModal({
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="Describe what to audit, refine, or synthesize..."
-              className="w-full p-3 rounded-[10px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] text-[13px] focus:outline-none focus:border-[#000000] dark:focus:border-[#ffffff] resize-none"
+              className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[12.5px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] resize-none"
             />
           </div>
 
           {errorMsg && (
-            <div className="px-3 py-2 rounded-[8px] border border-[#dc2626]/40 bg-[#fef2f2] dark:bg-[#3f1616] text-[#b91c1c] dark:text-[#fca5a5] text-[12px]">
+            <div className="px-3 py-2 rounded-[6px] border border-[#dc2626]/30 bg-red-50 dark:bg-red-950/20 text-[#b91c1c] dark:text-[#fca5a5] text-[11.5px]">
               {errorMsg}
             </div>
           )}
@@ -265,24 +265,24 @@ export function StudioAiCopilotModal({
           {lastResult && (
             <div
               data-testid="copilot-result-card"
-              className="rounded-[14px] border border-[#16a34a]/35 bg-[#c8e6cd]/30 dark:bg-[#173021]/60 p-4 space-y-2.5"
+              className="rounded-[8px] border border-emerald-500/30 bg-emerald-500/5 p-3.5 space-y-2 select-text"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <IconCheck size={15} className="text-[#16a34a] shrink-0" />
-                  <span className="text-[13px] font-semibold truncate">{lastResult.summary}</span>
+                  <IconCheck size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span className="text-[12.5px] font-semibold truncate">{lastResult.summary}</span>
                 </div>
-                <span className="font-mono text-[10px] opacity-70 shrink-0">
+                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] shrink-0">
                   {lastResult.providerLabel}
                 </span>
               </div>
 
-              <div className="text-[11.5px] font-mono tabular-nums opacity-75">
+              <div className="text-[11px] font-mono tabular-nums text-[var(--velum-ink-muted)]">
                 {lastResult.metricsBefore} → {lastResult.metricsAfter}
               </div>
 
               {lastResult.highlights.length > 0 && (
-                <ul className="space-y-1 text-[12px] list-disc list-inside opacity-90">
+                <ul className="space-y-0.5 text-[11.5px] list-disc list-inside text-[var(--velum-ink-secondary)]">
                   {lastResult.highlights.map((h, i) => (
                     <li key={i}>{h}</li>
                   ))}
@@ -295,9 +295,9 @@ export function StudioAiCopilotModal({
                     type="button"
                     data-testid="copilot-undo-btn"
                     onClick={handleUndo}
-                    className="calque-btn-secondary !h-7 !text-[11.5px]"
+                    className="calque-btn-secondary !h-6.5 !text-[11px]"
                   >
-                    <IconUndo size={12} />
+                    <IconUndo size={11} />
                     <span>Undo Change</span>
                   </button>
                 )}
@@ -309,31 +309,31 @@ export function StudioAiCopilotModal({
                       onSpawnAndOpenScene(lastResult.spawnedScene!, true);
                       onClose();
                     }}
-                    className="calque-btn-primary !h-7 !px-3 !text-[11.5px]"
+                    className="calque-btn-primary !h-6.5 !px-2.5 !text-[11px]"
                   >
                     <span>Open {lastResult.spawnedScene.title}</span>
-                    <IconArrowRight size={12} />
+                    <IconArrowRight size={11} />
                   </button>
                 )}
               </div>
             </div>
           )}
+        </div>
 
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <button type="button" onClick={onClose} className="calque-btn-secondary">
-              Close
-            </button>
-            <button
-              type="button"
-              disabled={running || !activeSkill}
-              data-testid="copilot-run-btn"
-              onClick={() => void handleRunSkill()}
-              className="calque-btn-primary !px-4"
-            >
-              <IconSpark size={13} />
-              <span>{running ? 'Running Skill…' : activeSkill?.actionLabel || 'Run AI Skill'}</span>
-            </button>
-          </div>
+        <div className="px-5 py-3 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-end gap-2 shrink-0">
+          <button type="button" onClick={onClose} className="calque-btn-secondary">
+            Close
+          </button>
+          <button
+            type="button"
+            disabled={running || !activeSkill}
+            data-testid="copilot-run-btn"
+            onClick={() => void handleRunSkill()}
+            className="calque-btn-primary !px-4"
+          >
+            <IconSpark size={13} />
+            <span>{running ? 'Running Skill…' : activeSkill?.actionLabel || 'Run AI Skill'}</span>
+          </button>
         </div>
       </div>
     </div>

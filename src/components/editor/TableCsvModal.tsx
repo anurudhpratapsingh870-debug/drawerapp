@@ -24,7 +24,7 @@ export function TableCsvModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto velum-thin-scroll rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[#000000] dark:text-[#ffffff] p-6 space-y-4 velum-animate-in"
+        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto velum-thin-scroll rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-2xl text-[#000000] dark:text-[#ffffff] p-6 space-y-4 velum-animate-in"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -41,7 +41,7 @@ export function TableCsvModal({
             type="button"
             aria-label="Close Table Modal"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] transition-colors cursor-pointer shrink-0"
+            className="w-7 h-7 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1f1f23] flex items-center justify-center text-[#000000] dark:text-[#ffffff] hover:bg-[#e6e6e6] dark:hover:bg-[#2a2a2e] transition-colors cursor-pointer shrink-0"
           >
             <IconClose className="w-4 h-4" />
           </button>
@@ -58,7 +58,7 @@ export function TableCsvModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-[50px] border border-[#000000] dark:border-[#ffffff]/35 hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-xs font-semibold text-[#000000] dark:text-[#ffffff] transition-colors cursor-pointer"
+            className="h-8 px-3.5 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] text-xs font-medium text-[#000000] dark:text-[#ffffff] transition-colors cursor-pointer"
           >
             Cancel
           </button>
@@ -66,7 +66,7 @@ export function TableCsvModal({
             type="button"
             data-testid="table-csv-insert-btn"
             onClick={onInsert}
-            className="px-5 py-2 rounded-[50px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer"
+            className="h-8 px-4 rounded-[6px] bg-[#000000] hover:bg-[#1a1a1a] dark:bg-[#ffffff] dark:hover:bg-[#e6e6e6] text-[#ffffff] dark:text-[#000000] text-xs font-medium transition-all active:scale-[0.97] cursor-pointer"
           >
             {mode === 'csv-table' ? 'Insert Rich Table' : 'Insert on canvas'}
           </button>

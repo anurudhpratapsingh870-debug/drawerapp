@@ -53,11 +53,11 @@ export function FrameLeftRail({
     );
 
   return (
-    <aside className="hidden md:flex w-[252px] shrink-0 border-r border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex-col overflow-hidden">
+    <aside className="hidden md:flex w-[240px] shrink-0 border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex-col overflow-hidden">
       {/* Artboards Section */}
-      <div className="p-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] space-y-2">
+      <div className="p-3 border-b border-[var(--velum-border)] space-y-2">
         <div className="flex items-center justify-between">
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             Artboards ({state.artboards.length})
           </span>
         </div>
@@ -69,14 +69,14 @@ export function FrameLeftRail({
               type="button"
               data-testid={`frame-add-${preset}-btn`}
               onClick={() => onAddArtboard(preset)}
-              className="h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent-ink)] text-[11px] font-medium capitalize cursor-pointer whitespace-nowrap transition-colors"
+              className="h-7 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent-brand)] hover:text-[var(--velum-accent-ink)] text-[11px] font-medium capitalize cursor-pointer whitespace-nowrap transition-colors"
             >
               + {preset}
             </button>
           ))}
         </div>
 
-        <div className="max-h-40 overflow-y-auto space-y-1 pt-0.5">
+        <div className="max-h-40 overflow-y-auto velum-thin-scroll space-y-1 pt-0.5">
           {state.artboards.map((ab) => {
             const active = selectedArtboard?.id === ab.id;
             const statusLabel =
@@ -87,16 +87,16 @@ export function FrameLeftRail({
                 : 'Draft';
             const statusTone =
               ab.devStatus === 'ready-for-dev'
-                ? 'text-[#15803d] dark:text-[#4ade80]'
+                ? 'text-[var(--velum-pine)]'
                 : ab.devStatus === 'in-review'
-                ? 'text-[#b45309] dark:text-[#fbbf24]'
+                ? 'text-[var(--velum-brass)]'
                 : 'text-[var(--velum-ink-muted)]';
             return (
               <button
                 key={ab.id}
                 type="button"
                 onClick={() => onSelectArtboard(ab.id)}
-                className={`w-full text-left px-2.5 py-1.5 rounded-[8px] text-[12px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                className={`w-full text-left px-2.5 py-1.5 rounded-[6px] text-[12px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                   active
                     ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
                     : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
@@ -107,7 +107,7 @@ export function FrameLeftRail({
                   <span className={`uppercase tracking-[0.04em] ${statusTone}`}>
                     {statusLabel}
                   </span>
-                  <span className="opacity-65">{ab.nodes.length}</span>
+                  <span className="text-[var(--velum-ink-muted)]">{ab.nodes.length}</span>
                 </span>
               </button>
             );
@@ -140,12 +140,12 @@ export function FrameLeftRail({
       </div>
 
       {/* Tab Body */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+      <div className="flex-1 overflow-y-auto velum-thin-scroll p-3 space-y-2">
         {railTab === 'kit' && (
           <>
-            <p className="text-[11px] opacity-60 leading-snug">
+            <p className="text-[11px] text-[var(--velum-ink-muted)] leading-snug">
               Click to insert into{' '}
-              <strong className="font-semibold">{selectedArtboard?.name || 'screen'}</strong>.
+              <strong className="font-semibold text-[var(--velum-ink)]">{selectedArtboard?.name || 'screen'}</strong>.
             </p>
             <div className="grid grid-cols-1 gap-1.5">
               {UI_COMPONENT_KIT.map((kit) => (
@@ -154,10 +154,10 @@ export function FrameLeftRail({
                   type="button"
                   data-testid={`frame-kit-${kit.type}`}
                   onClick={() => onInsertComponent(kit.type)}
-                  className="w-full text-left px-2.5 py-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:border-[#000000] dark:hover:border-[#ffffff] bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/70 transition-colors cursor-pointer flex items-center justify-between gap-2"
+                  className="w-full text-left px-2.5 py-2 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-accent-brand)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer flex items-center justify-between gap-2"
                 >
                   <span className="text-[12px] font-medium truncate">{kit.name}</span>
-                  <span className="font-mono text-[10px] opacity-55 shrink-0">{kit.category}</span>
+                  <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] shrink-0">{kit.category}</span>
                 </button>
               ))}
             </div>
@@ -166,11 +166,11 @@ export function FrameLeftRail({
 
         {railTab === 'layers' && selectedArtboard && (
           <div data-testid="frame-layers-tree" className="space-y-1.5">
-            <div className="flex items-center justify-between font-mono text-[10px] uppercase opacity-60">
+            <div className="flex items-center justify-between font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
               <span>
                 {selectedArtboard.nodes.length} Layers · {selectedArtboard.layoutMode}
               </span>
-              <span className="normal-case opacity-75">Drag to reorder</span>
+              <span className="normal-case opacity-80">Drag to reorder</span>
             </div>
             {selectedArtboard.nodes.map((node, idx) => {
               const selected =
@@ -207,12 +207,12 @@ export function FrameLeftRail({
                     setDraggedLayerId(null);
                     setDragOverLayerId(null);
                   }}
-                  className={`group rounded-[8px] border px-2 py-1.5 text-[11.5px] space-y-1 transition-colors ${
+                  className={`group rounded-[6px] border px-2 py-1.5 text-[11.5px] space-y-1 transition-colors ${
                     isDropTarget
-                      ? 'border-[#2563eb] bg-[#2563eb]/10'
+                      ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-soft)]'
                       : selected
-                      ? 'border-[#000000] dark:border-[#ffffff] bg-[#f7f7f5] dark:bg-[#1b1b1f]'
-                      : 'border-[#e6e6e6] dark:border-[#2a2a2e]'
+                      ? 'border-[var(--velum-accent-brand)] bg-[var(--velum-accent-soft)]/70'
+                      : 'border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)]/60'
                   } ${node.hidden ? 'opacity-45' : ''}`}
                 >
                   <div className="flex items-center justify-between gap-1">
@@ -224,21 +224,21 @@ export function FrameLeftRail({
                       className="text-left min-w-0 flex-1 flex items-center gap-1.5 cursor-pointer"
                     >
                       <span
-                        className="opacity-35 group-hover:opacity-80 cursor-grab font-mono text-[10px] shrink-0"
+                        className="text-[var(--velum-ink-muted)] opacity-50 group-hover:opacity-100 cursor-grab font-mono text-[10px] shrink-0"
                         title="Drag to reorder layer z-index"
                       >
                         ⋮⋮
                       </span>
                       {node.isMaster ? (
                         <span
-                          className="font-mono text-[10px] text-[#2563eb] shrink-0"
+                          className="font-mono text-[10px] text-[var(--velum-accent-brand)] shrink-0"
                           title="Master Component"
                         >
                           ◆
                         </span>
                       ) : node.masterId ? (
                         <span
-                          className="font-mono text-[10px] text-[#2563eb] shrink-0"
+                          className="font-mono text-[10px] text-[var(--velum-accent-brand)] shrink-0"
                           title="Component Instance"
                         >
                           ◇
@@ -263,10 +263,10 @@ export function FrameLeftRail({
                         }
                         aria-label={node.hidden ? `Show ${node.label}` : `Hide ${node.label}`}
                         title={node.hidden ? 'Show layer' : 'Hide layer'}
-                        className={`w-6 h-6 rounded-[6px] flex items-center justify-center cursor-pointer ${
+                        className={`w-6 h-6 rounded-[5px] flex items-center justify-center cursor-pointer transition-colors ${
                           node.hidden
-                            ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                            : 'hover:bg-[#e6e6e6]/60 dark:hover:bg-[#2a2a2e]'
+                            ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)]'
+                            : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                         }`}
                       >
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -292,10 +292,10 @@ export function FrameLeftRail({
                         }
                         aria-label={node.locked ? `Unlock ${node.label}` : `Lock ${node.label}`}
                         title={node.locked ? 'Unlock layer' : 'Lock layer'}
-                        className={`w-6 h-6 rounded-[6px] flex items-center justify-center cursor-pointer ${
+                        className={`w-6 h-6 rounded-[5px] flex items-center justify-center cursor-pointer transition-colors ${
                           node.locked
-                            ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                            : 'hover:bg-[#e6e6e6]/60 dark:hover:bg-[#2a2a2e]'
+                            ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)]'
+                            : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                         }`}
                       >
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -316,7 +316,7 @@ export function FrameLeftRail({
                         disabled={idx === 0}
                         onClick={() => onReorderNode(selectedArtboard.id, node.id, 'up')}
                         aria-label={`Move ${node.label} up`}
-                        className="px-1.5 py-0.5 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] disabled:opacity-35 cursor-pointer"
+                        className="px-1.5 py-0.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] disabled:opacity-35 cursor-pointer hover:border-[var(--velum-border-strong)]"
                       >
                         ↑
                       </button>
@@ -325,7 +325,7 @@ export function FrameLeftRail({
                         disabled={idx === selectedArtboard.nodes.length - 1}
                         onClick={() => onReorderNode(selectedArtboard.id, node.id, 'down')}
                         aria-label={`Move ${node.label} down`}
-                        className="px-1.5 py-0.5 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] disabled:opacity-35 cursor-pointer"
+                        className="px-1.5 py-0.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] disabled:opacity-35 cursor-pointer hover:border-[var(--velum-border-strong)]"
                       >
                         ↓
                       </button>
@@ -333,12 +333,12 @@ export function FrameLeftRail({
                         type="button"
                         onClick={() => onDuplicateNode(selectedArtboard.id, node.id)}
                         aria-label={`Duplicate ${node.label}`}
-                        className="px-1.5 py-0.5 rounded border border-[#e6e6e6] dark:border-[#2a2a2e] cursor-pointer"
+                        className="px-1.5 py-0.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] cursor-pointer hover:border-[var(--velum-border-strong)]"
                       >
                         Dup
                       </button>
                     </div>
-                    <span className="font-mono text-[9.5px] opacity-55 shrink-0">
+                    <span className="font-mono text-[9.5px] text-[var(--velum-ink-muted)] shrink-0">
                       {node.sticky && node.sticky !== 'none' ? `pin:${node.sticky} · ` : ''}
                       {node.type}
                     </span>
@@ -351,29 +351,29 @@ export function FrameLeftRail({
 
         {railTab === 'components' && (
           <div data-testid="frame-components-library" className="space-y-2">
-            <p className="text-[11px] opacity-65 leading-snug">
+            <p className="text-[11px] text-[var(--velum-ink-muted)] leading-snug">
               Reusable Master Components propagate styling &amp; Code Connect across all screens.
             </p>
             {masters.length === 0 ? (
-              <div className="rounded-[8px] border border-dashed border-[#e6e6e6] dark:border-[#2a2a2e] p-3 text-[11.5px] opacity-65">
+              <div className="rounded-[8px] border border-dashed border-[var(--velum-border)] p-3 text-[11.5px] text-[var(--velum-ink-muted)]">
                 Select any element and click &ldquo;Create Master&rdquo; in the Inspector.
               </div>
             ) : (
               masters.map((cmp) => (
                 <div
                   key={cmp.id}
-                  className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 space-y-2 bg-[#f7f7f5]/60 dark:bg-[#1b1b1f]/60"
+                  className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2 bg-[var(--velum-surface-muted)]/55"
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-[12px] font-semibold truncate">
-                      <span className="text-[#2563eb] mr-1">◆</span>
+                      <span className="text-[var(--velum-accent-brand)] mr-1">◆</span>
                       {cmp.name}
                     </span>
-                    <span className="font-mono text-[10px] opacity-60 tabular-nums">
+                    <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] tabular-nums">
                       {countInstances(cmp.id)} uses
                     </span>
                   </div>
-                  <div className="font-mono text-[10px] opacity-65">
+                  <div className="font-mono text-[10px] text-[var(--velum-ink-muted)]">
                     {cmp.type} · {cmp.variant} · {cmp.stateVariant} · {cmp.sizeVariant}
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -381,14 +381,14 @@ export function FrameLeftRail({
                       type="button"
                       data-testid={`frame-insert-master-${cmp.id}`}
                       onClick={() => onInsertMasterInstance(cmp.id)}
-                      className="h-7 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[11px] font-semibold cursor-pointer"
+                      className="calque-btn-primary !h-7 !text-[11px]"
                     >
                       + Instance
                     </button>
                     <button
                       type="button"
                       onClick={() => onPropagateMaster(cmp.id)}
-                      className="h-7 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] font-medium cursor-pointer"
+                      className="calque-btn-secondary !h-7 !text-[11px]"
                     >
                       Sync All
                     </button>

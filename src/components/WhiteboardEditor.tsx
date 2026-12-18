@@ -70,6 +70,8 @@ import {
   buildRoundedElbowPath,
   buildSquircleSvgPath,
 } from '../utils/sketchDefaults';
+import { StudioSyncIndicator } from './ui/StudioSyncIndicator';
+import { LinkedSuiteSwitcher } from './ui/LinkedSuiteSwitcher';
 import { STUDIO_PAPER_PRESETS } from '../data/seedWorkspace';
 import {
   ResizeHandle,
@@ -160,8 +162,15 @@ import {
 } from '../utils/architectMapEngine';
 import {
   DEFAULT_ARCHITECT_TEAM_RULES,
+  autoFixArchitectureIssues,
   evaluateAllVerificationRules,
 } from '../utils/architectGovernanceEngine';
+import {
+  SelectionAiActionKind,
+  SelectionAiTransformSpec,
+  applySelectionAiTransform,
+  buildSelectionSummaryContext,
+} from '../utils/selectionAiEngine';
 import { resolveSceneSubApp, subAppToComplexityMode } from '../utils/subAppEngine';
 import { drawArchitectureIconBadge } from '../utils/architectureCardCanvas';
 import {
@@ -1087,9 +1096,12 @@ export function WhiteboardEditor({
   // Dedicated 3-Shell Layout State (Sketch 3-col, Workshop open board, Architect split workbench)
   const [sketchLeftOpen, setSketchLeftOpen] = useState<boolean>(true);
   const [sketchRightOpen, setSketchRightOpen] = useState<boolean>(false);
-  const [archLeftOpen, setArchLeftOpen] = useState<boolean>(true);
+  const [archLeftOpen, setArchLeftOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1400 : false
+  );
   const [archRightOpen, setArchRightOpen] = useState<boolean>(false);
   const [archRightTab, setArchRightTab] = useState<ArchitectRightTab>('dsl');
+  const [selectionAiLoading, setSelectionAiLoading] = useState<SelectionAiActionKind | null>(null);
   const [architectView, setArchitectView] = useState<ArchitectWorkspaceView>('maps');
   const [archLayoutMode, setArchLayoutMode] = useState<ArchitectLayoutMode>('canvas');
   const [archMapPresentMode, setArchMapPresentMode] = useState<boolean>(false);
@@ -2904,6 +2916,162 @@ export function WhiteboardEditor({
       triggerToast('Generated Calque Plan board');
     }
   }, [effectiveTheme, facilitatorMode, onOpenGeneratedScene, triggerToast, votingSession.blindMode]);
+
+  const handleAutoFixArchitectIssues = useCallback(() => {
+    const activeEls = sceneRef.current.elements.filter((e) => !e.isDeleted);
+    const fixRes = autoFixArchitectureIssues(
+      activeEls,
+      effectiveTheme,
+      sceneRef.current.architectCustomRules,
+      sceneRef.current.dismissedRuleIds
+    );
+    if (fixRes.fixedCount === 0) {
+      triggerToast('All automated architecture verification checks already pass');
+      return;
+    }
+    const deletedEls = sceneRef.current.elements.filter((e) => e.isDeleted);
+    commitElements([...fixRes.nextElements, ...deletedEls], true, 'Auto-Fix Architecture Verification');
+    triggerToast(
+      `Auto-fixed ${fixRes.fixedCount} architecture issue${fixRes.fixedCount === 1 ? '' : 's'}: ${fixRes.appliedFixes[0] || 'Updated diagram'}`
+    );
+  }, [commitElements, effectiveTheme, triggerToast]);
+
+  const handleRunSelectionAiAction = useCallback(
+    async (action: SelectionAiActionKind) => {
+      const currentScene = sceneRef.current;
+      const activeIds = new Set(selectedIds);
+      const activeSelected = currentScene.elements.filter(
+        (el) => !el.isDeleted && activeIds.has(el.id)
+      );
+      if (activeSelected.length === 0) {
+        triggerToast('Select one or more canvas elements first');
+        return;
+      }
+
+      const activePool = currentScene.elements.filter((el) => !el.isDeleted);
+      const { compactContext } = buildSelectionSummaryContext(
+        activeSelected,
+        activePool,
+        workspaceMode
+      );
+
+      setSelectionAiLoading(action);
+      let aiSpec: SelectionAiTransformSpec | null = null;
+      let aiPowered = false;
+
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 6500);
+      try {
+        const resp = await authorizedFetch('/api/ai/selection-action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            action,
+            workspaceMode,
+            context: compactContext,
+          }),
+        });
+        if (resp.status === 403) {
+          const blocked = await resp.json().catch(() => null);
+          triggerToast(
+            blocked?.error || 'AI transform blocked by workspace security policy'
+          );
+          return;
+        }
+        if (resp.ok) {
+          const data = await resp.json().catch(() => null);
+          if (data?.ok && data?.transform) {
+            aiSpec = data.transform as SelectionAiTransformSpec;
+            aiPowered = Boolean(data.aiPowered);
+          }
+        }
+      } catch {
+        // Fall through cleanly to deterministic studio kernel transform
+      } finally {
+        window.clearTimeout(timeoutId);
+        setSelectionAiLoading(null);
+      }
+
+      const latestScene = sceneRef.current;
+      const latestPool = latestScene.elements.filter((el) => !el.isDeleted);
+      const latestSelected = latestPool.filter((el) => activeIds.has(el.id));
+      const res = applySelectionAiTransform({
+        selectedElements: latestSelected.length > 0 ? latestSelected : activeSelected,
+        allElements: latestPool,
+        action,
+        aiSpec,
+        workspaceMode,
+        theme: effectiveTheme,
+      });
+
+      if (action === 'promote-plan' && onOpenGeneratedScene) {
+        const candidates = (latestSelected.length > 0 ? latestSelected : activeSelected).filter(
+          (el) => el.type !== 'arrow' && el.type !== 'line'
+        );
+        const bridgeRes = sendTopVotedToPlan(
+          latestScene,
+          candidates.length > 0 ? candidates : activeSelected,
+          effectiveTheme
+        );
+        const nextPlanScene = { ...bridgeRes.newScene };
+        const basePlanState = nextPlanScene.studioData?.planState as
+          | { squads?: Array<{ id: string }>; items?: unknown[]; [key: string]: unknown }
+          | undefined;
+        if (basePlanState) {
+          const squads = Array.isArray(basePlanState.squads) ? basePlanState.squads : [];
+          const refinedItems =
+            res.promotedTasks.length > 0
+              ? res.promotedTasks.map((task, idx) => {
+                  const squad = squads[idx % Math.max(1, squads.length)];
+                  return {
+                    id: `pi_sel_${Date.now()}_${idx + 1}`,
+                    key: `CAL-${201 + idx}`,
+                    title: task.title,
+                    description: task.description,
+                    kind: idx === 0 ? ('epic' as const) : ('task' as const),
+                    status: idx < 2 ? ('planned' as const) : ('backlog' as const),
+                    priority: task.priority,
+                    squadId: squad?.id || 'sq_core',
+                    owner: idx % 2 === 0 ? 'Maya Lin' : 'Devon Park',
+                    reporter: latestScene.author || 'Founder',
+                    startWeek: Math.min(8, Math.floor(idx / 2) * 2),
+                    durationWeeks: idx === 0 ? 3 : 2,
+                    points: task.priority === 'p0' ? 8 : task.priority === 'p1' ? 5 : 3,
+                    dependencies: [],
+                    linkedBoardId: latestScene.id,
+                  };
+                })
+              : basePlanState.items;
+          nextPlanScene.studioData = {
+            ...nextPlanScene.studioData,
+            ...(latestScene.studioData?.suiteLinks
+              ? { suiteLinks: latestScene.studioData.suiteLinks }
+              : {}),
+            planState: {
+              ...basePlanState,
+              items: refinedItems,
+            },
+          };
+        }
+        onOpenGeneratedScene(nextPlanScene, 'plan');
+        triggerToast(`${aiPowered ? 'AI' : 'Local transform'} · ${res.summary}`);
+        return;
+      }
+
+      const deletedEls = latestScene.elements.filter((el) => el.isDeleted);
+      commitElements(
+        [...res.nextElements, ...deletedEls],
+        true,
+        `Selection AI: ${action}`
+      );
+      if (res.createdIds.length > 0) {
+        setSelectedIds(res.createdIds);
+      }
+      triggerToast(`${aiPowered ? 'AI' : 'Local transform'} · ${res.summary}`);
+    },
+    [commitElements, effectiveTheme, onOpenGeneratedScene, selectedIds, triggerToast, workspaceMode]
+  );
 
   const handleTogglePrivateBrainstorm = useCallback(() => {
     if (workspaceMode === 'workshop' && privateBrainstormActive && !facilitatorMode) {
@@ -9091,7 +9259,7 @@ export function WhiteboardEditor({
             contentCenterY,
             badgeSize,
             stroke,
-            isBoldFillCard ? 'on-bold' : theme === 'dark' ? 'tinted-dark' : 'vibrant'
+            isBoldFillCard ? 'on-bold' : theme === 'dark' ? 'tinted-dark' : 'tinted-light'
           );
           textStartX = b.minX + 14 + badgeSize + 12;
         }
@@ -15107,6 +15275,8 @@ export function WhiteboardEditor({
               onAutoClusterStickies={handleAutoClusterStickies}
               onClusterStickiesBy={handleClusterStickiesBy}
               onSummarizeWorkshop={handleSummarizeWorkshop}
+              onRunSelectionAiAction={handleRunSelectionAiAction}
+              aiActionLoading={selectionAiLoading}
               onSelectStickyPalette={handleSelectStickyPalette}
               onSelectSectionPalette={handleSelectSectionPalette}
               onSetFontFamily={(family) => {
@@ -15622,7 +15792,7 @@ export function WhiteboardEditor({
               top: `${Math.max(20, Math.min(viewportSize.height - 96, cursorChatPos.y - 12))}px`,
               opacity: fadeOpacity,
             }}
-            className="pointer-events-none absolute z-40 max-w-[240px] px-3.5 py-1.5 rounded-[50px] rounded-bl-[6px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-[#e6e6e6]/30 transition-opacity duration-200"
+            className="pointer-events-none absolute z-40 max-w-[240px] px-3 py-1.5 rounded-[8px] rounded-bl-[2px] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l2)] border border-[var(--velum-border-strong)] transition-opacity duration-200"
           >
             <span className="text-[10.5px] font-bold opacity-85 mr-1.5">{bubble.userName}:</span>
             <span className="text-[12px] font-medium break-words">{bubble.message}</span>
@@ -15635,7 +15805,7 @@ export function WhiteboardEditor({
         <div
           data-testid="workshop-armed-stamp-pill"
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute bottom-20 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-[#000000] border border-[#27272a] text-[#ffffff] shadow-[0_12px_32px_rgba(0,0,0,0.18)]"
+          className="absolute bottom-20 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2.5 px-3.5 py-1.5 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] text-[var(--velum-ink)] shadow-[var(--shadow-l2)]"
         >
           <span className="text-[16px] leading-none">{armedStamp}</span>
           <span className="text-[12px] font-semibold">
@@ -15645,7 +15815,7 @@ export function WhiteboardEditor({
             type="button"
             data-testid="workshop-armed-stamp-done-btn"
             onClick={() => setArmedStamp(null)}
-            className="px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[11px] font-semibold cursor-pointer transition-colors"
+            className="px-2.5 py-0.5 rounded-[6px] bg-white/15 hover:bg-white/25 text-[11px] font-semibold cursor-pointer transition-colors"
           >
             Done (Esc)
           </button>
@@ -16767,6 +16937,8 @@ export function WhiteboardEditor({
                   onChange={(e) => onUpdateScene({ ...scene, title: e.target.value })}
                   className="bg-transparent font-semibold text-[12.5px] text-[var(--velum-ink)] w-24 lg:w-36 xl:w-44 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/70 rounded-[8px] px-2 h-8 transition-colors"
                 />
+                <StudioSyncIndicator localSaveStatus={localSaveStatus} cloudSyncStatus={cloudSyncStatus} />
+                <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
                 <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
                 <div className="flex items-center gap-0.5 shrink-0">
                   <button
@@ -17981,6 +18153,8 @@ export function WhiteboardEditor({
                   onChange={(e) => onUpdateScene({ ...scene, title: e.target.value })}
                   className="bg-transparent font-semibold text-[13px] text-[var(--velum-ink)] w-28 lg:w-32 2xl:w-56 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/70 rounded-[8px] px-2 h-8 transition-colors"
                 />
+                <StudioSyncIndicator localSaveStatus={localSaveStatus} cloudSyncStatus={cloudSyncStatus} />
+                <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} className="ml-1" />
                 {architectView === 'maps' && (
                   <>
                     <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
@@ -18358,6 +18532,8 @@ export function WhiteboardEditor({
             }
             onOpenHistory={() => toggleHistoryDrawer()}
             boardTitle={scene.title}
+            localSaveStatus={localSaveStatus}
+            cloudSyncStatus={cloudSyncStatus}
             onChangeBoardTitle={(nextTitle) => onUpdateScene({ ...scene, title: nextTitle })}
             onBackToOverview={onBackToWorkspace}
             showMainMenu={showMainMenu}
@@ -18756,6 +18932,7 @@ export function WhiteboardEditor({
               const first = allPageElements.find((e) => ids.includes(e.id));
               if (first) focusElementInViewport(first);
             }}
+            onAutoFixIssues={handleAutoFixArchitectIssues}
             inspectedRecordElement={archInspectedRecordElement}
             onCloseRecordDrawer={() => setArchInspectedRecordId(null)}
             onDrillDownPage={(targetPageId: string) => {
@@ -19262,7 +19439,7 @@ export function WhiteboardEditor({
           {showSpeakerNotes && frames[activeSlideIndex] && (
             <div
               data-testid="presentation-speaker-notes"
-              className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[min(36rem,calc(100vw-2rem))] rounded-[24px] bg-[#141416] text-[#ffffff] border border-[#27272a] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 space-y-2"
+              className="fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[min(36rem,calc(100vw-2rem))] rounded-[12px] bg-[#141416] text-[#ffffff] border border-[#27272a] shadow-2xl p-4 space-y-2"
             >
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-semibold uppercase tracking-[0.06em] text-white/65">
@@ -19293,14 +19470,14 @@ export function WhiteboardEditor({
 
           <div
             data-testid="presentation-control-bar"
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-3.5 py-2 rounded-[50px] bg-[#141416] text-[#ffffff] shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-[#27272a] max-w-[calc(100vw-24px)] overflow-x-auto"
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[#141416] text-[#ffffff] shadow-2xl border border-[#27272a] max-w-[calc(100vw-24px)] overflow-x-auto"
           >
             <button
               type="button"
               aria-label="Previous Slide"
               disabled={activeSlideIndex <= 0}
               onClick={() => setActiveSlideIndex((i) => Math.max(0, i - 1))}
-              className="w-7 h-7 rounded-full hover:bg-white/10 flex items-center justify-center disabled:opacity-30 cursor-pointer shrink-0"
+              className="w-7 h-7 rounded-[6px] hover:bg-white/10 flex items-center justify-center disabled:opacity-30 cursor-pointer shrink-0"
             >
               <IconChevronLeft className="w-4 h-4" />
             </button>
@@ -19317,7 +19494,7 @@ export function WhiteboardEditor({
                   handleAutoWrapBoardAsSlide();
                   setActiveSlideIndex(0);
                 }}
-                className="px-3 py-1 rounded-[50px] bg-[#ffffff] text-[#000000] hover:opacity-90 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-2.5 py-1 rounded-[6px] bg-[#ffffff] text-[#000000] hover:opacity-90 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
               >
                 + Auto-Frame Slide 1
               </button>
@@ -19327,7 +19504,7 @@ export function WhiteboardEditor({
               aria-label="Next Slide"
               disabled={activeSlideIndex >= Math.max(0, frames.length - 1)}
               onClick={() => setActiveSlideIndex((i) => Math.min(frames.length - 1, i + 1))}
-              className="w-7 h-7 rounded-full hover:bg-white/10 flex items-center justify-center disabled:opacity-30 cursor-pointer shrink-0"
+              className="w-7 h-7 rounded-[6px] hover:bg-white/10 flex items-center justify-center disabled:opacity-30 cursor-pointer shrink-0"
             >
               <IconChevronRight className="w-4 h-4" />
             </button>
@@ -19341,7 +19518,7 @@ export function WhiteboardEditor({
                 setShowSpeakerNotes(false);
                 setShowSlideOverview((v) => !v);
               }}
-              className={`px-3 py-1 rounded-[50px] text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-[6px] text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                 showSlideOverview ? 'bg-[#ffffff] text-[#000000]' : 'bg-white/10 hover:bg-white/20'
               }`}
             >
@@ -19354,7 +19531,7 @@ export function WhiteboardEditor({
                 setShowSlideOverview(false);
                 setShowSpeakerNotes((v) => !v);
               }}
-              className={`px-3 py-1 rounded-[50px] text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-[6px] text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                 showSpeakerNotes ? 'bg-[#ffffff] text-[#000000]' : 'bg-white/10 hover:bg-white/20'
               }`}
             >
@@ -19365,7 +19542,7 @@ export function WhiteboardEditor({
               data-testid="presentation-spotlight-btn"
               onClick={() => setSpotlightEnabled((v) => !v)}
               title="Dim everything outside the active slide frame (S)"
-              className={`px-3 py-1 rounded-[50px] text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-[6px] text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                 spotlightEnabled ? 'bg-[#ffffff] text-[#000000]' : 'bg-white/10 hover:bg-white/20'
               }`}
             >
@@ -19419,7 +19596,7 @@ export function WhiteboardEditor({
                 setSpotlightEnabled(false);
                 setIsPresenting(false);
               }}
-              className="px-3.5 py-1 rounded-[50px] bg-[#ffffff] hover:bg-[#e6e6e6] text-[#000000] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="px-3 py-1 rounded-[6px] bg-[#ffffff] hover:bg-[#e6e6e6] text-[#000000] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
               Exit
             </button>

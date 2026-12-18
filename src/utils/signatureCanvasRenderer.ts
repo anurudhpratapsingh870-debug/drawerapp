@@ -6,6 +6,7 @@ import {
   getErdTableRowCenterY,
 } from './excalidrawGeometry';
 import { computeStickySmartFontSize } from './richTextEngine';
+import { getUnifiedCanvasNodeTokens } from './studioPalette';
 import { MOBILE_FRAME_SAFE_AREA_TOP } from './workspaceModeEngine';
 export { computeErdTableMetrics, getErdTableRowCenterY };
 
@@ -90,8 +91,9 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
   const headerText = rows[0]?.[0] || el.name || 'Table';
   const bodyRows = rows.slice(1);
   const { headerH, rowH } = computeErdTableMetrics(b.height, bodyRows.length);
-  const rad = 10;
-  const accentStroke = el.strokeColor && el.strokeColor.startsWith('#') ? el.strokeColor : '#4F46E5';
+  const tokens = getUnifiedCanvasNodeTokens(theme, 'pro');
+  const rad = tokens.radius;
+  const accentStroke = el.strokeColor && el.strokeColor.startsWith('#') ? el.strokeColor : tokens.borderSelected;
 
   ctx.save();
   ctx.beginPath();
@@ -99,27 +101,26 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
   ctx.clip();
 
   // Body surface
-  ctx.fillStyle = theme === 'dark' ? '#131722' : '#FFFFFF';
+  ctx.fillStyle = tokens.surface;
   ctx.fillRect(b.minX, b.minY, b.width, b.height);
 
-  // Semantic colored table header bar (Eraser ERD style)
-  ctx.fillStyle = theme === 'dark' ? '#1A2234' : '#0F172A';
+  // Calm unified header surface + crisp 2.5px top accent bar
+  ctx.fillStyle = tokens.headerSurface;
   ctx.fillRect(b.minX, b.minY, b.width, headerH);
-  // Crisp 3px top accent bar inside header
   ctx.fillStyle = accentStroke;
-  ctx.fillRect(b.minX, b.minY, b.width, 3);
+  ctx.fillRect(b.minX, b.minY, b.width, 2.5);
 
   // Header accent dot
   ctx.fillStyle = accentStroke;
   ctx.beginPath();
-  ctx.arc(b.minX + 14, b.minY + headerH / 2 + 1, 4, 0, Math.PI * 2);
+  ctx.arc(b.minX + 14, b.minY + headerH / 2 + 1, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Render optional compliance/domain tags (#pci, #pii, etc.) cleanly inside header bar (never overlapping column rows)
+  // Render optional compliance/domain tags (#pci, #pii, etc.) cleanly inside header bar
   let rightCursor = b.maxX - 10;
   if (bodyRows.length > 0) {
     const colCountLabel = `${bodyRows.length} cols`;
-    ctx.fillStyle = theme === 'dark' ? 'rgba(226, 232, 240, 0.72)' : 'rgba(248, 250, 252, 0.65)';
+    ctx.fillStyle = tokens.textMuted;
     ctx.font = '600 9.5px "JetBrains Mono", ui-monospace, monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -134,11 +135,11 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
     const tx = rightCursor - tw;
     const ty = b.minY + headerH / 2 - 6.5;
     if (tx > b.minX + 90) {
-      ctx.fillStyle = theme === 'dark' ? 'rgba(14, 165, 233, 0.25)' : 'rgba(56, 189, 248, 0.22)';
+      ctx.fillStyle = tokens.badgeAccentBg;
       ctx.beginPath();
       ctx.roundRect(tx, ty, tw, 15, 4);
       ctx.fill();
-      ctx.fillStyle = '#BAE6FD';
+      ctx.fillStyle = tokens.badgeAccentText;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(hdrTag, tx + tw / 2, ty + 8, tw - 6);
@@ -146,12 +147,20 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
     }
   }
 
-  const titleMaxW = Math.max(60, rightCursor - (b.minX + 25));
-  ctx.fillStyle = '#F8FAFC';
-  ctx.font = `700 12.5px "Plus Jakarta Sans", ${fontName}`;
+  const titleMaxW = Math.max(60, rightCursor - (b.minX + 24));
+  ctx.fillStyle = tokens.textPrimary;
+  ctx.font = `600 12.5px "Plus Jakarta Sans", ${fontName}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(headerText, b.minX + 25, b.minY + headerH / 2 + 1, titleMaxW);
+  ctx.fillText(headerText, b.minX + 24, b.minY + headerH / 2 + 1, titleMaxW);
+
+  // Header bottom divider
+  ctx.strokeStyle = tokens.border;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(b.minX, b.minY + headerH);
+  ctx.lineTo(b.maxX, b.minY + headerH);
+  ctx.stroke();
 
   // Rows
   bodyRows.forEach((row, rIdx) => {
@@ -165,36 +174,38 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
       ctx.fillStyle =
         theme === 'dark'
           ? isHoveredCol
-            ? 'rgba(56, 189, 248, 0.22)'
-            : 'rgba(129, 140, 248, 0.16)'
+            ? 'rgba(56, 189, 248, 0.20)'
+            : 'rgba(129, 140, 248, 0.14)'
           : isHoveredCol
-          ? 'rgba(37, 99, 235, 0.12)'
-          : 'rgba(79, 70, 229, 0.08)';
+          ? 'rgba(37, 99, 235, 0.10)'
+          : 'rgba(79, 70, 229, 0.06)';
       ctx.fillRect(b.minX, ry, b.width, rowH);
-      ctx.fillStyle = theme === 'dark' ? '#38BDF8' : '#2563EB';
-      ctx.fillRect(b.minX, ry + 1, 3, Math.max(4, rowH - 2));
+      ctx.fillStyle = tokens.borderSelected;
+      ctx.fillRect(b.minX, ry + 1, 2.5, Math.max(4, rowH - 2));
     } else if (rIdx % 2 === 1) {
-      ctx.fillStyle = theme === 'dark' ? 'rgba(255,255,255,0.028)' : '#F8FAFC';
+      ctx.fillStyle = tokens.rowAltSurface;
       ctx.fillRect(b.minX, ry, b.width, rowH);
     }
 
-    ctx.strokeStyle = theme === 'dark' ? 'rgba(255,255,255,0.08)' : '#E2E8F0';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(b.minX, ry);
-    ctx.lineTo(b.maxX, ry);
-    ctx.stroke();
+    if (rIdx > 0) {
+      ctx.strokeStyle = tokens.border;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(b.minX, ry);
+      ctx.lineTo(b.maxX, ry);
+      ctx.stroke();
+    }
 
     const colType = row[1] || '';
     const keyTag = (row[2] || '').trim().toUpperCase();
     const midY = ry + rowH / 2;
 
     let leftPad = b.minX + 11;
-    const badgeSpec: Record<string, { bgLight: string; bgDark: string; fgLight: string; fgDark: string; text: string }> = {
-      PK: { bgLight: '#FEF3C7', bgDark: '#451A03', fgLight: '#B45309', fgDark: '#FDE68A', text: 'PK' },
-      FK: { bgLight: '#EEF2FF', bgDark: '#172554', fgLight: '#4338CA', fgDark: '#BAE6FD', text: 'FK' },
-      UQ: { bgLight: '#CCFBF1', bgDark: '#134E4A', fgLight: '#0F766E', fgDark: '#99F6E4', text: 'UQ' },
-      NN: { bgLight: '#F1F5F9', bgDark: '#1E293B', fgLight: '#334155', fgDark: '#CBD5E1', text: 'NN' },
+    const badgeSpec: Record<string, { bg: string; fg: string; text: string }> = {
+      PK: { bg: tokens.badgeWarningBg, fg: tokens.badgeWarningText, text: 'PK' },
+      FK: { bg: tokens.badgeAccentBg, fg: tokens.badgeAccentText, text: 'FK' },
+      UQ: { bg: tokens.badgeSuccessBg, fg: tokens.badgeSuccessText, text: 'UQ' },
+      NN: { bg: tokens.badgeNeutralBg, fg: tokens.badgeNeutralText, text: 'NN' },
     };
     const tag =
       badgeSpec[keyTag] ||
@@ -206,24 +217,24 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
         ? badgeSpec.UQ
         : null);
     if (tag) {
-      ctx.fillStyle = theme === 'dark' ? tag.bgDark : tag.bgLight;
+      ctx.fillStyle = tag.bg;
       ctx.beginPath();
       ctx.roundRect(leftPad, midY - 8, 24, 16, 4);
       ctx.fill();
-      ctx.fillStyle = theme === 'dark' ? tag.fgDark : tag.fgLight;
+      ctx.fillStyle = tag.fg;
       ctx.font = '700 9px "JetBrains Mono", ui-monospace, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(tag.text, leftPad + 12, midY + 0.5);
       leftPad += 30;
     }
 
-    ctx.fillStyle = theme === 'dark' ? '#F1F5F9' : '#0F172A';
-    ctx.font = `${isHoveredCol || isLinkedCol ? '700' : '600'} 11.5px ${fontName}`;
+    ctx.fillStyle = tokens.textPrimary;
+    ctx.font = `${isHoveredCol || isLinkedCol ? '700' : '500'} 11.5px ${fontName}`;
     ctx.textAlign = 'left';
     ctx.fillText(colName, leftPad, midY, b.width * 0.52);
 
     if (colType) {
-      ctx.fillStyle = theme === 'dark' ? '#CBD5E1' : '#475569';
+      ctx.fillStyle = tokens.textMono;
       ctx.font = '500 10.5px "JetBrains Mono", ui-monospace, monospace';
       ctx.textAlign = 'right';
       ctx.fillText(colType, b.maxX - 10, midY, b.width * 0.38);
@@ -232,10 +243,10 @@ export function drawErdTableCard(params: SignatureRenderCtx): boolean {
 
   ctx.restore();
 
-  // Crisp outer border
+  // Crisp 1px outer border
   ctx.save();
-  ctx.strokeStyle = theme === 'dark' ? 'rgba(148,163,184,0.42)' : accentStroke;
-  ctx.lineWidth = Math.max(1.5, el.strokeWidth);
+  ctx.strokeStyle = tokens.border;
+  ctx.lineWidth = tokens.strokeWidth;
   ctx.beginPath();
   ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
   ctx.stroke();
@@ -1121,34 +1132,35 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
 
   // 6. Workshop Interactive Action Item / Decision Card (Checkbox + Owner Pill + Priority)
   if (variant === 'checklist-card' || variant === 'action-card') {
+    const tokens = getUnifiedCanvasNodeTokens(theme, 'workshop');
     const items = el.checklistItems || [];
     const doneCount = items.filter((it) => it.checked).length;
     const priority = el.priority || 'P1';
     const pStyle =
       priority === 'P0'
-        ? { bg: theme === 'dark' ? '#451A1A' : '#FEE2E2', text: theme === 'dark' ? '#FCA5A5' : '#DC2626' }
+        ? { bg: tokens.badgeDangerBg, text: tokens.badgeDangerText }
         : priority === 'P1'
-        ? { bg: theme === 'dark' ? '#3B2F14' : '#FEF3C7', text: theme === 'dark' ? '#FCD34D' : '#B45309' }
-        : { bg: theme === 'dark' ? '#242938' : '#F1F5F9', text: theme === 'dark' ? '#CBD5E1' : '#475569' };
-    const radius = Math.max(14, el.borderRadius ?? 16);
+        ? { bg: tokens.badgeWarningBg, text: tokens.badgeWarningText }
+        : { bg: tokens.badgeNeutralBg, text: tokens.badgeNeutralText };
+    const radius = el.borderRadius ?? tokens.radius;
 
     ctx.save();
-    ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.44)' : 'rgba(17,24,39,0.08)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 6;
-    ctx.fillStyle = fill && fill !== 'transparent' ? fill : theme === 'dark' ? '#1A1C26' : '#FFFFFF';
+    ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.34)' : 'rgba(15,23,42,0.06)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = fill && fill !== 'transparent' ? fill : tokens.surface;
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, radius);
     ctx.fill();
     ctx.shadowColor = 'transparent';
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = Math.max(1.5, el.strokeWidth);
+    ctx.strokeStyle = tokens.border;
+    ctx.lineWidth = tokens.strokeWidth;
     ctx.stroke();
 
     // Header title
     if (!textHidden) {
-      ctx.fillStyle = theme === 'dark' ? '#F8FAFC' : '#111827';
-      ctx.font = `700 ${el.fontSize || 14}px ${fontName}`;
+      ctx.fillStyle = tokens.textPrimary;
+      ctx.font = `600 ${el.fontSize || 13.5}px ${fontName}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText((el.text || 'Action Item / Decision').split('\n')[0], b.minX + 14, b.minY + 22, b.width - 74);
@@ -1173,7 +1185,7 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
     const barX = b.minX + 14;
     const barY = b.minY + 40;
     const barW = Math.max(40, b.width - 72);
-    ctx.fillStyle = theme === 'dark' ? '#2A2E40' : '#E5E7EB';
+    ctx.fillStyle = tokens.badgeNeutralBg;
     ctx.beginPath();
     ctx.roundRect(barX, barY, barW, 5, 3);
     ctx.fill();
@@ -1185,7 +1197,7 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
       ctx.roundRect(barX, barY, Math.max(6, barW * pct), 5, 3);
       ctx.fill();
     }
-    ctx.fillStyle = theme === 'dark' ? '#94A3B8' : '#6B7280';
+    ctx.fillStyle = tokens.textMuted;
     ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
     ctx.textAlign = 'right';
     ctx.fillText(`${doneCount}/${items.length}`, b.maxX - 14, barY + 2.5);
@@ -1199,8 +1211,8 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
       if (iy > b.maxY - footerReserve) return;
       const boxX = b.minX + 14;
       const boxY = iy - 7;
-      ctx.strokeStyle = item.checked ? '#10B981' : theme === 'dark' ? '#64748B' : '#9CA3AF';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = item.checked ? '#10B981' : tokens.textMuted;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.roundRect(boxX, boxY, 14, 14, 4);
       if (item.checked) {
@@ -1216,13 +1228,7 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
         ctx.stroke();
       }
 
-      ctx.fillStyle = item.checked
-        ? theme === 'dark'
-          ? '#94A3B8'
-          : '#9CA3AF'
-        : theme === 'dark'
-        ? '#E2E8F0'
-        : '#1F2937';
+      ctx.fillStyle = item.checked ? tokens.textMuted : tokens.textPrimary;
       ctx.font = `500 12.5px ${fontName}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
@@ -1244,11 +1250,11 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
       ctx.font = `600 10.5px ${fontName}`;
       const ow = Math.min(b.width - 28, ctx.measureText(ownerLabel).width + 18);
       const oy = b.maxY - 28;
-      ctx.fillStyle = theme === 'dark' ? 'rgba(129, 140, 248, 0.2)' : '#EEF2FF';
+      ctx.fillStyle = tokens.badgeAccentBg;
       ctx.beginPath();
-      ctx.roundRect(b.minX + 14, oy, ow, 20, 10);
+      ctx.roundRect(b.minX + 14, oy, ow, 20, 6);
       ctx.fill();
-      ctx.fillStyle = theme === 'dark' ? '#C7D2FE' : '#4F46E5';
+      ctx.fillStyle = tokens.badgeAccentText;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(ownerLabel, b.minX + 23, oy + 10.5, ow - 14);
@@ -1260,65 +1266,66 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
 
   // 6b. Workshop User Journey / Empathy Stage Card
   if (variant === 'journey-card') {
-    const radius = Math.max(14, el.borderRadius ?? 16);
+    const tokens = getUnifiedCanvasNodeTokens(theme, 'workshop');
+    const radius = el.borderRadius ?? tokens.radius;
     ctx.save();
-    ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.44)' : 'rgba(17,24,39,0.08)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 6;
-    ctx.fillStyle = fill && fill !== 'transparent' ? fill : theme === 'dark' ? '#1A1C26' : '#FFFFFF';
+    ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.34)' : 'rgba(15,23,42,0.06)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = fill && fill !== 'transparent' ? fill : tokens.surface;
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, radius);
     ctx.fill();
     ctx.shadowColor = 'transparent';
-    ctx.strokeStyle = theme === 'dark' ? '#2E3348' : '#E5E7EB';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = tokens.border;
+    ctx.lineWidth = tokens.strokeWidth;
     ctx.stroke();
 
-    // Colored top stage ribbon
+    // Subtle 4px top stage ribbon
     ctx.fillStyle = stroke || accentHex;
     ctx.beginPath();
-    ctx.roundRect(b.minX, b.minY, b.width, 8, [radius, radius, 0, 0]);
+    ctx.roundRect(b.minX, b.minY, b.width, 4, [radius, radius, 0, 0]);
     ctx.fill();
 
     // Stage Title
     if (!textHidden) {
-      ctx.fillStyle = theme === 'dark' ? '#F8FAFC' : '#111827';
-      ctx.font = `700 ${el.fontSize || 14.5}px ${fontName}`;
+      ctx.fillStyle = tokens.textPrimary;
+      ctx.font = `600 ${el.fontSize || 14}px ${fontName}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText((el.text || 'Stage 1 · Discovery').split('\n')[0], b.minX + 16, b.minY + 20, b.width - 32);
+      ctx.fillText((el.text || 'Stage 1 · Discovery').split('\n')[0], b.minX + 16, b.minY + 18, b.width - 32);
     }
 
     // Emotion chip
     const emotionText = el.stageEmotion || '😊 Curious & hopeful';
     ctx.font = `600 11px ${fontName}`;
     const ew = Math.min(b.width - 32, ctx.measureText(emotionText).width + 18);
-    ctx.fillStyle = theme === 'dark' ? 'rgba(129,140,248,0.18)' : '#EEF2FF';
+    ctx.fillStyle = tokens.badgeAccentBg;
     ctx.beginPath();
-    ctx.roundRect(b.minX + 16, b.minY + 46, ew, 22, 11);
+    ctx.roundRect(b.minX + 16, b.minY + 44, ew, 22, 6);
     ctx.fill();
-    ctx.fillStyle = theme === 'dark' ? '#C7D2FE' : '#4338CA';
+    ctx.fillStyle = tokens.badgeAccentText;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(emotionText, b.minX + 25, b.minY + 57.5, ew - 14);
+    ctx.fillText(emotionText, b.minX + 25, b.minY + 55.5, ew - 14);
 
     // Touchpoint section
     const sections = [
-      { label: 'TOUCHPOINT', value: el.stageTouchpoint || 'Landing page & interactive tour', y: b.minY + 84 },
-      { label: 'OPPORTUNITY', value: el.stagePainPoint || 'Clarify value & next step', y: b.minY + 150 },
+      { label: 'TOUCHPOINT', value: el.stageTouchpoint || 'Landing page & interactive tour', y: b.minY + 80 },
+      { label: 'OPPORTUNITY', value: el.stagePainPoint || 'Clarify value & next step', y: b.minY + 146 },
     ];
     sections.forEach((sec) => {
       if (sec.y + 44 > b.maxY) return;
-      ctx.fillStyle = theme === 'dark' ? '#232635' : '#F9FAFB';
+      ctx.fillStyle = tokens.headerSurface;
       ctx.beginPath();
-      ctx.roundRect(b.minX + 14, sec.y, b.width - 28, 56, 10);
+      ctx.roundRect(b.minX + 14, sec.y, b.width - 28, 56, 8);
       ctx.fill();
-      ctx.fillStyle = theme === 'dark' ? '#94A3B8' : '#6B7280';
+      ctx.fillStyle = tokens.textMuted;
       ctx.font = '700 9.5px "JetBrains Mono", ui-monospace, monospace';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(sec.label, b.minX + 24, sec.y + 8);
-      ctx.fillStyle = theme === 'dark' ? '#E2E8F0' : '#1F2937';
+      ctx.fillStyle = tokens.textPrimary;
       ctx.font = `500 12px ${fontName}`;
       ctx.fillText(sec.value, b.minX + 24, sec.y + 24, b.width - 48);
     });
@@ -1329,42 +1336,43 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
 
   // 6c. Workshop Section Header Banner
   if (variant === 'section-banner') {
-    const radius = Math.max(14, el.borderRadius ?? 15);
+    const tokens = getUnifiedCanvasNodeTokens(theme, 'workshop');
+    const radius = el.borderRadius ?? tokens.radius;
     ctx.save();
-    ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.34)' : 'rgba(99,102,241,0.10)';
-    ctx.shadowBlur = 14;
-    ctx.shadowOffsetY = 4;
-    ctx.fillStyle = fill && fill !== 'transparent' ? fill : theme === 'dark' ? '#1E2038' : '#EEF2FF';
+    ctx.shadowColor = theme === 'dark' ? 'rgba(0,0,0,0.28)' : 'rgba(15,23,42,0.05)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = fill && fill !== 'transparent' ? fill : tokens.headerSurface;
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, radius);
     ctx.fill();
     ctx.shadowColor = 'transparent';
-    ctx.strokeStyle = stroke || accentHex;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = tokens.border;
+    ctx.lineWidth = tokens.strokeWidth;
     ctx.stroke();
 
     // Left vertical accent bar
     ctx.fillStyle = stroke || accentHex;
     ctx.beginPath();
-    ctx.roundRect(b.minX + 10, b.minY + 10, 5, Math.max(14, b.height - 20), 3);
+    ctx.roundRect(b.minX + 10, b.minY + 10, 4, Math.max(14, b.height - 20), 2);
     ctx.fill();
 
     if (!textHidden) {
-      ctx.fillStyle = resolveElTextColor(el, theme, theme === 'dark' ? '#E0E7FF' : '#312E81');
-      ctx.font = `700 ${el.fontSize || 16}px ${fontName}`;
+      ctx.fillStyle = resolveElTextColor(el, theme, tokens.textPrimary);
+      ctx.font = `600 ${el.fontSize || 15.5}px ${fontName}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = el.subtitle ? 'top' : 'middle';
       ctx.fillText(
         (el.text || 'Workshop Section').split('\n')[0],
-        b.minX + 26,
+        b.minX + 24,
         el.subtitle ? b.minY + 12 : b.centerY,
-        b.width - 40
+        b.width - 38
       );
       if (el.subtitle) {
-        ctx.fillStyle = theme === 'dark' ? '#C7D2FE' : '#4F46E5';
+        ctx.fillStyle = tokens.textSecondary;
         ctx.font = `500 11.5px ${fontName}`;
         ctx.textBaseline = 'top';
-        ctx.fillText(el.subtitle, b.minX + 26, b.minY + 36, b.width - 40);
+        ctx.fillText(el.subtitle, b.minX + 24, b.minY + 35, b.width - 38);
       }
     }
     ctx.restore();
@@ -1435,39 +1443,41 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
 
   // 8. Pro Studio Swimlane Process Container (Rotated Vertical Actor Headers)
   if (variant === 'swimlane') {
+    const tokens = getUnifiedCanvasNodeTokens(theme, 'pro');
     const lanes = el.swimlanes && el.swimlanes.length > 0 ? el.swimlanes : ['Client', 'API Tier', 'Data Tier'];
     const headerH = 34;
     const stripW = 38;
     const laneH = Math.max(40, (b.height - headerH) / lanes.length);
+    const rad = tokens.radius;
 
     ctx.save();
-    ctx.fillStyle = fill && fill !== 'transparent' ? fill : theme === 'dark' ? '#121620' : '#FFFFFF';
+    ctx.fillStyle = fill && fill !== 'transparent' ? fill : tokens.surface;
     ctx.beginPath();
-    ctx.roundRect(b.minX, b.minY, b.width, b.height, 12);
+    ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
     ctx.fill();
 
     // Top banner
-    ctx.fillStyle = theme === 'dark' ? '#1E293B' : '#F1F5F9';
+    ctx.fillStyle = tokens.headerSurface;
     ctx.beginPath();
-    ctx.roundRect(b.minX, b.minY, b.width, headerH, [12, 12, 0, 0]);
+    ctx.roundRect(b.minX, b.minY, b.width, headerH, [rad, rad, 0, 0]);
     ctx.fill();
 
     // Left vertical header strip background
-    ctx.fillStyle = theme === 'dark' ? '#182030' : '#F8FAFC';
+    ctx.fillStyle = tokens.rowAltSurface;
     ctx.beginPath();
-    ctx.roundRect(b.minX, b.minY + headerH, stripW, b.height - headerH, [0, 0, 0, 12]);
+    ctx.roundRect(b.minX, b.minY + headerH, stripW, b.height - headerH, [0, 0, 0, rad]);
     ctx.fill();
 
     // Divider lines
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = tokens.border;
+    ctx.lineWidth = tokens.strokeWidth;
     ctx.beginPath();
     ctx.moveTo(b.minX, b.minY + headerH);
     ctx.lineTo(b.maxX, b.minY + headerH);
     ctx.moveTo(b.minX + stripW, b.minY + headerH);
     ctx.lineTo(b.minX + stripW, b.maxY);
 
-    lanes.forEach((laneName, idx) => {
+    lanes.forEach((_laneName, idx) => {
       const ly = b.minY + headerH + idx * laneH;
       if (idx > 0) {
         ctx.moveTo(b.minX, ly);
@@ -1482,8 +1492,8 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
       ctx.save();
       ctx.translate(b.minX + stripW / 2, centerY);
       ctx.rotate(-Math.PI / 2);
-      ctx.fillStyle = theme === 'dark' ? '#CBD5E1' : '#334155';
-      ctx.font = `700 11.5px ${fontName}`;
+      ctx.fillStyle = tokens.textSecondary;
+      ctx.font = `600 11px ${fontName}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(laneName, 0, 0, laneH - 16);
@@ -1491,15 +1501,15 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
     });
 
     // Outer border
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = Math.max(1.5, el.strokeWidth);
+    ctx.strokeStyle = tokens.border;
+    ctx.lineWidth = tokens.strokeWidth;
     ctx.beginPath();
-    ctx.roundRect(b.minX, b.minY, b.width, b.height, 12);
+    ctx.roundRect(b.minX, b.minY, b.width, b.height, rad);
     ctx.stroke();
 
     if (!textHidden && el.text) {
-      ctx.fillStyle = theme === 'dark' ? '#F8FAFC' : '#0F172A';
-      ctx.font = `700 13px ${fontName}`;
+      ctx.fillStyle = tokens.textPrimary;
+      ctx.font = `600 12.5px ${fontName}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(el.text.split('\n')[0], b.minX + 14, b.minY + headerH / 2, b.width - 28);
@@ -1800,8 +1810,8 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
 
   // 11. Architect 1-Click Color-Coded Diagram Legend Card
   if (variant === 'legend-card') {
-    const isDark = theme === 'dark';
-    const radius = el.borderRadius ?? 6;
+    const tokens = getUnifiedCanvasNodeTokens(theme, 'pro');
+    const radius = el.borderRadius ?? tokens.radius;
     const rows = el.tableData?.rows || [];
     const headerRow = rows[0]?.[0] === '__HEADER__' ? rows[0] : null;
     const items = headerRow ? rows.slice(1) : rows;
@@ -1810,22 +1820,22 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
 
     ctx.save();
     ctx.globalAlpha = elemOpacity;
-    ctx.fillStyle = isDark ? 'rgba(17, 27, 46, 0.94)' : '#FFFFFF';
-    ctx.strokeStyle = isDark ? '#38BDF8' : '#2563EB';
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = tokens.surface;
+    ctx.strokeStyle = tokens.border;
+    ctx.lineWidth = tokens.strokeWidth;
     ctx.beginPath();
     ctx.roundRect(b.minX, b.minY, b.width, b.height, radius);
     ctx.fill();
     ctx.stroke();
 
     // Header band
-    ctx.fillStyle = isDark ? '#162540' : '#EFF6FF';
+    ctx.fillStyle = tokens.headerSurface;
     ctx.beginPath();
     ctx.roundRect(b.minX + 1, b.minY + 1, b.width - 2, 30, [radius - 1, radius - 1, 0, 0]);
     ctx.fill();
 
-    ctx.fillStyle = isDark ? '#7DD3FC' : '#1D4ED8';
-    ctx.font = '700 10.5px "JetBrains Mono", ui-monospace, monospace';
+    ctx.fillStyle = tokens.textMuted;
+    ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(title, b.minX + 12, b.minY + 16, b.width - 24);
@@ -1843,14 +1853,14 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
       ctx.roundRect(b.minX + 12, rowY - 5.5, 11, 11, 3);
       ctx.fill();
 
-      ctx.fillStyle = isDark ? '#F8FAFC' : '#0F172A';
+      ctx.fillStyle = tokens.textPrimary;
       ctx.font = `600 11.5px ${fontName}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, b.minX + 30, rowY, b.width - 104);
 
       if (countText) {
-        ctx.fillStyle = isDark ? '#94A3B8' : '#64748B';
+        ctx.fillStyle = tokens.textMuted;
         ctx.font = '500 10px "JetBrains Mono", ui-monospace, monospace';
         ctx.textAlign = 'right';
         ctx.fillText(countText, b.maxX - 12, rowY);
@@ -1859,14 +1869,14 @@ export function drawSignatureShapeVariant(params: SignatureRenderCtx): boolean {
     }
 
     // Protocol footer bar
-    ctx.strokeStyle = isDark ? 'rgba(56,189,248,0.22)' : '#E2E8F0';
+    ctx.strokeStyle = tokens.border;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(b.minX + 10, b.maxY - 24);
     ctx.lineTo(b.maxX - 10, b.maxY - 24);
     ctx.stroke();
 
-    ctx.fillStyle = isDark ? '#94A3B8' : '#475569';
+    ctx.fillStyle = tokens.textMuted;
     ctx.font = '600 9.5px "JetBrains Mono", ui-monospace, monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';

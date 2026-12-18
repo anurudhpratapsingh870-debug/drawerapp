@@ -45,9 +45,9 @@ import {
 } from '../architect/ArchitectMapOverlays';
 import {
   IconArrow,
+  IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
-  IconCode,
   IconDatabase,
   IconDownload,
   IconFilter,
@@ -65,6 +65,8 @@ import {
   IconUntangle,
 } from '../icons/VelumIcons';
 import { ArchitectStencilBadge } from './ShellAssetGlyphs';
+import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
+import { StudioPopover } from '../ui/StudioPopover';
 
 export type ArchitectRightTab = 'dsl' | 'studio' | 'inspector';
 
@@ -120,6 +122,7 @@ export interface ArchitectWorkbenchShellProps {
   onUpdateCustomRules: (next: ArchitectCustomRule[]) => void;
   onToggleDismissRule: (ruleId: string) => void;
   onFocusElements: (elementIds: string[]) => void;
+  onAutoFixIssues?: () => void;
   // Stage 1: Present Mode Record Slide-Over & Drill-Down Views
   inspectedRecordElement: ExcalidrawElement | null;
   onCloseRecordDrawer: () => void;
@@ -279,6 +282,7 @@ export function ArchitectWorkbenchShell({
   onUpdateCustomRules,
   onToggleDismissRule,
   onFocusElements,
+  onAutoFixIssues,
   inspectedRecordElement,
   onCloseRecordDrawer,
   onDrillDownPage,
@@ -347,9 +351,15 @@ export function ArchitectWorkbenchShell({
   const [leftTab, setLeftTab] = useState<'stencils' | 'outline'>('stencils');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAllStencils, setShowAllStencils] = useState(false);
+  const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const dragStateRef = useRef<{ startX: number; startW: number } | null>(null);
   const overrideCount = Object.keys(dslOverrides || {}).length;
   const filtersActive = hasActiveMapFilters(mapFilters);
+  const activeInspectCount =
+    (filtersActive || showFiltersBar ? 1 : 0) +
+    (showFlowBar ? 1 : 0) +
+    (showAdrDrawer ? 1 : 0) +
+    (showVerifyDrawer || verifyOpenIssueCount > 0 ? 1 : 0);
   const activeRightPaneOffset =
     !zenMode && !presentMode && layoutMode !== 'doc' && rightOpen
       ? Math.max(260, Math.min(560, rightWidth))
@@ -486,232 +496,28 @@ export function ArchitectWorkbenchShell({
   return (
     <div
       data-testid="architect-workbench-shell"
-      className="flex-1 min-h-0 w-full flex flex-col overflow-hidden bg-[var(--velum-canvas)]"
+      className="relative flex-1 min-h-0 w-full flex flex-col overflow-hidden bg-[var(--velum-canvas)]"
     >
-      {/* STAGE 1 ARCHITECT SUB-HEADER: Doc | Split | Canvas, Edit | Present, Filters, Flows, Verify */}
-      {!zenMode && (
-        <div
-          data-testid="architect-stage1-subheader"
-          onPointerDown={(e) => e.stopPropagation()}
-          className="h-9 px-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]/80 backdrop-blur-xs flex items-center justify-between gap-2 shrink-0 select-none z-25"
-        >
-          {/* Left: Layout Mode Switch + Drill-Down Breadcrumbs */}
-          <div className="flex items-center gap-2 min-w-0">
-            <div
-              role="group"
-              aria-label="Document and Canvas Layout"
-              className="calque-segment-track !h-7"
-            >
-              {(
-                [
-                  { id: 'doc' as ArchitectLayoutMode, label: 'Doc' },
-                  { id: 'split' as ArchitectLayoutMode, label: 'Split' },
-                  { id: 'canvas' as ArchitectLayoutMode, label: 'Canvas' },
-                ] as const
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  data-testid={`architect-layout-${m.id}`}
-                  data-active={layoutMode === m.id ? 'true' : 'false'}
-                  onClick={() => onChangeLayoutMode(m.id)}
-                  className="calque-segment-btn !text-[11.5px] !px-2.5"
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-
-            {drillBreadcrumbs.length > 1 && (
-              <nav
-                aria-label="Architecture View Breadcrumbs"
-                data-testid="architect-drill-breadcrumbs"
-                className="hidden md:flex items-center gap-1 text-[12px] text-[var(--velum-ink-muted)] truncate"
-              >
-                {drillBreadcrumbs.map((crumb, idx) => (
-                  <React.Fragment key={`${crumb.id}_${idx}`}>
-                    {idx > 0 && <IconChevronRight className="w-3 h-3 shrink-0 opacity-65" />}
-                    <button
-                      type="button"
-                      onClick={() => onNavigateBreadcrumb(crumb.id)}
-                      className={`hover:text-[var(--velum-ink)] truncate cursor-pointer ${
-                        idx === drillBreadcrumbs.length - 1
-                          ? 'font-semibold text-[var(--velum-ink)]'
-                          : ''
-                      }`}
-                    >
-                      {crumb.name}
-                    </button>
-                  </React.Fragment>
-                ))}
-              </nav>
-            )}
-          </div>
-
-          {/* Center: C4 Abstraction Level + Interactive Map Mode (Edit vs Present) */}
-          <div className="flex items-center gap-2 shrink-0">
-            <div
-              role="group"
-              aria-label="C4 Architecture Level"
-              className="hidden lg:inline-flex calque-segment-track !h-7 shrink-0"
-            >
-              {(
-                [
-                  { id: 'L1' as const, label: 'L1 Context' },
-                  { id: 'L2' as const, label: 'L2 Container' },
-                  { id: 'L3' as const, label: 'L3 Detail' },
-                ] as const
-              ).map((lvl) => (
-                <button
-                  key={lvl.id}
-                  type="button"
-                  data-testid={`architect-c4-level-${lvl.id}`}
-                  data-active={c4Level === lvl.id ? 'true' : 'false'}
-                  onClick={() => onChangeC4Level(lvl.id)}
-                  className="calque-segment-btn !px-2 !text-[11px]"
-                >
-                  {lvl.label}
-                </button>
-              ))}
-            </div>
-
-            <div
-              role="group"
-              aria-label="Architecture Map Interaction Mode"
-              className="calque-segment-track !h-7 shrink-0"
-            >
-              <button
-                type="button"
-                data-testid="architect-mode-edit"
-                data-active={!presentMode ? 'true' : 'false'}
-                onClick={() => onChangePresentMode(false)}
-                className="calque-segment-btn !text-[11.5px] !px-2.5"
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                data-testid="architect-mode-present"
-                data-active={presentMode ? 'true' : 'false'}
-                onClick={() => onChangePresentMode(true)}
-                className="calque-segment-btn !text-[11.5px] !px-2.5"
-              >
-                Present
-              </button>
-            </div>
-          </div>
-
-          {/* Right: Filters, Flows, ADRs, Diagram Verification */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              data-testid="architect-toggle-filters-btn"
-              onClick={onToggleFiltersBar}
-              className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                showFiltersBar || filtersActive
-                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                  : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
-              }`}
-            >
-              <IconFilter className="w-3 h-3" />
-              <span>Filters</span>
-              {filtersActive && (
-                <span className="font-mono-tabular text-[10px]">
-                  {mapFilterMatchCount}/{mapFilterTotalCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              data-testid="architect-toggle-flows-btn"
-              onClick={onToggleFlowBar}
-              className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                showFlowBar
-                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                  : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
-              }`}
-            >
-              <IconPlay className="w-3 h-3" />
-              <span>Flows</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="architect-toggle-adrs-btn"
-              onClick={onToggleAdrDrawer}
-              className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                showAdrDrawer
-                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                  : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
-              }`}
-            >
-              <IconLayers className="w-3 h-3" />
-              <span>ADRs</span>
-              {adrs.length > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-[var(--velum-surface-muted)] font-mono-tabular text-[10px] font-semibold">
-                  {adrs.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              data-testid="architect-toggle-verify-btn"
-              onClick={onToggleVerifyDrawer}
-              className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                showVerifyDrawer
-                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                  : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
-              }`}
-            >
-              <IconShield className="w-3 h-3" />
-              <span>Verify</span>
-              {verifyOpenIssueCount > 0 && (
-                <span
-                  data-testid="architect-verify-issue-badge"
-                  className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono-tabular text-[10px] font-bold"
-                >
-                  {verifyOpenIssueCount}
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
-      )}
-
       <div className="flex-1 min-h-0 w-full flex overflow-hidden">
-      {/* LEFT COLLAPSIBLE STENCIL & OUTLINE SIDEBAR (228px, flush 1px border, OPEN BY DEFAULT in Canvas mode) */}
+      {/* LEFT COLLAPSIBLE STENCIL & OUTLINE SIDEBAR (responsive 204-228px, flush 1px border) */}
       {!zenMode && !presentMode && layoutMode === 'canvas' && leftOpen && (
         <aside
           data-testid="architect-left-sidebar"
           onPointerDown={(e) => e.stopPropagation()}
-          className="hidden sm:flex w-[228px] shrink-0 h-full flex-col bg-[var(--velum-surface)] border-r border-[var(--velum-border)] select-none z-20"
+          className="hidden sm:flex w-[204px] 2xl:w-[228px] shrink-0 h-full flex-col bg-[var(--velum-surface)] border-r border-[var(--velum-border)] select-none z-20"
         >
           {/* Tabs: [ Stencils | Outline ] */}
-          <div className="h-9 px-2 border-b border-[var(--velum-border)] flex items-center justify-between gap-1 shrink-0">
-            <div className="flex items-center gap-1">
-              {(
-                [
-                  { id: 'stencils' as const, label: 'Stencils' },
-                  { id: 'outline' as const, label: 'Outline' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  data-testid={`architect-left-tab-${tab.id}`}
-                  onClick={() => setLeftTab(tab.id)}
-                  className={`h-7 px-2.5 rounded-[6px] text-[12px] font-medium cursor-pointer transition-colors ${
-                    leftTab === tab.id
-                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
-                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+          <div className="h-[40px] px-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-1 shrink-0">
+            <StudioSegmentedControl<'stencils' | 'outline'>
+              ariaLabel="Sidebar Tabs"
+              size="sm"
+              value={leftTab}
+              onChange={setLeftTab}
+              options={[
+                { id: 'stencils', label: 'Stencils', testId: 'architect-left-tab-stencils' },
+                { id: 'outline', label: 'Outline', testId: 'architect-left-tab-outline' },
+              ]}
+            />
             <button
               type="button"
               title="Collapse Sidebar (⌘\)"
@@ -1059,7 +865,7 @@ export function ArchitectWorkbenchShell({
           className={
             layoutMode === 'doc'
               ? 'flex-1 min-w-0 h-full overflow-hidden'
-              : 'w-[42%] min-w-[380px] max-w-[540px] shrink-0 h-full overflow-hidden'
+              : 'w-[38%] min-w-[300px] xl:min-w-[360px] max-w-[480px] shrink-0 h-full overflow-hidden'
           }
         >
           <ArchitectDocSplitPane
@@ -1095,106 +901,274 @@ export function ArchitectWorkbenchShell({
       <div className="relative flex-1 min-w-0 h-full overflow-hidden">
         {children}
 
-        {presentMode && (
-          <div
-            data-testid="architect-present-mode-banner"
-            onPointerDown={(e) => e.stopPropagation()}
-            className="pointer-events-auto absolute top-3 left-1/2 -translate-x-1/2 z-30 h-8 px-3.5 rounded-full bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-accent)]/40 shadow-md flex items-center gap-2 text-[11.5px] text-[var(--velum-ink)]"
-          >
-            <span className="w-2 h-2 rounded-full bg-[var(--velum-accent)]" />
-            <span>
-              <strong>Present Map</strong> — Click any component to inspect its record or drill down
-            </span>
+        {!zenMode && (
+          <div className="pointer-events-none absolute top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 select-none">
+            {/* Top-left Canvas HUD: Stencils Expand + Doc/Split/Canvas Switcher */}
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              className="pointer-events-auto flex items-center gap-1.5 min-w-0"
+            >
+              {!presentMode && layoutMode === 'canvas' && !leftOpen && (
+                <button
+                  type="button"
+                  data-testid="architect-expand-left-btn"
+                  onClick={onToggleLeft}
+                  className="hidden sm:flex h-8 px-2.5 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[var(--shadow-l1)] text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <IconLayers className="w-3.5 h-3.5" />
+                  <span>Stencils</span>
+                </button>
+              )}
+              <StudioSegmentedControl<ArchitectLayoutMode>
+                ariaLabel="Document and Canvas Layout"
+                size="sm"
+                value={layoutMode}
+                onChange={onChangeLayoutMode}
+                options={[
+                  { id: 'doc', label: 'Doc', testId: 'architect-layout-doc' },
+                  { id: 'split', label: 'Split', testId: 'architect-layout-split' },
+                  { id: 'canvas', label: 'Canvas', testId: 'architect-layout-canvas' },
+                ]}
+              />
+            </div>
+
+            {/* Top-center HUD: Present Map Banner or C4 Breadcrumbs */}
+            <div className="pointer-events-auto flex items-center justify-center min-w-0">
+              {presentMode ? (
+                <div
+                  data-testid="architect-present-mode-banner"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="h-8 px-3 rounded-[8px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-accent)]/35 shadow-[var(--shadow-l2)] flex items-center gap-2 text-[11.5px] text-[var(--velum-ink)]"
+                >
+                  <span className="w-2 h-2 rounded-full bg-[var(--velum-accent)] shrink-0" />
+                  <span className="truncate">
+                    <strong>Explore Map</strong> — Click any component to inspect or drill down
+                  </span>
+                </div>
+              ) : (drillBreadcrumbs.length > 1 || c4Level !== 'L2') ? (
+                <nav
+                  aria-label="C4 Drill-Down Breadcrumbs"
+                  data-testid="architect-c4-breadcrumb-bar"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="h-8 px-2.5 rounded-[8px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border)] shadow-[var(--shadow-l1)] flex items-center gap-2 text-[12px] text-[var(--velum-ink)] max-w-full"
+                >
+                  <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-mono-tabular text-[10px] font-bold shrink-0">
+                    {c4Level}
+                  </span>
+                  <div className="flex items-center gap-1 min-w-0 truncate">
+                    {drillBreadcrumbs.map((crumb, idx) => (
+                      <React.Fragment key={`bar-${crumb.id}_${idx}`}>
+                        {idx > 0 && <IconChevronRight className="w-3 h-3 shrink-0 text-[var(--velum-ink-muted)]" />}
+                        <button
+                          type="button"
+                          onClick={() => onNavigateBreadcrumb(crumb.id)}
+                          className={`truncate cursor-pointer hover:text-[var(--velum-accent-ink)] ${
+                            idx === drillBreadcrumbs.length - 1 ? 'font-semibold text-[var(--velum-ink)]' : 'text-[var(--velum-ink-secondary)]'
+                          }`}
+                        >
+                          {crumb.name}
+                        </button>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                  {onStepUpDrill && (
+                    <button
+                      type="button"
+                      data-testid="architect-drill-up-btn"
+                      onClick={onStepUpDrill}
+                      className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent-ink)] text-[11px] font-semibold shrink-0 cursor-pointer transition-colors"
+                    >
+                      Up 1 Level
+                    </button>
+                  )}
+                </nav>
+              ) : null}
+            </div>
+
+            {/* Top-right Canvas HUD: Edit/Explore Map + View & Audit Popover */}
+            <div
+              onPointerDown={(e) => e.stopPropagation()}
+              className="pointer-events-auto flex items-center gap-1.5 shrink-0"
+            >
+              <StudioSegmentedControl<'edit' | 'present'>
+                ariaLabel="Architecture Map Interaction Mode"
+                size="sm"
+                value={presentMode ? 'present' : 'edit'}
+                onChange={(m) => onChangePresentMode(m === 'present')}
+                options={[
+                  { id: 'edit', label: 'Edit', testId: 'architect-mode-edit' },
+                  { id: 'present', label: 'Explore', testId: 'architect-mode-present' },
+                ]}
+              />
+
+              <StudioPopover
+                open={viewMenuOpen}
+                onOpenChange={setViewMenuOpen}
+                align="right"
+                widthClass="w-64"
+                ariaLabel="View and Architecture Inspection"
+                testId="architect-view-audit-popover"
+                trigger={
+                  <button
+                    type="button"
+                    data-testid="architect-view-audit-btn"
+                    aria-expanded={viewMenuOpen}
+                    onClick={() => setViewMenuOpen((v) => !v)}
+                    className={`h-[28px] px-2.5 rounded-[7px] border text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-[var(--shadow-l1)] ${
+                      viewMenuOpen || activeInspectCount > 0 || c4Level !== 'L2'
+                        ? 'border-[var(--velum-accent)]/50 bg-[var(--velum-surface)] text-[var(--velum-ink)]'
+                        : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                    }`}
+                  >
+                    <IconShield className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
+                    <span>Inspect</span>
+                    {activeInspectCount > 0 && (
+                      <span className="px-1.5 py-0 rounded-full bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-mono-tabular text-[10px] font-semibold">
+                        {activeInspectCount}
+                      </span>
+                    )}
+                    <IconChevronDown className="w-3 h-3 opacity-60" />
+                  </button>
+                }
+              >
+                <div className="p-1.5 space-y-2 text-[12px]">
+                  <div className="space-y-1">
+                    <div className="px-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                      C4 Abstraction Level
+                    </div>
+                    <StudioSegmentedControl<'L1' | 'L2' | 'L3'>
+                      ariaLabel="C4 Architecture Level"
+                      size="sm"
+                      className="w-full justify-between"
+                      value={c4Level}
+                      onChange={onChangeC4Level}
+                      options={[
+                        { id: 'L1', label: 'L1 Context', testId: 'architect-c4-level-L1' },
+                        { id: 'L2', label: 'L2 Container', testId: 'architect-c4-level-L2' },
+                        { id: 'L3', label: 'L3 Detail', testId: 'architect-c4-level-L3' },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="h-px bg-[var(--velum-border)]" />
+
+                  <div className="space-y-0.5">
+                    <button
+                      type="button"
+                      data-testid="architect-toggle-filters-btn"
+                      onClick={() => {
+                        onToggleFiltersBar();
+                        setViewMenuOpen(false);
+                      }}
+                      className={`w-full h-8 px-2 rounded-[6px] flex items-center justify-between cursor-pointer transition-colors ${
+                        showFiltersBar || filtersActive
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                          : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <IconFilter className="w-3.5 h-3.5" />
+                        <span>Map Filters</span>
+                      </span>
+                      <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)]">
+                        {filtersActive ? `${mapFilterMatchCount}/${mapFilterTotalCount}` : showFiltersBar ? 'On' : 'Off'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="architect-toggle-flows-btn"
+                      onClick={() => {
+                        onToggleFlowBar();
+                        setViewMenuOpen(false);
+                      }}
+                      className={`w-full h-8 px-2 rounded-[6px] flex items-center justify-between cursor-pointer transition-colors ${
+                        showFlowBar
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                          : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <IconPlay className="w-3.5 h-3.5" />
+                        <span>Playable Flows</span>
+                      </span>
+                      <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)]">
+                        {flows.length}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="architect-toggle-adrs-btn"
+                      onClick={() => {
+                        onToggleAdrDrawer();
+                        setViewMenuOpen(false);
+                      }}
+                      className={`w-full h-8 px-2 rounded-[6px] flex items-center justify-between cursor-pointer transition-colors ${
+                        showAdrDrawer
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                          : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <IconLayers className="w-3.5 h-3.5" />
+                        <span>Architecture Decisions (ADRs)</span>
+                      </span>
+                      {adrs.length > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full bg-[var(--velum-surface-muted)] font-mono-tabular text-[10px] font-semibold">
+                          {adrs.length}
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="architect-toggle-verify-btn"
+                      onClick={() => {
+                        onToggleVerifyDrawer();
+                        setViewMenuOpen(false);
+                      }}
+                      className={`w-full h-8 px-2 rounded-[6px] flex items-center justify-between cursor-pointer transition-colors ${
+                        showVerifyDrawer
+                          ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                          : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <IconShield className="w-3.5 h-3.5" />
+                        <span>Diagram Verification</span>
+                      </span>
+                      {verifyOpenIssueCount > 0 && (
+                        <span
+                          data-testid="architect-verify-issue-badge"
+                          className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono-tabular text-[10px] font-bold"
+                        >
+                          {verifyOpenIssueCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </StudioPopover>
+            </div>
           </div>
         )}
 
-        {(drillBreadcrumbs.length > 1 || c4Level !== 'L2') && (
-          <nav
-            aria-label="C4 Drill-Down Breadcrumbs"
-            data-testid="architect-c4-breadcrumb-bar"
-            onPointerDown={(e) => e.stopPropagation()}
-            className={`calque-dock pointer-events-auto absolute ${presentMode ? 'top-13' : 'top-3'} left-1/2 -translate-x-1/2 z-30 h-9 !px-3 !rounded-[8px] flex items-center gap-2 text-[12px] text-[var(--velum-ink)] max-w-[calc(100%-32px)]`}
-          >
-            <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-mono-tabular text-[10px] font-bold shrink-0">
-              {c4Level}
-            </span>
-            <div className="flex items-center gap-1 min-w-0 truncate">
-              {drillBreadcrumbs.map((crumb, idx) => (
-                <React.Fragment key={`bar-${crumb.id}_${idx}`}>
-                  {idx > 0 && <IconChevronRight className="w-3 h-3 shrink-0 text-[var(--velum-ink-muted)]" />}
-                  <button
-                    type="button"
-                    onClick={() => onNavigateBreadcrumb(crumb.id)}
-                    className={`truncate cursor-pointer hover:text-[var(--velum-accent-ink)] ${
-                      idx === drillBreadcrumbs.length - 1 ? 'font-semibold text-[var(--velum-ink)]' : 'text-[var(--velum-ink-secondary)]'
-                    }`}
-                  >
-                    {crumb.name}
-                  </button>
-                </React.Fragment>
-              ))}
-            </div>
-            {onStepUpDrill && (
-              <button
-                type="button"
-                data-testid="architect-drill-up-btn"
-                onClick={onStepUpDrill}
-                className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent-ink)] text-[11px] font-semibold shrink-0 cursor-pointer transition-colors"
-              >
-                Up 1 Level
-              </button>
-            )}
-          </nav>
-        )}
-
-        {!zenMode && !presentMode && !leftOpen && (
-          <button
-            type="button"
-            data-testid="architect-expand-left-btn"
-            onClick={onToggleLeft}
-            onPointerDown={(e) => e.stopPropagation()}
-            className="hidden sm:flex absolute top-3 left-3 z-30 h-8 px-2.5 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-sm text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] items-center gap-1.5 cursor-pointer"
-          >
-            <IconLayers className="w-3.5 h-3.5" />
-            <span>Stencils</span>
-          </button>
-        )}
-
-        {/* FLOATING INTERACTIVE MAP OVERLAYS (Manual Override Banner, Live Filter Bar, Playable Flow Bar) */}
-        {!zenMode && (
+        {/* FLOATING INTERACTIVE MAP OVERLAYS (Blast Radius, Live Filter Bar, Playable Flow Bar) */}
+        {!zenMode && (blastRadius || showFiltersBar || showFlowBar) && (
           <div className="pointer-events-none absolute bottom-14 left-3 right-3 z-30 flex flex-col items-center gap-2">
-            {overrideCount > 0 && !presentMode && !showFiltersBar && !showFlowBar && (
-              <div
-                data-testid="architect-manual-layout-banner"
-                onPointerDown={(e) => e.stopPropagation()}
-                className="pointer-events-auto h-8 px-3 rounded-full bg-[var(--velum-surface)]/95 backdrop-blur-md border border-amber-500/45 shadow-md flex items-center gap-2.5 text-[11.5px] text-[var(--velum-ink)]"
-              >
-                <span>
-                  Manual layout active (<strong>{overrideCount}</strong> moved)
-                </span>
-                <button
-                  type="button"
-                  data-testid="architect-canvas-reset-layout-btn"
-                  onClick={onResetDslOverrides}
-                  className="h-5.5 px-2 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold cursor-pointer"
-                >
-                  Reset Layout
-                </button>
-              </div>
-            )}
-
             {blastRadius && (
               <div
                 data-testid="architect-blast-radius-card"
                 onPointerDown={(e) => e.stopPropagation()}
-                className="pointer-events-auto max-w-[min(780px,calc(100%-24px))] rounded-[16px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border-strong)] shadow-[0_4px_16px_rgba(0,0,0,0.06)] px-3.5 py-2.5 flex flex-wrap items-center gap-2.5 text-[11.5px]"
+                className="pointer-events-auto max-w-[min(780px,calc(100%-24px))] rounded-[10px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border-strong)] shadow-[var(--shadow-l2)] px-3.5 py-2.5 flex flex-wrap items-center gap-2.5 text-[11.5px]"
               >
                 <div className="flex items-center gap-1.5 font-semibold text-[var(--velum-ink)]">
                   <span className="w-2 h-2 rounded-full bg-[var(--velum-accent)]" />
                   <span>Blast Radius: {blastRadius.focusName}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="px-2 py-0.5 rounded-[50px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] text-[#000000] dark:text-[#ffffff] font-mono text-[10px] font-semibold">
+                  <span className="px-2 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[var(--velum-ink)] font-mono text-[10px] font-semibold">
                     {blastRadius.upstreamList.length} Upstream
                   </span>
                   {blastRadius.upstreamList.slice(0, 3).map((u) => (
@@ -1205,7 +1179,7 @@ export function ArchitectWorkbenchShell({
                         onSelectIds([u.id]);
                         onFocusElement(u.id);
                       }}
-                      className="px-2 py-0.5 rounded-[50px] border border-[#e6e6e6] dark:border-[#27272a] text-[10.5px] text-[#000000] dark:text-[#ffffff] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] cursor-pointer"
+                      className="px-2 py-0.5 rounded-[6px] border border-[var(--velum-border)] text-[10.5px] text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                     >
                       {u.name}
                     </button>
@@ -1265,15 +1239,17 @@ export function ArchitectWorkbenchShell({
           </div>
         )}
 
-        {/* BOTTOM HUD ROW: COMPACT ENGINEERING ACTION PILL + ZOOM STRIP (NEVER OVERLAP) */}
+        {/* BOTTOM HUD ROW: COMPACT ENGINEERING ACTION PILL + INLINE OVERRIDE CHIP + ZOOM STRIP */}
         {!zenMode && !presentMode && (
           <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-30 flex items-center justify-between gap-2">
+            <div className="hidden xl:block shrink-0 w-1" />
+
             <div
               role="toolbar"
               aria-label="Architect Engineering Actions"
               data-testid="architect-bottom-action-pill"
               onPointerDown={(e) => e.stopPropagation()}
-              className="pointer-events-auto mx-auto flex items-center gap-0.5 p-1 rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_6px_24px_rgba(15,23,42,0.10)] select-none min-w-0 overflow-x-auto no-scrollbar"
+              className="pointer-events-auto mx-auto flex items-center gap-0.5 p-1 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[var(--shadow-l2)] select-none min-w-0 max-w-[calc(100%-176px)] xl:max-w-full overflow-x-auto no-scrollbar"
             >
               <button
                 type="button"
@@ -1282,7 +1258,7 @@ export function ArchitectWorkbenchShell({
                 onClick={() => onSelectTool('selection')}
                 className={`h-7 px-2 rounded-[6px] inline-flex items-center gap-1 text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   tool === 'selection'
-                    ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
+                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
                     : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -1297,7 +1273,7 @@ export function ArchitectWorkbenchShell({
                 onClick={() => onSelectTool('arrow')}
                 className={`h-7 px-2 rounded-[6px] inline-flex items-center gap-1 text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   tool === 'arrow'
-                    ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
+                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
                     : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -1338,7 +1314,7 @@ export function ArchitectWorkbenchShell({
                 data-testid="architect-auto-arrange-btn"
                 title="Hierarchical Auto-Arrange Graph"
                 onClick={() => (onAutoArrange ? onAutoArrange('LR') : onAutoLayout('horizontal'))}
-                className="h-7 px-1.5 rounded-[6px] inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-7 px-2 rounded-[6px] inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <IconUntangle className="w-3.5 h-3.5" />
                 <span>Arrange</span>
@@ -1369,81 +1345,83 @@ export function ArchitectWorkbenchShell({
                 data-testid="architect-auto-legend-btn"
                 title="Generate Architecture Legend"
                 onClick={onAutoLegend}
-                className="h-7 px-1.5 rounded-[6px] inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-7 px-2 rounded-[6px] inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>Legend</span>
               </button>
-
-              {!(rightOpen && rightTab === 'dsl') && (
-                <>
-                  <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
-
-                  <button
-                    type="button"
-                    data-testid="architect-docs-split-toggle"
-                    data-active="false"
-                    onClick={() => {
-                      onChangeRightTab('dsl');
-                      if (!rightOpen) onToggleRight();
-                    }}
-                    className="h-7 px-2 rounded-[6px] inline-flex items-center gap-1 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors bg-[var(--velum-accent)] text-[var(--velum-on-accent)] hover:bg-[var(--velum-accent-hover)]"
-                  >
-                    <IconCode className="w-3.5 h-3.5" />
-                    <span>Code & Schema</span>
-                  </button>
-                </>
-              )}
             </div>
 
-            {/* BOTTOM-RIGHT MINIMAL ZOOM STRIP */}
-            <div
-              data-testid="architect-zoom-strip"
-              onPointerDown={(e) => e.stopPropagation()}
-              className="pointer-events-auto hidden xl:flex shrink-0 h-8 px-1 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-sm items-center gap-0.5 text-[11.5px] select-none"
-            >
-              <button
-                type="button"
-                aria-label="Zoom out"
-                onClick={onZoomOut}
-                className="w-6.5 h-6.5 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+            {/* BOTTOM-RIGHT: INLINE OVERRIDE CHIP + MINIMAL ZOOM STRIP */}
+            <div className="hidden md:flex shrink-0 items-center gap-1.5">
+              {overrideCount > 0 && (
+                <div
+                  data-testid="architect-manual-layout-banner"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="pointer-events-auto h-8 px-2.5 rounded-[8px] bg-[var(--velum-surface)] border border-amber-500/40 shadow-[var(--shadow-l1)] flex items-center gap-2 text-[11px] text-[var(--velum-ink)] select-none"
+                >
+                  <span className="font-mono-tabular font-medium text-amber-700 dark:text-amber-300">
+                    {overrideCount} moved
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="architect-canvas-reset-layout-btn"
+                    onClick={onResetDslOverrides}
+                    className="h-5 px-2 rounded-[5px] bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-[10.5px] font-semibold cursor-pointer transition-colors"
+                  >
+                    Reset
+                  </button>
+                </div>
+              )}
+
+              <div
+                data-testid="architect-zoom-strip"
+                onPointerDown={(e) => e.stopPropagation()}
+                className="pointer-events-auto flex shrink-0 h-8 px-1 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[var(--shadow-l1)] items-center gap-0.5 text-[11.5px] select-none"
               >
-                <IconMinus className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={onResetZoom}
-                className="px-1.5 h-6.5 rounded-[6px] font-mono-tabular font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
-              >
-                {zoomPct}%
-              </button>
-              <button
-                type="button"
-                aria-label="Zoom in"
-                onClick={onZoomIn}
-                className="w-6.5 h-6.5 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
-              >
-                <IconPlus className="w-3 h-3" />
-              </button>
-              <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
-              <button
-                type="button"
-                onClick={onFitCanvas}
-                className="px-1.5 h-6.5 rounded-[6px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
-              >
-                Fit
-              </button>
-              <button
-                type="button"
-                data-testid="architect-toggle-map-btn"
-                onClick={onToggleMinimap}
-                className={`px-1.5 h-6.5 rounded-[6px] font-medium cursor-pointer transition-colors ${
-                  showMinimap
-                    ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                    : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                Map
-              </button>
+                <button
+                  type="button"
+                  aria-label="Zoom out"
+                  onClick={onZoomOut}
+                  className="w-6.5 h-6.5 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                >
+                  <IconMinus className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onResetZoom}
+                  className="px-1.5 h-6.5 rounded-[6px] font-mono-tabular font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                >
+                  {zoomPct}%
+                </button>
+                <button
+                  type="button"
+                  aria-label="Zoom in"
+                  onClick={onZoomIn}
+                  className="w-6.5 h-6.5 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                >
+                  <IconPlus className="w-3 h-3" />
+                </button>
+                <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
+                <button
+                  type="button"
+                  onClick={onFitCanvas}
+                  className="px-1.5 h-6.5 rounded-[6px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                >
+                  Fit
+                </button>
+                <button
+                  type="button"
+                  data-testid="architect-toggle-map-btn"
+                  onClick={onToggleMinimap}
+                  className={`px-1.5 h-6.5 rounded-[6px] font-medium cursor-pointer transition-colors ${
+                    showMinimap
+                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                      : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+                  }`}
+                >
+                  Map
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -1493,17 +1471,18 @@ export function ArchitectWorkbenchShell({
           onUpdateCustomRules={onUpdateCustomRules}
           onToggleDismissRule={onToggleDismissRule}
           onFocusElements={onFocusElements}
+          onAutoFixIssues={onAutoFixIssues}
           onClose={onToggleVerifyDrawer}
         />
       )}
 
-      {/* RIGHT RESIZABLE SPLIT PANE (360px default, 260-560px draggable divider, OPEN BY DEFAULT) */}
+      {/* RIGHT RESIZABLE SPLIT PANE (360px default, 260-560px draggable divider) */}
       {!zenMode && !presentMode && layoutMode !== 'doc' && rightOpen && (
         <aside
           data-testid="architect-right-split-pane"
           style={{ width: `${Math.max(260, Math.min(560, rightWidth))}px` }}
           onPointerDown={(e) => e.stopPropagation()}
-          className="hidden md:flex shrink-0 h-full relative flex-col bg-[var(--velum-surface)] border-l border-[var(--velum-border)] select-none z-20"
+          className="hidden md:flex max-w-[300px] 2xl:max-w-[560px] shrink-0 h-full relative flex-col bg-[var(--velum-surface)] border-l border-[var(--velum-border)] select-none z-20"
         >
           {/* Draggable Resize Divider */}
           <div
@@ -1519,30 +1498,19 @@ export function ArchitectWorkbenchShell({
             className="absolute left-0 top-0 bottom-0 w-1.5 -ml-0.5 cursor-col-resize hover:bg-[var(--velum-accent)]/45 transition-colors z-30"
           />
 
-          {/* Top Tabs: [ DSL Code | Spec ] + Collapse (clean Eraser-style engineering panel) */}
-          <div className="h-9 px-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--velum-surface)]">
-            <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
-              {(
-                [
-                  { id: 'dsl' as ArchitectRightTab, label: 'Code & Schema' },
-                  { id: 'inspector' as ArchitectRightTab, label: 'Properties' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  data-testid={`architect-right-tab-${tab.id}`}
-                  onClick={() => onChangeRightTab(tab.id)}
-                  className={`h-6 rounded-[6px] text-[11.5px] font-medium cursor-pointer transition-all truncate ${
-                    rightTab === tab.id
-                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
-                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+          {/* Top Tabs: [ Code & Schema | Properties ] + Collapse */}
+          <div className="h-[40px] px-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--velum-surface)]">
+            <StudioSegmentedControl<ArchitectRightTab>
+              ariaLabel="Architect Right Panel Tabs"
+              size="sm"
+              className="flex-1"
+              value={rightTab === 'studio' ? 'dsl' : rightTab}
+              onChange={onChangeRightTab}
+              options={[
+                { id: 'dsl', label: 'Code & Schema', testId: 'architect-right-tab-dsl' },
+                { id: 'inspector', label: 'Properties', testId: 'architect-right-tab-inspector' },
+              ]}
+            />
             <button
               type="button"
               title="Collapse Panel"
@@ -2002,6 +1970,26 @@ export function ArchitectWorkbenchShell({
         </aside>
       )}
       </div>
+
+      {/* DOC MODE FLOATING LAYOUT SWITCHER (so user can switch back to Split or Canvas cleanly) */}
+      {!zenMode && layoutMode === 'doc' && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="fixed bottom-4 right-4 z-30 pointer-events-auto shadow-[var(--shadow-l2)] rounded-[8px]"
+        >
+          <StudioSegmentedControl<ArchitectLayoutMode>
+            ariaLabel="Document and Canvas Layout"
+            size="sm"
+            value={layoutMode}
+            onChange={onChangeLayoutMode}
+            options={[
+              { id: 'doc', label: 'Doc', testId: 'architect-layout-doc' },
+              { id: 'split', label: 'Split', testId: 'architect-layout-split' },
+              { id: 'canvas', label: 'Canvas', testId: 'architect-layout-canvas' },
+            ]}
+          />
+        </div>
+      )}
     </div>
   );
 }

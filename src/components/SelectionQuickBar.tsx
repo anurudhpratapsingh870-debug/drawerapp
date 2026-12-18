@@ -19,6 +19,7 @@ import {
   WorkshopStickyColorSpec,
 } from '../utils/workspaceModeEngine';
 import { isStickyElement } from '../utils/huddleEngine';
+import type { SelectionAiActionKind } from '../utils/selectionAiEngine';
 import {
   IconBranch,
   IconCheck,
@@ -131,6 +132,8 @@ interface SelectionQuickBarProps {
   votingActive?: boolean;
   votingBlindMode?: boolean;
   myVotesByElement?: Record<string, number>;
+  onRunSelectionAiAction?: (action: SelectionAiActionKind) => Promise<void> | void;
+  aiActionLoading?: SelectionAiActionKind | null;
 }
 
 const ROUTING_OPTIONS: { id: ArrowRouting; label: string; path: string }[] = [
@@ -274,8 +277,10 @@ export function SelectionQuickBar({
   votingActive = false,
   votingBlindMode = false,
   myVotesByElement,
+  onRunSelectionAiAction,
+  aiActionLoading = null,
 }: SelectionQuickBarProps) {
-  const [openMenu, setOpenMenu] = useState<'routing' | 'startArrowhead' | 'arrowhead' | 'link' | 'shape' | 'text' | 'align' | 'order' | 'wsColor' | 'wsOrganize' | 'wsTable' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'routing' | 'startArrowhead' | 'arrowhead' | 'link' | 'shape' | 'text' | 'align' | 'order' | 'wsColor' | 'wsOrganize' | 'wsTable' | 'ai' | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
   const [measuredWidth, setMeasuredWidth] = useState(520);
 
@@ -366,6 +371,71 @@ export function SelectionQuickBar({
   const activeHeadOption = ARROWHEAD_OPTIONS.find((h) => h.id === currentHead) || ARROWHEAD_OPTIONS[0];
   const categorySummary =
     selectedElements.length >= 2 ? computeSelectionCategories(selectedElements) : null;
+
+  const canConnectMultiple =
+    selectedElements.filter((el) => el.type !== 'arrow' && el.type !== 'line' && el.type !== 'freedraw')
+      .length >= 2;
+
+  const renderAiMenuButton = () => {
+    if (!onRunSelectionAiAction) return null;
+    const isBusy = Boolean(aiActionLoading);
+    const items: Array<{ id: SelectionAiActionKind; label: string; hint: string; show?: boolean }> = [
+      { id: 'clarify', label: 'Clarify & Tighten Copy', hint: 'Clean labels & specs', show: true },
+      { id: 'expand', label: 'Expand Connected Siblings', hint: 'Add 2 linked steps', show: true },
+      { id: 'connect', label: 'Wire & Label Connectors', hint: 'Bind selected nodes', show: canConnectMultiple },
+      { id: 'summarize', label: 'Synthesize Summary Card', hint: 'Drop takeaway card', show: true },
+      { id: 'promote-plan', label: 'Promote → Plan Tasks', hint: 'Create roadmap items', show: true },
+    ];
+    return (
+      <div className="relative shrink-0">
+        <button
+          type="button"
+          data-testid="quickbar-ai-actions-btn"
+          aria-haspopup="true"
+          aria-expanded={openMenu === 'ai'}
+          disabled={isBusy}
+          title="Inline AI Actions on Selection"
+          onClick={() => setOpenMenu((m) => (m === 'ai' ? null : 'ai'))}
+          className={`h-7.5 px-2 rounded-[7px] text-[11.5px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 ${
+            openMenu === 'ai'
+              ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
+              : 'bg-[var(--velum-accent-soft)]/70 text-[var(--velum-accent-ink)] hover:bg-[var(--velum-accent-soft)]'
+          }`}
+        >
+          <IconSpark size={13} className={isBusy ? 'animate-spin' : ''} />
+          <span>{isBusy ? 'AI…' : 'AI'}</span>
+          <IconChevronDown size={10} className="opacity-70" />
+        </button>
+        {openMenu === 'ai' && (
+          <div
+            data-testid="quickbar-ai-menu"
+            className="absolute top-9.5 right-0 z-50 w-56 rounded-[10px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+          >
+            <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              AI Selection Actions
+            </div>
+            {items
+              .filter((it) => it.show !== false)
+              .map((it) => (
+                <button
+                  key={it.id}
+                  type="button"
+                  data-testid={`quickbar-ai-${it.id}`}
+                  onClick={() => {
+                    setOpenMenu(null);
+                    void onRunSelectionAiAction(it.id);
+                  }}
+                  className="w-full px-2 py-1.5 rounded-[7px] text-left hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent-ink)] transition-colors cursor-pointer"
+                >
+                  <div className="text-[12px] font-medium text-[var(--velum-ink)]">{it.label}</div>
+                  <div className="text-[10.5px] text-[var(--velum-ink-muted)]">{it.hint}</div>
+                </button>
+              ))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   if (workspaceMode === 'workshop') {
     const selectedStickies = selectedElements.filter((e) => isStickyElement(e));
@@ -1092,6 +1162,8 @@ export function SelectionQuickBar({
               )}
             </div>
           )}
+
+          {renderAiMenuButton()}
 
           <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5" />
 
@@ -2189,6 +2261,8 @@ export function SelectionQuickBar({
           <span>Untangle</span>
         </button>
       )}
+
+      {renderAiMenuButton()}
 
       {/* Flip H / V with crisp vector icons */}
       <button

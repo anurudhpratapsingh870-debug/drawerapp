@@ -188,7 +188,7 @@ function InteractiveCatalogModeCanvas({
               Selected Layer · Primary CTA
             </div>
             <div className="my-4 p-4 rounded-[16px] border border-dashed border-[#6D28D9] flex items-center justify-center bg-[#ffffff] dark:bg-[#141416]">
-              <span className="px-5 py-2.5 rounded-[50px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[13px] font-medium">
+              <span className="px-4 py-2 rounded-[8px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[13px] font-medium">
                 Continue to Checkout
               </span>
             </div>
@@ -196,7 +196,7 @@ function InteractiveCatalogModeCanvas({
               W 232px · H 44px · Radius 50px · Pad 12/20
             </div>
           </div>
-          <div className="md:col-span-7 rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#141416] text-[#ffffff] p-4 font-mono text-[12px] leading-relaxed overflow-x-auto">
+          <div className="md:col-span-7 rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#141416] text-[#ffffff] p-4 font-mono text-[12px] leading-relaxed overflow-x-auto">
             <div className="text-[#c5b0f4] text-[10.5px] uppercase tracking-[0.06em] mb-2">
               React + Tailwind Output
             </div>
@@ -217,7 +217,7 @@ function InteractiveCatalogModeCanvas({
         ].map((screen) => (
           <div
             key={screen.title}
-            className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] p-3.5 space-y-3"
+            className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] p-3.5 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12.5px] font-semibold truncate">{screen.title}</span>
@@ -230,7 +230,7 @@ function InteractiveCatalogModeCanvas({
               <div className="w-2/3 h-2.5 rounded-full bg-[#000000]/20" />
               <div className="w-1/2 h-2 rounded-full bg-[#000000]/15" />
             </div>
-            <div className="h-8 rounded-[50px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] text-[11.5px] font-medium flex items-center justify-center">
+            <div className="h-8 rounded-[6px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] text-[11.5px] font-medium flex items-center justify-center">
               {screen.cta}
             </div>
           </div>
@@ -534,7 +534,7 @@ export function CatalogAppLandingView({
           <div
             id={`${app}-playground`}
             data-testid={`catalog-mode-stage-${app}`}
-            className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden"
+            className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden"
           >
             <div className="px-5 py-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] flex flex-wrap items-center justify-between gap-3">
               <div
@@ -552,7 +552,7 @@ export function CatalogAppLandingView({
                       aria-selected={selected}
                       data-testid={`catalog-mode-tab-${app}-${mode.id}`}
                       onClick={() => setActiveModeId(mode.id)}
-                      className={`min-h-[36px] px-4 rounded-[50px] text-[13.5px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`min-h-[34px] px-3.5 rounded-[6px] text-[13.5px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         selected
                           ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                           : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f1f1f1] dark:hover:bg-[#26262b]'
@@ -607,7 +607,7 @@ export function CatalogAppLandingView({
        * ------------------------------------------------------------------- */}
       <section className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pb-20 lg:pb-24">
         <div
-          className="rounded-[24px] p-8 sm:p-12 text-[#000000] space-y-8"
+          className="rounded-[14px] p-8 sm:p-12 text-[#000000] space-y-8"
           style={{ backgroundColor: spec.blockBg }}
         >
           <div className="max-w-2xl space-y-3">
@@ -654,7 +654,7 @@ export function CatalogAppLandingView({
           {spec.subFeatures.map((feat) => (
             <article
               key={feat.code}
-              className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-7 space-y-3"
+              className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-7 space-y-3"
             >
               <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
                 {feat.code}
@@ -704,7 +704,7 @@ export function CatalogAppLandingView({
                 type="button"
                 data-testid={`catalog-template-${tpl.id}`}
                 onClick={() => onLaunchTemplate(app, tpl.id, tpl.title)}
-                className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group"
+                className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group"
               >
                 <div className="space-y-3">
                   <div
@@ -729,7 +729,7 @@ export function CatalogAppLandingView({
         </div>
 
         {/* Cross-App Suite Connections */}
-        <div className="rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-7 sm:p-9 space-y-6">
+        <div className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] p-7 sm:p-9 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="figma-eyebrow">Connected Across the 8-App Suite</p>
