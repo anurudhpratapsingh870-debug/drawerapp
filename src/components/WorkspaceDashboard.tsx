@@ -58,6 +58,7 @@ import {
   IconUpload,
   IconBookmark,
   IconHistory,
+  IconSpark,
   VelumLoader,
   VelumStudioEmblem,
 } from './icons/VelumIcons';
@@ -482,7 +483,10 @@ export function WorkspaceDashboard({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('calque-open-studio-copilot'));
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setShowWorkspacePalette((v) => !v);
       } else if (e.key === 'Escape') {
@@ -1291,6 +1295,29 @@ export function WorkspaceDashboard({
               <span className="hidden sm:inline">Search</span>
               <kbd className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[10px]">
                 ⌘K
+              </kbd>
+            </button>
+            <button
+              type="button"
+              data-testid="workspace-ai-suite-btn"
+              onClick={() => window.dispatchEvent(new CustomEvent('calque-open-suite-pipeline'))}
+              className="calque-btn-primary !px-2.5"
+              title="Compile 1 prompt or schema into linked Schema, Flow, Plan & Deck boards"
+            >
+              <IconSpark size={13} />
+              <span>AI Suite</span>
+            </button>
+            <button
+              type="button"
+              data-testid="workspace-ai-copilot-btn"
+              onClick={() => window.dispatchEvent(new CustomEvent('calque-open-studio-copilot'))}
+              className="calque-btn-secondary !px-2.5"
+              title="Studio AI Copilot (⌘J) — Audits, Auto-healing, and Smart Expansions"
+            >
+              <IconSpark size={13} />
+              <span>Copilot</span>
+              <kbd className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[9px] hidden md:inline">
+                ⌘J
               </kbd>
             </button>
             <button
@@ -3252,6 +3279,41 @@ export function WorkspaceDashboard({
               <kbd className="px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border-strong)] border-b-2 bg-[var(--velum-surface)] font-mono-tabular text-[10px] text-[var(--velum-ink-secondary)]">Esc</kbd>
             </div>
             <div className="max-h-80 overflow-y-auto velum-thin-scroll p-2 space-y-1 text-xs">
+              <button
+                type="button"
+                data-testid="workspace-palette-ai-suite-btn"
+                onClick={() => {
+                  setShowWorkspacePalette(false);
+                  window.dispatchEvent(new CustomEvent('calque-open-suite-pipeline'));
+                }}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[9px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-left cursor-pointer hover:opacity-90 transition-opacity mb-1.5"
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold">AI Suite Pipeline — 1 Prompt → 4 Linked Studios</div>
+                  <div className="text-[10.5px] opacity-75">Generate Schema, Flow, Plan &amp; Live Deck</div>
+                </div>
+                <span className="font-mono text-[10px] uppercase shrink-0">Run</span>
+              </button>
+              <button
+                type="button"
+                data-testid="workspace-palette-ai-copilot-btn"
+                onClick={() => {
+                  setShowWorkspacePalette(false);
+                  window.dispatchEvent(new CustomEvent('calque-open-studio-copilot'));
+                }}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[9px] border border-[var(--velum-border)] hover:border-[#000000] dark:hover:border-[#ffffff] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-left cursor-pointer transition-colors mb-1.5"
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold flex items-center gap-1.5">
+                    <span>Studio AI Copilot</span>
+                    <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[var(--velum-border-strong)] bg-[var(--velum-bg)] font-mono text-[9px]">⌘J</kbd>
+                  </div>
+                  <div className="text-[10.5px] text-[var(--velum-ink-muted)]">
+                    Audit active board, auto-heal BPMN/DDL/conflicts, and bridge architectures
+                  </div>
+                </div>
+                <span className="font-mono text-[10px] uppercase font-semibold text-[var(--velum-accent)] shrink-0">Open</span>
+              </button>
               <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--velum-ink-muted)]">
                 Studio scenes &amp; deep object search
               </div>

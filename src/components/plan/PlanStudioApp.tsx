@@ -36,6 +36,7 @@ import {
 } from '../../utils/planEngine';
 import { resolveSceneSubApp } from '../../utils/subAppEngine';
 import { CrossAppBridgeId } from '../../utils/crossAppBridgeEngine';
+import { injectPlanDemoStressTest } from '../../utils/aiSuiteCompiler';
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -124,6 +125,8 @@ export function PlanStudioApp({
   const [activeSavedViewId, setActiveSavedViewId] = useState<string>('sv_all');
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [moreOpsOpen, setMoreOpsOpen] = useState(false);
 
   // Drawers & Modals
   const [triageOpen, setTriageOpen] = useState(false);
@@ -1227,136 +1230,29 @@ export function PlanStudioApp({
         })}
       </div>
 
-      {/* FILTER, SAVED VIEWS, TRIAGE/OPS & CONFLICT RESOLUTION TOOLBAR */}
-      <div className="shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#111113] px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-          {/* Search */}
-          <label className="relative flex items-center">
-            <span className="sr-only">Search plan items</span>
-            <IconSearch size={13} className="absolute left-2.5 opacity-55 pointer-events-none" />
-            <input
-              type="search"
-              data-testid="plan-search-input"
-              placeholder="Filter items…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-7 w-28 sm:w-36 pl-7 pr-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[12px] focus:outline-none focus:border-[#000000] dark:focus:border-[#ffffff]"
-            />
-          </label>
-
-          {/* Squad filter */}
-          <select
-            aria-label="Filter by squad"
-            data-testid="plan-squad-filter"
-            value={squadFilter}
-            onChange={(e) => {
-              setSquadFilter(e.target.value);
-              setActiveSavedViewId('');
-            }}
-            className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[11.5px] cursor-pointer"
+      {/* SLIM PROGRESSIVE UTILITY STRIP + COLLAPSIBLE FILTER DRAWER */}
+      <div className="shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] px-3 sm:px-4 py-1 flex items-center justify-between gap-2 select-none">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <button
+            type="button"
+            data-testid="plan-filters-toggle-btn"
+            aria-pressed={filtersOpen || hasActiveFilters}
+            onClick={() => setFiltersOpen((v) => !v)}
+            className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
+              filtersOpen || hasActiveFilters
+                ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+            }`}
           >
-            <option value="all">All squads</option>
-            {planState.squads.map((sq) => (
-              <option key={sq.id} value={sq.id}>
-                {sq.name}
-              </option>
-            ))}
-          </select>
-
-          {/* Priority filter */}
-          <select
-            aria-label="Filter by priority"
-            data-testid="plan-priority-filter"
-            value={priorityFilter}
-            onChange={(e) => {
-              setPriorityFilter(e.target.value as PlanPriority | 'all');
-              setActiveSavedViewId('');
-            }}
-            className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[11.5px] cursor-pointer"
-          >
-            <option value="all">All priorities</option>
-            {(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => (
-              <option key={p} value={p}>
-                {PLAN_PRIORITY_LABELS[p]}
-              </option>
-            ))}
-          </select>
-
-          {/* Assignee / Owner filter */}
-          <select
-            aria-label="Filter by assignee"
-            data-testid="plan-owner-filter"
-            value={ownerFilter}
-            onChange={(e) => {
-              setOwnerFilter(e.target.value);
-              setActiveSavedViewId('');
-            }}
-            className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] text-[11.5px] cursor-pointer max-w-[130px]"
-          >
-            <option value="all">All owners</option>
-            {ownerOptions.map((owner) => (
-              <option key={owner} value={owner}>
-                {owner}
-              </option>
-            ))}
-          </select>
-
-          {/* Filter Dim / Hide Switch & Reset when filters active */}
-          {hasActiveFilters && (
-            <div className="flex items-center gap-1">
-              {(planState.viewMode === 'roadmap' || planState.viewMode === 'kanban') && (
-                <button
-                  type="button"
-                  data-testid="plan-filter-mode-toggle"
-                  title="Toggle dimming vs. hiding non-matching items"
-                  onClick={() => setFilterDisplayMode((m) => (m === 'dim' ? 'hide' : 'dim'))}
-                  className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] font-mono text-[10.5px] uppercase cursor-pointer whitespace-nowrap"
-                >
-                  {filterDisplayMode === 'dim' ? 'Dim Unmatched' : 'Hide Unmatched'}
-                </button>
-              )}
-              <button
-                type="button"
-                data-testid="plan-filter-clear"
-                onClick={handleClearAllFilters}
-                className="h-7 px-2 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] text-[11px] opacity-75 hover:opacity-100 cursor-pointer whitespace-nowrap"
-              >
-                Clear ({filteredItems.length})
-              </button>
-            </div>
-          )}
-
-          {/* Saved Filter View Tabs */}
-          <div className="hidden xl:flex items-center gap-0.5 pl-1.5 border-l border-[#e6e6e6] dark:border-[#2a2a2e]">
-            {(planState.savedViews || []).slice(0, 4).map((sv) => {
-              const active = activeSavedViewId === sv.id;
-              return (
-                <button
-                  key={sv.id}
-                  type="button"
-                  onClick={() => handleSelectSavedView(sv)}
-                  className={`h-7 px-2 rounded-[6px] text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                      : 'text-[#5c5c5c] dark:text-[#a1a1aa] hover:text-[#000000] dark:hover:text-[#ffffff]'
-                  }`}
-                >
-                  {sv.name.replace(' ($50k+)', '')}
-                </button>
-              );
-            })}
-            {(squadFilter !== 'all' || priorityFilter !== 'all' || ownerFilter !== 'all' || searchQuery.trim()) && (
-              <button
-                type="button"
-                onClick={handleSaveCurrentFilterView}
-                className="h-7 px-2 rounded-[6px] border border-dashed border-[#a1a1aa] text-[11px] font-medium hover:border-[#000000] dark:hover:border-[#ffffff] cursor-pointer whitespace-nowrap"
-              >
-                + Save
-              </button>
+            <IconSearch size={12} />
+            <span>Filters</span>
+            {hasActiveFilters && (
+              <span className="font-mono text-[10px] px-1 rounded bg-[var(--velum-accent)] text-[var(--velum-on-accent)] tabular-nums">
+                {filteredItems.length}
+              </span>
             )}
-          </div>
+          </button>
 
-          {/* Critical path toggle */}
           {planState.viewMode === 'roadmap' && (
             <button
               type="button"
@@ -1364,28 +1260,43 @@ export function PlanStudioApp({
               data-testid="plan-critical-path-toggle"
               aria-pressed={planState.showCriticalPath}
               title="Toggle Critical Path analysis on timeline"
-              className={`h-7 px-2 rounded-[8px] border text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 planState.showCriticalPath
-                  ? 'border-[#000000] dark:border-[#ffffff] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                  : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f]'
+                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
+                  : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
               }`}
             >
               Critical Path
             </button>
           )}
+
+          <div
+            className="hidden xl:flex items-center gap-1.5 pl-1 font-mono opacity-70 whitespace-nowrap tabular-nums text-[11px] text-[var(--velum-ink-muted)]"
+            data-testid="plan-metrics-strip"
+          >
+            {hasActiveFilters ? (
+              <span className="text-[var(--velum-ink)] font-semibold">
+                {filteredMetrics.activeItems}/{metrics.activeItems} active · {filteredMetrics.totalPoints} pts · {filteredMetrics.completionPct}% shipped
+              </span>
+            ) : (
+              <span>
+                {metrics.activeItems} active · {metrics.totalPoints} pts · {metrics.completionPct}% shipped
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Right: Triage Inbox, Ops Hub (Updates/Releases/Rules), Metrics & Conflict Resolve */}
-        <div className="flex flex-wrap items-center gap-2 text-[11.5px] shrink-0">
+        {/* Right: Triage Inbox, Updates, Conflict Banner & More Ops */}
+        <div className="flex items-center gap-1.5 text-[11.5px] shrink-0 relative">
           <button
             type="button"
             data-testid="plan-triage-open-btn"
             title="Open Triage Inbox (Shortcut: T)"
             onClick={() => setTriageOpen(true)}
-            className={`h-7 px-2.5 rounded-[8px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
+            className={`h-6.5 px-2.5 rounded-[6px] border text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
               hasBreachedTriageSla
-                ? 'border-[#dc2626] bg-red-50 text-[#dc2626] dark:bg-red-950/30 dark:text-red-300'
-                : 'border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff]'
+                ? 'border-[#dc2626] bg-red-50 text-[#dc2626] dark:bg-red-950/30 dark:text-red-300 font-semibold'
+                : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
             }`}
           >
             <Inbox className="w-3.5 h-3.5" />
@@ -1403,37 +1314,16 @@ export function PlanStudioApp({
               setOpsHubTab('updates');
               setOpsHubOpen(true);
             }}
-            className="h-7 px-2.5 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            className="h-6.5 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>Updates</span>
+            <span className="hidden sm:inline">Updates</span>
           </button>
-
-          <div
-            className="hidden 2xl:flex items-center gap-2 font-mono opacity-80 whitespace-nowrap tabular-nums text-[11.5px]"
-            data-testid="plan-metrics-strip"
-          >
-            {hasActiveFilters ? (
-              <>
-                <span className="text-[#000000] dark:text-[#ffffff] font-semibold">
-                  {filteredMetrics.activeItems} / {metrics.activeItems} active ({filteredMetrics.totalPoints} pts)
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>{filteredMetrics.completionPct}% shipped</span>
-              </>
-            ) : (
-              <>
-                <span>{metrics.activeItems} active ({metrics.totalPoints} pts)</span>
-                <span aria-hidden="true">·</span>
-                <span>{metrics.completionPct}% shipped</span>
-              </>
-            )}
-          </div>
 
           {analysis.conflictEdges.length > 0 ? (
             <div
               data-testid="plan-conflict-banner"
-              className="flex items-center gap-1.5 px-2 py-0.5 h-7 rounded-[8px] border border-[#dc2626]/40 bg-[#f3c9b6]/45 dark:bg-[#7f1d1d]/30 text-[#991b1b] dark:text-[#fca5a5] font-mono shrink-0"
+              className="flex items-center gap-1.5 px-2 py-0.5 h-6.5 rounded-[6px] border border-[#dc2626]/40 bg-[#f3c9b6]/45 dark:bg-[#7f1d1d]/30 text-[#991b1b] dark:text-[#fca5a5] font-mono shrink-0"
             >
               <span className="font-semibold text-[11px] whitespace-nowrap tabular-nums">
                 {analysis.conflictEdges.length} conflicts
@@ -1443,7 +1333,7 @@ export function PlanStudioApp({
                 onClick={handleCascadeShiftDownstream}
                 data-testid="plan-cascade-shift-btn"
                 title="Shift downstream blockers forward (+weeks)"
-                className="px-2 py-0.5 rounded-[6px] bg-[#dc2626] text-[#ffffff] text-[10.5px] font-semibold whitespace-nowrap cursor-pointer hover:bg-red-700 shrink-0"
+                className="px-2 py-0.5 rounded-[4px] bg-[#dc2626] text-[#ffffff] text-[10.5px] font-semibold whitespace-nowrap cursor-pointer hover:bg-red-700 shrink-0"
               >
                 Cascade Shift (+{cascadePreview?.maxShiftWeeks || 1}w)
               </button>
@@ -1451,7 +1341,7 @@ export function PlanStudioApp({
                 type="button"
                 onClick={handleAutoResolveConflicts}
                 data-testid="plan-auto-resolve-btn"
-                className="px-2 py-0.5 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[10.5px] font-semibold whitespace-nowrap cursor-pointer hover:opacity-90 shrink-0"
+                className="px-2 py-0.5 rounded-[4px] bg-[var(--velum-ink)] text-[var(--velum-canvas)] text-[10.5px] font-semibold whitespace-nowrap cursor-pointer hover:opacity-90 shrink-0"
               >
                 Auto-Resolve
               </button>
@@ -1459,13 +1349,185 @@ export function PlanStudioApp({
           ) : (
             <span
               data-testid="plan-conflicts-clear"
-              className="text-[11px] font-mono text-[#166534] dark:text-[#86efac] whitespace-nowrap shrink-0"
+              className="hidden sm:inline text-[11px] font-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap shrink-0 px-1"
             >
               0 conflicts
             </span>
           )}
+
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="plan-more-ops-btn"
+              aria-expanded={moreOpsOpen}
+              onClick={() => setMoreOpsOpen((v) => !v)}
+              className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+            >
+              <span>Ops</span>
+              <IconChevronDown size={11} className="opacity-60" />
+            </button>
+            {moreOpsOpen && (
+              <div
+                role="menu"
+                className="calque-inspector absolute right-0 top-8 w-56 p-1.5 z-50 text-[12px] space-y-0.5 shadow-lg"
+              >
+                <button
+                  type="button"
+                  data-testid="plan-stress-test-btn"
+                  onClick={() => {
+                    setMoreOpsOpen(false);
+                    const stressed = injectPlanDemoStressTest(planState);
+                    commitPlanState(stressed);
+                    showToast('Triggered dependency conflict & P0 SLA breach simulation');
+                  }}
+                  className="w-full text-left px-2.5 py-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                >
+                  Simulate Schedule Conflict
+                </button>
+                {analysis.conflictEdges.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpsOpen(false);
+                      handleAutoResolveConflicts();
+                    }}
+                    className="w-full text-left px-2.5 py-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                  >
+                    Auto-Resolve All Conflicts
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
+
+      {(filtersOpen || hasActiveFilters) && (
+        <div
+          data-testid="plan-filters-drawer"
+          className="shrink-0 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]/95 backdrop-blur-xs px-3 sm:px-4 py-1.5 flex flex-wrap items-center gap-1.5 select-none"
+        >
+          <label className="relative flex items-center">
+            <span className="sr-only">Search plan items</span>
+            <IconSearch size={13} className="absolute left-2.5 opacity-55 pointer-events-none text-[var(--velum-ink-muted)]" />
+            <input
+              type="search"
+              data-testid="plan-search-input"
+              placeholder="Filter items…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-6.5 w-32 sm:w-40 pl-7 pr-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)]"
+            />
+          </label>
+
+          <select
+            aria-label="Filter by squad"
+            data-testid="plan-squad-filter"
+            value={squadFilter}
+            onChange={(e) => {
+              setSquadFilter(e.target.value);
+              setActiveSavedViewId('');
+            }}
+            className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] cursor-pointer"
+          >
+            <option value="all">All squads</option>
+            {planState.squads.map((sq) => (
+              <option key={sq.id} value={sq.id}>
+                {sq.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by priority"
+            data-testid="plan-priority-filter"
+            value={priorityFilter}
+            onChange={(e) => {
+              setPriorityFilter(e.target.value as PlanPriority | 'all');
+              setActiveSavedViewId('');
+            }}
+            className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] cursor-pointer"
+          >
+            <option value="all">All priorities</option>
+            {(['p0', 'p1', 'p2', 'p3'] as PlanPriority[]).map((p) => (
+              <option key={p} value={p}>
+                {PLAN_PRIORITY_LABELS[p]}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by assignee"
+            data-testid="plan-owner-filter"
+            value={ownerFilter}
+            onChange={(e) => {
+              setOwnerFilter(e.target.value);
+              setActiveSavedViewId('');
+            }}
+            className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11.5px] text-[var(--velum-ink)] cursor-pointer max-w-[130px]"
+          >
+            <option value="all">All owners</option>
+            {ownerOptions.map((owner) => (
+              <option key={owner} value={owner}>
+                {owner}
+              </option>
+            ))}
+          </select>
+
+          {hasActiveFilters && (
+            <div className="flex items-center gap-1">
+              {(planState.viewMode === 'roadmap' || planState.viewMode === 'kanban') && (
+                <button
+                  type="button"
+                  data-testid="plan-filter-mode-toggle"
+                  title="Toggle dimming vs. hiding non-matching items"
+                  onClick={() => setFilterDisplayMode((m) => (m === 'dim' ? 'hide' : 'dim'))}
+                  className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-mono text-[10.5px] uppercase cursor-pointer whitespace-nowrap transition-colors"
+                >
+                  {filterDisplayMode === 'dim' ? 'Dim Unmatched' : 'Hide Unmatched'}
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="plan-filter-clear"
+                onClick={handleClearAllFilters}
+                className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] text-[11px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
+              >
+                Clear ({filteredItems.length})
+              </button>
+            </div>
+          )}
+
+          <div className="hidden xl:flex items-center gap-0.5 pl-1.5 border-l border-[var(--velum-border)]">
+            {(planState.savedViews || []).slice(0, 4).map((sv) => {
+              const active = activeSavedViewId === sv.id;
+              return (
+                <button
+                  key={sv.id}
+                  type="button"
+                  onClick={() => handleSelectSavedView(sv)}
+                  className={`h-6.5 px-2 rounded-[5px] text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[var(--velum-ink)] text-[var(--velum-canvas)]'
+                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                  }`}
+                >
+                  {sv.name.replace(' ($50k+)', '')}
+                </button>
+              );
+            })}
+            {(squadFilter !== 'all' || priorityFilter !== 'all' || ownerFilter !== 'all' || searchQuery.trim()) && (
+              <button
+                type="button"
+                onClick={handleSaveCurrentFilterView}
+                className="h-6.5 px-2 rounded-[5px] border border-dashed border-[var(--velum-border-strong)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
+              >
+                + Save
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* MAIN STUDIO WORKSPACE + RIGHT ITEM INSPECTOR */}
       <main className="flex-1 min-h-0 flex overflow-hidden relative z-10">
@@ -1661,7 +1723,7 @@ export function PlanStudioApp({
             role="status"
             aria-live="polite"
             data-testid="plan-toast"
-            className="fixed top-16 right-4 z-50 px-4 py-2 rounded-full bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12.5px] font-medium shadow-lg whitespace-nowrap flex items-center gap-3"
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12.5px] font-medium shadow-lg whitespace-nowrap flex items-center gap-3"
           >
             <span>{toastMessage}</span>
             {undoActionRef.current && (

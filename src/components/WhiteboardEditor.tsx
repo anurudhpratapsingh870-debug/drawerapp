@@ -5908,6 +5908,12 @@ export function WhiteboardEditor({
         target?.tagName === 'TEXTAREA' ||
         target?.tagName === 'SELECT';
 
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('calque-open-studio-copilot'));
+        return;
+      }
+
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (editingElementId !== null) {
@@ -13983,6 +13989,14 @@ export function WhiteboardEditor({
 
   const unifiedCommandActions: StudioCommandAction[] = useMemo(
     () => [
+      {
+        id: 'studio-ai-copilot',
+        label: 'Studio AI Copilot — Audits, Auto-healing, and Smart Expansions',
+        category: 'AI & Sync',
+        shortcut: '⌘J',
+        keywords: 'copilot ai assistant audit heal schema resilience bpmn wcag bridge',
+        run: () => window.dispatchEvent(new CustomEvent('calque-open-studio-copilot')),
+      },
       {
         id: 'theme',
         label: effectiveTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode',

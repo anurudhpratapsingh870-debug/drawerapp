@@ -4,6 +4,8 @@ export type DetectedInfraFormat =
   | 'kubernetes'
   | 'openapi'
   | 'sql-ddl'
+  | 'prisma'
+  | 'eraserdiagram'
   | 'mermaid'
   | 'dsl'
   | 'unknown';
@@ -30,6 +32,13 @@ export function detectInfraFileFormat(filename: string, content: string): Detect
   ) {
     return 'openapi';
   }
+  if (
+    lowerName.endsWith('.prisma') ||
+    (/^\s*model\s+[A-Za-z0-9_]+\s*\{/m.test(trimmed) &&
+      (/^\s*datasource\s+\w+/m.test(trimmed) || /@id\b|@relation\b/.test(trimmed)))
+  ) {
+    return 'prisma';
+  }
   if (lowerName.endsWith('.tf') || lowerName.endsWith('.hcl') || /\bresource\s+"[^"]+"\s+"[^"]+"/i.test(trimmed)) {
     return 'terraform';
   }
@@ -51,6 +60,9 @@ export function detectInfraFileFormat(filename: string, content: string): Detect
   }
   if (/^\s*apiVersion\s*:/m.test(trimmed) && /^\s*kind\s*:/m.test(trimmed)) {
     return 'kubernetes';
+  }
+  if (lowerName.endsWith('.eraserdiagram') || lowerName.endsWith('.eraser')) {
+    return 'eraserdiagram';
   }
   if (/\bdirection\s+(right|down|left|up)\b/i.test(trimmed) || /\[icon:/i.test(trimmed)) {
     return 'dsl';
@@ -588,17 +600,210 @@ export function parseOpenApiToDsl(content: string, filename = 'openapi.yaml'): I
   };
 }
 
+export const SAMPLE_PRISMA_SCHEMA = `datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id            String         @id @default(cuid())
+  slug          String         @unique
+  subscriptions Subscription[]
+  members       Member[]
+}
+
+model Member {
+  id     String       @id @default(cuid())
+  email  String       @unique
+  role   String
+  orgId  String
+  org    Organization @relation(fields: [orgId], references: [id])
+}
+
+model Subscription {
+  id       String       @id @default(cuid())
+  tier     String
+  status   String
+  orgId    String
+  org      Organization @relation(fields: [orgId], references: [id])
+  invoices Invoice[]
+}
+
+model Invoice {
+  id             String       @id @default(cuid())
+  amountCents    Int
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+}`;
+
+export function parsePrismaToDsl(content: string, filename = 'schema.prisma'): InfraImportResult {
+  const providerMatch = content.match(/datasource\s+\w+\s*\{[\s\S]*?provider\s*=\s*["']([^"']+)["']/i);
+  const dbProvider = (providerMatch?.[1] || 'postgresql').toLowerCase();
+  const dbIcon = /postgres/i.test(dbProvider)
+    ? 'postgres'
+    : /mysql/i.test(dbProvider)
+    ? 'mysql'
+    : /mongo/i.test(dbProvider)
+    ? 'mongodb'
+    : 'database';
+
+  const modelRegex = /^\s*model\s+([A-Za-z0-9_]+)\s*\{([\s\S]*?)^\s*\}/gm;
+  const models: Array<{ name: string; fields: string[]; relations: string[] }> = [];
+  const modelNames = new Set<string>();
+
+  let m: RegExpExecArray | null;
+  const rawModels: Array<{ name: string; body: string }> = [];
+  while ((m = modelRegex.exec(content)) !== null) {
+    rawModels.push({ name: m[1], body: m[2] });
+    modelNames.add(m[1]);
+  }
+
+  for (const rm of rawModels) {
+    const fields: string[] = [];
+    const relations = new Set<string>();
+    for (const line of rm.body.split(/\r?\n/)) {
+      const clean = line.replace(/\/\/.*$/, '').trim();
+      if (!clean || clean.startsWith('@@')) continue;
+      const parts = clean.split(/\s+/);
+      if (parts.length < 2) continue;
+      const fieldName = parts[0];
+      const fieldTypeRaw = parts[1].replace(/[\[\]?]/g, '');
+      if (modelNames.has(fieldTypeRaw) && fieldTypeRaw !== rm.name) {
+        relations.add(fieldTypeRaw);
+      } else {
+        fields.push(fieldName);
+      }
+    }
+    models.push({ name: rm.name, fields, relations: Array.from(relations) });
+  }
+
+  const dslLines: string[] = [
+    `// Imported from Prisma (${filename})`,
+    `title Prisma Data Architecture (${dbProvider})`,
+    'direction right',
+    'colorMode pastel',
+    '',
+    'APILayer [color: indigo] {',
+    `  PrismaClient [icon: service, color: indigo, label: "Prisma ORM Client", subtitle: "${models.length} typed models"]`,
+    '}',
+    '',
+    `DatabaseLayer [color: emerald] {`,
+    `  PrimaryDatabase [icon: ${dbIcon}, color: emerald, label: "${dbProvider.toUpperCase()} Cluster", subtitle: "Primary Store"]`,
+  ];
+
+  for (const mod of models) {
+    const previewFields = mod.fields.slice(0, 3).join(', ') || 'id';
+    dslLines.push(
+      `  ${mod.name} [icon: database, color: emerald, label: "${mod.name}", subtitle: "${previewFields}"]`
+    );
+  }
+  dslLines.push('}', '');
+
+  let connCount = 0;
+  dslLines.push('PrismaClient > PrimaryDatabase: Connection Pool');
+  connCount++;
+
+  const seenEdges = new Set<string>();
+  for (const mod of models) {
+    for (const rel of mod.relations) {
+      const key = `${mod.name}>${rel}`;
+      if (!seenEdges.has(key)) {
+        seenEdges.add(key);
+        dslLines.push(`${mod.name} > ${rel}: @relation`);
+        connCount++;
+      }
+    }
+  }
+  if (models.length > 0 && seenEdges.size === 0) {
+    for (const mod of models) {
+      dslLines.push(`PrimaryDatabase > ${mod.name}: table`);
+      connCount++;
+    }
+  }
+
+  return {
+    format: 'prisma',
+    dslCode: dslLines.join('\n').trim(),
+    summary: `Parsed Prisma schema (${dbProvider}): ${models.length} models and ${seenEdges.size} relations from ${filename}`,
+    nodeCount: models.length + 2,
+    connectionCount: connCount,
+  };
+}
+
+export function parseSqlDdlToDsl(content: string, filename = 'schema.sql'): InfraImportResult {
+  const tableRegex = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:["`\[]?[A-Za-z0-9_]+["`\]]?\.)?["`\[]?([A-Za-z0-9_]+)["`\]]?\s*\(([\s\S]*?)\)\s*;/gi;
+  const tables: Array<{ name: string; cols: string[]; refs: string[] }> = [];
+  let tm: RegExpExecArray | null;
+
+  while ((tm = tableRegex.exec(content)) !== null) {
+    const tableName = toDslNodeName(tm[1], tm[1]);
+    const body = tm[2];
+    const cols: string[] = [];
+    const refs = new Set<string>();
+    for (const rawLine of body.split(/,\s*\n|,(?![^()]*\))/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      const refMatches = line.matchAll(/\bREFERENCES\s+(?:["`\[]?[A-Za-z0-9_]+["`\]]?\.)?["`\[]?([A-Za-z0-9_]+)["`\]]?/gi);
+      for (const rm of refMatches) {
+        const target = toDslNodeName(rm[1], rm[1]);
+        if (target !== tableName) refs.add(target);
+      }
+      if (/^(CONSTRAINT|PRIMARY\s+KEY|FOREIGN\s+KEY|UNIQUE|INDEX|KEY|CHECK)\b/i.test(line)) continue;
+      const colMatch = line.match(/^["`\[]?([A-Za-z0-9_]+)["`\]]?\s+/);
+      if (colMatch) cols.push(colMatch[1]);
+    }
+    tables.push({ name: tableName, cols, refs: Array.from(refs) });
+  }
+
+  const dslLines: string[] = [
+    `// Imported from SQL DDL (${filename})`,
+    'title Relational Database Architecture',
+    'direction right',
+    'colorMode pastel',
+    '',
+    'RelationalStore [color: emerald] {',
+  ];
+  for (const t of tables) {
+    const colPreview = t.cols.slice(0, 3).join(', ') || 'id';
+    dslLines.push(`  ${t.name} [icon: postgres, color: emerald, label: "${t.name}", subtitle: "${colPreview}"]`);
+  }
+  dslLines.push('}', '');
+
+  let connCount = 0;
+  const seen = new Set<string>();
+  for (const t of tables) {
+    for (const target of t.refs) {
+      const key = `${t.name}>${target}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        dslLines.push(`${t.name} > ${target}: FK`);
+        connCount++;
+      }
+    }
+  }
+
+  return {
+    format: 'sql-ddl',
+    dslCode: dslLines.join('\n').trim(),
+    summary: `Parsed SQL DDL: ${tables.length} tables and ${connCount} foreign keys from ${filename}`,
+    nodeCount: tables.length,
+    connectionCount: connCount,
+  };
+}
+
 export function importInfraFileToDsl(filename: string, content: string): InfraImportResult {
   const format = detectInfraFileFormat(filename, content);
+  if (format === 'prisma') return parsePrismaToDsl(content, filename);
+  if (format === 'sql-ddl') return parseSqlDdlToDsl(content, filename);
   if (format === 'openapi') return parseOpenApiToDsl(content, filename);
   if (format === 'docker-compose') return parseDockerComposeToDsl(content, filename);
   if (format === 'terraform') return parseTerraformToDsl(content, filename);
   if (format === 'kubernetes') return parseKubernetesToDsl(content, filename);
-  if (format === 'dsl') {
+  if (format === 'dsl' || format === 'eraserdiagram') {
     return {
-      format: 'dsl',
+      format,
       dslCode: content,
-      summary: `Loaded Calque Architecture DSL from ${filename}`,
+      summary: `Loaded ${format === 'eraserdiagram' ? 'Eraser diagram' : 'Calque Architecture DSL'} from ${filename}`,
       nodeCount: 0,
       connectionCount: 0,
     };

@@ -134,12 +134,12 @@ export function AtlasStudioApp({
 }: AtlasStudioAppProps) {
   const [atlasState, setAtlasState] = useState<AtlasState>(() => hydrateAtlasState(scene));
   const [titleDraft, setTitleDraft] = useState(scene.title);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
-    () => hydrateAtlasState(scene).rootId
-  );
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
-  // Modals & Immersive Modes
+  // Modals, Progressive Disclosure & Immersive Modes
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
+  const [moreViewsOpen, setMoreViewsOpen] = useState(false);
+  const [filtersBarOpen, setFiltersBarOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [graphModalOpen, setGraphModalOpen] = useState(false);
@@ -173,6 +173,7 @@ export function AtlasStudioApp({
 
   const sceneIdRef = useRef(scene.id);
   const boardMenuRef = useRef<HTMLDivElement | null>(null);
+  const moreViewsRef = useRef<HTMLDivElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -181,7 +182,8 @@ export function AtlasStudioApp({
       const hydrated = hydrateAtlasState(scene);
       setAtlasState(hydrated);
       setTitleDraft(scene.title);
-      setSelectedNodeId(hydrated.rootId);
+      setSelectedNodeId(null);
+      setFiltersBarOpen(false);
     } else if (scene.title !== titleDraft) {
       setTitleDraft(scene.title);
     }
@@ -192,15 +194,18 @@ export function AtlasStudioApp({
   }, [scene.title]);
 
   useEffect(() => {
-    if (!boardMenuOpen) return;
+    if (!boardMenuOpen && !moreViewsOpen) return;
     const onPointerDown = (e: PointerEvent) => {
-      if (boardMenuRef.current && !boardMenuRef.current.contains(e.target as Node)) {
+      if (boardMenuOpen && boardMenuRef.current && !boardMenuRef.current.contains(e.target as Node)) {
         setBoardMenuOpen(false);
+      }
+      if (moreViewsOpen && moreViewsRef.current && !moreViewsRef.current.contains(e.target as Node)) {
+        setMoreViewsOpen(false);
       }
     };
     window.addEventListener('pointerdown', onPointerDown);
     return () => window.removeEventListener('pointerdown', onPointerDown);
-  }, [boardMenuOpen]);
+  }, [boardMenuOpen, moreViewsOpen]);
 
   const showToast = useCallback(
     (msg: string, undo?: { state: AtlasState; selectedId: string | null; label: string }) => {
@@ -289,7 +294,7 @@ export function AtlasStudioApp({
   );
 
   const selectedNode = useMemo(
-    () => atlasState.nodes.find((n) => n.id === selectedNodeId) || atlasState.nodes[0] || null,
+    () => (selectedNodeId ? atlasState.nodes.find((n) => n.id === selectedNodeId) || null : null),
     [atlasState.nodes, selectedNodeId]
   );
 
@@ -914,39 +919,100 @@ export function AtlasStudioApp({
           />
         </div>
 
-        {/* Zone 2: 7-View Projection Switcher (Desktop) */}
-        <div
-          role="tablist"
-          aria-label="Calque Atlas Views"
-          className="hidden lg:inline-flex calque-segment-track"
-        >
-          {VIEW_TABS.map((tab) => {
-            const active = atlasState.viewMode === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                data-testid={`atlas-view-tab-${tab.id}`}
-                data-active={active ? 'true' : 'false'}
-                onClick={() => handleSetViewMode(tab.id)}
-                className="calque-segment-btn"
-              >
-                <span>{tab.label}</span>
-                <span className="hidden 2xl:inline font-mono text-[9.5px] opacity-55">
-                  {tab.shortcut}
-                </span>
-              </button>
-            );
-          })}
+        {/* Zone 2: Progressive 3 Primary Views + More Views Switcher (Desktop) */}
+        <div className="hidden lg:flex items-center gap-1.5 relative" ref={moreViewsRef}>
+          <div
+            role="tablist"
+            aria-label="Calque Atlas Views"
+            className="inline-flex calque-segment-track"
+          >
+            {VIEW_TABS.filter((t) =>
+              t.id === 'topology' || t.id === 'mindmap' || t.id === 'matrix' || atlasState.viewMode === t.id
+            ).map((tab) => {
+              const active = atlasState.viewMode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`atlas-view-tab-${tab.id}`}
+                  data-active={active ? 'true' : 'false'}
+                  onClick={() => handleSetViewMode(tab.id)}
+                  className="calque-segment-btn"
+                >
+                  <span>{tab.label}</span>
+                  <span className="hidden 2xl:inline font-mono text-[9.5px] opacity-55">
+                    {tab.shortcut}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            data-testid="atlas-more-views-btn"
+            aria-expanded={moreViewsOpen}
+            onClick={() => setMoreViewsOpen((v) => !v)}
+            className="calque-btn-secondary !h-7 !px-2 !text-[11.5px]"
+          >
+            <span>More</span>
+            <IconChevronDown size={11} className="opacity-60" />
+          </button>
+          {moreViewsOpen && (
+            <div
+              role="menu"
+              data-testid="atlas-more-views-menu"
+              className="calque-inspector absolute right-0 top-10 w-44 p-1 z-50 text-[12px]"
+            >
+              {VIEW_TABS.filter((t) => t.id !== 'topology' && t.id !== 'mindmap' && t.id !== 'matrix').map((tab) => {
+                const active = atlasState.viewMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    data-testid={`atlas-more-tab-${tab.id}`}
+                    onClick={() => {
+                      setMoreViewsOpen(false);
+                      handleSetViewMode(tab.id);
+                    }}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-[7px] flex items-center justify-between cursor-pointer ${
+                      active
+                        ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] font-semibold'
+                        : 'hover:bg-[var(--velum-surface-muted)]'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className="font-mono text-[10px] opacity-60">{tab.shortcut}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Zone 3: Zen, Pitch, AI Studio, Export, + Branch & Theme */}
+        {/* Zone 3: Filters Toggle, Zen, Pitch, AI Studio, Export, + Branch & Theme */}
         <div className="flex items-center gap-1.5 shrink-0">
           <span className="hidden 2xl:inline font-mono text-[11px] text-[var(--velum-ink-muted)] mr-1">
             {syncLabel}
           </span>
+
+          <button
+            type="button"
+            data-testid="atlas-filters-toggle"
+            aria-pressed={filtersBarOpen || filterMatched !== null}
+            onClick={() => setFiltersBarOpen((v) => !v)}
+            className={`calque-btn-secondary ${
+              filtersBarOpen || filterMatched !== null
+                ? '!border-[#000000] dark:!border-[#ffffff] !bg-[var(--velum-surface-muted)]'
+                : ''
+            }`}
+          >
+            <span>Filters</span>
+            {filterMatched !== null && (
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-accent)]" />
+            )}
+          </button>
 
           <button
             type="button"
@@ -1012,8 +1078,15 @@ export function AtlasStudioApp({
         </div>
       </header>
 
-      {/* SUB-BAR: ADAPTIVE MINDMAP DEPTH OR SRE TOPOLOGY CONTROLS + SEARCH */}
-      <div className="shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2 overflow-x-auto">
+      {/* COLLAPSIBLE SUB-BAR: ADAPTIVE MINDMAP DEPTH OR SRE TOPOLOGY CONTROLS + SEARCH */}
+      {(filtersBarOpen ||
+        filterMatched !== null ||
+        (atlasState.tierFilter && atlasState.tierFilter !== 'all') ||
+        (atlasState.cloudFilter && atlasState.cloudFilter !== 'all')) && (
+      <div
+        data-testid="atlas-subbar"
+        className="shrink-0 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2 overflow-x-auto"
+      >
         {/* Mobile/Tablet View Switcher */}
         <div className="flex lg:hidden items-center gap-1 shrink-0">
           {VIEW_TABS.map((tab) => (
@@ -1280,6 +1353,7 @@ export function AtlasStudioApp({
           )}
         </div>
       </div>
+      )}
 
       {/* MAIN BODY */}
       <main className="flex-1 min-h-0 flex overflow-hidden relative z-10">
@@ -1395,56 +1469,57 @@ export function AtlasStudioApp({
           )}
         </div>
 
-        {/* RIGHT RICH NODE NOTE SIDECAR (Desktop) */}
-        <div className="hidden lg:flex">
-          <AtlasNodeSidecar
-            state={atlasState}
-            node={selectedNode}
-            allScenes={allScenes}
-            currentSceneId={scene.id}
-            incomingBacklinks={
-              selectedNode ? knowledgeGraph.backlinksByNodeId[selectedNode.id] || [] : []
-            }
-            onSelectNode={(id) => setSelectedNodeId(id)}
-            onUpdateNode={handleUpdateNode}
-            onDeleteNode={handleDeleteNode}
-            onAddChild={handleAddChild}
-            onExpandWithAi={handleLocalQuickExpand}
-            onToggleFocusBranch={handleToggleFocusBranch}
-            onToggleBoundary={handleToggleBoundary}
-            onAddRelationArc={handleAddRelationArc}
-            onSpawnExcerptInsight={handleSpawnExcerptInsight}
-            onOpenBacklinkScene={onSwitchScene}
-            onTraceDependencies={(nodeId) => {
-              const nextTrace = atlasState.traceServiceId === nodeId ? null : nodeId;
-              commitAtlasState({
-                ...atlasState,
-                viewMode: 'topology',
-                traceServiceId: nextTrace,
-                blastSourceId: null,
-              });
-              showToast(
-                nextTrace
-                  ? 'Tracing upstream & downstream service dependencies'
-                  : 'Cleared dependency trace'
-              );
-            }}
-            onSimulateOutage={(nodeId) => {
-              const nextBlast = atlasState.blastSourceId === nodeId ? null : nodeId;
-              commitAtlasState({
-                ...atlasState,
-                viewMode: 'topology',
-                blastSourceId: nextBlast,
-                traceServiceId: null,
-              });
-              showToast(
-                nextBlast
-                  ? 'Simulating downstream & caller blast radius'
-                  : 'Cleared blast-radius simulation'
-              );
-            }}
-          />
-        </div>
+        {/* RIGHT RICH NODE NOTE SIDECAR (Desktop - opens only when a node is selected) */}
+        {selectedNode && (
+          <div className="hidden lg:flex">
+            <AtlasNodeSidecar
+              state={atlasState}
+              node={selectedNode}
+              allScenes={allScenes}
+              currentSceneId={scene.id}
+              incomingBacklinks={knowledgeGraph.backlinksByNodeId[selectedNode.id] || []}
+              onSelectNode={(id) => setSelectedNodeId(id)}
+              onUpdateNode={handleUpdateNode}
+              onDeleteNode={handleDeleteNode}
+              onAddChild={handleAddChild}
+              onExpandWithAi={handleLocalQuickExpand}
+              onToggleFocusBranch={handleToggleFocusBranch}
+              onToggleBoundary={handleToggleBoundary}
+              onAddRelationArc={handleAddRelationArc}
+              onSpawnExcerptInsight={handleSpawnExcerptInsight}
+              onOpenBacklinkScene={onSwitchScene}
+              onTraceDependencies={(nodeId) => {
+                const nextTrace = atlasState.traceServiceId === nodeId ? null : nodeId;
+                commitAtlasState({
+                  ...atlasState,
+                  viewMode: 'topology',
+                  traceServiceId: nextTrace,
+                  blastSourceId: null,
+                });
+                showToast(
+                  nextTrace
+                    ? 'Tracing upstream & downstream service dependencies'
+                    : 'Cleared dependency trace'
+                );
+              }}
+              onSimulateOutage={(nodeId) => {
+                const nextBlast = atlasState.blastSourceId === nodeId ? null : nodeId;
+                commitAtlasState({
+                  ...atlasState,
+                  viewMode: 'topology',
+                  blastSourceId: nextBlast,
+                  traceServiceId: null,
+                });
+                showToast(
+                  nextBlast
+                    ? 'Simulating downstream & caller blast radius'
+                    : 'Cleared blast-radius simulation'
+                );
+              }}
+              onClose={() => setSelectedNodeId(null)}
+            />
+          </div>
+        )}
 
         {/* BOTTOM-CENTER TOAST WITH OPTIONAL UNDO */}
         {toastMsg && (

@@ -418,6 +418,14 @@ export const VELUM_SHORTCUT_CATALOG: ShortcutEntry[] = [
     keywords: 'command palette search actions',
   },
   {
+    id: 'view-studio-ai-copilot',
+    category: 'view',
+    action: 'Studio AI Copilot',
+    description: 'Contextual AI audits, BPMN/DDL healing, smart expansions, and cross-studio bridges',
+    keys: ['⌘ / Ctrl', 'J'],
+    keywords: 'copilot ai assistant audit heal transform bpmn ddl bridge',
+  },
+  {
     id: 'view-files',
     category: 'view',
     action: 'Open / Save JSON / Export Modal',

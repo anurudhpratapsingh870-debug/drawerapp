@@ -38,6 +38,7 @@ import {
 } from '../../utils/flowEngine';
 import { resolveSceneSubApp } from '../../utils/subAppEngine';
 import { CrossAppBridgeId } from '../../utils/crossAppBridgeEngine';
+import { injectFlowDemoStressTest } from '../../utils/aiSuiteCompiler';
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -141,6 +142,8 @@ export function FlowStudioApp({
 
   // Modals, Drawers & AI State
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [leftRailOpen, setLeftRailOpen] = useState(true);
   const [governanceOpen, setGovernanceOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiTab, setAiTab] = useState<'optimize' | 'generate'>('optimize');
@@ -1067,57 +1070,18 @@ export function FlowStudioApp({
           })}
         </nav>
 
-        {/* Right: Undo/Redo, Heatmap, Approvals, AI Flow, Import/Export, Run Sim (Primary CTA), Theme */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Right: Approvals, AI Flow, Import/Export, Simulate (Primary CTA), More Menu (Undo/Redo/Heatmap/Stress), Theme */}
+        <div className="flex items-center gap-1.5 shrink-0 relative">
           <span className="hidden 2xl:inline font-mono text-[10.5px] text-[var(--velum-ink-muted)] whitespace-nowrap">
             {saveLabel}
           </span>
-
-          <div className="hidden xl:flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              data-testid="flow-undo-btn"
-              onClick={handleUndo}
-              disabled={undoStack.length === 0}
-              title="Undo (Cmd+Z)"
-              aria-label="Undo"
-              className="w-8 h-8 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 flex items-center justify-center cursor-pointer transition-colors"
-            >
-              <IconUndo size={14} />
-            </button>
-            <button
-              type="button"
-              data-testid="flow-redo-btn"
-              onClick={handleRedo}
-              disabled={redoStack.length === 0}
-              title="Redo (Cmd+Shift+Z)"
-              aria-label="Redo"
-              className="w-8 h-8 rounded-full border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 flex items-center justify-center cursor-pointer transition-colors"
-            >
-              <IconRedo size={14} />
-            </button>
-          </div>
-
-          <button
-            type="button"
-            data-testid="flow-heatmap-toggle"
-            onClick={handleCycleHeatmap}
-            aria-pressed={activeHeatmap !== 'off'}
-            className={`hidden sm:inline-flex calque-btn-secondary ${
-              activeHeatmap !== 'off'
-                ? '!border-[var(--velum-accent)] !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-ink)]'
-                : ''
-            }`}
-          >
-            {activeHeatmap === 'off' ? 'Heatmap' : `Heat: ${activeHeatmap.toUpperCase()}`}
-          </button>
 
           <button
             type="button"
             data-testid="flow-governance-toggle"
             onClick={() => setGovernanceOpen((v) => !v)}
             aria-pressed={governanceOpen}
-            className={`calque-btn-secondary ${
+            className={`hidden sm:inline-flex calque-btn-secondary ${
               governanceOpen
                 ? '!border-[var(--velum-accent)] !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-ink)]'
                 : ''
@@ -1166,6 +1130,94 @@ export function FlowStudioApp({
             <IconPlay size={13} />
             <span className="hidden sm:inline">Simulate</span>
           </button>
+
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="flow-more-menu-btn"
+              aria-expanded={moreMenuOpen}
+              onClick={() => setMoreMenuOpen((v) => !v)}
+              className={`calque-btn-secondary !px-2 ${
+                activeHeatmap !== 'off'
+                  ? '!border-[var(--velum-accent)] !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-ink)]'
+                  : ''
+              }`}
+            >
+              <span>{activeHeatmap !== 'off' ? `Heat: ${activeHeatmap.toUpperCase()}` : 'More'}</span>
+              <IconChevronDown size={11} className="opacity-60" />
+            </button>
+            {moreMenuOpen && (
+              <div
+                role="menu"
+                data-testid="flow-more-menu"
+                className="calque-inspector absolute right-0 top-10 w-60 p-1.5 z-50 text-[12px] space-y-0.5"
+              >
+                <div className="flex items-center gap-1 px-1 pb-1 border-b border-[var(--velum-border)]">
+                  <button
+                    type="button"
+                    data-testid="flow-undo-btn"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      handleUndo();
+                    }}
+                    disabled={undoStack.length === 0}
+                    className="flex-1 h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <IconUndo size={13} />
+                    <span>Undo</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="flow-redo-btn"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      handleRedo();
+                    }}
+                    disabled={redoStack.length === 0}
+                    className="flex-1 h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] disabled:opacity-35 inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <IconRedo size={13} />
+                    <span>Redo</span>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  data-testid="flow-heatmap-toggle"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    handleCycleHeatmap();
+                  }}
+                  className="w-full text-left px-2.5 py-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                >
+                  <span>Cycle Heatmap Overlay</span>
+                  <span className="font-mono text-[10px] opacity-65 uppercase">{activeHeatmap}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    setLeftRailOpen((v) => !v);
+                  }}
+                  className="w-full text-left px-2.5 py-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                >
+                  {leftRailOpen ? 'Hide BPMN Palette Rail' : 'Show BPMN Palette Rail'}
+                </button>
+                <button
+                  type="button"
+                  data-testid="flow-stress-test-btn"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    const stressed = injectFlowDemoStressTest(flowState);
+                    commitFlowState(stressed);
+                    showToast('Injected SLA bottleneck & imbalanced gateway for simulation');
+                  }}
+                  className="w-full text-left px-2.5 py-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                >
+                  Simulate Bottleneck &amp; Lint Errors
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -1230,21 +1282,33 @@ export function FlowStudioApp({
           />
         ) : (
           <>
-            {/* LEFT BPMN 2.0 PALETTE & SWIMLANES RAIL (Desktop) */}
+            {/* LEFT BPMN 2.0 PALETTE & SWIMLANES RAIL (Desktop - Collapsible) */}
+            {leftRailOpen ? (
             <aside className="hidden md:flex w-[228px] shrink-0 border-r border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] flex-col overflow-hidden">
               <div className="p-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e] space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-1">
                   <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-65">
                     Actor Lanes ({flowState.lanes.length})
                   </span>
-                  <button
-                    type="button"
-                    data-testid="flow-add-lane-btn"
-                    onClick={handleAddLane}
-                    className="text-[11px] font-medium underline cursor-pointer"
-                  >
-                    + Lane
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="flow-add-lane-btn"
+                      onClick={handleAddLane}
+                      className="text-[11px] font-medium underline cursor-pointer"
+                    >
+                      + Lane
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="flow-collapse-rail-btn"
+                      onClick={() => setLeftRailOpen(false)}
+                      title="Collapse palette rail"
+                      className="text-[11px] font-mono opacity-60 hover:opacity-100 cursor-pointer"
+                    >
+                      Hide
+                    </button>
+                  </div>
                 </div>
                 <div className="space-y-1 max-h-56 overflow-y-auto">
                   {flowState.lanes.map((lane) => (
@@ -1295,35 +1359,133 @@ export function FlowStudioApp({
                 </div>
               </div>
             </aside>
+            ) : (
+              <div className="hidden md:flex flex-col items-center py-2.5 w-11 shrink-0 border-r border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416]">
+                <button
+                  type="button"
+                  data-testid="flow-expand-rail-btn"
+                  onClick={() => setLeftRailOpen(true)}
+                  title="Expand BPMN Palette Rail"
+                  aria-label="Expand BPMN Palette Rail"
+                  className="w-8 h-8 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] flex items-center justify-center hover:border-[#000000] dark:hover:border-[#ffffff] cursor-pointer"
+                >
+                  <IconPlus size={13} />
+                </button>
+              </div>
+            )}
 
-            {/* CENTER BPMN SWIMLANE CANVAS */}
-            <FlowSwimlaneCanvas
-              state={flowState}
-              lint={lint}
-              simulation={simulation}
-              monteCarlo={monteCarlo}
-              activeSimStepIdx={activeSimStepIdx}
-              selectedNodeId={selectedNodeId}
-              connectingSourceId={connectingSourceId}
-              onSelectNode={(id) => {
-                setSelectedNodeId(id);
-                const found = flowState.nodes.find((n) => n.id === id);
-                if (found) setActiveLaneId(found.laneId);
-              }}
-              onUpdateNode={handleUpdateNode}
-              onAppendNodeFrom={handleAppendNodeFrom}
-              onAddNodeInLane={handleAddNodeInLane}
-              onAddPool={handleAddPool}
-              onRenamePool={handleRenamePool}
-              onRenameLane={handleRenameLane}
-              onMoveLane={handleMoveLane}
-              onDeleteLane={handleDeleteLane}
-              onAutoArrangeFlow={handleAutoArrangeFlow}
-              onStartConnect={(srcId) => setConnectingSourceId(srcId)}
-              onCompleteConnect={handleCompleteConnect}
-              onCancelConnect={() => setConnectingSourceId(null)}
-              onDrillSubProcess={(targetId) => onSwitchScene(targetId)}
-            />
+            {/* CENTER BPMN SWIMLANE CANVAS + FLOATING BPMN DOCK */}
+            <div className="relative flex-1 min-w-0 h-full overflow-hidden flex flex-col">
+              <FlowSwimlaneCanvas
+                state={flowState}
+                lint={lint}
+                simulation={simulation}
+                monteCarlo={monteCarlo}
+                activeSimStepIdx={activeSimStepIdx}
+                selectedNodeId={selectedNodeId}
+                connectingSourceId={connectingSourceId}
+                onSelectNode={(id) => {
+                  setSelectedNodeId(id);
+                  const found = flowState.nodes.find((n) => n.id === id);
+                  if (found) setActiveLaneId(found.laneId);
+                }}
+                onUpdateNode={handleUpdateNode}
+                onAppendNodeFrom={handleAppendNodeFrom}
+                onAddNodeInLane={handleAddNodeInLane}
+                onAddPool={handleAddPool}
+                onRenamePool={handleRenamePool}
+                onRenameLane={handleRenameLane}
+                onMoveLane={handleMoveLane}
+                onDeleteLane={handleDeleteLane}
+                onAutoArrangeFlow={handleAutoArrangeFlow}
+                onStartConnect={(srcId) => setConnectingSourceId(srcId)}
+                onCompleteConnect={handleCompleteConnect}
+                onCancelConnect={() => setConnectingSourceId(null)}
+                onDrillSubProcess={(targetId) => onSwitchScene(targetId)}
+              />
+
+              {/* FIGMA-STYLE FLOATING BPMN QUICK DOCK */}
+              {flowState.mode === 'model' && (
+                <div
+                  data-testid="flow-floating-dock"
+                  className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 p-1 rounded-[10px] bg-[var(--velum-surface)]/90 backdrop-blur-md border border-[var(--velum-border)] shadow-lg pointer-events-auto select-none"
+                >
+                  <button
+                    type="button"
+                    data-testid="flow-dock-start-btn"
+                    title="Add Start Event"
+                    onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'start')}
+                    className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink)] transition-colors"
+                  >
+                    <span className="w-3 h-3 rounded-full border-2 border-emerald-500 shrink-0" />
+                    <span>Start</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="flow-dock-task-btn"
+                    title="Add User Task"
+                    onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'user_task')}
+                    className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink)] transition-colors"
+                  >
+                    <span className="w-3.5 h-2.5 rounded-[2px] border border-[var(--velum-ink)] shrink-0" />
+                    <span>Task</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="flow-dock-service-btn"
+                    title="Add Service Task"
+                    onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'service_task')}
+                    className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink)] transition-colors"
+                  >
+                    <span className="w-3.5 h-2.5 rounded-[2px] border border-blue-500 bg-blue-500/10 shrink-0" />
+                    <span>Service</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="flow-dock-gateway-btn"
+                    title="Add XOR Gateway"
+                    onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'xor_gateway')}
+                    className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink)] transition-colors"
+                  >
+                    <span className="w-2.5 h-2.5 rotate-45 border border-amber-500 shrink-0" />
+                    <span>Gateway</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="flow-dock-end-btn"
+                    title="Add End Event"
+                    onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'end')}
+                    className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink)] transition-colors"
+                  >
+                    <span className="w-3 h-3 rounded-full border-[2px] border-red-500 shrink-0" />
+                    <span>End</span>
+                  </button>
+                  <div className="w-[1px] h-4 bg-[var(--velum-border)] mx-0.5" />
+                  <button
+                    type="button"
+                    data-testid="flow-dock-arrange-btn"
+                    title="Auto-Arrange Diagram"
+                    onClick={handleAutoArrangeFlow}
+                    className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
+                  >
+                    Arrange
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="flow-dock-toggle-rail-btn"
+                    title={leftRailOpen ? 'Collapse Left Palette Rail' : 'Expand Left Palette Rail'}
+                    onClick={() => setLeftRailOpen((v) => !v)}
+                    className={`h-7 px-2 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors ${
+                      leftRailOpen
+                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
+                        : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                    }`}
+                  >
+                    {leftRailOpen ? 'Rail ✕' : 'Palette ☰'}
+                  </button>
+                </div>
+              )}
+            </div>
 
             {/* RIGHT CONTEXT PANEL (Desktop) */}
             <div className="hidden lg:flex">

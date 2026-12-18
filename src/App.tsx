@@ -105,6 +105,8 @@ import { StudioStyleDrawer } from './components/StudioStyleDrawer';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { NewCanvasTemplateModal } from './components/NewCanvasTemplateModal';
 import { OfflineIndicator } from './components/PWAInstallControl';
+import { SuitePipelineModal } from './components/SuitePipelineModal';
+import { StudioAiCopilotModal } from './components/StudioAiCopilotModal';
 import {
   CANVAS_TEMPLATES,
   CanvasTemplateCategory,
@@ -447,13 +449,31 @@ function AppShell() {
   const [styleDrawerOpen, setStyleDrawerOpen] = useState(false);
   const [globalPaletteOpen, setGlobalPaletteOpen] = useState(false);
   const [globalPaletteQuery, setGlobalPaletteQuery] = useState('');
+  const [suitePipelineOpen, setSuitePipelineOpen] = useState(false);
+  const [studioCopilotOpen, setStudioCopilotOpen] = useState(false);
 
   useEffect(() => {
     const handleCloseTransient = () => {
       setStyleDrawerOpen(false);
     };
+    const handleOpenSuitePipeline = () => {
+      setGlobalPaletteOpen(false);
+      setStudioCopilotOpen(false);
+      setSuitePipelineOpen(true);
+    };
+    const handleOpenStudioCopilot = () => {
+      setGlobalPaletteOpen(false);
+      setSuitePipelineOpen(false);
+      setStudioCopilotOpen(true);
+    };
     window.addEventListener('velum-close-all-transient', handleCloseTransient);
-    return () => window.removeEventListener('velum-close-all-transient', handleCloseTransient);
+    window.addEventListener('calque-open-suite-pipeline', handleOpenSuitePipeline);
+    window.addEventListener('calque-open-studio-copilot', handleOpenStudioCopilot);
+    return () => {
+      window.removeEventListener('velum-close-all-transient', handleCloseTransient);
+      window.removeEventListener('calque-open-suite-pipeline', handleOpenSuitePipeline);
+      window.removeEventListener('calque-open-studio-copilot', handleOpenStudioCopilot);
+    };
   }, []);
 
   const [quickStartModal, setQuickStartModal] = useState<{
@@ -476,15 +496,37 @@ function AppShell() {
         target?.tagName === 'SELECT' ||
         target?.isContentEditable;
 
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        setStudioCopilotOpen((v) => !v);
+        return;
+      }
+
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        if (activeView !== 'editor' && activeView !== 'workspace') {
+        const liveScene =
+          scenesRef.current.find((s) => s.id === activeSceneIdRef.current && !s.isTrashed) ||
+          scenesRef.current.find((s) => !s.isTrashed) ||
+          scenesRef.current[0];
+        const currentSubApp = liveScene ? resolveSceneSubApp(liveScene) : null;
+        const isStandaloneStudio =
+          activeView === 'editor' &&
+          (currentSubApp === 'plan' ||
+            currentSubApp === 'frame' ||
+            currentSubApp === 'flow' ||
+            currentSubApp === 'atlas' ||
+            currentSubApp === 'deck');
+        if ((activeView !== 'editor' && activeView !== 'workspace') || isStandaloneStudio) {
           e.preventDefault();
           setGlobalPaletteOpen((v) => !v);
           return;
         }
       }
 
-      if (e.key === 'Escape' && globalPaletteOpen) {
+      if (e.key === 'Escape' && (globalPaletteOpen || studioCopilotOpen)) {
+        if (studioCopilotOpen) {
+          setStudioCopilotOpen(false);
+          return;
+        }
         setGlobalPaletteOpen(false);
         return;
       }
@@ -1755,6 +1797,35 @@ function AppShell() {
     [handleCreateSubAppScene, navigateToView, scenes]
   );
 
+  const handleCommitLinkedSuite = useCallback(
+    (createdScenes: SceneDocument[], openSceneId: string) => {
+      if (createdScenes.length === 0) return;
+      for (const s of createdScenes) {
+        dirtySceneIdsRef.current.add(s.id);
+      }
+      setSharedScene(null);
+      setUrlViewMode(false);
+      setFocusElementId(null);
+      setScenes((prev) => [...createdScenes, ...prev]);
+      const targetScene =
+        createdScenes.find((s) => s.id === openSceneId) || createdScenes[createdScenes.length - 1];
+      const targetSub = resolveSceneSubApp(targetScene);
+      setActiveSceneId(targetScene.id);
+      setEditorInitialMode('default');
+      navigateToView('editor', {
+        subApp: targetSub,
+        workspaceLens: targetSub,
+        sceneId: targetScene.id,
+      });
+      if (firebaseUser && workspaceId) {
+        for (const s of createdScenes) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, s, true);
+        }
+      }
+    },
+    [firebaseUser, navigateToView, workspaceId]
+  );
+
   const handlePromoteScene = useCallback(
     (sourceScene: SceneDocument, bridgeId: CrossAppBridgeId) => {
       const result = runCrossAppBridge(bridgeId, sourceScene, scenes, appTheme);
@@ -2901,210 +2972,436 @@ function AppShell() {
     );
   }
 
+  const globalPaletteAndSuiteOverlays = (
+    <>
+      {globalPaletteOpen && (
+        <div
+          onClick={() => setGlobalPaletteOpen(false)}
+          data-testid="global-command-palette"
+          className="fixed inset-0 z-[125] bg-black/60 backdrop-blur-[2px] flex items-start justify-center pt-16 sm:pt-20 p-3 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="velum-animate-in w-full max-w-xl rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[var(--velum-ink)] shadow-[0_12px_32px_rgba(0,0,0,0.2)] overflow-hidden"
+          >
+            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)]/80">
+              <input
+                autoFocus
+                type="text"
+                data-testid="global-command-palette-input"
+                value={globalPaletteQuery}
+                onChange={(e) => setGlobalPaletteQuery(e.target.value)}
+                placeholder="Jump to studio, search boards, or launch AI Suite Pipeline..."
+                className="flex-1 bg-transparent text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none"
+              />
+              <kbd className="px-1.5 py-0.5 rounded-[5px] border border-[var(--velum-border-strong)] border-b-2 bg-[var(--velum-surface)] font-mono-tabular text-[10px] text-[var(--velum-ink-secondary)]">
+                Esc
+              </kbd>
+            </div>
+            <div className="max-h-96 overflow-y-auto velum-thin-scroll p-2.5 space-y-2 text-xs">
+              <button
+                type="button"
+                data-testid="global-palette-ai-suite-btn"
+                onClick={() => {
+                  setGlobalPaletteOpen(false);
+                  setSuitePipelineOpen(true);
+                }}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-[10px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-left cursor-pointer hover:opacity-90 transition-opacity"
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold">AI Suite Pipeline — Build Linked Schema · Flow · Plan · Deck</div>
+                  <div className="text-[11px] opacity-75">
+                    Compile 1 prompt or .prisma/.sql/OpenAPI schema into 4 live boards
+                  </div>
+                </div>
+                <span className="font-mono text-[10px] uppercase tracking-wider shrink-0">Run</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="global-palette-studio-ai-btn"
+                onClick={() => {
+                  setGlobalPaletteOpen(false);
+                  setStudioCopilotOpen(true);
+                }}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[10px] border border-[var(--velum-border)] hover:border-[#000000] dark:hover:border-[#ffffff] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-left cursor-pointer transition-colors"
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold flex items-center gap-1.5">
+                    <span>Studio AI Copilot</span>
+                    <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[var(--velum-border-strong)] bg-[var(--velum-bg)] font-mono text-[9.5px]">⌘J</kbd>
+                  </div>
+                  <div className="text-[11px] text-[var(--velum-ink-muted)]">
+                    Active studio audits, BPMN/DDL healing, smart expansions, and cross-studio bridges
+                  </div>
+                </div>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--velum-accent)] font-semibold shrink-0">Open</span>
+              </button>
+
+              {(!globalPaletteQuery.trim() ||
+                'switch studio workspace trace huddle schema frame flow atlas plan deck'.includes(
+                  globalPaletteQuery.trim().toLowerCase()
+                )) && (
+                <div className="space-y-1">
+                  <div className="px-2 pt-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    Switch Studio
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
+                    {(Object.keys(SUB_APP_DEFINITIONS) as SubAppId[])
+                      .filter((subId) => {
+                        const q = globalPaletteQuery.trim().toLowerCase();
+                        if (!q) return true;
+                        const def = SUB_APP_DEFINITIONS[subId];
+                        return (
+                          def.name.toLowerCase().includes(q) ||
+                          def.fullName.toLowerCase().includes(q) ||
+                          subId.includes(q)
+                        );
+                      })
+                      .map((subId) => {
+                        const def = SUB_APP_DEFINITIONS[subId];
+                        return (
+                          <button
+                            key={subId}
+                            type="button"
+                            data-testid={`global-palette-switch-${subId}`}
+                            onClick={() => {
+                              setGlobalPaletteOpen(false);
+                              handleLaunchSubApp(subId);
+                            }}
+                            className="px-2.5 py-1.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[#000000] dark:hover:border-[#ffffff] text-left cursor-pointer transition-colors"
+                          >
+                            <div className="font-semibold text-[11.5px] truncate">{def.name}</div>
+                            <div className="text-[10px] text-[var(--velum-ink-muted)] truncate">{def.shortTagline}</div>
+                          </button>
+                        );
+                      })}
+                    <button
+                      type="button"
+                      data-testid="global-palette-switch-workspace"
+                      onClick={() => {
+                        setGlobalPaletteOpen(false);
+                        navigateToView('workspace');
+                      }}
+                      className="px-2.5 py-1.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[#000000] dark:hover:border-[#ffffff] text-left cursor-pointer transition-colors"
+                    >
+                      <div className="font-semibold text-[11.5px] truncate">Hub</div>
+                      <div className="text-[10px] text-[var(--velum-ink-muted)] truncate">Workspace</div>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <div className="px-2 pt-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  Boards & Files
+                </div>
+                {searchScenesDeep(
+                  scenes.filter((s) => !s.isTrashed),
+                  globalPaletteQuery
+                )
+                  .slice(0, 8)
+                  .map((hit) => (
+                    <button
+                      key={hit.scene.id}
+                      type="button"
+                      onClick={() => {
+                        const sub = resolveSceneSubApp(hit.scene);
+                        setGlobalPaletteOpen(false);
+                        setActiveSceneId(hit.scene.id);
+                        setFocusElementId(hit.matchedElementId || null);
+                        navigateToView('editor', {
+                          subApp: sub,
+                          workspaceLens: sub,
+                          sceneId: hit.scene.id,
+                        });
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[9px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-left transition-colors cursor-pointer"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-medium truncate">{hit.scene.title}</div>
+                        {hit.matchSource === 'element' && hit.matchSnippet && (
+                          <div className="text-[11px] text-[var(--velum-accent)] truncate">
+                            Match: &ldquo;{hit.matchSnippet}&rdquo;
+                          </div>
+                        )}
+                      </div>
+                      <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
+                        Open
+                      </span>
+                    </button>
+                  ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <SuitePipelineModal
+        open={suitePipelineOpen}
+        folderId={folders[0]?.id || 'folder_arch'}
+        author={firebaseUser?.displayName || 'Workspace Lead'}
+        theme={appTheme}
+        onClose={() => setSuitePipelineOpen(false)}
+        onCommitSuite={handleCommitLinkedSuite}
+      />
+
+      <StudioAiCopilotModal
+        open={studioCopilotOpen}
+        scene={activeScene}
+        allScenes={scenes}
+        onClose={() => setStudioCopilotOpen(false)}
+        onApplyUpdatedScene={(updated) => {
+          handleUpdateScene(updated);
+        }}
+        onSpawnAndOpenScene={(spawned, openImmediately) => {
+          dirtySceneIdsRef.current.add(spawned.id);
+          setScenes((prev) => [spawned, ...prev]);
+          saveSceneToVault(spawned).catch(() => {});
+          if (firebaseUser && workspaceId) {
+            void saveCloudScene(workspaceId, firebaseUser.uid, spawned, true);
+          }
+          if (openImmediately) {
+            const targetSub = resolveSceneSubApp(spawned);
+            setSharedScene(null);
+            setUrlViewMode(false);
+            setFocusElementId(null);
+            setActiveSceneId(spawned.id);
+            setEditorInitialMode('default');
+            navigateToView('editor', {
+              subApp: targetSub,
+              workspaceLens: targetSub,
+              sceneId: spawned.id,
+            });
+          }
+        }}
+        onOpenSuitePipeline={() => {
+          setStudioCopilotOpen(false);
+          setSuitePipelineOpen(true);
+        }}
+      />
+    </>
+  );
+
   if (activeView === 'editor') {
     const activeSubApp = resolveSceneSubApp(activeScene);
     if (activeSubApp === 'plan') {
       return (
-        <Suspense fallback={<StudioSuspenseFallback label="Calque Plan" />}>
-          <PlanStudioApp
-            key={activeScene.id}
-            scene={activeScene}
-            allScenes={scenes}
-            onUpdateScene={handleUpdateScene}
-            onSwitchScene={(id) => {
-              const targetScene = scenes.find((s) => s.id === id);
-              const targetSub = targetScene ? resolveSceneSubApp(targetScene) : 'plan';
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              setActiveSceneId(id);
-              setEditorInitialMode('default');
-              navigateToView('editor', { subApp: targetSub, workspaceLens: targetSub, sceneId: id });
-            }}
-            onCreatePlanBoard={() => handleCreateSubAppScene('plan')}
-            onPromoteBoard={(bridgeId) => handlePromoteScene(activeScene, bridgeId)}
-            onBackToWorkspace={() => {
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              navigateToView('workspace', { workspaceLens: 'plan' });
-            }}
-            onBackToMarketing={() => {
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              navigateToView(subAppToProductView('plan'));
-            }}
-            appTheme={appTheme}
-            onToggleTheme={handleToggleTheme}
-            localSaveStatus={localSaveStatus}
-            cloudSyncStatus={cloudSyncStatus}
-          />
-        </Suspense>
+        <>
+          <Suspense fallback={<StudioSuspenseFallback label="Calque Plan" />}>
+            <PlanStudioApp
+              key={activeScene.id}
+              scene={activeScene}
+              allScenes={scenes}
+              onUpdateScene={handleUpdateScene}
+              onSwitchScene={(id) => {
+                const targetScene = scenes.find((s) => s.id === id);
+                const targetSub = targetScene ? resolveSceneSubApp(targetScene) : 'plan';
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                setActiveSceneId(id);
+                setEditorInitialMode('default');
+                navigateToView('editor', { subApp: targetSub, workspaceLens: targetSub, sceneId: id });
+              }}
+              onCreatePlanBoard={() => handleCreateSubAppScene('plan')}
+              onPromoteBoard={(bridgeId) => handlePromoteScene(activeScene, bridgeId)}
+              onBackToWorkspace={() => {
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                navigateToView('workspace', { workspaceLens: 'plan' });
+              }}
+              onBackToMarketing={() => {
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                navigateToView(subAppToProductView('plan'));
+              }}
+              appTheme={appTheme}
+              onToggleTheme={handleToggleTheme}
+              localSaveStatus={localSaveStatus}
+              cloudSyncStatus={cloudSyncStatus}
+            />
+          </Suspense>
+          {globalPaletteAndSuiteOverlays}
+        </>
       );
     }
 
     if (activeSubApp === 'frame') {
       return (
-        <Suspense fallback={<StudioSuspenseFallback label="Calque Frame" />}>
-          <FrameStudioApp
-            key={activeScene.id}
-            scene={activeScene}
-            allScenes={scenes}
-            onUpdateScene={handleUpdateScene}
-            onSwitchScene={(id) => {
-              const targetScene = scenes.find((s) => s.id === id);
-              const targetSub = targetScene ? resolveSceneSubApp(targetScene) : 'frame';
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              setActiveSceneId(id);
-              setEditorInitialMode('default');
-              navigateToView('editor', { subApp: targetSub, workspaceLens: targetSub, sceneId: id });
-            }}
-            onCreateFrameBoard={() => handleCreateSubAppScene('frame')}
-            onPromoteBoard={(bridgeId) => handlePromoteScene(activeScene, bridgeId)}
-            onBackToWorkspace={() => {
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              navigateToView('workspace', { workspaceLens: 'frame' });
-            }}
-            onBackToMarketing={() => {
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              navigateToView(subAppToProductView('frame'));
-            }}
-            appTheme={appTheme}
-            onToggleTheme={handleToggleTheme}
-            currentUserName={userInfo?.displayName || 'You'}
-            localSaveStatus={localSaveStatus}
-            cloudSyncStatus={cloudSyncStatus}
-          />
-        </Suspense>
+        <>
+          <Suspense fallback={<StudioSuspenseFallback label="Calque Frame" />}>
+            <FrameStudioApp
+              key={activeScene.id}
+              scene={activeScene}
+              allScenes={scenes}
+              onUpdateScene={handleUpdateScene}
+              onSwitchScene={(id) => {
+                const targetScene = scenes.find((s) => s.id === id);
+                const targetSub = targetScene ? resolveSceneSubApp(targetScene) : 'frame';
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                setActiveSceneId(id);
+                setEditorInitialMode('default');
+                navigateToView('editor', { subApp: targetSub, workspaceLens: targetSub, sceneId: id });
+              }}
+              onCreateFrameBoard={() => handleCreateSubAppScene('frame')}
+              onPromoteBoard={(bridgeId) => handlePromoteScene(activeScene, bridgeId)}
+              onBackToWorkspace={() => {
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                navigateToView('workspace', { workspaceLens: 'frame' });
+              }}
+              onBackToMarketing={() => {
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                navigateToView(subAppToProductView('frame'));
+              }}
+              appTheme={appTheme}
+              onToggleTheme={handleToggleTheme}
+              currentUserName={userInfo?.displayName || 'You'}
+              localSaveStatus={localSaveStatus}
+              cloudSyncStatus={cloudSyncStatus}
+            />
+          </Suspense>
+          {globalPaletteAndSuiteOverlays}
+        </>
       );
     }
 
     if (activeSubApp === 'flow') {
       return (
-        <Suspense fallback={<StudioSuspenseFallback label="Calque Flow" />}>
-          <FlowStudioApp
-            key={activeScene.id}
-            scene={activeScene}
-            allScenes={scenes}
-            onUpdateScene={handleUpdateScene}
-            onSwitchScene={(id) => {
-              const targetScene = scenes.find((s) => s.id === id);
-              const targetSub = targetScene ? resolveSceneSubApp(targetScene) : 'flow';
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              setActiveSceneId(id);
-              setEditorInitialMode('default');
-              navigateToView('editor', { subApp: targetSub, workspaceLens: targetSub, sceneId: id });
-            }}
-            onCreateFlowBoard={() => handleCreateSubAppScene('flow')}
-            onPromoteBoard={(bridgeId) => handlePromoteScene(activeScene, bridgeId)}
-            onBackToWorkspace={() => {
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              navigateToView('workspace', { workspaceLens: 'flow' });
-            }}
-            onBackToMarketing={() => {
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              navigateToView(subAppToProductView('flow'));
-            }}
-            appTheme={appTheme}
-            onToggleTheme={handleToggleTheme}
-            localSaveStatus={localSaveStatus}
-            cloudSyncStatus={cloudSyncStatus}
-          />
-        </Suspense>
+        <>
+          <Suspense fallback={<StudioSuspenseFallback label="Calque Flow" />}>
+            <FlowStudioApp
+              key={activeScene.id}
+              scene={activeScene}
+              allScenes={scenes}
+              onUpdateScene={handleUpdateScene}
+              onSwitchScene={(id) => {
+                const targetScene = scenes.find((s) => s.id === id);
+                const targetSub = targetScene ? resolveSceneSubApp(targetScene) : 'flow';
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                setActiveSceneId(id);
+                setEditorInitialMode('default');
+                navigateToView('editor', { subApp: targetSub, workspaceLens: targetSub, sceneId: id });
+              }}
+              onCreateFlowBoard={() => handleCreateSubAppScene('flow')}
+              onPromoteBoard={(bridgeId) => handlePromoteScene(activeScene, bridgeId)}
+              onBackToWorkspace={() => {
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                navigateToView('workspace', { workspaceLens: 'flow' });
+              }}
+              onBackToMarketing={() => {
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                navigateToView(subAppToProductView('flow'));
+              }}
+              appTheme={appTheme}
+              onToggleTheme={handleToggleTheme}
+              localSaveStatus={localSaveStatus}
+              cloudSyncStatus={cloudSyncStatus}
+            />
+          </Suspense>
+          {globalPaletteAndSuiteOverlays}
+        </>
       );
     }
 
     if (activeSubApp === 'atlas') {
       return (
-        <Suspense fallback={<StudioSuspenseFallback label="Calque Atlas" />}>
-          <AtlasStudioApp
-            key={activeScene.id}
-            scene={activeScene}
-            allScenes={scenes}
-            onUpdateScene={handleUpdateScene}
-            onSwitchScene={(id) => {
-              const targetScene = scenes.find((s) => s.id === id);
-              const targetSub = targetScene ? resolveSceneSubApp(targetScene) : 'atlas';
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              setActiveSceneId(id);
-              setEditorInitialMode('default');
-              navigateToView('editor', { subApp: targetSub, workspaceLens: targetSub, sceneId: id });
-            }}
-            onCreateAtlasBoard={() => handleCreateSubAppScene('atlas')}
-            onPromoteBoard={(bridgeId) => handlePromoteScene(activeScene, bridgeId)}
-            onBackToWorkspace={() => {
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              navigateToView('workspace', { workspaceLens: 'atlas' });
-            }}
-            onBackToMarketing={() => {
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              navigateToView(subAppToProductView('atlas'));
-            }}
-            appTheme={appTheme}
-            onToggleTheme={handleToggleTheme}
-            localSaveStatus={localSaveStatus}
-            cloudSyncStatus={cloudSyncStatus}
-          />
-        </Suspense>
+        <>
+          <Suspense fallback={<StudioSuspenseFallback label="Calque Atlas" />}>
+            <AtlasStudioApp
+              key={activeScene.id}
+              scene={activeScene}
+              allScenes={scenes}
+              onUpdateScene={handleUpdateScene}
+              onSwitchScene={(id) => {
+                const targetScene = scenes.find((s) => s.id === id);
+                const targetSub = targetScene ? resolveSceneSubApp(targetScene) : 'atlas';
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                setActiveSceneId(id);
+                setEditorInitialMode('default');
+                navigateToView('editor', { subApp: targetSub, workspaceLens: targetSub, sceneId: id });
+              }}
+              onCreateAtlasBoard={() => handleCreateSubAppScene('atlas')}
+              onPromoteBoard={(bridgeId) => handlePromoteScene(activeScene, bridgeId)}
+              onBackToWorkspace={() => {
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                navigateToView('workspace', { workspaceLens: 'atlas' });
+              }}
+              onBackToMarketing={() => {
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                navigateToView(subAppToProductView('atlas'));
+              }}
+              appTheme={appTheme}
+              onToggleTheme={handleToggleTheme}
+              localSaveStatus={localSaveStatus}
+              cloudSyncStatus={cloudSyncStatus}
+            />
+          </Suspense>
+          {globalPaletteAndSuiteOverlays}
+        </>
       );
     }
 
     if (activeSubApp === 'deck') {
       return (
-        <Suspense fallback={<StudioSuspenseFallback label="Calque Deck" />}>
-          <DeckStudioApp
-            key={activeScene.id}
-            scene={activeScene}
-            allScenes={scenes}
-            onUpdateScene={handleUpdateScene}
-            onSwitchScene={(id) => {
-              const targetScene = scenes.find((s) => s.id === id);
-              const targetSub = targetScene ? resolveSceneSubApp(targetScene) : 'deck';
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              setActiveSceneId(id);
-              setEditorInitialMode('default');
-              navigateToView('editor', { subApp: targetSub, workspaceLens: targetSub, sceneId: id });
-            }}
-            onCreateDeckBoard={() => handleCreateSubAppScene('deck')}
-            onBackToWorkspace={() => {
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              navigateToView('workspace', { workspaceLens: 'deck' });
-            }}
-            onBackToMarketing={() => {
-              setSharedScene(null);
-              setUrlViewMode(false);
-              setFocusElementId(null);
-              navigateToView(subAppToProductView('deck'));
-            }}
-            appTheme={appTheme}
-            onToggleTheme={handleToggleTheme}
-            localSaveStatus={localSaveStatus}
-            cloudSyncStatus={cloudSyncStatus}
-          />
-        </Suspense>
+        <>
+          <Suspense fallback={<StudioSuspenseFallback label="Calque Deck" />}>
+            <DeckStudioApp
+              key={activeScene.id}
+              scene={activeScene}
+              allScenes={scenes}
+              onUpdateScene={handleUpdateScene}
+              onSwitchScene={(id) => {
+                const targetScene = scenes.find((s) => s.id === id);
+                const targetSub = targetScene ? resolveSceneSubApp(targetScene) : 'deck';
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                setActiveSceneId(id);
+                setEditorInitialMode('default');
+                navigateToView('editor', { subApp: targetSub, workspaceLens: targetSub, sceneId: id });
+              }}
+              onCreateDeckBoard={() => handleCreateSubAppScene('deck')}
+              onBackToWorkspace={() => {
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                navigateToView('workspace', { workspaceLens: 'deck' });
+              }}
+              onBackToMarketing={() => {
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                navigateToView(subAppToProductView('deck'));
+              }}
+              appTheme={appTheme}
+              onToggleTheme={handleToggleTheme}
+              localSaveStatus={localSaveStatus}
+              cloudSyncStatus={cloudSyncStatus}
+            />
+          </Suspense>
+          {globalPaletteAndSuiteOverlays}
+        </>
       );
     }
 
@@ -3214,6 +3511,7 @@ function AppShell() {
           onInsertFromMermaid={handleInsertFromMermaid}
         />
         <OfflineIndicator />
+        {globalPaletteAndSuiteOverlays}
       </Suspense>
     );
   }
@@ -3539,68 +3837,7 @@ function AppShell() {
       />
       <OfflineIndicator />
 
-      {globalPaletteOpen && (
-        <div
-          onClick={() => setGlobalPaletteOpen(false)}
-          className="fixed inset-0 z-[115] bg-black/60 flex items-start justify-center pt-16 sm:pt-20 p-3 sm:p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="velum-animate-in w-full max-w-lg rounded-[24px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden"
-          >
-            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)]/80">
-              <input
-                autoFocus
-                type="text"
-                value={globalPaletteQuery}
-                onChange={(e) => setGlobalPaletteQuery(e.target.value)}
-                placeholder="Search any Calque board, canvas text, or studio..."
-                className="flex-1 bg-transparent text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none"
-              />
-              <kbd className="px-1.5 py-0.5 rounded-[5px] border border-[var(--velum-border-strong)] border-b-2 bg-[var(--velum-surface)] font-mono-tabular text-[10px] text-[var(--velum-ink-secondary)]">
-                Esc
-              </kbd>
-            </div>
-            <div className="max-h-80 overflow-y-auto velum-thin-scroll p-2 space-y-1 text-xs">
-              {searchScenesDeep(
-                scenes.filter((s) => !s.isTrashed),
-                globalPaletteQuery
-              )
-                .slice(0, 8)
-                .map((hit) => (
-                  <button
-                    key={hit.scene.id}
-                    type="button"
-                    onClick={() => {
-                      const sub = resolveSceneSubApp(hit.scene);
-                      setGlobalPaletteOpen(false);
-                      setActiveSceneId(hit.scene.id);
-                      setFocusElementId(hit.matchedElementId || null);
-                      navigateToView('editor', {
-                        subApp: sub,
-                        workspaceLens: sub,
-                        sceneId: hit.scene.id,
-                      });
-                    }}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[9px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-left transition-colors cursor-pointer"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium truncate">{hit.scene.title}</div>
-                      {hit.matchSource === 'element' && hit.matchSnippet && (
-                        <div className="text-[11px] text-[var(--velum-accent)] truncate">
-                          Match: &ldquo;{hit.matchSnippet}&rdquo;
-                        </div>
-                      )}
-                    </div>
-                    <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
-                      Open
-                    </span>
-                  </button>
-                ))}
-            </div>
-          </div>
-        </div>
-      )}
+      {globalPaletteAndSuiteOverlays}
 
       {shareGateState && (
         <div

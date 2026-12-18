@@ -270,6 +270,69 @@ async function startServer() {
     };
   };
 
+  const resolveAuthorizedAiClient = async (): Promise<
+    | {
+        ok: true;
+        ai: GoogleGenAI;
+        modelName: string;
+        providerLabel: string;
+        isByok: boolean;
+      }
+    | {
+        ok: false;
+        status: number;
+        reason: 'disabled' | 'external_blocked' | 'unconfigured';
+        error: string;
+      }
+  > => {
+    const { aiConfig } = await governanceStore.getAiExecutionConfig();
+    if (!aiConfig.aiEnabled) {
+      return {
+        ok: false,
+        status: 403,
+        reason: 'disabled',
+        error: 'Workspace AI features are disabled by administrator policy.',
+      };
+    }
+    if (!aiConfig.allowExternalProviders) {
+      return {
+        ok: false,
+        status: 403,
+        reason: 'external_blocked',
+        error: 'External AI providers are disabled by workspace data-governance policy.',
+      };
+    }
+    const activeKey = aiConfig.customApiKey || process.env.GEMINI_API_KEY;
+    if (!activeKey || activeKey === 'MY_GEMINI_API_KEY' || aiConfig.provider !== 'gemini') {
+      return {
+        ok: false,
+        status: 503,
+        reason: 'unconfigured',
+        error: 'No active Gemini API key configured (add GEMINI_API_KEY or Workspace BYOK key).',
+      };
+    }
+    const requestedModel = (aiConfig.model || '').trim();
+    const modelName =
+      !requestedModel || /^gemini-(1\.5|2\.0|2\.5)/i.test(requestedModel)
+        ? 'gemini-4-hydrogen'
+        : requestedModel;
+    const isByok = Boolean(aiConfig.customApiKey);
+    return {
+      ok: true,
+      ai: new GoogleGenAI({
+        apiKey: activeKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      }),
+      modelName,
+      providerLabel: isByok ? `Gemini (${modelName}) · BYOK` : `Gemini (${modelName})`,
+      isByok,
+    };
+  };
+
   const requireWorkspacePermission = (action: GovernanceAction) => {
     return async (req: AuthedRequest, res: express.Response, next: express.NextFunction) => {
       const checked = await authenticateBearerCredential(req.headers.authorization, {
@@ -750,14 +813,12 @@ async function startServer() {
         return;
       }
 
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error:
-            'GEMINI_API_KEY is not configured. Please check Settings > Secrets or use the instant Mermaid compiler.',
-        });
+      const aiAuth = await resolveAuthorizedAiClient();
+      if (!aiAuth.ok) {
+        res.status(aiAuth.status).json({ error: aiAuth.error });
         return;
       }
+      const ai = aiAuth.ai;
 
       const direction = parameters?.direction || 'LR';
       const complexity = parameters?.complexity || 'detailed';
@@ -851,8 +912,12 @@ Return both valid Mermaid flowchart code (starting with "flowchart ${direction}"
         return;
       }
 
-      const ai = getGeminiClient();
-      if (!ai) {
+      const aiAuth = await resolveAuthorizedAiClient();
+      if (!aiAuth.ok) {
+        if (aiAuth.reason === 'disabled' || aiAuth.reason === 'external_blocked') {
+          res.status(aiAuth.status).json({ error: aiAuth.error });
+          return;
+        }
         res.status(200).json({
           fallback: true,
           reason: 'unconfigured',
@@ -860,6 +925,7 @@ Return both valid Mermaid flowchart code (starting with "flowchart ${direction}"
         });
         return;
       }
+      const ai = aiAuth.ai;
 
       const targetLang = parameters?.targetLanguage || 'react-tailwind';
       const theme = parameters?.theme || 'light';
@@ -925,13 +991,12 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
         return;
       }
 
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error: 'GEMINI_API_KEY is not configured. Add it in Settings > Secrets to run AI Co-Architect.',
-        });
+      const aiAuth = await resolveAuthorizedAiClient();
+      if (!aiAuth.ok) {
+        res.status(aiAuth.status).json({ error: aiAuth.error });
         return;
       }
+      const ai = aiAuth.ai;
 
       const mode = body.mode === 'edit' && (body.existingNodes?.length || 0) > 0 ? 'edit' : 'create';
       const workspaceMode = body.workspaceMode || 'pro';
@@ -1062,13 +1127,12 @@ User Request: "${prompt}"`,
         return;
       }
 
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error: 'GEMINI_API_KEY is not configured. Add it in Settings > Secrets to convert photos into editable canvases.',
-        });
+      const aiAuth = await resolveAuthorizedAiClient();
+      if (!aiAuth.ok) {
+        res.status(aiAuth.status).json({ error: aiAuth.error });
         return;
       }
+      const ai = aiAuth.ai;
 
       const hint = typeof body.promptHint === 'string' ? body.promptHint.trim().slice(0, 600) : '';
 
@@ -1161,13 +1225,12 @@ Preserve spatial layout cleanly so nodes don't overlap, and wire every visible c
         return;
       }
 
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error: 'GEMINI_API_KEY is not configured. Configure it to convert architecture images into DSL.',
-        });
+      const aiAuth = await resolveAuthorizedAiClient();
+      if (!aiAuth.ok) {
+        res.status(aiAuth.status).json({ error: aiAuth.error });
         return;
       }
+      const ai = aiAuth.ai;
 
       const response = await withGeminiModelRetry((model) =>
         ai.models.generateContent({
@@ -1222,13 +1285,12 @@ SourceId --> AsyncTargetId: Event Label`,
       const sceneTitle = typeof body.sceneTitle === 'string' ? body.sceneTitle.slice(0, 120) : 'Calque Board';
       const folderContext = typeof body.folderContext === 'string' ? body.folderContext.slice(0, 1500) : '';
 
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error: 'GEMINI_API_KEY is not configured. Add it in Settings > Secrets to run AI analysis.',
-        });
+      const aiAuth = await resolveAuthorizedAiClient();
+      if (!aiAuth.ok) {
+        res.status(aiAuth.status).json({ error: aiAuth.error });
         return;
       }
+      const ai = aiAuth.ai;
 
       if (task === 'audit') {
         if (nodes.length === 0) {
@@ -2526,14 +2588,15 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
 
   // POST /api/ai/studio-assist — Structured Gemini Interactions API for Calque Studio Co-Planners & Triage
   app.post('/api/ai/studio-assist', async (req, res) => {
-    const ai = getGeminiClient();
-    if (!ai) {
-      res.status(503).json({
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      res.status(aiAuth.status).json({
         ok: false,
-        error: 'GEMINI_API_KEY is not configured on the server.',
+        error: aiAuth.error,
       });
       return;
     }
+    const ai = aiAuth.ai;
 
     const action = typeof req.body?.action === 'string' ? req.body.action.trim() : '';
     const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 3000) : '';
@@ -3361,6 +3424,289 @@ Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending 
     }
 
     res.status(400).json({ ok: false, error: `Unsupported studio-assist action: ${action || '(none)'}` });
+  });
+
+  // POST /api/ai/suite-pipeline — Cross-Studio AI Suite Compiler (Schema + Flow + Plan + Deck)
+  app.post('/api/ai/suite-pipeline', async (req, res) => {
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 3000) : '';
+    const infraFilename =
+      typeof req.body?.infraFilename === 'string' ? req.body.infraFilename.trim().slice(0, 120) : '';
+    const infraCode =
+      typeof req.body?.infraCode === 'string' ? req.body.infraCode.trim().slice(0, 10000) : '';
+
+    if (!prompt && !infraCode) {
+      res.status(400).json({ ok: false, error: 'Provide an initiative prompt or attach code/schema.' });
+      return;
+    }
+
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      if (aiAuth.reason === 'disabled') {
+        res.status(403).json({ ok: false, error: aiAuth.error });
+        return;
+      }
+      res.json({
+        ok: true,
+        aiPowered: false,
+        providerLabel: 'Deterministic Suite Compiler (Offline)',
+        spec: null,
+      });
+      return;
+    }
+
+    try {
+      const interactionPromise = withGeminiRetry(
+        () =>
+          aiAuth.ai.interactions.create({
+            model: aiAuth.modelName,
+            store: false,
+            system_instruction:
+              'You are a Principal Systems Architect, BPMN Process Architect, and Product Lead. Given a feature or system prompt (and optional infrastructure/schema source), synthesize a coherent JSON specification connecting an Architecture DSL diagram (node_name [shape: service|db|queue|gateway|cache] and a -> b: label edges), a BPMN 2.0 swimlane process (strictly with 1 start, xor_gateway branch summing to 100% with isFallback, and 1 end), and 5 dependency-ordered delivery items with zero schedule conflicts (blocker startWeek + durationWeeks <= dependent startWeek). Use only squadId values from: sq_platform, sq_product, sq_billing, sq_infra.',
+            input: `Prompt: ${prompt || 'System architecture & delivery suite'}\n${
+              infraFilename ? `Attached Source File: ${infraFilename}\n` : ''
+            }${infraCode ? `Source Excerpt:\n${infraCode.slice(0, 5000)}` : ''}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  initiativeTitle: { type: 'string' },
+                  executiveSummary: { type: 'string' },
+                  kpis: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        label: { type: 'string' },
+                        value: { type: 'string' },
+                        delta: { type: 'string' },
+                      },
+                      required: ['label', 'value'],
+                    },
+                  },
+                  architectureDsl: { type: 'string' },
+                  flowLanes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        tempId: { type: 'string' },
+                        name: { type: 'string' },
+                        role: { type: 'string' },
+                      },
+                      required: ['tempId', 'name', 'role'],
+                    },
+                  },
+                  flowNodes: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        tempId: { type: 'string' },
+                        laneTempId: { type: 'string' },
+                        type: {
+                          type: 'string',
+                          enum: [
+                            'start',
+                            'user_task',
+                            'service_task',
+                            'business_rule_task',
+                            'xor_gateway',
+                            'end',
+                          ],
+                        },
+                        label: { type: 'string' },
+                        durationMinutes: { type: 'number' },
+                        costAmount: { type: 'number' },
+                        itSystem: { type: 'string' },
+                      },
+                      required: ['tempId', 'laneTempId', 'type', 'label'],
+                    },
+                  },
+                  flowEdges: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        sourceTempId: { type: 'string' },
+                        targetTempId: { type: 'string' },
+                        conditionLabel: { type: 'string' },
+                        probabilityPct: { type: 'number' },
+                        isFallback: { type: 'boolean' },
+                      },
+                      required: ['sourceTempId', 'targetTempId', 'probabilityPct'],
+                    },
+                  },
+                  planItems: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        tempId: { type: 'string' },
+                        title: { type: 'string' },
+                        description: { type: 'string' },
+                        kind: { type: 'string', enum: ['epic', 'task', 'milestone'] },
+                        priority: { type: 'string', enum: ['p0', 'p1', 'p2', 'p3'] },
+                        squadId: { type: 'string' },
+                        owner: { type: 'string' },
+                        startWeek: { type: 'number' },
+                        durationWeeks: { type: 'number' },
+                        points: { type: 'number' },
+                        dependsOnTempIds: { type: 'array', items: { type: 'string' } },
+                      },
+                      required: [
+                        'tempId',
+                        'title',
+                        'description',
+                        'kind',
+                        'priority',
+                        'squadId',
+                        'owner',
+                        'startWeek',
+                        'durationWeeks',
+                        'points',
+                      ],
+                    },
+                  },
+                },
+                required: ['initiativeTitle', 'executiveSummary'],
+              },
+            },
+          }),
+        1
+      );
+      let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+      const interaction = await Promise.race([
+        interactionPromise,
+        new Promise<never>((_, reject) => {
+          timeoutHandle = setTimeout(() => reject(new Error('SUITE_AI_TIMEOUT')), 6500);
+        }),
+      ]).finally(() => {
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+      });
+      const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+      const parsed = JSON.parse(rawText);
+      res.json({
+        ok: true,
+        aiPowered: true,
+        providerLabel: aiAuth.providerLabel,
+        spec: parsed,
+      });
+    } catch {
+      res.json({
+        ok: true,
+        aiPowered: false,
+        providerLabel: 'Deterministic Suite Compiler (Offline Fallback)',
+        spec: null,
+      });
+    }
+  });
+
+  // POST /api/ai/kernel — Pluggable Studio AI Copilot & Skill Router (supports all 8 studios cleanly)
+  app.post('/api/ai/kernel', async (req, res) => {
+    const skillId = typeof req.body?.skillId === 'string' ? req.body.skillId.trim().slice(0, 80) : '';
+    const studio = typeof req.body?.studio === 'string' ? req.body.studio.trim().slice(0, 40) : 'sketch';
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 2000) : '';
+    const context =
+      typeof req.body?.context === 'string' ? req.body.context.trim().slice(0, 4000) : '';
+
+    if (!skillId) {
+      res.status(400).json({ ok: false, error: 'skillId is required.' });
+      return;
+    }
+
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      if (aiAuth.reason === 'disabled') {
+        res.status(403).json({ ok: false, error: aiAuth.error });
+        return;
+      }
+      res.json({
+        ok: true,
+        aiPowered: false,
+        providerLabel: 'Deterministic Studio Kernel (Offline)',
+        aiSpec: null,
+      });
+      return;
+    }
+
+    try {
+      const interactionPromise = withGeminiRetry(
+        () =>
+          aiAuth.ai.interactions.create({
+            model: aiAuth.modelName,
+            store: false,
+            system_instruction:
+              'You are the unified Calque Studio AI Kernel spanning Trace, Huddle, Schema, Frame, Flow, Atlas, Plan, and Deck. Return strict, concise JSON suggestions matching the requested skillId and studio context.',
+            input: `Studio: ${studio}\nSkill: ${skillId}\nInstruction: ${prompt || 'Optimize and audit current workspace state.'}\nContext:\n${context}`,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: { type: 'string' },
+                  highlights: { type: 'array', items: { type: 'string' } },
+                  dslAppend: { type: 'string' },
+                  atlasBranches: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        title: { type: 'string' },
+                        notes: { type: 'string' },
+                        priority: { type: 'string', enum: ['p1', 'p2', 'p3', 'p4', 'p5'] },
+                        owner: { type: 'string' },
+                      },
+                      required: ['title'],
+                    },
+                  },
+                  deckSlideEdits: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        slideId: { type: 'string' },
+                        title: { type: 'string' },
+                        subtitle: { type: 'string' },
+                        bullets: { type: 'array', items: { type: 'string' } },
+                        speakerNotes: { type: 'string' },
+                      },
+                    },
+                  },
+                },
+                required: ['summary'],
+              },
+            },
+          }),
+        1
+      );
+      let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+      const interaction = await Promise.race([
+        interactionPromise,
+        new Promise<never>((_, reject) => {
+          timeoutHandle = setTimeout(() => reject(new Error('KERNEL_AI_TIMEOUT')), 6500);
+        }),
+      ]).finally(() => {
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+      });
+      const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+      const parsed = JSON.parse(rawText);
+      res.json({
+        ok: true,
+        aiPowered: true,
+        providerLabel: aiAuth.providerLabel,
+        aiSpec: parsed,
+      });
+    } catch {
+      res.json({
+        ok: true,
+        aiPowered: false,
+        providerLabel: 'Deterministic Studio Kernel (Offline Fallback)',
+        aiSpec: null,
+      });
+    }
   });
 
   // POST /api/v1/plan/:sceneId/triage — Webhook / Slack-Asks intake into a Calque Plan board

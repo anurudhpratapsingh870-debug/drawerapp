@@ -138,6 +138,7 @@ export function DeckStudioApp({
 
   // Modals & Drawers
   const [boardMenuOpen, setBoardMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [presenterOpen, setPresenterOpen] = useState(false);
   const [portalModalOpen, setPortalModalOpen] = useState(false);
   const [slashModalOpen, setSlashModalOpen] = useState(false);
@@ -723,8 +724,8 @@ export function DeckStudioApp({
           })}
         </div>
 
-        {/* Zone 3: Slash Insert, Portal, Brand/Masters, Audit, Record, AI, Export, Present */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Zone 3: Slash Insert, Portal, AI Storyteller, Export, Present, More (Brand/Audit/Record), Theme */}
+        <div className="flex items-center gap-1.5 shrink-0 relative">
           <span className="hidden 2xl:inline font-mono text-[11px] text-[var(--velum-ink-muted)] mr-1">
             {syncLabel}
           </span>
@@ -746,43 +747,6 @@ export function DeckStudioApp({
             className="hidden md:inline-flex calque-btn-secondary !px-2"
           >
             + Portal
-          </button>
-
-          <button
-            type="button"
-            data-testid="deck-brand-open-btn"
-            onClick={() => setBrandModalOpen(true)}
-            className="hidden xl:inline-flex calque-btn-secondary !px-2"
-          >
-            <span>Brand</span>
-            <span className="hidden 2xl:inline">&nbsp;· Masters</span>
-          </button>
-
-          <button
-            type="button"
-            data-testid="deck-audit-open-btn"
-            onClick={() => setAuditModalOpen(true)}
-            className="hidden xl:inline-flex calque-btn-secondary !px-2"
-          >
-            <span>Audit</span>
-            {readabilityIssues.length > 0 && (
-              <span className="font-mono text-[10px] opacity-65 tabular-nums">
-                ({readabilityIssues.length})
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            data-testid="deck-record-btn"
-            onClick={handleToggleWalkthroughRecord}
-            className={`hidden 2xl:inline-flex calque-btn-secondary ${
-              isRecording ? '!bg-[#dc2626] !text-[#ffffff] !border-[#dc2626]' : ''
-            }`}
-          >
-            <span className="tabular-nums">
-              {isRecording ? `Stop ${formatClock(recordSeconds)}` : 'Record'}
-            </span>
           </button>
 
           <button
@@ -818,6 +782,71 @@ export function DeckStudioApp({
             <IconPlay size={11} />
             <span>Present</span>
           </button>
+
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="deck-more-menu-btn"
+              aria-expanded={moreMenuOpen}
+              onClick={() => setMoreMenuOpen((v) => !v)}
+              className={`calque-btn-secondary !px-2 ${
+                isRecording ? '!border-[#dc2626] !text-[#dc2626]' : ''
+              }`}
+            >
+              <span>{isRecording ? `Rec ${formatClock(recordSeconds)}` : 'More'}</span>
+              <IconChevronDown size={11} className="opacity-60" />
+            </button>
+            {moreMenuOpen && (
+              <div
+                role="menu"
+                data-testid="deck-more-menu"
+                className="calque-inspector absolute right-0 top-10 w-52 p-1.5 z-50 text-[12px] space-y-0.5"
+              >
+                <button
+                  type="button"
+                  data-testid="deck-brand-open-btn"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    setBrandModalOpen(true);
+                  }}
+                  className="w-full text-left px-2.5 py-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                >
+                  Brand Kit · Masters
+                </button>
+                <button
+                  type="button"
+                  data-testid="deck-audit-open-btn"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    setAuditModalOpen(true);
+                  }}
+                  className="w-full text-left px-2.5 py-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                >
+                  <span>Readability Audit</span>
+                  {readabilityIssues.length > 0 && (
+                    <span className="font-mono text-[10px] opacity-65 tabular-nums">
+                      ({readabilityIssues.length})
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  data-testid="deck-record-btn"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    handleToggleWalkthroughRecord();
+                  }}
+                  className={`w-full text-left px-2.5 py-2 rounded-[7px] cursor-pointer ${
+                    isRecording
+                      ? 'bg-[#dc2626] text-[#ffffff] font-semibold'
+                      : 'hover:bg-[var(--velum-surface-muted)]'
+                  }`}
+                >
+                  {isRecording ? `Stop Recording (${formatClock(recordSeconds)})` : 'Record Walkthrough'}
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"

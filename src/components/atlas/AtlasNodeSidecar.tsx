@@ -19,7 +19,7 @@ import {
   formatStructuredSlaMetric,
   sanitizeSafeHttpUrl,
 } from '../../utils/atlasEngine';
-import { IconCheck, IconPlus, IconSpark, IconTrash } from '../icons/VelumIcons';
+import { IconCheck, IconClose, IconPlus, IconSpark, IconTrash } from '../icons/VelumIcons';
 
 interface AtlasNodeSidecarProps {
   state: AtlasState;
@@ -39,6 +39,7 @@ interface AtlasNodeSidecarProps {
   onOpenBacklinkScene: (sceneId: string) => void;
   onTraceDependencies?: (nodeId: string) => void;
   onSimulateOutage?: (nodeId: string) => void;
+  onClose?: () => void;
 }
 
 export function AtlasNodeSidecar({
@@ -59,6 +60,7 @@ export function AtlasNodeSidecar({
   onOpenBacklinkScene,
   onTraceDependencies,
   onSimulateOutage,
+  onClose,
 }: AtlasNodeSidecarProps) {
   const [newCheckText, setNewCheckText] = useState('');
   const [newTagText, setNewTagText] = useState('');
@@ -76,11 +78,7 @@ export function AtlasNodeSidecar({
   );
 
   if (!node) {
-    return (
-      <aside className="w-[340px] shrink-0 border-l border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-5 text-[12.5px] opacity-65">
-        Select any Atlas node to inspect its Markdown notes, WikiLinks, SLA metrics, runbooks, checklists, and decision pros/cons.
-      </aside>
-    );
+    return null;
   }
 
   const isRoot = node.id === state.rootId;
@@ -211,6 +209,18 @@ export function AtlasNodeSidecar({
               className="w-7 h-7 rounded-[6px] hover:bg-[#fee2e2] dark:hover:bg-[#3f1616] text-[#b91c1c] dark:text-[#f87171] flex items-center justify-center cursor-pointer"
             >
               <IconTrash size={13} />
+            </button>
+          )}
+          {onClose && (
+            <button
+              type="button"
+              data-testid="atlas-sidecar-close-btn"
+              onClick={onClose}
+              aria-label="Close inspector"
+              title="Close inspector"
+              className="w-7 h-7 rounded-[6px] hover:bg-[#f7f7f5] dark:hover:bg-[#1f1f23] flex items-center justify-center cursor-pointer"
+            >
+              <IconClose size={13} />
             </button>
           )}
         </div>

@@ -493,14 +493,14 @@ export function ArchitectWorkbenchShell({
         <div
           data-testid="architect-stage1-subheader"
           onPointerDown={(e) => e.stopPropagation()}
-          className="h-10 px-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-center justify-between gap-2 shrink-0 select-none z-25"
+          className="h-9 px-3 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]/80 backdrop-blur-xs flex items-center justify-between gap-2 shrink-0 select-none z-25"
         >
           {/* Left: Layout Mode Switch + Drill-Down Breadcrumbs */}
           <div className="flex items-center gap-2 min-w-0">
             <div
               role="group"
               aria-label="Document and Canvas Layout"
-              className="calque-segment-track !h-8"
+              className="calque-segment-track !h-7"
             >
               {(
                 [
@@ -515,7 +515,7 @@ export function ArchitectWorkbenchShell({
                   data-testid={`architect-layout-${m.id}`}
                   data-active={layoutMode === m.id ? 'true' : 'false'}
                   onClick={() => onChangeLayoutMode(m.id)}
-                  className="calque-segment-btn"
+                  className="calque-segment-btn !text-[11.5px] !px-2.5"
                 >
                   {m.label}
                 </button>
@@ -553,7 +553,7 @@ export function ArchitectWorkbenchShell({
             <div
               role="group"
               aria-label="C4 Architecture Level"
-              className="hidden lg:inline-flex calque-segment-track !h-8 shrink-0"
+              className="hidden lg:inline-flex calque-segment-track !h-7 shrink-0"
             >
               {(
                 [
@@ -568,7 +568,7 @@ export function ArchitectWorkbenchShell({
                   data-testid={`architect-c4-level-${lvl.id}`}
                   data-active={c4Level === lvl.id ? 'true' : 'false'}
                   onClick={() => onChangeC4Level(lvl.id)}
-                  className="calque-segment-btn !px-2 !text-[11.5px]"
+                  className="calque-segment-btn !px-2 !text-[11px]"
                 >
                   {lvl.label}
                 </button>
@@ -578,14 +578,14 @@ export function ArchitectWorkbenchShell({
             <div
               role="group"
               aria-label="Architecture Map Interaction Mode"
-              className="calque-segment-track !h-8 shrink-0"
+              className="calque-segment-track !h-7 shrink-0"
             >
               <button
                 type="button"
                 data-testid="architect-mode-edit"
                 data-active={!presentMode ? 'true' : 'false'}
                 onClick={() => onChangePresentMode(false)}
-                className="calque-segment-btn"
+                className="calque-segment-btn !text-[11.5px] !px-2.5"
               >
                 Edit
               </button>
@@ -594,7 +594,7 @@ export function ArchitectWorkbenchShell({
                 data-testid="architect-mode-present"
                 data-active={presentMode ? 'true' : 'false'}
                 onClick={() => onChangePresentMode(true)}
-                className="calque-segment-btn"
+                className="calque-segment-btn !text-[11.5px] !px-2.5"
               >
                 Present
               </button>
