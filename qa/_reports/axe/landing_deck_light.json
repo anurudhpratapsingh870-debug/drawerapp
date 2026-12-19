@@ -1,0 +1,21 @@
+{
+  "name": "landing_deck",
+  "path": "/deck",
+  "mode": "light",
+  "violations": [
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "help": "Elements must have their visible text as part of their accessible name",
+      "nodes": 1,
+      "targets": [
+        ".w-full"
+      ],
+      "summary": [
+        "Fix any of the following: Text inside the element is not included in the accessible name"
+      ]
+    }
+  ],
+  "passes": 36,
+  "incomplete": 0
+}

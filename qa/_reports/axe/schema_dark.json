@@ -1,0 +1,88 @@
+{
+  "name": "schema",
+  "path": "/app/architect",
+  "mode": "dark",
+  "violations": [
+    {
+      "id": "aria-allowed-attr",
+      "impact": "critical",
+      "help": "Elements must only use supported ARIA attributes",
+      "nodes": 5,
+      "targets": [
+        "button[data-testid=\"architect-layout-doc\"]",
+        "button[data-testid=\"architect-layout-split\"]",
+        "button[data-testid=\"architect-layout-canvas\"]"
+      ],
+      "summary": [
+        "Fix all of the following: ARIA attribute is not allowed: aria-pressed=\"false\""
+      ]
+    },
+    {
+      "id": "aria-prohibited-attr",
+      "impact": "serious",
+      "help": "Elements must only use permitted ARIA attributes",
+      "nodes": 1,
+      "targets": [
+        "span[title=\"Saved locally\"]"
+      ],
+      "summary": [
+        "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+      ]
+    },
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "nodes": 7,
+      "targets": [
+        ".text-\\[9\\.5px\\]",
+        "button[data-testid=\"arch-stencil-cloud-api-gateway\"] > .opacity-70.group-hover\\:opacity-100.uppercase",
+        ".text-left.group.h-8:nth-child(3) > .opacity-70.group-hover\\:opacity-100.uppercase"
+      ],
+      "summary": [
+        "Fix any of the following: Element has insufficient color contrast of 3.88 (foreground color: #6e7380, background color: #131418, font size: 7.1pt (9.5px), font "
+      ]
+    },
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "help": "Elements must have their visible text as part of their accessible name",
+      "nodes": 2,
+      "targets": [
+        "button[data-testid=\"top-velum-home-btn\"]",
+        ".bg-\\[var\\(--velum-surface-muted\\)\\]\\/60"
+      ],
+      "summary": [
+        "Fix any of the following: Text inside the element is not included in the accessible name"
+      ]
+    },
+    {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+        "html"
+      ],
+      "summary": [
+        "Fix all of the following: Document does not have a main landmark"
+      ]
+    },
+    {
+      "id": "region",
+      "impact": "moderate",
+      "help": "All page content should be contained by landmarks",
+      "nodes": 6,
+      "targets": [
+        "h1",
+        "canvas",
+        ".pointer-events-auto.gap-1\\.5.min-w-0"
+      ],
+      "summary": [
+        "Fix any of the following: Some page content is not contained by landmarks"
+      ]
+    }
+  ],
+  "passes": 33,
+  "incomplete": 1
+}

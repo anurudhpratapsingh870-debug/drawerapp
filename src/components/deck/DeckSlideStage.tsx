@@ -96,7 +96,7 @@ function DeckChartVisual({
             textAnchor="middle"
             fill="currentColor"
             opacity="0.6"
-            className="font-mono text-[9px]"
+            className="font-mono text-[11px]"
           >
             {chart.unit || 'TOTAL'}
           </text>
@@ -204,7 +204,7 @@ function DeckChartVisual({
                         textAnchor="middle"
                         fill="currentColor"
                         opacity="0.65"
-                        className="font-mono text-[10px]"
+                        className="font-mono text-[11px]"
                       >
                         {p.label}
                       </text>
@@ -215,7 +215,7 @@ function DeckChartVisual({
             );
           })}
         </svg>
-        <div className="flex flex-wrap items-center gap-4 font-mono text-[10.5px] opacity-75">
+        <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] opacity-75">
           {series.map((name, sIdx) => (
             <span key={name} className="inline-flex items-center gap-1.5">
               <span
@@ -288,7 +288,7 @@ function DeckChartVisual({
           </div>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-4 font-mono text-[10.5px] opacity-75">
+      <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] opacity-75">
         {series.map((name, sIdx) => (
           <span key={name} className="inline-flex items-center gap-1.5">
             <span
@@ -327,11 +327,15 @@ export function DeckSlideStage({
   const surfaceClass = isInk
     ? 'bg-[#0a0a0b] text-[#ffffff] border-[#2a2a2e]'
     : slide.surface === 'cream'
-    ? 'bg-[#f7f7f5] text-[#000000] border-[#e6e6e6]'
-    : 'bg-[#ffffff] text-[#000000] border-[#e6e6e6]';
+    ? 'bg-[#f7f7f5] dark:bg-[#16181f] text-[#000000] dark:text-[#f4f4f5] border-[#e6e6e6] dark:border-[#2a2e39]'
+    : 'bg-[#ffffff] dark:bg-[#13151b] text-[#000000] dark:text-[#f4f4f5] border-[#e6e6e6] dark:border-[#2a2e39]';
 
-  const subtleBorder = isInk ? 'border-[#2a2a2e]' : 'border-[#e6e6e6]';
-  const cardBg = isInk ? 'bg-[#141416]' : slide.surface === 'cream' ? 'bg-[#ffffff]' : 'bg-[#f7f7f5]';
+  const subtleBorder = isInk ? 'border-[#2a2a2e]' : 'border-[#e6e6e6] dark:border-[#2a2e39]';
+  const cardBg = isInk
+    ? 'bg-[#141416]'
+    : slide.surface === 'cream'
+    ? 'bg-[#ffffff] dark:bg-[#1c1f29]'
+    : 'bg-[#f7f7f5] dark:bg-[#1b1d26]';
 
   const headingFontClass =
     brandKit?.headingFont === 'editorial'
@@ -395,12 +399,12 @@ export function DeckSlideStage({
       className={`w-full rounded-[10px] border shadow-sm flex flex-col justify-between gap-2 p-5 sm:p-7 lg:p-8 transition-colors relative ${containerSizingClass} ${surfaceClass}`}
     >
       {/* Top Kicker & Brand Kit Row */}
-      <div className="flex items-center justify-between gap-4 font-mono text-[11px] uppercase tracking-[0.07em] opacity-65 shrink-0">
+      <div className="flex items-center justify-between gap-4 font-mono text-[11px] uppercase tracking-[0.07em] opacity-85 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           {brandKit?.logoLabel && (
             <>
               <span
-                className="font-bold tracking-[0.1em]"
+                className="font-bold tracking-[0.1em] dark:!text-[#a5b4fc]"
                 style={accentHex && !isInk ? { color: accentHex } : undefined}
               >
                 {brandKit.logoLabel}
@@ -435,7 +439,7 @@ export function DeckSlideStage({
           className="mt-2 rounded-[8px] border border-[#d97706] bg-[#fffbeb] text-[#000000] px-3.5 py-2 flex items-center justify-between gap-3 shrink-0"
         >
           <div className="min-w-0">
-            <span className="font-mono text-[10px] uppercase tracking-[0.06em] font-bold text-[#b45309]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.06em] font-bold text-[#b45309]">
               Pinned Live Q&amp;A · {pinnedQa.author}
             </span>
             <div className="text-[12.5px] font-semibold truncate">{pinnedQa.text}</div>
@@ -540,7 +544,7 @@ export function DeckSlideStage({
                     isRevealed(idx + 1) ? 'opacity-100' : 'opacity-15'
                   }`}
                 >
-                  <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-60">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-60">
                     {m.label}
                   </div>
                   <div className="font-mono text-[26px] sm:text-[32px] font-bold tabular-nums mt-1.5 leading-none">
@@ -617,7 +621,7 @@ export function DeckSlideStage({
                     className="leading-none tracking-tight inline-flex items-baseline gap-1"
                   >
                     <span>{token.word}</span>
-                    <sup className="font-mono text-[10px] opacity-55 tabular-nums">
+                    <sup className="font-mono text-[11px] opacity-55 tabular-nums">
                       {token.count}
                     </sup>
                   </span>
@@ -693,7 +697,7 @@ export function DeckSlideStage({
                     !slide.quoteCallout?.quote && !slide.mediaUrl ? 'md:col-span-2' : ''
                   }`}
                 >
-                  <div className="text-[10px] uppercase tracking-[0.06em] opacity-55 mb-2">
+                  <div className="text-[11px] uppercase tracking-[0.06em] opacity-55 mb-2">
                     {slide.codeBlock.language || 'code'}
                   </div>
                   <pre className="whitespace-pre-wrap break-words">{slide.codeBlock.code}</pre>
@@ -753,7 +757,7 @@ export function DeckSlideStage({
                 <>
                   <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6e6e6]/60 dark:border-[#2a2a2e] shrink-0">
                     <div className="min-w-0">
-                      <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
+                      <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
                         Live Synced Portal · {portalSummary.appName} · {slide.portal?.zoomPct || 100}% zoom
                       </div>
                       <div className="text-[14px] font-bold truncate mt-0.5">
@@ -782,7 +786,7 @@ export function DeckSlideStage({
                           >
                             <div className="text-[11.5px] font-semibold truncate">{item.label}</div>
                             <div
-                              className={`font-mono text-[10px] truncate mt-0.5 tabular-nums ${
+                              className={`font-mono text-[11px] truncate mt-0.5 tabular-nums ${
                                 darkItemBg ? 'text-[#d4d4d8]' : 'text-[#3f3f46]'
                               }`}
                             >
@@ -798,7 +802,7 @@ export function DeckSlideStage({
                     )}
                   </div>
 
-                  <div className="font-mono text-[10px] opacity-60 flex items-center justify-between shrink-0 pt-1 border-t border-[#e6e6e6]/40 dark:border-[#2a2a2e]/50">
+                  <div className="font-mono text-[11px] opacity-60 flex items-center justify-between shrink-0 pt-1 border-t border-[#e6e6e6]/40 dark:border-[#2a2a2e]/50">
                     <span className="truncate">{slide.portal?.caption}</span>
                     <span className="shrink-0">Synced · {portalSummary.updatedAt}</span>
                   </div>
@@ -841,7 +845,7 @@ export function DeckSlideStage({
                   isRevealed(1) ? 'opacity-100' : 'opacity-15'
                 }`}
               >
-                <div className="font-mono text-[10.5px] uppercase tracking-[0.05em] font-bold">
+                <div className="font-mono text-[11px] uppercase tracking-[0.05em] font-bold">
                   {slide.leftColumnTitle || 'Option A'}
                 </div>
                 <ul className="mt-1.5 space-y-1 text-[12px] list-disc pl-4 opacity-85">
@@ -855,7 +859,7 @@ export function DeckSlideStage({
                   isRevealed(2) ? 'opacity-100' : 'opacity-15'
                 }`}
               >
-                <div className="font-mono text-[10.5px] uppercase tracking-[0.05em] font-bold">
+                <div className="font-mono text-[11px] uppercase tracking-[0.05em] font-bold">
                   {slide.rightColumnTitle || 'Option B'}
                 </div>
                 <ul className="mt-1.5 space-y-1 text-[12px] list-disc pl-4 opacity-85">
@@ -878,7 +882,7 @@ export function DeckSlideStage({
                     {slide.poll.kind === 'quiz' ? 'Quiz: ' : slide.poll.kind === 'rating' ? 'Rating (1–5): ' : ''}
                     {slide.poll.question}
                   </span>
-                  <span className="font-mono text-[10.5px] opacity-65 tabular-nums">
+                  <span className="font-mono text-[11px] opacity-65 tabular-nums">
                     {ratingAverage !== null
                       ? `Avg ${ratingAverage} / 5 · ${pollTotalVotes} responses`
                       : `${pollTotalVotes} votes · click to vote`}
@@ -917,7 +921,7 @@ export function DeckSlideStage({
                             {isQuizCorrect ? '✓ ' : ''}
                             {opt.label}
                           </span>
-                          <span className="font-mono text-[10.5px] tabular-nums shrink-0 pt-0.5">
+                          <span className="font-mono text-[11px] tabular-nums shrink-0 pt-0.5">
                             {pct}% ({opt.votes})
                           </span>
                         </div>
@@ -1013,7 +1017,7 @@ export function DeckSlideStage({
               <thead>
                 <tr className={`border-b ${subtleBorder}`}>
                   {slide.tableData.headers.map((h, i) => (
-                    <th key={i} className="px-3 py-2 font-mono text-[10px] uppercase tracking-[0.05em] opacity-70 font-semibold">
+                    <th key={i} className="px-3 py-2 font-mono text-[11px] uppercase tracking-[0.05em] opacity-70 font-semibold">
                       {h}
                     </th>
                   ))}
@@ -1045,7 +1049,7 @@ export function DeckSlideStage({
       </div>
 
       {/* Subtle Footer Bar */}
-      <div className="flex items-center justify-between gap-4 font-mono text-[10px] opacity-55 shrink-0">
+      <div className="flex items-center justify-between gap-4 font-mono text-[11px] opacity-55 shrink-0">
         <span className="truncate">
           {brandKit?.footerText || 'Calque Deck · Live Workspace Presentation'}
         </span>

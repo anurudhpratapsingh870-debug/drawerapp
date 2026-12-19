@@ -180,7 +180,7 @@ export function CanvasMinimapOverlay({
       } z-30 w-[168px] sm:w-60 overflow-hidden select-none velum-animate-in transition-[right] duration-150`}
     >
       {/* Clean Hairline Radar Header */}
-      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]/80 font-mono-tabular text-[10px] uppercase tracking-[0.08em]">
+      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]/80 font-mono-tabular text-[11px] uppercase tracking-[0.08em]">
         <div className="flex items-center gap-1.5 min-w-0 truncate">
           <span className="font-semibold text-[var(--velum-accent)] whitespace-nowrap">
             RADAR
@@ -188,7 +188,7 @@ export function CanvasMinimapOverlay({
           <span aria-hidden="true" className="text-[var(--velum-border-strong)]">
             ·
           </span>
-          <span className="font-mono-tabular text-[10px] text-[var(--velum-ink-muted)] whitespace-nowrap">
+          <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
             {projection.elementCount}
             <span className="hidden sm:inline">
               {' '}
@@ -204,7 +204,7 @@ export function CanvasMinimapOverlay({
               onClick={onResetZoom}
               title="Reset zoom to 100%"
               aria-label="Reset canvas zoom to 100%"
-              className="hidden sm:inline-flex px-1.5 py-0.5 rounded-[6px] text-[10px] font-mono-tabular font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
+              className="hidden sm:inline-flex px-1.5 py-0.5 rounded-[6px] text-[11px] font-mono-tabular font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
             >
               {zoomPct}%
             </button>

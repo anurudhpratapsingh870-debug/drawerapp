@@ -35,6 +35,7 @@ import {
   formatUsdCompact,
   getNextPlanKey,
 } from '../../utils/planEngine';
+import { authorizedFetch } from '../../services/clientAuth';
 
 // ============================================================================
 // Triage & SLA Intake Drawer
@@ -146,7 +147,7 @@ export const PlanTriageDrawer: React.FC<PlanTriageDrawerProps> = ({
     setAiError(null);
     setAiLoadingId(item.id);
     try {
-      const resp = await fetch('/api/ai/studio-assist', {
+      const resp = await authorizedFetch('/api/ai/studio-assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -229,7 +230,7 @@ export const PlanTriageDrawer: React.FC<PlanTriageDrawerProps> = ({
                   <Copy className="w-3 h-3" /> Copy cURL
                 </button>
               </div>
-              <pre className="text-[10px] font-mono overflow-x-auto text-[var(--velum-ink-secondary)] whitespace-pre-wrap">
+              <pre className="text-[11px] font-mono overflow-x-auto text-[var(--velum-ink-secondary)] whitespace-pre-wrap">
                 {webhookCurl}
               </pre>
             </div>
@@ -297,7 +298,7 @@ export const PlanTriageDrawer: React.FC<PlanTriageDrawerProps> = ({
 
                       {sla.status !== 'none' && (
                         <span
-                          className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[10px] font-semibold tabular-nums ${
+                          className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] font-semibold tabular-nums ${
                             sla.status === 'breached'
                               ? 'bg-[var(--velum-danger-soft)] text-[var(--velum-danger)]'
                               : sla.status === 'at_risk'
@@ -832,7 +833,7 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
                                 onChange={() => handleToggleReleaseItem(activeRelease.id, item.id)}
                                 className="accent-[var(--velum-accent-brand)]"
                               />
-                              <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">{item.key}</span>
+                              <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">{item.key}</span>
                               <span className="truncate text-[var(--velum-ink)]">{item.title}</span>
                             </label>
                           );
@@ -914,7 +915,7 @@ export const PlanOpsHubModal: React.FC<PlanOpsHubModalProps> = ({
                               return subs.length > 0 && subs.every((s) => s.done);
                             }).length;
                             return (
-                              <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] text-[10px] text-[var(--velum-ink-secondary)]">
+                              <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] text-[11px] text-[var(--velum-ink-secondary)]">
                                 {matchCount} match{matchCount === 1 ? '' : 'es'}
                               </span>
                             );

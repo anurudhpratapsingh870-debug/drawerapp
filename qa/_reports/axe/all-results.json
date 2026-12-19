@@ -1,0 +1,1980 @@
+[
+  {
+    "name": "landing_home",
+    "path": "/",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 7,
+        "targets": [
+          ".text-\\[\\#ffffff\\].gap-2.inline-flex:nth-child(2) > .opacity-45.font-light",
+          ".text-\\[\\#ffffff\\].gap-2.inline-flex:nth-child(3) > .opacity-45.font-light",
+          ".text-\\[\\#ffffff\\].gap-2.inline-flex:nth-child(4) > .opacity-45.font-light"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.42 (foreground color: #737373, background color: #000000, font size: 8.3pt (11px), font w"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".hover\\:border-\\[var\\(--velum-border-strong\\)\\]"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 38,
+    "incomplete": 2
+  },
+  {
+    "name": "landing_home",
+    "path": "/",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 4,
+        "targets": [
+          ".min-h-\\[36px\\] > span",
+          "button[data-testid=\"suite-hero-cta-workspace\"] > span",
+          ".figma-btn-magenta > span"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.35 (foreground color: #0c0d10, background color: #6366f1, font size: 10.1pt (13.5px), fon"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".hover\\:border-\\[var\\(--velum-border-strong\\)\\]"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 38,
+    "incomplete": 2
+  },
+  {
+    "name": "landing_pricing",
+    "path": "/pricing",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 2,
+        "targets": [
+          "button[aria-label=\"Select Sector Workflow\"]",
+          "button[aria-label=\"Interface Language\"]"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      },
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 39,
+        "targets": [
+          ".max-w-3xl.space-y-5 > .figma-eyebrow",
+          "h1",
+          ".sm\\:text-\\[20px\\]"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 33,
+    "incomplete": 2
+  },
+  {
+    "name": "landing_pricing",
+    "path": "/pricing",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 4,
+        "targets": [
+          ".min-h-\\[36px\\] > span",
+          ".shadow-sm > span:nth-child(1)",
+          ".opacity-90"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.35 (foreground color: #0c0d10, background color: #6366f1, font size: 10.1pt (13.5px), fon"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 2,
+        "targets": [
+          "button[aria-label=\"Select Sector Workflow\"]",
+          "button[aria-label=\"Interface Language\"]"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      },
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 39,
+        "targets": [
+          ".max-w-3xl.space-y-5 > .figma-eyebrow",
+          "h1",
+          ".sm\\:text-\\[20px\\]"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 33,
+    "incomplete": 2
+  },
+  {
+    "name": "landing_roadmap",
+    "path": "/roadmap",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "help": "Heading levels should only increase by one",
+        "nodes": 1,
+        "targets": [
+          ".lg\\:col-span-2.space-y-4:nth-child(2) > h3"
+        ],
+        "summary": [
+          "Fix any of the following: Heading order invalid"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 19,
+        "targets": [
+          ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .flex-1.space-y-2\\.5 > .p-3\\.5.rounded-\\[10px\\].items-start:nth-child(1) > .gap-1.min-h-\\[30px\\].px-2\\.5",
+          ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .flex-1.space-y-2\\.5 > .p-3\\.5.rounded-\\[10px\\].items-start:nth-child(2) > .gap-1.min-h-\\[30px\\].px-2\\.5",
+          ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .flex-1.space-y-2\\.5 > .p-3\\.5.rounded-\\[10px\\].items-start:nth-child(3) > .gap-1.min-h-\\[30px\\].px-2\\.5"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      },
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 29,
+        "targets": [
+          ".md\\:flex-row > .space-y-2\\.5",
+          "input",
+          ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .pb-3.mb-3.border-b > div > .text-\\[15px\\].font-sans.gap-2 > span:nth-child(2)"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 29,
+    "incomplete": 0
+  },
+  {
+    "name": "landing_roadmap",
+    "path": "/roadmap",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 1,
+        "targets": [
+          ".min-h-\\[36px\\] > span"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.35 (foreground color: #0c0d10, background color: #6366f1, font size: 10.1pt (13.5px), fon"
+        ]
+      },
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "help": "Heading levels should only increase by one",
+        "nodes": 1,
+        "targets": [
+          ".lg\\:col-span-2.space-y-4:nth-child(2) > h3"
+        ],
+        "summary": [
+          "Fix any of the following: Heading order invalid"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 19,
+        "targets": [
+          ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .flex-1.space-y-2\\.5 > .p-3\\.5.rounded-\\[10px\\].items-start:nth-child(1) > .gap-1.min-h-\\[30px\\].px-2\\.5",
+          ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .flex-1.space-y-2\\.5 > .p-3\\.5.rounded-\\[10px\\].items-start:nth-child(2) > .gap-1.min-h-\\[30px\\].px-2\\.5",
+          ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .flex-1.space-y-2\\.5 > .p-3\\.5.rounded-\\[10px\\].items-start:nth-child(3) > .gap-1.min-h-\\[30px\\].px-2\\.5"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      },
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 29,
+        "targets": [
+          ".md\\:flex-row > .space-y-2\\.5",
+          "input",
+          ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .pb-3.mb-3.border-b > div > .text-\\[15px\\].font-sans.gap-2 > span:nth-child(2)"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 29,
+    "incomplete": 0
+  },
+  {
+    "name": "landing_sketch",
+    "path": "/sketch",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 4,
+        "targets": [
+          ".gap-x-5 > .opacity-70",
+          ".md\\:inline",
+          ".xl\\:inline"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 3.03 (foreground color: #949494, background color: #ffffff, font size: 9.0pt (12px), font w"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".hover\\:border-\\[var\\(--velum-border-strong\\)\\]"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 1
+  },
+  {
+    "name": "landing_sketch",
+    "path": "/sketch",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 10,
+        "targets": [
+          ".min-h-\\[36px\\] > .sm\\:inline.hidden",
+          ".figma-btn-primary > span",
+          ".gap-x-5 > .opacity-70"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.35 (foreground color: #0c0d10, background color: #6366f1, font size: 10.1pt (13.5px), fon"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".hover\\:border-\\[var\\(--velum-border-strong\\)\\]"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 1
+  },
+  {
+    "name": "landing_workshop",
+    "path": "/workshop",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".px-3"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 35,
+    "incomplete": 1
+  },
+  {
+    "name": "landing_workshop",
+    "path": "/workshop",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 2,
+        "targets": [
+          ".sm\\:inline",
+          ".figma-btn-primary > span"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.35 (foreground color: #0c0d10, background color: #6366f1, font size: 10.1pt (13.5px), fon"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".px-3"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 35,
+    "incomplete": 1
+  },
+  {
+    "name": "landing_architect",
+    "path": "/architect",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 1,
+        "targets": [
+          ".gap-x-5 > .opacity-70"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 3.03 (foreground color: #949494, background color: #ffffff, font size: 9.0pt (12px), font w"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".px-3"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 38,
+    "incomplete": 0
+  },
+  {
+    "name": "landing_architect",
+    "path": "/architect",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 3,
+        "targets": [
+          ".sm\\:inline",
+          ".figma-btn-primary > span",
+          ".gap-x-5 > .opacity-70"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.35 (foreground color: #0c0d10, background color: #6366f1, font size: 10.1pt (13.5px), fon"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".px-3"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 38,
+    "incomplete": 0
+  },
+  {
+    "name": "landing_plan",
+    "path": "/plan",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".w-full"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 0
+  },
+  {
+    "name": "landing_plan",
+    "path": "/plan",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 2,
+        "targets": [
+          ".sm\\:inline",
+          ".figma-btn-primary > span"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.35 (foreground color: #0c0d10, background color: #6366f1, font size: 10.1pt (13.5px), fon"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".w-full"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 0
+  },
+  {
+    "name": "landing_frame",
+    "path": "/frame",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".w-full"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 0
+  },
+  {
+    "name": "landing_frame",
+    "path": "/frame",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 2,
+        "targets": [
+          ".sm\\:inline",
+          ".figma-btn-primary > span"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.35 (foreground color: #0c0d10, background color: #6366f1, font size: 10.1pt (13.5px), fon"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".w-full"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 0
+  },
+  {
+    "name": "landing_flow",
+    "path": "/flow",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".w-full"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 1
+  },
+  {
+    "name": "landing_flow",
+    "path": "/flow",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 2,
+        "targets": [
+          ".sm\\:inline",
+          ".figma-btn-primary > span"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.35 (foreground color: #0c0d10, background color: #6366f1, font size: 10.1pt (13.5px), fon"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".w-full"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 1
+  },
+  {
+    "name": "landing_atlas",
+    "path": "/atlas",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".w-full"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 0
+  },
+  {
+    "name": "landing_atlas",
+    "path": "/atlas",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 2,
+        "targets": [
+          ".sm\\:inline",
+          ".figma-btn-primary > span"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.35 (foreground color: #0c0d10, background color: #6366f1, font size: 10.1pt (13.5px), fon"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".w-full"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 0
+  },
+  {
+    "name": "landing_deck",
+    "path": "/deck",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".w-full"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 0
+  },
+  {
+    "name": "landing_deck",
+    "path": "/deck",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 2,
+        "targets": [
+          ".sm\\:inline",
+          ".figma-btn-primary > span"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.35 (foreground color: #0c0d10, background color: #6366f1, font size: 10.1pt (13.5px), fon"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".w-full"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 0
+  },
+  {
+    "name": "workspace",
+    "path": "/workspace",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "help": "Heading levels should only increase by one",
+        "nodes": 1,
+        "targets": [
+          ".rounded-\\[10px\\].group[draggable=\"true\"]:nth-child(1) > .p-4.gap-3.flex-1 > .min-w-0 > h3"
+        ],
+        "summary": [
+          "Fix any of the following: Heading order invalid"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 2,
+        "targets": [
+          "button[data-testid=\"workspace-inbox-bell-btn\"]",
+          "button[aria-label=\"Sort scenes\"]"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 37,
+    "incomplete": 1
+  },
+  {
+    "name": "workspace",
+    "path": "/workspace",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "help": "Heading levels should only increase by one",
+        "nodes": 1,
+        "targets": [
+          ".rounded-\\[10px\\].group[draggable=\"true\"]:nth-child(1) > .p-4.gap-3.flex-1 > .min-w-0 > h3"
+        ],
+        "summary": [
+          "Fix any of the following: Heading order invalid"
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 2,
+        "targets": [
+          "button[data-testid=\"workspace-inbox-bell-btn\"]",
+          "button[aria-label=\"Sort scenes\"]"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      }
+    ],
+    "passes": 37,
+    "incomplete": 1
+  },
+  {
+    "name": "schema",
+    "path": "/app/architect",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          ".w-5"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 2,
+        "targets": [
+          "button[data-testid=\"top-velum-home-btn\"]",
+          ".bg-\\[var\\(--velum-surface-muted\\)\\]\\/60"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      },
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 1,
+        "targets": [
+          "h1"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 32,
+    "incomplete": 0
+  },
+  {
+    "name": "schema",
+    "path": "/app/architect",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "aria-allowed-attr",
+        "impact": "critical",
+        "help": "Elements must only use supported ARIA attributes",
+        "nodes": 5,
+        "targets": [
+          "button[data-testid=\"architect-layout-doc\"]",
+          "button[data-testid=\"architect-layout-split\"]",
+          "button[data-testid=\"architect-layout-canvas\"]"
+        ],
+        "summary": [
+          "Fix all of the following: ARIA attribute is not allowed: aria-pressed=\"false\""
+        ]
+      },
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          "span[title=\"Saved locally\"]"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 7,
+        "targets": [
+          ".text-\\[9\\.5px\\]",
+          "button[data-testid=\"arch-stencil-cloud-api-gateway\"] > .opacity-70.group-hover\\:opacity-100.uppercase",
+          ".text-left.group.h-8:nth-child(3) > .opacity-70.group-hover\\:opacity-100.uppercase"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 3.88 (foreground color: #6e7380, background color: #131418, font size: 7.1pt (9.5px), font "
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 2,
+        "targets": [
+          "button[data-testid=\"top-velum-home-btn\"]",
+          ".bg-\\[var\\(--velum-surface-muted\\)\\]\\/60"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      },
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 6,
+        "targets": [
+          "h1",
+          "canvas",
+          ".pointer-events-auto.gap-1\\.5.min-w-0"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 33,
+    "incomplete": 1
+  },
+  {
+    "name": "trace",
+    "path": "/app/sketch",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          ".w-5"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 1,
+        "targets": [
+          "kbd"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 3.82 (foreground color: #7b8390, background color: #ffffff, font size: 8.3pt (11px), font w"
+        ]
+      },
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 5,
+        "targets": [
+          "h1",
+          "canvas",
+          ".w-20"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 29,
+    "incomplete": 1
+  },
+  {
+    "name": "trace",
+    "path": "/app/sketch",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          ".w-5"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 5,
+        "targets": [
+          "h1",
+          "canvas",
+          ".w-20"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 29,
+    "incomplete": 1
+  },
+  {
+    "name": "huddle",
+    "path": "/app/workshop",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "aria-allowed-role",
+        "impact": "minor",
+        "help": "ARIA role should be appropriate for the element",
+        "nodes": 1,
+        "targets": [
+          "aside"
+        ],
+        "summary": [
+          "Fix any of the following: ARIA role toolbar is not allowed for given element"
+        ]
+      },
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          ".w-5"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".bg-\\[var\\(--velum-surface-muted\\)\\]\\/60"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      },
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 3,
+        "targets": [
+          "h1",
+          "canvas",
+          "aside"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 33,
+    "incomplete": 2
+  },
+  {
+    "name": "huddle",
+    "path": "/app/workshop",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "aria-allowed-role",
+        "impact": "minor",
+        "help": "ARIA role should be appropriate for the element",
+        "nodes": 1,
+        "targets": [
+          "aside"
+        ],
+        "summary": [
+          "Fix any of the following: ARIA role toolbar is not allowed for given element"
+        ]
+      },
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          ".w-5"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          ".bg-\\[var\\(--velum-surface-muted\\)\\]\\/60"
+        ],
+        "summary": [
+          "Fix any of the following: Text inside the element is not included in the accessible name"
+        ]
+      },
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 3,
+        "targets": [
+          "h1",
+          "canvas",
+          "aside"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 33,
+    "incomplete": 2
+  },
+  {
+    "name": "plan",
+    "path": "/app/plan",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "aria-allowed-attr",
+        "impact": "critical",
+        "help": "Elements must only use supported ARIA attributes",
+        "nodes": 6,
+        "targets": [
+          "button[data-testid=\"plan-view-tab-roadmap\"]",
+          "button[data-testid=\"plan-view-tab-kanban\"]",
+          "button[data-testid=\"plan-view-tab-dependencies\"]"
+        ],
+        "summary": [
+          "Fix all of the following: ARIA attribute is not allowed: aria-pressed=\"true\""
+        ]
+      },
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          ".w-5"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 2,
+        "targets": [
+          ".xl\\:flex",
+          ".text-\\[var\\(--velum-pine\\)\\]"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 38,
+    "incomplete": 2
+  },
+  {
+    "name": "plan",
+    "path": "/app/plan",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "aria-allowed-attr",
+        "impact": "critical",
+        "help": "Elements must only use supported ARIA attributes",
+        "nodes": 6,
+        "targets": [
+          "button[data-testid=\"plan-view-tab-roadmap\"]",
+          "button[data-testid=\"plan-view-tab-kanban\"]",
+          "button[data-testid=\"plan-view-tab-dependencies\"]"
+        ],
+        "summary": [
+          "Fix all of the following: ARIA attribute is not allowed: aria-pressed=\"true\""
+        ]
+      },
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          ".w-5"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 1,
+        "targets": [
+          ".top-0\\.5"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 2.76 (foreground color: #ffffff, background color: #f87171, font size: 8.3pt (11px), font w"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 2,
+        "targets": [
+          ".xl\\:flex",
+          ".text-\\[var\\(--velum-pine\\)\\]"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 38,
+    "incomplete": 2
+  },
+  {
+    "name": "frame",
+    "path": "/app/frame",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "aria-allowed-attr",
+        "impact": "critical",
+        "help": "Elements must only use supported ARIA attributes",
+        "nodes": 3,
+        "targets": [
+          "button[data-testid=\"frame-mode-tab-design\"]",
+          "button[data-testid=\"frame-mode-tab-prototype\"]",
+          "button[data-testid=\"frame-mode-tab-inspect\"]"
+        ],
+        "summary": [
+          "Fix all of the following: ARIA attribute is not allowed: aria-pressed=\"true\""
+        ]
+      },
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          ".w-5"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "scrollable-region-focusable",
+        "impact": "serious",
+        "help": "Scrollable region must have keyboard access",
+        "nodes": 1,
+        "targets": [
+          ".overflow-auto"
+        ],
+        "summary": [
+          "Fix any of the following: Element should have focusable content Element should be focusable"
+        ]
+      }
+    ],
+    "passes": 37,
+    "incomplete": 2
+  },
+  {
+    "name": "frame",
+    "path": "/app/frame",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "aria-allowed-attr",
+        "impact": "critical",
+        "help": "Elements must only use supported ARIA attributes",
+        "nodes": 3,
+        "targets": [
+          "button[data-testid=\"frame-mode-tab-design\"]",
+          "button[data-testid=\"frame-mode-tab-prototype\"]",
+          "button[data-testid=\"frame-mode-tab-inspect\"]"
+        ],
+        "summary": [
+          "Fix all of the following: ARIA attribute is not allowed: aria-pressed=\"true\""
+        ]
+      },
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          ".w-5"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "scrollable-region-focusable",
+        "impact": "serious",
+        "help": "Scrollable region must have keyboard access",
+        "nodes": 1,
+        "targets": [
+          ".overflow-auto"
+        ],
+        "summary": [
+          "Fix any of the following: Element should have focusable content Element should be focusable"
+        ]
+      }
+    ],
+    "passes": 37,
+    "incomplete": 2
+  },
+  {
+    "name": "flow",
+    "path": "/app/flow",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "aria-allowed-attr",
+        "impact": "critical",
+        "help": "Elements must only use supported ARIA attributes",
+        "nodes": 6,
+        "targets": [
+          "button[data-testid=\"flow-mode-tab-model\"]",
+          "button[data-testid=\"flow-mode-tab-lint\"]",
+          "button[data-testid=\"flow-mode-tab-simulate\"]"
+        ],
+        "summary": [
+          "Fix all of the following: ARIA attribute is not allowed: aria-pressed=\"true\""
+        ]
+      },
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          "span[title=\"Saved locally\"]"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 1,
+        "targets": [
+          "button[data-testid=\"flow-mode-tab-lint\"] > .text-\\[var\\(--velum-danger\\)\\].tabular-nums.font-semibold"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.38 (foreground color: #dc2626, background color: #f2f4f7, font size: 8.3pt (11px), font w"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 1,
+        "targets": [
+          "h1"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 39,
+    "incomplete": 2
+  },
+  {
+    "name": "flow",
+    "path": "/app/flow",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "aria-allowed-attr",
+        "impact": "critical",
+        "help": "Elements must only use supported ARIA attributes",
+        "nodes": 6,
+        "targets": [
+          "button[data-testid=\"flow-mode-tab-model\"]",
+          "button[data-testid=\"flow-mode-tab-lint\"]",
+          "button[data-testid=\"flow-mode-tab-simulate\"]"
+        ],
+        "summary": [
+          "Fix all of the following: ARIA attribute is not allowed: aria-pressed=\"true\""
+        ]
+      },
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          "span[title=\"Saved locally\"]"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 1,
+        "targets": [
+          "h1"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 39,
+    "incomplete": 2
+  },
+  {
+    "name": "atlas",
+    "path": "/app/atlas",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "aria-allowed-attr",
+        "impact": "critical",
+        "help": "Elements must only use supported ARIA attributes",
+        "nodes": 3,
+        "targets": [
+          ".bg-\\[var\\(--velum-segment-active\\)\\]",
+          "button[data-testid=\"atlas-view-tab-matrix\"]",
+          "button[data-testid=\"atlas-view-tab-topology\"]"
+        ],
+        "summary": [
+          "Fix all of the following: ARIA attribute is not allowed: aria-pressed=\"true\""
+        ]
+      },
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          "span[title=\"Saved locally\"]"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 10,
+        "targets": [
+          ".border-\\[\\#000000\\] > .opacity-80.gap-1.text-\\[11px\\] > .gap-1.truncate.items-center > .font-bold.shrink-0",
+          "div[data-testid=\"atlas-node-an_opt_1\"] > .opacity-80.gap-1.text-\\[11px\\] > .gap-1.truncate.items-center > .font-bold.shrink-0",
+          "div[data-testid=\"atlas-node-an_opt_1_a\"] > .opacity-80.gap-1.text-\\[11px\\] > .gap-1.truncate.items-center > .font-bold.shrink-0"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 3.3 (foreground color: #e14e49, background color: #f4ecd6, font size: 8.3pt (11px), font we"
+        ]
+      }
+    ],
+    "passes": 35,
+    "incomplete": 2
+  },
+  {
+    "name": "atlas",
+    "path": "/app/atlas",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "aria-allowed-attr",
+        "impact": "critical",
+        "help": "Elements must only use supported ARIA attributes",
+        "nodes": 3,
+        "targets": [
+          ".bg-\\[var\\(--velum-segment-active\\)\\]",
+          "button[data-testid=\"atlas-view-tab-matrix\"]",
+          "button[data-testid=\"atlas-view-tab-topology\"]"
+        ],
+        "summary": [
+          "Fix all of the following: ARIA attribute is not allowed: aria-pressed=\"true\""
+        ]
+      },
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          "span[title=\"Saved locally\"]"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 10,
+        "targets": [
+          ".border-\\[\\#000000\\] > .opacity-80.gap-1.text-\\[11px\\] > .gap-1.truncate.items-center > .font-bold.shrink-0",
+          "div[data-testid=\"atlas-node-an_opt_1\"] > .opacity-80.gap-1.text-\\[11px\\] > .gap-1.truncate.items-center > .font-bold.shrink-0",
+          "div[data-testid=\"atlas-node-an_opt_1_a\"] > .opacity-80.gap-1.text-\\[11px\\] > .gap-1.truncate.items-center > .font-bold.shrink-0"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 3.3 (foreground color: #e14e49, background color: #f4ecd6, font size: 8.3pt (11px), font we"
+        ]
+      }
+    ],
+    "passes": 35,
+    "incomplete": 2
+  },
+  {
+    "name": "deck",
+    "path": "/app/deck",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "aria-allowed-attr",
+        "impact": "critical",
+        "help": "Elements must only use supported ARIA attributes",
+        "nodes": 6,
+        "targets": [
+          "button[data-testid=\"deck-mode-tab-edit\"]",
+          "button[data-testid=\"deck-mode-tab-grid\"]",
+          "button[data-testid=\"deck-mode-tab-notes\"]"
+        ],
+        "summary": [
+          "Fix all of the following: ARIA attribute is not allowed: aria-pressed=\"false\""
+        ]
+      },
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          "span[title=\"Saved locally\"]"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 3,
+        "targets": [
+          ".border-\\[var\\(--velum-accent-brand\\)\\] > .mb-1.text-\\[var\\(--velum-ink-muted\\)\\].justify-between > .tabular-nums.font-mono",
+          ".border-\\[var\\(--velum-accent-brand\\)\\] > .mb-1.text-\\[var\\(--velum-ink-muted\\)\\].justify-between > .capitalize",
+          "span[data-testid=\"deck-speaking-budget\"]"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.41 (foreground color: #667085, background color: #f1f0fd, font size: 8.3pt (11px), font w"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 1,
+        "targets": [
+          "h1"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 2
+  },
+  {
+    "name": "deck",
+    "path": "/app/deck",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "aria-allowed-attr",
+        "impact": "critical",
+        "help": "Elements must only use supported ARIA attributes",
+        "nodes": 6,
+        "targets": [
+          "button[data-testid=\"deck-mode-tab-edit\"]",
+          "button[data-testid=\"deck-mode-tab-grid\"]",
+          "button[data-testid=\"deck-mode-tab-notes\"]"
+        ],
+        "summary": [
+          "Fix all of the following: ARIA attribute is not allowed: aria-pressed=\"false\""
+        ]
+      },
+      {
+        "id": "aria-prohibited-attr",
+        "impact": "serious",
+        "help": "Elements must only use permitted ARIA attributes",
+        "nodes": 1,
+        "targets": [
+          "span[title=\"Saved locally\"]"
+        ],
+        "summary": [
+          "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+        ]
+      },
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 3,
+        "targets": [
+          ".border-\\[var\\(--velum-accent-brand\\)\\] > .mb-1.text-\\[var\\(--velum-ink-muted\\)\\].justify-between > .tabular-nums.font-mono",
+          ".border-\\[var\\(--velum-accent-brand\\)\\] > .mb-1.text-\\[var\\(--velum-ink-muted\\)\\].justify-between > .capitalize",
+          "span[data-testid=\"deck-speaking-budget\"]"
+        ],
+        "summary": [
+          "Fix any of the following: Element has insufficient color contrast of 4.47 (foreground color: #8b8b95, background color: #232537, font size: 8.3pt (11px), font w"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 1,
+        "targets": [
+          "h1"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 36,
+    "incomplete": 2
+  },
+  {
+    "name": "public_deck-live",
+    "path": "/deck-live/demo-invalid-id",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 2,
+        "targets": [
+          "h1",
+          "p"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 14,
+    "incomplete": 0
+  },
+  {
+    "name": "public_deck-live",
+    "path": "/deck-live/demo-invalid-id",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 2,
+        "targets": [
+          "h1",
+          "p"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 14,
+    "incomplete": 0
+  },
+  {
+    "name": "public_room",
+    "path": "/room/demo-invalid-id",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 2,
+        "targets": [
+          "h1",
+          "p"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 14,
+    "incomplete": 0
+  },
+  {
+    "name": "public_room",
+    "path": "/room/demo-invalid-id",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 2,
+        "targets": [
+          "h1",
+          "p"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 14,
+    "incomplete": 0
+  },
+  {
+    "name": "public_embed",
+    "path": "/embed/demo-invalid-id",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 3,
+        "targets": [
+          ".font-mono",
+          "h1",
+          "p"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 13,
+    "incomplete": 0
+  },
+  {
+    "name": "public_embed",
+    "path": "/embed/demo-invalid-id",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "help": "Document should have one main landmark",
+        "nodes": 1,
+        "targets": [
+          "html"
+        ],
+        "summary": [
+          "Fix all of the following: Document does not have a main landmark"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "help": "All page content should be contained by landmarks",
+        "nodes": 3,
+        "targets": [
+          ".font-mono",
+          "h1",
+          "p"
+        ],
+        "summary": [
+          "Fix any of the following: Some page content is not contained by landmarks"
+        ]
+      }
+    ],
+    "passes": 13,
+    "incomplete": 0
+  }
+]

@@ -1,0 +1,34 @@
+{
+  "name": "workspace",
+  "path": "/workspace",
+  "mode": "dark",
+  "violations": [
+    {
+      "id": "heading-order",
+      "impact": "moderate",
+      "help": "Heading levels should only increase by one",
+      "nodes": 1,
+      "targets": [
+        ".rounded-\\[10px\\].group[draggable=\"true\"]:nth-child(1) > .p-4.gap-3.flex-1 > .min-w-0 > h3"
+      ],
+      "summary": [
+        "Fix any of the following: Heading order invalid"
+      ]
+    },
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "help": "Elements must have their visible text as part of their accessible name",
+      "nodes": 2,
+      "targets": [
+        "button[data-testid=\"workspace-inbox-bell-btn\"]",
+        "button[aria-label=\"Sort scenes\"]"
+      ],
+      "summary": [
+        "Fix any of the following: Text inside the element is not included in the accessible name"
+      ]
+    }
+  ],
+  "passes": 37,
+  "incomplete": 1
+}

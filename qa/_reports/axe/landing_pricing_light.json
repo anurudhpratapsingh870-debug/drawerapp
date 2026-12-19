@@ -1,0 +1,48 @@
+{
+  "name": "landing_pricing",
+  "path": "/pricing",
+  "mode": "light",
+  "violations": [
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "help": "Elements must have their visible text as part of their accessible name",
+      "nodes": 2,
+      "targets": [
+        "button[aria-label=\"Select Sector Workflow\"]",
+        "button[aria-label=\"Interface Language\"]"
+      ],
+      "summary": [
+        "Fix any of the following: Text inside the element is not included in the accessible name"
+      ]
+    },
+    {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+        "html"
+      ],
+      "summary": [
+        "Fix all of the following: Document does not have a main landmark"
+      ]
+    },
+    {
+      "id": "region",
+      "impact": "moderate",
+      "help": "All page content should be contained by landmarks",
+      "nodes": 39,
+      "targets": [
+        ".max-w-3xl.space-y-5 > .figma-eyebrow",
+        "h1",
+        ".sm\\:text-\\[20px\\]"
+      ],
+      "summary": [
+        "Fix any of the following: Some page content is not contained by landmarks"
+      ]
+    }
+  ],
+  "passes": 33,
+  "incomplete": 2
+}

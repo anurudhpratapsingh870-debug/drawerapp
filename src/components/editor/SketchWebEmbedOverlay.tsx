@@ -103,7 +103,7 @@ export function SketchWebEmbedOverlay({
                     onSelectElement(el.id);
                     onToggleInteractive(el.id);
                   }}
-                  className={`h-5.5 px-2.5 rounded-[4px] text-[10.5px] font-medium cursor-pointer transition-colors ${
+                  className={`h-5.5 px-2.5 rounded-[4px] text-[11px] font-medium cursor-pointer transition-colors ${
                     interactive
                       ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
                       : 'bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -115,7 +115,7 @@ export function SketchWebEmbedOverlay({
                   type="button"
                   data-testid={`embed-edit-url-${el.id}`}
                   onClick={() => onEditEmbed(el)}
-                  className="h-5.5 px-2.5 rounded-[4px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                  className="h-5.5 px-2.5 rounded-[4px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                 >
                   URL
                 </button>
@@ -144,7 +144,7 @@ export function SketchWebEmbedOverlay({
               />
               {!interactive && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
-                  <span className="px-2.5 py-1 rounded-[6px] bg-slate-900/75 text-white text-[10.5px] font-medium shadow-sm">
+                  <span className="px-2.5 py-1 rounded-[6px] bg-slate-900/75 text-white text-[11px] font-medium shadow-sm">
                     Drag to move · Click Interact to use embed
                   </span>
                 </div>

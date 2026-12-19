@@ -446,7 +446,7 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs tabular-nums">
                 <thead>
-                  <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[10px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
+                  <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
                     <th className="py-2.5 px-3 w-10">#</th>
                     <th className="py-2.5 px-3">Work Item</th>
                     {framework === 'rice' || framework === 'rice_arr' ? (
@@ -487,14 +487,14 @@ export const PlanPrioritizeView: React.FC<PlanPrioritizeViewProps> = ({
                         <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--velum-ink-muted)]">{idx + 1}</td>
                         <td className="py-2.5 px-3 min-w-[200px]">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-[10px] font-semibold text-[var(--velum-ink-muted)]">
+                            <span className="font-mono text-[11px] font-semibold text-[var(--velum-ink-muted)]">
                               {item.key}
                             </span>
                             <span className="font-medium text-[var(--velum-ink)] truncate max-w-[220px]">
                               {item.title}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2 mt-0.5 text-[10px]">
+                          <div className="flex items-center gap-2 mt-0.5 text-[11px]">
                             <span className={QUADRANT_META[quadrant].toneClass}>
                               {QUADRANT_META[quadrant].short}
                             </span>

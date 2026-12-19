@@ -43,7 +43,7 @@ export function CanvasLayersPanel({
         <div className="flex items-center gap-2 text-xs font-semibold">
           <IconLayers className="w-4 h-4 text-[var(--velum-accent)]" />
           <span>Layers &amp; outline</span>
-          <span className="font-mono-tabular text-[10px] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]">
+          <span className="font-mono-tabular text-[11px] px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]">
             {visibleElements.length}
           </span>
         </div>

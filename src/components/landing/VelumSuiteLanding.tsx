@@ -253,7 +253,7 @@ function SuiteHeroPreviewStage({
       </div>
 
       {/* Live Visual Stage */}
-      <div className="relative h-[340px] sm:h-[380px] p-5 overflow-hidden bg-[#f7f7f5] dark:bg-[#0e0e11]">
+      <div className="relative h-[300px] sm:h-[336px] p-4 sm:p-5 overflow-hidden bg-[#f7f7f5] dark:bg-[#0e0e11]">
         {activeApp === 'sketch' && (
           <div
             data-testid="suite-preview-sketch"
@@ -363,7 +363,7 @@ function SuiteHeroPreviewStage({
                 <div className="text-[13px] font-medium leading-snug">
                   Ship instant onboarding checklist
                 </div>
-                <div className="mt-3 font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-75">
+                <div className="mt-3 font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
                   6 votes · Maya
                 </div>
               </div>
@@ -371,7 +371,7 @@ function SuiteHeroPreviewStage({
                 <div className="text-[13px] font-medium leading-snug">
                   Automate async design handoffs
                 </div>
-                <div className="mt-3 font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-75">
+                <div className="mt-3 font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
                   9 votes · Dev
                 </div>
               </div>
@@ -379,7 +379,7 @@ function SuiteHeroPreviewStage({
                 <div className="text-[13px] font-medium leading-snug">
                   Trim CI wait times under 4 min
                 </div>
-                <div className="mt-3 font-mono text-[10.5px] uppercase tracking-[0.05em] opacity-75">
+                <div className="mt-3 font-mono text-[11px] uppercase tracking-[0.05em] opacity-75">
                   4 votes · Priya
                 </div>
               </div>
@@ -416,7 +416,7 @@ function SuiteHeroPreviewStage({
 
             <div className="grid grid-cols-12 gap-3 my-3 flex-1 items-center">
               <div className="col-span-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3">
-                <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-70">
+                <div className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
                   Edge Ingress
                 </div>
                 <div className="text-[13px] font-semibold mt-1">
@@ -427,7 +427,7 @@ function SuiteHeroPreviewStage({
                 →
               </div>
               <div className="col-span-4 rounded-[8px] border border-[#000000] dark:border-[#ffffff] bg-[#f3c9b6] text-[#000000] p-3">
-                <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-80">
+                <div className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-80">
                   Private Subnet · 10.20.0.0/16
                 </div>
                 <div className="text-[13px] font-semibold mt-1">
@@ -441,7 +441,7 @@ function SuiteHeroPreviewStage({
                 →
               </div>
               <div className="col-span-3 rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3">
-                <div className="font-mono text-[10px] uppercase tracking-[0.05em] opacity-70">
+                <div className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
                   Primary Store
                 </div>
                 <div className="text-[13px] font-semibold mt-1">
@@ -538,7 +538,7 @@ function SuiteHeroPreviewStage({
                 >
                   <div className="flex items-center justify-between text-[11.5px] font-semibold">
                     <span>{s.label}</span>
-                    <span className="font-mono text-[10px] opacity-65">{s.meta}</span>
+                    <span className="font-mono text-[11px] opacity-65">{s.meta}</span>
                   </div>
                   <div className="h-14 rounded-[8px]" style={{ backgroundColor: s.bg }} />
                   <div className="h-6 rounded-[6px] bg-[#000000] dark:bg-[#ffffff]" />
@@ -575,7 +575,7 @@ function SuiteHeroPreviewStage({
             </div>
             <div className="space-y-2.5 my-2">
               <div className="rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
-                <span className="font-mono text-[10px] uppercase opacity-65 w-16 shrink-0">Billing</span>
+                <span className="font-mono text-[11px] uppercase opacity-65 w-16 shrink-0">Billing</span>
                 <span className="px-2.5 py-1 rounded-full bg-[#c8e6cd] text-[#000000] font-medium shrink-0">Start</span>
                 <span>→</span>
                 <span className="px-2.5 py-1 rounded-[6px] bg-[#d8e6f8] text-[#000000] font-medium shrink-0">Validate (2m)</span>
@@ -583,7 +583,7 @@ function SuiteHeroPreviewStage({
                 <span className="px-2.5 py-1 rounded-[6px] bg-[#f4ecd6] text-[#000000] font-medium shrink-0">XOR &gt;$10k?</span>
               </div>
               <div className="rounded-[8px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#2a2a2e] p-2.5 flex items-center gap-2 text-[11.5px] overflow-x-auto">
-                <span className="font-mono text-[10px] uppercase opacity-65 w-16 shrink-0">Risk Ops</span>
+                <span className="font-mono text-[11px] uppercase opacity-65 w-16 shrink-0">Risk Ops</span>
                 <span className="px-2.5 py-1 rounded-[6px] bg-[#f3c9b6] text-[#000000] font-semibold shrink-0">Risk Sign-off (45m)</span>
                 <span>→</span>
                 <span className="px-2.5 py-1 rounded-[6px] bg-[#dceeb1] text-[#000000] font-medium shrink-0">Dispatch (5m)</span>
@@ -625,7 +625,7 @@ function SuiteHeroPreviewStage({
                 <div className="rounded-[8px] bg-[#f4ecd6] text-[#000000] p-2.5 text-[12px] font-medium">02 · Offline Vault</div>
               </div>
               <div className="rounded-[16px] bg-[#000000] dark:bg-[#ffffff] text-[#ffffff] dark:text-[#000000] p-3.5 text-center">
-                <div className="font-mono text-[9.5px] uppercase opacity-70">Root Node</div>
+                <div className="font-mono text-[11px] uppercase opacity-70">Root Node</div>
                 <div className="text-[13px] font-semibold mt-0.5">Product Strategy</div>
               </div>
               <div className="space-y-2">
@@ -663,12 +663,12 @@ function SuiteHeroPreviewStage({
             </div>
             <div className="grid grid-cols-12 gap-3 my-2 flex-1 items-stretch">
               <div className="col-span-8 rounded-[8px] bg-[#d8e6f8] text-[#000000] p-3.5 flex flex-col justify-between">
-                <span className="font-mono text-[10px] uppercase opacity-75">Embedded Live Schema Board</span>
+                <span className="font-mono text-[11px] uppercase opacity-75">Embedded Live Schema Board</span>
                 <div className="text-[14px] font-semibold">Payments VPC Failover Architecture</div>
                 <div className="text-[11.5px] font-light">Interactive zoom &amp; pan enabled inside slide</div>
               </div>
               <div className="col-span-4 rounded-[8px] bg-[#f3c9b6] text-[#000000] p-3 flex flex-col justify-between">
-                <span className="font-mono text-[10px] uppercase opacity-75">Speaker Cue</span>
+                <span className="font-mono text-[11px] uppercase opacity-75">Speaker Cue</span>
                 <div className="text-[11.5px] font-medium leading-snug">Highlight 99.98% SLA &amp; Aug 12 GA milestone.</div>
               </div>
             </div>
@@ -739,7 +739,7 @@ export function VelumSuiteLanding({
       {/* ---------------------------------------------------------------------
        * 1. HERO SECTION (Monochrome Editorial White Canvas + Interactive Stage)
        * --------------------------------------------------------------------- */}
-      <section className="bg-[var(--velum-surface)] pt-14 sm:pt-20 lg:pt-24 pb-16 lg:pb-24 border-b border-[var(--velum-border)]">
+      <section className="bg-[var(--velum-surface)] pt-8 sm:pt-10 lg:pt-12 pb-8 lg:pb-10 border-b border-[var(--velum-border)]">
         <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           <div className="lg:col-span-5 space-y-6">
             <p className="text-[13px] font-medium text-[#4f46e5] dark:text-[#818cf8]">
@@ -757,7 +757,7 @@ export function VelumSuiteLanding({
                 type="button"
                 data-testid="suite-hero-cta-workspace"
                 onClick={() => onNavigate('workspace', { workspaceLens: 'all' })}
-                className="h-[44px] px-5 rounded-[9px] bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] dark:bg-[#6366f1] dark:hover:bg-[#818cf8] dark:text-[#0c0d10] text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.98]"
+                className="h-[44px] px-5 rounded-[9px] bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] dark:bg-[#4f46e5] dark:hover:bg-[#4338ca] dark:text-[#ffffff] text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.98]"
               >
                 <span>Enter Workspace</span>
                 <IconArrowRight size={15} />
@@ -806,7 +806,7 @@ export function VelumSuiteLanding({
             >
               <RealAppIcon app={item.id} size={14} className="opacity-90" />
               <span>{item.name}</span>
-              <span className="opacity-45 font-light">· {item.category}</span>
+              <span className="opacity-75 font-light">· {item.category}</span>
             </span>
           ))}
         </div>
@@ -817,7 +817,7 @@ export function VelumSuiteLanding({
        * --------------------------------------------------------------------- */}
       <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 pt-14">
         <div className="figma-promo-banner">
-          <div className="text-[16px] leading-[1.45] tracking-[-0.14px] text-[#000000]">
+          <div className="text-[16px] leading-[1.45] text-[#000000]">
             <strong className="font-semibold">Release Notes</strong> · Explore live audio haptics, GitHub &amp; Linear issue sync, and multi-studio cloud workflows in Calque.
           </div>
           <button

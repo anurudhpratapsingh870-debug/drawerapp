@@ -387,7 +387,7 @@ export function InspectorSidebar({
             {isSketch ? (
               <>
                 <div data-testid="inspector-sketch-palettes" className="space-y-2">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                     Curated Ink Palettes
                   </div>
                   <div className="space-y-1.5">
@@ -424,7 +424,7 @@ export function InspectorSidebar({
                               />
                             </span>
                           </div>
-                          <div className="text-[10px] text-[var(--velum-ink-muted)] mt-0.5 truncate">
+                          <div className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5 truncate">
                             {pal.subtitle}
                           </div>
                         </button>
@@ -435,7 +435,7 @@ export function InspectorSidebar({
 
                 {/* Active Palette Ink & Wash Swatches */}
                 <div className="space-y-2 pt-1 border-t border-[var(--velum-border)]">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                     Ink Swatches
                   </div>
                   <div className="grid grid-cols-6 gap-1.5">
@@ -456,7 +456,7 @@ export function InspectorSidebar({
                       );
                     })}
                   </div>
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)] pt-1">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)] pt-1">
                     Paper Wash Fills
                   </div>
                   <div className="grid grid-cols-6 gap-1.5">
@@ -486,7 +486,7 @@ export function InspectorSidebar({
 
                 {/* Stroke Feel (Clean / Artist / Expressive wobble) */}
                 <div data-testid="inspector-sketch-stroke-feel" className="space-y-1.5 pt-1 border-t border-[var(--velum-border)]">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                     Stroke Feel
                   </div>
                   <div className="grid grid-cols-3 gap-1">
@@ -502,7 +502,7 @@ export function InspectorSidebar({
                         type="button"
                         data-testid={`inspector-stroke-feel-${feel.label.toLowerCase()}`}
                         onClick={() => onChangeSketchRoughness?.(feel.id)}
-                        className={`h-7.5 rounded-[8px] border text-[10.5px] font-semibold cursor-pointer transition-colors ${
+                        className={`h-7.5 rounded-[8px] border text-[11px] font-semibold cursor-pointer transition-colors ${
                           sketchRoughness === feel.id
                             ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                             : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -516,7 +516,7 @@ export function InspectorSidebar({
 
                 {/* Fill Texture (Solid / Hachure / Cross-Hatch / Soft Wash) */}
                 <div data-testid="inspector-sketch-fill-texture" className="space-y-1.5">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                     Fill Texture
                   </div>
                   <div className="grid grid-cols-2 gap-1">
@@ -538,7 +538,7 @@ export function InspectorSidebar({
                           type="button"
                           data-testid={`inspector-fill-texture-${tex.id}`}
                           onClick={() => onChangeSketchFillTexture?.(tex.id)}
-                          className={`h-7.5 rounded-[8px] border text-[10.5px] font-semibold cursor-pointer transition-colors ${
+                          className={`h-7.5 rounded-[8px] border text-[11px] font-semibold cursor-pointer transition-colors ${
                             active
                               ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                               : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -553,7 +553,7 @@ export function InspectorSidebar({
 
                 {/* Editorial / Hand-Lettered Heading Style */}
                 <div className="space-y-1.5 pt-1 border-t border-[var(--velum-border)]">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                     Heading Voice
                   </div>
                   <div className="grid grid-cols-3 gap-1">
@@ -569,7 +569,7 @@ export function InspectorSidebar({
                         type="button"
                         data-testid={`sketch-heading-font-${hf.id}`}
                         onClick={() => onChangeSketchHeadingFont?.(hf.id)}
-                        className={`h-7.5 rounded-[8px] border text-[10.5px] font-semibold cursor-pointer transition-colors ${
+                        className={`h-7.5 rounded-[8px] border text-[11px] font-semibold cursor-pointer transition-colors ${
                           sketchHeadingFont === hf.id
                             ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                             : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -583,7 +583,7 @@ export function InspectorSidebar({
 
                 {/* Paper Dot Grid Toggle */}
                 <div className="space-y-2 pt-1 border-t border-[var(--velum-border)]">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                     Paper Ruling
                   </div>
                   <div className="grid grid-cols-3 gap-1">
@@ -598,7 +598,7 @@ export function InspectorSidebar({
                         key={g.id}
                         type="button"
                         onClick={() => onSetGridStyle(g.id)}
-                        className={`h-7.5 rounded-[8px] border text-[10.5px] font-semibold transition-all cursor-pointer ${
+                        className={`h-7.5 rounded-[8px] border text-[11px] font-semibold transition-all cursor-pointer ${
                           gridStyle === g.id
                             ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                             : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -615,7 +615,7 @@ export function InspectorSidebar({
                 {/* WORKSHOP FACILITATION: LIVE COUNTDOWN TIMER */}
                 <div data-testid="inspector-workshop-timer" className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                       Countdown Timer
                     </span>
                     <span
@@ -674,11 +674,11 @@ export function InspectorSidebar({
                   className="space-y-2 pt-3 border-t border-[var(--velum-border)]"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                       Dot-Voting Session
                     </span>
                     {votingSession?.active && (
-                      <span className="text-[10px] font-mono-tabular font-semibold px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]">
+                      <span className="text-[11px] font-mono-tabular font-semibold px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]">
                         {Math.max(0, votingSession.budgetPerUser - votingSession.votesUsed)}/{votingSession.budgetPerUser} left
                       </span>
                     )}
@@ -758,7 +758,7 @@ export function InspectorSidebar({
                   data-testid="inspector-workshop-private"
                   className="space-y-2 pt-3 border-t border-[var(--velum-border)]"
                 >
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                     Private Brainstorm
                   </div>
                   <button
@@ -799,7 +799,7 @@ export function InspectorSidebar({
 
                 {/* WORKSHOP BOARD QUICK ORGANIZE */}
                 <div className="space-y-2 pt-3 border-t border-[var(--velum-border)]">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                     Board Organization
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -825,7 +825,7 @@ export function InspectorSidebar({
               <>
                 {/* ARCHITECT CANVAS: GRID SELECTOR (Square / Blueprint / Dots / None) */}
                 <div data-testid="inspector-architect-grid" className="space-y-2">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                     Engineering Grid
                   </div>
                   <div className="grid grid-cols-2 gap-1">
@@ -859,7 +859,7 @@ export function InspectorSidebar({
 
                 {/* PRECISION GUIDES: Rulers, Snap-to-Port, Snap-to-Grid, Minimap, Lock */}
                 <div className="space-y-1 pt-2 border-t border-[var(--velum-border)]">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)] pb-0.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)] pb-0.5">
                     Precision Guides
                   </div>
                   {[
@@ -918,7 +918,7 @@ export function InspectorSidebar({
 
                 {/* AUTO-LAYOUT LR / TD */}
                 <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                     Auto-Layout Engine
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -943,7 +943,7 @@ export function InspectorSidebar({
 
                 {/* 1-CLICK GENERATE DIAGRAM LEGEND */}
                 <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                     Documentation
                   </div>
                   <button
@@ -959,7 +959,7 @@ export function InspectorSidebar({
                 {/* GRID SPACING & CANVAS SURFACE */}
                 <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                       Grid Spacing
                     </span>
                     <span className="text-[11px] font-mono-tabular tabular-nums text-[var(--velum-ink-secondary)]">
@@ -985,7 +985,7 @@ export function InspectorSidebar({
                 </div>
 
                 <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                     Canvas Surface
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
@@ -996,7 +996,7 @@ export function InspectorSidebar({
                           key={opt.id}
                           type="button"
                           onClick={() => onSetCanvasBackground(opt.bg)}
-                          className={`flex flex-col items-center gap-1 p-1.5 rounded-[6px] border text-[10.5px] font-medium transition-all cursor-pointer ${
+                          className={`flex flex-col items-center gap-1 p-1.5 rounded-[6px] border text-[11px] font-medium transition-all cursor-pointer ${
                             active
                               ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                               : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] text-[var(--velum-ink-secondary)]'
@@ -1021,7 +1021,7 @@ export function InspectorSidebar({
         {primary && isConnectorOnly && (
           <>
             <div className="space-y-2">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                 Connector Routing
               </div>
               <div className="grid grid-cols-3 gap-1">
@@ -1053,7 +1053,7 @@ export function InspectorSidebar({
             </div>
 
             <div className="space-y-2">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                 Protocol / Flow Label
               </div>
               <input
@@ -1071,7 +1071,7 @@ export function InspectorSidebar({
                       key={proto}
                       type="button"
                       onClick={() => onPatchSelected({ text: proto }, `Tag ${proto}`)}
-                      className={`h-6 px-2 rounded-[4px] border font-mono text-[10px] font-semibold cursor-pointer transition-colors ${
+                      className={`h-6 px-2 rounded-[4px] border font-mono text-[11px] font-semibold cursor-pointer transition-colors ${
                         primary.text === proto
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:border-[var(--velum-accent)]'
@@ -1086,7 +1086,7 @@ export function InspectorSidebar({
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
-                <label className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <label className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Start Cap
                 </label>
                 <select
@@ -1107,7 +1107,7 @@ export function InspectorSidebar({
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <label className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   End Cap
                 </label>
                 <select
@@ -1156,7 +1156,7 @@ export function InspectorSidebar({
 
             {/* Stroke Color 4x3 Dots */}
             <div className="space-y-2">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                 Line Color
               </div>
               <div className="grid grid-cols-4 gap-2 px-1">
@@ -1182,7 +1182,7 @@ export function InspectorSidebar({
             {/* Stroke Width & Dash */}
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Width
                 </div>
                 <div className="grid grid-cols-3 gap-1">
@@ -1203,7 +1203,7 @@ export function InspectorSidebar({
                 </div>
               </div>
               <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Dash
                 </div>
                 <div className="grid grid-cols-3 gap-1">
@@ -1212,7 +1212,7 @@ export function InspectorSidebar({
                       key={ds}
                       type="button"
                       onClick={() => onPatchSelected({ strokeStyle: ds }, 'Change Dash Style')}
-                      className={`h-7 rounded-[8px] border text-[10px] font-semibold capitalize cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[11px] font-semibold capitalize cursor-pointer ${
                         (primary.strokeStyle || 'solid') === ds
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -1237,7 +1237,7 @@ export function InspectorSidebar({
                 className="space-y-2 pb-3 border-b border-[var(--velum-border)]"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-accent)]">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-accent)]">
                     Architecture Spec
                   </span>
                   {primary.shapeVariant === 'erd-table' && onEditErdTable && (
@@ -1245,7 +1245,7 @@ export function InspectorSidebar({
                       type="button"
                       data-testid="inspector-edit-erd-btn"
                       onClick={() => onEditErdTable(primary)}
-                      className="h-6 px-2 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] font-mono text-[10px] font-semibold cursor-pointer transition-colors"
+                      className="h-6 px-2 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] font-mono text-[11px] font-semibold cursor-pointer transition-colors"
                     >
                       Edit ERD Rows
                     </button>
@@ -1254,7 +1254,7 @@ export function InspectorSidebar({
 
                 <div className="space-y-1.5">
                   <div>
-                    <label className="block text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-0.5">
+                    <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-0.5">
                       Role / Layer
                     </label>
                     <input
@@ -1270,7 +1270,7 @@ export function InspectorSidebar({
                   </div>
 
                   <div>
-                    <label className="block text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-0.5">
+                    <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-0.5">
                       Tech Stack Subtitle
                     </label>
                     <input
@@ -1286,7 +1286,7 @@ export function InspectorSidebar({
                   </div>
 
                   <div>
-                    <label className="block text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-0.5">
+                    <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-0.5">
                       Protocol / SLA Badge
                     </label>
                     <input
@@ -1302,7 +1302,7 @@ export function InspectorSidebar({
                   </div>
 
                   <div>
-                    <label className="block text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-0.5">
+                    <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-0.5">
                       Docs URL / Notes
                     </label>
                     <input
@@ -1336,7 +1336,7 @@ export function InspectorSidebar({
                 {/* Multi-Selection Arrange: Tidy Grid & Auto-Cluster by Color */}
                 {selectedElements.length >= 2 && (
                   <div data-testid="workshop-multi-sticky-actions" className="space-y-1.5">
-                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-accent)]">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-accent)]">
                       Workshop Arrange
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -1364,14 +1364,14 @@ export function InspectorSidebar({
                 {hasStickySelected && (
                   <div data-testid="workshop-sticky-inspector" className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                         Sticky Pastel
                       </span>
                       <button
                         type="button"
                         data-testid="workshop-cycle-sticky-color"
                         onClick={() => onCycleStickyColor?.()}
-                        className="text-[10.5px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
+                        className="text-[11px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
                       >
                         Cycle Color →
                       </button>
@@ -1411,7 +1411,7 @@ export function InspectorSidebar({
                     </div>
                     {selectedElements.length === 1 && primary.type === 'sticky' && (
                       <div className="space-y-1">
-                        <label className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                        <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                           Author Tag
                         </label>
                         <input
@@ -1433,7 +1433,7 @@ export function InspectorSidebar({
                 {selectedElements.length === 1 &&
                   (primary.shapeVariant === 'checklist-card' || primary.shapeVariant === 'action-card') && (
                     <div className="space-y-1">
-                      <label className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                      <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                         Decision Owner (@handle)
                       </label>
                       <input
@@ -1452,7 +1452,7 @@ export function InspectorSidebar({
                 {/* User Journey / Empathy Stage Card Metadata Editor */}
                 {selectedElements.length === 1 && primary.shapeVariant === 'journey-card' && (
                   <div className="space-y-1.5">
-                    <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                       Journey Stage Details
                     </div>
                     <input
@@ -1483,7 +1483,7 @@ export function InspectorSidebar({
 
             {/* Quick Style Presets (2x4 Grid) */}
             <div className="space-y-2">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                 Quick Styles
               </div>
               <div className="grid grid-cols-4 gap-1.5">
@@ -1505,7 +1505,7 @@ export function InspectorSidebar({
                           `Apply ${preset.label} Style`
                         )
                       }
-                      className={`h-8 rounded-[8px] border-2 flex items-center justify-center text-[10px] font-bold transition-transform cursor-pointer ${
+                      className={`h-8 rounded-[8px] border-2 flex items-center justify-center text-[11px] font-bold transition-transform cursor-pointer ${
                         active ? 'ring-2 ring-[var(--velum-accent)] ring-offset-1 scale-105' : 'hover:scale-105'
                       }`}
                       style={{
@@ -1524,7 +1524,7 @@ export function InspectorSidebar({
             {/* Fill Color 4x3 Tactile Dots */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Fill Color
                 </span>
                 <input
@@ -1570,7 +1570,7 @@ export function InspectorSidebar({
             {/* Stroke Color 4x3 Tactile Dots */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Stroke Color
                 </span>
                 <input
@@ -1603,7 +1603,7 @@ export function InspectorSidebar({
 
             {/* Fill Texture (Sketch shows Solid / Hachure / Cross-Hatch / Soft Wash) */}
             <div className="space-y-1.5">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                 {isSketch ? 'Fill Texture' : 'Fill Pattern'}
               </div>
               {isSketch ? (
@@ -1654,7 +1654,7 @@ export function InspectorSidebar({
                           );
                         }
                       }}
-                      className={`h-7.5 rounded-[8px] border text-[10.5px] font-semibold cursor-pointer ${
+                      className={`h-7.5 rounded-[8px] border text-[11px] font-semibold cursor-pointer ${
                         currentFillPattern === fp.id
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -1713,7 +1713,7 @@ export function InspectorSidebar({
                           );
                         }
                       }}
-                      className={`h-7 rounded-[8px] border text-[10px] font-semibold cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[11px] font-semibold cursor-pointer ${
                         currentFillPattern === fp.id
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -1729,7 +1729,7 @@ export function InspectorSidebar({
             {/* Stroke Width & Dash */}
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Stroke
                 </div>
                 <div className="grid grid-cols-3 gap-1">
@@ -1750,7 +1750,7 @@ export function InspectorSidebar({
                 </div>
               </div>
               <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Dash
                 </div>
                 <div className="grid grid-cols-3 gap-1">
@@ -1759,7 +1759,7 @@ export function InspectorSidebar({
                       key={ds}
                       type="button"
                       onClick={() => onPatchSelected({ strokeStyle: ds }, 'Change Dash')}
-                      className={`h-7 rounded-[8px] border text-[10.5px] font-semibold cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[11px] font-semibold cursor-pointer ${
                         (primary.strokeStyle || 'solid') === ds
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -1775,7 +1775,7 @@ export function InspectorSidebar({
             {/* Corners + Render Mode (Vector vs Sketch) */}
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Corners
                 </div>
                 <div className="grid grid-cols-3 gap-1">
@@ -1789,7 +1789,7 @@ export function InspectorSidebar({
                           `Set ${c.label} Corners`
                         )
                       }
-                      className={`h-7 rounded-[8px] border text-[10px] font-semibold cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[11px] font-semibold cursor-pointer ${
                         currentCorners === c.id
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -1801,7 +1801,7 @@ export function InspectorSidebar({
                 </div>
               </div>
               <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   {isSketch ? 'Stroke Feel' : 'Line Feel'}
                 </div>
                 <div className="grid grid-cols-3 gap-1">
@@ -1816,7 +1816,7 @@ export function InspectorSidebar({
                       key={mode.id}
                       type="button"
                       onClick={() => onPatchSelected({ roughness: mode.id }, `Set ${mode.label} Feel`)}
-                      className={`h-7 rounded-[8px] border text-[10px] font-semibold cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[11px] font-semibold cursor-pointer ${
                         (primary.roughness ?? 0) === mode.id
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -1831,7 +1831,7 @@ export function InspectorSidebar({
 
             {/* Shadow */}
             <div className="space-y-1.5">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                 Shadow
               </div>
               <div className="grid grid-cols-3 gap-1">
@@ -1855,7 +1855,7 @@ export function InspectorSidebar({
             {/* Opacity Slider */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Opacity
                 </span>
                 <span className="text-[11px] font-mono-tabular tabular-nums text-[var(--velum-ink-secondary)]">
@@ -1880,7 +1880,7 @@ export function InspectorSidebar({
         {primary && !isConnectorOnly && activeTab === 'text' && (
           <>
             <div className="space-y-1.5">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                 Font Family
               </div>
               <div className="grid grid-cols-2 gap-1">
@@ -1913,7 +1913,7 @@ export function InspectorSidebar({
             {/* S / M / L / XL Size Chips + Precise Stepper */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Size
                 </span>
                 <div className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 px-1 py-0.5">
@@ -1973,7 +1973,7 @@ export function InspectorSidebar({
 
             {/* Bold, Italic & Rich Inline Markers */}
             <div className="space-y-1.5">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                 Style &amp; Lists
               </div>
               <div className="grid grid-cols-5 gap-1">
@@ -2036,7 +2036,7 @@ export function InspectorSidebar({
                   data-testid="inspector-code-btn"
                   title="Inline Code"
                   onClick={() => onApplyInlineFormat?.('code')}
-                  className="h-8 rounded-[8px] border border-[var(--velum-border)] text-[10.5px] font-mono-tabular font-semibold text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                  className="h-8 rounded-[8px] border border-[var(--velum-border)] text-[11px] font-mono-tabular font-semibold text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                 >
                   {'</>'}
                 </button>
@@ -2070,7 +2070,7 @@ export function InspectorSidebar({
 
             {/* Highlight Pill Swatches */}
             <div className="space-y-1.5">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                 Text Highlight Pill
               </div>
               <div className="grid grid-cols-6 gap-1">
@@ -2105,7 +2105,7 @@ export function InspectorSidebar({
             {/* Alignment H & V */}
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Align H
                 </div>
                 <div className="grid grid-cols-3 gap-1">
@@ -2114,7 +2114,7 @@ export function InspectorSidebar({
                       key={al}
                       type="button"
                       onClick={() => onPatchSelected({ textAlign: al }, `Align Text ${al}`)}
-                      className={`h-7 rounded-[8px] border text-[10px] font-semibold uppercase cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[11px] font-semibold uppercase cursor-pointer ${
                         (primary.textAlign || 'center') === al
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -2126,7 +2126,7 @@ export function InspectorSidebar({
                 </div>
               </div>
               <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Align V
                 </div>
                 <div className="grid grid-cols-3 gap-1">
@@ -2135,7 +2135,7 @@ export function InspectorSidebar({
                       key={va}
                       type="button"
                       onClick={() => onPatchSelected({ verticalAlign: va }, `Vertical Align ${va}`)}
-                      className={`h-7 rounded-[8px] border text-[10px] font-semibold uppercase cursor-pointer ${
+                      className={`h-7 rounded-[8px] border text-[11px] font-semibold uppercase cursor-pointer ${
                         (primary.verticalAlign || 'middle') === va
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                           : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -2152,7 +2152,7 @@ export function InspectorSidebar({
             {primary.type === 'rectangle' && (
               <div className="space-y-2.5">
                 <div className="space-y-1.5">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                     Subtitle / Tech Tag
                   </div>
                   <input
@@ -2167,7 +2167,7 @@ export function InspectorSidebar({
                 {(primary.iconKey || primary.description !== undefined || primary.healthStatus !== undefined) && (
                   <>
                     <div className="space-y-1.5">
-                      <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                      <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                         Description
                       </div>
                       <input
@@ -2179,7 +2179,7 @@ export function InspectorSidebar({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                      <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                         Health Status
                       </div>
                       <div className="grid grid-cols-4 gap-1">
@@ -2193,7 +2193,7 @@ export function InspectorSidebar({
                                 'Set Health Status'
                               )
                             }
-                            className={`h-7 rounded-[8px] border text-[9.5px] font-semibold capitalize cursor-pointer ${
+                            className={`h-7 rounded-[8px] border text-[11px] font-semibold capitalize cursor-pointer ${
                               primary.healthStatus === hs
                                 ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                                 : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)]'
@@ -2209,7 +2209,7 @@ export function InspectorSidebar({
 
                 {primary.shapeVariant === 'swimlane' && (
                   <div className="space-y-1.5">
-                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                       Swimlane Actors (comma-separated)
                     </div>
                     <input
@@ -2231,7 +2231,7 @@ export function InspectorSidebar({
 
                 {primary.shapeVariant === 'sla-pill' && (
                   <div className="space-y-1.5">
-                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                       SLA / Metric Text
                     </div>
                     <input
@@ -2247,7 +2247,7 @@ export function InspectorSidebar({
 
                 {primary.shapeVariant === 'checklist-card' && (
                   <div className="space-y-1.5">
-                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                       Task Priority
                     </div>
                     <div className="grid grid-cols-3 gap-1">
@@ -2274,7 +2274,7 @@ export function InspectorSidebar({
             {/* Sticky Note Author Badge */}
             {primary.type === 'sticky' && (
               <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Author Badge
                 </div>
                 <input
@@ -2289,7 +2289,7 @@ export function InspectorSidebar({
 
             {/* Text Color 4x3 Dots */}
             <div className="space-y-2">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                 Text Color
               </div>
               <div className="grid grid-cols-4 gap-2 px-0.5">
@@ -2338,7 +2338,7 @@ export function InspectorSidebar({
 
             {/* Layer Order */}
             <div className="space-y-1.5">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                 Layer Order
               </div>
               <div className="grid grid-cols-4 gap-1">
@@ -2354,7 +2354,7 @@ export function InspectorSidebar({
                     key={l.id}
                     type="button"
                     onClick={() => onReorderLayer(l.id)}
-                    className="h-7 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[10.5px] font-semibold cursor-pointer"
+                    className="h-7 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-semibold cursor-pointer"
                   >
                     {l.label}
                   </button>
@@ -2364,7 +2364,7 @@ export function InspectorSidebar({
 
             {/* Align 6-way */}
             <div className="space-y-1.5">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                 Align
               </div>
               <div className="grid grid-cols-3 gap-1">
@@ -2382,7 +2382,7 @@ export function InspectorSidebar({
                     key={a.id}
                     type="button"
                     onClick={() => onAlign(a.id)}
-                    className="h-7 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[10.5px] font-medium cursor-pointer"
+                    className="h-7 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] hover:text-[var(--velum-accent)] text-[11px] font-medium cursor-pointer"
                   >
                     {a.label}
                   </button>
@@ -2393,7 +2393,7 @@ export function InspectorSidebar({
             {/* Distribute */}
             {selectedElements.length >= 3 && (
               <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--velum-ink-muted)]">
                   Distribute
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">

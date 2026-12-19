@@ -209,7 +209,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
               </div>
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-[var(--velum-ink-muted)]">
+              <p className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">
                 Avg Velocity
               </p>
               <p className="text-base font-bold text-[var(--velum-ink)]">
@@ -217,7 +217,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
               </p>
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-[var(--velum-ink-muted)]">
+              <p className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">
                 Estimate Accuracy
               </p>
               <p className="text-base font-bold text-[var(--velum-pine)]">
@@ -468,7 +468,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
                   style={{ bottom: `calc(${capacityLineBottomPct}% * 0.72 + 34px)` }}
                   className="absolute inset-x-0 border-t-2 border-dashed border-[var(--velum-brass)] pointer-events-none z-10 flex justify-end"
                 >
-                  <span className="-mt-4 px-1 rounded-[4px] bg-[var(--velum-brass-soft)] text-[var(--velum-brass)] font-mono text-[9.5px] font-semibold tabular-nums">
+                  <span className="-mt-4 px-1 rounded-[4px] bg-[var(--velum-brass-soft)] text-[var(--velum-brass)] font-mono text-[11px] font-semibold tabular-nums">
                     Cap {teamCapacity}p
                   </span>
                 </div>
@@ -507,12 +507,12 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
                         >
                           <span>{v.sprintLabel}</span>
                           {isOverCap && (
-                            <span className="font-mono text-[8.5px] px-1 rounded-[3px] bg-[var(--velum-brass-soft)] text-[var(--velum-brass)] font-bold">
+                            <span className="font-mono text-[11px] px-1 rounded-[3px] bg-[var(--velum-brass-soft)] text-[var(--velum-brass)] font-bold">
                               OVER
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] text-[var(--velum-ink-muted)]">
+                        <div className="text-[11px] text-[var(--velum-ink-muted)]">
                           {v.completed}/{v.committed}
                         </div>
                       </div>
@@ -585,7 +585,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
                     <div className="text-xs font-medium text-[var(--velum-ink)]">
                       {row.label}
                     </div>
-                    <div className="text-[10px] text-[var(--velum-ink-muted)]">
+                    <div className="text-[11px] text-[var(--velum-ink-muted)]">
                       {row.count} active item{row.count === 1 ? '' : 's'}
                     </div>
                   </div>
@@ -652,7 +652,7 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
                       <span className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`} />
                       <div className="min-w-0">
                         <div className="text-[11.5px] font-medium truncate">{bucket.label}</div>
-                        <div className="text-[10px] text-[var(--velum-ink-muted)]">
+                        <div className="text-[11px] text-[var(--velum-ink-muted)]">
                           {bucket.count} item{bucket.count === 1 ? '' : 's'} · {bucket.points}p
                         </div>
                       </div>
@@ -737,12 +737,12 @@ export const PlanInsightsView: React.FC<PlanInsightsViewProps> = ({
                       className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs text-left hover:bg-[var(--velum-surface-muted)]/60 cursor-pointer"
                     >
                       <span className="truncate">
-                        <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] mr-1.5">
+                        <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] mr-1.5">
                           {row.kind === 'milestone' ? '◆ ' : ''}{row.key}
                         </span>
                         <span className="font-medium text-[var(--velum-ink)]">{row.title}</span>
                       </span>
-                      <span className="font-mono text-[10.5px] shrink-0 tabular-nums text-[var(--velum-brass)] font-semibold">
+                      <span className="font-mono text-[11px] shrink-0 tabular-nums text-[var(--velum-brass)] font-semibold">
                         {formatWeekLabel(row.oldStartWeek, planState.quarterStartIso)} → {formatWeekLabel(row.newStartWeek, planState.quarterStartIso)} (+{row.slipWeeks}w)
                       </span>
                     </button>

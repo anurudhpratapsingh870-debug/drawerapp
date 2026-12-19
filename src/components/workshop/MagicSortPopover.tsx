@@ -115,7 +115,7 @@ export function MagicSortPopover({
               <h4 className="text-[13px] font-semibold text-[var(--velum-ink)]">
                 Magic Sort Stickies
               </h4>
-              <p className="text-[10.5px] text-[var(--velum-ink-muted)]">
+              <p className="text-[11px] text-[var(--velum-ink-muted)]">
                 Cluster {validStickies.length} stickies into clean columns.
               </p>
             </div>
@@ -141,7 +141,7 @@ export function MagicSortPopover({
           >
             <div>
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Sort by Tag (#tag)</div>
-              <div className="text-[10.5px] text-[var(--velum-ink-muted)]">Extract tags like #frontend, #p0, #ux</div>
+              <div className="text-[11px] text-[var(--velum-ink-muted)]">Extract tags like #frontend, #p0, #ux</div>
             </div>
             <span className="text-[var(--velum-accent)] font-mono font-bold">#</span>
           </button>
@@ -154,7 +154,7 @@ export function MagicSortPopover({
           >
             <div>
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Sort by Color</div>
-              <div className="text-[10.5px] text-[var(--velum-ink-muted)]">Named color columns (Sunny Yellow, Mint…)</div>
+              <div className="text-[11px] text-[var(--velum-ink-muted)]">Named color columns (Sunny Yellow, Mint…)</div>
             </div>
             <span className="w-3 h-3 rounded-full bg-amber-300 border border-black/15" />
           </button>
@@ -167,7 +167,7 @@ export function MagicSortPopover({
           >
             <div>
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Sort by Author</div>
-              <div className="text-[10.5px] text-[var(--velum-ink-muted)]">Organize by participant ownership</div>
+              <div className="text-[11px] text-[var(--velum-ink-muted)]">Organize by participant ownership</div>
             </div>
             <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">@</span>
           </button>
@@ -180,7 +180,7 @@ export function MagicSortPopover({
           >
             <div>
               <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Sort by Votes</div>
-              <div className="text-[10.5px] text-[var(--velum-ink-muted)]">Top voted, voted, and unvoted columns</div>
+              <div className="text-[11px] text-[var(--velum-ink-muted)]">Top voted, voted, and unvoted columns</div>
             </div>
             <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">▲</span>
           </button>
@@ -198,7 +198,7 @@ export function MagicSortPopover({
             >
               <div>
                 <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Cluster by Theme</div>
-                <div className="text-[10.5px] text-[var(--velum-ink-muted)]">Group by semantic intent &amp; sentiment</div>
+                <div className="text-[11px] text-[var(--velum-ink-muted)]">Group by semantic intent &amp; sentiment</div>
               </div>
               <IconSpark className="w-3.5 h-3.5 text-[var(--velum-accent)]" />
             </button>
@@ -230,7 +230,7 @@ export function MagicSortPopover({
             <button
               type="button"
               onClick={handleCopyMarkdown}
-              className="text-[10.5px] font-medium text-[var(--velum-accent)] hover:underline cursor-pointer shrink-0"
+              className="text-[11px] font-medium text-[var(--velum-accent)] hover:underline cursor-pointer shrink-0"
             >
               {copiedMd ? 'Copied MD' : 'Copy MD'}
             </button>

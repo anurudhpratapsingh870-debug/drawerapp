@@ -76,32 +76,32 @@ export function CanvasContextMenu({
       {selectedIds.length > 0 ? (
         <>
           <button type="button" onClick={() => { onCut(); onClose(); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-            <span>Cut</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘X</span>
+            <span>Cut</span><span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">⌘X</span>
           </button>
           <button type="button" onClick={() => { onCopy(); onClose(); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-            <span>Copy</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘C</span>
+            <span>Copy</span><span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">⌘C</span>
           </button>
           <button type="button" onClick={() => { onDuplicate(); onClose(); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-            <span>Duplicate</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘D</span>
+            <span>Duplicate</span><span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">⌘D</span>
           </button>
           <div className="my-1 border-t border-[var(--velum-border)]" />
           <button type="button" onClick={() => { onCopyStyles(); onClose(); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-            <span>Copy styles</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌥⌘C</span>
+            <span>Copy styles</span><span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">⌥⌘C</span>
           </button>
           {hasCopiedStyle && (
             <button type="button" onClick={() => { onPasteStyles(); onClose(); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-              <span>Paste styles</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌥⌘V</span>
+              <span>Paste styles</span><span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">⌥⌘V</span>
             </button>
           )}
           <div className="my-1 border-t border-[var(--velum-border)]" />
           <button type="button" onClick={() => { onBringToFront(); onClose(); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-            <span>Bring to front</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">]</span>
+            <span>Bring to front</span><span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">]</span>
           </button>
           <button type="button" onClick={() => { onSendToBack(); onClose(); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-            <span>Send to back</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">[</span>
+            <span>Send to back</span><span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">[</span>
           </button>
           <button type="button" onClick={() => { onGroupToggle(); onClose(); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
-            <span>{selectedElements.some((e) => e.groupIds?.length) ? 'Ungroup' : 'Group selection'}</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘G</span>
+            <span>{selectedElements.some((e) => e.groupIds?.length) ? 'Ungroup' : 'Group selection'}</span><span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">⌘G</span>
           </button>
           {selectedIds.length >= 2 && (
             <button type="button" onClick={() => { onTidyGrid(); onClose(); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer">
@@ -116,7 +116,7 @@ export function CanvasContextMenu({
           </button>
           <div className="my-1 border-t border-[var(--velum-border)]" />
           <button type="button" onClick={() => { onDeleteSelected(); onClose(); }} className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[var(--velum-danger)] hover:bg-[var(--velum-danger)]/10 cursor-pointer">
-            <span>Delete</span><span className="text-[10px] font-mono">⌫</span>
+            <span>Delete</span><span className="text-[11px] font-mono">⌫</span>
           </button>
         </>
       ) : (
@@ -130,7 +130,7 @@ export function CanvasContextMenu({
             }}
             className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] disabled:opacity-40 cursor-pointer"
           >
-            <span>Paste here</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘V</span>
+            <span>Paste here</span><span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">⌘V</span>
           </button>
           <button
             type="button"
@@ -140,7 +140,7 @@ export function CanvasContextMenu({
             }}
             className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--velum-accent-soft)] cursor-pointer"
           >
-            <span>Select all</span><span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘A</span>
+            <span>Select all</span><span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">⌘A</span>
           </button>
           <button
             type="button"

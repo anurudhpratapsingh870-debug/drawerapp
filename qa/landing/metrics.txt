@@ -1,0 +1,66 @@
+### Result
+{"results":[{"name":"home-light-mobile","path":"/","title":"Calque — 8-App Visual Suite for Teams & Engineers","h1":"One visual suite for every stage of your work.","overflowX":false,"sw":375,"iw":375,"clippedRight":[],"smallTargets":2,"totalControls":90,"brokenImgs":0,"ttfb":6,"fcp":564},{"name":"home-dark-desktop","path":"/","title":"Calque — 8-App Visual Suite for Teams & Engineers","h1":"One visual suite for every stage of your work.","overflowX":false,"sw":1440,"iw":1440,"clippedRight":[],"smallTargets":1,"totalControls":93,"brokenImgs":0,"ttfb":6,"fcp":516},{"name":"pricing","path":"/pricing","title":"Calque Pricing — Plans for Individuals & Teams","h1":"Start free. Scale when your studio grows.","overflowX":false,"sw":1440,"iw":1440,"clippedRight":[],"smallTargets":1,"totalControls":44,"brokenImgs":0,"ttfb":5,"fcp":196},{"name":"roadmap","path":"/roadmap","title":"Calque Releases & Roadmap","h1":"Product Releases & Roadmap","overflowX":false,"sw":1440,"iw":1440,"clippedRight":[],"smallTargets":1,"totalControls":50,"brokenImgs":0,"ttfb":6,"fcp":184},{"name":"sketch","path":"/sketch","title":"Calque Trace — Hand-Drawn Visual Whiteboard","h1":"Online Whiteboarding made effortless.","overflowX":false,"sw":1440,"iw":1440,"clippedRight":[],"smallTargets":17,"totalControls":70,"brokenImgs":0,"ttfb":4,"fcp":164},{"name":"workshop","path":"/workshop","title":"Calque Huddle — Collaborative Team Whiteboard","h1":"Run workshops that actually reach decisions.","overflowX":false,"sw":1440,"iw":1440,"clippedRight":[],"smallTargets":7,"totalControls":52,"brokenImgs":0,"ttfb":5,"fcp":428},{"name":"plan","path":"/plan","title":"Calque Plan — Roadmaps, Kanban & Dependencies","h1":"Turn product strategy into dependency-aware deli","overflowX":false,"sw":1440,"iw":1440,"clippedRight":[],"smallTargets":1,"totalControls":48,"brokenImgs":0,"ttfb":5,"fcp":300},{"name":"frame","path":"/frame","title":"Calque Frame — UI Artboards & Clickable Prototypes","h1":"Design responsive screens, wire prototypes, and ","overflowX":false,"sw":1440,"iw":1440,"clippedRight":[],"smallTargets":1,"totalControls":47,"brokenImgs":0,"ttfb":4,"fcp":180},{"name":"flow","path":"/flow","title":"Calque Flow — BPMN 2.0 Swimlanes & Simulation","h1":"Model operational processes, catch logic flaws, ","overflowX":false,"sw":1440,"iw":1440,"clippedRight":[],"smallTargets":1,"totalControls":48,"brokenImgs":0,"ttfb":7,"fcp":180},{"name":"atlas","path":"/atlas","title":"Calque Atlas — Mind Maps, Trees & Decision Matrices","h1":"Think at keyboard speed across mind maps, servic","overflowX":false,"sw":1440,"iw":1440,"clippedRight":[],"smallTargets":1,"totalControls":48,"brokenImgs":0,"ttfb":5,"fcp":360},{"name":"deck","path":"/deck","title":"Calque Deck — Live Board Portals & Presentations","h1":"Present live diagrams and roadmaps—never stale s","overflowX":false,"sw":1440,"iw":1440,"clippedRight":[],"smallTargets":1,"totalControls":47,"brokenImgs":0,"ttfb":4,"fcp":340},{"name":"404-fallback","path":"/","title":"Calque — 8-App Visual Suite for Teams & Engineers","h1":"One visual suite for every stage of your work.","overflowX":false,"sw":1440,"iw":1440,"clippedRight":[],"smallTargets":1,"totalControls":93,"brokenImgs":0,"ttfb":5,"fcp":244}],"errors":[],"failed":[]}
+### Ran Playwright code
+```js
+await (async (page) => {
+  const results = [];
+  const errors = [];
+  const failed = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text().slice(0, 200)); });
+  page.on("response", r => { if (r.status() >= 400) failed.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`); });
+
+  const check = async (name, url, shot, vp = { width: 1440, height: 900 }, dark = false) => {
+    await page.setViewportSize(vp);
+    await page.goto(url, { waitUntil: "load" });
+    await page.waitForTimeout(700);
+    await page.evaluate((d) => {
+      document.documentElement.classList.toggle("dark", d);
+      localStorage.setItem("velum_theme_mode", d ? "dark" : "light");
+    }, dark);
+    await page.waitForTimeout(200);
+    const m = await page.evaluate(() => {
+      const n = performance.getEntriesByType("navigation")[0];
+      const fcp = performance.getEntriesByName("first-contentful-paint")[0];
+      const imgs = [...document.querySelectorAll("img")];
+      const controls = [...document.querySelectorAll("button, a[href]")].filter(e => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      });
+      const clippedRight = controls.filter(e => e.getBoundingClientRect().right > window.innerWidth + 1).map(e => (e.textContent || e.getAttribute("aria-label") || e.tagName).trim().slice(0, 24));
+      return {
+        path: location.pathname,
+        title: document.title,
+        h1: document.querySelector("h1")?.textContent?.trim().slice(0, 48) || "",
+        overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
+        sw: document.documentElement.scrollWidth,
+        iw: window.innerWidth,
+        clippedRight,
+        smallTargets: controls.filter(e => { const r = e.getBoundingClientRect(); return r.width < 44 && r.height < 44; }).length,
+        totalControls: controls.length,
+        brokenImgs: imgs.filter(i => i.complete && i.naturalWidth === 0).length,
+        ttfb: Math.round(n ? n.responseStart - n.requestStart : 0),
+        fcp: Math.round(fcp ? fcp.startTime : 0),
+      };
+    });
+    if (shot) await page.screenshot({ path: `qa/landing/screenshots/${shot}` });
+    results.push({ name, ...m });
+  };
+
+  await check("home-light-mobile", "http://localhost:3000/", "landing_home-true_default_mobile.png", { width: 375, height: 812 }, false);
+  await check("home-dark-desktop", "http://localhost:3000/", "landing_home-true_dark_desktop.png", { width: 1440, height: 900 }, true);
+  await check("pricing", "http://localhost:3000/pricing", "landing_pricing_default_desktop.png");
+  await check("roadmap", "http://localhost:3000/roadmap", "landing_roadmap_default_desktop.png");
+  await check("sketch", "http://localhost:3000/sketch", "landing_sketch_default_desktop.png");
+  await check("workshop", "http://localhost:3000/workshop", "landing_workshop_default_desktop.png");
+  await check("plan", "http://localhost:3000/plan", "landing_plan_default_desktop.png");
+  await check("frame", "http://localhost:3000/frame", "landing_frame_default_desktop.png");
+  await check("flow", "http://localhost:3000/flow", "landing_flow_default_desktop.png");
+  await check("atlas", "http://localhost:3000/atlas", "landing_atlas_default_desktop.png");
+  await check("deck", "http://localhost:3000/deck", "landing_deck_default_desktop.png");
+  await check("404-fallback", "http://localhost:3000/does-not-exist-qa", null);
+  return { results, errors, failed };
+})(page);
+```
+### Events
+- New console entries: .playwright-cli/console-2026-12-19T12-39-43-259Z.log#L2-L13

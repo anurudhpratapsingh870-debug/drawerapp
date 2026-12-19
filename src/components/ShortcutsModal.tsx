@@ -72,9 +72,9 @@ export function ShortcutsModal({
               </h2>
               <p className="text-[11px] text-[var(--velum-ink-muted)] truncate flex items-center gap-1.5 mt-0.5">
                 <span>Press</span>
-                <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono-tabular text-[10px] font-semibold text-[var(--velum-ink)]">?</kbd>
+                <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono-tabular text-[11px] font-semibold text-[var(--velum-ink)]">?</kbd>
                 <span>or</span>
-                <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono-tabular text-[10px] font-semibold text-[var(--velum-ink)]">⌘ / Ctrl + /</kbd>
+                <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono-tabular text-[11px] font-semibold text-[var(--velum-ink)]">⌘ / Ctrl + /</kbd>
                 <span className="hidden sm:inline">anytime</span>
               </p>
             </div>
@@ -111,7 +111,7 @@ export function ShortcutsModal({
                 Clear
               </button>
             ) : (
-              <span className="absolute right-3 text-[10px] font-mono-tabular text-[var(--velum-ink-muted)]">
+              <span className="absolute right-3 text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
                 {filtered.length}
               </span>
             )}
@@ -181,7 +181,7 @@ export function ShortcutsModal({
                     {item.keys.map((k, idx) => (
                       <kbd
                         key={`${item.id}_k_${idx}`}
-                        className="px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border-strong)] border-b-2 bg-[var(--velum-surface)] text-[10px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap"
+                        className="px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border-strong)] border-b-2 bg-[var(--velum-surface)] text-[11px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap"
                       >
                         {k}
                       </kbd>

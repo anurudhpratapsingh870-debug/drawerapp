@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "policies": {
+    "allowOpenSessions": true,
+    "ssoEnabled": false,
+    "ssoProvider": "google",
+    "ssoEntryPoint": "",
+    "ssoIssuer": "",
+    "scimEnabled": false,
+    "scimEndpoint": "/api/workspace/scim/v2",
+    "domainCaptureEnabled": false,
+    "verifiedDomain": "company.com",
+    "domainVerificationToken": "velum-domain-verify=vlm_784a21c9e",
+    "domainVerified": false,
+    "lastDnsCheckAt": null,
+    "lastDnsStatus": "Pending DNS TXT lookup",
+    "retentionDays": 90,
+    "requireTwoFactorForAdmins": false
+  },
+  "members": [
+    {
+      "id": "mem_seed_editor",
+      "name": "Maya Lin",
+      "email": "maya@calque.dev",
+      "role": "Editor",
+      "status": "Active",
+      "avatarColor": "#ec4899",
+      "twoFactorEnabled": false
+    },
+    {
+      "id": "mem_seed_viewer",
+      "name": "Sam Patel",
+      "email": "sam.viewer@calque.dev",
+      "role": "Viewer",
+      "status": "Active",
+      "avatarColor": "#6366f1",
+      "twoFactorEnabled": false
+    }
+  ],
+  "teams": [
+    {
+      "id": "team_core",
+      "name": "Core Product & Architecture",
+      "description": "Default workspace owners and workshop facilitators",
+      "memberEmails": [
+        "anurudhpratapsingh870@gmail.com"
+      ],
+      "createdAt": "2026-12-19T11:36:09.250Z"
+    }
+  ],
+  "twoFactor": {
+    "enabled": false,
+    "verifiedAt": null,
+    "backupCodeHashes": []
+  },
+  "apiTokens": [
+    {
+      "id": "tok_initial_default",
+      "name": "Primary Workspace REST & MCP Token",
+      "prefix": "vlm_live_sk_••••_dev",
+      "scope": "read-write",
+      "tokenHash": "41095962f00718651b53aced0817dafa6b881d0ec6f9d3560ab0d72ccf0c3a6d",
+      "createdAt": "2026-12-19T11:36:09.250Z",
+      "lastUsedAt": null
+    }
+  ],
+  "webhooks": [],
+  "webhookDeliveries": [],
+  "aiConfig": {
+    "aiEnabled": true,
+    "allowExternalProviders": true,
+    "trainingOptOut": true,
+    "provider": "gemini",
+    "model": "gemini-4-hydrogen",
+    "customBaseUrl": "",
+    "hasCustomApiKey": false
+  },
+  "shareProtections": {},
+  "auditLogs": [
+    {
+      "id": "aud_boot",
+      "timestamp": "2026-12-19T11:36:09.250Z",
+      "actor": "system",
+      "action": "workspace.initialized",
+      "target": "governance",
+      "detail": "Initialized workspace governance, audit trail, and security policies.",
+      "severity": "info"
+    }
+  ]
+}

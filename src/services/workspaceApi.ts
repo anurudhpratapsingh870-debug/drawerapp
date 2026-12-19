@@ -3,6 +3,7 @@ import type { SuiteNotification } from '../utils/notificationInboxEngine';
 import type { ProjectSpace } from '../utils/projectSpacesEngine';
 import type { WorkspaceGovernancePublic } from '../utils/workspaceGovernanceEngine';
 import { authorizedFetch } from './clientAuth';
+import { apiSwrCache } from '../utils/swrCache';
 
 export interface GovernanceMutationResult {
   ok: boolean;
@@ -46,19 +47,26 @@ export interface UploadedBlobMeta {
   uploadedBy: string;
 }
 
-export async function fetchWorkspaceFromServer(): Promise<ServerWorkspaceStateResponse | null> {
-  try {
-    const res = await authorizedFetch('/api/workspace/state', {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as ServerWorkspaceStateResponse;
-    return data;
-  } catch {
-    return null;
-  }
+export async function fetchWorkspaceFromServer(options?: {
+  force?: boolean;
+}): Promise<ServerWorkspaceStateResponse | null> {
+  return apiSwrCache.fetch(
+    'workspace:state',
+    async () => {
+      try {
+        const res = await authorizedFetch('/api/workspace/state', {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        return (await res.json()) as ServerWorkspaceStateResponse;
+      } catch {
+        return null;
+      }
+    },
+    { ttlMs: 5_000, force: options?.force }
+  );
 }
 
 export async function saveWorkspaceToServer(payload: {
@@ -91,6 +99,7 @@ export async function saveWorkspaceToServer(payload: {
         error: errBody.error || `Server save failed (HTTP ${res.status}).`,
       };
     }
+    apiSwrCache.invalidate('workspace:state');
     return (await res.json()) as SaveServerWorkspaceResult;
   } catch (err: unknown) {
     return {
@@ -125,6 +134,7 @@ export async function saveSceneToServer(scene: SceneDocument): Promise<{
         error: errBody.error || `Scene save failed (HTTP ${res.status}).`,
       };
     }
+    apiSwrCache.invalidate('workspace:state');
     return (await res.json()) as { ok: boolean; sceneId?: string; updatedAt?: string; sceneCount?: number };
   } catch (err: unknown) {
     return {
@@ -145,6 +155,7 @@ export async function deleteSceneFromServer(sceneId: string): Promise<{
       headers: { Accept: 'application/json' },
     });
     if (!res.ok) return { ok: false };
+    apiSwrCache.invalidate('workspace:state');
     return (await res.json()) as { ok: boolean; deleted?: boolean; updatedAt?: string };
   } catch {
     return { ok: false };
@@ -173,18 +184,26 @@ export async function uploadBlobToServer(payload: {
   }
 }
 
-export async function fetchGovernanceFromServer(): Promise<WorkspaceGovernancePublic | null> {
-  try {
-    const res = await authorizedFetch('/api/workspace/governance', {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      cache: 'no-store',
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as WorkspaceGovernancePublic;
-  } catch {
-    return null;
-  }
+export async function fetchGovernanceFromServer(options?: {
+  force?: boolean;
+}): Promise<WorkspaceGovernancePublic | null> {
+  return apiSwrCache.fetch(
+    'workspace:governance',
+    async () => {
+      try {
+        const res = await authorizedFetch('/api/workspace/governance', {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        return (await res.json()) as WorkspaceGovernancePublic;
+      } catch {
+        return null;
+      }
+    },
+    { ttlMs: 10_000, force: options?.force }
+  );
 }
 
 export async function inviteMemberOnServer(
@@ -212,6 +231,7 @@ export async function inviteMemberOnServer(
         error: body.error || `Invite rejected (HTTP ${res.status}).`,
       };
     }
+    apiSwrCache.invalidate('workspace:governance');
     return {
       ok: true,
       member: body.member,
@@ -251,6 +271,7 @@ export async function updateMemberRoleOnServer(
         error: body.error || `Role update rejected (HTTP ${res.status}).`,
       };
     }
+    apiSwrCache.invalidate('workspace:governance');
     return {
       ok: true,
       member: body.member,
@@ -285,6 +306,7 @@ export async function removeMemberOnServer(memberId: string): Promise<Governance
         error: body.error || `Member removal rejected (HTTP ${res.status}).`,
       };
     }
+    apiSwrCache.invalidate('workspace:governance');
     return {
       ok: true,
       members: body.governance?.members,

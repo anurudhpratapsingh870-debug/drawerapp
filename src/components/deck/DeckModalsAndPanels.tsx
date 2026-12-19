@@ -147,7 +147,7 @@ export function DeckBrandKitModal({
         <div className="p-5 overflow-y-auto velum-thin-scroll space-y-6 text-[13px]">
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Deck Brand Kit
               </span>
               <label className="flex items-center gap-2 text-[12px] font-medium cursor-pointer">
@@ -164,7 +164,7 @@ export function DeckBrandKitModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Logo Wordmark</span>
+                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Logo Wordmark</span>
                 <input
                   type="text"
                   data-testid="deck-brand-logo-input"
@@ -177,7 +177,7 @@ export function DeckBrandKitModal({
               </label>
 
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Heading Font</span>
+                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Heading Font</span>
                 <select
                   value={brandKit.headingFont}
                   onChange={(e) =>
@@ -195,7 +195,7 @@ export function DeckBrandKitModal({
               </label>
 
               <label className="block space-y-1 sm:col-span-2">
-                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Locked Slide Footer</span>
+                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Locked Slide Footer</span>
                 <input
                   type="text"
                   value={brandKit.footerText}
@@ -209,7 +209,7 @@ export function DeckBrandKitModal({
           </section>
 
           <section className="space-y-3 pt-4 border-t border-[var(--velum-border)]">
-            <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               Team Master Slides Library ({masters.length})
             </div>
             <div className="space-y-2">
@@ -220,7 +220,7 @@ export function DeckBrandKitModal({
                   className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 p-3 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                    <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                       {m.category} · {m.slide.layout} · {m.savedAt}
                     </div>
                     <div className="font-semibold truncate">{m.name}</div>
@@ -315,7 +315,7 @@ export function DeckReadabilityModal({
                 }}
                 className="w-full text-left rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] p-3 space-y-1 cursor-pointer transition-colors"
               >
-                <div className="flex items-center justify-between font-mono text-[10px] uppercase">
+                <div className="flex items-center justify-between font-mono text-[11px] uppercase">
                   <span
                     className={
                       issue.severity === 'warning'
@@ -462,7 +462,7 @@ export function DeckNarrationRecorder({
       className="w-full max-w-4xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] p-4 flex flex-wrap items-center justify-between gap-3"
     >
       <div className="space-y-0.5 min-w-0">
-        <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+        <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
           Async Slide Narration · Slide Voiceover / Camera PiP
         </div>
         <div className="text-[12.5px] text-[var(--velum-ink-secondary)] truncate">
@@ -472,7 +472,7 @@ export function DeckNarrationRecorder({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <div className="w-full sm:w-auto flex flex-wrap items-center gap-2 min-w-0">
         {recordingMode ? (
           <button
             type="button"
@@ -645,7 +645,7 @@ export function DeckAnalyticsAndRoomView({
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               Slide Engagement Telemetry &amp; Branded Review Rooms
             </div>
             <h2 className="text-[20px] font-bold mt-0.5">{scene.title}</h2>
@@ -686,7 +686,7 @@ export function DeckAnalyticsAndRoomView({
               key={label}
               className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4"
             >
-              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 {label}
               </div>
               <div className="font-mono text-[26px] font-bold tabular-nums mt-1">
@@ -698,7 +698,7 @@ export function DeckAnalyticsAndRoomView({
 
         {/* Per-Slide Retention & Dwell Table */}
         <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[var(--velum-border)] font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+          <div className="px-4 py-3 border-b border-[var(--velum-border)] font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             Per-Slide Views, Avg Dwell &amp; Drop-Off
           </div>
           {!summary || summary.perSlide.length === 0 ? (
@@ -708,7 +708,7 @@ export function DeckAnalyticsAndRoomView({
           ) : (
             <div className="overflow-x-auto velum-thin-scroll">
               <table className="w-full text-left text-[12.5px]">
-                <thead className="border-b border-[var(--velum-border)] font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                <thead className="border-b border-[var(--velum-border)] font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                   <tr>
                     <th className="px-4 py-2.5">Slide</th>
                     <th className="px-4 py-2.5 text-right">Unique Views</th>
@@ -741,7 +741,7 @@ export function DeckAnalyticsAndRoomView({
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Branded Client Review Room (/room/:roomId)
               </div>
               <h3 className="text-[15px] font-semibold mt-0.5">

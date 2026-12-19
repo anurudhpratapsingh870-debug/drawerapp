@@ -160,7 +160,7 @@ export function CanvasRulersOverlay({
             className="absolute top-0 bottom-0 border-l border-[var(--velum-border-strong)]"
             style={{ left: `${t.screen - 24}px` }}
           >
-            <span className="ml-1 text-[9px] font-mono-tabular text-[var(--velum-ink-muted)] leading-none">
+            <span className="ml-1 text-[11px] font-mono-tabular text-[var(--velum-ink-muted)] leading-none">
               {formatTickValue(t.world, unit)}
             </span>
           </div>
@@ -194,7 +194,7 @@ export function CanvasRulersOverlay({
             style={{ top: `${t.screen - 24}px` }}
           >
             <span
-              className="block text-[9px] font-mono-tabular text-[var(--velum-ink-muted)] pl-0.5 leading-tight"
+              className="block text-[11px] font-mono-tabular text-[var(--velum-ink-muted)] pl-0.5 leading-tight"
               style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
             >
               {formatTickValue(t.world, unit)}
@@ -209,7 +209,7 @@ export function CanvasRulersOverlay({
         onClick={cycleUnit}
         title={`Ruler units: ${unit} (click to switch px / cm / in)`}
         aria-label={`Switch ruler units (current: ${unit})`}
-        className="pointer-events-auto absolute top-0 left-0 w-6 h-6 bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] border-r border-b border-[var(--velum-border)] flex items-center justify-center text-[9px] font-mono text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
+        className="pointer-events-auto absolute top-0 left-0 w-6 h-6 bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] border-r border-b border-[var(--velum-border)] flex items-center justify-center text-[11px] font-mono text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
       >
         {unit}
       </button>
@@ -236,7 +236,7 @@ export function CanvasRulersOverlay({
                 }`}
               />
               {isDragging && (
-                <div className="absolute top-1.5 left-2 px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[9.5px] font-mono-tabular whitespace-nowrap shadow-xs pointer-events-none">
+                <div className="absolute top-1.5 left-2 px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[11px] font-mono-tabular whitespace-nowrap shadow-xs pointer-events-none">
                   x={formatTickValue(pos, unit)}
                   {unit}
                 </div>
@@ -261,7 +261,7 @@ export function CanvasRulersOverlay({
               }`}
             />
             {isDragging && (
-              <div className="absolute left-2 top-2 px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[9.5px] font-mono-tabular whitespace-nowrap shadow-xs pointer-events-none">
+              <div className="absolute left-2 top-2 px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[11px] font-mono-tabular whitespace-nowrap shadow-xs pointer-events-none">
                 y={formatTickValue(pos, unit)}
                 {unit}
               </div>

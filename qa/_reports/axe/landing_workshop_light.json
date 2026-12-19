@@ -1,0 +1,21 @@
+{
+  "name": "landing_workshop",
+  "path": "/workshop",
+  "mode": "light",
+  "violations": [
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "help": "Elements must have their visible text as part of their accessible name",
+      "nodes": 1,
+      "targets": [
+        ".px-3"
+      ],
+      "summary": [
+        "Fix any of the following: Text inside the element is not included in the accessible name"
+      ]
+    }
+  ],
+  "passes": 35,
+  "incomplete": 1
+}

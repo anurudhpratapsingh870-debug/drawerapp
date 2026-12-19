@@ -499,7 +499,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
                           <div className="text-[12px] font-semibold text-[var(--velum-ink)] truncate">
                             {track.title}
                           </div>
-                          <div className="text-[10.5px] text-[var(--velum-ink-muted)] mt-0.5 flex items-center gap-2 font-mono-tabular">
+                          <div className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5 flex items-center gap-2 font-mono-tabular">
                             <span>{formatTalktrackTime(track.durationSec)}</span>
                             <span>·</span>
                             <span>{track.chapters.length} chapters</span>
@@ -540,7 +540,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
                               type="button"
                               data-testid={`talktrack-speed-${rate}`}
                               onClick={() => setPlaybackRate(rate)}
-                              className={`h-6 px-1.5 rounded-[4px] text-[10px] font-mono-tabular font-semibold cursor-pointer ${
+                              className={`h-6 px-1.5 rounded-[4px] text-[11px] font-mono-tabular font-semibold cursor-pointer ${
                                 playbackRate === rate
                                   ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs'
                                   : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -602,7 +602,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
                         }}
                         className="w-full accent-[var(--velum-accent)] cursor-pointer"
                       />
-                      <div className="flex items-center justify-between text-[10.5px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                      <div className="flex items-center justify-between text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
                         <span>{formatTalktrackTime(playheadSec)}</span>
                         <span>{formatTalktrackTime(activeTrack.durationSec)}</span>
                       </div>
@@ -630,7 +630,7 @@ export const TalktrackModal: React.FC<TalktrackModalProps> = ({
                             }`}
                           >
                             <span className="truncate">{ch.label}</span>
-                            <span className="font-mono-tabular text-[10.5px] text-[var(--velum-accent)] shrink-0">
+                            <span className="font-mono-tabular text-[11px] text-[var(--velum-accent)] shrink-0">
                               {formatTalktrackTime(ch.timeSec)}
                             </span>
                           </button>

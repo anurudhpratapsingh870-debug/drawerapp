@@ -1,0 +1,35 @@
+{
+  "name": "landing_home",
+  "path": "/",
+  "mode": "light",
+  "violations": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "nodes": 7,
+      "targets": [
+        ".text-\\[\\#ffffff\\].gap-2.inline-flex:nth-child(2) > .opacity-45.font-light",
+        ".text-\\[\\#ffffff\\].gap-2.inline-flex:nth-child(3) > .opacity-45.font-light",
+        ".text-\\[\\#ffffff\\].gap-2.inline-flex:nth-child(4) > .opacity-45.font-light"
+      ],
+      "summary": [
+        "Fix any of the following: Element has insufficient color contrast of 4.42 (foreground color: #737373, background color: #000000, font size: 8.3pt (11px), font w"
+      ]
+    },
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "help": "Elements must have their visible text as part of their accessible name",
+      "nodes": 1,
+      "targets": [
+        ".hover\\:border-\\[var\\(--velum-border-strong\\)\\]"
+      ],
+      "summary": [
+        "Fix any of the following: Text inside the element is not included in the accessible name"
+      ]
+    }
+  ],
+  "passes": 38,
+  "incomplete": 2
+}

@@ -139,7 +139,7 @@ function HistoryMiniPreview({ checkpoint }: { checkpoint: HistoryCheckpoint | un
         )}
       </div>
       {checkpoint && (
-        <div className="px-2.5 py-1.5 border-t border-[var(--velum-border)] bg-[var(--velum-surface)]/80 flex items-center justify-between gap-2 text-[10.5px]">
+        <div className="px-2.5 py-1.5 border-t border-[var(--velum-border)] bg-[var(--velum-surface)]/80 flex items-center justify-between gap-2 text-[11px]">
           <span className="font-semibold text-[var(--velum-ink)] truncate">
             {checkpoint.pinned ? `★ ${checkpoint.label}` : checkpoint.label}
           </span>
@@ -333,7 +333,7 @@ export function StudioBottomTabsAndHistory({
         >
           <IconHistory size={14} className="opacity-85 shrink-0" />
           <span>{activeDiffCheckpointId ? 'Diff Active' : 'History'}</span>
-          <span className="font-mono-tabular tabular-nums text-[10.5px] opacity-75">({historyCheckpoints.length})</span>
+          <span className="font-mono-tabular tabular-nums text-[11px] opacity-75">({historyCheckpoints.length})</span>
         </button>
 
         {historyOpen && (
@@ -346,7 +346,7 @@ export function StudioBottomTabsAndHistory({
                 <div className="text-[12.5px] font-semibold text-[var(--velum-ink)]">
                   Local Revision History
                 </div>
-                <div className="text-[10.5px] text-[var(--velum-ink-muted)]">
+                <div className="text-[11px] text-[var(--velum-ink-muted)]">
                   Persisted in IndexedDB across browser restarts
                 </div>
               </div>
@@ -435,12 +435,12 @@ export function StudioBottomTabsAndHistory({
                           {chk.pinned ? `★ ${chk.label}` : chk.label}
                         </span>
                       </button>
-                      <span className="font-mono-tabular tabular-nums text-[10px] text-[var(--velum-ink-muted)] shrink-0">
+                      <span className="font-mono-tabular tabular-nums text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                         {chk.timestamp} · {chk.elementCount}
                       </span>
                     </div>
 
-                    <div className="mt-1.5 flex items-center gap-3 text-[10.5px] text-[var(--velum-ink-muted)]">
+                    <div className="mt-1.5 flex items-center gap-3 text-[11px] text-[var(--velum-ink-muted)]">
                       <button
                         type="button"
                         onClick={() => onRestoreCheckpoint(idx)}

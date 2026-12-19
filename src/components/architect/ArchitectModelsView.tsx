@@ -434,7 +434,7 @@ export function ArchitectModelsView({
                           {rule.label}
                         </span>
                       </span>
-                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] shrink-0">
+                      <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                         {rule.badgeText}
                       </span>
                     </label>
@@ -483,7 +483,7 @@ export function ArchitectModelsView({
               key={stat.label}
               className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-3.5 py-2.5"
             >
-              <div className="text-[10.5px] font-medium text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-medium text-[var(--velum-ink-muted)]">
                 {stat.label}
               </div>
               <div className="font-mono-tabular text-[19px] font-bold text-[var(--velum-ink)] mt-0.5">
@@ -505,7 +505,7 @@ export function ArchitectModelsView({
                     type="button"
                     data-testid="architect-dict-sensitive-filter"
                     onClick={() => setOnlySensitiveCols((v) => !v)}
-                    className={`h-6 px-2 rounded-[6px] border text-[10.5px] font-semibold cursor-pointer ${
+                    className={`h-6 px-2 rounded-[6px] border text-[11px] font-semibold cursor-pointer ${
                       onlySensitiveCols
                         ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300'
                         : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -544,7 +544,7 @@ export function ArchitectModelsView({
               ) : (
                 <table className="w-full text-left border-collapse text-[12px]">
                   <thead>
-                    <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                       <th className="py-2.5 px-3.5">Table</th>
                       <th className="py-2.5 px-3">Column</th>
                       <th className="py-2.5 px-3">Data Type</th>
@@ -575,7 +575,7 @@ export function ArchitectModelsView({
                         <td className="py-2.5 px-3 whitespace-nowrap">
                           {row.sensitivity ? (
                             <span
-                              className={`inline-block px-1.5 py-0.5 rounded-[4px] font-mono text-[10px] font-bold border ${
+                              className={`inline-block px-1.5 py-0.5 rounded-[4px] font-mono text-[11px] font-bold border ${
                                 row.sensitivity === 'SECRET'
                                   ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30'
                                   : row.sensitivity === 'PCI'
@@ -739,7 +739,7 @@ export function ArchitectModelsView({
           ) : (
             <table className="w-full text-left border-collapse text-[12px]">
               <thead>
-                <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   <th className="py-2.5 pl-3.5 pr-1 w-8">
                     <input
                       type="checkbox"
@@ -803,17 +803,17 @@ export function ArchitectModelsView({
                           return (
                             <div className="flex flex-wrap items-center gap-1 mt-1">
                               {metrics.latencyMs !== undefined && (
-                                <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[9.5px] font-medium text-[var(--velum-ink-secondary)]">
+                                <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[11px] font-medium text-[var(--velum-ink-secondary)]">
                                   p99 {metrics.latencyMs}ms
                                 </span>
                               )}
                               {metrics.costMonthly !== undefined && (
-                                <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[9.5px] font-medium text-[var(--velum-ink-secondary)]">
+                                <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] font-mono text-[11px] font-medium text-[var(--velum-ink-secondary)]">
                                   ${metrics.costMonthly}/mo
                                 </span>
                               )}
                               {metrics.sla !== undefined && (
-                                <span className="px-1.5 py-0.5 rounded-[4px] bg-emerald-500/10 font-mono text-[9.5px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                <span className="px-1.5 py-0.5 rounded-[4px] bg-emerald-500/10 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                                   SLA {metrics.sla}
                                 </span>
                               )}
@@ -825,7 +825,7 @@ export function ArchitectModelsView({
                         <span className="font-mono text-[11px] text-[var(--velum-ink-secondary)]">
                           {model.kind}
                         </span>
-                        <span className="ml-1.5 text-[10px] font-mono text-[var(--velum-ink-muted)]">
+                        <span className="ml-1.5 text-[11px] font-mono text-[var(--velum-ink-muted)]">
                           · {model.criticality}
                         </span>
                       </td>

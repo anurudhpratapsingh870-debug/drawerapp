@@ -342,11 +342,11 @@ export const ATLAS_PRIORITY_META: Record<
   AtlasPriority,
   { label: string; color: string }
 > = {
-  P1: { label: 'P1 Critical', color: '#dc2626' },
-  P2: { label: 'P2 High', color: '#d97706' },
-  P3: { label: 'P3 Medium', color: '#2563eb' },
-  P4: { label: 'P4 Low', color: '#525252' },
-  P5: { label: 'P5 Backlog', color: '#737373' },
+  P1: { label: 'P1 Critical', color: '#991b1b' },
+  P2: { label: 'P2 High', color: '#92400e' },
+  P3: { label: 'P3 Medium', color: '#1d4ed8' },
+  P4: { label: 'P4 Low', color: '#374151' },
+  P5: { label: 'P5 Backlog', color: '#4b5563' },
 };
 
 export function createDefaultAtlasState(templateId?: string): AtlasState {

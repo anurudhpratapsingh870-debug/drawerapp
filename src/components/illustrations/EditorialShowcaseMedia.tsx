@@ -90,7 +90,7 @@ export function EditorialShowcaseMedia({
       </div>
 
       {showFooter && (
-        <figcaption className="px-4 py-2.5 border-t border-[#e6e6e6] bg-[#ffffff] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[#000000]/65">
+        <figcaption className="px-4 py-2.5 border-t border-[#e6e6e6] bg-[#ffffff] flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000]/65">
           <span>{captionLeft || meta.captionLeft}</span>
           <span className="shrink-0 text-[#000000] font-semibold">{captionRight || meta.captionRight}</span>
         </figcaption>

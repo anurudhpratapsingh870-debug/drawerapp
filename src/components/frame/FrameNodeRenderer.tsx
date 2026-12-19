@@ -132,7 +132,7 @@ export function FrameNodeRenderer({
               </span>
             </div>
             {node.sublabel && (
-              <span className="font-mono text-[10.5px] truncate" style={{ color: subFg }}>
+              <span className="font-mono text-[11px] truncate" style={{ color: subFg }}>
                 {node.sublabel}
               </span>
             )}
@@ -189,7 +189,7 @@ export function FrameNodeRenderer({
         return (
           <div className="w-full h-full px-3 py-2 flex flex-col justify-center gap-1">
             <span
-              className="font-mono text-[10px] uppercase tracking-[0.04em]"
+              className="font-mono text-[11px] uppercase tracking-[0.04em]"
               style={{ color: subFg }}
             >
               {displayLabel}
@@ -261,7 +261,7 @@ export function FrameNodeRenderer({
         return (
           <div className="w-full h-full p-3.5 flex flex-col gap-2">
             <div
-              className="font-mono text-[10px] uppercase tracking-[0.05em]"
+              className="font-mono text-[11px] uppercase tracking-[0.05em]"
               style={{ color: subFg }}
             >
               {node.label}
@@ -289,7 +289,7 @@ export function FrameNodeRenderer({
         return (
           <div className="w-full h-full p-3 flex flex-col gap-2">
             <div
-              className="font-mono text-[10px] uppercase tracking-[0.05em] px-1.5"
+              className="font-mono text-[11px] uppercase tracking-[0.05em] px-1.5"
               style={{ color: subFg }}
             >
               {node.label}
@@ -323,7 +323,7 @@ export function FrameNodeRenderer({
             <div className="flex items-center justify-between gap-2 pb-1.5 border-b" style={{ borderColor: borderCol }}>
               <span className="text-[12px] font-semibold truncate">{node.label}</span>
               {node.sublabel && (
-                <span className="font-mono text-[9.5px] truncate" style={{ color: subFg }}>
+                <span className="font-mono text-[11px] truncate" style={{ color: subFg }}>
                   {node.sublabel}
                 </span>
               )}
@@ -349,12 +349,12 @@ export function FrameNodeRenderer({
             <div className="min-w-0">
               <div className="text-[12px] font-semibold truncate">{node.label}</div>
               {node.sublabel && (
-                <div className="font-mono text-[10px] truncate" style={{ color: subFg }}>
+                <div className="font-mono text-[11px] truncate" style={{ color: subFg }}>
                   {node.sublabel}
                 </div>
               )}
             </div>
-            <span className="font-mono text-[10px] uppercase shrink-0 opacity-75">OK</span>
+            <span className="font-mono text-[11px] uppercase shrink-0 opacity-75">OK</span>
           </div>
         );
 
@@ -373,7 +373,7 @@ export function FrameNodeRenderer({
                   className="w-2 h-2 rounded-full"
                   style={{ backgroundColor: idx === 0 ? fg : subFg }}
                 />
-                <span className="font-mono text-[10px] font-medium truncate">{tab}</span>
+                <span className="font-mono text-[11px] font-medium truncate">{tab}</span>
               </div>
             ))}
           </div>
@@ -453,7 +453,7 @@ export function FrameNodeRenderer({
             <div className="space-y-1">
               {node.type === 'modal' && (
                 <div
-                  className="font-mono text-[9.5px] uppercase tracking-[0.06em]"
+                  className="font-mono text-[11px] uppercase tracking-[0.06em]"
                   style={{ color: subFg }}
                 >
                   Modal Dialog
@@ -498,7 +498,7 @@ export function FrameNodeRenderer({
               className="w-full h-full p-3.5 flex flex-col justify-center gap-1"
               style={cssVars}
             >
-              <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] opacity-65">
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
                 ✦ AI Custom Widget
               </span>
               <div className="text-[13px] font-semibold truncate">{displayLabel}</div>

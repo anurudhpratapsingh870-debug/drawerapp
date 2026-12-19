@@ -85,10 +85,18 @@ export class CollabRoomClient {
   private peers = new Map<string, RemoteCollaborator>();
   private closedManually = false;
   private reconnectTimer: number | null = null;
+  private reconnectAttempts = 0;
   private lastCursorEmit = 0;
   private forceTokenRefresh = false;
   private ydoc: Y.Doc;
   private hydratedFromRoom = false;
+  private handleOnline = () => {
+    if (this.closedManually) return;
+    if (!this.ws || this.ws.readyState === WebSocket.CLOSED) {
+      this.reconnectAttempts = 0;
+      void this.connect();
+    }
+  };
 
   constructor(roomId: string, userName: string, handlers: CollabHandlers) {
     this.roomId = roomId;
@@ -107,6 +115,9 @@ export class CollabRoomClient {
       });
     });
 
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', this.handleOnline);
+    }
     void this.connect();
   }
 
@@ -128,6 +139,7 @@ export class CollabRoomClient {
       this.ws = ws;
 
       ws.onopen = () => {
+        this.reconnectAttempts = 0;
         this.hydratedFromRoom = false;
         this.handlers.onConnectionChange?.(true);
         ws.send(
@@ -302,9 +314,12 @@ export class CollabRoomClient {
           this.forceTokenRefresh = true;
         }
         if (!this.closedManually) {
+          if (this.reconnectAttempts >= 5) return;
+          const delayMs = Math.min(2500 * Math.pow(2, this.reconnectAttempts), 30_000);
+          this.reconnectAttempts += 1;
           this.reconnectTimer = window.setTimeout(() => {
             void this.connect();
-          }, 2500);
+          }, delayMs);
         }
       };
 
@@ -440,6 +455,9 @@ export class CollabRoomClient {
     this.closedManually = true;
     if (this.reconnectTimer !== null) {
       window.clearTimeout(this.reconnectTimer);
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', this.handleOnline);
     }
     this.ws?.close();
     this.ws = null;

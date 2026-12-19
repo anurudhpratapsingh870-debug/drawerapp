@@ -990,7 +990,7 @@ export function AIStudioDrawer({
               <h2 id="ai-studio-modal-title" className="text-[13px] font-semibold tracking-[-0.01em] truncate">
                 Docs &amp; Code Studio
               </h2>
-              <p className="text-[10.5px] text-[var(--velum-ink-muted)] truncate">
+              <p className="text-[11px] text-[var(--velum-ink-muted)] truncate">
                 RFC Brief · Mermaid · SQL/Prisma · Scoped AI
               </p>
             </div>
@@ -1024,7 +1024,7 @@ export function AIStudioDrawer({
       )}
 
       {/* Mode Tabs */}
-      <div className="flex items-center justify-between gap-0.5 px-2 pt-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 text-[10.5px] font-semibold overflow-x-auto no-scrollbar shrink-0">
+      <div className="flex items-center justify-between gap-0.5 px-2 pt-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/45 text-[11px] font-semibold overflow-x-auto no-scrollbar shrink-0">
         {([
           { id: 'rfc' as const, label: 'RFC Brief', icon: <IconCopy size={12} />, modes: ['pro'] },
           { id: 'mermaid' as const, label: 'Mermaid', icon: <IconFlowGraph size={12} />, modes: ['sketch', 'pro'] },
@@ -1142,7 +1142,7 @@ export function AIStudioDrawer({
                 })}
               </div>
             )}
-            <div className="text-[10.5px] text-[var(--velum-ink-muted)] flex items-center justify-between">
+            <div className="text-[11px] text-[var(--velum-ink-muted)] flex items-center justify-between">
               <span>Auto-saved locally per board</span>
               <span className="font-mono-tabular">{rfcDraft.split('\n').length} lines</span>
             </div>
@@ -1157,7 +1157,7 @@ export function AIStudioDrawer({
             }`}
           >
             <div>
-              <div className="text-[10.5px] font-medium text-[var(--velum-ink-secondary)] mb-1">Layout flow</div>
+              <div className="text-[11px] font-medium text-[var(--velum-ink-secondary)] mb-1">Layout flow</div>
               <VelumSelect
                 compact
                 ariaLabel="Diagram Layout Direction"
@@ -1171,7 +1171,7 @@ export function AIStudioDrawer({
             </div>
 
             <div>
-              <div className="text-[10.5px] font-medium text-[var(--velum-ink-secondary)] mb-1">Stroke feel</div>
+              <div className="text-[11px] font-medium text-[var(--velum-ink-secondary)] mb-1">Stroke feel</div>
               <VelumSelect
                 compact
                 ariaLabel="Stroke Roughness Parameter"
@@ -1186,7 +1186,7 @@ export function AIStudioDrawer({
             </div>
 
             <div>
-              <div className="text-[10.5px] font-medium text-[var(--velum-ink-secondary)] mb-1">Surface fill</div>
+              <div className="text-[11px] font-medium text-[var(--velum-ink-secondary)] mb-1">Surface fill</div>
               <VelumSelect
                 compact
                 ariaLabel="Fill Style Parameter"
@@ -1202,7 +1202,7 @@ export function AIStudioDrawer({
             </div>
 
             <div>
-              <div className="text-[10.5px] font-medium text-[var(--velum-ink-secondary)] mb-1">Color palette</div>
+              <div className="text-[11px] font-medium text-[var(--velum-ink-secondary)] mb-1">Color palette</div>
               <VelumSelect
                 compact
                 align="right"
@@ -1311,7 +1311,7 @@ export function AIStudioDrawer({
                 {showPayloadPreview && (
                   <pre
                     data-testid="ai-payload-preview"
-                    className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[10.5px] font-mono-tabular text-[var(--velum-ink-secondary)] whitespace-pre-wrap max-h-28 overflow-y-auto"
+                    className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[11px] font-mono-tabular text-[var(--velum-ink-secondary)] whitespace-pre-wrap max-h-28 overflow-y-auto"
                   >
                     {scopedPayloadPreview.effectivePrompt}
                   </pre>
@@ -1534,7 +1534,7 @@ export function AIStudioDrawer({
                         >
                           <div className="flex items-center gap-1.5 font-bold">
                             <span
-                              className={`px-1.5 py-0.5 rounded text-[9.5px] uppercase ${
+                              className={`px-1.5 py-0.5 rounded text-[11px] uppercase ${
                                 f.severity === 'critical'
                                   ? 'bg-rose-500/15 text-rose-600'
                                   : f.severity === 'warning'
@@ -1955,7 +1955,7 @@ export function AIStudioDrawer({
                         type="button"
                         data-testid={`drawer-wireframe-width-${preset.id}`}
                         onClick={() => setPreviewWidthMode(preset.id)}
-                        className={`px-1.5 py-0.5 rounded-[6px] text-[10px] font-mono cursor-pointer transition-colors ${
+                        className={`px-1.5 py-0.5 rounded-[6px] text-[11px] font-mono cursor-pointer transition-colors ${
                           previewWidthMode === preset.id
                             ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                             : 'bg-[var(--velum-surface)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'

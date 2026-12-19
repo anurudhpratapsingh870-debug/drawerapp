@@ -129,7 +129,7 @@ export function ArchitectAdrDrawer({
           className="p-3.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 space-y-2 text-[11.5px] shrink-0"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
               Draft ADR-{String(adrs.length + 1).padStart(3, '0')}
             </span>
             <select
@@ -168,7 +168,7 @@ export function ArchitectAdrDrawer({
             className="w-full p-2 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[var(--velum-ink)] resize-none focus:outline-none focus:border-[var(--velum-accent)]"
           />
           {linkableSelected.length > 0 && (
-            <div className="text-[10.5px] text-[var(--velum-accent)] font-medium">
+            <div className="text-[11px] text-[var(--velum-accent)] font-medium">
               Auto-linking {linkableSelected.length} selected canvas node
               {linkableSelected.length === 1 ? '' : 's'}
             </div>
@@ -216,11 +216,11 @@ export function ArchitectAdrDrawer({
                     className="min-w-0 text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-1.5">
-                      <span className="px-1.5 py-0.5 rounded bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-mono text-[10px] font-bold">
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-mono text-[11px] font-bold">
                         {adr.code}
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded border text-[9.5px] font-semibold ${STATUS_BADGE_CLASS[adr.status]}`}
+                        className={`px-1.5 py-0.5 rounded border text-[11px] font-semibold ${STATUS_BADGE_CLASS[adr.status]}`}
                       >
                         {adr.status}
                       </span>
@@ -236,7 +236,7 @@ export function ArchitectAdrDrawer({
                       onChange={(e) =>
                         onUpdateAdr(adr.id, { status: e.target.value as ArchitectAdrItem['status'] })
                       }
-                      className="h-6 px-1.5 rounded bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[10px] font-medium"
+                      className="h-6 px-1.5 rounded bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] font-medium"
                     >
                       <option value="Proposed">Proposed</option>
                       <option value="Accepted">Accepted</option>
@@ -256,7 +256,7 @@ export function ArchitectAdrDrawer({
                 {isExpanded && (
                   <div className="space-y-2 pt-1 border-t border-[var(--velum-border)]/70 text-[11.5px]">
                     <div>
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
                         Context
                       </div>
                       <p className="text-[var(--velum-ink-secondary)] mt-0.5 leading-snug">
@@ -264,7 +264,7 @@ export function ArchitectAdrDrawer({
                       </p>
                     </div>
                     <div>
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--velum-ink-muted)]">
                         Decision
                       </div>
                       <p className="text-[var(--velum-ink)] mt-0.5 leading-snug">
@@ -281,7 +281,7 @@ export function ArchitectAdrDrawer({
                     return (
                       <span
                         key={elId}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[10.5px]"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px]"
                       >
                         <button
                           type="button"
@@ -311,7 +311,7 @@ export function ArchitectAdrDrawer({
                         type="button"
                         data-testid={`adr-link-selected-${adr.code}`}
                         onClick={() => onToggleLinkElement(adr.id, sel.id)}
-                        className="h-5.5 px-2 rounded-[6px] border border-dashed border-[var(--velum-accent)]/50 text-[10px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer"
+                        className="h-5.5 px-2 rounded-[6px] border border-dashed border-[var(--velum-accent)]/50 text-[11px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer"
                       >
                         + Pin to {(sel.text || sel.name || 'Selection').split('\n')[0].slice(0, 18)}
                       </button>

@@ -719,7 +719,7 @@ export function ShapeLibrarySidebar({
           }
           className="flex-1 overflow-y-auto velum-thin-scroll px-2.5 py-2.5 space-y-2"
         >
-          <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-0.5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-0.5">
             {isWorkshop
               ? 'Workshop Starters'
               : isSketch
@@ -787,7 +787,7 @@ export function ShapeLibrarySidebar({
             <button
               type="button"
               onClick={() => toggleSection('modekit')}
-              className="w-full flex items-center justify-between px-0.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-accent)] cursor-pointer"
+              className="w-full flex items-center justify-between px-0.5 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-accent)] cursor-pointer"
             >
               <span className="flex items-center gap-1">
                 <IconChevronDown
@@ -823,7 +823,7 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <SketchKitSvg kind="callout" calloutNum={nextCalloutNum} />
-                        <span className="text-[10px] font-medium truncate max-w-full">
+                        <span className="text-[11px] font-medium truncate max-w-full">
                           Pin #{nextCalloutNum}
                         </span>
                       </button>
@@ -841,7 +841,7 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <SketchKitSvg kind="speech" />
-                        <span className="text-[10px] font-medium truncate max-w-full">Speech</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">Speech</span>
                       </button>
 
                       <button
@@ -857,7 +857,7 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <SketchKitSvg kind="thought" />
-                        <span className="text-[10px] font-medium truncate max-w-full">Thought</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">Thought</span>
                       </button>
 
                       <button
@@ -873,7 +873,7 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <SketchKitSvg kind="brace-l" />
-                        <span className="text-[10px] font-medium truncate max-w-full">Brace {'{'}</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">Brace {'{'}</span>
                       </button>
 
                       <button
@@ -889,7 +889,7 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <SketchKitSvg kind="brace-r" />
-                        <span className="text-[10px] font-medium truncate max-w-full">Brace {'}'}</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">Brace {'}'}</span>
                       </button>
 
                       <button
@@ -905,7 +905,7 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <SketchKitSvg kind="divider" />
-                        <span className="text-[10px] font-medium truncate max-w-full">Divider</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">Divider</span>
                       </button>
 
                       <button
@@ -921,7 +921,7 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <SketchKitSvg kind="index-card" />
-                        <span className="text-[10px] font-medium truncate max-w-full">Index</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">Index</span>
                       </button>
 
                       <button
@@ -942,7 +942,7 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <SketchKitSvg kind="storyboard" />
-                        <span className="text-[10px] font-medium truncate max-w-full">Scene</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">Scene</span>
                       </button>
 
                       <button
@@ -958,14 +958,14 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <SketchKitSvg kind="tape" />
-                        <span className="text-[10px] font-medium truncate max-w-full">Tape</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">Tape</span>
                       </button>
                     </div>
 
                     {/* Wireframe Visual Icon Grid */}
                     {filteredSketchWireframes.length > 0 && (
                       <div className="pt-2 border-t border-[var(--velum-border)] space-y-1.5">
-                        <div className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                        <div className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                           Wireframe Blocks
                         </div>
                         <div className="grid grid-cols-3 gap-1.5">
@@ -984,7 +984,7 @@ export function ShapeLibrarySidebar({
                               className={tileBaseClass}
                             >
                               <SketchKitSvg kind={item.id} />
-                              <span className="text-[10px] font-medium truncate max-w-full leading-tight">
+                              <span className="text-[11px] font-medium truncate max-w-full leading-tight">
                                 {item.label.replace(' Frame', '').replace(' Window', '').replace(' Field', '').replace(' Bar', '')}
                               </span>
                             </button>
@@ -1000,10 +1000,10 @@ export function ShapeLibrarySidebar({
                   <div className="space-y-3">
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between px-0.5">
-                        <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                           Smart Stickies
                         </span>
-                        <span className="text-[9.5px] text-[var(--velum-ink-muted)]">6 pastels</span>
+                        <span className="text-[11px] text-[var(--velum-ink-muted)]">6 pastels</span>
                       </div>
                       <div className="grid grid-cols-6 gap-1.5">
                         {WORKSHOP_STICKY_PALETTE.map((swatch) => (
@@ -1054,7 +1054,7 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <WorkshopKitSvg kind="matrix" />
-                        <span className="text-[10px] font-medium truncate max-w-full">2×2 Matrix</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">2×2 Matrix</span>
                       </button>
 
                       <button
@@ -1072,7 +1072,7 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <WorkshopKitSvg kind="kanban" />
-                        <span className="text-[10px] font-medium truncate max-w-full">Kanban</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">Kanban</span>
                       </button>
 
                       <button
@@ -1088,7 +1088,7 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <WorkshopKitSvg kind="journey" />
-                        <span className="text-[10px] font-medium truncate max-w-full">Journey</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">Journey</span>
                       </button>
 
                       <button
@@ -1104,7 +1104,7 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <WorkshopKitSvg kind="action" />
-                        <span className="text-[10px] font-medium truncate max-w-full">Action</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">Action</span>
                       </button>
 
                       <button
@@ -1120,7 +1120,7 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <WorkshopKitSvg kind="banner" />
-                        <span className="text-[10px] font-medium truncate max-w-full">Banner</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">Banner</span>
                       </button>
 
                       <button
@@ -1136,12 +1136,12 @@ export function ShapeLibrarySidebar({
                         className={tileBaseClass}
                       >
                         <WorkshopKitSvg kind="column" />
-                        <span className="text-[10px] font-medium truncate max-w-full">Column</span>
+                        <span className="text-[11px] font-medium truncate max-w-full">Column</span>
                       </button>
                     </div>
 
                     <div className="pt-2 border-t border-[var(--velum-border)]">
-                      <span className="text-[10px] uppercase font-semibold tracking-[0.06em] text-[var(--velum-ink-muted)] block mb-1.5">
+                      <span className="text-[11px] uppercase font-semibold tracking-[0.06em] text-[var(--velum-ink-muted)] block mb-1.5">
                         Reaction Stamps
                       </span>
                       <div className="grid grid-cols-5 gap-1.5">
@@ -1176,7 +1176,7 @@ export function ShapeLibrarySidebar({
                         <button
                           type="button"
                           onClick={() => toggleSection('archC4')}
-                          className="w-full flex items-center justify-between px-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          className="w-full flex items-center justify-between px-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
                         >
                           <span className="flex items-center gap-1">
                             <IconChevronDown
@@ -1204,7 +1204,7 @@ export function ShapeLibrarySidebar({
                                 className={tileBaseClass}
                               >
                                 <ArchServiceSvg iconKey={spec.iconKey} id={spec.id} />
-                                <span className="text-[10px] font-medium text-[var(--velum-ink)] truncate max-w-full leading-tight">
+                                <span className="text-[11px] font-medium text-[var(--velum-ink)] truncate max-w-full leading-tight">
                                   {SHORT_ARCH_LABELS[spec.id] || spec.label}
                                 </span>
                               </button>
@@ -1220,7 +1220,7 @@ export function ShapeLibrarySidebar({
                         <button
                           type="button"
                           onClick={() => toggleSection('archCloud')}
-                          className="w-full flex items-center justify-between px-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                          className="w-full flex items-center justify-between px-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
                         >
                           <span className="flex items-center gap-1">
                             <IconChevronDown
@@ -1248,7 +1248,7 @@ export function ShapeLibrarySidebar({
                                 className={tileBaseClass}
                               >
                                 <ArchServiceSvg iconKey={spec.iconKey} id={spec.id} />
-                                <span className="text-[10px] font-medium text-[var(--velum-ink)] truncate max-w-full leading-tight">
+                                <span className="text-[11px] font-medium text-[var(--velum-ink)] truncate max-w-full leading-tight">
                                   {SHORT_ARCH_LABELS[spec.id] || spec.label}
                                 </span>
                               </button>
@@ -1261,7 +1261,7 @@ export function ShapeLibrarySidebar({
                     {/* Database ERD & Legend */}
                     {showArchErdSection && (
                       <div className="space-y-1.5 pt-2 border-t border-[var(--velum-border)]">
-                        <div className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                        <div className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                           Database ERD &amp; Legend
                         </div>
                         <div className="grid grid-cols-2 gap-1.5">
@@ -1281,7 +1281,7 @@ export function ShapeLibrarySidebar({
                               <rect x="4" y="4.5" width="20" height="19" rx="2" />
                               <path d="M4 10h20M11 10v13.5M4 15h20M4 19.5h20" />
                             </svg>
-                            <span className="text-[10.5px] font-semibold truncate max-w-full">ERD Table</span>
+                            <span className="text-[11px] font-semibold truncate max-w-full">ERD Table</span>
                           </button>
 
                           <button
@@ -1305,7 +1305,7 @@ export function ShapeLibrarySidebar({
                               <circle cx="8.5" cy="19.5" r="1.5" fill="currentColor" />
                               <path d="M12.5 19.5h5.5" />
                             </svg>
-                            <span className="text-[10.5px] font-medium truncate max-w-full">Legend</span>
+                            <span className="text-[11px] font-medium truncate max-w-full">Legend</span>
                           </button>
                         </div>
                       </div>
@@ -1314,7 +1314,7 @@ export function ShapeLibrarySidebar({
                     {/* Protocol / SLA Pills */}
                     {filteredArchPills.length > 0 && (
                       <div className="space-y-1.5 pt-2 border-t border-[var(--velum-border)]">
-                        <div className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                        <div className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                           Protocol &amp; SLA Tags
                         </div>
                         <div className="flex flex-wrap gap-1">
@@ -1331,7 +1331,7 @@ export function ShapeLibrarySidebar({
                                     `${pill.label} Pill`
                                   )
                                 }
-                                className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] font-mono text-[10px] font-semibold transition-colors cursor-pointer"
+                                className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] font-mono text-[11px] font-semibold transition-colors cursor-pointer"
                                 style={{ color: col }}
                               >
                                 {pill.label}
@@ -1353,7 +1353,7 @@ export function ShapeLibrarySidebar({
               <button
                 type="button"
                 onClick={() => toggleSection('statusBadges')}
-                className="w-full flex items-center justify-between px-0.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="w-full flex items-center justify-between px-0.5 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 <span className="flex items-center gap-1">
                   <IconChevronDown
@@ -1397,7 +1397,7 @@ export function ShapeLibrarySidebar({
               <button
                 type="button"
                 onClick={() => toggleSection('basic')}
-                className="w-full flex items-center justify-between px-0.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="w-full flex items-center justify-between px-0.5 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 <span className="flex items-center gap-1">
                   <IconChevronDown
@@ -1422,7 +1422,7 @@ export function ShapeLibrarySidebar({
                       className={tileBaseClass}
                     >
                       <BasicShapeGlyph item={item} />
-                      <span className="text-[10px] font-medium truncate max-w-full leading-tight">
+                      <span className="text-[11px] font-medium truncate max-w-full leading-tight">
                         {SHORT_BASIC_LABELS[item.id] || item.label}
                       </span>
                     </button>
@@ -1438,7 +1438,7 @@ export function ShapeLibrarySidebar({
               <button
                 type="button"
                 onClick={() => toggleSection('connectors')}
-                className="w-full flex items-center justify-between px-0.5 py-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="w-full flex items-center justify-between px-0.5 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 <span className="flex items-center gap-1">
                   <IconChevronDown
@@ -1465,7 +1465,7 @@ export function ShapeLibrarySidebar({
                       className={tileBaseClass}
                     >
                       <ConnectorGlyph item={item} />
-                      <span className="text-[10px] font-medium truncate max-w-full leading-tight">
+                      <span className="text-[11px] font-medium truncate max-w-full leading-tight">
                         {item.label.split(' ')[0]}
                       </span>
                     </button>
@@ -1481,7 +1481,7 @@ export function ShapeLibrarySidebar({
               <button
                 type="button"
                 onClick={() => toggleSection('scratchpad')}
-                className="flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 <IconChevronDown
                   size={12}
@@ -1498,7 +1498,7 @@ export function ShapeLibrarySidebar({
                   data-testid="pin-to-scratchpad-btn"
                   onClick={onPinSelectedToScratchpad}
                   title="Pin selected shape to Saved Snippets"
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[10.5px] font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] text-[11px] font-semibold transition-colors cursor-pointer"
                 >
                   <IconPlus size={11} />
                   <span>Pin</span>
@@ -1576,7 +1576,7 @@ export function ShapeLibrarySidebar({
                       >
                         <IconSpark size={13} />
                       </span>
-                      <span className="text-[10px] font-medium truncate max-w-full">{item.title}</span>
+                      <span className="text-[11px] font-medium truncate max-w-full">{item.title}</span>
                     </button>
                   );
                 })}
@@ -1601,7 +1601,7 @@ export function ShapeLibrarySidebar({
       )}
 
       {/* Minimal Footer */}
-      <div className="px-3 py-1.5 border-t border-[var(--velum-border)] text-[10.5px] text-[var(--velum-ink-muted)] flex items-center justify-between shrink-0">
+      <div className="px-3 py-1.5 border-t border-[var(--velum-border)] text-[11px] text-[var(--velum-ink-muted)] flex items-center justify-between shrink-0">
         <span>{isSketch ? 'Tab: branch · Enter: sibling' : 'Click or drag onto canvas'}</span>
         <span className="font-mono-tabular opacity-80">⇧L</span>
       </div>

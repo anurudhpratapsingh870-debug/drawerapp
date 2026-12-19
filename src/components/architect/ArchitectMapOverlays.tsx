@@ -110,7 +110,7 @@ export function ArchitectFilterBar({
       <div className="flex items-center gap-1.5 font-semibold text-[var(--velum-ink)] shrink-0">
         <IconFilter className="w-3.5 h-3.5 text-[var(--velum-accent-ink)]" />
         <span>Map Filters</span>
-        <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)]">
+        <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
           {matchedCount}/{totalModelCount}
         </span>
       </div>
@@ -200,7 +200,7 @@ export function ArchitectFilterBar({
                   type="button"
                   data-testid={`map-filter-tag-${entry.tag}`}
                   onClick={() => toggleTag(entry.tag)}
-                  className={`h-6 px-2.5 rounded-[6px] border font-mono text-[10.5px] font-medium cursor-pointer transition-colors ${
+                  className={`h-6 px-2.5 rounded-[6px] border font-mono text-[11px] font-medium cursor-pointer transition-colors ${
                     active
                       ? 'border-[var(--velum-accent)] bg-[var(--velum-accent)] text-[var(--velum-on-accent)] font-semibold'
                       : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -449,7 +449,7 @@ export function ArchitectRecordDrawer({
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[var(--velum-accent)] font-semibold">
+          <div className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-accent)] font-semibold">
             Model Record · {record?.kind || 'Component'}
           </div>
           <h3 className="font-display text-[15px] font-bold text-[var(--velum-ink)] truncate mt-0.5">
@@ -481,25 +481,25 @@ export function ArchitectRecordDrawer({
 
         <div className="grid grid-cols-2 gap-2.5">
           <div className="p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
-            <div className="text-[10px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Technology</div>
+            <div className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Technology</div>
             <div className="font-mono text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5 break-words whitespace-normal">
               {record?.technology || '—'}
             </div>
           </div>
           <div className="p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
-            <div className="text-[10px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Owner Team</div>
+            <div className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Owner Team</div>
             <div className="text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5 break-words whitespace-normal">
               {record?.owner || 'Platform Team'}
             </div>
           </div>
           <div className="p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
-            <div className="text-[10px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Criticality</div>
+            <div className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Criticality</div>
             <div className="text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5">
               {record?.criticality || 'Tier 2'}
             </div>
           </div>
           <div className="p-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)]">
-            <div className="text-[10px] uppercase tracking-wider text-[var(--velum-ink-muted)]">SLA / Status</div>
+            <div className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">SLA / Status</div>
             <div className="font-mono text-[11.5px] font-semibold text-[var(--velum-ink)] mt-0.5 break-words whitespace-normal">
               {record?.slaMetric || '—'} · {record?.status || 'production'}
             </div>
@@ -511,7 +511,7 @@ export function ArchitectRecordDrawer({
             {element.adrIds?.map((adrId) => (
               <span
                 key={adrId}
-                className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-mono text-[10px] font-semibold"
+                className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-mono text-[11px] font-semibold"
               >
                 {adrId}
               </span>
@@ -519,7 +519,7 @@ export function ArchitectRecordDrawer({
             {element.tags?.map((tag) => (
               <span
                 key={tag}
-                className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] font-mono text-[10px]"
+                className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] font-mono text-[11px]"
               >
                 #{tag}
               </span>
@@ -528,7 +528,7 @@ export function ArchitectRecordDrawer({
         )}
 
         <div className="space-y-2">
-          <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             Incoming Flows ({incoming.length})
           </div>
           {incoming.length === 0 ? (
@@ -545,7 +545,7 @@ export function ArchitectRecordDrawer({
                   <span className="font-medium text-[var(--velum-ink)] truncate">
                     {item.peer?.name || 'Upstream'}
                   </span>
-                  <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
+                  <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                     {item.label}
                   </span>
                 </button>
@@ -555,7 +555,7 @@ export function ArchitectRecordDrawer({
         </div>
 
         <div className="space-y-2">
-          <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             Downstream Calls ({outgoing.length})
           </div>
           {outgoing.length === 0 ? (
@@ -572,7 +572,7 @@ export function ArchitectRecordDrawer({
                   <span className="font-medium text-[var(--velum-ink)] truncate">
                     {item.peer?.name || 'Downstream'}
                   </span>
-                  <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
+                  <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                     {item.label}
                   </span>
                 </button>
@@ -810,11 +810,11 @@ export function ArchitectVerifyDrawer({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold uppercase border ${tone}`}
+                      className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold uppercase border ${tone}`}
                     >
                       {item.status}
                     </span>
-                    <span className="text-[10px] font-mono uppercase text-[var(--velum-ink-muted)]">
+                    <span className="text-[11px] font-mono uppercase text-[var(--velum-ink-muted)]">
                       {item.source === 'team' ? 'Team Rule' : item.category}
                     </span>
                   </div>

@@ -134,7 +134,7 @@ function createInitialGovernanceRecord(): PersistedGovernanceRecord {
         id: 'team_core',
         name: 'Core Product & Architecture',
         description: 'Default workspace owners and workshop facilitators',
-        memberEmails: ['anurudhpratapsingh870@gmail.com'],
+        memberEmails: ['owner@calque.local'],
         createdAt: new Date().toISOString(),
       },
     ],

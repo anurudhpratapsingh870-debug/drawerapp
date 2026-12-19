@@ -179,7 +179,7 @@ export function ColorStudioPopover({
               type="button"
               onClick={handleNativeEyeDropper}
               title="Sample anywhere on screen"
-              className="h-7 px-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] transition-colors cursor-pointer"
+              className="h-7 px-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium text-[var(--velum-ink-secondary)] transition-colors cursor-pointer"
             >
               Screen
             </button>
@@ -361,7 +361,7 @@ export function ColorStudioPopover({
 
         {/* Live WCAG Contrast Readout */}
         {value !== 'transparent' && (
-          <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[7px] bg-[var(--velum-surface-muted)]/75 text-[10.5px]">
+          <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[7px] bg-[var(--velum-surface-muted)]/75 text-[11px]">
             <span className="text-[var(--velum-ink-secondary)] font-mono-tabular">
               Contrast {bestContrast.toFixed(1)}:1{' '}
               <span className="text-[var(--velum-ink-muted)]">on {targetSurface}</span>
@@ -482,7 +482,7 @@ export function ColorStudioPopover({
                     key={s}
                     type="button"
                     onClick={() => onChangeShadow(s)}
-                    className={`px-2 py-1 rounded-[6px] text-[10.5px] capitalize transition-all cursor-pointer ${
+                    className={`px-2 py-1 rounded-[6px] text-[11px] capitalize transition-all cursor-pointer ${
                       shadow === s
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-[var(--velum-shadow-xs)]'
                         : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'

@@ -198,7 +198,7 @@ export function PlanItemInspector({
       headerExtra={
         sla.status !== 'none' ? (
           <span
-            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] text-[10px] font-mono font-semibold ${
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] text-[11px] font-mono font-semibold ${
               sla.status === 'breached'
                 ? 'bg-[var(--velum-danger-soft)] text-[var(--velum-danger)]'
                 : sla.status === 'at_risk'
@@ -350,7 +350,7 @@ export function PlanItemInspector({
               <button
                 type="button"
                 onClick={() => setCustomOwnerMode((v) => !v)}
-                className="font-mono text-[10px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] px-1.5 py-0.5 rounded hover:bg-[var(--velum-surface-muted)] shrink-0 cursor-pointer"
+                className="font-mono text-[11px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] px-1.5 py-0.5 rounded hover:bg-[var(--velum-surface-muted)] shrink-0 cursor-pointer"
               >
                 {customOwnerMode ? 'List' : 'Edit'}
               </button>
@@ -360,7 +360,7 @@ export function PlanItemInspector({
           <StudioPropertyRow label="Points">
             <div className="flex items-center gap-1.5 w-full">
               <div className="flex items-center gap-1 flex-1">
-                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">Est</span>
+                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">Est</span>
                 <input
                   type="number"
                   aria-label="Estimated points"
@@ -374,7 +374,7 @@ export function PlanItemInspector({
                 />
               </div>
               <div className="flex items-center gap-1 flex-1">
-                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">Act</span>
+                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">Act</span>
                 <input
                   type="number"
                   aria-label="Actual points"
@@ -419,7 +419,7 @@ export function PlanItemInspector({
           <StudioPropertyRow label="Schedule">
             <div className="flex items-center gap-1.5 w-full">
               <div className="flex items-center gap-1 flex-1">
-                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">W</span>
+                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">W</span>
                 <input
                   type="number"
                   aria-label="Start week"
@@ -435,7 +435,7 @@ export function PlanItemInspector({
                 />
               </div>
               <div className="flex items-center gap-1 flex-1">
-                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">Dur</span>
+                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">Dur</span>
                 <input
                   type="number"
                   aria-label="Duration weeks"
@@ -450,7 +450,7 @@ export function PlanItemInspector({
                   className="w-full h-7 rounded-[6px] border border-transparent hover:border-[var(--velum-border)] focus:border-[var(--velum-accent-brand)] bg-transparent hover:bg-[var(--velum-surface-muted)]/60 px-1.5 font-mono text-[12px] tabular-nums focus:outline-none"
                 />
               </div>
-              <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] shrink-0 tabular-nums">
+              <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] shrink-0 tabular-nums">
                 {formatWeekLabel(item.startWeek, state.quarterStartIso)}→{formatWeekLabel(item.startWeek + item.durationWeeks - 1, state.quarterStartIso)}
               </span>
             </div>
@@ -525,7 +525,7 @@ export function PlanItemInspector({
                     style={{ width: `${rollup.completionPct}%` }}
                   />
                 </div>
-                <div className="font-mono text-[10px] text-[var(--velum-ink-muted)] tabular-nums">
+                <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
                   Span: {formatWeekLabel(rollup.minStartWeek, state.quarterStartIso)} → {formatWeekLabel(Math.max(rollup.minStartWeek, rollup.maxEndWeek - 1), state.quarterStartIso)}
                 </div>
               </div>
@@ -536,7 +536,7 @@ export function PlanItemInspector({
         {/* Sub-Tasks Checklist */}
         <div className="pt-3 border-t border-[var(--velum-border)] space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Sub-Tasks ({subtaskProg.done}/{subtaskProg.total})
             </span>
             {subtaskProg.total > 0 && (
@@ -621,7 +621,7 @@ export function PlanItemInspector({
         {/* Customer Requests & ARR */}
         <div className="pt-3 border-t border-[var(--velum-border)] space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] inline-flex items-center gap-1">
+            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] inline-flex items-center gap-1">
               <DollarSign className="w-3 h-3 text-[var(--velum-pine)]" /> Customer Demand
             </span>
             <span className="font-mono text-[11px] font-semibold text-[var(--velum-pine)] tabular-nums">
@@ -689,7 +689,7 @@ export function PlanItemInspector({
         {/* Developer Links, Git Branch & Recurrence */}
         <div className="space-y-2 pt-3 border-t border-[var(--velum-border)]">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] inline-flex items-center gap-1">
+            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] inline-flex items-center gap-1">
               <GitBranch className="w-3 h-3" /> Developer &amp; Release Links
             </span>
             <button
@@ -787,11 +787,11 @@ export function PlanItemInspector({
         {/* Finish-to-Start Dependencies */}
         <div className="space-y-2.5 pt-3 border-t border-[var(--velum-border)]">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Blocked By ({item.dependencies.length})
             </span>
             {itemConflicts.length > 0 && (
-              <span className="font-mono text-[10px] uppercase text-[var(--velum-danger)] font-semibold">
+              <span className="font-mono text-[11px] uppercase text-[var(--velum-danger)] font-semibold">
                 {itemConflicts.length} overlap conflict
               </span>
             )}
@@ -817,7 +817,7 @@ export function PlanItemInspector({
                         {blocker.key} · {blocker.title}
                       </div>
                       {edge && (
-                        <div className="font-mono text-[10px] text-[var(--velum-danger)]">
+                        <div className="font-mono text-[11px] text-[var(--velum-danger)]">
                           Overlaps by {edge.overlapWeeks}w
                         </div>
                       )}
@@ -891,7 +891,7 @@ export function PlanItemInspector({
 
           {/* Downstream "Blocks" Management */}
           <div className="pt-2.5 mt-2 border-t border-[var(--velum-border)] space-y-2">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] block">
+            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] block">
               Blocks (Downstream · {downstreamBlockedItems.length})
             </span>
             {downstreamBlockedItems.length > 0 ? (
@@ -980,7 +980,7 @@ export function PlanItemInspector({
 
         {/* Cross-App Linked Calque Board */}
         <div className="space-y-2 pt-3 border-t border-[var(--velum-border)]">
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] block">
+          <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] block">
             Linked Calque Studio Board
           </span>
           <VelumSelect

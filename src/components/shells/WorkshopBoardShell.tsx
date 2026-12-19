@@ -448,7 +448,7 @@ export function WorkshopBoardShell({
 
         {/* FLOATING LEFT VERTICAL CREATION DOCK (Miro 48px + FigJam Tactile Swatch) */}
         {!zenMode && (
-          <aside
+          <div
             role="toolbar"
             aria-label="Workshop Creation Dock"
             data-testid="workshop-left-dock"
@@ -542,7 +542,7 @@ export function WorkshopBoardShell({
               }`}
             >
               <IconSticky className="w-[17px] h-[17px]" />
-              <span className="absolute bottom-[2px] right-[3.5px] text-[8px] font-mono-tabular opacity-60 leading-none">S</span>
+              <span className="absolute bottom-[2px] right-[3.5px] text-[11px] font-mono-tabular opacity-60 leading-none">S</span>
             </button>
 
             {/* 5. Categorized Shapes (Basic / Flowchart / Tech Cloud) */}
@@ -723,7 +723,7 @@ export function WorkshopBoardShell({
                 <IconSpark className="w-[17px] h-[17px]" />
               </button>
             )}
-          </aside>
+          </div>
         )}
 
         {/* 350ms DELAYED LEFT DOCK HOVER TOOLTIP */}
@@ -735,7 +735,7 @@ export function WorkshopBoardShell({
           >
             <span>{dockTooltip.label}</span>
             {dockTooltip.shortcut && (
-              <kbd className="px-1 py-0.5 rounded bg-[var(--velum-surface)]/15 font-mono-tabular text-[10px] leading-none">
+              <kbd className="px-1 py-0.5 rounded bg-[var(--velum-surface)]/15 font-mono-tabular text-[11px] leading-none">
                 {dockTooltip.shortcut}
               </kbd>
             )}
@@ -793,7 +793,7 @@ export function WorkshopBoardShell({
                     color: theme === 'dark' ? swatch.darkText : swatch.lightText,
                   }}
                 >
-                  <span className="text-[10.5px] font-semibold leading-none">{swatch.label.split(' ')[0]}</span>
+                  <span className="text-[11px] font-semibold leading-none">{swatch.label.split(' ')[0]}</span>
                 </button>
               ))}
             </div>
@@ -958,7 +958,7 @@ export function WorkshopBoardShell({
             {/* Stroke Width */}
             {onChangeStrokeWidth && (
               <div className="space-y-1 pt-1 border-t border-[var(--velum-border)]">
-                <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Stroke Thickness
                 </div>
                 <div className="grid grid-cols-4 gap-1">
@@ -1003,7 +1003,7 @@ export function WorkshopBoardShell({
 
             {/* Decorative Washi Tape Strip Stamps */}
             <div className="pt-1.5 border-t border-[var(--velum-border)] space-y-1.5">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Decorative Washi Tape
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -1324,7 +1324,7 @@ export function WorkshopBoardShell({
                   className="w-full p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 text-left cursor-pointer transition-colors"
                 >
                   <div className="text-[12px] font-semibold text-[var(--velum-ink)]">{tpl.title}</div>
-                  <div className="text-[10.5px] text-[var(--velum-ink-muted)] mt-0.5 line-clamp-2">
+                  <div className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5 line-clamp-2">
                     {tpl.description}
                   </div>
                 </button>
@@ -1409,7 +1409,7 @@ export function WorkshopBoardShell({
                   className="h-[62px] px-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] flex flex-col items-center justify-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] cursor-pointer transition-all"
                 >
                   <WorkshopShapeMiniIcon spec={spec} />
-                  <span className="text-[10px] font-medium leading-tight text-center line-clamp-1 max-w-full">
+                  <span className="text-[11px] font-medium leading-tight text-center line-clamp-1 max-w-full">
                     {spec.label}
                   </span>
                 </button>
@@ -1445,7 +1445,7 @@ export function WorkshopBoardShell({
             </div>
 
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
                 Live Emote Burst
               </div>
               <div className="grid grid-cols-5 gap-1.5">
@@ -1465,7 +1465,7 @@ export function WorkshopBoardShell({
             </div>
 
             <div className="pt-1 border-t border-[var(--velum-border)]">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
                 Drop Editorial Sticker on Board
               </div>
               <div className="grid grid-cols-5 gap-1.5">
@@ -1493,7 +1493,7 @@ export function WorkshopBoardShell({
             </div>
 
             <div className="pt-1 border-t border-[var(--velum-border)]">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
                 Arm Stamp Wheel to Tag Cards
               </div>
               <div className="grid grid-cols-4 gap-1">
@@ -1574,7 +1574,7 @@ export function WorkshopBoardShell({
                   className="calque-inspector absolute bottom-11 left-0 z-40 w-[260px] p-2.5 space-y-2"
                 >
                   <div className="flex items-center justify-between px-1">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                       Sections &amp; Frames ({workshopFrames.length})
                     </span>
                     <button
@@ -1607,14 +1607,14 @@ export function WorkshopBoardShell({
                           className="w-full px-2 py-1.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 hover:border-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)]/50 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
                         >
                           <span className="inline-flex items-center gap-1.5 min-w-0">
-                            <span className="w-5 h-5 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] text-[10px] font-mono-tabular font-bold flex items-center justify-center shrink-0">
+                            <span className="w-5 h-5 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] text-[11px] font-mono-tabular font-bold flex items-center justify-center shrink-0">
                               #{idx + 1}
                             </span>
                             <span className="text-[11.5px] font-medium text-[var(--velum-ink)] truncate">
                               {frame.frameName?.trim() || `Section ${idx + 1}`}
                             </span>
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                             <span>Jump</span>
                             <IconArrowRight size={11} />
                           </span>
@@ -1688,7 +1688,7 @@ export function WorkshopBoardShell({
                   className="absolute bottom-10 right-0 z-40 w-[290px] p-2.5 rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[var(--shadow-l3)] space-y-2"
                 >
                   <div className="flex items-center justify-between px-1 py-0.5">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                       Board Pages ({pages.filter((p) => !p.isDivider).length})
                     </span>
                     <div className="flex items-center gap-2">
@@ -1697,7 +1697,7 @@ export function WorkshopBoardShell({
                           type="button"
                           data-testid="workshop-add-page-divider-btn"
                           onClick={() => onAddPageDivider()}
-                          className="text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] cursor-pointer"
+                          className="text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] cursor-pointer"
                         >
                           + Divider
                         </button>
@@ -1720,7 +1720,7 @@ export function WorkshopBoardShell({
                         return (
                           <div
                             key={p.id}
-                            className="flex items-center gap-1.5 px-1.5 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
+                            className="flex items-center gap-1.5 px-1.5 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
                           >
                             <div className="flex-1 h-px bg-[var(--velum-border)]" />
                             <span>{p.name || 'Section'}</span>
@@ -1730,7 +1730,7 @@ export function WorkshopBoardShell({
                                 type="button"
                                 aria-label="Remove divider"
                                 onClick={() => onDeletePage(p.id)}
-                                className="text-[10px] hover:text-[var(--velum-danger)] cursor-pointer"
+                                className="text-[11px] hover:text-[var(--velum-danger)] cursor-pointer"
                               >
                                 ×
                               </button>
@@ -2057,7 +2057,7 @@ export function WorkshopBoardShell({
 
                   <div className="p-4 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10.5px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-secondary)]">
+                      <span className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-secondary)]">
                         Active Check-In Prompt ({selectedIcebreakerIdx + 1}/{ICEBREAKER_PROMPTS.length})
                       </span>
                       <button

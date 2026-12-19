@@ -35,7 +35,7 @@ export function LinkedSuiteSwitcher({
           onClick={() => {
             if (!peer.isCurrent) onSwitchScene(peer.id);
           }}
-          className={`h-[22px] px-1.5 rounded-[5px] text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+          className={`h-[22px] px-1.5 rounded-[5px] text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
             peer.isCurrent
               ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-2xs border border-[var(--velum-border)]'
               : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface)]/60'

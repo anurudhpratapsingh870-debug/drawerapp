@@ -411,7 +411,7 @@ export function SelectionQuickBar({
             data-testid="quickbar-ai-menu"
             className="absolute top-9.5 right-0 z-50 w-56 rounded-[10px] velum-menu-surface p-1.5 space-y-0.5 text-left"
           >
-            <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+            <div className="px-2 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               AI Selection Actions
             </div>
             {items
@@ -428,7 +428,7 @@ export function SelectionQuickBar({
                   className="w-full px-2 py-1.5 rounded-[7px] text-left hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent-ink)] transition-colors cursor-pointer"
                 >
                   <div className="text-[12px] font-medium text-[var(--velum-ink)]">{it.label}</div>
-                  <div className="text-[10.5px] text-[var(--velum-ink-muted)]">{it.hint}</div>
+                  <div className="text-[11px] text-[var(--velum-ink-muted)]">{it.hint}</div>
                 </button>
               ))}
           </div>
@@ -534,7 +534,7 @@ export function SelectionQuickBar({
                 className="absolute top-10 left-0 z-50 w-[204px] rounded-[8px] velum-menu-surface p-2 space-y-2 text-left"
               >
                 <div className="flex items-center justify-between px-0.5">
-                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     {isSingleSection ? 'Section Tint' : 'Sticky Swatches'}
                   </span>
                   <button
@@ -543,7 +543,7 @@ export function SelectionQuickBar({
                       setOpenMenu(null);
                       onOpenColorStudio('fill');
                     }}
-                    className="text-[10.5px] font-medium text-[var(--velum-accent)] hover:underline cursor-pointer"
+                    className="text-[11px] font-medium text-[var(--velum-accent)] hover:underline cursor-pointer"
                   >
                     Custom
                   </button>
@@ -778,7 +778,7 @@ export function SelectionQuickBar({
             </button>
           )}
           {isKanbanColumn && onSetKanbanWipLimit && (
-            <label className="inline-flex items-center gap-1 px-1.5 text-[10.5px] font-semibold text-[var(--velum-ink-muted)]">
+            <label className="inline-flex items-center gap-1 px-1.5 text-[11px] font-semibold text-[var(--velum-ink-muted)]">
               <span>WIP</span>
               <select
                 data-testid="quickbar-kanban-wip-select"
@@ -951,7 +951,7 @@ export function SelectionQuickBar({
                             <span>{primary.tableData.showSummary ? 'On' : 'Off'}</span>
                           </button>
                           <div className="space-y-1">
-                            <div className="text-[10px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] px-0.5">
+                            <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] px-0.5">
                               Filter Rows
                             </div>
                             <input
@@ -979,7 +979,7 @@ export function SelectionQuickBar({
                                       e.target.value === '' ? undefined : Number(e.target.value),
                                   })
                                 }
-                                className="w-24 h-7 px-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[10.5px] text-[var(--velum-ink)]"
+                                className="w-24 h-7 px-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[11px] text-[var(--velum-ink)]"
                               >
                                 <option value="">Column</option>
                                 {(primary.tableData.rows[0] || []).map((hdr, cIdx) => (
@@ -1010,7 +1010,7 @@ export function SelectionQuickBar({
                                     filterValue: '',
                                   })
                                 }
-                                className="w-full h-6 rounded-[6px] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                                className="w-full h-6 rounded-[6px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                               >
                                 Clear Active Filter
                               </button>
@@ -1106,7 +1106,7 @@ export function SelectionQuickBar({
                   data-testid="quickbar-ws-organize-popover"
                   className="absolute top-10 left-1/2 -translate-x-1/2 z-50 w-56 rounded-[8px] velum-menu-surface p-1.5 space-y-0.5 text-left"
                 >
-                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Magic Sort &amp; Cluster
                   </div>
                   {(
@@ -1479,7 +1479,7 @@ export function SelectionQuickBar({
               data-testid="quickbar-align-menu"
               className="absolute top-9.5 left-0 z-50 w-48 rounded-[16px] velum-menu-surface p-2 space-y-1.5 text-left"
             >
-              <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
                 Align
               </div>
               <div className="grid grid-cols-3 gap-1">
@@ -1509,7 +1509,7 @@ export function SelectionQuickBar({
               </div>
               {onDistribute && selectedElements.length >= 3 && (
                 <>
-                  <div className="border-t border-[var(--velum-border)] pt-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
+                  <div className="border-t border-[var(--velum-border)] pt-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
                     Distribute
                   </div>
                   <div className="grid grid-cols-2 gap-1">
@@ -1540,7 +1540,7 @@ export function SelectionQuickBar({
               )}
               {onMatchSize && selectedElements.length >= 2 && (
                 <>
-                  <div className="border-t border-[var(--velum-border)] pt-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
+                  <div className="border-t border-[var(--velum-border)] pt-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
                     Match Size
                   </div>
                   <div className="grid grid-cols-3 gap-1">
@@ -1569,7 +1569,7 @@ export function SelectionQuickBar({
               )}
               {onUniformSpacing && selectedElements.length >= 2 && (
                 <>
-                  <div className="border-t border-[var(--velum-border)] pt-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
+                  <div className="border-t border-[var(--velum-border)] pt-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
                     Uniform Gap (24px)
                   </div>
                   <div className="grid grid-cols-2 gap-1">
@@ -1991,7 +1991,7 @@ export function SelectionQuickBar({
                         className="w-full px-2.5 py-1.5 rounded-[8px] flex items-center justify-between text-[11.5px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
                       >
                         <span>{preset.label}</span>
-                        <span className="font-mono text-[10px] text-[var(--velum-accent)]">{preset.id}</span>
+                        <span className="font-mono text-[11px] text-[var(--velum-accent)]">{preset.id}</span>
                       </button>
                     ))}
                   </div>
@@ -2167,7 +2167,7 @@ export function SelectionQuickBar({
               >
                 {pages.length > 1 && (
                   <div>
-                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                       Board pages
                     </div>
                     {pages.map((pg) => (
@@ -2191,7 +2191,7 @@ export function SelectionQuickBar({
                 )}
                 {bookmarks.length > 0 && (
                   <div>
-                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                       Saved views
                     </div>
                     {bookmarks.map((bm) => (
@@ -2325,7 +2325,7 @@ export function SelectionQuickBar({
                   className="w-full px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center justify-between cursor-pointer"
                 >
                   <span>Bring to Front</span>
-                  <span className="text-[10px] font-mono opacity-60">]</span>
+                  <span className="text-[11px] font-mono opacity-60">]</span>
                 </button>
               )}
               {onSendToBack && (
@@ -2339,12 +2339,12 @@ export function SelectionQuickBar({
                   className="w-full px-2.5 py-1.5 rounded-[8px] text-[12px] font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] flex items-center justify-between cursor-pointer"
                 >
                   <span>Send to Back</span>
-                  <span className="text-[10px] font-mono opacity-60">[</span>
+                  <span className="text-[11px] font-mono opacity-60">[</span>
                 </button>
               )}
               {onSelectSimilar && (
                 <>
-                  <div className="border-t border-[var(--velum-border)] my-1 pt-1 px-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <div className="border-t border-[var(--velum-border)] my-1 pt-1 px-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Select Similar
                   </div>
                   {(
@@ -2444,7 +2444,7 @@ export function SelectionQuickBar({
           data-testid="selection-filter-strip"
           className="velum-instrument-rail flex flex-wrap items-center justify-center gap-1 px-2 py-1 text-[11px] text-[var(--velum-ink-secondary)]"
         >
-          <span className="text-[10px] uppercase tracking-[0.06em] font-semibold text-[var(--velum-ink-muted)] mr-0.5">
+          <span className="text-[11px] uppercase tracking-[0.06em] font-semibold text-[var(--velum-ink-muted)] mr-0.5">
             Keep
           </span>
           {categorySummary.shapesCount > 0 && categorySummary.shapesCount < categorySummary.total && (

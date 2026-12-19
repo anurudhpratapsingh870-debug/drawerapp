@@ -1,0 +1,297 @@
+/* ============================================================================
+ * CALQUE SCHEMA STUDIO — SCOPED ERASER.IO DESIGN SYSTEM TOKENS & UTILITIES
+ *
+ * Strictly scoped to `.schema-eraser-studio` (Light) and
+ * `.dark .schema-eraser-studio` (Dark) so Trace, Huddle, Plan, Frame, Flow,
+ * Atlas, Deck, and marketing pages remain 100% untouched.
+ * ============================================================================ */
+
+.schema-eraser-studio {
+  /* === SURFACES (Eraser.io exact) === */
+  --bg-page: #fcfbf9;
+  --bg-surface: #ffffff;
+  --bg-surface-low: #fdfdfd;
+  --bg-surface-cool: #f2fafb;
+  --bg-hover: #f2f6e8;
+  --bg-subtle: #f6f6f5;
+  --bg-inverse: #171717;
+  --bg-canvas-dot: #cfcec8;
+  --bg-canvas-line: #e8e7e2;
+  --bg-canvas-line-major: #d6d5cf;
+
+  /* === TEXT RAMP === */
+  --text-primary: #242424;
+  --text-variant: #3a3a3a;
+  --text-muted: #666666;
+  --text-subtle: #878787; /* Placeholders, keycaps, icons ONLY */
+  --text-on-inverse: #ffffff;
+
+  /* === BORDERS === */
+  --border-default: #d0d0d0;
+  --border-hairline: #ececec;
+  --border-strong: #a5a5a5;
+
+  /* === ACCENTS === */
+  --accent-blue: #2866df;
+  --accent-blue-soft: #2866df1c;
+  --accent-blue-hover: #1e54c2;
+  --accent-cyan: #00a9e5;
+  --accent-red: #ec2c40;
+  --accent-amber: #b4780a;
+  --accent-amber-soft: #b4780a1c;
+  --accent-green: #16803c;
+  --accent-green-soft: #16a34a1a;
+
+  /* === ELEVATION === */
+  --shadow-card: 0 1px 0 0 rgba(236, 236, 236, 0.5), 0 0 6px 0 rgba(23, 23, 23, 0.05);
+  --shadow-float: 0 1px 2px rgba(23, 23, 23, 0.06), 0 6px 20px rgba(23, 23, 23, 0.08);
+  --shadow-popover: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 8px 28px rgba(0, 0, 0, 0.12);
+
+  /* === RADII === */
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  /* === FONTS (exact Eraser.io Inter + JetBrains Mono stack) === */
+  --font-ui: "Inter", "Inter var", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-diagram-rough: "Excalifont", "Shantell Sans", "Kalam", cursive;
+  --font-diagram-clean: "Inter", "Inter var", system-ui, sans-serif;
+  --font-diagram-mono: "JetBrains Mono", "Cascadia", ui-monospace, Menlo, monospace;
+
+  /* === DIAGRAM SUBSTRATE === */
+  --er-ground: #fcfbf9;
+  --er-surface: #ffffff;
+  --er-text: #242424;
+  --er-line: #4a4a4a;
+
+  /* === CHECKERBOARD (Export Transparency Preview) === */
+  --er-checker-a: #f3f3f1;
+  --er-checker-b: #ffffff;
+
+  /* === MOTION === */
+  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 150ms;
+  --dur-norm: 200ms;
+
+  /* Remap existing --velum-* aliases ONLY inside Schema Studio so every child view
+     inherits exact Eraser.io monochrome chrome with zero CSS fork bugs */
+  --velum-bg: var(--bg-page);
+  --velum-canvas: var(--bg-page);
+  --velum-surface: var(--bg-surface);
+  --velum-surface-muted: var(--bg-subtle);
+  --velum-segment-track: var(--bg-subtle);
+  --velum-segment-active: var(--bg-surface);
+  --velum-border: var(--border-hairline);
+  --velum-border-strong: var(--border-default);
+  --velum-ink: var(--text-primary);
+  --velum-ink-secondary: var(--text-variant);
+  --velum-ink-muted: var(--text-muted);
+  --velum-accent: var(--accent-blue);
+  --velum-accent-hover: var(--accent-blue-hover);
+  --velum-accent-soft: var(--accent-blue-soft);
+  --velum-accent-ink: var(--accent-blue);
+  --velum-on-accent: #ffffff;
+  --shadow-l1: var(--shadow-card);
+  --shadow-l2: var(--shadow-float);
+
+  font-family: var(--font-ui);
+  letter-spacing: normal;
+  color: var(--text-primary);
+  background-color: var(--bg-page);
+}
+
+.dark .schema-eraser-studio,
+.schema-eraser-studio.dark {
+  --bg-page: #0f1013;
+  --bg-surface: #181a1f;
+  --bg-surface-low: #131418;
+  --bg-surface-cool: #141b22;
+  --bg-hover: #22252c;
+  --bg-subtle: #1f2128;
+  --bg-inverse: #f4f4f5;
+  --bg-canvas-dot: #313643;
+  --bg-canvas-line: #1f232c;
+  --bg-canvas-line-major: #2d323e;
+
+  --text-primary: #f6f6f6;
+  --text-variant: #d1d4dc;
+  --text-muted: #a3a8b4;
+  --text-subtle: #8b92a1;
+  --text-on-inverse: #111214;
+
+  --border-default: #2f333d;
+  --border-hairline: #22252d;
+  --border-strong: #4a505e;
+
+  --accent-blue: #3898ec;
+  --accent-blue-soft: #3898ec24;
+  --accent-blue-hover: #53aafa;
+  --accent-amber: #f59e0b;
+  --accent-amber-soft: #f59e0b24;
+  --accent-green: #22c55e;
+  --accent-green-soft: #22c55e20;
+
+  --shadow-card: 0 1px 0 0 rgba(255, 255, 255, 0.03), 0 0 8px 0 rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 10px 32px rgba(0, 0, 0, 0.6);
+
+  --er-ground: #0f1013;
+  --er-surface: #1a1d24;
+  --er-text: #eceef2;
+  --er-line: #b8bec9;
+
+  --er-checker-a: #16181d;
+  --er-checker-b: #1e2027;
+}
+
+/* Transparency checkerboard for Export modal preview */
+.er-checkerboard {
+  background-color: var(--er-checker-b);
+  background-image:
+    linear-gradient(45deg, var(--er-checker-a) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--er-checker-a) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--er-checker-a) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--er-checker-a) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+/* Scoped Eraser.io monochrome header chrome (Schema Studio ONLY) */
+.schema-eraser-studio.calque-header {
+  height: 44px;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+}
+
+.schema-eraser-studio .calque-btn-primary {
+  background-color: var(--bg-inverse) !important;
+  color: var(--text-on-inverse) !important;
+  border-color: var(--bg-inverse) !important;
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+.schema-eraser-studio .calque-btn-primary:hover {
+  opacity: 0.9;
+}
+
+.schema-eraser-studio .calque-btn-secondary {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  border-radius: var(--radius-md);
+}
+
+/* Crisp 3px keycap */
+.er-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 3px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+/* Subtle pulsing ring for Verify Report canvas element highlights */
+@keyframes er-verify-pulse {
+  0%, 100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.03);
+  }
+}
+
+.er-verify-highlight {
+  animation: er-verify-pulse 1.6s var(--ease-ui) infinite;
+}
+
+/* Smooth slide-in for mutually exclusive right drawers */
+@keyframes er-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.er-drawer-enter {
+  animation: er-drawer-in var(--dur-norm) var(--ease-ui);
+}
+
+/* Step 5: Subtle GPU-friendly motion (transform + opacity only, 150-220ms) */
+@keyframes er-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes er-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes er-shimmer {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.er-pop-in {
+  animation: er-pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+.er-fade-in {
+  animation: er-fade-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.er-shimmer {
+  animation: er-shimmer 1.25s ease-in-out infinite;
+}
+
+.schema-eraser-studio button:active:not(:disabled) {
+  transform: scale(0.985);
+  transition: transform 100ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .schema-eraser-studio *,
+  .schema-eraser-studio *::before,
+  .schema-eraser-studio *::after,
+  .er-shimmer,
+  .er-pop-in,
+  .er-fade-in {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

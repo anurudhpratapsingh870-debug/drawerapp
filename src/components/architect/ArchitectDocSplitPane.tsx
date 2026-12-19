@@ -192,24 +192,24 @@ export function ArchitectDocSplitPane({
       onPointerDown={(e) => e.stopPropagation()}
       className="h-full flex flex-col bg-[var(--velum-surface)] border-r border-[var(--velum-border)] select-text"
     >
-      {/* Doc Header Bar */}
-      <div className="h-10 px-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0 overflow-x-auto no-scrollbar">
-        <div className="flex items-center gap-2 min-w-0 shrink-0">
-          <IconFileText className="w-3.5 h-3.5 text-[var(--velum-accent)] shrink-0" />
-          <span className="text-[12px] font-semibold text-[var(--velum-ink)] whitespace-nowrap">
-            Design Doc
+      {/* Doc Header Bar (compact Eraser.io chrome — zero clipping in Split mode) */}
+      <div className="h-10 px-2.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between gap-1.5 shrink-0 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0 shrink">
+          <IconFileText className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] shrink-0" />
+          <span className="hidden xl:inline text-[12px] font-semibold text-[var(--velum-ink)] whitespace-nowrap">
+            Doc
           </span>
-          <div className="inline-flex items-center p-0.5 rounded-[6px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] shrink-0">
+          <div className="inline-flex items-center p-0.5 rounded-[5px] bg-[var(--velum-segment-track)] shrink-0">
             {(['preview', 'write'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 data-testid={`architect-doc-mode-${m}`}
                 onClick={() => setDocMode(m)}
-                className={`h-5 px-2 rounded-[4px] text-[11px] font-medium capitalize whitespace-nowrap cursor-pointer transition-colors ${
+                className={`h-5.5 px-2 rounded-[3px] text-[11px] font-medium capitalize whitespace-nowrap cursor-pointer transition-colors ${
                   docMode === m
-                    ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold'
-                    : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                    ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
+                    : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                 }`}
               >
                 {m}
@@ -221,7 +221,7 @@ export function ArchitectDocSplitPane({
               type="button"
               data-testid="architect-doc-outline-toggle"
               onClick={() => setShowOutline((v) => !v)}
-              className={`h-6 px-2 rounded-[6px] border text-[10.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+              className={`h-6 px-2 rounded-[5px] border text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors shrink-0 ${
                 showOutline
                   ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -237,7 +237,7 @@ export function ArchitectDocSplitPane({
             type="button"
             data-testid="architect-doc-embed-btn"
             onClick={handleInsertDiagramEmbed}
-            className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
+            className="h-6.5 px-2 rounded-[5px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
           >
             + Embed
           </button>
@@ -245,10 +245,10 @@ export function ArchitectDocSplitPane({
             type="button"
             data-testid="architect-doc-generate-btn"
             onClick={handleGenerateFromCanvas}
-            className="h-6.5 px-2 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:opacity-90 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            className="h-6.5 px-2.5 rounded-[5px] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] hover:opacity-90 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <IconSpark className="w-3 h-3" />
-            <span>Sync Canvas</span>
+            <span>Sync</span>
           </button>
           <button
             type="button"
@@ -281,11 +281,11 @@ export function ArchitectDocSplitPane({
           className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 max-h-36 overflow-y-auto velum-thin-scroll shrink-0"
         >
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               Document Outline
             </span>
             {checklistStats.total > 0 && (
-              <span className="font-mono-tabular text-[10px] text-[var(--velum-ink-muted)]">
+              <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
                 Checklist {checklistStats.done}/{checklistStats.total}
               </span>
             )}
@@ -319,7 +319,7 @@ export function ArchitectDocSplitPane({
               type="button"
               data-testid={`architect-doc-insert-${blk.id}`}
               onClick={() => onChangeMarkdown(`${effectiveMarkdown.trimEnd()}\n${blk.snippet.trimStart()}`)}
-              className="h-5.5 px-2 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer"
+              className="h-5.5 px-2 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer"
             >
               {blk.label}
             </button>
@@ -387,7 +387,7 @@ export function ArchitectDocSplitPane({
                     className={`my-3 rounded-[8px] border ${st.border} ${st.bg} px-3.5 py-2.5 space-y-1`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className={`font-mono text-[10px] font-bold tracking-[0.06em] ${st.badge}`}>
+                      <span className={`font-mono text-[11px] font-bold tracking-[0.06em] ${st.badge}`}>
                         {st.label}
                       </span>
                       <span className="text-[12.5px] font-semibold text-[var(--velum-ink)]">
@@ -413,7 +413,7 @@ export function ArchitectDocSplitPane({
                     className="my-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-bg)] overflow-hidden"
                   >
                     <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wide text-[var(--velum-ink-muted)]">
+                      <span className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--velum-ink-muted)]">
                         {block.language}
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -422,7 +422,7 @@ export function ArchitectDocSplitPane({
                             type="button"
                             data-testid={`doc-compile-dsl-btn-${idx}`}
                             onClick={() => onCompileDslSnippet?.(block.code)}
-                            className="h-5.5 px-2 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                            className="h-5.5 px-2 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                           >
                             <IconPlay className="w-2.5 h-2.5" />
                             <span>Compile to Canvas</span>
@@ -431,7 +431,7 @@ export function ArchitectDocSplitPane({
                         <button
                           type="button"
                           onClick={() => void handleCopyText(block.code, copyKey)}
-                          className="h-5.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 cursor-pointer"
+                          className="h-5.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface)] text-[11px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 cursor-pointer"
                         >
                           {copiedId === copyKey ? (
                             <>
@@ -541,7 +541,7 @@ export function ArchitectDocSplitPane({
                       <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--velum-ink)] truncate">
                         <IconLayers className="w-3.5 h-3.5 text-[var(--velum-accent)] shrink-0" />
                         <span className="truncate">{block.caption}</span>
-                        <span className="font-mono-tabular text-[10px] font-normal text-[var(--velum-ink-muted)] shrink-0">
+                        <span className="font-mono-tabular text-[11px] font-normal text-[var(--velum-ink-muted)] shrink-0">
                           ({activeCount} items)
                         </span>
                       </div>

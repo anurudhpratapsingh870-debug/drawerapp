@@ -270,7 +270,7 @@ export function FlowSopView({
                 <div className="rounded-[10px] border border-[var(--velum-border)] overflow-x-auto velum-thin-scroll bg-[var(--velum-surface)]">
                   <table className="w-full min-w-[560px] text-left text-[13px] border-collapse">
                     <thead>
-                      <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[10.5px] uppercase text-[var(--velum-ink-secondary)]">
+                      <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[11px] uppercase text-[var(--velum-ink-secondary)]">
                         <th className="px-4 py-2.5">Actor Swimlane</th>
                         <th className="px-4 py-2.5">Responsible Role</th>
                         <th className="px-4 py-2.5">Staff</th>
@@ -395,7 +395,7 @@ export function FlowSopView({
             {/* Launch New Run Bar */}
             <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 flex flex-col sm:flex-row gap-3 items-end">
               <label className="flex-1 w-full space-y-1">
-                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                   New Checklist Run Name
                 </span>
                 <input
@@ -407,7 +407,7 @@ export function FlowSopView({
                 />
               </label>
               <label className="w-full sm:w-44 space-y-1">
-                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                   Operator
                 </span>
                 <input
@@ -497,7 +497,7 @@ export function FlowSopView({
                         </div>
 
                         {node?.auditEvidence && (
-                          <div className="font-mono text-[10.5px] text-[var(--velum-ink-secondary)]">
+                          <div className="font-mono text-[11px] text-[var(--velum-ink-secondary)]">
                             Required Evidence: {node.auditEvidence}
                           </div>
                         )}
@@ -516,7 +516,7 @@ export function FlowSopView({
 
                         {outs.length > 1 && (
                           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                            <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                            <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                               Branch Decision:
                             </span>
                             {outs.map((edge) => (
@@ -576,7 +576,7 @@ export function FlowSopView({
                         <div className="font-mono text-[11px] text-[var(--velum-ink-muted)]">{item.detail}</div>
                       </div>
                       <span
-                        className={`font-mono text-[10.5px] uppercase font-bold ${
+                        className={`font-mono text-[11px] uppercase font-bold ${
                           item.change === 'added'
                             ? 'text-[var(--velum-pine)]'
                             : item.change === 'removed'

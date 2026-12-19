@@ -98,7 +98,7 @@ export function WorkshopCommentsDrawer({
         <div className="flex items-center gap-2 text-[12.5px] font-semibold">
           <IconComment className="w-4 h-4 text-[var(--velum-accent)]" />
           <span>Comments &amp; Inbox</span>
-          <span className="font-mono-tabular text-[10.5px] px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]">
+          <span className="font-mono-tabular text-[11px] px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)]">
             {comments.length}
           </span>
         </div>
@@ -175,7 +175,7 @@ export function WorkshopCommentsDrawer({
               type="button"
               data-testid="comments-mine-toggle"
               onClick={() => setOnlyMine((v) => !v)}
-              className={`h-7 px-2 rounded-[6px] border text-[10.5px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+              className={`h-7 px-2 rounded-[6px] border text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                 onlyMine
                   ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -238,7 +238,7 @@ export function WorkshopCommentsDrawer({
                     <span className="font-semibold text-[var(--velum-ink)] truncate">
                       {notif.title}
                     </span>
-                    <span className="font-mono-tabular text-[10px] text-[var(--velum-ink-muted)] shrink-0">
+                    <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                       {notif.timestamp}
                     </span>
                   </div>
@@ -280,7 +280,7 @@ export function WorkshopCommentsDrawer({
                 <button
                   type="button"
                   onClick={() => onToggleResolveComment(cmt.id)}
-                  className="text-[10.5px] font-medium px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] text-[var(--velum-ink-secondary)] cursor-pointer shrink-0"
+                  className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] text-[var(--velum-ink-secondary)] cursor-pointer shrink-0"
                 >
                   {cmt.resolved ? 'Reopen' : 'Resolve'}
                 </button>
@@ -314,7 +314,7 @@ export function WorkshopCommentsDrawer({
                       type="button"
                       data-testid={`drawer-comment-react-${cmt.id}-${emoji}`}
                       onClick={() => onToggleCommentReaction(cmt.id, emoji)}
-                      className={`h-6 px-1.5 rounded-[6px] text-[10.5px] inline-flex items-center gap-1 border cursor-pointer ${
+                      className={`h-6 px-1.5 rounded-[6px] text-[11px] inline-flex items-center gap-1 border cursor-pointer ${
                         reacted
                           ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
                           : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)]'
@@ -322,7 +322,7 @@ export function WorkshopCommentsDrawer({
                     >
                       <span>{emoji}</span>
                       {users.length > 0 && (
-                        <span className="font-mono-tabular text-[10px]">{users.length}</span>
+                        <span className="font-mono-tabular text-[11px]">{users.length}</span>
                       )}
                     </button>
                   );

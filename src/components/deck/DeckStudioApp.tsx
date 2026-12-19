@@ -75,6 +75,7 @@ import {
   DeckSlashCommandModal,
 } from './DeckModalsAndPanels';
 import { DeckAiCommandBar } from './DeckAiCommandBar';
+import { authorizedFetch } from '../../services/clientAuth';
 
 export interface DeckStudioAppProps {
   scene: SceneDocument;
@@ -559,7 +560,7 @@ export function DeckStudioApp({
         stats: `${(b.elements || []).length} canvas elements · updated ${b.updatedAt}`,
       }));
 
-      const resp = await fetch('/api/ai/studio-assist', {
+      const resp = await authorizedFetch('/api/ai/studio-assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -643,7 +644,7 @@ export function DeckStudioApp({
         )
         .join('\n');
       const workspaceMetrics = extractDeckWorkspaceMetrics(allScenes, scene.id);
-      const resp = await fetch('/api/ai/studio-assist', {
+      const resp = await authorizedFetch('/api/ai/studio-assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -683,7 +684,7 @@ export function DeckStudioApp({
     setCopilotLoading(true);
     setCopilotError(null);
     try {
-      const resp = await fetch('/api/ai/studio-assist', {
+      const resp = await authorizedFetch('/api/ai/studio-assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -741,6 +742,7 @@ export function DeckStudioApp({
       data-testid="deck-studio-app"
       className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
+      <h1 className="sr-only">Calque Deck — {scene.title}</h1>
       {/* DEDICATED CALQUE DECK TOP BAR (44px Unified Chrome) */}
       <StudioTopBar
         testId="deck-top-bar"
@@ -771,12 +773,12 @@ export function DeckStudioApp({
                   className="h-7 px-2 rounded-[7px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] border border-[var(--velum-border)] flex items-center gap-1.5 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <VelumStudioEmblem size={14} app="deck" />
-                  <span className="font-mono text-[10px] uppercase tracking-[0.06em]">Deck</span>
+                  <span className="font-mono text-[11px] uppercase tracking-[0.06em]">Deck</span>
                   <IconChevronDown size={12} className="opacity-60" />
                 </button>
               }
             >
-              <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="px-2 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Calque Decks ({deckBoards.length})
               </div>
               <div className="max-h-40 overflow-y-auto velum-thin-scroll space-y-0.5 my-1">
@@ -800,7 +802,7 @@ export function DeckStudioApp({
                 ))}
               </div>
 
-              <div className="px-2 pt-2 pb-1 border-t border-[var(--velum-border)] font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <div className="px-2 pt-2 pb-1 border-t border-[var(--velum-border)] font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Load Deck Starter Template
               </div>
               <div className="space-y-0.5 mb-1">
@@ -1004,7 +1006,7 @@ export function DeckStudioApp({
                 >
                   <span>Readability Audit</span>
                   {readabilityIssues.length > 0 && (
-                    <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] tabular-nums">
+                    <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
                       ({readabilityIssues.length})
                     </span>
                   )}
@@ -1085,7 +1087,7 @@ export function DeckStudioApp({
             <div className="max-w-6xl mx-auto space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Slide Sorter Contact Sheet · {filteredGridSlides.length} / {deckState.slides.length} Slides · Drag cards to reorder
                   </div>
                   <h2 className="text-[18px] font-bold mt-0.5">{scene.title}</h2>
@@ -1182,14 +1184,14 @@ export function DeckStudioApp({
                             : 'bg-[#ffffff] text-[#000000] border-[#e6e6e6]'
                         }`}
                       >
-                        <div className="font-mono text-[9px] uppercase tracking-[0.06em] opacity-60 flex justify-between">
+                        <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-60 flex justify-between">
                           <span className="truncate">{slide.layout}</span>
                           <span>#{idx + 1}</span>
                         </div>
                         <div className="text-[13px] font-bold leading-snug line-clamp-2">
                           {slide.title}
                         </div>
-                        <div className="font-mono text-[9px] opacity-55 truncate">
+                        <div className="font-mono text-[11px] opacity-55 truncate">
                           {slide.portal
                             ? 'Live Calque Portal'
                             : slide.chartData
@@ -1251,7 +1253,7 @@ export function DeckStudioApp({
             {/* LEFT VERTICAL SLIDE THUMBNAIL RAIL (Desktop & Tablet) */}
             <aside className="hidden md:flex w-[220px] shrink-0 border-r border-[var(--velum-border)] bg-[var(--velum-surface)] flex-col overflow-hidden">
               <div className="px-3 py-2.5 border-b border-[var(--velum-border)] flex items-center justify-between">
-                <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Slides ({deckState.slides.length})
                 </span>
                 <div className="flex items-center gap-1">
@@ -1277,7 +1279,7 @@ export function DeckStudioApp({
                         aria-label="Choose slide layout template"
                         aria-expanded={addSlideMenuOpen}
                         onClick={() => setAddSlideMenuOpen((v) => !v)}
-                        className="h-5 w-5 rounded-[5px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[10px] flex items-center justify-center cursor-pointer transition-colors"
+                        className="h-5 w-5 rounded-[5px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] flex items-center justify-center cursor-pointer transition-colors"
                       >
                         ▾
                       </button>
@@ -1419,7 +1421,7 @@ export function DeckStudioApp({
                             : 'border-[var(--velum-border)] hover:border-[var(--velum-border-strong)]'
                         } ${slide.hidden ? 'opacity-50' : ''}`}
                       >
-                        <div className="flex items-center justify-between text-[10px] text-[var(--velum-ink-muted)] mb-1">
+                        <div className="flex items-center justify-between text-[11px] text-[var(--velum-ink-muted)] mb-1">
                           <span className="font-mono tabular-nums">{String(idx + 1).padStart(2, '0')}</span>
                           <span className="capitalize">{slide.layout}</span>
                         </div>
@@ -1456,12 +1458,12 @@ export function DeckStudioApp({
               <div className={`flex-1 min-w-0 overflow-y-auto velum-thin-scroll bg-[var(--velum-canvas-bg)] p-4 sm:p-6 ${deckState.mode === 'notes' ? 'pb-36' : 'pb-28'} flex flex-col items-center gap-4`}>
                 {/* Format Toggle (16:9 Fixed Slide vs Fluid Card Scroll) + Brand Kit quick info */}
                 <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                  <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     <span>
                       {activeSlide.status || 'draft'} · {activeSlide.owner || 'Team'}
                       {deckState.brandKit.locked ? ' · Brand Locked' : ''}
                     </span>
-                    <span data-testid="deck-speaking-budget" className="hidden sm:inline tabular-nums opacity-80">
+                    <span data-testid="deck-speaking-budget" className="hidden sm:inline tabular-nums">
                       · ~{speakingBudget.formattedTotal} deck
                     </span>
                     {(activeSlide.poll || (activeSlide.wordCloudEntries && activeSlide.wordCloudEntries.length > 0)) && (
@@ -1538,7 +1540,7 @@ export function DeckStudioApp({
                       className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-3 gap-4"
                     >
                       <div className="lg:col-span-2 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-2.5">
-                        <div className="flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                        <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                           <span>Speaker Notes · Slide {activeSlideIndex + 1}</span>
                           <span className="tabular-nums">
                             {notesWordCount} words · ~{estSeconds}s
@@ -1561,7 +1563,7 @@ export function DeckStudioApp({
 
                       <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-4 space-y-2.5">
                         <div className="flex items-center justify-between">
-                          <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                             Walkthrough Chapters ({deckState.walkthroughChapters.length})
                           </span>
                         </div>
@@ -1578,7 +1580,7 @@ export function DeckStudioApp({
                                 onClick={() => setActiveSlideId(ch.slideId)}
                                 className="w-full text-left px-2.5 py-2 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] text-[12px] cursor-pointer transition-colors"
                               >
-                                <div className="flex items-center justify-between font-mono text-[10px] text-[var(--velum-ink-muted)]">
+                                <div className="flex items-center justify-between font-mono text-[11px] text-[var(--velum-ink-muted)]">
                                   <span>{formatClock(ch.timestampSec)}</span>
                                   <span className="truncate ml-2">{ch.slideTitle}</span>
                                 </div>
@@ -1779,7 +1781,7 @@ export function DeckStudioApp({
                       className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40 p-3 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                        <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                           {appName} · {board.updatedAt}
                         </div>
                         <div className="font-semibold truncate">{board.title}</div>
@@ -1841,7 +1843,7 @@ export function DeckStudioApp({
             </div>
             <div className="p-5 space-y-4 text-[13px] max-h-[75vh] overflow-y-auto velum-thin-scroll">
               <label className="block space-y-1.5">
-                <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Executive Brief / PRD / Meeting Notes
                 </span>
                 <textarea
@@ -1856,7 +1858,7 @@ export function DeckStudioApp({
 
               {portalBoards.length > 0 && (
                 <div className="space-y-1.5">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Include Live Workspace Boards ({aiSelectedBoardIds.length || `auto ${Math.min(8, portalBoards.length)}`})
                   </span>
                   <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto velum-thin-scroll pr-1">
@@ -2038,7 +2040,7 @@ export function DeckStudioApp({
 
               {/* PPTX & Markdown Import */}
               <div className="pt-3 border-t border-[var(--velum-border)] space-y-2.5">
-                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Import .PPTX or Markdown Slides
                 </div>
                 <label className="block rounded-[8px] border border-dashed border-[var(--velum-border-strong)] p-3 text-center cursor-pointer hover:border-[var(--velum-accent-brand)] transition-colors">

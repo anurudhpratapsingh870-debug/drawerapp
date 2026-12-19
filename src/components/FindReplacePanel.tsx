@@ -171,7 +171,7 @@ export function FindReplacePanel({
               key={f.id}
               type="button"
               onClick={() => setFieldFilter(f.id)}
-              className={`h-6 rounded-[5px] text-[10.5px] font-medium transition-colors cursor-pointer ${
+              className={`h-6 rounded-[5px] text-[11px] font-medium transition-colors cursor-pointer ${
                 fieldFilter === f.id
                   ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
                   : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'

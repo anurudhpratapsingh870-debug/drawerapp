@@ -53,8 +53,8 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-          globIgnores: ['assets/aistudio/**'],
-          maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+          globIgnores: ['assets/aistudio/**', 'fonts/excalidraw/Xiaolai/**'],
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         },
         devOptions: {
           enabled: false,
@@ -120,6 +120,11 @@ export default defineConfig(() => {
                 name: 'vendor-excalidraw',
                 test: /node_modules[\\/]@excalidraw[\\/]/,
                 priority: 10,
+              },
+              {
+                name: 'studio-templates',
+                test: /src[\\/]utils[\\/]canvasTemplates\.ts/,
+                priority: 12,
               },
             ],
           },

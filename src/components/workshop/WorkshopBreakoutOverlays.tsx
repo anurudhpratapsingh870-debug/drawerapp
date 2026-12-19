@@ -178,14 +178,14 @@ export function WorkshopBreakoutOverlays({
                 type="button"
                 data-testid="spotlight-banner-summon-btn"
                 onClick={onSummonAll}
-                className="h-6 px-2 rounded-[6px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[10.5px] font-semibold cursor-pointer whitespace-nowrap"
+                className="h-6 px-2 rounded-[6px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
               >
                 Summon All
               </button>
               <button
                 type="button"
                 onClick={onToggleSpotlight}
-                className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
+                className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
               >
                 End Spotlight
               </button>
@@ -196,7 +196,7 @@ export function WorkshopBreakoutOverlays({
                 type="button"
                 data-testid="spotlight-toggle-follow-btn"
                 onClick={onToggleFollowSpotlight}
-                className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] text-[10.5px] font-medium text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
+                className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
               >
                 {followSpotlight ? 'Stop Following' : 'Follow Presenter'}
               </button>
@@ -204,7 +204,7 @@ export function WorkshopBreakoutOverlays({
                 type="button"
                 data-testid="spotlight-take-lead-btn"
                 onClick={onTakeLead}
-                className="h-6 px-2 rounded-[6px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[10.5px] font-semibold cursor-pointer whitespace-nowrap"
+                className="h-6 px-2 rounded-[6px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[11px] font-semibold cursor-pointer whitespace-nowrap"
               >
                 Take the Lead
               </button>

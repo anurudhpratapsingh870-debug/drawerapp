@@ -1,0 +1,61 @@
+{
+  "name": "landing_roadmap",
+  "path": "/roadmap",
+  "mode": "light",
+  "violations": [
+    {
+      "id": "heading-order",
+      "impact": "moderate",
+      "help": "Heading levels should only increase by one",
+      "nodes": 1,
+      "targets": [
+        ".lg\\:col-span-2.space-y-4:nth-child(2) > h3"
+      ],
+      "summary": [
+        "Fix any of the following: Heading order invalid"
+      ]
+    },
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "help": "Elements must have their visible text as part of their accessible name",
+      "nodes": 19,
+      "targets": [
+        ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .flex-1.space-y-2\\.5 > .p-3\\.5.rounded-\\[10px\\].items-start:nth-child(1) > .gap-1.min-h-\\[30px\\].px-2\\.5",
+        ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .flex-1.space-y-2\\.5 > .p-3\\.5.rounded-\\[10px\\].items-start:nth-child(2) > .gap-1.min-h-\\[30px\\].px-2\\.5",
+        ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .flex-1.space-y-2\\.5 > .p-3\\.5.rounded-\\[10px\\].items-start:nth-child(3) > .gap-1.min-h-\\[30px\\].px-2\\.5"
+      ],
+      "summary": [
+        "Fix any of the following: Text inside the element is not included in the accessible name"
+      ]
+    },
+    {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+        "html"
+      ],
+      "summary": [
+        "Fix all of the following: Document does not have a main landmark"
+      ]
+    },
+    {
+      "id": "region",
+      "impact": "moderate",
+      "help": "All page content should be contained by landmarks",
+      "nodes": 29,
+      "targets": [
+        ".md\\:flex-row > .space-y-2\\.5",
+        "input",
+        ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .pb-3.mb-3.border-b > div > .text-\\[15px\\].font-sans.gap-2 > span:nth-child(2)"
+      ],
+      "summary": [
+        "Fix any of the following: Some page content is not contained by landmarks"
+      ]
+    }
+  ],
+  "passes": 29,
+  "incomplete": 0
+}

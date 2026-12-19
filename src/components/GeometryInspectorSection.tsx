@@ -284,7 +284,7 @@ export function GeometryInspectorSection({
             key={field.key}
             className="flex items-center gap-1.5 px-2 py-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] border border-transparent focus-within:border-[var(--velum-accent)] focus-within:bg-[var(--velum-surface)] transition-colors"
           >
-            <span className="text-[10px] font-mono-tabular text-[var(--velum-ink-muted)]">{field.label}</span>
+            <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">{field.label}</span>
             <input
               type="text"
               inputMode="decimal"
@@ -320,7 +320,7 @@ export function GeometryInspectorSection({
       </div>
 
       <label className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-[8px] bg-[var(--velum-surface-muted)] border border-transparent focus-within:border-[var(--velum-accent)] focus-within:bg-[var(--velum-surface)] transition-colors">
-        <span className="text-[10.5px] font-medium text-[var(--velum-ink-muted)]">Rotation</span>
+        <span className="text-[11px] font-medium text-[var(--velum-ink-muted)]">Rotation</span>
         <div className="flex items-center gap-0.5">
           <input
             type="text"
@@ -352,7 +352,7 @@ export function GeometryInspectorSection({
             }}
             className="w-12 text-right bg-transparent text-[11px] font-mono-tabular text-[var(--velum-ink)] focus:outline-none disabled:opacity-50"
           />
-          <span className="text-[10.5px] font-mono-tabular text-[var(--velum-ink-muted)]">°</span>
+          <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">°</span>
         </div>
       </label>
 
@@ -377,7 +377,7 @@ export function GeometryInspectorSection({
                     imageCrop: undefined,
                   });
                 }}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[10px] font-medium transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-medium transition-colors cursor-pointer"
               >
                 <IconRotateCcw className="w-2.5 h-2.5" />
                 <span>Reset</span>
@@ -390,7 +390,7 @@ export function GeometryInspectorSection({
                 key={m}
                 type="button"
                 onClick={() => onCommitSinglePatch({ imageMask: m })}
-                className={`py-1 rounded-[6px] text-[10px] capitalize transition-all cursor-pointer ${
+                className={`py-1 rounded-[6px] text-[11px] capitalize transition-all cursor-pointer ${
                   (single.imageMask || 'rect') === m
                     ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-[var(--velum-shadow-xs)]'
                     : 'text-[var(--velum-ink-secondary)] font-medium'

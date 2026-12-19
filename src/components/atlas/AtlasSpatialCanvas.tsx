@@ -220,7 +220,7 @@ export function AtlasSpatialCanvas({
             style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
             className="absolute z-[5] rounded-[10px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface-muted)]/50 pointer-events-none"
           >
-            <div className="px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] truncate">
+            <div className="px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] truncate">
               {b.label}
             </div>
           </div>
@@ -517,7 +517,7 @@ export function AtlasSpatialCanvas({
               } ${dimmed ? 'opacity-25' : 'opacity-100'}`}
             >
               {/* Top line: priority + owner + checklist/org rollup */}
-              <div className="flex items-center justify-between gap-1 font-mono text-[9.5px] opacity-80">
+              <div className="flex items-center justify-between gap-1 font-mono text-[11px]">
                 <span className="flex items-center gap-1 truncate">
                   <span
                     className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -555,7 +555,7 @@ export function AtlasSpatialCanvas({
 
               {/* Optional SRE / SLA Micro-Strip or Roll-up checklist bar */}
               {(node.slaMetric || node.serviceTier) ? (
-                <div className="flex items-center justify-between gap-1 font-mono text-[8.5px] pt-0.5">
+                <div className="flex items-center justify-between gap-1 font-mono text-[11px] pt-0.5">
                   {node.serviceTier && (
                     <span className="px-1 rounded bg-[#000000]/10 font-bold whitespace-nowrap shrink-0">
                       {node.serviceTier}
@@ -603,7 +603,7 @@ export function AtlasSpatialCanvas({
                       : rect.side === 'left'
                       ? '-left-3 top-1/2 -translate-y-1/2'
                       : '-right-3 top-1/2 -translate-y-1/2'
-                  } min-w-[22px] h-[22px] px-1 rounded-full bg-[#ffffff] text-[#000000] border border-[#000000]/35 hover:border-[#000000] font-mono text-[10px] font-bold flex items-center justify-center shadow-sm cursor-pointer`}
+                  } min-w-[22px] h-[22px] px-1 rounded-full bg-[#ffffff] text-[#000000] border border-[#000000]/35 hover:border-[#000000] font-mono text-[11px] font-bold flex items-center justify-center shadow-sm cursor-pointer`}
                 >
                   {node.collapsed ? `+${hiddenCount}` : '−'}
                 </button>
@@ -639,7 +639,7 @@ export function AtlasSpatialCanvas({
           data-testid="atlas-floating-dock"
           className="sticky top-3 left-3 w-fit max-w-md z-30 ml-3 mt-3 p-2.5 rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-elevated)] text-[var(--velum-ink)] shadow-[var(--shadow-l2)] space-y-1.5"
         >
-          <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+          <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             Parking Lot Topics ({floatingNodes.length})
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -662,7 +662,7 @@ export function AtlasSpatialCanvas({
                       selectedNodeId && selectedNodeId !== fn.id ? selectedNodeId : state.rootId;
                     onDockFloatingNode(fn.id, dockTarget);
                   }}
-                  className="font-mono text-[10px] underline cursor-pointer"
+                  className="font-mono text-[11px] underline cursor-pointer"
                 >
                   Dock
                 </button>
@@ -686,7 +686,7 @@ export function AtlasSpatialCanvas({
               type="button"
               data-testid="atlas-spatial-clear-filter-btn"
               onClick={onClearFilters}
-              className="calque-btn-secondary !h-6 !px-2.5 !text-[10.5px] font-mono"
+              className="calque-btn-secondary !h-6 !px-2.5 !text-[11px] font-mono"
             >
               Clear Filter
             </button>
@@ -700,7 +700,7 @@ export function AtlasSpatialCanvas({
         <div className="absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-1.5 z-20 pointer-events-none text-[var(--velum-ink)]">
           <div
             data-testid="atlas-spatial-zoom-controls"
-            className="pointer-events-auto inline-flex items-center gap-0.5 p-0.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-elevated)]/95 backdrop-blur-sm shadow-[var(--shadow-l2)] font-mono text-[10px]"
+            className="pointer-events-auto inline-flex items-center gap-0.5 p-0.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-elevated)]/95 backdrop-blur-sm shadow-[var(--shadow-l2)] font-mono text-[11px]"
           >
             <button
               type="button"
@@ -756,7 +756,7 @@ export function AtlasSpatialCanvas({
                 type="button"
                 onClick={() => onDeleteRelation(state.relations![state.relations!.length - 1].id)}
                 title="Remove last cross-branch arc"
-                className="calque-btn-secondary !h-7 !px-2 font-mono !text-[10px] shadow-[var(--shadow-l1)]"
+                className="calque-btn-secondary !h-7 !px-2 font-mono !text-[11px] shadow-[var(--shadow-l1)]"
               >
                 Clear Arc ({state.relations!.length})
               </button>
@@ -765,7 +765,7 @@ export function AtlasSpatialCanvas({
               type="button"
               data-testid="atlas-add-floating-btn"
               onClick={onAddFloatingTopic}
-              className="calque-btn-secondary !h-7 !px-2 font-mono !text-[10px] shadow-[var(--shadow-l1)]"
+              className="calque-btn-secondary !h-7 !px-2 font-mono !text-[11px] shadow-[var(--shadow-l1)]"
             >
               + Parking Lot
             </button>
@@ -777,7 +777,7 @@ export function AtlasSpatialCanvas({
                   data-testid={`atlas-skeleton-${th}`}
                   data-active={skeletonTheme === th ? 'true' : 'false'}
                   onClick={() => onSetSkeletonTheme(th)}
-                  className="calque-segment-btn !h-[22px] !px-2 font-mono !text-[10px] capitalize"
+                  className="calque-segment-btn !h-[22px] !px-2 font-mono !text-[11px] capitalize"
                 >
                   {th}
                 </button>

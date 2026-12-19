@@ -243,11 +243,11 @@ export function ArchitectReviewsView({
                     <div className="space-y-0.5 min-w-0">
                       <div className="flex items-center gap-2">
                         <span
-                          className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded border ${badge.className}`}
+                          className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded border ${badge.className}`}
                         >
                           {badge.label}
                         </span>
-                        <span className="text-[10.5px] font-mono uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                        <span className="text-[11px] font-mono uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                           {rule.category}
                         </span>
                       </div>
@@ -274,7 +274,7 @@ export function ArchitectReviewsView({
 
                   {rule.affectedElementIds.length > 0 && (
                     <div className="flex items-center flex-wrap gap-1.5 pt-1">
-                      <span className="text-[10.5px] text-[var(--velum-ink-muted)]">
+                      <span className="text-[11px] text-[var(--velum-ink-muted)]">
                         Components:
                       </span>
                       {rule.affectedElementIds.slice(0, 6).map((elId) => (
@@ -345,7 +345,7 @@ export function ArchitectReviewsView({
                 type="button"
                 data-testid="architect-review-approve-btn"
                 onClick={() => commitReviewDecision('approved', 'approved')}
-                className="w-full h-8 rounded-[8px] bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full h-8 rounded-[8px] bg-[var(--bg-inverse)] hover:opacity-90 text-[var(--text-on-inverse)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <IconCheck className="w-3.5 h-3.5" />
                 <span>Approve Architecture</span>
@@ -374,7 +374,7 @@ export function ArchitectReviewsView({
 
             {currentReview.reviewers.length > 0 && (
               <div className="pt-3 border-t border-[var(--velum-border)] space-y-2">
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Sign-Off History
                 </div>
                 <div className="space-y-1.5">
@@ -386,7 +386,7 @@ export function ArchitectReviewsView({
                       <span className="font-medium text-[var(--velum-ink)] truncate">
                         {rev.name}
                       </span>
-                      <span className="font-mono text-[10.5px] text-[var(--velum-ink-secondary)] shrink-0">
+                      <span className="font-mono text-[11px] text-[var(--velum-ink-secondary)] shrink-0">
                         {rev.decision} · {rev.updatedAt}
                       </span>
                     </div>

@@ -674,7 +674,7 @@ export function RichCanvasTextEditor({
         }}
         className="absolute z-50 w-56 rounded-[8px] velum-menu-surface p-1.5 space-y-0.5 text-left"
       >
-        <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+        <div className="px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
           Mention teammate
         </div>
         {filteredMentions.map((cand, idx) => {
@@ -698,14 +698,14 @@ export function RichCanvasTextEditor({
             >
               <span className="flex items-center gap-2 min-w-0">
                 <span
-                  className="w-4 h-4 rounded-full text-[9.5px] font-bold text-white flex items-center justify-center shrink-0"
+                  className="w-4 h-4 rounded-full text-[11px] font-bold text-white flex items-center justify-center shrink-0"
                   style={{ backgroundColor: cand.color || '#4F46E5' }}
                 >
                   {cand.name.trim().charAt(0).toUpperCase()}
                 </span>
                 <span className="text-[12px] font-medium truncate">{cand.name}</span>
               </span>
-              <span className="text-[10px] font-mono text-[var(--velum-ink-muted)] shrink-0">
+              <span className="text-[11px] font-mono text-[var(--velum-ink-muted)] shrink-0">
                 @{handleLabel}
               </span>
             </button>

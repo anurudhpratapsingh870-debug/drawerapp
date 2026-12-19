@@ -1,0 +1,4 @@
+# QA Report — Studio 7: `frame` (`/app/frame`)
+**FCP:** `572 ms` | **DCL:** `526 ms` | **Console Errors:** `0` | **Failed APIs:** `0` | **Unlabeled:** **`5`** | **Small Targets (<44px):** `4` / 73 | **Mobile Clipped:** `Switch to dark theme`
+- **Desktop Light & Dark (`frame_default_light_desktop.png`, `frame_default_dark_desktop.png`):** Gorgeous Figma-like 3-pane UI studio (`UI Kit | Layers | Comp`, live mobile artboards, `Design | Prototype | Dev Inspect`, `Tokens`, `A11y`, `AI UI`, `Export`, `Play`, Artboard Properties + Flex/CSS Grid engine!).
+- **Real bugs:** **`5` unlabeled interactive controls (`BUG-FRM-001`, Major a11y)**; **`Switch to dark theme` clipped right on mobile `375px` (`BUG-FRM-002`, Major)**; blinding white mobile artboards in dark mode (`BUG-FRM-003`, Minor); missing spaces on left UI Kit labels (`NavigationBar`, `HeroSection`, `SegmentedTabs` — `BUG-FRM-004`).

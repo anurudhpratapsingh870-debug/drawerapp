@@ -164,7 +164,7 @@ export function AtlasAiCommandBar({
           </p>
           {qaResult.citations && qaResult.citations.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--velum-border)]">
-              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)] mr-1">
+              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)] mr-1">
                 Sources:
               </span>
               {qaResult.citations.map((c, idx) => (
@@ -173,7 +173,7 @@ export function AtlasAiCommandBar({
                   type="button"
                   title={c.snippet}
                   onClick={() => onSelectCitation(c.nodeId)}
-                  className="h-5 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:border-[var(--velum-accent-brand)] text-[10.5px] font-medium text-[var(--velum-ink)] cursor-pointer truncate max-w-[180px]"
+                  className="h-5 px-2 rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:border-[var(--velum-accent-brand)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer truncate max-w-[180px]"
                 >
                   {c.title}
                 </button>
@@ -193,7 +193,7 @@ export function AtlasAiCommandBar({
               <IconSpark size={13} className="text-[var(--velum-accent-brand)] shrink-0" />
               <span className="truncate">{pendingPatch.summary}</span>
             </div>
-            <div className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] tabular-nums">
+            <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
               {deltaItems.length > 0 ? deltaItems.join(' · ') : 'No structural changes'}
             </div>
           </div>
@@ -230,7 +230,7 @@ export function AtlasAiCommandBar({
               type="button"
               data-testid="atlas-ai-mode-edit"
               onClick={() => setMode('edit')}
-              className={`h-5 px-1.5 rounded-[4px] font-mono text-[10px] cursor-pointer transition-colors ${
+              className={`h-5 px-1.5 rounded-[4px] font-mono text-[11px] cursor-pointer transition-colors ${
                 mode === 'edit'
                   ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-[0_1px_1px_rgba(0,0,0,0.06)]'
                   : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -242,7 +242,7 @@ export function AtlasAiCommandBar({
               type="button"
               data-testid="atlas-ai-mode-qa"
               onClick={() => setMode('qa')}
-              className={`h-5 px-1.5 rounded-[4px] font-mono text-[10px] cursor-pointer transition-colors ${
+              className={`h-5 px-1.5 rounded-[4px] font-mono text-[11px] cursor-pointer transition-colors ${
                 mode === 'qa'
                   ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-[0_1px_1px_rgba(0,0,0,0.06)]'
                   : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -272,7 +272,7 @@ export function AtlasAiCommandBar({
             type="button"
             data-testid="atlas-ai-chips-toggle"
             onClick={() => setExpanded((v) => !v)}
-            className="hidden sm:inline-flex text-[10.5px] font-mono text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] px-1.5 py-0.5 rounded-[5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
+            className="hidden sm:inline-flex text-[11px] font-mono text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] px-1.5 py-0.5 rounded-[5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
           >
             {expanded ? 'Hide' : 'Autopilot'}
           </button>

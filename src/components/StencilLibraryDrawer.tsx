@@ -134,7 +134,7 @@ export function StencilLibraryDrawer({
                 className="p-2.5 rounded-[8px] border border-[var(--velum-border)]/80 hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface)] text-left transition-colors cursor-pointer"
               >
                 <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Editable table</div>
-                <div className="text-[10.5px] text-[var(--velum-ink-muted)] mt-0.5">3×3 grid · click cells</div>
+                <div className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">3×3 grid · click cells</div>
               </button>
               <button
                 type="button"
@@ -143,7 +143,7 @@ export function StencilLibraryDrawer({
                 className="p-2.5 rounded-[8px] border border-[var(--velum-border)]/80 hover:border-[var(--velum-accent)] bg-[#fff3bf]/55 dark:bg-amber-950/35 text-left transition-colors cursor-pointer"
               >
                 <div className="text-[12px] font-semibold text-[var(--velum-ink)]">Checklist note</div>
-                <div className="text-[10.5px] text-[var(--velum-ink-muted)] mt-0.5">Clickable tasks</div>
+                <div className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">Clickable tasks</div>
               </button>
             </div>
             {onInsertKineticPencilStamp && (
@@ -158,7 +158,7 @@ export function StencilLibraryDrawer({
                   <div className="text-[12px] font-semibold text-[var(--velum-ink)]">
                     Drafting Pencil &amp; Ink Orbit
                   </div>
-                  <div className="text-[10.5px] text-[var(--velum-ink-muted)] mt-0.5">
+                  <div className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">
                     Stamp Uiverse vector emblem onto canvas
                   </div>
                 </div>
@@ -172,7 +172,7 @@ export function StencilLibraryDrawer({
           <div className="space-y-2">
             <div className="flex items-center justify-between text-[11.5px]">
               <span className="font-medium text-[var(--velum-ink-secondary)]">Specialized shapes</span>
-              <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)]">
+              <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
                 {filteredBuiltins.length}
               </span>
             </div>
@@ -221,7 +221,7 @@ export function StencilLibraryDrawer({
           <div className="space-y-2">
             <div className="flex items-center justify-between text-[11.5px]">
               <span className="font-medium text-[var(--velum-ink-secondary)]">Saved stencils</span>
-              <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)]">
+              <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
                 {filteredCustom.length}
               </span>
             </div>
@@ -234,7 +234,7 @@ export function StencilLibraryDrawer({
                   className="w-full px-2.5 py-2 rounded-[8px] border border-[var(--velum-border)]/75 hover:border-[var(--velum-accent)] bg-[var(--velum-surface)]/75 hover:bg-[var(--velum-surface)] flex items-center justify-between text-left transition-colors cursor-pointer"
                 >
                   <span className="text-[12px] font-medium truncate">{lib.name}</span>
-                  <span className="text-[10.5px] font-mono-tabular text-[var(--velum-ink-muted)] shrink-0">
+                  <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)] shrink-0">
                     {lib.elements.length} el
                   </span>
                 </button>

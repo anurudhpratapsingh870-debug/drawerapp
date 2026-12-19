@@ -530,7 +530,7 @@ export function HomeMarketingView({
                         {archScene.title}
                       </span>
                       <span className="text-[var(--velum-border-strong)]">·</span>
-                      <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)]">
+                      <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)]">
                         {archScene.elements.length} objects
                       </span>
                     </div>
@@ -574,7 +574,7 @@ export function HomeMarketingView({
                   >
                     <div className="flex items-center gap-2 text-[#84a6ff] mb-2">
                       <IconSpark size={16} />
-                      <span className="font-mono-tabular text-[10.5px] uppercase tracking-[0.06em] opacity-80">Prompt</span>
+                      <span className="font-mono-tabular text-[11px] uppercase tracking-[0.06em] opacity-80">Prompt</span>
                     </div>
                     <div className="text-sm font-semibold text-white group-hover:text-[#a8c2ff] transition-colors">
                       Text to Diagram
@@ -591,7 +591,7 @@ export function HomeMarketingView({
                   >
                     <div className="flex items-center gap-2 text-[#eba047] mb-2">
                       <IconFlowGraph size={16} />
-                      <span className="font-mono-tabular text-[10.5px] uppercase tracking-[0.06em] opacity-80">Graph</span>
+                      <span className="font-mono-tabular text-[11px] uppercase tracking-[0.06em] opacity-80">Graph</span>
                     </div>
                     <div className="text-sm font-semibold text-white group-hover:text-[#ffd296] transition-colors">
                       Mermaid Parser
@@ -608,7 +608,7 @@ export function HomeMarketingView({
                   >
                     <div className="flex items-center gap-2 text-[#35d49a] mb-2">
                       <IconCode size={16} />
-                      <span className="font-mono-tabular text-[10.5px] uppercase tracking-[0.06em] opacity-80">Compile</span>
+                      <span className="font-mono-tabular text-[11px] uppercase tracking-[0.06em] opacity-80">Compile</span>
                     </div>
                     <div className="text-sm font-semibold text-white group-hover:text-[#74efc1] transition-colors">
                       Wireframe to Code
@@ -623,10 +623,10 @@ export function HomeMarketingView({
                 <div className="px-5 py-3 bg-white/[0.04] flex flex-wrap items-center justify-between gap-3 text-xs text-white/60">
                   <div className="flex items-center gap-3">
                     <span className="inline-flex items-center gap-1.5">
-                      <kbd className="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono-tabular rounded-[4px] bg-white/10 border border-white/15 text-white/85">⌘K</kbd> Command Palette
+                      <kbd className="inline-flex items-center justify-center px-1.5 py-0.5 text-[11px] font-mono-tabular rounded-[4px] bg-white/10 border border-white/15 text-white/85">⌘K</kbd> Command Palette
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <kbd className="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono-tabular rounded-[4px] bg-white/10 border border-white/15 text-white/85">1–9</kbd> Instant Tools
+                      <kbd className="inline-flex items-center justify-center px-1.5 py-0.5 text-[11px] font-mono-tabular rounded-[4px] bg-white/10 border border-white/15 text-white/85">1–9</kbd> Instant Tools
                     </span>
                   </div>
                   <button
@@ -1030,12 +1030,12 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               onClick={() => setBillingCycle('annual')}
               className={`min-h-[34px] px-4 rounded-[7px] text-[13.5px] font-medium transition-all cursor-pointer inline-flex items-center gap-2 ${
                 billingCycle === 'annual'
-                  ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#6366f1] shadow-sm'
+                  ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#4f46e5] shadow-sm'
                   : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
               }`}
             >
               <span>Annual</span>
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.04em] opacity-90">-20%</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.04em] opacity-90">-20%</span>
             </button>
           </div>
         </div>
@@ -1423,7 +1423,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                           <td className="py-3.5 px-6 font-light">
                             <span>{row.feature}</span>
                             {row.badge && (
-                              <span className="ml-2 inline-block px-2 py-0.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#26262b] font-mono text-[10px] uppercase tracking-[0.05em]">
+                              <span className="ml-2 inline-block px-2 py-0.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#26262b] font-mono text-[11px] uppercase tracking-[0.05em]">
                                 {row.badge}
                               </span>
                             )}
@@ -1721,11 +1721,11 @@ export function RoadmapMarketingView() {
                         <button
                           type="button"
                           onClick={() => handleVote(item.id)}
-                          aria-label={`Upvote ${item.title}`}
+                          aria-label={`${item.votes} votes — Upvote ${item.title}`}
                           aria-pressed={voted}
                           className={`inline-flex items-center justify-center gap-1 min-h-[30px] px-2.5 rounded-[6px] text-[12px] font-mono tabular-nums font-medium transition-all active:scale-[0.96] cursor-pointer shrink-0 ${
                             voted
-                              ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#6366f1]'
+                              ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#4f46e5]'
                               : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] border border-[var(--velum-border)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)]'
                           }`}
                         >

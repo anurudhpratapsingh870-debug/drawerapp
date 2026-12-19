@@ -72,7 +72,7 @@ export function NotificationInboxDrawer({
           <div className="flex items-center gap-2.5">
             <h3 className="font-semibold text-sm tracking-[-0.01em]">Inbox &amp; Activity</h3>
             {unreadCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono text-[10px] font-semibold">
+              <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-mono text-[11px] font-semibold">
                 {unreadCount}
               </span>
             )}
@@ -137,7 +137,7 @@ export function NotificationInboxDrawer({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1">
                     <span className="font-semibold text-xs truncate">{item.title}</span>
-                    <span className="text-[10px] text-[var(--velum-ink-muted)] shrink-0 font-mono uppercase tracking-[0.04em]">
+                    <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0 font-mono uppercase tracking-[0.04em]">
                       {item.timestamp}
                     </span>
                   </div>
@@ -145,10 +145,10 @@ export function NotificationInboxDrawer({
                     {item.body}
                   </p>
                   <div className="flex items-center gap-2 mt-1.5">
-                    <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[10px] font-mono text-[var(--velum-ink-secondary)] truncate max-w-[190px]">
+                    <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11px] font-mono text-[var(--velum-ink-secondary)] truncate max-w-[190px]">
                       {item.boardTitle}
                     </span>
-                    <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink)] shrink-0">
+                    <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink)] shrink-0">
                       {formatNotificationTypeLabel(item.type)}
                     </span>
                   </div>

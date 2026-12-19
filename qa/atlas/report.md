@@ -1,0 +1,4 @@
+# QA Report — Studio 9: `atlas` (`/app/atlas`)
+**FCP:** `440 ms` | **DCL:** `405 ms` | **Console Errors:** `0` | **Failed APIs:** `0` | **Unlabeled:** `0` | **Small Targets (<44px):** **`26`** / 44 | **Desktop Clipped:** `0`
+- **Desktop Light & Dark (`atlas_default_light_desktop.png`, `atlas_default_dark_desktop.png`):** Gorgeous mind map + strategic topology (`Map | Matrix | Topology`, `Monochrome | Rainbow | Print`, `Zen`, `Pitch`, `Ask KB`). Both light and dark modes look sharp and calm!
+- **Real bugs:** Dashed orange vertical connector (`Shared template metadata`) cuts **behind** `Interactive Starter Templates` and `24h Frictionless Guest Mode` (`BUG-ATL-001`, **Minor**); owner names truncate tightly (`Samir R...`, `Devon Pat...`, `Kira Sa...`, `Elena R...` — `BUG-ATL-002`, **Polish**); `26` small tap targets `< 44px`.

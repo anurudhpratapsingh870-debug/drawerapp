@@ -216,7 +216,7 @@ export function WorkshopEstimationModal({
             <>
               <div className="px-3 py-2 rounded-[8px] bg-[var(--velum-surface-muted)]/60 border border-[var(--velum-border)] flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Estimating Target
                   </div>
                   <div className="text-[12.5px] font-medium text-[var(--velum-ink)] truncate">
@@ -256,7 +256,7 @@ export function WorkshopEstimationModal({
                         type="button"
                         data-testid={`poker-deck-${id}`}
                         onClick={() => handleDeckChange(id)}
-                        className={`h-5.5 px-2 rounded-[5px] text-[10.5px] font-semibold cursor-pointer transition-colors ${
+                        className={`h-5.5 px-2 rounded-[5px] text-[11px] font-semibold cursor-pointer transition-colors ${
                           deckId === id
                             ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-xs'
                             : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -321,12 +321,12 @@ export function WorkshopEstimationModal({
                             {peer}{idx === 0 ? ' (You)' : ''}
                           </span>
                           {isHighOutlier && (
-                            <span className="text-[10px] font-semibold uppercase tracking-[0.04em] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.04em] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
                               High
                             </span>
                           )}
                           {isLowOutlier && (
-                            <span className="text-[10px] font-semibold uppercase tracking-[0.04em] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 shrink-0">
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.04em] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 shrink-0">
                               Low
                             </span>
                           )}
@@ -371,7 +371,7 @@ export function WorkshopEstimationModal({
               {/* Consensus Bar */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Average
                   </div>
                   <div className="text-[15px] font-bold font-mono-tabular text-[var(--velum-ink)] mt-0.5">
@@ -379,7 +379,7 @@ export function WorkshopEstimationModal({
                   </div>
                 </div>
                 <div className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Nearest Card
                   </div>
                   <div className="text-[15px] font-bold font-mono-tabular text-[var(--velum-ink)] mt-0.5">
@@ -393,7 +393,7 @@ export function WorkshopEstimationModal({
                   </div>
                 </div>
                 <div className="p-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/40">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Alignment
                   </div>
                   <div
@@ -460,7 +460,7 @@ export function WorkshopEstimationModal({
                   <div className="rounded-[8px] border border-[var(--velum-border)] overflow-x-auto">
                     <table className="w-full text-left border-collapse text-[11.5px]">
                       <thead>
-                        <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                        <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                           <th className="px-2.5 py-2">Initiative</th>
                           <th className="px-2 py-2 w-18 text-right">Reach</th>
                           <th className="px-2 py-2 w-18 text-right">Impact</th>

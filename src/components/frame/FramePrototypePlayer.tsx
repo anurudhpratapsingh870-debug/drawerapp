@@ -276,7 +276,7 @@ export function FramePrototypePlayer({
       {/* Top Prototype Player Chrome */}
       <header className="h-[44px] shrink-0 border-b border-[#2a2a2e] bg-[#141416] px-3.5 flex items-center justify-between gap-2 overflow-x-auto">
         <div className="flex items-center gap-2 min-w-0 shrink-0">
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] px-2 py-0.5 rounded-[4px] bg-[#ffffff] text-[#000000] shrink-0 whitespace-nowrap font-semibold">
+          <span className="font-mono text-[11px] uppercase tracking-[0.06em] px-2 py-0.5 rounded-[4px] bg-[#ffffff] text-[#000000] shrink-0 whitespace-nowrap font-semibold">
             Prototype
           </span>
           <select
@@ -296,7 +296,7 @@ export function FramePrototypePlayer({
           </span>
           <span
             data-testid="player-wcag-gate"
-            className={`hidden md:inline font-mono text-[10.5px] px-2 py-0.5 rounded border whitespace-nowrap tabular-nums ${
+            className={`hidden md:inline font-mono text-[11px] px-2 py-0.5 rounded border whitespace-nowrap tabular-nums ${
               a11yReport.failCount === 0
                 ? 'border-[#16a34a]/40 bg-[#16a34a]/15 text-[#4ade80]'
                 : 'border-[#d97706]/40 bg-[#d97706]/15 text-[#fbbf24]'
@@ -559,7 +559,7 @@ export function FramePrototypePlayer({
                     className="absolute -translate-x-1/2 -translate-y-1/2 group z-30"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="w-6 h-6 rounded-full bg-[#2563eb] text-[#ffffff] border-2 border-[#ffffff] font-mono text-[10px] font-bold flex items-center justify-center shadow">
+                    <div className="w-6 h-6 rounded-full bg-[#2563eb] text-[#ffffff] border-2 border-[#ffffff] font-mono text-[11px] font-bold flex items-center justify-center shadow">
                       {idx + 1}
                     </div>
                     <div className="hidden group-hover:block absolute left-7 top-0 w-56 rounded-[8px] bg-[#141416] text-[#ffffff] border border-[#2a2a2e] p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.06)] text-[11.5px]">
@@ -568,7 +568,7 @@ export function FramePrototypePlayer({
                         <button
                           type="button"
                           onClick={() => onResolveComment(comment.id)}
-                          className="font-mono text-[10px] underline opacity-75 hover:opacity-100 cursor-pointer"
+                          className="font-mono text-[11px] underline opacity-75 hover:opacity-100 cursor-pointer"
                         >
                           Resolve
                         </button>
@@ -648,7 +648,7 @@ export function FramePrototypePlayer({
                 }}
                 className="absolute z-40 w-60 rounded-[10px] bg-[#141416] text-[#ffffff] border border-[#2a2a2e] p-3 shadow-[var(--shadow-l3)] space-y-2"
               >
-                <div className="font-mono text-[10px] uppercase opacity-65">
+                <div className="font-mono text-[11px] uppercase opacity-65">
                   Pin Review Comment
                 </div>
                 <input

@@ -150,7 +150,7 @@ export function WorkshopAiAssistModal({
               </span>
               <span
                 data-testid="workshop-ai-provider-label"
-                className="text-[10.5px] font-mono text-[var(--velum-accent)]"
+                className="text-[11px] font-mono text-[var(--velum-accent)]"
               >
                 {providerLabel}
               </span>
@@ -163,7 +163,7 @@ export function WorkshopAiAssistModal({
                     key={el.id}
                     className="px-2.5 py-1.5 rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink)]"
                   >
-                    <span className="font-semibold uppercase text-[10px] text-[var(--velum-ink-muted)] mr-1.5">
+                    <span className="font-semibold uppercase text-[11px] text-[var(--velum-ink-muted)] mr-1.5">
                       {el.shapeVariant || el.type}
                     </span>
                     {(el.text || el.frameName || 'Canvas item').split('\n')[0]}

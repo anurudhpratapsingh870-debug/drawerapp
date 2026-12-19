@@ -532,7 +532,7 @@ export function DeckPresenterModal({
               type="button"
               data-testid="deck-presenter-timer-toggle"
               onClick={() => setTimerRunning((v) => !v)}
-              className="h-6 px-2 rounded-[6px] border border-[#2a2a2e] hover:border-[#ffffff] text-[10.5px] font-mono cursor-pointer"
+              className="h-6 px-2 rounded-[6px] border border-[#2a2a2e] hover:border-[#ffffff] text-[11px] font-mono cursor-pointer"
             >
               {timerRunning ? 'Pause' : 'Resume'}
             </button>
@@ -543,7 +543,7 @@ export function DeckPresenterModal({
                 setElapsedSec(0);
                 setTimerRunning(true);
               }}
-              className="h-6 px-2 rounded-[6px] border border-[#2a2a2e] hover:border-[#ffffff] text-[10.5px] font-mono cursor-pointer"
+              className="h-6 px-2 rounded-[6px] border border-[#2a2a2e] hover:border-[#ffffff] text-[11px] font-mono cursor-pointer"
             >
               Reset
             </button>
@@ -620,7 +620,7 @@ export function DeckPresenterModal({
                   type="button"
                   data-testid="deck-presenter-clear-ink"
                   onClick={() => setStrokes([])}
-                  className="ml-1 text-[10.5px] font-mono underline cursor-pointer"
+                  className="ml-1 text-[11px] font-mono underline cursor-pointer"
                 >
                   Clear (X)
                 </button>
@@ -809,7 +809,7 @@ export function DeckPresenterModal({
             className="w-full h-44 shrink-0 border-t border-[#2a2a2e] bg-[#141416] flex flex-col overflow-hidden lg:w-[270px] xl:w-[300px] lg:h-auto lg:border-t-0 lg:border-l"
           >
             <div className="px-4 py-3 border-b border-[#2a2a2e] flex items-center justify-between">
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-75">
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-75">
                 Live Audience · {liveSession.participantCount} Joined
               </span>
               <button
@@ -848,7 +848,7 @@ export function DeckPresenterModal({
                   </svg>
                 </div>
                 <div className="min-w-0 space-y-1.5">
-                  <div className="font-mono text-[10px] uppercase opacity-60">
+                  <div className="font-mono text-[11px] uppercase opacity-60">
                     Scan or Open Join Link
                   </div>
                   <a
@@ -865,7 +865,7 @@ export function DeckPresenterModal({
 
               {/* Presenter Console: Launch / Update Live Poll on Current Slide */}
               <div className="rounded-[8px] border border-[#2a2a2e] bg-[#1b1b1f] p-3 space-y-2">
-                <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-65">
+                <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
                   Launch Live Poll on Slide {slideIdx + 1}
                 </div>
                 <input
@@ -920,7 +920,7 @@ export function DeckPresenterModal({
 
               {/* Upvoted Audience Q&A Queue */}
               <div className="space-y-2">
-                <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-60">
+                <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-60">
                   Audience Q&amp;A Queue ({liveSession.qaQuestions.length})
                 </div>
                 {liveSession.qaQuestions
@@ -935,7 +935,7 @@ export function DeckPresenterModal({
                           : 'border-[#2a2a2e] bg-[#1b1b1f]'
                       } ${q.answered ? 'opacity-50' : ''}`}
                     >
-                      <div className="flex items-center justify-between font-mono text-[10px] opacity-65">
+                      <div className="flex items-center justify-between font-mono text-[11px] opacity-65">
                         <span>{q.author}</span>
                         <span>▲ {q.upvotes}</span>
                       </div>
@@ -946,7 +946,7 @@ export function DeckPresenterModal({
                           onClick={() =>
                             void handlePresenterOp({ op: 'pin-qa', questionId: q.id })
                           }
-                          className="h-6 px-2 rounded border border-[#3f3f46] text-[10.5px] cursor-pointer"
+                          className="h-6 px-2 rounded border border-[#3f3f46] text-[11px] cursor-pointer"
                         >
                           {q.pinned ? 'Unpin' : 'Pin on Stage'}
                         </button>
@@ -955,7 +955,7 @@ export function DeckPresenterModal({
                           onClick={() =>
                             void handlePresenterOp({ op: 'answer-qa', questionId: q.id })
                           }
-                          className="h-6 px-2 rounded border border-[#3f3f46] text-[10.5px] cursor-pointer"
+                          className="h-6 px-2 rounded border border-[#3f3f46] text-[11px] cursor-pointer"
                         >
                           {q.answered ? 'Reopen' : 'Mark Answered'}
                         </button>
@@ -1006,7 +1006,7 @@ export function DeckPresenterModal({
             data-testid="deck-presenter-notes-drawer"
             className="flex w-full h-32 shrink-0 border-t border-[#2a2a2e] bg-[#141416] flex-col p-3.5 gap-2 lg:w-[240px] xl:w-[270px] lg:h-auto lg:border-t-0 lg:border-l lg:p-5 lg:gap-4"
           >
-            <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] opacity-60">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-60">
               Speaker Notes · Slide {slideIdx + 1} of {presentable.length}
             </div>
             <div className="flex-1 overflow-y-auto velum-thin-scroll text-[14px] leading-relaxed opacity-90 whitespace-pre-wrap">
@@ -1014,7 +1014,7 @@ export function DeckPresenterModal({
             </div>
             {presentable[slideIdx + 1] && (
               <div className="pt-2.5 border-t border-[#2a2a2e] hidden lg:block">
-                <div className="font-mono text-[10px] uppercase tracking-[0.06em] opacity-55">
+                <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-55">
                   Up Next
                 </div>
                 <div className="text-[13px] font-semibold mt-1">

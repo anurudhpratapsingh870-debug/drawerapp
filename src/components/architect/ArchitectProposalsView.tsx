@@ -131,7 +131,7 @@ export function ArchitectProposalsView({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
+            <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[5px] bg-[var(--velum-segment-track)]">
               {(
                 [
                   { id: 'split', label: 'Split' },
@@ -143,10 +143,10 @@ export function ArchitectProposalsView({
                   key={tab.id}
                   type="button"
                   onClick={() => setMode(tab.id)}
-                  className={`h-6 px-2.5 rounded-[4px] text-[11px] font-medium cursor-pointer transition-colors ${
+                  className={`h-6 px-2.5 rounded-[3px] text-[11px] font-medium cursor-pointer transition-colors ${
                     mode === tab.id
-                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
-                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
+                      : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                   }`}
                 >
                   {tab.label}
@@ -158,10 +158,10 @@ export function ArchitectProposalsView({
               type="button"
               data-testid="architect-proposal-sync-btn"
               onClick={() => onUpdateProposalMarkdown(bom.defaultProposalMarkdown)}
-              className="h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
+              className="h-7 px-2.5 rounded-[5px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
               title="Regenerate RFC summary & Bill of Materials from active Map"
             >
-              <IconFlowGraph className="w-3.5 h-3.5 text-[var(--velum-accent)]" />
+              <IconFlowGraph className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
               <span>Generate from Map</span>
             </button>
 
@@ -258,7 +258,7 @@ export function ArchitectProposalsView({
                       <span className="text-[12px] font-semibold text-[var(--velum-ink)] truncate">
                         {item.name}
                       </span>
-                      <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] shrink-0">
+                      <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                         {item.kind}
                       </span>
                     </div>

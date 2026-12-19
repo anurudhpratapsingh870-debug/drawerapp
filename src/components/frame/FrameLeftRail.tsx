@@ -66,7 +66,7 @@ export function FrameLeftRail({
       {/* Artboards Section */}
       <div className="p-3 border-b border-[var(--velum-border)] space-y-2">
         <div className="flex items-center justify-between">
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             Artboards ({state.artboards.length})
           </span>
         </div>
@@ -112,7 +112,7 @@ export function FrameLeftRail({
                 }`}
               >
                 <span className="truncate min-w-0 flex-1">{ab.name}</span>
-                <span className="flex items-center gap-1.5 shrink-0 font-mono text-[9.5px] tabular-nums">
+                <span className="flex items-center gap-1.5 shrink-0 font-mono text-[11px] tabular-nums">
                   <span className={`uppercase tracking-[0.04em] ${statusTone}`}>
                     {statusLabel}
                   </span>
@@ -175,7 +175,7 @@ export function FrameLeftRail({
 
         {railTab === 'layers' && selectedArtboard && (
           <div data-testid="frame-layers-tree" className="space-y-1.5">
-            <div className="flex items-center justify-between font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+            <div className="flex items-center justify-between font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
               <span>
                 {selectedArtboard.nodes.length} Layers · {selectedArtboard.layoutMode}
               </span>
@@ -233,21 +233,21 @@ export function FrameLeftRail({
                       className="text-left min-w-0 flex-1 flex items-center gap-1.5 cursor-pointer"
                     >
                       <span
-                        className="text-[var(--velum-ink-muted)] opacity-50 group-hover:opacity-100 cursor-grab font-mono text-[10px] shrink-0"
+                        className="text-[var(--velum-ink-muted)] opacity-50 group-hover:opacity-100 cursor-grab font-mono text-[11px] shrink-0"
                         title="Drag to reorder layer z-index"
                       >
                         ⋮⋮
                       </span>
                       {node.isMaster ? (
                         <span
-                          className="font-mono text-[10px] text-[var(--velum-accent-brand)] shrink-0"
+                          className="font-mono text-[11px] text-[var(--velum-accent-brand)] shrink-0"
                           title="Master Component"
                         >
                           ◆
                         </span>
                       ) : node.masterId ? (
                         <span
-                          className="font-mono text-[10px] text-[var(--velum-accent-brand)] shrink-0"
+                          className="font-mono text-[11px] text-[var(--velum-accent-brand)] shrink-0"
                           title="Component Instance"
                         >
                           ◇
@@ -318,7 +318,7 @@ export function FrameLeftRail({
                       </button>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between gap-1 font-mono text-[10px]">
+                  <div className="flex items-center justify-between gap-1 font-mono text-[11px]">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -347,7 +347,7 @@ export function FrameLeftRail({
                         Dup
                       </button>
                     </div>
-                    <span className="font-mono text-[9.5px] text-[var(--velum-ink-muted)] shrink-0">
+                    <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                       {node.sticky && node.sticky !== 'none' ? `pin:${node.sticky} · ` : ''}
                       {node.type}
                     </span>
@@ -378,11 +378,11 @@ export function FrameLeftRail({
                       <span className="text-[var(--velum-accent-brand)] mr-1">◆</span>
                       {cmp.name}
                     </span>
-                    <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] tabular-nums">
+                    <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
                       {countInstances(cmp.id)} uses
                     </span>
                   </div>
-                  <div className="font-mono text-[10px] text-[var(--velum-ink-muted)]">
+                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
                     {cmp.type} · {cmp.variant} · {cmp.stateVariant} · {cmp.sizeVariant}
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">

@@ -71,6 +71,7 @@ import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioPopover } from '../ui/StudioPopover';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
 import { LinkedSuiteSwitcher } from '../ui/LinkedSuiteSwitcher';
+import { authorizedFetch } from '../../services/clientAuth';
 
 export interface PlanStudioAppProps {
   scene: SceneDocument;
@@ -878,7 +879,7 @@ export function PlanStudioApp({
     setAiLoading(true);
     setAiError(null);
     try {
-      const resp = await fetch('/api/ai/studio-assist', {
+      const resp = await authorizedFetch('/api/ai/studio-assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1101,7 +1102,7 @@ export function PlanStudioApp({
               }
             >
               <div role="menu" className="text-[12px]">
-                <div className="px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <div className="px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Plan Boards ({planBoards.length})
                 </div>
                 <div className="max-h-56 overflow-y-auto space-y-0.5">
@@ -1142,7 +1143,7 @@ export function PlanStudioApp({
                 {onPromoteBoard && (
                   <>
                     <div className="my-1 border-t border-[var(--velum-border)]" />
-                    <div className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    <div className="px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                       Promote To…
                     </div>
                     <button
@@ -1185,6 +1186,7 @@ export function PlanStudioApp({
               </div>
             </StudioPopover>
 
+            <h1 className="sr-only">Calque Plan — {scene.title}</h1>
             <input
               type="text"
               aria-label="Plan board title"
@@ -1275,7 +1277,7 @@ export function PlanStudioApp({
                 }
               >
                 <div className="text-[12px] space-y-0.5">
-                  <div className="px-2.5 py-1 font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                  <div className="px-2.5 py-1 font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                     Item Templates
                   </div>
                   {(
@@ -1346,7 +1348,7 @@ export function PlanStudioApp({
             <IconSearch size={12} />
             <span>Filters</span>
             {hasActiveFilters && (
-              <span className="font-mono text-[10px] px-1 rounded bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] tabular-nums">
+              <span className="font-mono text-[11px] px-1 rounded bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] tabular-nums">
                 {filteredItems.length}
               </span>
             )}
@@ -1401,7 +1403,7 @@ export function PlanStudioApp({
             )}
             <span>Triage</span>
             <span
-              className={`font-mono text-[10.5px] font-semibold tabular-nums ${
+              className={`font-mono text-[11px] font-semibold tabular-nums ${
                 hasBreachedTriageSla ? 'text-[var(--velum-danger)]' : 'text-[var(--velum-ink-muted)]'
               }`}
             >
@@ -1466,7 +1468,7 @@ export function PlanStudioApp({
                     className="w-full h-7 px-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11.5px] font-medium flex items-center justify-between cursor-pointer transition-colors"
                   >
                     <span>Cascade Shift</span>
-                    <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)]">
+                    <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
                       +{cascadePreview?.maxShiftWeeks || 1}w
                     </span>
                   </button>
@@ -1634,7 +1636,7 @@ export function PlanStudioApp({
                   data-testid="plan-filter-mode-toggle"
                   title="Toggle dimming vs. hiding non-matching items"
                   onClick={() => setFilterDisplayMode((m) => (m === 'dim' ? 'hide' : 'dim'))}
-                  className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-mono text-[10.5px] uppercase cursor-pointer whitespace-nowrap transition-colors"
+                  className="h-6.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-mono text-[11px] uppercase cursor-pointer whitespace-nowrap transition-colors"
                 >
                   {filterDisplayMode === 'dim' ? 'Dim Unmatched' : 'Hide Unmatched'}
                 </button>
@@ -1811,7 +1813,7 @@ export function PlanStudioApp({
                     handleBulkUpdateItems(ids, { priority: p });
                     showToast(`Updated ${ids.length} items to ${p.toUpperCase()}`);
                   }}
-                  className="px-2 py-0.5 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] font-mono text-[10.5px] uppercase cursor-pointer"
+                  className="px-2 py-0.5 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] font-mono text-[11px] uppercase cursor-pointer"
                 >
                   {p}
                 </button>
@@ -1829,7 +1831,7 @@ export function PlanStudioApp({
                     handleBulkUpdateItems(ids, { status: st });
                     showToast(`Moved ${ids.length} items to ${PLAN_STATUS_LABELS[st]}`);
                   }}
-                  className="px-2 py-0.5 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[10.5px] cursor-pointer"
+                  className="px-2 py-0.5 rounded-[5px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface-hover)] text-[11px] cursor-pointer"
                 >
                   {PLAN_STATUS_LABELS[st]}
                 </button>
@@ -1886,7 +1888,7 @@ export function PlanStudioApp({
                   undoActionRef.current = null;
                   setToastMessage(null);
                 }}
-                className="px-2 py-0.5 rounded-[5px] bg-white/15 hover:bg-white/25 text-[10.5px] font-bold uppercase tracking-wider cursor-pointer"
+                className="px-2 py-0.5 rounded-[5px] bg-white/15 hover:bg-white/25 text-[11px] font-bold uppercase tracking-wider cursor-pointer"
               >
                 Undo
               </button>
@@ -1971,7 +1973,7 @@ export function PlanStudioApp({
             <form onSubmit={handleGenerateAiPlan} className="p-5 space-y-4 overflow-y-auto">
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <label className="sm:col-span-3 block space-y-1">
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                     Initiative Objective
                   </span>
                   <input
@@ -1986,7 +1988,7 @@ export function PlanStudioApp({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                     Start Week
                   </span>
                   <input
@@ -2032,7 +2034,7 @@ export function PlanStudioApp({
 
               {aiPreviewItems.length > 0 && (
                 <div className="space-y-2 pt-1">
-                  <div className="flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                  <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                     <span>Preview ({aiPreviewItems.length} Linked Work Items)</span>
                     {aiSourceLabel && <span>{aiSourceLabel}</span>}
                   </div>
@@ -2043,14 +2045,14 @@ export function PlanStudioApp({
                         <div key={it.id} className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-[12.5px]">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="font-mono text-[10.5px] text-[var(--velum-ink-muted)]">{it.key}</span>
+                              <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">{it.key}</span>
                               <span className="font-semibold truncate">{it.title}</span>
                             </div>
                             <div className="text-[11px] text-[var(--velum-ink-muted)] mt-0.5">
                               {sq?.name || 'Squad'} · {formatWeekLabel(it.startWeek, planState.quarterStartIso)} ({it.durationWeeks}w) · {it.points} pts · {PLAN_STATUS_LABELS[it.status]}
                             </div>
                           </div>
-                          <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)] shrink-0">
+                          <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)] shrink-0">
                             {it.kind}
                           </span>
                         </div>

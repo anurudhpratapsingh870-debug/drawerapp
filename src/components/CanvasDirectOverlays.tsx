@@ -534,7 +534,7 @@ export function CanvasDirectOverlays({
                 }}
                 title={`Jump to ${el.linkTarget.label}`}
                 style={{ left: `${sx}px`, top: `${sy - 8}px` }}
-                className="pointer-events-auto absolute -translate-x-full -translate-y-full h-6 px-2 rounded-[8px] velum-menu-surface border border-[var(--velum-accent)]/40 text-[10.5px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                className="pointer-events-auto absolute -translate-x-full -translate-y-full h-6 px-2 rounded-[8px] velum-menu-surface border border-[var(--velum-accent)]/40 text-[11px] font-semibold text-[var(--velum-accent)] hover:bg-[var(--velum-accent)] hover:text-[var(--velum-on-accent)] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>↗</span>
                 <span className="max-w-[110px] truncate">{el.linkTarget.label}</span>
@@ -579,7 +579,7 @@ export function CanvasDirectOverlays({
                 onClick={(e) => e.stopPropagation()}
                 title={`Open ${el.docsUrl}`}
                 style={{ left: `${sx}px`, top: `${sy - 6}px` }}
-                className="pointer-events-auto absolute -translate-x-full -translate-y-full h-5.5 px-2 rounded-[4px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] shadow-sm text-[10px] font-medium text-[#000000] dark:text-[#ffffff] hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                className="pointer-events-auto absolute -translate-x-full -translate-y-full h-5.5 px-2 rounded-[4px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#27272a] shadow-sm text-[11px] font-medium text-[#000000] dark:text-[#ffffff] hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>↗</span>
                 <span className="max-w-[116px] truncate">{host}</span>
@@ -697,7 +697,7 @@ export function CanvasDirectOverlays({
                     />
                   </button>
                   <div
-                    className={`pointer-events-none absolute left-1/2 -translate-x-1/2 -top-6 px-1.5 py-0.5 rounded-[6px] velum-menu-surface text-[10px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap transition-opacity ${
+                    className={`pointer-events-none absolute left-1/2 -translate-x-1/2 -top-6 px-1.5 py-0.5 rounded-[6px] velum-menu-surface text-[11px] font-mono-tabular font-semibold text-[var(--velum-accent)] whitespace-nowrap transition-opacity ${
                       activeSpacingDrag ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                     }`}
                   >
@@ -800,7 +800,7 @@ export function CanvasDirectOverlays({
               data-testid="format-painter-mode-toggle"
               onClick={onToggleFormatPainterContinuous}
               title="Toggle Single vs Continuous format painting"
-              className={`h-6 px-2 rounded-full text-[10.5px] font-semibold transition-colors cursor-pointer shrink-0 ${
+              className={`h-6 px-2 rounded-full text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
                 formatPainterContinuous
                   ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                   : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -1006,7 +1006,7 @@ export function CanvasDirectOverlays({
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--velum-accent)] shrink-0" />
           <span className="font-medium">{activeNudge.message}</span>
           {activeNudge.shortcut && (
-            <kbd className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[10.5px] font-mono-tabular text-[var(--velum-ink-secondary)]">
+            <kbd className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11px] font-mono-tabular text-[var(--velum-ink-secondary)]">
               {activeNudge.shortcut}
             </kbd>
           )}

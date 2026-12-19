@@ -15,6 +15,7 @@ import {
 import { uploadBlobToServer } from '../../services/workspaceApi';
 import { resolveSceneSubApp, SUB_APP_DEFINITIONS } from '../../utils/subAppEngine';
 import { IconSpark, IconTrash } from '../icons/VelumIcons';
+import { authorizedFetch } from '../../services/clientAuth';
 
 interface DeckInspectorPanelProps {
   slide: DeckSlide;
@@ -87,7 +88,7 @@ export function DeckInspectorPanel({
   const handleAiPolish = async (mode: 'tighten' | 'metrics' | 'notes' | 'translate') => {
     setAiPolishing(mode);
     try {
-      const resp = await fetch('/api/ai/studio-assist', {
+      const resp = await authorizedFetch('/api/ai/studio-assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -161,7 +162,7 @@ export function DeckInspectorPanel({
       className="w-[330px] shrink-0 border-l border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between">
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+        <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
           Slide Inspector
         </span>
         <div className="flex items-center gap-1.5">
@@ -204,7 +205,7 @@ export function DeckInspectorPanel({
         {/* Workflow Status & Owner */}
         <div className="grid grid-cols-2 gap-2.5">
           <label className="block space-y-1">
-            <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Status
             </span>
             <select
@@ -221,7 +222,7 @@ export function DeckInspectorPanel({
             </select>
           </label>
           <label className="block space-y-1">
-            <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Owner
             </span>
             <input
@@ -236,7 +237,7 @@ export function DeckInspectorPanel({
 
         {/* Master Layout */}
         <label className="block space-y-1">
-          <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+          <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
             Master Layout
           </span>
           <select
@@ -317,7 +318,7 @@ export function DeckInspectorPanel({
         {/* Surface & Transition */}
         <div className="grid grid-cols-2 gap-2.5">
           <label className="block space-y-1">
-            <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Surface
             </span>
             <select
@@ -333,7 +334,7 @@ export function DeckInspectorPanel({
             </select>
           </label>
           <label className="block space-y-1">
-            <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Transition
             </span>
             <select
@@ -364,7 +365,7 @@ export function DeckInspectorPanel({
         {/* AI 1-Click Slide Polish */}
         <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] flex items-center gap-1">
+            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] flex items-center gap-1">
               <IconSpark size={11} className="text-[var(--velum-accent-brand)]" />
               <span>AI Slide Polish</span>
             </span>
@@ -372,7 +373,7 @@ export function DeckInspectorPanel({
               value={translateLang}
               onChange={(e) => setTranslateLang(e.target.value)}
               aria-label="Translate language"
-              className="h-6 px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[10.5px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
+              className="h-6 px-1.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
             >
               <option value="Spanish">ES</option>
               <option value="French">FR</option>
@@ -407,7 +408,7 @@ export function DeckInspectorPanel({
         <div className="space-y-2.5 pt-2 border-t border-[var(--velum-border)]">
           <div className="grid grid-cols-2 gap-2">
             <label className="block space-y-1">
-              <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                 Kicker
               </span>
               <input
@@ -418,7 +419,7 @@ export function DeckInspectorPanel({
               />
             </label>
             <label className="block space-y-1">
-              <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                 Section
               </span>
               <input
@@ -432,7 +433,7 @@ export function DeckInspectorPanel({
           </div>
 
           <label className="block space-y-1">
-            <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Slide Headline
             </span>
             <input
@@ -445,7 +446,7 @@ export function DeckInspectorPanel({
           </label>
 
           <label className="block space-y-1">
-            <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Subtitle
             </span>
             <textarea
@@ -460,7 +461,7 @@ export function DeckInspectorPanel({
         {/* Chart CSV & Type Editor */}
         {slide.layout === 'chart' && (
           <div className="space-y-2.5 pt-2 border-t border-[var(--velum-border)]">
-            <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Chart Type &amp; CSV Table
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -518,7 +519,7 @@ export function DeckInspectorPanel({
         {/* Word Cloud Editor & Moderation */}
         {slide.layout === 'word-cloud' && (
           <div className="space-y-2.5 pt-2 border-t border-[var(--velum-border)]">
-            <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Word Cloud Prompt &amp; Moderation
             </div>
             <input
@@ -573,7 +574,7 @@ export function DeckInspectorPanel({
                         ),
                       })
                     }
-                    className="text-[10.5px] text-[var(--velum-accent-brand)] hover:underline cursor-pointer"
+                    className="text-[11px] text-[var(--velum-accent-brand)] hover:underline cursor-pointer"
                   >
                     {entry.hidden ? 'Show' : 'Hide'}
                   </button>
@@ -586,7 +587,7 @@ export function DeckInspectorPanel({
         {/* Code / Quote & Media Upload */}
         {slide.layout === 'code-quote' && (
           <div className="space-y-2.5 pt-2 border-t border-[var(--velum-border)]">
-            <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Quote, Code Block &amp; Media
             </div>
             <textarea
@@ -631,7 +632,7 @@ export function DeckInspectorPanel({
               className="w-full p-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono text-[11px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
             />
             <label className="block">
-              <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] block mb-1">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] block mb-1">
                 Slide Image / Media Asset
               </span>
               <input
@@ -650,12 +651,12 @@ export function DeckInspectorPanel({
         {/* Comparison Columns + Poll / Rating / Quiz Settings */}
         {slide.layout === 'comparison' && (
           <div className="space-y-3 pt-2 border-t border-[var(--velum-border)]">
-            <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Comparison Columns
             </div>
             <div className="space-y-2">
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">Option A Heading</span>
+                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">Option A Heading</span>
                 <input
                   type="text"
                   data-testid="deck-comp-left-title-input"
@@ -681,7 +682,7 @@ export function DeckInspectorPanel({
                 className="w-full p-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[11.5px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
               />
               <label className="block space-y-1">
-                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">Option B Heading</span>
+                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">Option B Heading</span>
                 <input
                   type="text"
                   data-testid="deck-comp-right-title-input"
@@ -709,7 +710,7 @@ export function DeckInspectorPanel({
             </div>
 
             <div className="flex items-center justify-between pt-1 border-t border-[var(--velum-border)]">
-              <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                 Audience Poll / Rating / Quiz
               </span>
               <input
@@ -760,7 +761,7 @@ export function DeckInspectorPanel({
                   className="w-full h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[12px] focus:border-[var(--velum-accent-brand)] focus:outline-none"
                 />
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between font-mono text-[10px] text-[var(--velum-ink-muted)]">
+                  <div className="flex items-center justify-between font-mono text-[11px] text-[var(--velum-ink-muted)]">
                     <span>Poll Options</span>
                     <button
                       type="button"
@@ -842,7 +843,7 @@ export function DeckInspectorPanel({
         {/* Live Calque Portal Settings */}
         {slide.layout === 'portal' && (
           <div className="space-y-2.5 pt-2 border-t border-[var(--velum-border)]">
-            <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Live Calque Portal
             </div>
             <select
@@ -868,7 +869,7 @@ export function DeckInspectorPanel({
             </select>
 
             <label className="block space-y-1">
-              <div className="flex items-center justify-between font-mono text-[10px] text-[var(--velum-ink-muted)]">
+              <div className="flex items-center justify-between font-mono text-[11px] text-[var(--velum-ink-muted)]">
                 <span>Portal Zoom</span>
                 <span>{slide.portal?.zoomPct || 100}%</span>
               </div>
@@ -900,7 +901,7 @@ export function DeckInspectorPanel({
           slide.layout !== 'word-cloud' &&
           slide.layout !== 'code-quote' && (
             <label className="block space-y-1 pt-2 border-t border-[var(--velum-border)]">
-              <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                 Key Points (one per line)
               </span>
               <textarea
@@ -921,7 +922,7 @@ export function DeckInspectorPanel({
 
         {/* Speaker Notes */}
         <label className="block space-y-1 pt-2 border-t border-[var(--velum-border)]">
-          <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+          <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
             Speaker Notes
           </span>
           <textarea

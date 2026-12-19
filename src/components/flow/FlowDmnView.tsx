@@ -8,6 +8,7 @@ import {
   exportDmnTablesToXml,
 } from '../../utils/flowEngine';
 import { IconCheck, IconDownload, IconPlus, IconSpark, IconTrash } from '../icons/VelumIcons';
+import { authorizedFetch } from '../../services/clientAuth';
 
 interface FlowDmnViewProps {
   title: string;
@@ -87,7 +88,7 @@ export function FlowDmnView({
       const linkedNode = activeTable?.linkedNodeId
         ? state.nodes.find((n) => n.id === activeTable.linkedNodeId) || null
         : ruleNodes[0] || null;
-      const resp = await fetch('/api/ai/studio-assist', {
+      const resp = await authorizedFetch('/api/ai/studio-assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -332,7 +333,7 @@ export function FlowDmnView({
                       className="calque-segment-btn"
                     >
                       <span>{t.name}</span>
-                      <span className="font-mono text-[10px] opacity-70">{t.hitPolicy}</span>
+                      <span className="font-mono text-[11px] opacity-70">{t.hitPolicy}</span>
                     </button>
                   );
                 })}
@@ -349,7 +350,7 @@ export function FlowDmnView({
                       data-testid="flow-dmn-issues-banner"
                       className="rounded-[8px] border border-[var(--velum-brass)]/45 bg-[var(--velum-surface)] px-3.5 py-2.5 space-y-1 text-[12px]"
                     >
-                      <div className="font-mono text-[10px] uppercase font-semibold text-[var(--velum-brass)]">
+                      <div className="font-mono text-[11px] uppercase font-semibold text-[var(--velum-brass)]">
                         Decision Rule Check ({dmnIssues.length})
                       </div>
                       {dmnIssues.map((iss) => (
@@ -455,7 +456,7 @@ export function FlowDmnView({
                                       ),
                                     }))
                                   }
-                                  className="min-w-[132px] w-full bg-transparent border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent-brand)] rounded-[4px] px-1 py-0.5 font-mono text-[10.5px] normal-case font-semibold text-[var(--velum-ink)] focus:outline-none"
+                                  className="min-w-[132px] w-full bg-transparent border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent-brand)] rounded-[4px] px-1 py-0.5 font-mono text-[11px] normal-case font-semibold text-[var(--velum-ink)] focus:outline-none"
                                 />
                               </div>
                             </th>
@@ -479,7 +480,7 @@ export function FlowDmnView({
                                       ),
                                     }))
                                   }
-                                  className="min-w-[120px] w-full bg-transparent border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent-brand)] rounded-[4px] px-1 py-0.5 font-mono text-[10.5px] normal-case font-semibold focus:outline-none"
+                                  className="min-w-[120px] w-full bg-transparent border border-transparent hover:border-[var(--velum-border-strong)] focus:border-[var(--velum-accent-brand)] rounded-[4px] px-1 py-0.5 font-mono text-[11px] normal-case font-semibold focus:outline-none"
                                 />
                               </div>
                             </th>
@@ -509,7 +510,7 @@ export function FlowDmnView({
                                   {isMatched && (
                                     <span
                                       key={`${rule.id}-${simPulseTick}`}
-                                      className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-pine)] text-[#ffffff] text-[10px] font-bold tracking-wider"
+                                      className="px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-pine)] text-[#ffffff] text-[11px] font-bold tracking-wider"
                                     >
                                       FIRED
                                     </span>
@@ -672,7 +673,7 @@ export function FlowDmnView({
                 {/* Live Interactive Rule Test Evaluator (1/3 width) */}
                 <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 space-y-4">
                   <div className="space-y-0.5">
-                    <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                       Interactive Test Bench
                     </div>
                     <div className="text-[14px] font-semibold">Evaluate Live Decision</div>
@@ -681,7 +682,7 @@ export function FlowDmnView({
                   <div className="space-y-2.5">
                     {activeTable.inputs.map((inp) => (
                       <label key={inp.id} className="block space-y-1">
-                        <span className="font-mono text-[10.5px] text-[var(--velum-ink-secondary)]">
+                        <span className="font-mono text-[11px] text-[var(--velum-ink-secondary)]">
                           {inp.name} ({inp.type})
                         </span>
                         <input
@@ -712,7 +713,7 @@ export function FlowDmnView({
                   </button>
 
                   <div className="pt-3 border-t border-[var(--velum-border)] space-y-2">
-                    <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                    <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                       Evaluated Decision Output
                     </div>
                     {evalResult?.conflictWarning && (

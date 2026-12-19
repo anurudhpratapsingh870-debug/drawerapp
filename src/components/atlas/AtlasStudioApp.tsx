@@ -95,6 +95,7 @@ import { StudioPopover } from '../ui/StudioPopover';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
 import { LinkedSuiteSwitcher } from '../ui/LinkedSuiteSwitcher';
 import { AtlasAiCommandBar } from './AtlasAiCommandBar';
+import { authorizedFetch } from '../../services/clientAuth';
 
 export interface AtlasStudioAppProps {
   scene: SceneDocument;
@@ -551,7 +552,7 @@ export function AtlasStudioApp({
         .filter((n) => n.parentId === selectedNode.parentId && n.id !== selectedNode.id)
         .map((n) => n.title);
       const rootNode = atlasState.nodes.find((n) => n.id === atlasState.rootId);
-      const res = await fetch('/api/ai/studio-assist', {
+      const res = await authorizedFetch('/api/ai/studio-assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -592,7 +593,7 @@ export function AtlasStudioApp({
     setAiLoading(true);
     setAiError(null);
     try {
-      const res = await fetch('/api/ai/studio-assist', {
+      const res = await authorizedFetch('/api/ai/studio-assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -628,7 +629,7 @@ export function AtlasStudioApp({
     }
     try {
       const ragIndex = buildAtlasRagIndex(atlasState);
-      const res = await fetch('/api/ai/studio-assist', {
+      const res = await authorizedFetch('/api/ai/studio-assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
@@ -949,7 +950,7 @@ export function AtlasStudioApp({
               }
             >
               <div role="menu" className="space-y-0.5">
-                <div className="px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <div className="px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Calque Atlas Maps ({atlasBoards.length})
                 </div>
                 <div className="max-h-40 overflow-y-auto velum-thin-scroll space-y-0.5 my-1">
@@ -986,7 +987,7 @@ export function AtlasStudioApp({
                     <span>New Blank Atlas</span>
                   </button>
 
-                  <div className="px-2.5 pt-1.5 pb-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <div className="px-2.5 pt-1.5 pb-0.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Load Starter Template
                   </div>
                   {ATLAS_TEMPLATES.map((tpl) => (
@@ -998,14 +999,14 @@ export function AtlasStudioApp({
                       className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[12px] cursor-pointer"
                     >
                       <div className="font-medium">{tpl.name}</div>
-                      <div className="text-[10.5px] text-[var(--velum-ink-muted)] truncate">{tpl.description}</div>
+                      <div className="text-[11px] text-[var(--velum-ink-muted)] truncate">{tpl.description}</div>
                     </button>
                   ))}
 
                   {onPromoteBoard && (
                     <>
                       <div className="my-1 border-t border-[var(--velum-border)]" />
-                      <div className="px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                      <div className="px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                         Promote To…
                       </div>
                       <button
@@ -1061,6 +1062,7 @@ export function AtlasStudioApp({
               </div>
             </StudioPopover>
 
+            <h1 className="sr-only">Calque Atlas — {scene.title}</h1>
             <input
               type="text"
               value={titleDraft}
@@ -1125,7 +1127,7 @@ export function AtlasStudioApp({
                       }`}
                     >
                       <span>{tab.label}</span>
-                      <span className="font-mono text-[10px] opacity-60">{tab.shortcut}</span>
+                      <span className="font-mono text-[11px] opacity-60">{tab.shortcut}</span>
                     </button>
                   );
                 })}
@@ -1295,7 +1297,7 @@ export function AtlasStudioApp({
                     type="button"
                     data-testid={`atlas-subbar-tier-${t.id}`}
                     onClick={() => commitAtlasState({ ...atlasState, tierFilter: t.id })}
-                    className={`h-[22px] px-2 rounded-[5px] font-mono text-[10.5px] font-medium cursor-pointer whitespace-nowrap ${
+                    className={`h-[22px] px-2 rounded-[5px] font-mono text-[11px] font-medium cursor-pointer whitespace-nowrap ${
                       active
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-segment-active-ink)] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -1323,7 +1325,7 @@ export function AtlasStudioApp({
                     type="button"
                     data-testid={`atlas-subbar-env-${env.id}`}
                     onClick={() => commitAtlasState({ ...atlasState, environmentFilter: env.id })}
-                    className={`h-[22px] px-2 rounded-[5px] font-mono text-[10.5px] font-medium cursor-pointer ${
+                    className={`h-[22px] px-2 rounded-[5px] font-mono text-[11px] font-medium cursor-pointer ${
                       active
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-segment-active-ink)] font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -1338,7 +1340,7 @@ export function AtlasStudioApp({
             {/* Live Health Counter */}
             <div
               data-testid="atlas-health-counter"
-              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] font-mono text-[10.5px] tabular-nums whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] font-mono text-[11px] tabular-nums whitespace-nowrap"
             >
               <span className="text-[var(--velum-pine)] font-semibold">{healthCounts.healthy} Healthy</span>
               <span className="text-[var(--velum-ink-muted)]">·</span>
@@ -1351,7 +1353,7 @@ export function AtlasStudioApp({
               <div
                 data-testid="atlas-cost-rollup-chip"
                 title={`Monthly cost across ${costRollup.serviceCount} services`}
-                className="hidden xl:inline-flex items-center h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] font-mono text-[10.5px] tabular-nums text-[var(--velum-ink)] whitespace-nowrap"
+                className="hidden xl:inline-flex items-center h-7 px-2.5 rounded-[7px] border border-[var(--velum-border)] bg-[var(--velum-surface)] font-mono text-[11px] tabular-nums text-[var(--velum-ink)] whitespace-nowrap"
               >
                 ${costRollup.totalMonthlyUsd.toLocaleString()}/mo
               </div>
@@ -1372,7 +1374,7 @@ export function AtlasStudioApp({
         ) : (
           /* Depth Controls & Knowledge Tools (Mind-Map / Outline Modes) */
           <div className="hidden sm:flex items-center gap-2 shrink-0">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               Depth
             </span>
             <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
@@ -1382,7 +1384,7 @@ export function AtlasStudioApp({
                   type="button"
                   data-testid={`atlas-depth-${lvl}`}
                   onClick={() => handleDepthPreset(lvl)}
-                  className="h-[22px] px-2 rounded-[5px] hover:bg-[var(--velum-surface)] font-mono text-[10.5px] font-semibold cursor-pointer text-[var(--velum-ink)]"
+                  className="h-[22px] px-2 rounded-[5px] hover:bg-[var(--velum-surface)] font-mono text-[11px] font-semibold cursor-pointer text-[var(--velum-ink)]"
                 >
                   {lvl === 'all' ? 'All' : `L${lvl}`}
                 </button>
@@ -1443,7 +1445,7 @@ export function AtlasStudioApp({
           {filterMatched !== null ? (
             <div
               data-testid="atlas-filter-status"
-              className={`hidden xl:inline-flex items-center gap-1.5 px-2 h-6 rounded-[6px] font-mono text-[10.5px] tabular-nums border ${
+              className={`hidden xl:inline-flex items-center gap-1.5 px-2 h-6 rounded-[6px] font-mono text-[11px] tabular-nums border ${
                 filterMatched.size === 0
                   ? 'bg-[var(--velum-danger-soft)] text-[var(--velum-danger)] border-[var(--velum-danger)]/35'
                   : 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] border-[var(--velum-accent-brand)]/35'
@@ -1482,7 +1484,7 @@ export function AtlasStudioApp({
           ) : atlasState.viewMode !== 'topology' ? (
             <span
               title={matrix.rows[0]?.title || undefined}
-              className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] hidden xl:inline-flex items-center gap-1 tabular-nums"
+              className="font-mono text-[11px] text-[var(--velum-ink-muted)] hidden xl:inline-flex items-center gap-1 tabular-nums"
             >
               <span>{atlasState.nodes.length} nodes · Top:</span>
               <span className="truncate max-w-[140px]">{matrix.rows[0]?.title || '—'}</span>
@@ -1546,7 +1548,7 @@ export function AtlasStudioApp({
               className="shrink-0 px-3 py-1.5 bg-[var(--velum-surface)] border-b border-[var(--velum-border)] flex items-center justify-between gap-2 text-[11.5px]"
             >
               <div className="flex items-center gap-1 min-w-0 overflow-x-auto velum-thin-scroll">
-                <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] mr-1 shrink-0">
+                <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)] mr-1 shrink-0">
                   Focus:
                 </span>
                 {focusBreadcrumbs.map((crumb, idx) => (
@@ -1576,7 +1578,7 @@ export function AtlasStudioApp({
                 type="button"
                 data-testid="atlas-focus-exit-btn"
                 onClick={() => commitAtlasState({ ...atlasState, focusBranchId: null })}
-                className="calque-btn-secondary !h-6 !px-2 !text-[10.5px] shrink-0"
+                className="calque-btn-secondary !h-6 !px-2 !text-[11px] shrink-0"
               >
                 Exit Focus
               </button>
@@ -1598,7 +1600,7 @@ export function AtlasStudioApp({
                 <button
                   type="button"
                   onClick={handleClearFilters}
-                  className="calque-btn-secondary !h-6 !px-2.5 !text-[10.5px] font-mono"
+                  className="calque-btn-secondary !h-6 !px-2.5 !text-[11px] font-mono"
                 >
                   Clear Filter
                 </button>
@@ -2022,7 +2024,7 @@ export function AtlasStudioApp({
               {aiTab === 'brief' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                       Live Executive Brief (Markdown)
                     </span>
                     <button
@@ -2182,7 +2184,7 @@ export function AtlasStudioApp({
 
               <div className="pt-3 border-t border-[var(--velum-border)] space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Import Backstage YAML, Obsidian .Canvas, or Markdown
                   </div>
                   <button
@@ -2192,7 +2194,7 @@ export function AtlasStudioApp({
                         exportAtlasToBackstageYaml(scene.title, createDefaultAtlasState('atlas-service-topology'))
                       )
                     }
-                    className="font-mono text-[10px] underline text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                    className="font-mono text-[11px] underline text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                   >
                     Sample YAML
                   </button>

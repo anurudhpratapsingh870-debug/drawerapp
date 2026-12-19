@@ -11,11 +11,11 @@ interface VelumButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] border border-transparent dark:bg-[#6366f1] dark:hover:bg-[#4f46e5] dark:text-[#ffffff]',
+    'bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] border border-transparent dark:bg-[#4f46e5] dark:hover:bg-[#4338ca] dark:text-[#ffffff]',
   secondary:
     'bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border border-[var(--velum-border-strong)]',
   magenta:
-    'bg-[#ff3d8b] hover:bg-[#e82c78] text-[#ffffff] border border-transparent',
+    'bg-[#c81e68] hover:bg-[#ad1457] text-[#ffffff] border border-transparent',
   inverse:
     'bg-[#ffffff] hover:bg-[#f7f7f5] text-[#000000] border border-transparent',
   subtle:
@@ -72,7 +72,7 @@ export function VelumIconButton({
         inverse
           ? 'bg-white/16 hover:bg-white/24 text-white'
           : active
-          ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#6366f1] dark:text-[#ffffff]'
+          ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#4f46e5] dark:text-[#ffffff]'
           : 'bg-transparent text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] border-[var(--velum-border)]/60'
       } ${className}`}
       {...props}
@@ -104,7 +104,7 @@ export function VelumThemeToggle({
 
 export function VelumKbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="inline-flex items-center justify-center min-w-[20px] h-[18px] px-1.5 text-[10px] font-mono-tabular font-medium rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] text-[#000000] dark:text-[#ffffff] leading-none">
+    <kbd className="inline-flex items-center justify-center min-w-[20px] h-[18px] px-1.5 text-[11px] font-mono-tabular font-medium rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] border border-[#e6e6e6] dark:border-[#27272a] text-[#000000] dark:text-[#ffffff] leading-none">
       {children}
     </kbd>
   );
@@ -326,7 +326,7 @@ export function VelumPaperSwitcher({
             title={opt.label}
             aria-label={`Paper surface: ${opt.label}`}
             className={`velum-instrument-btn inline-flex items-center gap-1.5 rounded-[4px] font-mono-tabular uppercase tracking-wider cursor-pointer whitespace-nowrap ${
-              compact ? 'h-7 px-2 text-[10px]' : 'h-7 px-2.5 text-[10px]'
+              compact ? 'h-7 px-2 text-[11px]' : 'h-7 px-2.5 text-[11px]'
             } ${
               isActive
                 ? 'font-semibold text-[var(--velum-accent)]'

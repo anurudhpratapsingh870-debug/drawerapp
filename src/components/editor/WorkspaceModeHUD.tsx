@@ -268,7 +268,7 @@ export function WorkspaceModeHUD({
         {/* Clearly Labeled Mode-Exclusive Secondary Strip Prefix */}
         <span
           data-testid="mode-tools-strip-label"
-          className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] whitespace-nowrap shrink-0"
+          className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] whitespace-nowrap shrink-0"
         >
           {stripLabel}
         </span>
@@ -289,7 +289,7 @@ export function WorkspaceModeHUD({
               }`}
             >
               <span>Zen</span>
-              <kbd className="text-[9.5px] font-mono opacity-80">Z</kbd>
+              <kbd className="text-[11px] font-mono opacity-80">Z</kbd>
             </button>
 
             <button
@@ -324,7 +324,7 @@ export function WorkspaceModeHUD({
                   type="button"
                   data-testid={`sketch-jitter-${lvl.id}`}
                   onClick={() => onChangeRoughness(lvl.id)}
-                  className={`h-5.5 px-1.5 rounded-[6px] text-[10.5px] font-semibold cursor-pointer ${
+                  className={`h-5.5 px-1.5 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
                     roughness === lvl.id
                       ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
                       : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -349,7 +349,7 @@ export function WorkspaceModeHUD({
                   type="button"
                   data-testid={`sketch-fill-${fs.id}`}
                   onClick={() => onChangeFillStyle(fs.id)}
-                  className={`h-5.5 px-1.5 rounded-[6px] text-[10.5px] font-semibold cursor-pointer ${
+                  className={`h-5.5 px-1.5 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
                     fillStyle === fs.id
                       ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
                       : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -404,7 +404,7 @@ export function WorkspaceModeHUD({
                   type="button"
                   data-testid={`workshop-stage-${st.id}`}
                   onClick={() => onChangeWorkshopStage(st.id)}
-                  className={`h-5.5 px-1.5 rounded-[6px] text-[10.5px] font-semibold cursor-pointer ${
+                  className={`h-5.5 px-1.5 rounded-[6px] text-[11px] font-semibold cursor-pointer ${
                     workshopStage === st.id
                       ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
                       : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -433,7 +433,7 @@ export function WorkspaceModeHUD({
                   if (secondsLeft === 0) setSecondsLeft(5 * 60);
                   setTimerRunning((r) => !r);
                 }}
-                className="px-1.5 py-0.5 rounded bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[10px] font-semibold cursor-pointer"
+                className="px-1.5 py-0.5 rounded bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
               >
                 {timerRunning ? 'Pause' : 'Start'}
               </button>
@@ -445,7 +445,7 @@ export function WorkspaceModeHUD({
                   setSecondsLeft((s) => s + 60);
                 }}
                 title="Add +1 minute"
-                className="px-1 py-0.5 rounded hover:bg-[var(--velum-surface)] text-[10px] font-semibold cursor-pointer"
+                className="px-1 py-0.5 rounded hover:bg-[var(--velum-surface)] text-[11px] font-semibold cursor-pointer"
               >
                 +1m
               </button>
@@ -457,7 +457,7 @@ export function WorkspaceModeHUD({
                   setSecondsLeft(5 * 60);
                 }}
                 title="Reset to 05:00"
-                className="px-1 py-0.5 rounded hover:bg-[var(--velum-surface)] text-[10px] text-[var(--velum-ink-muted)] cursor-pointer"
+                className="px-1 py-0.5 rounded hover:bg-[var(--velum-surface)] text-[11px] text-[var(--velum-ink-muted)] cursor-pointer"
               >
                 ↺
               </button>
@@ -478,7 +478,7 @@ export function WorkspaceModeHUD({
               }`}
             >
               <span>Vote</span>
-              <span className="font-mono-tabular text-[10px] opacity-85">
+              <span className="font-mono-tabular text-[11px] opacity-85">
                 {votesRemaining}/{votingSession.budgetPerUser}
               </span>
             </button>
@@ -488,7 +488,7 @@ export function WorkspaceModeHUD({
                 aria-label="Vote budget"
                 value={votingSession.budgetPerUser}
                 onChange={(e) => onChangeVoteBudget(Number(e.target.value))}
-                className="h-6.5 px-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[10.5px] font-semibold cursor-pointer"
+                className="h-6.5 px-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] font-semibold cursor-pointer"
               >
                 {[3, 5, 8, 10].map((n) => (
                   <option key={n} value={n}>
@@ -529,7 +529,7 @@ export function WorkspaceModeHUD({
                 data-testid="workshop-reset-votes-btn"
                 onClick={onResetVotes}
                 title="Clear all votes"
-                className="h-7 px-1.5 rounded-[8px] hover:bg-rose-500/10 text-rose-600 text-[10.5px] font-semibold cursor-pointer"
+                className="h-7 px-1.5 rounded-[8px] hover:bg-rose-500/10 text-rose-600 text-[11px] font-semibold cursor-pointer"
               >
                 Clear
               </button>
@@ -690,7 +690,7 @@ export function WorkspaceModeHUD({
       {/* Subtle 1-Line Active Mode Unlock Subtitle */}
       <div
         data-testid="mode-unlock-subtitle"
-        className="pointer-events-none px-2.5 py-0.5 rounded-[6px] bg-[var(--velum-surface)]/80 backdrop-blur-xs border border-[var(--velum-border)]/70 text-[10.5px] font-medium text-[var(--velum-ink-muted)] truncate max-w-[90vw]"
+        className="pointer-events-none px-2.5 py-0.5 rounded-[6px] bg-[var(--velum-surface)]/80 backdrop-blur-xs border border-[var(--velum-border)]/70 text-[11px] font-medium text-[var(--velum-ink-muted)] truncate max-w-[90vw]"
       >
         <span className="font-semibold text-[var(--velum-ink-secondary)]">{activeModeDef.label}:</span>{' '}
         {activeModeDef.tagline}

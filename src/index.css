@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+@import "./styles/schema-eraser.css";
 
 /* ============================================================================
  * AUTHENTIC EXCALIDRAW FONT FACES (Self-hosted in /public/fonts/excalidraw)
@@ -203,7 +204,7 @@
     --velum-ink-frame: #475467;
     --velum-ink: #101828;
     --velum-ink-secondary: #344054;
-    --velum-ink-muted: #667085;
+    --velum-ink-muted: #525d6d;
 
     /* Unified Brand Accent (Figma/Miro Precision Indigo) */
     --velum-accent-brand: #4f46e5;
@@ -222,7 +223,7 @@
     --velum-brass: #b45309;
     --velum-brass-soft: #fef3c7;
     --velum-pine: #15803d;
-    --velum-danger: #dc2626;
+    --velum-danger: #b91c1c;
     --velum-danger-soft: rgba(220, 38, 38, 0.08);
 
     /* Restraint Elevation Shadows */
@@ -273,7 +274,7 @@
     --velum-ink-frame: #a1a1aa;
     --velum-ink: #f4f4f5;
     --velum-ink-secondary: #d4d4d8;
-    --velum-ink-muted: #8b8b95;
+    --velum-ink-muted: #9ca3af;
 
     --velum-accent-brand: #818cf8;
     --velum-accent-brand-hover: #6366f1;
@@ -638,7 +639,7 @@
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    letter-spacing: -0.01em;
+    letter-spacing: normal;
   }
 
   h1, h2, h3, .font-display {
@@ -2180,6 +2181,11 @@ textarea:focus-visible,
   color: #000000;
   border-radius: 8px;
   padding: 16px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 /* Primary / Secondary Action Buttons (8px radius, crisp hairline fit) */
@@ -2214,11 +2220,11 @@ textarea:focus-visible,
   background-color: #4338ca;
 }
 .dark .figma-btn-primary {
-  background-color: #6366f1;
+  background-color: #4f46e5;
   color: #ffffff;
 }
 .dark .figma-btn-primary:hover {
-  background-color: #4f46e5;
+  background-color: #4338ca;
 }
 
 .figma-btn-primary-fixed {
@@ -2256,14 +2262,14 @@ textarea:focus-visible,
   background-color: #f7f7f5;
 }
 
-/* Single-Shot Magenta Promo CTA (#ff3d8b) — max 1 per page */
+/* Single-Shot Magenta Promo CTA — >= 5.1:1 contrast with white ink */
 .figma-btn-magenta {
-  background-color: #ff3d8b;
+  background-color: #c81e68;
   color: #ffffff;
   border: 1px solid transparent;
 }
 .figma-btn-magenta:hover {
-  background-color: #e52e79;
+  background-color: #ad1457;
 }
 
 /* Flat Icon Buttons */
@@ -2710,6 +2716,32 @@ textarea:focus-visible,
     page-break-after: auto !important;
   }
 }
+
+@media (max-width: 639px) {
+  .calque-header {
+    height: auto;
+    min-height: 52px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .calque-btn-primary,
+  .calque-btn-secondary,
+  .calque-segment-btn {
+    min-height: 44px;
+  }
+
+  .calque-icon-btn,
+  .calque-tool-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  [data-testid="workspace-dashboard"] button:not([role="switch"]):not([data-compact-chip="true"]) {
+    min-height: 40px;
+  }
+}
+
 
 
 

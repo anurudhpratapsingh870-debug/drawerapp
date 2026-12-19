@@ -122,7 +122,7 @@ export function CanvasSlashMenu({
             <div className="text-[11.5px] font-semibold text-[var(--velum-accent)] truncate">
               Convert to {flowSegments.length}-step flow diagram
             </div>
-            <div className="text-[10.5px] text-[var(--velum-ink-muted)] truncate mt-0.5">
+            <div className="text-[11px] text-[var(--velum-ink-muted)] truncate mt-0.5">
               {flowSegments.map((s) => s.label).join(' → ')}
             </div>
           </div>
@@ -140,7 +140,7 @@ export function CanvasSlashMenu({
 
       {matchingCommands.length > 0 && (
         <div className="p-1.5 max-h-64 overflow-y-auto velum-thin-scroll space-y-0.5">
-          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+          <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
             {mode === 'standalone' ? 'Quick Insert · or type A -> B' : 'Canvas Commands'}
           </div>
           {matchingCommands.map((cmd, idx) => {
@@ -161,11 +161,11 @@ export function CanvasSlashMenu({
               >
                 <div className="min-w-0">
                   <div className="text-[12px] font-semibold leading-tight truncate">{cmd.label}</div>
-                  <div className="text-[10.5px] text-[var(--velum-ink-muted)] truncate mt-0.5">
+                  <div className="text-[11px] text-[var(--velum-ink-muted)] truncate mt-0.5">
                     {cmd.hint}
                   </div>
                 </div>
-                <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
+                <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                   {cmd.trigger}
                 </span>
               </button>

@@ -203,12 +203,12 @@ export function FlowRaciComplianceView({
           <div className="rounded-[10px] border border-[var(--velum-border)] overflow-x-auto velum-thin-scroll bg-[var(--velum-surface)]">
             <table className="w-full min-w-[680px] text-left text-[12.5px] border-collapse">
               <thead>
-                <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[10.5px] uppercase text-[var(--velum-ink-secondary)]">
+                <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[11px] uppercase text-[var(--velum-ink-secondary)]">
                   <th className="px-4 py-3">Process Step</th>
                   {state.lanes.map((lane) => (
                     <th key={lane.id} className="px-3 py-3 text-center border-l border-[var(--velum-border)]">
                       <div className="font-semibold text-[var(--velum-ink)]">{lane.name}</div>
-                      <div className="text-[9.5px] text-[var(--velum-ink-muted)] font-normal">{lane.role}</div>
+                      <div className="text-[11px] text-[var(--velum-ink-muted)] font-normal">{lane.role}</div>
                     </th>
                   ))}
                   <th className="px-4 py-3 border-l border-[var(--velum-border)]">
@@ -221,7 +221,7 @@ export function FlowRaciComplianceView({
                   <tr key={row.nodeId} className="hover:bg-[var(--velum-surface-muted)]/40 transition-colors">
                     <td className="px-4 py-2.5">
                       <div className="font-semibold">{row.stepLabel}</div>
-                      <div className="font-mono text-[10px] text-[var(--velum-ink-muted)] uppercase">
+                      <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] uppercase">
                         {row.nodeType.replace(/_/g, ' ')}
                       </div>
                     </td>
@@ -263,7 +263,7 @@ export function FlowRaciComplianceView({
         ) : (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[10.5px] uppercase text-[var(--velum-ink-muted)]">
+              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                 Filter Framework:
               </span>
               <div className="calque-segment-track">
@@ -284,7 +284,7 @@ export function FlowRaciComplianceView({
             <div className="rounded-[10px] border border-[var(--velum-border)] overflow-x-auto velum-thin-scroll bg-[var(--velum-surface)]">
               <table className="w-full min-w-[780px] text-left text-[12px] border-collapse">
                 <thead>
-                  <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[10px] uppercase text-[var(--velum-ink-secondary)]">
+                  <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[11px] uppercase text-[var(--velum-ink-secondary)]">
                     <th className="px-3.5 py-2.5">Step</th>
                     <th className="px-3 py-2.5">IT System</th>
                     <th className="px-3 py-2.5">Risk</th>

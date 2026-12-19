@@ -1,0 +1,71 @@
+{
+  "name": "huddle",
+  "path": "/app/workshop",
+  "mode": "light",
+  "violations": [
+    {
+      "id": "aria-allowed-role",
+      "impact": "minor",
+      "help": "ARIA role should be appropriate for the element",
+      "nodes": 1,
+      "targets": [
+        "aside"
+      ],
+      "summary": [
+        "Fix any of the following: ARIA role toolbar is not allowed for given element"
+      ]
+    },
+    {
+      "id": "aria-prohibited-attr",
+      "impact": "serious",
+      "help": "Elements must only use permitted ARIA attributes",
+      "nodes": 1,
+      "targets": [
+        ".w-5"
+      ],
+      "summary": [
+        "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+      ]
+    },
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "help": "Elements must have their visible text as part of their accessible name",
+      "nodes": 1,
+      "targets": [
+        ".bg-\\[var\\(--velum-surface-muted\\)\\]\\/60"
+      ],
+      "summary": [
+        "Fix any of the following: Text inside the element is not included in the accessible name"
+      ]
+    },
+    {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+        "html"
+      ],
+      "summary": [
+        "Fix all of the following: Document does not have a main landmark"
+      ]
+    },
+    {
+      "id": "region",
+      "impact": "moderate",
+      "help": "All page content should be contained by landmarks",
+      "nodes": 3,
+      "targets": [
+        "h1",
+        "canvas",
+        "aside"
+      ],
+      "summary": [
+        "Fix any of the following: Some page content is not contained by landmarks"
+      ]
+    }
+  ],
+  "passes": 33,
+  "incomplete": 2
+}

@@ -141,9 +141,9 @@ export function ArchitectProductLanding({
 
             <div
               data-testid="architect-real-app-strip"
-              className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-mono uppercase tracking-[0.06em] text-[#666666] dark:text-[#a1a1aa]"
+              className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-mono uppercase tracking-[0.06em] text-[#525d6d] dark:text-[#a1a1aa]"
             >
-              <span className="opacity-70">Diagram-as-code for</span>
+              <span>Diagram-as-code for</span>
               <span className="inline-flex items-center gap-1.5 text-[#000000] dark:text-[#ffffff] font-medium">
                 <RealAppIcon app="github" size={14} />
                 GitHub
@@ -222,7 +222,7 @@ export function ArchitectProductLanding({
               >
                 {/* Edge Row */}
                 <div className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-5">
-                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-70 mb-3">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#525d6d] dark:text-[#a1a1aa] mb-3">
                     Cloud Edge · Global Ingress
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -238,7 +238,7 @@ export function ArchitectProductLanding({
                         <div className="text-[14px] font-semibold">
                           {node.name}
                         </div>
-                        <div className="font-mono text-[11px] opacity-70 mt-0.5">
+                        <div className="font-mono text-[11px] text-[#525d6d] dark:text-[#a1a1aa] mt-0.5">
                           {node.sub}
                         </div>
                       </div>
@@ -248,7 +248,7 @@ export function ArchitectProductLanding({
 
                 {/* Regional VPC Split */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                  <div className="lg:col-span-8 rounded-[16px] bg-[#c8e6cd] text-[#000000] p-5 space-y-3.5">
+                  <div className="lg:col-span-8 rounded-[16px] bg-[#c8e6cd] dark:bg-emerald-950/40 dark:border dark:border-emerald-800/40 text-[#000000] dark:text-[#f4f4f5] p-5 space-y-3.5">
                     <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.06em]">
                       <span className="font-medium">us-east-1 · Primary Production VPC</span>
                       <span className="opacity-75">10.20.0.0/16</span>
@@ -261,9 +261,9 @@ export function ArchitectProductLanding({
                       ].map((svc) => (
                         <div
                           key={svc.title}
-                          className="rounded-[8px] bg-[#ffffff] text-[#000000] border border-[#e6e6e6] p-3.5"
+                          className="rounded-[8px] bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#f4f4f5] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3.5"
                         >
-                          <div className="font-mono text-[10.5px] opacity-70">
+                          <div className="font-mono text-[11px] text-[#525d6d] dark:text-[#a1a1aa]">
                             {svc.subnet}
                           </div>
                           <div className="text-[14px] font-semibold mt-1">
@@ -277,11 +277,11 @@ export function ArchitectProductLanding({
                     </div>
                   </div>
 
-                  <div className="lg:col-span-4 rounded-[16px] bg-[#f4ecd6] text-[#000000] p-5 flex flex-col justify-between gap-3">
+                  <div className="lg:col-span-4 rounded-[16px] bg-[#f4ecd6] dark:bg-amber-950/35 dark:border dark:border-amber-800/40 text-[#000000] dark:text-[#f4f4f5] p-5 flex flex-col justify-between gap-3">
                     <div className="font-mono text-[11px] uppercase tracking-[0.06em] font-medium">
                       us-west-2 · Warm Standby
                     </div>
-                    <div className="rounded-[8px] border border-[#e6e6e6] bg-[#ffffff] text-[#000000] p-3.5 space-y-1">
+                    <div className="rounded-[8px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#f4f4f5] p-3.5 space-y-1">
                       <div className="text-[14px] font-semibold">
                         PostgreSQL 16 Replica
                       </div>
@@ -463,7 +463,7 @@ export function ArchitectProductLanding({
           </div>
 
           <div className="lg:col-span-6 space-y-5">
-            <div className="rounded-[12px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
+            <div className="rounded-[12px] bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#f4f4f5] dark:border dark:border-[#2a2a2e] p-6 sm:p-7 space-y-3.5">
               <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
                 <IconSpark size={14} />
                 <span>02 — AI Architecture Copilot</span>
@@ -471,12 +471,12 @@ export function ArchitectProductLanding({
               <h3 className="font-sans text-[22px] sm:text-[24px] font-semibold leading-[1.28] tracking-[-0.02em]">
                 Draft topologies from plain specs and catch single points of failure.
               </h3>
-              <p className="text-[15.5px] font-light leading-[1.45] tracking-[-0.14px]">
+              <p className="text-[15.5px] font-light leading-[1.45]">
                 Generate multi-tier system diagrams from natural language and run structured review checks directly inside Architect Studio.
               </p>
             </div>
 
-            <div className="rounded-[12px] bg-[#ffffff] text-[#000000] p-6 sm:p-7 space-y-3.5">
+            <div className="rounded-[12px] bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#f4f4f5] dark:border dark:border-[#2a2a2e] p-6 sm:p-7 space-y-3.5">
               <div className="flex items-center gap-2 font-mono text-[12px] uppercase tracking-[0.60px] opacity-75">
                 <IconShield size={14} />
                 <span>03 — Versioned Blueprints &amp; Reviews</span>
@@ -484,7 +484,7 @@ export function ArchitectProductLanding({
               <h3 className="font-sans text-[22px] sm:text-[24px] font-semibold leading-[1.28] tracking-[-0.02em]">
                 Snapshot milestones and share read-only review links cleanly.
               </h3>
-              <p className="text-[15.5px] font-light leading-[1.45] tracking-[-0.14px]">
+              <p className="text-[15.5px] font-light leading-[1.45]">
                 Save named cloud checkpoints, export crisp SVG/PNG specs for RFCs, and store every blueprint in your unified Calque Workspace.
               </p>
             </div>
@@ -531,7 +531,7 @@ export function ArchitectProductLanding({
                     className="h-24 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-end justify-between"
                     style={{ backgroundColor: tpl.swatch }}
                   >
-                    <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
                       {tpl.meta}
                     </span>
                     <IconFlowGraph size={14} className="text-[#000000]" />

@@ -248,14 +248,14 @@ export function CanvasShareReviewModal({
             </button>
           </div>
           {shareUrl && (
-            <div className="p-2 rounded-[8px] bg-[var(--velum-surface-muted)] font-mono text-[10.5px] break-all">
+            <div className="p-2 rounded-[8px] bg-[var(--velum-surface-muted)] font-mono text-[11px] break-all">
               {shareUrl}
             </div>
           )}
           {offlineShareUrl && (
             <div
               data-testid="offline-share-url-preview"
-              className="p-2 rounded-[8px] bg-[var(--velum-surface-muted)] font-mono text-[10.5px] text-[var(--velum-ink-secondary)] break-all max-h-16 overflow-y-auto velum-thin-scroll"
+              className="p-2 rounded-[8px] bg-[var(--velum-surface-muted)] font-mono text-[11px] text-[var(--velum-ink-secondary)] break-all max-h-16 overflow-y-auto velum-thin-scroll"
             >
               {offlineShareUrl}
             </div>

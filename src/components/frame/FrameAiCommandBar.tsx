@@ -129,7 +129,7 @@ export function FrameAiCommandBar({
               <IconSpark size={13} className="text-[var(--velum-accent-brand)] shrink-0" />
               <span className="truncate">{pendingPatch.summary}</span>
             </div>
-            <div className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] tabular-nums">
+            <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
               {deltaItems.length > 0 ? deltaItems.join(' · ') : 'No structural changes'}
             </div>
           </div>
@@ -182,7 +182,7 @@ export function FrameAiCommandBar({
             type="button"
             data-testid="frame-ai-chips-toggle"
             onClick={() => setExpanded((v) => !v)}
-            className="hidden sm:inline-flex text-[10.5px] font-mono text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] px-1.5 py-0.5 rounded-[5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
+            className="hidden sm:inline-flex text-[11px] font-mono text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] px-1.5 py-0.5 rounded-[5px] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
           >
             {expanded ? 'Hide' : 'Autopilot'}
           </button>

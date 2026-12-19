@@ -90,15 +90,20 @@ async function fetchFreshGuestToken(actorName = 'Workspace Guest'): Promise<stri
         guestTokenCooldownUntil = Date.now() + cooldownMs;
         return null;
       }
-      if (!resp.ok) return null;
+      if (!resp.ok) {
+        guestTokenCooldownUntil = Date.now() + 15_000;
+        return null;
+      }
       const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; token?: string };
       if (data.ok && typeof data.token === 'string' && data.token) {
         guestTokenCooldownUntil = 0;
         storeGuestToken(data.token);
         return data.token;
       }
+      guestTokenCooldownUntil = Date.now() + 15_000;
       return null;
     } catch {
+      guestTokenCooldownUntil = Date.now() + 15_000;
       return null;
     } finally {
       guestTokenPromise = null;

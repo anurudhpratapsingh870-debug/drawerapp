@@ -1176,6 +1176,12 @@ export function adaptColorForTheme(
 
   const lightFillOnly: Record<string, string> = {
     '#ffffff': '#171a21',
+    '#fafbfe': '#171a21',
+    '#fcfbf9': '#171a21',
+    '#f7f7f5': '#1b1d24',
+    '#f8fafc': '#181c24',
+    '#f7f8fa': '#181c24',
+    '#f6f7f9': '#1a1d24',
     '#f9fafb': '#1c2029',
     '#f3f4f6': '#20242e',
     // Velum Studio Light Surface Fills -> Deep Obsidian Tints (NEVER apply to stroke/text!)

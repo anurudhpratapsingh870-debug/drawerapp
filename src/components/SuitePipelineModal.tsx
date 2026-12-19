@@ -8,6 +8,7 @@ import {
 } from '../utils/aiSuiteCompiler';
 import { SAMPLE_PRISMA_SCHEMA } from '../utils/architectFileImporters';
 import { IconClose, IconSpark, IconUpload, IconCheck, IconArrowRight } from './icons/VelumIcons';
+import { authorizedFetch } from '../services/clientAuth';
 
 export interface SuitePipelineModalProps {
   open: boolean;
@@ -69,7 +70,7 @@ export function SuitePipelineModal({
     const controller = new AbortController();
     const abortTimer = window.setTimeout(() => controller.abort(), 8000);
     try {
-      const resp = await fetch('/api/ai/suite-pipeline', {
+      const resp = await authorizedFetch('/api/ai/suite-pipeline', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
@@ -162,7 +163,7 @@ export function SuitePipelineModal({
           {!compiledResult ? (
             <form onSubmit={handleGenerate} className="space-y-4">
               <div className="space-y-1.5">
-                <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                   Quick Starters
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -193,7 +194,7 @@ export function SuitePipelineModal({
               <div className="space-y-1.5">
                 <label
                   htmlFor="suite-pipeline-prompt"
-                  className="block font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
+                  className="block font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
                 >
                   Initiative / System Specification
                 </label>
@@ -232,7 +233,7 @@ export function SuitePipelineModal({
                         setInfraCode(SAMPLE_PRISMA_SCHEMA);
                         setShowSourceAttach(true);
                       }}
-                      className="font-mono text-[10.5px] px-2 py-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] cursor-pointer transition-colors"
+                      className="font-mono text-[11px] px-2 py-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] cursor-pointer transition-colors"
                     >
                       Load sample .prisma
                     </button>
@@ -249,7 +250,7 @@ export function SuitePipelineModal({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="font-mono text-[10.5px] px-2 py-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] cursor-pointer transition-colors"
+                      className="font-mono text-[11px] px-2 py-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)] cursor-pointer transition-colors"
                     >
                       Upload file
                     </button>
@@ -314,7 +315,7 @@ export function SuitePipelineModal({
                   <IconCheck size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span className="font-semibold truncate">{compiledResult.suite.summary}</span>
                 </div>
-                <span className="font-mono text-[10px] opacity-75 shrink-0">
+                <span className="font-mono text-[11px] opacity-75 shrink-0">
                   {compiledResult.providerLabel}
                 </span>
               </div>
@@ -354,7 +355,7 @@ export function SuitePipelineModal({
                     className="text-left p-3.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/60 transition-colors cursor-pointer group"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-ink)] text-[var(--velum-canvas)]">
+                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-ink)] text-[var(--velum-canvas)]">
                         {card.studio}
                       </span>
                       <IconArrowRight size={13} className="opacity-50 group-hover:opacity-100" />

@@ -1,0 +1,522 @@
+[
+  {
+    "name": "landing_home",
+    "path": "/",
+    "mode": "light",
+    "violations": []
+  },
+  {
+    "name": "landing_home",
+    "path": "/",
+    "mode": "dark",
+    "violations": []
+  },
+  {
+    "name": "landing_architect",
+    "path": "/architect",
+    "mode": "light",
+    "violations": []
+  },
+  {
+    "name": "landing_architect",
+    "path": "/architect",
+    "mode": "dark",
+    "violations": []
+  },
+  {
+    "name": "landing_sketch",
+    "path": "/sketch",
+    "mode": "light",
+    "violations": []
+  },
+  {
+    "name": "landing_sketch",
+    "path": "/sketch",
+    "mode": "dark",
+    "violations": []
+  },
+  {
+    "name": "landing_workshop",
+    "path": "/workshop",
+    "mode": "light",
+    "violations": []
+  },
+  {
+    "name": "landing_workshop",
+    "path": "/workshop",
+    "mode": "dark",
+    "violations": []
+  },
+  {
+    "name": "landing_frame",
+    "path": "/frame",
+    "mode": "light",
+    "violations": []
+  },
+  {
+    "name": "landing_frame",
+    "path": "/frame",
+    "mode": "dark",
+    "violations": []
+  },
+  {
+    "name": "landing_flow",
+    "path": "/flow",
+    "mode": "light",
+    "violations": []
+  },
+  {
+    "name": "landing_flow",
+    "path": "/flow",
+    "mode": "dark",
+    "violations": []
+  },
+  {
+    "name": "landing_atlas",
+    "path": "/atlas",
+    "mode": "light",
+    "violations": []
+  },
+  {
+    "name": "landing_atlas",
+    "path": "/atlas",
+    "mode": "dark",
+    "violations": []
+  },
+  {
+    "name": "landing_plan",
+    "path": "/plan",
+    "mode": "light",
+    "violations": []
+  },
+  {
+    "name": "landing_plan",
+    "path": "/plan",
+    "mode": "dark",
+    "violations": []
+  },
+  {
+    "name": "landing_deck",
+    "path": "/deck",
+    "mode": "light",
+    "violations": []
+  },
+  {
+    "name": "landing_deck",
+    "path": "/deck",
+    "mode": "dark",
+    "violations": []
+  },
+  {
+    "name": "landing_pricing",
+    "path": "/pricing",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "html"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 39,
+        "sampleTargets": [
+          ".max-w-3xl.space-y-5 > .figma-eyebrow",
+          "h1",
+          ".sm\\:text-\\[20px\\]"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "landing_pricing",
+    "path": "/pricing",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "html"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 39,
+        "sampleTargets": [
+          ".max-w-3xl.space-y-5 > .figma-eyebrow",
+          "h1",
+          ".sm\\:text-\\[20px\\]"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "landing_roadmap",
+    "path": "/roadmap",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          ".lg\\:col-span-2.space-y-4:nth-child(2) > h3"
+        ]
+      },
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "html"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 29,
+        "sampleTargets": [
+          ".md\\:flex-row > .space-y-2\\.5",
+          "input",
+          ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .pb-3.mb-3.border-b > div > .text-\\[15px\\].font-sans.gap-2 > span:nth-child(2)"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "landing_roadmap",
+    "path": "/roadmap",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          ".lg\\:col-span-2.space-y-4:nth-child(2) > h3"
+        ]
+      },
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "html"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 29,
+        "sampleTargets": [
+          ".md\\:flex-row > .space-y-2\\.5",
+          "input",
+          ".rounded-\\[12px\\].p-4.bg-\\[var\\(--velum-surface-muted\\)\\]\\/70:nth-child(1) > .pb-3.mb-3.border-b > div > .text-\\[15px\\].font-sans.gap-2 > span:nth-child(2)"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "workspace",
+    "path": "/workspace",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          ".rounded-\\[10px\\].group[draggable=\"true\"]:nth-child(1) > .p-4.gap-3.flex-1 > .min-w-0 > h3"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "workspace",
+    "path": "/workspace",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "heading-order",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          ".rounded-\\[10px\\].group[draggable=\"true\"]:nth-child(1) > .p-4.gap-3.flex-1 > .min-w-0 > h3"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "schema",
+    "path": "/app/architect",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "html"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 6,
+        "sampleTargets": [
+          "h1",
+          "canvas",
+          ".top-3 > .pointer-events-auto.gap-1\\.5.min-w-0"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "schema",
+    "path": "/app/architect",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "html"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 6,
+        "sampleTargets": [
+          "h1",
+          "canvas",
+          ".top-3 > .pointer-events-auto.gap-1\\.5.min-w-0"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "trace",
+    "path": "/app/sketch",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "html"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 4,
+        "sampleTargets": [
+          "h1",
+          "canvas",
+          ".w-20"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "trace",
+    "path": "/app/sketch",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "html"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 4,
+        "sampleTargets": [
+          "h1",
+          "canvas",
+          ".w-20"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "huddle",
+    "path": "/app/workshop",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "html"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 4,
+        "sampleTargets": [
+          "h1",
+          "canvas",
+          ".uppercase"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "huddle",
+    "path": "/app/workshop",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "landmark-one-main",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "html"
+        ]
+      },
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 4,
+        "sampleTargets": [
+          "h1",
+          "canvas",
+          ".uppercase"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "frame",
+    "path": "/app/frame",
+    "mode": "light",
+    "violations": []
+  },
+  {
+    "name": "frame",
+    "path": "/app/frame",
+    "mode": "dark",
+    "violations": []
+  },
+  {
+    "name": "flow",
+    "path": "/app/flow",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "h1"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "flow",
+    "path": "/app/flow",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "h1"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "atlas",
+    "path": "/app/atlas",
+    "mode": "light",
+    "violations": []
+  },
+  {
+    "name": "atlas",
+    "path": "/app/atlas",
+    "mode": "dark",
+    "violations": []
+  },
+  {
+    "name": "plan",
+    "path": "/app/plan",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 2,
+        "sampleTargets": [
+          ".xl\\:flex",
+          ".text-\\[var\\(--velum-pine\\)\\]"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "plan",
+    "path": "/app/plan",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 2,
+        "sampleTargets": [
+          ".xl\\:flex",
+          ".text-\\[var\\(--velum-pine\\)\\]"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "deck",
+    "path": "/app/deck",
+    "mode": "light",
+    "violations": [
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "h1"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "deck",
+    "path": "/app/deck",
+    "mode": "dark",
+    "violations": [
+      {
+        "id": "region",
+        "impact": "moderate",
+        "nodes": 1,
+        "sampleTargets": [
+          "h1"
+        ]
+      }
+    ]
+  }
+]

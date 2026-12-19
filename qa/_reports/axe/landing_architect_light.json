@@ -1,0 +1,33 @@
+{
+  "name": "landing_architect",
+  "path": "/architect",
+  "mode": "light",
+  "violations": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "nodes": 1,
+      "targets": [
+        ".gap-x-5 > .opacity-70"
+      ],
+      "summary": [
+        "Fix any of the following: Element has insufficient color contrast of 3.03 (foreground color: #949494, background color: #ffffff, font size: 9.0pt (12px), font w"
+      ]
+    },
+    {
+      "id": "label-content-name-mismatch",
+      "impact": "serious",
+      "help": "Elements must have their visible text as part of their accessible name",
+      "nodes": 1,
+      "targets": [
+        ".px-3"
+      ],
+      "summary": [
+        "Fix any of the following: Text inside the element is not included in the accessible name"
+      ]
+    }
+  ],
+  "passes": 38,
+  "incomplete": 0
+}

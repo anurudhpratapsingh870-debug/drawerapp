@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import rough from 'roughjs';
 import {
   SceneDocument,
@@ -103,26 +103,29 @@ import { CollabRoomClient } from '../services/collabClient';
 import { authorizedFetch } from '../services/clientAuth';
 import { uploadBlobToServer } from '../services/workspaceApi';
 import { CanvasSpatialIndex } from '../utils/spatialIndex';
-import { AIStudioDrawer, AIStudioTabId, ScopedAISubMode } from './AIStudioDrawer';
+import type { AIStudioTabId, ScopedAISubMode } from './AIStudioDrawer';
 import { AuditFinding, applyAuditSuggestedFix } from '../utils/aiCanvasBuilders';
 import { importAnyDeveloperFile } from '../utils/interoperabilityImporters';
-import { UnifiedCommandPalette, StudioCommandAction } from './UnifiedCommandPalette';
-import { ShortcutsModal } from './ShortcutsModal';
+import type { StudioCommandAction } from './UnifiedCommandPalette';
 import { CanvasMinimapOverlay } from './CanvasMinimapOverlay';
 import { ColorStudioPopover } from './ColorStudioPopover';
 import { SelectionQuickBar } from './SelectionQuickBar';
 import { CanvasRulersOverlay } from './CanvasRulersOverlay';
-import { FindReplacePanel } from './FindReplacePanel';
-import { SmartExportModal, SmartExportConfig } from './SmartExportModal';
+import type { SmartExportConfig } from './SmartExportModal';
 import type { LibraryDragPayload } from './editor/ShapeLibrarySidebar';
 import { RichCanvasTextEditor } from './editor/RichCanvasTextEditor';
 import { FloatingTextToolbar } from './editor/FloatingTextToolbar';
-import { ErdTableEditorModal } from './editor/ErdTableEditorModal';
-import { SketchWebEmbedModal } from './editor/SketchWebEmbedModal';
-import { TraceReferenceModal } from './sketch/TraceReferenceModal';
-import { IssueSyncModal } from './modals/IssueSyncModal';
-import { PresentationRemoteModal } from './modals/PresentationRemoteModal';
-import { WireframeCodeExportModal } from './modals/WireframeCodeExportModal';
+const AIStudioDrawer = lazy(() => import('./AIStudioDrawer').then((m) => ({ default: m.AIStudioDrawer })));
+const UnifiedCommandPalette = lazy(() => import('./UnifiedCommandPalette').then((m) => ({ default: m.UnifiedCommandPalette })));
+const ShortcutsModal = lazy(() => import('./ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })));
+const FindReplacePanel = lazy(() => import('./FindReplacePanel').then((m) => ({ default: m.FindReplacePanel })));
+const SmartExportModal = lazy(() => import('./SmartExportModal').then((m) => ({ default: m.SmartExportModal })));
+const ErdTableEditorModal = lazy(() => import('./editor/ErdTableEditorModal').then((m) => ({ default: m.ErdTableEditorModal })));
+const SketchWebEmbedModal = lazy(() => import('./editor/SketchWebEmbedModal').then((m) => ({ default: m.SketchWebEmbedModal })));
+const TraceReferenceModal = lazy(() => import('./sketch/TraceReferenceModal').then((m) => ({ default: m.TraceReferenceModal })));
+const IssueSyncModal = lazy(() => import('./modals/IssueSyncModal').then((m) => ({ default: m.IssueSyncModal })));
+const PresentationRemoteModal = lazy(() => import('./modals/PresentationRemoteModal').then((m) => ({ default: m.PresentationRemoteModal })));
+const WireframeCodeExportModal = lazy(() => import('./modals/WireframeCodeExportModal').then((m) => ({ default: m.WireframeCodeExportModal })));
 import { compileWireframeElementsToReactTailwind, CompiledReactComponent } from '../utils/wireframeCodeCompiler';
 import { SketchWebEmbedOverlay } from './editor/SketchWebEmbedOverlay';
 import { CanvasAriaMirror } from './editor/CanvasAriaMirror';
@@ -139,12 +142,26 @@ import {
   createWebEmbedElement,
   reorderSlideFrames,
 } from '../utils/sketchPlusEngine';
-import { SketchDesignShell } from './shells/SketchDesignShell';
-import { WorkshopBoardShell } from './shells/WorkshopBoardShell';
-import { ArchitectWorkbenchShell, ArchitectRightTab } from './shells/ArchitectWorkbenchShell';
-import { ArchitectModelsView } from './architect/ArchitectModelsView';
-import { ArchitectProposalsView } from './architect/ArchitectProposalsView';
-import { ArchitectReviewsView } from './architect/ArchitectReviewsView';
+import type { ArchitectRightTab } from './shells/ArchitectWorkbenchShell';
+const SketchDesignShell = lazy(() =>
+  import('./shells/SketchDesignShell').then((m) => ({ default: m.SketchDesignShell }))
+);
+const WorkshopBoardShell = lazy(() =>
+  import('./shells/WorkshopBoardShell').then((m) => ({ default: m.WorkshopBoardShell }))
+);
+const ArchitectWorkbenchShell = lazy(() =>
+  import('./shells/ArchitectWorkbenchShell').then((m) => ({ default: m.ArchitectWorkbenchShell }))
+);
+const ArchitectModelsView = lazy(() =>
+  import('./architect/ArchitectModelsView').then((m) => ({ default: m.ArchitectModelsView }))
+);
+const ArchitectProposalsView = lazy(() =>
+  import('./architect/ArchitectProposalsView').then((m) => ({ default: m.ArchitectProposalsView }))
+);
+const ArchitectReviewsView = lazy(() =>
+  import('./architect/ArchitectReviewsView').then((m) => ({ default: m.ArchitectReviewsView }))
+);
+import { SchemaLogoMark } from './architect/eraser/SchemaIllustrations';
 import {
   DEFAULT_ARCHITECT_DSL,
   compileArchitectDslToElements,
@@ -252,8 +269,8 @@ import {
   toggleCommentThreadReaction,
 } from '../utils/workshopPhase3Engine';
 import { WorkshopRandomizerPopover } from './workshop/WorkshopRandomizerPopover';
-import { WorkshopEstimationModal } from './workshop/WorkshopEstimationModal';
-import { TalktrackModal } from './workshop/TalktrackModal';
+const WorkshopEstimationModal = lazy(() => import('./workshop/WorkshopEstimationModal').then((m) => ({ default: m.WorkshopEstimationModal })));
+const TalktrackModal = lazy(() => import('./workshop/TalktrackModal').then((m) => ({ default: m.TalktrackModal })));
 import { WorkshopBreakoutOverlays } from './workshop/WorkshopBreakoutOverlays';
 import { WorkshopCommentsDrawer } from './workshop/WorkshopCommentsDrawer';
 import { WorkshopAiAssistModal } from './workshop/WorkshopAiAssistModal';
@@ -755,6 +772,11 @@ export function WhiteboardEditor({
 }: WhiteboardEditorProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [canvasContainerEl, setCanvasContainerEl] = useState<HTMLDivElement | null>(null);
+  const handleContainerRef = useCallback((el: HTMLDivElement | null) => {
+    containerRef.current = el;
+    setCanvasContainerEl(el);
+  }, []);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -1573,15 +1595,18 @@ export function WhiteboardEditor({
     };
   }, []);
 
-  // Auto-collapse minimap & inspector when viewport narrows to mobile width
+  // Auto-collapse minimap, inspector, and Architect left sidebar when viewport narrows
   useEffect(() => {
     if (viewportSize.width < 768 && showMinimap) {
       setShowMinimap(false);
     }
+    if (viewportSize.width < 1024 && archLeftOpen) {
+      setArchLeftOpen(false);
+    }
     if (viewportSize.width < 640 && !mobileInspectorCollapsed) {
       setMobileInspectorCollapsed(true);
     }
-  }, [viewportSize.width, showMinimap, mobileInspectorCollapsed]);
+  }, [viewportSize.width, showMinimap, archLeftOpen, mobileInspectorCollapsed]);
 
   const triggerOneTimeNudge = useCallback((id: string, message: string, shortcut?: string) => {
     try {
@@ -1634,7 +1659,7 @@ export function WhiteboardEditor({
 
   // Keep canvas synchronized with center-viewport / shell / split-pane resizes & Doc/Split/Canvas switches
   useEffect(() => {
-    const container = containerRef.current;
+    const container = canvasContainerEl || containerRef.current;
     if (!container) return;
     const syncSize = () => {
       const nextW = container.clientWidth || window.innerWidth;
@@ -1642,6 +1667,7 @@ export function WhiteboardEditor({
       setViewportSize((prev) =>
         prev.width === nextW && prev.height === nextH ? prev : { width: nextW, height: nextH }
       );
+      renderStudioCanvasRef.current();
       window.requestAnimationFrame(() => renderStudioCanvasRef.current());
     };
     syncSize();
@@ -1653,6 +1679,8 @@ export function WhiteboardEditor({
       window.removeEventListener('resize', syncSize);
     };
   }, [
+    canvasContainerEl,
+    effectiveTheme,
     workspaceMode,
     isPresenting,
     customerReviewMode,
@@ -7374,29 +7402,32 @@ export function WhiteboardEditor({
     return () => window.removeEventListener('velum-apply-board-look', onLookRequest);
   }, [handleApplyBoardLook]);
 
-  // Auto-fit diagram bounds once on open so the active shell's center canvas frames the board cleanly
+  // Auto-fit diagram bounds once mounted & on layout/page transitions so canvas frames cleanly
   useEffect(() => {
-    const cw = containerRef.current?.clientWidth || viewportSize.width;
-    const ch = containerRef.current?.clientHeight || viewportSize.height;
-    if (cw < 240 || ch < 200 || visibleElements.length === 0) return;
+    const container = containerRef.current;
+    if (!container || !canvasContainerEl || visibleElements.length === 0) return;
+    const cw = container.clientWidth;
+    const ch = container.clientHeight;
+    if (cw < 240 || ch < 200) return;
+    const fitKey = `${scene.id}:${workspaceMode === 'pro' ? archLayoutMode : workspaceMode}:${activePageId || 'main'}`;
     const prevMeta = bootFitMetaRef.current;
     const settledLayoutResize =
       prevMeta &&
-      prevMeta.sceneId === scene.id &&
-      Date.now() - prevMeta.at < 1000 &&
+      prevMeta.sceneId === fitKey &&
+      Date.now() - prevMeta.at < 1200 &&
       (Math.abs(prevMeta.cw - cw) > 24 || Math.abs(prevMeta.ch - ch) > 24);
-    if (mobileAutoFitDoneRef.current === scene.id && !settledLayoutResize) return;
-    mobileAutoFitDoneRef.current = scene.id;
-    bootFitMetaRef.current = { sceneId: scene.id, cw, ch, at: Date.now() };
+    if (mobileAutoFitDoneRef.current === fitKey && !settledLayoutResize) return;
+    mobileAutoFitDoneRef.current = fitKey;
+    bootFitMetaRef.current = { sceneId: fitKey, cw, ch, at: Date.now() };
     const bounds = getSelectionBounds(
       visibleElements,
       visibleElements.map((el) => el.id)
     );
     if (!bounds) return;
-    const fitVp = computeFitBoundsViewport(bounds, cw, ch, cw < 768 ? 40 : 56);
+    const fitVp = computeFitBoundsViewport(bounds, cw, ch, cw < 768 ? 40 : 56, 1.0);
     springViewportRef.current = snapSpringViewportImmediate(fitVp);
     updateAppState(fitVp);
-  }, [scene.id, updateAppState, viewportSize.height, viewportSize.width, visibleElements]);
+  }, [activePageId, archLayoutMode, canvasContainerEl, scene.id, updateAppState, viewportSize.height, viewportSize.width, visibleElements, workspaceMode]);
 
   const handleToggleFormatPainter = useCallback(() => {
     if (formatPainterStyle) {
@@ -7754,12 +7785,13 @@ export function WhiteboardEditor({
       canvas.height = targetBackingH;
     }
 
-    const ctx = canvas.getContext('2d', { alpha: false });
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
     const theme = effectiveTheme;
     const isSketchCanvas = workspaceMode === 'sketch';
     const isWorkshopCanvas = workspaceMode === 'workshop';
+    const isArchitectCanvas = !isSketchCanvas && !isWorkshopCanvas;
     const accentHex = isSketchCanvas
       ? theme === 'dark'
         ? '#818CF8'
@@ -7769,8 +7801,8 @@ export function WhiteboardEditor({
         ? '#FF703D'
         : '#FF5A1F'
       : theme === 'dark'
-      ? '#3B82F6'
-      : '#2563EB';
+      ? '#3898EC'
+      : '#2866DF';
     const resolvedSnapToken =
       typeof window !== 'undefined' && containerRef.current
         ? getComputedStyle(containerRef.current).getPropertyValue('--velum-snap-guide').trim()
@@ -7811,7 +7843,7 @@ export function WhiteboardEditor({
       ? theme === 'dark'
         ? isDarkBgHex
           ? rawBg
-          : '#0F121B'
+          : '#111216'
         : isNeutralDefaultBg || isDarkBgHex
         ? '#FAFBFC'
         : rawBg
@@ -7828,11 +7860,16 @@ export function WhiteboardEditor({
       : isNeutralDefaultBg || isDarkBgHex
       ? '#F8FAFD'
       : rawBg;
-    ctx.fillStyle = canvasSurfaceBg;
-    ctx.fillRect(0, 0, width, height);
+    if (isArchitectCanvas) {
+      // Leave Schema Studio canvas transparent so SchemaCanvasBackground (dots/line/graph/paper/image) renders crisply behind elements
+      ctx.clearRect(0, 0, width, height);
+    } else {
+      ctx.fillStyle = canvasSurfaceBg;
+      ctx.fillRect(0, 0, width, height);
+    }
 
-    // Adaptive Multi-Resolution Architectural Grid (fades cleanly during Presentation Mode)
-    if (activeGridStyle !== 'none' && !isPresenting) {
+    // Adaptive Multi-Resolution Architectural Grid (fades cleanly during Presentation Mode; Schema Studio uses SchemaCanvasBackground)
+    if (!isArchitectCanvas && activeGridStyle !== 'none' && !isPresenting) {
       const lod = computeAdaptiveGridStep(scene.appState.gridSize || 20, scene.appState.zoom);
       const gs = lod.minorStepPx;
       const majorGs = lod.majorStepPx;
@@ -14548,8 +14585,10 @@ export function WhiteboardEditor({
 
   const canvasViewportNode = (
     <div
-      ref={containerRef}
-      className="relative w-full h-full overflow-hidden bg-[var(--velum-canvas)]"
+      ref={handleContainerRef}
+      className={`relative w-full h-full overflow-hidden ${
+        workspaceMode === 'pro' ? 'bg-transparent' : 'bg-[var(--velum-canvas)]'
+      }`}
     >
       {/* Interactive Canvas */}
       <canvas
@@ -15115,7 +15154,7 @@ export function WhiteboardEditor({
                       <span className="text-[12px] font-semibold text-[var(--velum-ink)] block truncate">
                         {cmt.anchoredLabel || `Thread #${idx + 1}`}
                       </span>
-                      <span className="text-[10px] text-[var(--velum-ink-muted)]">
+                      <span className="text-[11px] text-[var(--velum-ink-muted)]">
                         {cmt.resolved ? 'Resolved' : 'Open review thread'}
                       </span>
                     </div>
@@ -15151,7 +15190,7 @@ export function WhiteboardEditor({
                       <div key={m.id} className="text-[12px]">
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-[var(--velum-ink)]">{m.author}</span>
-                          <span className="text-[10px] font-mono-tabular text-[var(--velum-ink-muted)]">{m.timestamp}</span>
+                          <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">{m.timestamp}</span>
                         </div>
                         <p className="text-[var(--velum-ink-secondary)] mt-0.5 leading-relaxed">{m.text}</p>
                       </div>
@@ -15175,7 +15214,7 @@ export function WhiteboardEditor({
                         >
                           <span>{emoji}</span>
                           {users.length > 0 && (
-                            <span className="font-mono-tabular text-[10px]">{users.length}</span>
+                            <span className="font-mono-tabular text-[11px]">{users.length}</span>
                           )}
                         </button>
                       );
@@ -15235,7 +15274,7 @@ export function WhiteboardEditor({
             </svg>
             <span
               style={{ backgroundColor: peer.color }}
-              className="ml-3 -mt-1 inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold text-white shadow-sm whitespace-nowrap"
+              className="ml-3 -mt-1 inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold text-white shadow-sm whitespace-nowrap"
             >
               {peer.name}
             </span>
@@ -15485,7 +15524,7 @@ export function WhiteboardEditor({
                   data-testid={`audit-badge-${finding.id}`}
                   onClick={() => setActiveAuditFindingId(isOpen ? null : finding.id)}
                   title={`${finding.severity.toUpperCase()}: ${finding.title}`}
-                  className={`h-6 px-2 rounded-full border shadow-md text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-transform hover:scale-105 ${badgeStyle}`}
+                  className={`h-6 px-2 rounded-full border shadow-md text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-transform hover:scale-105 ${badgeStyle}`}
                 >
                   {finding.severity === 'critical' ? '!' : finding.severity === 'warning' ? '⚠' : 'i'} {finding.severity}
                 </button>
@@ -15496,7 +15535,7 @@ export function WhiteboardEditor({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--velum-accent)]">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--velum-accent)]">
                           {finding.severity} Finding
                         </span>
                         <p className="font-semibold text-[var(--velum-ink)]">{finding.title}</p>
@@ -15809,7 +15848,7 @@ export function WhiteboardEditor({
             }}
             className="pointer-events-none absolute z-40 max-w-[240px] px-3 py-1.5 rounded-[8px] rounded-bl-[2px] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l2)] border border-[var(--velum-border-strong)] transition-opacity duration-200"
           >
-            <span className="text-[10.5px] font-bold opacity-85 mr-1.5">{bubble.userName}:</span>
+            <span className="text-[11px] font-bold opacity-85 mr-1.5">{bubble.userName}:</span>
             <span className="text-[12px] font-medium break-words">{bubble.message}</span>
           </div>
         );
@@ -15958,7 +15997,7 @@ export function WhiteboardEditor({
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <span
-                          className={`w-5 h-5 rounded-full text-[10.5px] font-bold flex items-center justify-center shrink-0 ${
+                          className={`w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
                             entry.rank === 1
                               ? 'bg-amber-500 text-white'
                               : entry.rank === 2
@@ -16076,7 +16115,7 @@ export function WhiteboardEditor({
           <div className="space-y-2 max-h-[240px] overflow-y-auto velum-thin-scroll text-[12px]">
             {workshopSummaryCard.topThemes.length > 0 && (
               <div>
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
                   Cluster Breakdown
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -16093,7 +16132,7 @@ export function WhiteboardEditor({
             )}
             {workshopSummaryCard.topVoted.length > 0 && (
               <div>
-                <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] mb-1">
                   Key Signals
                 </div>
                 <ul className="space-y-1 text-[var(--velum-ink-secondary)]">
@@ -16231,10 +16270,10 @@ export function WhiteboardEditor({
             <p className="text-[12.5px] leading-relaxed text-[var(--velum-ink-muted)]">
               Double-click anywhere to type · Drag a shape or pen to draw · Press{' '}
               <span className="inline-flex items-center gap-0.5 align-baseline">
-                <kbd className="inline-flex h-4 min-w-[16px] items-center justify-center rounded border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] px-1 text-[10.5px] font-mono-tabular font-semibold text-[var(--velum-ink-secondary)]">
+                <kbd className="inline-flex h-4 min-w-[16px] items-center justify-center rounded border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] px-1 text-[11px] font-mono-tabular font-semibold text-[var(--velum-ink-secondary)]">
                   ⌘
                 </kbd>
-                <kbd className="inline-flex h-4 min-w-[16px] items-center justify-center rounded border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] px-1 text-[10.5px] font-mono-tabular font-semibold text-[var(--velum-ink-secondary)]">
+                <kbd className="inline-flex h-4 min-w-[16px] items-center justify-center rounded border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] px-1 text-[11px] font-mono-tabular font-semibold text-[var(--velum-ink-secondary)]">
                   K
                 </kbd>
               </span>{' '}
@@ -16267,7 +16306,7 @@ export function WhiteboardEditor({
             }}
             className="absolute -translate-x-1/2 z-40 flex items-center gap-1 px-2 py-1 rounded-[8px] velum-floating-rail shadow-[var(--velum-shadow-md)]"
           >
-            <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] px-1">
               Crop
             </span>
             {masks.map((m) => (
@@ -16423,6 +16462,13 @@ export function WhiteboardEditor({
       data-sketch-heading={sketchHeadingFont}
       className="flex flex-col w-full h-[100dvh] overflow-hidden select-none bg-[var(--velum-canvas)] text-[var(--velum-ink)]"
     >
+      <h1 className="sr-only">
+        {workspaceMode === 'workshop'
+          ? `Calque Workshop — ${scene.title}`
+          : workspaceMode === 'sketch'
+          ? `Calque Sketch — ${scene.title}`
+          : `Calque Architect — ${scene.title}`}
+      </h1>
       {/* Hidden file inputs */}
       <input
         ref={fileInputRef}
@@ -16569,7 +16615,7 @@ export function WhiteboardEditor({
               <IconComment className="w-3.5 h-3.5" />
               <span>Comment</span>
               {scene.comments.filter((c) => !c.resolved).length > 0 && (
-                <span className="px-1.5 py-0.2 rounded bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[10px] font-semibold">
+                <span className="px-1.5 py-0.2 rounded bg-[var(--velum-accent)] text-[var(--velum-on-accent)] text-[11px] font-semibold">
                   {scene.comments.filter((c) => !c.resolved).length}
                 </span>
               )}
@@ -16625,7 +16671,7 @@ export function WhiteboardEditor({
                   <IconFlowGraph className="w-3.5 h-3.5" />
                   Insert Template...
                 </span>
-                <span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">/template</span>
+                <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">/template</span>
               </button>
               <button
                 type="button"
@@ -16700,7 +16746,7 @@ export function WhiteboardEditor({
               <IconUpload className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
               Open Local JSON
             </span>
-            <span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘O</span>
+            <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">⌘O</span>
           </button>
           <button
             type="button"
@@ -16714,7 +16760,7 @@ export function WhiteboardEditor({
               <IconDownload className="w-3.5 h-3.5 text-[var(--velum-pine)]" />
               {linkedFile ? `Save (${linkedFile.fileName})` : 'Save to Local File'}
             </span>
-            <span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘S</span>
+            <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">⌘S</span>
           </button>
           <button
             type="button"
@@ -16728,7 +16774,7 @@ export function WhiteboardEditor({
               <IconDownload className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
               Export SVG, PNG, or Deck...
             </span>
-            <span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⇧⌘E</span>
+            <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">⇧⌘E</span>
           </button>
           <button
             type="button"
@@ -16755,7 +16801,7 @@ export function WhiteboardEditor({
               <IconSearch className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
               Command Palette
             </span>
-            <span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">⌘K</span>
+            <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">⌘K</span>
           </button>
 
           <div className="my-1.5 border-t border-[var(--velum-border)]" />
@@ -16772,7 +16818,7 @@ export function WhiteboardEditor({
               <IconMaximize className="w-3.5 h-3.5 text-[var(--velum-ink-muted)]" />
               Zen Mode
             </span>
-            <span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">
+            <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">
               {scene.appState.zenModeEnabled ? 'ON' : 'Alt+Z'}
             </span>
           </button>
@@ -16798,7 +16844,7 @@ export function WhiteboardEditor({
           <div className="px-2 py-1 flex items-center justify-between gap-2">
             <PWAInstallButton compact />
             {vaultSizeLabel && (
-              <span className="text-[10px] font-mono text-[var(--velum-ink-muted)]">
+              <span className="text-[11px] font-mono text-[var(--velum-ink-muted)]">
                 Vault {vaultSizeLabel}
               </span>
             )}
@@ -16918,7 +16964,7 @@ export function WhiteboardEditor({
               data-testid="top-velum-home-btn"
               onClick={() => onBackToWorkspace()}
               title="Back to Overview (switch apps)"
-              aria-label="Back to Overview"
+              aria-label="Overview — Back to Workspace"
               className="w-8 2xl:w-auto 2xl:px-2 h-8 rounded-[8px] flex items-center justify-center gap-1.5 text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 transition-colors"
             >
               <VelumBrandMark className="w-4 h-4 shrink-0" />
@@ -16943,19 +16989,19 @@ export function WhiteboardEditor({
 
             {!scene.appState.zenModeEnabled && (
               <>
-                <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
+                <div className="hidden xl:block w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
                 <input
                   type="text"
                   aria-label="Workshop Board Title"
                   title={scene.title}
                   value={scene.title}
                   onChange={(e) => onUpdateScene({ ...scene, title: e.target.value })}
-                  className="bg-transparent font-semibold text-[12.5px] text-[var(--velum-ink)] w-24 lg:w-36 xl:w-44 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/70 rounded-[8px] px-2 h-8 transition-colors"
+                  className="hidden xl:block bg-transparent font-semibold text-[12.5px] text-[var(--velum-ink)] w-36 2xl:w-44 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/70 rounded-[8px] px-2 h-8 transition-colors"
                 />
                 <StudioSyncIndicator localSaveStatus={localSaveStatus} cloudSyncStatus={cloudSyncStatus} />
-                <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
-                <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
-                <div className="flex items-center gap-0.5 shrink-0">
+                <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} className="hidden xl:inline-flex" />
+                <div className="hidden xl:block w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
+                <div className="hidden xl:flex items-center gap-0.5 shrink-0">
                   <button
                     type="button"
                     aria-label="Undo"
@@ -17036,7 +17082,7 @@ export function WhiteboardEditor({
                       data-testid="workshop-running-timer-add1m"
                       onClick={handleAddOneMinuteTimer}
                       title="Add 1 minute"
-                      className="text-[10px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
                     >
                       +1m
                     </button>
@@ -17072,20 +17118,21 @@ export function WhiteboardEditor({
                       type="button"
                       data-testid="workshop-running-stopwatch-lap"
                       onClick={handleCaptureStopwatchLap}
-                      className="text-[10.5px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
                     >
                       Lap
                     </button>
                     <button
                       type="button"
                       onClick={() => setStopwatchRunning(false)}
-                      className="text-[10.5px] font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                      className="text-[11px] font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                     >
                       Pause
                     </button>
                   </div>
                 )}
 
+                <div className="hidden xl:flex items-center gap-0.5">
                 <div className="relative">
                   <button
                     type="button"
@@ -17203,7 +17250,7 @@ export function WhiteboardEditor({
                             <div className="flex items-center justify-between text-[11px] text-[var(--velum-ink-secondary)]">
                               <span className="font-medium">Focus Soundscape</span>
                               {focusSoundMode !== 'off' && (
-                                <span className="inline-flex items-center gap-1 text-[10px] text-emerald-500 font-medium">
+                                <span className="inline-flex items-center gap-1 text-[11px] text-emerald-500 font-medium">
                                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
                                   playing
                                 </span>
@@ -17232,7 +17279,7 @@ export function WhiteboardEditor({
                                       setLofiActive(item.id === 'lofi');
                                     }
                                   }}
-                                  className={`h-7 px-2 rounded-[6px] text-[10.5px] font-semibold border cursor-pointer transition-colors ${
+                                  className={`h-7 px-2 rounded-[6px] text-[11px] font-semibold border cursor-pointer transition-colors ${
                                     focusSoundMode === item.id
                                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border-[var(--velum-accent)]'
                                       : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] border-[var(--velum-border)] hover:text-[var(--velum-ink)]'
@@ -17259,7 +17306,7 @@ export function WhiteboardEditor({
                                   }}
                                   className="flex-1 h-1 bg-[var(--velum-border)] rounded appearance-none cursor-pointer accent-[var(--velum-accent)]"
                                 />
-                                <span className="tabular-nums text-[10px] w-6">{Math.round(focusSoundVolume * 100)}%</span>
+                                <span className="tabular-nums text-[11px] w-6">{Math.round(focusSoundVolume * 100)}%</span>
                               </div>
                             )}
                           </div>
@@ -17561,7 +17608,7 @@ export function WhiteboardEditor({
                                 <span className="font-semibold text-[12px] text-[var(--velum-ink)]">
                                   {phase.label}
                                 </span>
-                                <span className="font-mono text-[10px] text-[var(--velum-accent)] font-semibold">
+                                <span className="font-mono text-[11px] text-[var(--velum-accent)] font-semibold">
                                   {mins}m
                                 </span>
                               </div>
@@ -17693,6 +17740,7 @@ export function WhiteboardEditor({
                   <IconEye className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden 2xl:inline">{privateBrainstormActive ? 'Reveal' : 'Private'}</span>
                 </button>
+                </div>
 
                 <div className="hidden 2xl:flex items-center gap-0.5">
                 <button
@@ -17701,7 +17749,7 @@ export function WhiteboardEditor({
                   data-active={spotlightPeerId ? 'true' : 'false'}
                   title="Spotlight / Follow Me"
                   onClick={handleToggleSpotlight}
-                  className={`h-7 px-1 rounded-[6px] text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`h-7 px-1 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                     spotlightPeerId
                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                       : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -17719,7 +17767,7 @@ export function WhiteboardEditor({
                   data-testid="workshop-header-summon-btn"
                   title="Summon Everyone to Your Viewport"
                   onClick={handleSummonAll}
-                  className="h-7 px-1 rounded-[6px] text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]"
+                  className="h-7 px-1 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]"
                 >
                   <span>Summon</span>
                 </button>
@@ -17732,7 +17780,7 @@ export function WhiteboardEditor({
                     closeAllTransientPopovers();
                     setShowTalktrackModal(true);
                   }}
-                  className={`h-7 px-1 rounded-[6px] text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`h-7 px-1 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                     showTalktrackModal || (scene.talktracks && scene.talktracks.length > 0)
                       ? 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
                       : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -17751,7 +17799,7 @@ export function WhiteboardEditor({
                   data-testid="workshop-header-raisehand-btn"
                   title="Raise Hand in Facilitator Queue"
                   onClick={handleToggleRaiseHand}
-                  className={`h-7 px-1 rounded-[6px] text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`h-7 px-1 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                     raisedHands.some((h) => h.clientId === collabRef.current?.getClientId())
                       ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                       : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -17771,7 +17819,7 @@ export function WhiteboardEditor({
                       closeAllTransientPopovers();
                       setShowAudioHuddlePopover(next);
                     }}
-                    className={`h-7 px-1 rounded-[6px] text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`h-7 px-1 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                       localMediaActive || screenSharing || captionsEnabled
                         ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                         : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -17792,7 +17840,7 @@ export function WhiteboardEditor({
                           <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                             Live WebRTC Huddle
                           </span>
-                          <span className="text-[10px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                          <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
                             {rtcTurnConfigured ? 'TURN Ready' : 'STUN Direct'}
                           </span>
                         </div>
@@ -17820,7 +17868,7 @@ export function WhiteboardEditor({
                       )}
                       {raisedHands.length > 0 && (
                         <div className="rounded-[8px] bg-[var(--velum-surface-muted)] p-2 space-y-1">
-                          <div className="text-[10.5px] font-semibold uppercase text-[var(--velum-ink-muted)]">
+                          <div className="text-[11px] font-semibold uppercase text-[var(--velum-ink-muted)]">
                             Raised Hands ({raisedHands.length})
                           </div>
                           {raisedHands.map((h) => (
@@ -17864,7 +17912,7 @@ export function WhiteboardEditor({
                       {/* Live Captions & Transcript Feed */}
                       <div className="pt-2 border-t border-[var(--velum-border)] space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                             Live Transcript ({huddleCaptions.length})
                           </span>
                           {huddleCaptions.length > 0 && (
@@ -17873,7 +17921,7 @@ export function WhiteboardEditor({
                                 type="button"
                                 data-testid="workshop-huddle-to-sticky-btn"
                                 onClick={handleAddTranscriptSticky}
-                                className="text-[10.5px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
+                                className="text-[11px] font-semibold text-[var(--velum-accent)] hover:underline cursor-pointer"
                               >
                                 To Sticky
                               </button>
@@ -17881,7 +17929,7 @@ export function WhiteboardEditor({
                                 type="button"
                                 data-testid="workshop-huddle-download-btn"
                                 onClick={handleDownloadTranscriptTxt}
-                                className="text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                                className="text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
                               >
                                 .txt
                               </button>
@@ -17899,7 +17947,7 @@ export function WhiteboardEditor({
                           ) : (
                             huddleCaptions.map((cap) => (
                               <div key={cap.id} className="leading-snug text-[var(--velum-ink-secondary)]">
-                                <span className="font-mono-tabular text-[10px] text-[var(--velum-ink-muted)] mr-1">
+                                <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] mr-1">
                                   {cap.timestamp}
                                 </span>
                                 <span className="font-semibold text-[var(--velum-ink)]">
@@ -17970,8 +18018,70 @@ export function WhiteboardEditor({
                     <div
                       data-testid="workshop-header-room-compact-popover"
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="fixed top-[48px] right-[110px] z-50 w-52 rounded-[8px] velum-menu-surface p-1.5 space-y-0.5 text-[12px]"
+                      className="fixed top-[48px] right-[110px] z-50 w-56 rounded-[8px] velum-menu-surface p-1.5 space-y-0.5 text-[12px]"
                     >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeAllTransientPopovers();
+                          setWorkshopHeaderPopover('timer');
+                        }}
+                        className="xl:hidden w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-left hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer"
+                      >
+                        <span>{timerRunning ? `Timer (${formatClockMMSS(timerSeconds)})` : 'Workshop Timer'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeAllTransientPopovers();
+                          setWorkshopHeaderPopover('voting');
+                        }}
+                        className="xl:hidden w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-left hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer"
+                      >
+                        <span>{votingSession.active ? 'Dot-Voting Active' : 'Dot-Voting'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeAllTransientPopovers();
+                          setWorkshopHeaderPopover('playbook');
+                        }}
+                        className="xl:hidden w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-left hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer"
+                      >
+                        <span>Guided Playbook</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeAllTransientPopovers();
+                          setWorkshopHeaderPopover('randomizer');
+                        }}
+                        className="xl:hidden w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-left hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer"
+                      >
+                        <span>Randomizer &amp; Breakouts</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFacilitatorMode((v) => !v);
+                          setWorkshopHeaderPopover(null);
+                        }}
+                        className="xl:hidden w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-left hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer"
+                      >
+                        <span>{facilitatorMode ? 'Mode: Host (Facilitator)' : 'Mode: Participant'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={privateBrainstormActive && !facilitatorMode}
+                        onClick={() => {
+                          handleTogglePrivateBrainstorm();
+                          setWorkshopHeaderPopover(null);
+                        }}
+                        className="xl:hidden w-full h-8 px-2.5 rounded-[6px] flex items-center justify-between text-left hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer disabled:opacity-45"
+                      >
+                        <span>{privateBrainstormActive ? 'Reveal Private Cards' : 'Blind Brainstorm'}</span>
+                      </button>
+                      <div className="xl:hidden my-1 border-t border-[var(--velum-border)]" />
                       <button
                         type="button"
                         onClick={() => {
@@ -18031,15 +18141,15 @@ export function WhiteboardEditor({
                 type="button"
                 data-testid="top-command-palette-btn"
                 title="Quick Finder & Commands (⌘K)"
-                aria-label="Search commands"
+                aria-label="⌘K Search commands"
                 onClick={() => {
                   closeAllTransientPopovers();
                   setShowCommandPalette(true);
                 }}
-                className="h-8 px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent-ink)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="h-8 px-1.5 lg:px-2 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent-ink)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <IconSearch className="w-3.5 h-3.5 shrink-0" />
-                <kbd className="font-mono-tabular text-[10px] opacity-75">⌘K</kbd>
+                <kbd className="hidden lg:inline font-mono-tabular text-[11px]">⌘K</kbd>
               </button>
 
               <button
@@ -18057,7 +18167,10 @@ export function WhiteboardEditor({
               >
                 <IconComment className="w-4 h-4" />
                 {(scene.comments.filter((c) => !c.resolved).length > 0 || workshopNotifications.unreadCount > 0) && (
-                  <span className="font-mono-tabular text-[10px] font-semibold px-1 rounded-[4px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)]">
+                  <span
+                    aria-hidden="true"
+                    className="font-mono-tabular text-[11px] font-semibold px-1 rounded-[4px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)]"
+                  >
                     {scene.comments.filter((c) => !c.resolved).length || workshopNotifications.unreadCount}
                   </span>
                 )}
@@ -18124,7 +18237,7 @@ export function WhiteboardEditor({
         <header
           data-testid="architect-top-bar"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`hidden sm:flex calque-header transition-opacity duration-200 ${
+          className={`hidden sm:flex calque-header schema-eraser-studio transition-opacity duration-200 ${
             zenFadeActive ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
         >
@@ -18134,11 +18247,13 @@ export function WhiteboardEditor({
               data-testid="top-velum-home-btn"
               onClick={() => onBackToWorkspace()}
               title="Back to Overview (switch apps)"
-              aria-label="Back to Overview"
+              aria-label="Schema Overview — Back to Workspace"
               className="h-8 px-2 rounded-[8px] flex items-center gap-1.5 text-[12px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0 transition-colors"
             >
-              <VelumBrandMark className="w-4 h-4 shrink-0" />
-              <span className="hidden 2xl:inline">Overview</span>
+              <SchemaLogoMark size={18} />
+              <span className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded-[3px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                Schema
+              </span>
             </button>
 
             <button
@@ -18166,10 +18281,10 @@ export function WhiteboardEditor({
                   title={scene.title}
                   value={scene.title}
                   onChange={(e) => onUpdateScene({ ...scene, title: e.target.value })}
-                  className="bg-transparent font-semibold text-[13px] text-[var(--velum-ink)] w-28 lg:w-32 2xl:w-56 truncate focus:outline-none focus:ring-1 focus:ring-[var(--velum-accent)] hover:bg-[var(--velum-surface-muted)]/70 rounded-[8px] px-2 h-8 transition-colors"
+                  className="bg-transparent font-semibold text-[12.5px] lg:text-[13px] tracking-[-0.01em] text-[var(--text-primary)] w-24 lg:w-44 xl:w-56 2xl:w-64 truncate focus:outline-none focus:ring-1 focus:ring-[var(--accent-blue)] hover:bg-[var(--bg-subtle)] rounded-[5px] px-1.5 lg:px-2 h-7.5 transition-colors"
                 />
                 <StudioSyncIndicator localSaveStatus={localSaveStatus} cloudSyncStatus={cloudSyncStatus} />
-                <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} className="ml-1" />
+                <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} className="hidden lg:inline-flex ml-1" />
                 {architectView === 'maps' && (
                   <>
                     <div className="w-px h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
@@ -18204,14 +18319,14 @@ export function WhiteboardEditor({
           {!scene.appState.zenModeEnabled && (
             <nav
               aria-label="Architect Views"
-              className="flex items-center h-full gap-1 md:gap-2 shrink-0"
+              className="flex items-center h-full gap-0.5 lg:gap-2 shrink min-w-0 overflow-x-auto no-scrollbar"
             >
               {(
                 [
-                  { id: 'maps' as ArchitectWorkspaceView, label: 'Maps' },
-                  { id: 'models' as ArchitectWorkspaceView, label: 'Models' },
-                  { id: 'proposals' as ArchitectWorkspaceView, label: 'Proposals' },
-                  { id: 'reviews' as ArchitectWorkspaceView, label: 'Reviews & Rules' },
+                  { id: 'maps' as ArchitectWorkspaceView, label: 'Maps', shortLabel: 'Maps' },
+                  { id: 'models' as ArchitectWorkspaceView, label: 'Models', shortLabel: 'Models' },
+                  { id: 'proposals' as ArchitectWorkspaceView, label: 'Proposals', shortLabel: 'Proposals' },
+                  { id: 'reviews' as ArchitectWorkspaceView, label: 'Reviews & Rules', shortLabel: 'Reviews' },
                 ] as const
               ).map((tab) => {
                 const active = architectView === tab.id;
@@ -18221,19 +18336,27 @@ export function WhiteboardEditor({
                     type="button"
                     data-testid={`architect-view-${tab.id}`}
                     aria-current={active ? 'page' : undefined}
+                    aria-label={tab.label}
+                    title={tab.label}
                     onClick={() => {
                       closeAllTransientPopovers();
                       setArchitectView(tab.id);
                     }}
-                    className={`relative h-full px-2.5 inline-flex items-center text-[12.5px] transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`relative h-full px-1.5 lg:px-2.5 inline-flex items-center text-[11.5px] lg:text-[12.5px] transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       active
                         ? 'text-[var(--velum-ink)] font-semibold'
                         : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'
                     }`}
                   >
-                    <span>{tab.label}</span>
+                    {tab.id === 'reviews' ? (
+                      <span>
+                        Reviews<span className="hidden xl:inline"> &amp; Rules</span>
+                      </span>
+                    ) : (
+                      <span>{tab.label}</span>
+                    )}
                     {active && (
-                      <span className="absolute bottom-0 left-2 right-2 h-[2px] rounded-full bg-[var(--velum-accent)]" />
+                      <span className="absolute bottom-0 left-1.5 right-1.5 lg:left-2 lg:right-2 h-[2px] rounded-full bg-[var(--velum-accent)]" />
                     )}
                   </button>
                 );
@@ -18247,16 +18370,16 @@ export function WhiteboardEditor({
                 type="button"
                 data-testid="top-command-palette-btn"
                 title="Quick Finder & Commands (⌘K)"
-                aria-label="Search commands"
+                aria-label="Search commands ⌘K"
                 onClick={() => {
                   closeAllTransientPopovers();
                   setShowCommandPalette(true);
                 }}
-                className="h-8 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent-ink)] hover:border-[var(--velum-accent)]/40 text-[12px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="h-8 px-2 lg:px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent-ink)] hover:border-[var(--velum-accent)]/40 text-[12px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <IconSearch className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden 2xl:inline">Search</span>
-                <kbd className="font-mono-tabular text-[10px] opacity-75">⌘K</kbd>
+                <kbd className="hidden lg:inline font-mono-tabular text-[11px]">⌘K</kbd>
               </button>
 
               {architectView === 'maps' && (
@@ -18275,7 +18398,10 @@ export function WhiteboardEditor({
                 >
                   <IconComment className="w-4 h-4" />
                   {scene.comments.filter((c) => !c.resolved).length > 0 && (
-                    <span className="font-mono-tabular text-[10px] font-semibold px-1 rounded-[4px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)]">
+                    <span
+                      aria-hidden="true"
+                      className="font-mono-tabular text-[11px] font-semibold px-1 rounded-[4px] bg-[var(--velum-accent)] text-[var(--velum-on-accent)]"
+                    >
                       {scene.comments.filter((c) => !c.resolved).length}
                     </span>
                   )}
@@ -18311,10 +18437,10 @@ export function WhiteboardEditor({
                   closeAllTransientPopovers();
                   setShowShareModal(true);
                 }}
-                className="calque-btn-secondary"
+                className="calque-btn-secondary px-2 lg:px-2.5"
               >
                 <IconShare className="w-3.5 h-3.5 text-[var(--velum-ink-secondary)]" />
-                <span>Share</span>
+                <span className="hidden lg:inline">Share</span>
               </button>
 
               <button
@@ -18328,10 +18454,10 @@ export function WhiteboardEditor({
                   setShowSlideOverview(false);
                   setIsPresenting(true);
                 }}
-                className="calque-btn-primary"
+                className="calque-btn-primary px-2 lg:px-2.5"
               >
                 <IconPlay className="w-3.5 h-3.5" />
-                <span>Present</span>
+                <span className="hidden lg:inline">Present</span>
               </button>
 
               {architectView === 'maps' && (
@@ -18344,14 +18470,14 @@ export function WhiteboardEditor({
                     title="Toggle Diagram-as-Code & Spec Panel"
                     aria-label="Toggle Diagram-as-Code and Spec Panel"
                     onClick={() => setArchRightOpen((v) => !v)}
-                    className={`h-8 px-2.5 rounded-[8px] border text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    className={`h-8 px-2 lg:px-2.5 rounded-[8px] border text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       archRightOpen
                         ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
                         : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
                     }`}
                   >
                     <IconSidebarRight className="w-3.5 h-3.5" />
-                    <span>Code<span className="hidden 2xl:inline"> &amp; Spec</span></span>
+                    <span className="hidden lg:inline">Code<span className="hidden 2xl:inline"> &amp; Spec</span></span>
                   </button>
                 </>
               )}
@@ -18365,6 +18491,19 @@ export function WhiteboardEditor({
       {/* THREE DEDICATED WORKSPACE SHELLS WRAPPING THE SHARED CANVAS VIEWPORT  */}
       {/* ===================================================================== */}
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
+      <Suspense
+        fallback={
+          <div className="flex-1 min-h-0 w-full flex bg-[var(--velum-canvas)] p-4 gap-4">
+            <div className="hidden sm:flex w-[220px] flex-col gap-2.5 shrink-0">
+              <div className="h-7 rounded-[5px] bg-[var(--velum-surface-muted)] er-shimmer" />
+              <div className="h-6 w-3/4 rounded-[5px] bg-[var(--velum-surface-muted)] er-shimmer" />
+              <div className="h-6 w-5/6 rounded-[5px] bg-[var(--velum-surface-muted)] er-shimmer" />
+              <div className="h-6 w-2/3 rounded-[5px] bg-[var(--velum-surface-muted)] er-shimmer" />
+            </div>
+            <div className="flex-1 rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)]/40 er-shimmer" />
+          </div>
+        }
+      >
         {isPresenting ? (
           <div className="flex-1 min-h-0 relative overflow-hidden">{canvasViewportNode}</div>
         ) : workspaceMode === 'sketch' ? (
@@ -18734,6 +18873,7 @@ export function WhiteboardEditor({
             {canvasViewportNode}
           </WorkshopBoardShell>
         ) : architectView === 'models' ? (
+          <div className="schema-eraser-studio flex-1 min-h-0 flex flex-col overflow-hidden bg-[var(--bg-page)]">
           <ArchitectModelsView
             boardTitle={scene.title}
             elements={allPageElements}
@@ -18748,7 +18888,9 @@ export function WhiteboardEditor({
               handleLoadModeSamplePage('pro');
             }}
           />
+          </div>
         ) : architectView === 'proposals' ? (
+          <div className="schema-eraser-studio flex-1 min-h-0 flex flex-col overflow-hidden bg-[var(--bg-page)]">
           <ArchitectProposalsView
             boardTitle={scene.title}
             elements={allPageElements}
@@ -18762,7 +18904,9 @@ export function WhiteboardEditor({
             }
             onJumpToMap={handleJumpToMapElement}
           />
+          </div>
         ) : architectView === 'reviews' ? (
+          <div className="schema-eraser-studio flex-1 min-h-0 flex flex-col overflow-hidden bg-[var(--bg-page)]">
           <ArchitectReviewsView
             elements={allPageElements}
             reviewState={scene.architectureReview}
@@ -18781,6 +18925,7 @@ export function WhiteboardEditor({
               setArchitectView('maps');
             }}
           />
+          </div>
         ) : (
           <ArchitectWorkbenchShell
             theme={effectiveTheme}
@@ -19202,6 +19347,7 @@ export function WhiteboardEditor({
             {canvasViewportNode}
           </ArchitectWorkbenchShell>
         )}
+      </Suspense>
 
         {/* Comments Review & Notification Inbox Drawer (Workshop & Architect Maps) */}
         {showCommentsDrawer && !isPresenting && workspaceMode !== 'sketch' && (
@@ -19440,7 +19586,7 @@ export function WhiteboardEditor({
                           : 'border-white/10 bg-white/5 hover:bg-white/10 text-white/85'
                       }`}
                     >
-                      <div className="text-[10px] font-mono text-white/50">SLIDE {idx + 1}</div>
+                      <div className="text-[11px] font-mono text-white/50">SLIDE {idx + 1}</div>
                       <div className="text-[12px] font-semibold truncate mt-0.5">
                         {frame.frameName || `Frame ${idx + 1}`}
                       </div>
@@ -19691,40 +19837,42 @@ export function WhiteboardEditor({
       {/* STANDALONE AI STUDIO DRAWER (Sketch / Workshop Command Palette only)  */}
       {/* ===================================================================== */}
       {showAIDrawer && !customerReviewMode && workspaceMode !== 'pro' && (
-        <AIStudioDrawer
-          isOpen={showAIDrawer}
-          initialTab={aiTab}
-          initialSubMode={aiSubMode}
-          scene={scene}
-          currentElements={visibleElements}
-          selectedElements={selectedElements}
-          workspaceMode={workspaceMode}
-          folderContext={folderContext}
-          folderName={folderName}
-          appTheme={effectiveTheme}
-          splitWidth={rightSplitWidth}
-          onChangeSplitWidth={setRightSplitWidth}
-          auditFindings={auditFindings}
-          onSetAuditFindings={(findings) => {
-            setAuditFindings(findings);
-            setActiveAuditFindingId(findings[0]?.id || null);
-          }}
-          onStageGhostPreview={handleStageGhostPreview}
-          onInsertElements={(generatedEls, replaceScene, options) => {
-            const placedEls = replaceScene ? generatedEls : placeElementsInViewport(generatedEls);
-            const nextElements = replaceScene ? placedEls : [...sceneRef.current.elements, ...placedEls];
-            commitElements(nextElements, true, replaceScene ? 'Sync / Edit Board' : 'Insert Diagram');
-            setSelectedIds(replaceScene ? [] : placedEls.map((e) => e.id));
-            if (!options?.keepDrawerOpen) {
-              setShowAIDrawer(false);
-            }
-            if (options?.zoomToFit) {
-              fitElementsViewport(placedEls);
-            }
-            triggerToast(options?.summary || `Applied ${placedEls.length} elements onto canvas`);
-          }}
-          onClose={() => setShowAIDrawer(false)}
-        />
+        <Suspense fallback={null}>
+          <AIStudioDrawer
+            isOpen={showAIDrawer}
+            initialTab={aiTab}
+            initialSubMode={aiSubMode}
+            scene={scene}
+            currentElements={visibleElements}
+            selectedElements={selectedElements}
+            workspaceMode={workspaceMode}
+            folderContext={folderContext}
+            folderName={folderName}
+            appTheme={effectiveTheme}
+            splitWidth={rightSplitWidth}
+            onChangeSplitWidth={setRightSplitWidth}
+            auditFindings={auditFindings}
+            onSetAuditFindings={(findings) => {
+              setAuditFindings(findings);
+              setActiveAuditFindingId(findings[0]?.id || null);
+            }}
+            onStageGhostPreview={handleStageGhostPreview}
+            onInsertElements={(generatedEls, replaceScene, options) => {
+              const placedEls = replaceScene ? generatedEls : placeElementsInViewport(generatedEls);
+              const nextElements = replaceScene ? placedEls : [...sceneRef.current.elements, ...placedEls];
+              commitElements(nextElements, true, replaceScene ? 'Sync / Edit Board' : 'Insert Diagram');
+              setSelectedIds(replaceScene ? [] : placedEls.map((e) => e.id));
+              if (!options?.keepDrawerOpen) {
+                setShowAIDrawer(false);
+              }
+              if (options?.zoomToFit) {
+                fitElementsViewport(placedEls);
+              }
+              triggerToast(options?.summary || `Applied ${placedEls.length} elements onto canvas`);
+            }}
+            onClose={() => setShowAIDrawer(false)}
+          />
+        </Suspense>
       )}
 
       {/* SHARE, CUSTOMER REVIEW & EXPORT MODAL */}
@@ -19770,111 +19918,115 @@ export function WhiteboardEditor({
       {/* ===================================================================== */}
       {/* SMART EXPORT STUDIO + OFFLINE VAULT BACKUP MODAL                      */}
       {/* ===================================================================== */}
-      <SmartExportModal
-        isOpen={showExportModal}
-        sceneTitle={scene.title}
-        elements={visibleElements}
-        selectedIds={selectedIds}
-        selectedCount={selectedElements.length}
-        canvasBackground={scene.appState.viewBackgroundColor || (isDark ? '#0D1017' : '#F7F8FA')}
-        theme={isDark ? 'dark' : 'light'}
-        vaultSizeLabel={vaultSizeLabel || 'Local Vault'}
-        onClose={() => setShowExportModal(false)}
-        onExportPNG={(cfg) => {
-          void handleSmartExportPNG(cfg);
-          setShowExportModal(false);
-        }}
-        onExportJPG={(cfg) => {
-          void handleSmartExportJPG(cfg);
-          setShowExportModal(false);
-        }}
-        onCopyPNG={(cfg) => {
-          void handleCopyPNG(cfg);
-        }}
-        onExportSVG={(cfg) => {
-          handleSmartExportSVG(cfg);
-          setShowExportModal(false);
-        }}
-        onCopySVG={(cfg) => {
-          void handleCopySVG(cfg);
-        }}
-        onPrintTiledPoster={(cfg, tiling) => {
-          handlePrintTiledPoster(cfg, tiling);
-        }}
-        onDownloadTiledHtml={(cfg, tiling) => {
-          handleDownloadTiledHtml(cfg, tiling);
-        }}
-        onExportCanvasJSON={() => {
-          const payload = {
-            format: 'velum-canvas',
-            version: 2,
-            exportedAt: new Date().toISOString(),
-            title: scene.title,
-            activePageId,
-            pages: boardPages.map((p) =>
-              p.id === activePageId ? { ...p, elements: visibleElements } : p
-            ),
-            appState: scene.appState,
-          };
-          const blob = new Blob([JSON.stringify(payload, null, 2)], {
-            type: 'application/json',
-          });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `${(scene.title || 'studio-board').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.canvas.json`;
-          a.click();
-          URL.revokeObjectURL(url);
-          triggerToast('Exported full multi-page .canvas.json');
-          setShowExportModal(false);
-        }}
-        onExportJSON={() => {
-          handleExportJSON();
-          setShowExportModal(false);
-        }}
-        onExportDrawioXml={() => {
-          handleExportDrawioXml();
-          setShowExportModal(false);
-        }}
-        onExportMermaid={() => {
-          handleExportMermaid();
-          setShowExportModal(false);
-        }}
-        onCopyMermaid={() => {
-          void handleCopyMermaid();
-        }}
-        onExportMarkdown={() => {
-          handleExportMarkdownSpec();
-          setShowExportModal(false);
-        }}
-        onExportDeck={() => {
-          handleExportDeck();
-          setShowExportModal(false);
-        }}
-        onExportPDF={() => {
-          handleExportPDF();
-          setShowExportModal(false);
-        }}
-        onExportPPTX={() => {
-          handleExportPPTX();
-          setShowExportModal(false);
-        }}
-        onDownloadFullVaultBackup={() => {
-          if (onDownloadFullVaultBackup) {
-            onDownloadFullVaultBackup();
-            triggerToast('Downloaded full offline .velum.json vault backup');
-          } else {
-            handleExportJSON();
-          }
-        }}
-        onImportFullVaultBackup={(file) => {
-          if (onImportFullVaultBackup) {
-            onImportFullVaultBackup(file);
-            triggerToast('Restored offline vault backup');
-            setShowExportModal(false);
-          }
-        }}
-      />
+      {showExportModal && (
+        <Suspense fallback={null}>
+          <SmartExportModal
+            isOpen={showExportModal}
+            sceneTitle={scene.title}
+            elements={visibleElements}
+            selectedIds={selectedIds}
+            selectedCount={selectedElements.length}
+            canvasBackground={scene.appState.viewBackgroundColor || (isDark ? '#0D1017' : '#F7F8FA')}
+            theme={isDark ? 'dark' : 'light'}
+            vaultSizeLabel={vaultSizeLabel || 'Local Vault'}
+            onClose={() => setShowExportModal(false)}
+            onExportPNG={(cfg) => {
+              void handleSmartExportPNG(cfg);
+              setShowExportModal(false);
+            }}
+            onExportJPG={(cfg) => {
+              void handleSmartExportJPG(cfg);
+              setShowExportModal(false);
+            }}
+            onCopyPNG={(cfg) => {
+              void handleCopyPNG(cfg);
+            }}
+            onExportSVG={(cfg) => {
+              handleSmartExportSVG(cfg);
+              setShowExportModal(false);
+            }}
+            onCopySVG={(cfg) => {
+              void handleCopySVG(cfg);
+            }}
+            onPrintTiledPoster={(cfg, tiling) => {
+              handlePrintTiledPoster(cfg, tiling);
+            }}
+            onDownloadTiledHtml={(cfg, tiling) => {
+              handleDownloadTiledHtml(cfg, tiling);
+            }}
+            onExportCanvasJSON={() => {
+              const payload = {
+                format: 'velum-canvas',
+                version: 2,
+                exportedAt: new Date().toISOString(),
+                title: scene.title,
+                activePageId,
+                pages: boardPages.map((p) =>
+                  p.id === activePageId ? { ...p, elements: visibleElements } : p
+                ),
+                appState: scene.appState,
+              };
+              const blob = new Blob([JSON.stringify(payload, null, 2)], {
+                type: 'application/json',
+              });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `${(scene.title || 'studio-board').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.canvas.json`;
+              a.click();
+              URL.revokeObjectURL(url);
+              triggerToast('Exported full multi-page .canvas.json');
+              setShowExportModal(false);
+            }}
+            onExportJSON={() => {
+              handleExportJSON();
+              setShowExportModal(false);
+            }}
+            onExportDrawioXml={() => {
+              handleExportDrawioXml();
+              setShowExportModal(false);
+            }}
+            onExportMermaid={() => {
+              handleExportMermaid();
+              setShowExportModal(false);
+            }}
+            onCopyMermaid={() => {
+              void handleCopyMermaid();
+            }}
+            onExportMarkdown={() => {
+              handleExportMarkdownSpec();
+              setShowExportModal(false);
+            }}
+            onExportDeck={() => {
+              handleExportDeck();
+              setShowExportModal(false);
+            }}
+            onExportPDF={() => {
+              handleExportPDF();
+              setShowExportModal(false);
+            }}
+            onExportPPTX={() => {
+              handleExportPPTX();
+              setShowExportModal(false);
+            }}
+            onDownloadFullVaultBackup={() => {
+              if (onDownloadFullVaultBackup) {
+                onDownloadFullVaultBackup();
+                triggerToast('Downloaded full offline .velum.json vault backup');
+              } else {
+                handleExportJSON();
+              }
+            }}
+            onImportFullVaultBackup={(file) => {
+              if (onImportFullVaultBackup) {
+                onImportFullVaultBackup(file);
+                triggerToast('Restored offline vault backup');
+                setShowExportModal(false);
+              }
+            }}
+          />
+        </Suspense>
+      )}
 
 
 
@@ -19926,85 +20078,97 @@ export function WhiteboardEditor({
         </div>
       )}
 
-      <SketchWebEmbedModal
-        isOpen={showWebEmbedModal}
-        initialUrl={editingEmbedElement?.embedUrl || ''}
-        initialTitle={editingEmbedElement?.embedTitle || ''}
-        editingElementId={editingEmbedElement?.id || null}
-        onClose={() => {
-          setShowWebEmbedModal(false);
-          setEditingEmbedElement(null);
-        }}
-        onSubmit={handleSubmitWebEmbed}
-      />
+      {showWebEmbedModal && (
+        <Suspense fallback={null}>
+          <SketchWebEmbedModal
+            isOpen={showWebEmbedModal}
+            initialUrl={editingEmbedElement?.embedUrl || ''}
+            initialTitle={editingEmbedElement?.embedTitle || ''}
+            editingElementId={editingEmbedElement?.id || null}
+            onClose={() => {
+              setShowWebEmbedModal(false);
+              setEditingEmbedElement(null);
+            }}
+            onSubmit={handleSubmitWebEmbed}
+          />
+        </Suspense>
+      )}
 
-      <TraceReferenceModal
-        isOpen={showTraceRefModal}
-        viewportCenter={canvasCenterWorld}
-        strokeColor={strokeColor}
-        strokeWidth={strokeWidth}
-        onClose={() => setShowTraceRefModal(false)}
-        onInsertUnderlay={(underlay) => {
-          commitElements([underlay, ...sceneRef.current.elements], true, 'Insert Tracing Sheet');
-          setSelectedIds([]);
-          setTool('freedraw');
-          triggerToast('Tracing sheet locked underneath — draw right on top!');
-        }}
-        onInsertVectorStrokes={(strokes) => {
-          const gid = strokes.length > 1 ? `trace_grp_${Date.now().toString(36)}` : null;
-          const grouped = gid
-            ? strokes.map((s) => ({ ...s, groupIds: [...(s.groupIds || []), gid] }))
-            : strokes;
-          commitElements([...sceneRef.current.elements, ...grouped], true, 'Vectorize Trace Strokes');
-          setSelectedIds(grouped.map((s) => s.id));
-          setTool('selection');
-          triggerToast(`Inserted ${grouped.length} editable vector ink strokes`);
-        }}
-        onOpenAiPhotoToCanvas={() => {
-          setAiTab('diagram');
-          setAiSubMode('photo');
-          setShowAIDrawer(true);
-        }}
-      />
+      {showTraceRefModal && (
+        <Suspense fallback={null}>
+          <TraceReferenceModal
+            isOpen={showTraceRefModal}
+            viewportCenter={canvasCenterWorld}
+            strokeColor={strokeColor}
+            strokeWidth={strokeWidth}
+            onClose={() => setShowTraceRefModal(false)}
+            onInsertUnderlay={(underlay) => {
+              commitElements([underlay, ...sceneRef.current.elements], true, 'Insert Tracing Sheet');
+              setSelectedIds([]);
+              setTool('freedraw');
+              triggerToast('Tracing sheet locked underneath — draw right on top!');
+            }}
+            onInsertVectorStrokes={(strokes) => {
+              const gid = strokes.length > 1 ? `trace_grp_${Date.now().toString(36)}` : null;
+              const grouped = gid
+                ? strokes.map((s) => ({ ...s, groupIds: [...(s.groupIds || []), gid] }))
+                : strokes;
+              commitElements([...sceneRef.current.elements, ...grouped], true, 'Vectorize Trace Strokes');
+              setSelectedIds(grouped.map((s) => s.id));
+              setTool('selection');
+              triggerToast(`Inserted ${grouped.length} editable vector ink strokes`);
+            }}
+            onOpenAiPhotoToCanvas={() => {
+              setAiTab('diagram');
+              setAiSubMode('photo');
+              setShowAIDrawer(true);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <FindReplacePanel
-        isOpen={showFindReplace}
-        elements={visibleElements}
-        onClose={() => setShowFindReplace(false)}
-        onJumpToElement={(elId) => {
-          const target = visibleElements.find((e) => e.id === elId);
-          if (target) {
-            setSelectedIds([target.id]);
-            focusElementInViewport(target);
-          }
-        }}
-        onReplaceOne={(elId, findText, replaceText, options) => {
-          const { elements: nextEls, replacedCount } = replaceTextInElements(
-            scene.elements,
-            findText,
-            replaceText,
-            elId,
-            options
-          );
-          if (replacedCount > 0) {
-            commitElements(nextEls, true, 'Replace Text');
-            triggerToast(`Replaced ${replacedCount} match`);
-          }
-        }}
-        onReplaceAll={(findText, replaceText, options) => {
-          const { elements: nextEls, replacedCount } = replaceTextInElements(
-            scene.elements,
-            findText,
-            replaceText,
-            undefined,
-            options
-          );
-          if (replacedCount > 0) {
-            commitElements(nextEls, true, 'Replace All Text');
-            triggerToast(`Replaced ${replacedCount} occurrences across canvas`);
-          }
-        }}
-      />
+      {showFindReplace && (
+        <Suspense fallback={null}>
+          <FindReplacePanel
+            isOpen={showFindReplace}
+            elements={visibleElements}
+            onClose={() => setShowFindReplace(false)}
+            onJumpToElement={(elId) => {
+              const target = visibleElements.find((e) => e.id === elId);
+              if (target) {
+                setSelectedIds([target.id]);
+                focusElementInViewport(target);
+              }
+            }}
+            onReplaceOne={(elId, findText, replaceText, options) => {
+              const { elements: nextEls, replacedCount } = replaceTextInElements(
+                scene.elements,
+                findText,
+                replaceText,
+                elId,
+                options
+              );
+              if (replacedCount > 0) {
+                commitElements(nextEls, true, 'Replace Text');
+                triggerToast(`Replaced ${replacedCount} match`);
+              }
+            }}
+            onReplaceAll={(findText, replaceText, options) => {
+              const { elements: nextEls, replacedCount } = replaceTextInElements(
+                scene.elements,
+                findText,
+                replaceText,
+                undefined,
+                options
+              );
+              if (replacedCount > 0) {
+                commitElements(nextEls, true, 'Replace All Text');
+                triggerToast(`Replaced ${replacedCount} occurrences across canvas`);
+              }
+            }}
+          />
+        </Suspense>
+      )}
 
 
 
@@ -20013,20 +20177,22 @@ export function WhiteboardEditor({
         const erdEl = visibleElements.find((e) => e.id === editingErdTableId);
         if (!erdEl) return null;
         return (
-          <ErdTableEditorModal
-            element={erdEl}
-            onClose={() => setEditingErdTableId(null)}
-            onSave={(_elementId, patch) => {
-              const next = scene.elements.map((item) =>
-                item.id === erdEl.id
-                  ? { ...item, ...patch, version: item.version + 1 }
-                  : item
-              );
-              commitElements(next, true, 'Update ERD Table Schema');
-              setEditingErdTableId(null);
-              triggerToast(`Updated schema for "${patch.text || erdEl.text || 'ERD Table'}"`);
-            }}
-          />
+          <Suspense fallback={null}>
+            <ErdTableEditorModal
+              element={erdEl}
+              onClose={() => setEditingErdTableId(null)}
+              onSave={(_elementId, patch) => {
+                const next = scene.elements.map((item) =>
+                  item.id === erdEl.id
+                    ? { ...item, ...patch, version: item.version + 1 }
+                    : item
+                );
+                commitElements(next, true, 'Update ERD Table Schema');
+                setEditingErdTableId(null);
+                triggerToast(`Updated schema for "${patch.text || erdEl.text || 'ERD Table'}"`);
+              }}
+            />
+          </Suspense>
         );
       })()}
 
@@ -20045,15 +20211,17 @@ export function WhiteboardEditor({
       {/* WORKSHOP AI ASSIST — PREVIEW BEFORE APPLY MODAL                        */}
       {/* ===================================================================== */}
       {estimationModalState.open && (
-        <WorkshopEstimationModal
-          initialTab={estimationModalState.tab}
-          selectedElements={selectedElements}
-          activePeerNames={[currentUserName, ...remotePeers.map((p) => p.name)].filter(Boolean)}
-          onApplyPokerEstimate={handleApplyPokerEstimate}
-          onInsertRiceTable={handleInsertRiceTable}
-          onApplyRiceToSelection={handleApplyRiceScoreToSelection}
-          onClose={() => setEstimationModalState((s) => ({ ...s, open: false }))}
-        />
+        <Suspense fallback={null}>
+          <WorkshopEstimationModal
+            initialTab={estimationModalState.tab}
+            selectedElements={selectedElements}
+            activePeerNames={[currentUserName, ...remotePeers.map((p) => p.name)].filter(Boolean)}
+            onApplyPokerEstimate={handleApplyPokerEstimate}
+            onInsertRiceTable={handleInsertRiceTable}
+            onApplyRiceToSelection={handleApplyRiceScoreToSelection}
+            onClose={() => setEstimationModalState((s) => ({ ...s, open: false }))}
+          />
+        </Suspense>
       )}
 
       {showWorkshopAiModal && (
@@ -20080,100 +20248,118 @@ export function WhiteboardEditor({
       {/* ===================================================================== */}
       {/* UNIFIED COMMAND PALETTE (⌘K — All Boards, Deep Text, Pages, Actions) */}
       {/* ===================================================================== */}
-      <UnifiedCommandPalette
-        isOpen={showCommandPalette}
-        onClose={() => setShowCommandPalette(false)}
-        allScenes={allScenes.length > 0 ? allScenes : [scene]}
-        activeSceneId={scene.id}
-        pages={boardPages}
-        bookmarks={scene.bookmarks || []}
-        actions={unifiedCommandActions}
-        onSwitchScene={(targetSceneId, focusElId) => {
-          if (targetSceneId === scene.id && focusElId) {
-            const targetEl = visibleElements.find((e) => e.id === focusElId);
-            if (targetEl) {
-              setSelectedIds([targetEl.id]);
-              focusElementInViewport(targetEl);
-            }
-          } else if (onSwitchScene) {
-            onSwitchScene(targetSceneId, focusElId);
-          }
-        }}
-        onSelectPage={handleSelectPage}
-        onJumpBookmark={handleJumpBookmark}
-      />
+      {showCommandPalette && (
+        <Suspense fallback={null}>
+          <UnifiedCommandPalette
+            isOpen={showCommandPalette}
+            onClose={() => setShowCommandPalette(false)}
+            allScenes={allScenes.length > 0 ? allScenes : [scene]}
+            activeSceneId={scene.id}
+            pages={boardPages}
+            bookmarks={scene.bookmarks || []}
+            actions={unifiedCommandActions}
+            onSwitchScene={(targetSceneId, focusElId) => {
+              if (targetSceneId === scene.id && focusElId) {
+                const targetEl = visibleElements.find((e) => e.id === focusElId);
+                if (targetEl) {
+                  setSelectedIds([targetEl.id]);
+                  focusElementInViewport(targetEl);
+                }
+              } else if (onSwitchScene) {
+                onSwitchScene(targetSceneId, focusElId);
+              }
+            }}
+            onSelectPage={handleSelectPage}
+            onJumpBookmark={handleJumpBookmark}
+          />
+        </Suspense>
+      )}
 
       {/* Task Tracker Issue Sync Modal (Two-Way GitHub, Linear & Jira) */}
       {showIssueSyncModal && (
-        <IssueSyncModal
-          elements={selectedElements}
-          allElements={visibleElements}
-          onClose={() => setShowIssueSyncModal(false)}
-          onIssuesCreated={(nextEls, results) => {
-            commitElements(nextEls, true, 'Sync to Tracker');
-            triggerToast(
-              `Synced ${results.length} issue${results.length === 1 ? '' : 's'}: ${results
-                .map((r) => r.identifier)
-                .join(', ')}`
-            );
-          }}
-          onStatusesPulled={(nextEls, updatedCount) => {
-            commitElements(nextEls, true, 'Pull Tracker Statuses');
-            triggerToast(
-              `Refreshed ${updatedCount} linked tracker card${updatedCount === 1 ? '' : 's'}.`
-            );
-          }}
-        />
+        <Suspense fallback={null}>
+          <IssueSyncModal
+            elements={selectedElements}
+            allElements={visibleElements}
+            onClose={() => setShowIssueSyncModal(false)}
+            onIssuesCreated={(nextEls, results) => {
+              commitElements(nextEls, true, 'Sync to Tracker');
+              triggerToast(
+                `Synced ${results.length} issue${results.length === 1 ? '' : 's'}: ${results
+                  .map((r) => r.identifier)
+                  .join(', ')}`
+              );
+            }}
+            onStatusesPulled={(nextEls, updatedCount) => {
+              commitElements(nextEls, true, 'Pull Tracker Statuses');
+              triggerToast(
+                `Refreshed ${updatedCount} linked tracker card${updatedCount === 1 ? '' : 's'}.`
+              );
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Phone Presentation QR Remote Modal */}
       {showPresentationRemoteModal && (
-        <PresentationRemoteModal
-          sceneId={scene.id}
-          activeSlide={activeSlideIndex}
-          totalSlides={frames.length}
-          onClose={() => setShowPresentationRemoteModal(false)}
-          onNextSlide={() => setActiveSlideIndex((i) => Math.min(frames.length - 1, i + 1))}
-          onPrevSlide={() => setActiveSlideIndex((i) => Math.max(0, i - 1))}
-          onToggleSpotlight={() => setSpotlightEnabled((v) => !v)}
-        />
+        <Suspense fallback={null}>
+          <PresentationRemoteModal
+            sceneId={scene.id}
+            activeSlide={activeSlideIndex}
+            totalSlides={frames.length}
+            onClose={() => setShowPresentationRemoteModal(false)}
+            onNextSlide={() => setActiveSlideIndex((i) => Math.min(frames.length - 1, i + 1))}
+            onPrevSlide={() => setActiveSlideIndex((i) => Math.max(0, i - 1))}
+            onToggleSpotlight={() => setSpotlightEnabled((v) => !v)}
+          />
+        </Suspense>
       )}
 
       {/* Wireframe-to-Tailwind React Code Export Modal */}
       {compiledWireframeCode && (
-        <WireframeCodeExportModal
-          compiled={compiledWireframeCode}
-          elements={wireframeExportElements}
-          initialTheme={effectiveTheme}
-          sceneTitle={scene.title}
-          onClose={() => setCompiledWireframeCode(null)}
-        />
+        <Suspense fallback={null}>
+          <WireframeCodeExportModal
+            compiled={compiledWireframeCode}
+            elements={wireframeExportElements}
+            initialTheme={effectiveTheme}
+            sceneTitle={scene.title}
+            onClose={() => setCompiledWireframeCode(null)}
+          />
+        </Suspense>
       )}
 
       {/* Async Workshop Talktrack Walkthroughs Modal */}
-      <TalktrackModal
-        isOpen={showTalktrackModal}
-        onClose={() => setShowTalktrackModal(false)}
-        talktracks={scene.talktracks || []}
-        currentUserName={currentUserName}
-        currentViewport={{
-          scrollX: scene.appState.scrollX,
-          scrollY: scene.appState.scrollY,
-          zoom: scene.appState.zoom,
-          pageId: activePageId,
-        }}
-        onSaveTalktrack={handleSaveTalktrack}
-        onDeleteTalktrack={handleDeleteTalktrack}
-        onNavigateChapter={handleNavigateTalktrackChapter}
-      />
+      {showTalktrackModal && (
+        <Suspense fallback={null}>
+          <TalktrackModal
+            isOpen={showTalktrackModal}
+            onClose={() => setShowTalktrackModal(false)}
+            talktracks={scene.talktracks || []}
+            currentUserName={currentUserName}
+            currentViewport={{
+              scrollX: scene.appState.scrollX,
+              scrollY: scene.appState.scrollY,
+              zoom: scene.appState.zoom,
+              pageId: activePageId,
+            }}
+            onSaveTalktrack={handleSaveTalktrack}
+            onDeleteTalktrack={handleDeleteTalktrack}
+            onNavigateChapter={handleNavigateTalktrackChapter}
+          />
+        </Suspense>
+      )}
 
       {/* ===================================================================== */}
       {/* KEYBOARD & MOUSE SHORTCUTS ATLAS MODAL                                */}
       {/* ===================================================================== */}
-      <ShortcutsModal
-        isOpen={showShortcutsModal}
-        onClose={() => setShowShortcutsModal(false)}
-      />
+      {showShortcutsModal && (
+        <Suspense fallback={null}>
+          <ShortcutsModal
+            isOpen={showShortcutsModal}
+            onClose={() => setShowShortcutsModal(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Toast Notification */}
       {toastMsg && (

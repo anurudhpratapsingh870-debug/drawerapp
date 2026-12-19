@@ -208,6 +208,7 @@ export function MarketingNavbar({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [productsMenuOpen, setProductsMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const productsBtnRef = useRef<HTMLButtonElement>(null);
 
   const productSubApp = productViewToSubApp(activeView);
   const productSpec = productSubApp ? PRODUCT_NAV_SPECS[productSubApp] : null;
@@ -220,17 +221,20 @@ export function MarketingNavbar({
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setProductsMenuOpen(false);
+        if (productsMenuOpen) {
+          setProductsMenuOpen(false);
+          productsBtnRef.current?.focus();
+        }
         setMobileMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
     };
-  }, []);
+  }, [productsMenuOpen]);
 
   // ---------------------------------------------------------------------------
   // DEDICATED PRODUCT LANDING NAVBAR (/sketch, /workshop, /architect)
@@ -241,19 +245,20 @@ export function MarketingNavbar({
         data-testid={`product-navbar-${productSpec.app}`}
         className="sticky top-0 z-40 bg-[#ffffff] dark:bg-[#0a0a0b] border-b border-[#e6e6e6] dark:border-[#2a2a2e] transition-colors"
       >
-        <div className="max-w-[1440px] mx-auto flex min-[960px]:grid min-[960px]:grid-cols-[1fr_auto_1fr] items-center justify-between gap-3 sm:gap-6 px-5 sm:px-8 lg:px-12 h-16">
+        <div className="max-w-[1440px] mx-auto flex min-[960px]:grid min-[960px]:grid-cols-[1fr_auto_1fr] items-center justify-between gap-1.5 sm:gap-6 px-3 sm:px-8 lg:px-12 h-16">
           {/* Zone 1: Product Brand Lockup + Suite Switcher */}
-          <div className="relative shrink-0 min-w-0 justify-self-start" ref={dropdownRef}>
+          <div className="relative min-w-0 justify-self-start" ref={dropdownRef}>
             <button
+              ref={productsBtnRef}
               type="button"
               data-testid="product-suite-switcher-btn"
               aria-expanded={productsMenuOpen}
               aria-haspopup="menu"
               onClick={() => setProductsMenuOpen((v) => !v)}
-              className="inline-flex items-center gap-2.5 h-9 px-2.5 -ml-2.5 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 sm:gap-2.5 h-9 px-1.5 sm:px-2.5 sm:-ml-2.5 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] transition-colors whitespace-nowrap max-w-full cursor-pointer"
             >
-              <VelumBrandMark size={24} />
-              <span className="font-sans text-[16px] sm:text-[18px] font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#ffffff]">
+              <VelumBrandMark size={22} />
+              <span className="font-sans text-[14.5px] sm:text-[18px] font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#ffffff] truncate">
                 {productSpec.name}
               </span>
               <IconChevronDown
@@ -325,7 +330,7 @@ export function MarketingNavbar({
                               {spec.name}
                             </span>
                             {isCurrent && (
-                              <span className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-[#000000] dark:text-[#ffffff] opacity-70 shrink-0">
+                              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] dark:text-[#ffffff] opacity-70 shrink-0">
                                 Viewing
                               </span>
                             )}
@@ -387,7 +392,7 @@ export function MarketingNavbar({
           </nav>
 
           {/* Zone 3: Theme Toggle + Monochrome Pill Launch CTA */}
-          <div className="flex items-center justify-self-end gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center justify-self-end gap-1.5 sm:gap-2.5 shrink-0">
             <VelumThemeToggle theme={theme} onToggle={onToggleTheme} />
             <button
               type="button"
@@ -400,11 +405,11 @@ export function MarketingNavbar({
                   onNavigate('editor');
                 }
               }}
-              className="min-h-[36px] sm:min-h-[38px] px-4 rounded-[8px] bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] dark:bg-[#6366f1] dark:hover:bg-[#818cf8] dark:text-[#0c0d10] text-[13.5px] font-medium tracking-[-0.01em] inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.98]"
+              className="min-h-[36px] sm:min-h-[38px] px-2.5 sm:px-4 rounded-[8px] bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] dark:bg-[#4f46e5] dark:hover:bg-[#4338ca] dark:text-[#ffffff] text-[13px] sm:text-[13.5px] font-medium inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.98]"
             >
               <span className="sm:hidden">Launch</span>
               <span className="hidden sm:inline">{productSpec.ctaLabel}</span>
-              <IconArrowRight size={14} />
+              <IconArrowRight size={14} className="hidden sm:inline" />
             </button>
 
             <button
@@ -412,7 +417,7 @@ export function MarketingNavbar({
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
-              className="min-[960px]:hidden w-10 h-10 rounded-[8px] bg-[#f7f7f5] hover:bg-[#ebebea] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center transition-colors cursor-pointer active:scale-[0.96]"
+              className="min-[960px]:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-[8px] bg-[#f7f7f5] hover:bg-[#ebebea] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center shrink-0 transition-colors cursor-pointer active:scale-[0.96]"
             >
               {mobileMenuOpen ? <IconClose size={18} /> : <IconMenu size={18} />}
             </button>
@@ -551,6 +556,7 @@ export function MarketingNavbar({
         >
           <div className="relative" ref={dropdownRef}>
             <button
+              ref={productsBtnRef}
               type="button"
               data-testid="navbar-products-dropdown"
               aria-expanded={productsMenuOpen}
@@ -581,7 +587,7 @@ export function MarketingNavbar({
                       key={group.label}
                       className={group.apps.length === 2 ? 'sm:col-span-2 pt-2 border-t border-[#f1f1f1] dark:border-[#2a2a2e]' : ''}
                     >
-                      <div className="px-2.5 pb-1.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#000000]/55 dark:text-[#ffffff]/55">
+                      <div className="px-2.5 pb-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000]/55 dark:text-[#ffffff]/55">
                         {group.label}
                       </div>
                       <div className={group.apps.length === 2 ? 'grid grid-cols-1 sm:grid-cols-2 gap-1.5' : 'space-y-1'}>
@@ -681,7 +687,7 @@ export function MarketingNavbar({
                 setMobileMenuOpen(false);
                 onNavigate('workspace', { workspaceLens: 'all' });
               }}
-              className="min-h-[36px] sm:min-h-[38px] px-4 rounded-[8px] bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] dark:bg-[#6366f1] dark:hover:bg-[#818cf8] dark:text-[#0c0d10] text-[13.5px] font-medium tracking-[-0.01em] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.98]"
+              className="min-h-[36px] sm:min-h-[38px] px-3 sm:px-4 rounded-[8px] bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] dark:bg-[#4f46e5] dark:hover:bg-[#4338ca] dark:text-[#ffffff] text-[13px] sm:text-[13.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.98]"
             >
               <span>{user ? 'Open Workspace' : 'Enter Workspace'}</span>
             </button>

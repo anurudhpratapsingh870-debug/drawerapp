@@ -1,0 +1,47 @@
+{
+  "name": "frame",
+  "path": "/app/frame",
+  "mode": "light",
+  "violations": [
+    {
+      "id": "aria-allowed-attr",
+      "impact": "critical",
+      "help": "Elements must only use supported ARIA attributes",
+      "nodes": 3,
+      "targets": [
+        "button[data-testid=\"frame-mode-tab-design\"]",
+        "button[data-testid=\"frame-mode-tab-prototype\"]",
+        "button[data-testid=\"frame-mode-tab-inspect\"]"
+      ],
+      "summary": [
+        "Fix all of the following: ARIA attribute is not allowed: aria-pressed=\"true\""
+      ]
+    },
+    {
+      "id": "aria-prohibited-attr",
+      "impact": "serious",
+      "help": "Elements must only use permitted ARIA attributes",
+      "nodes": 1,
+      "targets": [
+        ".w-5"
+      ],
+      "summary": [
+        "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+      ]
+    },
+    {
+      "id": "scrollable-region-focusable",
+      "impact": "serious",
+      "help": "Scrollable region must have keyboard access",
+      "nodes": 1,
+      "targets": [
+        ".overflow-auto"
+      ],
+      "summary": [
+        "Fix any of the following: Element should have focusable content Element should be focusable"
+      ]
+    }
+  ],
+  "passes": 37,
+  "incomplete": 2
+}

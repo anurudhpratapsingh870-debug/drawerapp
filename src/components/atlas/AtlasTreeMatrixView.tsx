@@ -44,7 +44,7 @@ export function AtlasTreeMatrixView({
       <div className="max-w-full mx-auto space-y-4">
         <div className="pb-3 border-b border-[var(--velum-border)] flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               2D Tree-Matrix &amp; Catalog Readiness Table
             </div>
             <p className="text-[12.5px] text-[var(--velum-ink-secondary)] mt-1">
@@ -74,13 +74,13 @@ export function AtlasTreeMatrixView({
               >
                 <div className="min-w-0">
                   <div className="text-[12px] font-semibold truncate">{team.team}</div>
-                  <div className="font-mono text-[10px] text-[var(--velum-ink-muted)] tabular-nums">
+                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
                     {team.serviceCount} svc · ${team.monthlyCostUsd}/mo
                     {team.outageCount > 0 ? ` · ${team.outageCount} outage` : ''}
                   </div>
                 </div>
                 <span
-                  className={`px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] font-bold shrink-0 tabular-nums ${
+                  className={`px-1.5 py-0.5 rounded-[6px] font-mono text-[11px] font-bold shrink-0 tabular-nums ${
                     team.avgReadinessPct >= 80
                       ? 'bg-[#fef3c7] text-[#92400e] dark:bg-[#451a03] dark:text-[#fde68a]'
                       : team.avgReadinessPct >= 50
@@ -100,28 +100,28 @@ export function AtlasTreeMatrixView({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]">
-                  <th className="py-2.5 px-2.5 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <th className="py-2.5 px-2.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Pillar
                   </th>
-                  <th className="py-2.5 px-2.5 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] min-w-[165px]">
+                  <th className="py-2.5 px-2.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] min-w-[165px]">
                     Branch &amp; Sub-Topics
                   </th>
-                  <th className="py-2.5 px-2 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <th className="py-2.5 px-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Priority
                   </th>
-                  <th className="py-2.5 px-2 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <th className="py-2.5 px-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Status
                   </th>
-                  <th className="py-2.5 px-2 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <th className="py-2.5 px-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Owner
                   </th>
-                  <th className="py-2.5 px-2 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <th className="py-2.5 px-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Readiness
                   </th>
-                  <th className="py-2.5 px-2 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+                  <th className="py-2.5 px-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                     Timeframe
                   </th>
-                  <th className="py-2.5 px-2.5 font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] text-right whitespace-nowrap">
+                  <th className="py-2.5 px-2.5 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] text-right whitespace-nowrap">
                     Roll-Up
                   </th>
                 </tr>
@@ -162,7 +162,7 @@ export function AtlasTreeMatrixView({
                           {row.title}
                         </div>
                         {row.notesPreview && (
-                          <div className="text-[10.5px] text-[var(--velum-ink-muted)] truncate max-w-[215px] mt-0.5">
+                          <div className="text-[11px] text-[var(--velum-ink-muted)] truncate max-w-[215px] mt-0.5">
                             {row.notesPreview}
                           </div>
                         )}
@@ -174,7 +174,7 @@ export function AtlasTreeMatrixView({
                           onChange={(e) =>
                             onUpdateNode(row.nodeId, { priority: e.target.value as AtlasPriority })
                           }
-                          className="h-7 px-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] font-mono text-[10.5px] font-semibold focus:outline-none focus:border-[var(--velum-accent-brand)]"
+                          className="h-7 px-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] font-mono text-[11px] font-semibold focus:outline-none focus:border-[var(--velum-accent-brand)]"
                           style={{ color: ATLAS_PRIORITY_META[row.priority].color }}
                         >
                           {(['P1', 'P2', 'P3', 'P4', 'P5'] as AtlasPriority[]).map((p) => (
@@ -206,7 +206,7 @@ export function AtlasTreeMatrixView({
                       <td className="py-2.5 px-2 whitespace-nowrap">
                         {readiness ? (
                           <span
-                            className={`px-1.5 py-0.5 rounded-[6px] font-mono text-[10px] font-semibold tabular-nums ${
+                            className={`px-1.5 py-0.5 rounded-[6px] font-mono text-[11px] font-semibold tabular-nums ${
                               readiness.tier === 'Gold'
                                 ? 'bg-[#fef3c7] text-[#92400e] dark:bg-[#451a03] dark:text-[#fde68a]'
                                 : readiness.tier === 'Silver'
@@ -220,7 +220,7 @@ export function AtlasTreeMatrixView({
                           '—'
                         )}
                       </td>
-                      <td className="py-2.5 px-2 font-mono text-[10.5px] text-[var(--velum-ink-muted)] whitespace-nowrap">
+                      <td className="py-2.5 px-2 font-mono text-[11px] text-[var(--velum-ink-muted)] whitespace-nowrap">
                         {row.timeframe}
                       </td>
                       <td className="py-2.5 px-2.5 text-right font-mono text-[11px] tabular-nums whitespace-nowrap">

@@ -70,20 +70,12 @@ import {
   MarketingFooter,
   ActiveAppView,
 } from './components/MarketingChrome';
-import {
-  PricingMarketingView,
-  RoadmapMarketingView,
-} from './components/MarketingViews';
 import { VelumSuiteLanding } from './components/landing/VelumSuiteLanding';
-import { SketchProductLanding } from './components/landing/SketchProductLanding';
-import { WorkshopProductLanding } from './components/landing/WorkshopProductLanding';
-import { CatalogAppLandingView } from './components/landing/CatalogAppLandingView';
 import {
   CATALOG_APP_SPECS,
   CatalogAppId,
   createCatalogStarterElements,
 } from './data/catalogAppSpecs';
-import { ArchitectProductLanding } from './components/landing/ArchitectProductLanding';
 import {
   WorkspaceProductLens,
   buildUrlForRoute,
@@ -91,22 +83,15 @@ import {
   resolveRouteFromLocation,
   subAppToProductView,
 } from './utils/suiteRouting';
-import { createDefaultPlanState, syncPlanToPreviewElements } from './utils/planEngine';
-import { createDefaultFrameState, syncFrameToPreviewElements } from './utils/frameEngine';
-import { createDefaultFlowState, syncFlowToPreviewElements } from './utils/flowEngine';
-import { createDefaultAtlasState, syncAtlasToPreviewElements } from './utils/atlasEngine';
-import { createDefaultDeckState, syncDeckToPreviewElements } from './utils/deckEngine';
-import {
-  CrossAppBridgeId,
-  compileBoardsToDeck,
-  runCrossAppBridge,
-} from './utils/crossAppBridgeEngine';
-import { StudioStyleDrawer } from './components/StudioStyleDrawer';
-import { ShortcutsModal } from './components/ShortcutsModal';
-import { NewCanvasTemplateModal } from './components/NewCanvasTemplateModal';
+import type { CrossAppBridgeId } from './utils/crossAppBridgeEngine';
 import { OfflineIndicator } from './components/PWAInstallControl';
-import { SuitePipelineModal } from './components/SuitePipelineModal';
-import { StudioAiCopilotModal } from './components/StudioAiCopilotModal';
+import {
+  applyThemeToDocument,
+  readSavedThemePreference,
+  readSystemPrefersDark,
+  resolveInitialTheme,
+  THEME_STORAGE_KEY,
+} from './utils/themePreference';
 import {
   CANVAS_TEMPLATES,
   CanvasTemplateCategory,
@@ -216,16 +201,72 @@ const DeckReviewRoomPage = lazyWithRetry(() =>
 const InteractiveEmbedViewer = lazyWithRetry(() =>
   import('./components/embed/InteractiveEmbedViewer').then((m) => ({ default: m.InteractiveEmbedViewer }))
 );
+const SketchProductLanding = lazyWithRetry(() =>
+  import('./components/landing/SketchProductLanding').then((m) => ({ default: m.SketchProductLanding }))
+);
+const WorkshopProductLanding = lazyWithRetry(() =>
+  import('./components/landing/WorkshopProductLanding').then((m) => ({ default: m.WorkshopProductLanding }))
+);
+const ArchitectProductLanding = lazyWithRetry(() =>
+  import('./components/landing/ArchitectProductLanding').then((m) => ({ default: m.ArchitectProductLanding }))
+);
+const CatalogAppLandingView = lazyWithRetry(() =>
+  import('./components/landing/CatalogAppLandingView').then((m) => ({ default: m.CatalogAppLandingView }))
+);
+const PricingMarketingView = lazyWithRetry(() =>
+  import('./components/MarketingViews').then((m) => ({ default: m.PricingMarketingView }))
+);
+const RoadmapMarketingView = lazyWithRetry(() =>
+  import('./components/MarketingViews').then((m) => ({ default: m.RoadmapMarketingView }))
+);
+const StudioStyleDrawer = lazyWithRetry(() =>
+  import('./components/StudioStyleDrawer').then((m) => ({ default: m.StudioStyleDrawer }))
+);
+const ShortcutsModal = lazyWithRetry(() =>
+  import('./components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal }))
+);
+const NewCanvasTemplateModal = lazyWithRetry(() =>
+  import('./components/NewCanvasTemplateModal').then((m) => ({ default: m.NewCanvasTemplateModal }))
+);
+const SuitePipelineModal = lazyWithRetry(() =>
+  import('./components/SuitePipelineModal').then((m) => ({ default: m.SuitePipelineModal }))
+);
+const StudioAiCopilotModal = lazyWithRetry(() =>
+  import('./components/StudioAiCopilotModal').then((m) => ({ default: m.StudioAiCopilotModal }))
+);
 
 function StudioSuspenseFallback({ label }: { label: string }) {
   return (
     <div
       data-testid="studio-suspense-fallback"
-      className="min-h-screen w-full flex flex-col items-center justify-center gap-3 bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff]"
+      aria-label={`Loading ${label}`}
+      className="min-h-screen w-full flex flex-col bg-[#fcfbf9] dark:bg-[#0f1013] text-[#242424] dark:text-[#f6f6f6]"
     >
-      <div className="w-7 h-7 rounded-full border-2 border-[#e6e6e6] dark:border-[#2a2a2e] border-t-[#000000] dark:border-t-[#ffffff] animate-spin" />
-      <div className="font-mono text-[11px] uppercase tracking-[0.08em] opacity-60">
-        Loading {label}…
+      <div className="h-11 px-4 border-b border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2.5">
+          <div className="w-5 h-5 rounded-[4px] bg-[#ececec] dark:bg-[#22252d] er-shimmer" />
+          <div className="w-28 h-3 rounded-[3px] bg-[#ececec] dark:bg-[#22252d] er-shimmer" />
+        </div>
+        <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#666666] dark:text-[#989da8]">
+          {label}
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-14 h-6 rounded-[6px] bg-[#f2f2f0] dark:bg-[#1f2128] er-shimmer" />
+          <div className="w-16 h-6 rounded-[6px] bg-[#e8e8e6] dark:bg-[#262932] er-shimmer" />
+        </div>
+      </div>
+      <div className="flex-1 flex min-h-0">
+        <div className="hidden md:flex w-60 p-4 border-r border-[#ececec] dark:border-[#22252d] bg-[#fdfdfd] dark:bg-[#131418] flex-col gap-2.5 shrink-0">
+          <div className="h-7 rounded-[5px] bg-[#f2f2f0] dark:bg-[#1f2128] er-shimmer" />
+          <div className="h-5 w-3/4 rounded-[3px] bg-[#f2f2f0] dark:bg-[#1f2128] er-shimmer mt-2" />
+          <div className="h-5 w-5/6 rounded-[3px] bg-[#f2f2f0] dark:bg-[#1f2128] er-shimmer" />
+          <div className="h-5 w-2/3 rounded-[3px] bg-[#f2f2f0] dark:bg-[#1f2128] er-shimmer" />
+        </div>
+        <div className="flex-1 p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 content-start">
+          <div className="h-32 rounded-[10px] border border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] er-shimmer" />
+          <div className="h-32 rounded-[10px] border border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] er-shimmer" />
+          <div className="h-32 rounded-[10px] border border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] er-shimmer" />
+        </div>
       </div>
     </div>
   );
@@ -235,7 +276,6 @@ const LEGACY_STORAGE_KEY_SCENES = 'velum_studio_scenes_v5';
 const LEGACY_STORAGE_KEY_FOLDERS = 'velum_studio_folders_v4';
 const LEGACY_STORAGE_KEY_LIBS = 'velum_studio_libs_v4';
 const LEGACY_STORAGE_KEY_MEMBERS = 'velum_studio_members_v2';
-const STORAGE_KEY_THEME = 'velum_theme_v1';
 const STORAGE_KEY_LAST_SCENE = 'velum_last_active_scene_v1';
 const STORAGE_KEY_LAST_VIEW = 'velum_last_view_v1';
 const STORAGE_KEY_RETURNING = 'velum_returning_user_v1';
@@ -423,26 +463,50 @@ function AppShell() {
 
   const [lang, setLang] = useState<UILanguageCode>('EN');
   const [appTheme, setAppTheme] = useState<'light' | 'dark'>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_THEME);
-      if (saved === 'dark' || saved === 'light') return saved;
-    } catch {
-      // ignore storage errors
-    }
-    return 'light';
+    const resolved = resolveInitialTheme(readSavedThemePreference(), readSystemPrefersDark());
+    return resolved.theme;
   });
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', appTheme === 'dark');
-    try {
-      localStorage.setItem(STORAGE_KEY_THEME, appTheme);
-    } catch {
-      // ignore storage errors
-    }
+    applyThemeToDocument(appTheme);
   }, [appTheme]);
 
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const obs = new MutationObserver(() => {
+      const domDark = document.documentElement.classList.contains('dark');
+      setAppTheme((prev) => {
+        const next = domDark ? 'dark' : 'light';
+        return prev === next ? prev : next;
+      });
+    });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSchemeChange = (e: MediaQueryListEvent) => {
+      const saved = readSavedThemePreference();
+      if (saved !== 'dark' && saved !== 'light') {
+        setAppTheme(e.matches ? 'dark' : 'light');
+      }
+    };
+    mq.addEventListener('change', onSchemeChange);
+    return () => mq.removeEventListener('change', onSchemeChange);
+  }, []);
+
   const handleToggleTheme = useCallback(() => {
-    setAppTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    setAppTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
   }, []);
 
   const [showGlobalShortcuts, setShowGlobalShortcuts] = useState(false);
@@ -1543,6 +1607,20 @@ function AppShell() {
         }
       : baseActiveScene;
 
+  // Preload active WhiteboardEditor shell chunk in parallel with WhiteboardEditor
+  // to eliminate the two-step lazy waterfall on Sketch / Workshop / Architect routes (BUG-TRC-002).
+  const activeRouteSubApp = resolveSceneSubApp(activeScene);
+  useEffect(() => {
+    if (activeView !== 'editor') return;
+    if (activeRouteSubApp === 'sketch') {
+      void import('./components/shells/SketchDesignShell');
+    } else if (activeRouteSubApp === 'workshop') {
+      void import('./components/shells/WorkshopBoardShell');
+    } else if (activeRouteSubApp === 'architect') {
+      void import('./components/shells/ArchitectWorkbenchShell');
+    }
+  }, [activeView, activeRouteSubApp]);
+
   const handleSignInGoogle = useCallback(async () => {
     try {
       await signInWithGoogle();
@@ -1690,91 +1768,98 @@ function AppShell() {
       initialMode: 'default' | 'ai-diagram' = 'default',
       options?: { templateId?: string; customTitle?: string }
     ) => {
-      const def = SUB_APP_DEFINITIONS[app];
-      const complexityMode = subAppToComplexityMode(app);
-      const preset = MODE_AESTHETIC_PRESETS[complexityMode];
-      const modeSpec = appTheme === 'dark' ? preset.dark : preset.light;
-      const sceneTitle = options?.customTitle || def.defaultTitle;
-      const isCatalogApp = app in CATALOG_APP_SPECS;
-      const initialPlanState = app === 'plan' ? createDefaultPlanState(options?.templateId) : undefined;
-      const initialFrameState = app === 'frame' ? createDefaultFrameState(options?.templateId) : undefined;
-      const initialFlowState = app === 'flow' ? createDefaultFlowState(options?.templateId) : undefined;
-      const initialAtlasState = app === 'atlas' ? createDefaultAtlasState(options?.templateId) : undefined;
-      const initialDeckState = app === 'deck' ? createDefaultDeckState(options?.templateId) : undefined;
-      const starterElements = initialPlanState
-        ? syncPlanToPreviewElements(sceneTitle, initialPlanState)
-        : initialFrameState
-        ? syncFrameToPreviewElements(sceneTitle, initialFrameState)
-        : initialFlowState
-        ? syncFlowToPreviewElements(sceneTitle, initialFlowState)
-        : initialAtlasState
-        ? syncAtlasToPreviewElements(sceneTitle, initialAtlasState)
-        : initialDeckState
-        ? syncDeckToPreviewElements(sceneTitle, initialDeckState)
-        : isCatalogApp
-        ? createCatalogStarterElements(app as CatalogAppId, options?.templateId)
-        : [];
-      const newScene: SceneDocument = {
-        id: `scene_${app}_${Date.now()}`,
-        appType: app,
-        title: sceneTitle,
-        folderId:
-          folders.find((f) =>
-            app === 'architect' || app === 'flow'
-              ? /arch/i.test(f.name)
-              : app === 'workshop' || app === 'plan' || app === 'deck'
-              ? /sprint|retro|workshop/i.test(f.name)
-              : /product|wireframe|sketch/i.test(f.name)
-          )?.id ||
-          folders[0]?.id ||
-          'folder_arch',
-        tags: [def.name],
-        updatedAt: 'Just now',
-        isFavorite: false,
-        author: firebaseUser?.displayName || 'Guest Creator',
-        collaboratorsCount: 1,
-        elements: starterElements,
-        comments: [],
-        ...(initialPlanState
-          ? { studioData: { plan: initialPlanState } }
-          : initialFrameState
-          ? { studioData: { frame: initialFrameState } }
-          : initialFlowState
-          ? { studioData: { flow: initialFlowState } }
-          : initialAtlasState
-          ? { studioData: { atlas: initialAtlasState } }
-          : initialDeckState
-          ? { studioData: { deck: initialDeckState } }
-          : {}),
-        appState: {
-          viewBackgroundColor: modeSpec.canvasBg,
-          zoom: 1,
-          scrollX: 0,
-          scrollY: 0,
-          gridSize: 20,
-          gridStyle: modeSpec.gridStyle,
-          theme: appTheme,
-          zenModeEnabled: false,
-          viewModeEnabled: false,
-          complexityMode,
-          snapToPort: app === 'architect' || app === 'flow',
-          sketchPaletteId: app === 'sketch' ? (appTheme === 'dark' ? 'chalk-dark' : 'ink-paper') : undefined,
-          roughBowing: app === 'sketch' ? 1 : 0,
-          hachureGap: 5,
-        },
-      };
+      void (async () => {
+        const def = SUB_APP_DEFINITIONS[app];
+        const complexityMode = subAppToComplexityMode(app);
+        const preset = MODE_AESTHETIC_PRESETS[complexityMode];
+        const modeSpec = appTheme === 'dark' ? preset.dark : preset.light;
+        const sceneTitle = options?.customTitle || def.defaultTitle;
+        const isCatalogApp = app in CATALOG_APP_SPECS;
 
-      setSharedScene(null);
-      setUrlViewMode(false);
-      setFocusElementId(null);
-      setScenes((prev) => [newScene, ...prev]);
-      setActiveSceneId(newScene.id);
-      setEditorInitialMode(initialMode);
-      navigateToView('editor', { subApp: app, workspaceLens: app, sceneId: newScene.id });
+        let studioData: SceneDocument['studioData'] | undefined;
+        let starterElements: ExcalidrawElement[] = [];
 
-      if (firebaseUser && workspaceId) {
-        void saveCloudScene(workspaceId, firebaseUser.uid, newScene, true);
-      }
+        if (app === 'plan') {
+          const m = await import('./utils/planEngine');
+          const initial = m.createDefaultPlanState(options?.templateId);
+          studioData = { plan: initial };
+          starterElements = m.syncPlanToPreviewElements(sceneTitle, initial);
+        } else if (app === 'frame') {
+          const m = await import('./utils/frameEngine');
+          const initial = m.createDefaultFrameState(options?.templateId);
+          studioData = { frame: initial };
+          starterElements = m.syncFrameToPreviewElements(sceneTitle, initial);
+        } else if (app === 'flow') {
+          const m = await import('./utils/flowEngine');
+          const initial = m.createDefaultFlowState(options?.templateId);
+          studioData = { flow: initial };
+          starterElements = m.syncFlowToPreviewElements(sceneTitle, initial);
+        } else if (app === 'atlas') {
+          const m = await import('./utils/atlasEngine');
+          const initial = m.createDefaultAtlasState(options?.templateId);
+          studioData = { atlas: initial };
+          starterElements = m.syncAtlasToPreviewElements(sceneTitle, initial);
+        } else if (app === 'deck') {
+          const m = await import('./utils/deckEngine');
+          const initial = m.createDefaultDeckState(options?.templateId);
+          studioData = { deck: initial };
+          starterElements = m.syncDeckToPreviewElements(sceneTitle, initial);
+        } else if (isCatalogApp) {
+          starterElements = createCatalogStarterElements(app as CatalogAppId, options?.templateId);
+        }
+
+        const newScene: SceneDocument = {
+          id: `scene_${app}_${Date.now()}`,
+          appType: app,
+          title: sceneTitle,
+          folderId:
+            folders.find((f) =>
+              app === 'architect' || app === 'flow'
+                ? /arch/i.test(f.name)
+                : app === 'workshop' || app === 'plan' || app === 'deck'
+                ? /sprint|retro|workshop/i.test(f.name)
+                : /product|wireframe|sketch/i.test(f.name)
+            )?.id ||
+            folders[0]?.id ||
+            'folder_arch',
+          tags: [def.name],
+          updatedAt: 'Just now',
+          isFavorite: false,
+          author: firebaseUser?.displayName || 'Guest Creator',
+          collaboratorsCount: 1,
+          elements: starterElements,
+          comments: [],
+          ...(studioData ? { studioData } : {}),
+          appState: {
+            viewBackgroundColor: modeSpec.canvasBg,
+            zoom: 1,
+            scrollX: 0,
+            scrollY: 0,
+            gridSize: 20,
+            gridStyle: modeSpec.gridStyle,
+            theme: appTheme,
+            zenModeEnabled: false,
+            viewModeEnabled: false,
+            complexityMode,
+            snapToPort: app === 'architect' || app === 'flow',
+            sketchPaletteId: app === 'sketch' ? (appTheme === 'dark' ? 'chalk-dark' : 'ink-paper') : undefined,
+            roughBowing: app === 'sketch' ? 1 : 0,
+            hachureGap: 5,
+          },
+        };
+
+        setSharedScene(null);
+        setUrlViewMode(false);
+        setFocusElementId(null);
+        setScenes((prev) => [newScene, ...prev]);
+        setActiveSceneId(newScene.id);
+        setEditorInitialMode(initialMode);
+        navigateToView('editor', { subApp: app, workspaceLens: app, sceneId: newScene.id });
+
+        if (firebaseUser && workspaceId) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, newScene, true);
+        }
+      })();
     },
     [appTheme, firebaseUser, folders, navigateToView, workspaceId]
   );
@@ -1828,30 +1913,33 @@ function AppShell() {
 
   const handlePromoteScene = useCallback(
     (sourceScene: SceneDocument, bridgeId: CrossAppBridgeId) => {
-      const result = runCrossAppBridge(bridgeId, sourceScene, scenes, appTheme);
-      const nextScene = result.newScene;
-      const secondaryScenes = result.secondaryScenes || [];
-      dirtySceneIdsRef.current.add(nextScene.id);
-      for (const sec of secondaryScenes) {
-        dirtySceneIdsRef.current.add(sec.id);
-      }
-      setSharedScene(null);
-      setUrlViewMode(false);
-      setFocusElementId(null);
-      setScenes((prev) => [nextScene, ...secondaryScenes, ...prev]);
-      setActiveSceneId(nextScene.id);
-      setEditorInitialMode('default');
-      navigateToView('editor', {
-        subApp: result.targetApp,
-        workspaceLens: result.targetApp,
-        sceneId: nextScene.id,
-      });
-      if (firebaseUser && workspaceId) {
-        void saveCloudScene(workspaceId, firebaseUser.uid, nextScene, true);
+      void (async () => {
+        const { runCrossAppBridge } = await import('./utils/crossAppBridgeEngine');
+        const result = runCrossAppBridge(bridgeId, sourceScene, scenes, appTheme);
+        const nextScene = result.newScene;
+        const secondaryScenes = result.secondaryScenes || [];
+        dirtySceneIdsRef.current.add(nextScene.id);
         for (const sec of secondaryScenes) {
-          void saveCloudScene(workspaceId, firebaseUser.uid, sec, true);
+          dirtySceneIdsRef.current.add(sec.id);
         }
-      }
+        setSharedScene(null);
+        setUrlViewMode(false);
+        setFocusElementId(null);
+        setScenes((prev) => [nextScene, ...secondaryScenes, ...prev]);
+        setActiveSceneId(nextScene.id);
+        setEditorInitialMode('default');
+        navigateToView('editor', {
+          subApp: result.targetApp,
+          workspaceLens: result.targetApp,
+          sceneId: nextScene.id,
+        });
+        if (firebaseUser && workspaceId) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, nextScene, true);
+          for (const sec of secondaryScenes) {
+            void saveCloudScene(workspaceId, firebaseUser.uid, sec, true);
+          }
+        }
+      })();
     },
     [appTheme, firebaseUser, navigateToView, scenes, workspaceId]
   );
@@ -1860,25 +1948,28 @@ function AppShell() {
     (sceneIds: string[]) => {
       const targetScenes = scenes.filter((s) => !s.isTrashed && sceneIds.includes(s.id));
       if (targetScenes.length === 0) return;
-      const folderName =
-        folders.find((f) => f.id === targetScenes[0].folderId)?.name || 'Workspace Selection';
-      const result = compileBoardsToDeck(targetScenes, folderName, appTheme);
-      const nextScene = result.newScene;
-      dirtySceneIdsRef.current.add(nextScene.id);
-      setSharedScene(null);
-      setUrlViewMode(false);
-      setFocusElementId(null);
-      setScenes((prev) => [nextScene, ...prev]);
-      setActiveSceneId(nextScene.id);
-      setEditorInitialMode('default');
-      navigateToView('editor', {
-        subApp: 'deck',
-        workspaceLens: 'deck',
-        sceneId: nextScene.id,
-      });
-      if (firebaseUser && workspaceId) {
-        void saveCloudScene(workspaceId, firebaseUser.uid, nextScene, true);
-      }
+      void (async () => {
+        const { compileBoardsToDeck } = await import('./utils/crossAppBridgeEngine');
+        const folderName =
+          folders.find((f) => f.id === targetScenes[0].folderId)?.name || 'Workspace Selection';
+        const result = compileBoardsToDeck(targetScenes, folderName, appTheme);
+        const nextScene = result.newScene;
+        dirtySceneIdsRef.current.add(nextScene.id);
+        setSharedScene(null);
+        setUrlViewMode(false);
+        setFocusElementId(null);
+        setScenes((prev) => [nextScene, ...prev]);
+        setActiveSceneId(nextScene.id);
+        setEditorInitialMode('default');
+        navigateToView('editor', {
+          subApp: 'deck',
+          workspaceLens: 'deck',
+          sceneId: nextScene.id,
+        });
+        if (firebaseUser && workspaceId) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, nextScene, true);
+        }
+      })();
     },
     [appTheme, firebaseUser, folders, navigateToView, scenes, workspaceId]
   );
@@ -3137,49 +3228,57 @@ function AppShell() {
         </div>
       )}
 
-      <SuitePipelineModal
-        open={suitePipelineOpen}
-        folderId={folders[0]?.id || 'folder_arch'}
-        author={firebaseUser?.displayName || 'Workspace Lead'}
-        theme={appTheme}
-        onClose={() => setSuitePipelineOpen(false)}
-        onCommitSuite={handleCommitLinkedSuite}
-      />
+      {suitePipelineOpen && (
+        <Suspense fallback={null}>
+          <SuitePipelineModal
+            open={suitePipelineOpen}
+            folderId={folders[0]?.id || 'folder_arch'}
+            author={firebaseUser?.displayName || 'Workspace Lead'}
+            theme={appTheme}
+            onClose={() => setSuitePipelineOpen(false)}
+            onCommitSuite={handleCommitLinkedSuite}
+          />
+        </Suspense>
+      )}
 
-      <StudioAiCopilotModal
-        open={studioCopilotOpen}
-        scene={activeScene}
-        allScenes={scenes}
-        onClose={() => setStudioCopilotOpen(false)}
-        onApplyUpdatedScene={(updated) => {
-          handleUpdateScene(updated);
-        }}
-        onSpawnAndOpenScene={(spawned, openImmediately) => {
-          dirtySceneIdsRef.current.add(spawned.id);
-          setScenes((prev) => [spawned, ...prev]);
-          saveSceneToVault(spawned).catch(() => {});
-          if (firebaseUser && workspaceId) {
-            void saveCloudScene(workspaceId, firebaseUser.uid, spawned, true);
-          }
-          if (openImmediately) {
-            const targetSub = resolveSceneSubApp(spawned);
-            setSharedScene(null);
-            setUrlViewMode(false);
-            setFocusElementId(null);
-            setActiveSceneId(spawned.id);
-            setEditorInitialMode('default');
-            navigateToView('editor', {
-              subApp: targetSub,
-              workspaceLens: targetSub,
-              sceneId: spawned.id,
-            });
-          }
-        }}
-        onOpenSuitePipeline={() => {
-          setStudioCopilotOpen(false);
-          setSuitePipelineOpen(true);
-        }}
-      />
+      {studioCopilotOpen && (
+        <Suspense fallback={null}>
+          <StudioAiCopilotModal
+            open={studioCopilotOpen}
+            scene={activeScene}
+            allScenes={scenes}
+            onClose={() => setStudioCopilotOpen(false)}
+            onApplyUpdatedScene={(updated) => {
+              handleUpdateScene(updated);
+            }}
+            onSpawnAndOpenScene={(spawned, openImmediately) => {
+              dirtySceneIdsRef.current.add(spawned.id);
+              setScenes((prev) => [spawned, ...prev]);
+              saveSceneToVault(spawned).catch(() => {});
+              if (firebaseUser && workspaceId) {
+                void saveCloudScene(workspaceId, firebaseUser.uid, spawned, true);
+              }
+              if (openImmediately) {
+                const targetSub = resolveSceneSubApp(spawned);
+                setSharedScene(null);
+                setUrlViewMode(false);
+                setFocusElementId(null);
+                setActiveSceneId(spawned.id);
+                setEditorInitialMode('default');
+                navigateToView('editor', {
+                  subApp: targetSub,
+                  workspaceLens: targetSub,
+                  sceneId: spawned.id,
+                });
+              }
+            }}
+            onOpenSuitePipeline={() => {
+              setStudioCopilotOpen(false);
+              setSuitePipelineOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 
@@ -3481,38 +3580,44 @@ function AppShell() {
             }
           }}
         />
-        <StudioStyleDrawer
-          theme={appTheme}
-          onToggleTheme={handleToggleTheme}
-          isOpen={styleDrawerOpen}
-          onOpenChange={setStyleDrawerOpen}
-          hideTrigger
-          onApplyBoardLook={(lookId) => {
-            window.dispatchEvent(new CustomEvent('velum-apply-board-look', { detail: lookId }));
-          }}
-        />
-        <NewCanvasTemplateModal
-          open={quickStartModal.open}
-          theme={appTheme}
-          folders={folders}
-          defaultFolderId={quickStartModal.folderId || activeScene.folderId || folders[0]?.id || 'folder_arch'}
-          initialCategory={quickStartModal.initialCategory}
-          initialMode={quickStartModal.mode || 'insert'}
-          initialOpenSaveComposer={quickStartModal.openSaveComposer}
-          canInsertIntoActive
-          activeSceneTitle={activeScene.title}
-          activeSceneElements={activeScene.elements}
-          activeSceneGridStyle={activeScene.appState.gridStyle}
-          customTemplates={customTemplates}
-          onSaveCustomTemplate={handleSaveCustomTemplate}
-          onDeleteCustomTemplate={handleDeleteCustomTemplate}
-          onClose={() => setQuickStartModal((prev) => ({ ...prev, open: false }))}
-          onCreateCanvas={handleCreateCanvasFromTemplate}
-          onInsertTemplate={handleInsertTemplateIntoActive}
-          onCreatePageFromTemplate={handleCreatePageFromTemplate}
-          onCreateFromMermaid={handleCreateFromMermaid}
-          onInsertFromMermaid={handleInsertFromMermaid}
-        />
+        <Suspense fallback={null}>
+          <StudioStyleDrawer
+            theme={appTheme}
+            onToggleTheme={handleToggleTheme}
+            isOpen={styleDrawerOpen}
+            onOpenChange={setStyleDrawerOpen}
+            hideTrigger
+            onApplyBoardLook={(lookId) => {
+              window.dispatchEvent(new CustomEvent('velum-apply-board-look', { detail: lookId }));
+            }}
+          />
+        </Suspense>
+        {quickStartModal.open && (
+          <Suspense fallback={null}>
+            <NewCanvasTemplateModal
+              open={quickStartModal.open}
+              theme={appTheme}
+              folders={folders}
+              defaultFolderId={quickStartModal.folderId || activeScene.folderId || folders[0]?.id || 'folder_arch'}
+              initialCategory={quickStartModal.initialCategory}
+              initialMode={quickStartModal.mode || 'insert'}
+              initialOpenSaveComposer={quickStartModal.openSaveComposer}
+              canInsertIntoActive
+              activeSceneTitle={activeScene.title}
+              activeSceneElements={activeScene.elements}
+              activeSceneGridStyle={activeScene.appState.gridStyle}
+              customTemplates={customTemplates}
+              onSaveCustomTemplate={handleSaveCustomTemplate}
+              onDeleteCustomTemplate={handleDeleteCustomTemplate}
+              onClose={() => setQuickStartModal((prev) => ({ ...prev, open: false }))}
+              onCreateCanvas={handleCreateCanvasFromTemplate}
+              onInsertTemplate={handleInsertTemplateIntoActive}
+              onCreatePageFromTemplate={handleCreatePageFromTemplate}
+              onCreateFromMermaid={handleCreateFromMermaid}
+              onInsertFromMermaid={handleInsertFromMermaid}
+            />
+          </Suspense>
+        )}
         <OfflineIndicator />
         {globalPaletteAndSuiteOverlays}
       </Suspense>
@@ -3589,91 +3694,97 @@ function AppShell() {
         )}
 
         {activeView === 'product-sketch' && (
-          <SketchProductLanding
-            theme={appTheme}
-            onNavigate={(view, opts) => {
-              navigateToView(view, opts);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onHeroSketchChange={(els, dirty) => {
-              heroSketchRef.current = { elements: els, isModified: dirty };
-            }}
-            onLaunchSketch={(mode = 'default') => {
-              if (
-                mode === 'default' &&
-                heroSketchRef.current.isModified &&
-                heroSketchRef.current.elements.length > 0
-              ) {
-                const cloned = heroSketchRef.current.elements.map((el, idx) =>
-                  createExcalidrawElement({
-                    ...el,
-                    id: `hero_carry_${Date.now()}_${idx}`,
-                  })
-                );
-                heroSketchRef.current.isModified = false;
-                createSceneFromImportedElements('Sketch Playground Board', cloned, 'Sketch');
-                return;
-              }
-              if (mode === 'wireframe-code') {
-                const wfScene = scenes.find((s) => s.id === 'scene_saas_wireframe');
-                if (wfScene) setActiveSceneId(wfScene.id);
-                setFocusElementId(null);
-                setEditorInitialMode(mode);
-                navigateToView('editor', { subApp: 'sketch', workspaceLens: 'sketch' });
-                return;
-              }
-              if (mode === 'ai-diagram') {
-                handleCreateSubAppScene('sketch', 'ai-diagram');
-                return;
-              }
-              handleLaunchSubApp('sketch');
-            }}
-            onLaunchSketchTemplate={(template, title) => {
-              handleCreateScene(title, folders[0]?.id || 'folder_arch', template);
-            }}
-          />
+          <Suspense fallback={<StudioSuspenseFallback label="Calque Trace" />}>
+            <SketchProductLanding
+              theme={appTheme}
+              onNavigate={(view, opts) => {
+                navigateToView(view, opts);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onHeroSketchChange={(els, dirty) => {
+                heroSketchRef.current = { elements: els, isModified: dirty };
+              }}
+              onLaunchSketch={(mode = 'default') => {
+                if (
+                  mode === 'default' &&
+                  heroSketchRef.current.isModified &&
+                  heroSketchRef.current.elements.length > 0
+                ) {
+                  const cloned = heroSketchRef.current.elements.map((el, idx) =>
+                    createExcalidrawElement({
+                      ...el,
+                      id: `hero_carry_${Date.now()}_${idx}`,
+                    })
+                  );
+                  heroSketchRef.current.isModified = false;
+                  createSceneFromImportedElements('Sketch Playground Board', cloned, 'Sketch');
+                  return;
+                }
+                if (mode === 'wireframe-code') {
+                  const wfScene = scenes.find((s) => s.id === 'scene_saas_wireframe');
+                  if (wfScene) setActiveSceneId(wfScene.id);
+                  setFocusElementId(null);
+                  setEditorInitialMode(mode);
+                  navigateToView('editor', { subApp: 'sketch', workspaceLens: 'sketch' });
+                  return;
+                }
+                if (mode === 'ai-diagram') {
+                  handleCreateSubAppScene('sketch', 'ai-diagram');
+                  return;
+                }
+                handleLaunchSubApp('sketch');
+              }}
+              onLaunchSketchTemplate={(template, title) => {
+                handleCreateScene(title, folders[0]?.id || 'folder_arch', template);
+              }}
+            />
+          </Suspense>
         )}
 
         {activeView === 'product-workshop' && (
-          <WorkshopProductLanding
-            onNavigate={(view, opts) => {
-              navigateToView(view, opts);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onLaunchWorkshop={() => handleLaunchSubApp('workshop')}
-            onLaunchWorkshopTemplate={(template, title) => {
-              if (template === 'blank') {
-                handleCreateSubAppScene('workshop');
-              } else {
-                handleCreateScene(title, folders[0]?.id || 'folder_arch', template);
-              }
-            }}
-          />
+          <Suspense fallback={<StudioSuspenseFallback label="Calque Huddle" />}>
+            <WorkshopProductLanding
+              onNavigate={(view, opts) => {
+                navigateToView(view, opts);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onLaunchWorkshop={() => handleLaunchSubApp('workshop')}
+              onLaunchWorkshopTemplate={(template, title) => {
+                if (template === 'blank') {
+                  handleCreateSubAppScene('workshop');
+                } else {
+                  handleCreateScene(title, folders[0]?.id || 'folder_arch', template);
+                }
+              }}
+            />
+          </Suspense>
         )}
 
         {activeView === 'product-architect' && (
-          <ArchitectProductLanding
-            onNavigate={(view, opts) => {
-              navigateToView(view, opts);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onLaunchArchitect={(mode = 'default') => {
-              if (mode === 'mermaid' || mode === 'ai-diagram') {
-                const archScene = scenes.find(
-                  (s) => !s.isTrashed && resolveSceneSubApp(s) === 'architect'
-                );
-                if (archScene) setActiveSceneId(archScene.id);
-                setFocusElementId(null);
-                setEditorInitialMode(mode);
-                navigateToView('editor', { subApp: 'architect', workspaceLens: 'architect' });
-                return;
-              }
-              handleLaunchSubApp('architect');
-            }}
-            onLaunchArchitectTemplate={(template, title) => {
-              handleCreateScene(title, folders[0]?.id || 'folder_arch', template);
-            }}
-          />
+          <Suspense fallback={<StudioSuspenseFallback label="Calque Schema" />}>
+            <ArchitectProductLanding
+              onNavigate={(view, opts) => {
+                navigateToView(view, opts);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onLaunchArchitect={(mode = 'default') => {
+                if (mode === 'mermaid' || mode === 'ai-diagram') {
+                  const archScene = scenes.find(
+                    (s) => !s.isTrashed && resolveSceneSubApp(s) === 'architect'
+                  );
+                  if (archScene) setActiveSceneId(archScene.id);
+                  setFocusElementId(null);
+                  setEditorInitialMode(mode);
+                  navigateToView('editor', { subApp: 'architect', workspaceLens: 'architect' });
+                  return;
+                }
+                handleLaunchSubApp('architect');
+              }}
+              onLaunchArchitectTemplate={(template, title) => {
+                handleCreateScene(title, folders[0]?.id || 'folder_arch', template);
+              }}
+            />
+          </Suspense>
         )}
 
         {(activeView === 'product-plan' ||
@@ -3681,30 +3792,38 @@ function AppShell() {
           activeView === 'product-flow' ||
           activeView === 'product-atlas' ||
           activeView === 'product-deck') && (
-          <CatalogAppLandingView
-            app={productViewToSubApp(activeView) as CatalogAppId}
-            onNavigate={(view, opts) => {
-              navigateToView(view, opts);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onLaunchApp={(appId) => handleLaunchSubApp(appId)}
-            onLaunchTemplate={(appId, templateId, title) => {
-              handleCreateSubAppScene(appId, 'default', { templateId, customTitle: title });
-            }}
-          />
+          <Suspense fallback={<StudioSuspenseFallback label="Calque Suite" />}>
+            <CatalogAppLandingView
+              app={productViewToSubApp(activeView) as CatalogAppId}
+              onNavigate={(view, opts) => {
+                navigateToView(view, opts);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onLaunchApp={(appId) => handleLaunchSubApp(appId)}
+              onLaunchTemplate={(appId, templateId, title) => {
+                handleCreateSubAppScene(appId, 'default', { templateId, customTitle: title });
+              }}
+            />
+          </Suspense>
         )}
 
         {activeView === 'pricing' && (
-          <PricingMarketingView
-            onNavigate={(view) => {
-              navigateToView(view);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onOpenEditor={() => handleLaunchSubApp('sketch')}
-          />
+          <Suspense fallback={<StudioSuspenseFallback label="Pricing" />}>
+            <PricingMarketingView
+              onNavigate={(view) => {
+                navigateToView(view);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onOpenEditor={() => handleLaunchSubApp('sketch')}
+            />
+          </Suspense>
         )}
 
-        {activeView === 'roadmap' && <RoadmapMarketingView />}
+        {activeView === 'roadmap' && (
+          <Suspense fallback={<StudioSuspenseFallback label="Releases" />}>
+            <RoadmapMarketingView />
+          </Suspense>
+        )}
 
         {activeView === 'workspace' && (
           <Suspense fallback={<StudioSuspenseFallback label="Calque Workspace" />}>
@@ -3809,35 +3928,45 @@ function AppShell() {
         />
       )}
 
-      <StudioStyleDrawer
-        theme={appTheme}
-        onToggleTheme={handleToggleTheme}
-        isOpen={styleDrawerOpen}
-        onOpenChange={setStyleDrawerOpen}
-        hideTrigger
-      />
-      <ShortcutsModal
-        isOpen={showGlobalShortcuts}
-        onClose={() => setShowGlobalShortcuts(false)}
-      />
-      <NewCanvasTemplateModal
-        open={quickStartModal.open}
-        theme={appTheme}
-        folders={folders}
-        defaultFolderId={quickStartModal.folderId || folders[0]?.id || 'folder_arch'}
-        initialCategory={quickStartModal.initialCategory}
-        initialMode="create"
-        canInsertIntoActive={false}
-        activeSceneTitle={activeScene.title}
-        activeSceneElements={activeScene.elements}
-        activeSceneGridStyle={activeScene.appState.gridStyle}
-        customTemplates={customTemplates}
-        onSaveCustomTemplate={handleSaveCustomTemplate}
-        onDeleteCustomTemplate={handleDeleteCustomTemplate}
-        onClose={() => setQuickStartModal((prev) => ({ ...prev, open: false }))}
-        onCreateCanvas={handleCreateCanvasFromTemplate}
-        onCreateFromMermaid={handleCreateFromMermaid}
-      />
+      <Suspense fallback={null}>
+        <StudioStyleDrawer
+          theme={appTheme}
+          onToggleTheme={handleToggleTheme}
+          isOpen={styleDrawerOpen}
+          onOpenChange={setStyleDrawerOpen}
+          hideTrigger
+        />
+      </Suspense>
+      {showGlobalShortcuts && (
+        <Suspense fallback={null}>
+          <ShortcutsModal
+            isOpen={showGlobalShortcuts}
+            onClose={() => setShowGlobalShortcuts(false)}
+          />
+        </Suspense>
+      )}
+      {quickStartModal.open && (
+        <Suspense fallback={null}>
+          <NewCanvasTemplateModal
+            open={quickStartModal.open}
+            theme={appTheme}
+            folders={folders}
+            defaultFolderId={quickStartModal.folderId || folders[0]?.id || 'folder_arch'}
+            initialCategory={quickStartModal.initialCategory}
+            initialMode="create"
+            canInsertIntoActive={false}
+            activeSceneTitle={activeScene.title}
+            activeSceneElements={activeScene.elements}
+            activeSceneGridStyle={activeScene.appState.gridStyle}
+            customTemplates={customTemplates}
+            onSaveCustomTemplate={handleSaveCustomTemplate}
+            onDeleteCustomTemplate={handleDeleteCustomTemplate}
+            onClose={() => setQuickStartModal((prev) => ({ ...prev, open: false }))}
+            onCreateCanvas={handleCreateCanvasFromTemplate}
+            onCreateFromMermaid={handleCreateFromMermaid}
+          />
+        </Suspense>
+      )}
       <OfflineIndicator />
 
       {globalPaletteAndSuiteOverlays}

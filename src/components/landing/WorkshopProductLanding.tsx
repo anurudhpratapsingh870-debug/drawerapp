@@ -555,7 +555,7 @@ export function WorkshopProductLanding({
                     className="h-24 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-end justify-between"
                     style={{ backgroundColor: tpl.swatch }}
                   >
-                    <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
                       {tpl.meta}
                     </span>
                     <IconUsers size={14} className="text-[#000000]" />

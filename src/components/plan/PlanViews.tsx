@@ -313,7 +313,7 @@ export function PlanRoadmapView({
             style={{ width: SQUAD_RAIL_PX }}
             className="shrink-0 sticky left-0 z-40 bg-[var(--velum-surface-muted)] border-r border-[var(--velum-border)] px-3 py-2 flex flex-col justify-between gap-1"
           >
-            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] truncate">
+            <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] truncate">
               Squads · {state.quarterLabel}
             </span>
             <div className="flex items-center justify-between gap-1">
@@ -329,7 +329,7 @@ export function PlanRoadmapView({
                     data-testid={`roadmap-zoom-${opt.label.toLowerCase()}`}
                     onClick={() => setWeekColPx(opt.px)}
                     title={`Timeline zoom: ${opt.label === 'S' ? 'Compact' : opt.label === 'M' ? 'Default' : 'Wide'}`}
-                    className={`px-1.5 py-0.5 rounded-[3px] font-mono text-[9.5px] leading-none cursor-pointer transition-colors ${
+                    className={`px-1.5 py-0.5 rounded-[3px] font-mono text-[11px] leading-none cursor-pointer transition-colors ${
                       weekColPx === opt.px
                         ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-bold'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -347,7 +347,7 @@ export function PlanRoadmapView({
                     const targetX = Math.max(0, todayOffsetWeeks * weekColPx - 220);
                     scrollContainerRef.current?.scrollTo({ left: targetX, behavior: 'smooth' });
                   }}
-                  className="font-mono text-[9.5px] px-1.5 py-0.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] cursor-pointer"
+                  className="font-mono text-[11px] px-1.5 py-0.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] cursor-pointer"
                 >
                   Today
                 </button>
@@ -372,7 +372,7 @@ export function PlanRoadmapView({
                     className="px-3 py-1.5 border-r border-[var(--velum-border)] flex items-center justify-between text-[11.5px] font-medium whitespace-nowrap overflow-hidden"
                   >
                     <span className="truncate text-[var(--velum-ink)]">{sp.name}</span>
-                    <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)] shrink-0">
+                    <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)] shrink-0">
                       {dynamicMonth}
                     </span>
                   </div>
@@ -397,10 +397,10 @@ export function PlanRoadmapView({
                   style={{ width: weekColPx }}
                   className="px-1.5 pt-3.5 pb-1 border-r border-[var(--velum-border)] text-center"
                 >
-                  <div className="font-mono text-[10.5px] uppercase tracking-[0.04em] text-[var(--velum-ink-secondary)] leading-tight tabular-nums">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-[var(--velum-ink-secondary)] leading-tight tabular-nums">
                     {formatWeekLabel(wIdx, state.quarterStartIso)}
                   </div>
-                  <div className="font-mono text-[9.5px] text-[var(--velum-ink-muted)] leading-tight tabular-nums">
+                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] leading-tight tabular-nums">
                     {formatWeekCalendarDate(wIdx, state.quarterStartIso)}
                   </div>
                 </div>
@@ -409,7 +409,7 @@ export function PlanRoadmapView({
                 <div
                   data-testid="roadmap-today-badge"
                   style={{ left: todayOffsetWeeks * weekColPx }}
-                  className="absolute top-0.5 -translate-x-1/2 px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-danger)] text-white font-mono text-[8.5px] leading-none uppercase tracking-[0.04em] font-semibold pointer-events-none z-10 whitespace-nowrap"
+                  className="absolute top-0.5 -translate-x-1/2 px-1.5 py-0.5 rounded-[4px] bg-[#b91c1c] text-white font-mono text-[11px] leading-none uppercase tracking-[0.04em] font-semibold pointer-events-none z-10 whitespace-nowrap"
                 >
                   Today
                 </div>
@@ -441,7 +441,7 @@ export function PlanRoadmapView({
                       {lane.squad.name}
                     </span>
                   </div>
-                  <div className="font-mono text-[10.5px] text-[var(--velum-ink-muted)] tabular-nums">
+                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
                     {lane.rows.length} items · Cap {lane.squad.capacityPerSprint}p
                   </div>
                 </div>
@@ -683,7 +683,7 @@ export function PlanRoadmapView({
                       {isDragging && dragPreview && dragPreview.itemId === item.id && (
                         <div
                           data-testid={`roadmap-duration-pill-${item.id}`}
-                          className="absolute -top-7 left-1/2 -translate-x-1/2 z-50 bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[10.5px] font-mono font-semibold px-2 py-0.5 rounded-[5px] shadow-[var(--shadow-l2)] pointer-events-none whitespace-nowrap"
+                          className="absolute -top-7 left-1/2 -translate-x-1/2 z-50 bg-[var(--velum-ink)] text-[var(--velum-surface)] text-[11px] font-mono font-semibold px-2 py-0.5 rounded-[5px] shadow-[var(--shadow-l2)] pointer-events-none whitespace-nowrap"
                         >
                           W{dragPreview.startWeek + 1} → W{dragPreview.startWeek + dragPreview.durationWeeks} · {dragPreview.durationWeeks}w
                         </div>
@@ -713,10 +713,10 @@ export function PlanRoadmapView({
                             ◆
                           </span>
                         )}
-                        <span className="font-mono text-[10px] opacity-75 shrink-0">{item.key}</span>
+                        <span className="font-mono text-[11px] opacity-75 shrink-0">{item.key}</span>
                         {!isCompactBar && (
                           <>
-                            <span className="font-mono text-[9.5px] font-bold uppercase px-1 rounded-[3px] bg-[#111827]/8 shrink-0">
+                            <span className="font-mono text-[11px] font-bold uppercase px-1 rounded-[3px] bg-[#111827]/8 shrink-0">
                               {item.priority.toUpperCase()}
                             </span>
                             <span className="text-[12px] font-semibold truncate">{item.title}</span>
@@ -728,7 +728,7 @@ export function PlanRoadmapView({
                         <div className="flex items-center gap-1.5 shrink-0 pr-2">
                           <span
                             data-testid={`roadmap-milestone-countdown-${item.id}`}
-                            className={`font-mono text-[9.5px] font-semibold px-1.5 py-0.5 rounded-[4px] whitespace-nowrap tabular-nums ${
+                            className={`font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded-[4px] whitespace-nowrap tabular-nums ${
                               milestoneEval.status === 'overdue'
                                 ? 'bg-[var(--velum-danger)] text-white'
                                 : milestoneEval.status === 'soon'
@@ -742,12 +742,12 @@ export function PlanRoadmapView({
                       ) : (
                         <div className="flex items-center gap-1.5 shrink-0">
                           {rect.w >= 165 && item.owner && (
-                            <span className="text-[10.5px] opacity-75 truncate max-w-[68px]">
+                            <span className="text-[11px] opacity-75 truncate max-w-[68px]">
                               {item.owner.split(' ')[0]}
                             </span>
                           )}
                           {rect.w >= 130 && (
-                            <span className="font-mono text-[10px] opacity-75 tabular-nums">{item.points}p</span>
+                            <span className="font-mono text-[11px] opacity-75 tabular-nums">{item.points}p</span>
                           )}
                           {/* Right Edge Resize Handle (Duration) */}
                           <div
@@ -812,7 +812,7 @@ export function PlanRoadmapView({
                           isDimmed ? 'opacity-25' : 'opacity-90'
                         }`}
                       >
-                        <span className="font-mono text-[10px] text-[var(--velum-ink-muted)]">{item.key}</span>
+                        <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">{item.key}</span>
                         <span className="text-[11.5px] font-medium text-[var(--velum-ink)] max-w-[180px] truncate">
                           {item.title}
                         </span>
@@ -966,7 +966,7 @@ export function PlanKanbanView({
       {/* Kanban Swimlane Grouping Bar + Sprint Capacity Meter */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
-          <span className="px-2 font-mono text-[10px] uppercase text-[var(--velum-ink-muted)] whitespace-nowrap">Swimlanes</span>
+          <span className="px-2 font-mono text-[11px] uppercase text-[var(--velum-ink-muted)] whitespace-nowrap">Swimlanes</span>
           {(
             [
               ['none', 'Flat Board'],
@@ -1058,7 +1058,7 @@ export function PlanKanbanView({
                       data-testid={`kanban-wip-${status}`}
                       title="Cycle WIP limit"
                       onClick={() => onUpdateWipLimit(status, getNextWipLimit(wipLimit))}
-                      className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:border-[var(--velum-border-strong)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
+                      className="font-mono text-[11px] uppercase px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:border-[var(--velum-border-strong)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
                     >
                       {wipLimit === null ? 'No WIP' : `WIP ${wipLimit}`}
                     </button>
@@ -1074,7 +1074,7 @@ export function PlanKanbanView({
                   </div>
                 </div>
                 {wipExceeded && (
-                  <div className="rounded-[6px] bg-[var(--velum-brass-soft)] border border-[var(--velum-brass)]/35 text-[var(--velum-brass)] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.04em] whitespace-nowrap">
+                  <div className="rounded-[6px] bg-[var(--velum-brass-soft)] border border-[var(--velum-brass)]/35 text-[var(--velum-brass)] px-2 py-1 font-mono text-[11px] uppercase tracking-[0.04em] whitespace-nowrap">
                     WIP cap exceeded ({globalColCount} / {wipLimit})
                   </div>
                 )}
@@ -1171,7 +1171,7 @@ export function PlanKanbanView({
                             data-testid={`kanban-wip-${status}`}
                             title="Cycle WIP limit"
                             onClick={() => onUpdateWipLimit(status, getNextWipLimit(wipLimit))}
-                            className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:border-[var(--velum-border-strong)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
+                            className="font-mono text-[11px] uppercase px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:border-[var(--velum-border-strong)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap transition-colors"
                           >
                             {wipLimit === null ? 'No WIP' : `WIP ${wipLimit}`}
                           </button>
@@ -1190,14 +1190,14 @@ export function PlanKanbanView({
                       {wipExceeded && (
                         <div
                           data-testid={`kanban-wip-warning-${status}`}
-                          className="rounded-[6px] bg-[var(--velum-brass-soft)] border border-[var(--velum-brass)]/35 text-[var(--velum-brass)] px-2.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.04em]"
+                          className="rounded-[6px] bg-[var(--velum-brass-soft)] border border-[var(--velum-brass)]/35 text-[var(--velum-brass)] px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.04em]"
                         >
                           WIP cap exceeded ({globalColCount} / {wipLimit})
                         </div>
                       )}
                     </>
                   ) : (
-                    <div className="flex items-center justify-between text-[10.5px] font-mono text-[var(--velum-ink-muted)] tabular-nums px-0.5">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-[var(--velum-ink-muted)] tabular-nums px-0.5">
                       <span>{PLAN_STATUS_LABELS[status]}</span>
                       <span>
                         {matchedColItems.length} · {colPoints}p
@@ -1264,11 +1264,11 @@ export function PlanKanbanView({
                         >
                           <div className="flex items-center justify-between gap-1.5 flex-wrap">
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] shrink-0">
+                              <span className="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] shrink-0">
                                 {item.key}
                               </span>
                               <span
-                                className={`font-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-[4px] shrink-0 ${
+                                className={`font-mono text-[11px] font-bold uppercase px-1.5 py-0.5 rounded-[4px] shrink-0 ${
                                   item.priority === 'p0'
                                     ? 'bg-[var(--velum-danger-soft)] text-[var(--velum-danger)]'
                                     : item.priority === 'p1'
@@ -1283,7 +1283,7 @@ export function PlanKanbanView({
                               {milestoneEval && (
                                 <span
                                   data-testid={`kanban-milestone-countdown-${item.id}`}
-                                  className={`font-mono text-[9.5px] font-semibold px-1.5 py-0.5 rounded-[4px] whitespace-nowrap tabular-nums ${
+                                  className={`font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded-[4px] whitespace-nowrap tabular-nums ${
                                     milestoneEval.status === 'overdue'
                                       ? 'bg-[var(--velum-danger)] text-white'
                                       : milestoneEval.status === 'soon'
@@ -1311,7 +1311,7 @@ export function PlanKanbanView({
 
                           {milestoneEval && (
                             <div className="space-y-1">
-                              <div className="flex items-center justify-between font-mono text-[10px] text-[var(--velum-ink-muted)] tabular-nums">
+                              <div className="flex items-center justify-between font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
                                 <span>Target {milestoneEval.targetDateIso}</span>
                                 <span>{milestoneEval.readinessPct}% ready</span>
                               </div>
@@ -1338,13 +1338,13 @@ export function PlanKanbanView({
                           </div>
 
                           {isConflict && (
-                            <div className="font-mono text-[10px] uppercase text-[var(--velum-danger)]">
+                            <div className="font-mono text-[11px] uppercase text-[var(--velum-danger)]">
                               Schedule conflict on blocker
                             </div>
                           )}
 
                           {(computeSubtaskProgress(item).total > 0 || computeTotalCustomerArr(item) > 0) && (
-                            <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono tabular-nums">
+                            <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
                               {computeSubtaskProgress(item).total > 0 ? (
                                 <span className="text-[var(--velum-ink-muted)]">
                                   ✓ {computeSubtaskProgress(item).done}/{computeSubtaskProgress(item).total} tasks
@@ -1448,7 +1448,7 @@ export function PlanDependencyGridView({
         <table className="w-full min-w-[960px] border-collapse text-left">
           <thead>
             <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)]">
-              <th className="p-3.5 w-[190px] font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <th className="p-3.5 w-[190px] font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Squad / Capacity
               </th>
               {state.sprints.map((sp) => (
@@ -1457,7 +1457,7 @@ export function PlanDependencyGridView({
                   className="p-3.5 border-l border-[var(--velum-border)]"
                 >
                   <div className="text-[13px] font-semibold text-[var(--velum-ink)]">{sp.name}</div>
-                  <div className="font-mono text-[10.5px] uppercase text-[var(--velum-ink-muted)]">
+                  <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                     {formatSprintMonthLabel(sp.startWeek, sp.endWeek, state.quarterStartIso, sp.monthLabel)} · W{sp.startWeek + 1}–W{sp.endWeek}
                   </div>
                 </th>
@@ -1495,7 +1495,7 @@ export function PlanDependencyGridView({
                       }`}
                     >
                       {/* Capacity Load Bar */}
-                      <div className="flex items-center justify-between font-mono text-[10.5px] tabular-nums">
+                      <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
                         <span className={overloaded ? 'text-[var(--velum-danger)] font-bold' : 'text-[var(--velum-ink-muted)]'}>
                           {allocated}/{sq.capacityPerSprint} pts
                         </span>
@@ -1533,7 +1533,7 @@ export function PlanDependencyGridView({
                                   : 'border-[#111827]/12'
                               }`}
                             >
-                              <div className="font-mono text-[10px] opacity-75">
+                              <div className="font-mono text-[11px] opacity-75">
                                 {item.key} · {item.points}p
                               </div>
                               <div className="font-semibold leading-snug line-clamp-2 mt-0.5">
@@ -1608,13 +1608,13 @@ export function PlanDependencyGridView({
                       {to.key} {to.title}
                     </button>
                   </div>
-                  <div className="font-mono text-[10.5px] uppercase text-[var(--velum-ink-muted)]">
+                  <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                     {squadMap.get(from.squadId)?.name} → {squadMap.get(to.squadId)?.name}
                     {edge.isCrossSquad ? ' · Cross-Squad' : ' · Same Squad'}
                   </div>
                 </div>
                 <span
-                  className={`font-mono text-[10.5px] uppercase shrink-0 ${
+                  className={`font-mono text-[11px] uppercase shrink-0 ${
                     edge.isConflict ? 'text-[var(--velum-danger)] font-bold' : 'text-[var(--velum-ink-muted)]'
                   }`}
                 >
@@ -1840,7 +1840,7 @@ export function PlanTableView({
       <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] overflow-x-auto">
         <table className="w-full min-w-[960px] border-collapse text-left text-[12.5px]">
           <thead>
-            <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[10.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+            <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               <th className="px-2.5 py-2.5 w-9">
                 <input
                   type="checkbox"
@@ -1961,7 +1961,7 @@ export function PlanTableView({
                               e.stopPropagation();
                               toggleSubtaskExpand(item.id);
                             }}
-                            className="text-[10px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] shrink-0 cursor-pointer"
+                            className="text-[11px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] shrink-0 cursor-pointer"
                           >
                             {expandedSubtaskIds.has(item.id) ? '▼' : '▶'}
                           </button>
@@ -1974,7 +1974,7 @@ export function PlanTableView({
                     {item.kind === 'milestone' && (() => {
                       const cd = evaluateMilestoneCountdown(item, state.items, state.quarterStartIso);
                       return (
-                        <div className="font-mono text-[10px] text-[var(--velum-ink-muted)] tabular-nums">
+                        <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] tabular-nums">
                           {cd.countdownLabel} · {cd.readinessPct}% ready
                         </div>
                       );
@@ -1986,7 +1986,7 @@ export function PlanTableView({
                           e.stopPropagation();
                           toggleSubtaskExpand(item.id);
                         }}
-                        className="font-mono text-[10px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] tabular-nums cursor-pointer"
+                        className="font-mono text-[11px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] tabular-nums cursor-pointer"
                       >
                         ✓ {subProg.done}/{subProg.total} subtasks {expandedSubtaskIds.has(item.id) ? '▾' : '▸'}
                       </button>
@@ -2049,7 +2049,7 @@ export function PlanTableView({
                   >
                     {editingScheduleId === item.id ? (
                       <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                        <span className="text-[10px] text-[var(--velum-ink-muted)]">W</span>
+                        <span className="text-[11px] text-[var(--velum-ink-muted)]">W</span>
                         <input
                           type="number"
                           min={1}
@@ -2062,7 +2062,7 @@ export function PlanTableView({
                           }
                           className="w-10 bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[5px] px-1 py-0.5 text-[11px]"
                         />
-                        <span className="text-[10px] text-[var(--velum-ink-muted)]">Dur</span>
+                        <span className="text-[11px] text-[var(--velum-ink-muted)]">Dur</span>
                         <input
                           type="number"
                           min={1}
@@ -2116,7 +2116,7 @@ export function PlanTableView({
                     <td />
                     <td />
                     <td colSpan={9} className="px-3 py-2 space-y-1.5">
-                      <div className="text-[10.5px] font-mono uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      <div className="text-[11px] font-mono uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                         Sub-tasks ({subProg.done}/{subProg.total} completed)
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">

@@ -149,13 +149,16 @@ export function VelumSelect({
     ? 'border-[var(--velum-border-strong)] bg-[var(--velum-surface)] ring-2 ring-[var(--velum-accent-ring)] text-[var(--velum-ink)]'
     : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[var(--velum-ink)]';
 
+  const visibleValueLabel = activeOption?.label || placeholder;
+  const triggerAriaLabel = ariaLabel ? `${ariaLabel}: ${visibleValueLabel}` : undefined;
+
   return (
     <div className={`relative ${className}`}>
       <button
         ref={triggerRef}
         type="button"
         data-testid={testId}
-        aria-label={ariaLabel}
+        aria-label={triggerAriaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
@@ -250,7 +253,7 @@ export function VelumSelect({
                   <span className="flex items-center gap-2 shrink-0">
                     {opt.meta && (
                       <span
-                        className={`font-mono-tabular text-[10.5px] ${
+                        className={`font-mono-tabular text-[11px] ${
                           isSelected
                             ? isDarkTone
                               ? 'text-white/75'

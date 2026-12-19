@@ -436,7 +436,7 @@ export function SmartExportModal({
                 <span className="text-[11.5px] font-semibold text-[var(--velum-ink)]">
                   Multi-Page Poster Print Tiling
                 </span>
-                <span className="text-[10.5px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
                   {tileCols}×{tileRows} ({tileCols * tileRows} sheets)
                 </span>
               </div>

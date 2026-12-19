@@ -1,0 +1,59 @@
+{
+  "name": "trace",
+  "path": "/app/sketch",
+  "mode": "light",
+  "violations": [
+    {
+      "id": "aria-prohibited-attr",
+      "impact": "serious",
+      "help": "Elements must only use permitted ARIA attributes",
+      "nodes": 1,
+      "targets": [
+        ".w-5"
+      ],
+      "summary": [
+        "Fix all of the following: aria-label attribute cannot be used on \"span\" elements with no valid role attribute."
+      ]
+    },
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "nodes": 1,
+      "targets": [
+        "kbd"
+      ],
+      "summary": [
+        "Fix any of the following: Element has insufficient color contrast of 3.82 (foreground color: #7b8390, background color: #ffffff, font size: 8.3pt (11px), font w"
+      ]
+    },
+    {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "help": "Document should have one main landmark",
+      "nodes": 1,
+      "targets": [
+        "html"
+      ],
+      "summary": [
+        "Fix all of the following: Document does not have a main landmark"
+      ]
+    },
+    {
+      "id": "region",
+      "impact": "moderate",
+      "help": "All page content should be contained by landmarks",
+      "nodes": 5,
+      "targets": [
+        "h1",
+        "canvas",
+        ".w-20"
+      ],
+      "summary": [
+        "Fix any of the following: Some page content is not contained by landmarks"
+      ]
+    }
+  ],
+  "passes": 29,
+  "incomplete": 1
+}

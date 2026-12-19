@@ -1,7 +1,14 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { SceneDocument, ScenePage, CameraBookmark } from '../types/excalidraw';
 import { searchScenesDeep } from '../utils/usabilityEngine';
+import {
+  fuzzyScoreText,
+  loadRecentCommandIds,
+  saveRecentCommandId,
+} from '../utils/schemaActionRegistry';
 import { IconSearch, IconClose, IconArrowRight } from './icons/VelumIcons';
+
+const UNIFIED_RECENT_KEY = 'unified_recent_cmds_v1';
 
 export interface StudioCommandAction {
   id: string;
@@ -48,25 +55,49 @@ export function UnifiedCommandPalette({
 }: UnifiedCommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setQuery('');
       setSelectedIdx(0);
+      setRecentIds(loadRecentCommandIds(UNIFIED_RECENT_KEY));
       window.setTimeout(() => inputRef.current?.focus(), 20);
     }
   }, [isOpen]);
 
   const rows: PaletteRow[] = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     const list: PaletteRow[] = [];
 
-    // 1. Actions matching query
-    for (const act of actions) {
-      const hay = `${act.label} ${act.category} ${act.keywords || ''}`.toLowerCase();
-      if (!q || hay.includes(q)) {
-        list.push({
+    const makeRow = (row: PaletteRow): PaletteRow => ({
+      ...row,
+      onSelect: () => {
+        setRecentIds(saveRecentCommandId(row.id, UNIFIED_RECENT_KEY));
+        row.onSelect();
+      },
+    });
+
+    // 1. Actions matching query (fuzzy ranked)
+    const scoredActions = actions
+      .map((act, idx) => ({
+        act,
+        idx,
+        score: q
+          ? Math.max(
+              fuzzyScoreText(q, act.label),
+              fuzzyScoreText(q, act.category) * 0.72,
+              fuzzyScoreText(q, act.keywords || '') * 0.85
+            )
+          : 1,
+      }))
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score || a.idx - b.idx);
+
+    for (const { act } of scoredActions) {
+      list.push(
+        makeRow({
           id: `act_${act.id}`,
           group: act.category,
           title: act.label,
@@ -75,38 +106,42 @@ export function UnifiedCommandPalette({
             onClose();
             act.run();
           },
-        });
-      }
+        })
+      );
     }
 
     // 2. Pages & Bookmarks in active board
     for (const p of pages) {
-      if (!q || p.name.toLowerCase().includes(q) || 'page'.includes(q)) {
-        list.push({
-          id: `page_${p.id}`,
-          group: 'Current Board',
-          title: `Switch to page: ${p.name}`,
-          subtitle: `${p.elements.filter((e) => !e.isDeleted).length} objects`,
-          onSelect: () => {
-            onSelectPage(p.id);
-            onClose();
-          },
-        });
+      if (!q || fuzzyScoreText(q, p.name) > 0 || fuzzyScoreText(q, 'page') > 0) {
+        list.push(
+          makeRow({
+            id: `page_${p.id}`,
+            group: 'Current Board',
+            title: `Switch to page: ${p.name}`,
+            subtitle: `${p.elements.filter((e) => !e.isDeleted).length} objects`,
+            onSelect: () => {
+              onSelectPage(p.id);
+              onClose();
+            },
+          })
+        );
       }
     }
 
     for (const bm of bookmarks) {
-      if (!q || bm.name.toLowerCase().includes(q) || 'bookmark'.includes(q)) {
-        list.push({
-          id: `bm_${bm.id}`,
-          group: 'Camera Bookmarks',
-          title: `Jump to: ${bm.name}`,
-          subtitle: `${Math.round(bm.zoom * 100)}% zoom`,
-          onSelect: () => {
-            onJumpBookmark(bm);
-            onClose();
-          },
-        });
+      if (!q || fuzzyScoreText(q, bm.name) > 0 || fuzzyScoreText(q, 'bookmark') > 0) {
+        list.push(
+          makeRow({
+            id: `bm_${bm.id}`,
+            group: 'Camera Bookmarks',
+            title: `Jump to: ${bm.name}`,
+            subtitle: `${Math.round(bm.zoom * 100)}% zoom`,
+            onSelect: () => {
+              onJumpBookmark(bm);
+              onClose();
+            },
+          })
+        );
       }
     }
 
@@ -115,24 +150,36 @@ export function UnifiedCommandPalette({
     const hits = searchScenesDeep(activeNonTrashed, query);
     for (const hit of hits.slice(0, 8)) {
       const isCurrent = hit.scene.id === activeSceneId;
-      list.push({
-        id: `scene_${hit.scene.id}`,
-        group: 'Boards & Deep Text',
-        title: hit.scene.title,
-        subtitle: hit.matchSnippet
-          ? `Match: "${hit.matchSnippet}"`
-          : isCurrent
-          ? 'Currently open'
-          : `${hit.scene.elements.filter((e) => !e.isDeleted).length} objects · ${hit.scene.updatedAt}`,
-        onSelect: () => {
-          onSwitchScene(hit.scene.id, hit.matchedElementId);
-          onClose();
-        },
-      });
+      list.push(
+        makeRow({
+          id: `scene_${hit.scene.id}`,
+          group: 'Boards & Deep Text',
+          title: hit.scene.title,
+          subtitle: hit.matchSnippet
+            ? `Match: "${hit.matchSnippet}"`
+            : isCurrent
+            ? 'Currently open'
+            : `${hit.scene.elements.filter((e) => !e.isDeleted).length} objects · ${hit.scene.updatedAt}`,
+          onSelect: () => {
+            onSwitchScene(hit.scene.id, hit.matchedElementId);
+            onClose();
+          },
+        })
+      );
+    }
+
+    if (!q && recentIds.length > 0) {
+      const byId = new Map<string, PaletteRow>(list.map((r) => [r.id, r]));
+      const recents = recentIds
+        .map((id) => byId.get(id))
+        .filter((r): r is PaletteRow => Boolean(r))
+        .map((r) => ({ ...r, group: 'Recent' }));
+      const recentSet = new Set(recents.map((r) => r.id));
+      return [...recents, ...list.filter((r) => !recentSet.has(r.id))].slice(0, 18);
     }
 
     return list.slice(0, 18);
-  }, [query, actions, pages, bookmarks, allScenes, activeSceneId, onClose, onSelectPage, onJumpBookmark, onSwitchScene]);
+  }, [query, recentIds, actions, pages, bookmarks, allScenes, activeSceneId, onClose, onSelectPage, onJumpBookmark, onSwitchScene]);
 
   useEffect(() => {
     setSelectedIdx((prev) => Math.max(0, Math.min(rows.length - 1, prev)));
@@ -204,7 +251,7 @@ export function UnifiedCommandPalette({
               return (
                 <React.Fragment key={row.id}>
                   {row.group !== prevGroup && (
-                    <div className="px-2.5 pt-2 pb-1 font-mono text-[10px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink-muted)]">
+                    <div className="px-2.5 pt-2 pb-1 font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink-muted)]">
                       {row.group}
                     </div>
                   )}
@@ -235,7 +282,7 @@ export function UnifiedCommandPalette({
                     <div className="flex items-center gap-2 shrink-0">
                       {row.shortcut && (
                         <kbd
-                          className={`px-1.5 py-0.5 rounded-[6px] border font-mono-tabular text-[10px] font-medium ${
+                          className={`px-1.5 py-0.5 rounded-[6px] border font-mono-tabular text-[11px] font-medium ${
                             active
                               ? 'border-white/25 bg-white/15 text-current'
                               : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'

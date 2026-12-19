@@ -14,6 +14,7 @@ import {
   snapHexColorsToTokens,
 } from '../../utils/frameEngine';
 import { IconCheck, IconClose, IconCopy, IconDownload, IconSpark } from '../icons/VelumIcons';
+import { authorizedFetch } from '../../services/clientAuth';
 
 interface FrameTokensDrawerProps {
   state: FrameState;
@@ -162,7 +163,7 @@ export function FrameTokensDrawer({
     setAiTokensLoading(true);
     setAiTokensError(null);
     try {
-      const resp = await fetch('/api/ai/studio-assist', {
+      const resp = await authorizedFetch('/api/ai/studio-assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -208,7 +209,7 @@ export function FrameTokensDrawer({
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
         <div>
           <h2 className="text-[13.5px] font-semibold">Design Tokens &amp; Modes</h2>
-          <p className="font-mono text-[10.5px] text-[var(--velum-ink-muted)]">W3C DTCG Variables · Live Theme Engine</p>
+          <p className="font-mono text-[11px] text-[var(--velum-ink-muted)]">W3C DTCG Variables · Live Theme Engine</p>
         </div>
         <button
           type="button"
@@ -253,7 +254,7 @@ export function FrameTokensDrawer({
               onSubmit={handleAiGenerateTokens}
               className="rounded-[8px] border border-[var(--velum-accent-brand)]/35 bg-[var(--velum-accent-soft)]/35 p-2.5 space-y-2"
             >
-              <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[var(--velum-accent-ink)]">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[var(--velum-accent-ink)]">
                 <IconSpark size={12} className="text-[var(--velum-accent-brand)] shrink-0" />
                 <span>AI Brand Token Synthesizer</span>
               </div>
@@ -281,7 +282,7 @@ export function FrameTokensDrawer({
 
             {/* Mode Switcher */}
             <div className="space-y-1.5">
-              <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                 Active Token Mode
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -307,7 +308,7 @@ export function FrameTokensDrawer({
             {/* Scale, Density & Grid */}
             <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[var(--velum-border)]">
               <div className="space-y-1.5">
-                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Corner Radius</span>
+                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Corner Radius</span>
                 <div className="calque-segment-track w-full grid grid-cols-3">
                   {([4, 10, 16] as const).map((r) => (
                     <button
@@ -324,7 +325,7 @@ export function FrameTokensDrawer({
               </div>
 
               <div className="space-y-1.5">
-                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Density Mode</span>
+                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Density Mode</span>
                 <div className="calque-segment-track w-full grid grid-cols-2">
                   {(['compact', 'cozy'] as const).map((d) => (
                     <button
@@ -345,13 +346,13 @@ export function FrameTokensDrawer({
             {/* Artboard Layout Grid Overlay */}
             <div className="space-y-1.5 pt-2 border-t border-[var(--velum-border)]">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">Artboard Layout Grid</span>
+                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Artboard Layout Grid</span>
                 <button
                   type="button"
                   onClick={() =>
                     onUpdateState({ ...state, showLayoutGrid: !state.showLayoutGrid })
                   }
-                  className="font-mono text-[10.5px] text-[var(--velum-accent-ink)] underline cursor-pointer"
+                  className="font-mono text-[11px] text-[var(--velum-accent-ink)] underline cursor-pointer"
                 >
                   {state.showLayoutGrid ? 'Hide Grid' : 'Show Grid'}
                 </button>
@@ -379,7 +380,7 @@ export function FrameTokensDrawer({
                         layoutGridStyle: g.id,
                       })
                     }
-                    className="calque-segment-btn font-mono !text-[10.5px]"
+                    className="calque-segment-btn font-mono !text-[11px]"
                   >
                     {g.label}
                   </button>
@@ -389,7 +390,7 @@ export function FrameTokensDrawer({
 
             {/* Editable Semantic Color Tokens */}
             <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
-              <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+              <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                 Semantic Palette ({activeMode})
               </div>
               <div className="space-y-1.5">
@@ -419,14 +420,14 @@ export function FrameTokensDrawer({
             {/* Design System Adoption Audit + 1-click Snap Auto-Fix */}
             <div className="rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+                <div className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                   Design System Coverage
                 </div>
                 <button
                   type="button"
                   data-testid="frame-snap-tokens-btn"
                   onClick={handleSnapColorsToTokens}
-                  className="font-mono text-[10px] font-semibold text-[var(--velum-accent-ink)] underline cursor-pointer"
+                  className="font-mono text-[11px] font-semibold text-[var(--velum-accent-ink)] underline cursor-pointer"
                 >
                   Snap Hexes → Tokens
                 </button>
@@ -434,15 +435,15 @@ export function FrameTokensDrawer({
               <div className="grid grid-cols-3 gap-2 font-mono tabular-nums">
                 <div>
                   <div className="text-[15px] font-bold">{dsAudit.tokenCoveragePct}%</div>
-                  <div className="text-[10px] text-[var(--velum-ink-muted)]">Tokenized</div>
+                  <div className="text-[11px] text-[var(--velum-ink-muted)]">Tokenized</div>
                 </div>
                 <div>
                   <div className="text-[15px] font-bold">{dsAudit.componentAdoptionPct}%</div>
-                  <div className="text-[10px] text-[var(--velum-ink-muted)]">Components</div>
+                  <div className="text-[11px] text-[var(--velum-ink-muted)]">Components</div>
                 </div>
                 <div>
                   <div className="text-[15px] font-bold">{dsAudit.masterCount}</div>
-                  <div className="text-[10px] text-[var(--velum-ink-muted)]">Masters</div>
+                  <div className="text-[11px] text-[var(--velum-ink-muted)]">Masters</div>
                 </div>
               </div>
             </div>
@@ -452,7 +453,7 @@ export function FrameTokensDrawer({
         {activeTab === 'css' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10.5px] uppercase text-[var(--velum-ink-muted)]">
+              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                 CSS Custom Properties
               </span>
               <button
@@ -466,14 +467,16 @@ export function FrameTokensDrawer({
             </div>
             <pre
               data-testid="frame-tokens-css-output"
-              className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[11px] leading-relaxed overflow-x-auto"
+              tabIndex={0}
+              aria-label="Generated CSS design tokens"
+              className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[11px] leading-relaxed overflow-x-auto focus:outline-none focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
             >
               {cssCode}
             </pre>
 
             <div className="pt-2 border-t border-[var(--velum-border)] space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10.5px] uppercase text-[var(--velum-ink-muted)]">
+                <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                   Tailwind v4 @theme
                 </span>
                 <button
@@ -486,7 +489,11 @@ export function FrameTokensDrawer({
                   <span>Copy @theme</span>
                 </button>
               </div>
-              <pre className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[10.5px] leading-relaxed overflow-x-auto">
+              <pre
+                tabIndex={0}
+                aria-label="Generated design tokens preview"
+                className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[11px] leading-relaxed overflow-x-auto focus:outline-none focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
+              >
                 {twThemeCode}
               </pre>
             </div>
@@ -496,7 +503,7 @@ export function FrameTokensDrawer({
         {activeTab === 'w3c' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10.5px] uppercase text-[var(--velum-ink-muted)]">
+              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                 W3C Design Tokens (.tokens.json)
               </span>
               <div className="flex items-center gap-1.5">
@@ -520,13 +527,15 @@ export function FrameTokensDrawer({
             </div>
             <pre
               data-testid="frame-tokens-w3c-output"
-              className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[10.5px] leading-relaxed overflow-x-auto max-h-56"
+              tabIndex={0}
+              aria-label="Generated W3C design tokens JSON"
+              className="p-3 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] font-mono text-[11px] leading-relaxed overflow-x-auto max-h-56 focus:outline-none focus:ring-2 focus:ring-[var(--velum-accent-ring)]"
             >
               {w3cJson}
             </pre>
 
             <div className="pt-2 border-t border-[var(--velum-border)] space-y-2">
-              <span className="font-mono text-[10px] uppercase text-[var(--velum-ink-muted)]">
+              <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">
                 Import W3C JSON into Active Mode
               </span>
               <textarea

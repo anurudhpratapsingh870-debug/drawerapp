@@ -72,7 +72,7 @@ export function AtlasOutlineView({
       <div className="max-w-3xl mx-auto space-y-4">
         <div className="pb-4 border-b border-[var(--velum-border)] flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               Linear Hierarchy Outline · Keyboard Synchronized
             </div>
             <p className="text-[12.5px] text-[var(--velum-ink-secondary)] mt-1">
@@ -118,7 +118,7 @@ export function AtlasOutlineView({
                         onToggleCollapse(node.id);
                       }}
                       aria-label={node.collapsed ? 'Expand branch' : 'Collapse branch'}
-                      className="w-5 h-5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[10px] font-mono flex items-center justify-center shrink-0 cursor-pointer hover:border-[var(--velum-border-strong)]"
+                      className="w-5 h-5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px] font-mono flex items-center justify-center shrink-0 cursor-pointer hover:border-[var(--velum-border-strong)]"
                     >
                       {node.collapsed ? '+' : '−'}
                     </button>
@@ -131,7 +131,7 @@ export function AtlasOutlineView({
 
                   {priorityMeta && (
                     <span
-                      className="font-mono text-[10px] font-bold shrink-0"
+                      className="font-mono text-[11px] font-bold shrink-0"
                       style={{ color: priorityMeta.color }}
                     >
                       {node.priority}
@@ -191,7 +191,7 @@ export function AtlasOutlineView({
                       }}
                       title="Move up (Alt+Up)"
                       aria-label={`Move ${node.title} up`}
-                      className="w-6 h-6 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[10px] font-mono cursor-pointer"
+                      className="w-6 h-6 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[11px] font-mono cursor-pointer"
                     >
                       ↑
                     </button>
@@ -203,7 +203,7 @@ export function AtlasOutlineView({
                       }}
                       title="Move down (Alt+Down)"
                       aria-label={`Move ${node.title} down`}
-                      className="w-6 h-6 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[10px] font-mono cursor-pointer"
+                      className="w-6 h-6 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[11px] font-mono cursor-pointer"
                     >
                       ↓
                     </button>
@@ -215,7 +215,7 @@ export function AtlasOutlineView({
                       }}
                       title="Nest under previous sibling"
                       aria-label={`Indent ${node.title}`}
-                      className="w-6 h-6 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[10px] font-mono cursor-pointer"
+                      className="w-6 h-6 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[11px] font-mono cursor-pointer"
                     >
                       →
                     </button>
@@ -228,7 +228,7 @@ export function AtlasOutlineView({
                         }}
                         title="Outdent (Shift+Tab)"
                         aria-label={`Outdent ${node.title}`}
-                        className="w-6 h-6 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[10px] font-mono cursor-pointer"
+                        className="w-6 h-6 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[11px] font-mono cursor-pointer"
                       >
                         ←
                       </button>

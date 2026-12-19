@@ -113,9 +113,9 @@ export function SketchProductLanding({
 
             <div
               data-testid="sketch-real-app-strip"
-              className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-mono uppercase tracking-[0.06em] text-[#666666] dark:text-[#a1a1aa]"
+              className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-[#e6e6e6] dark:border-[#2a2a2e] text-[12px] font-mono uppercase tracking-[0.06em] text-[#525d6d] dark:text-[#a1a1aa]"
             >
-              <span className="opacity-70">Works cleanly with</span>
+              <span>Works cleanly with</span>
               <span className="inline-flex items-center gap-1.5 text-[#000000] dark:text-[#ffffff] font-medium">
                 <RealAppIcon app="excalidraw" size={14} />
                 .excalidraw
@@ -385,7 +385,7 @@ export function SketchProductLanding({
                     className="h-24 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-end justify-between"
                     style={{ backgroundColor: tpl.swatch }}
                   >
-                    <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
                       {tpl.meta}
                     </span>
                     <IconPen size={14} className="text-[#000000]" />

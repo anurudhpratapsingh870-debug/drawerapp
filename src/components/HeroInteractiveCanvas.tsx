@@ -714,7 +714,7 @@ export function HeroInteractiveCanvas({
   return (
     <div
       data-hero-modified={isModified ? 'true' : 'false'}
-      className="relative rounded-[12px] border border-[var(--velum-border)]/75 bg-[var(--velum-surface)] shadow-[var(--velum-plate-shadow)] overflow-hidden text-left velum-ambient-sheen"
+      className="relative rounded-[12px] border border-[var(--velum-border)]/75 bg-[var(--velum-surface)] shadow-[var(--velum-plate-shadow)] overflow-hidden text-left"
     >
       {/* Tactile Drafting Instrument Chrome */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 px-4 py-2.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface)]">
@@ -754,7 +754,7 @@ export function HeroInteractiveCanvas({
             aria-pressed={explodedLayers}
             onClick={() => setExplodedLayers((v) => !v)}
             title="Toggle exploded layer projection & coordinate calipers"
-            className={`velum-instrument-btn h-7.5 px-2.5 rounded-[8px] inline-flex items-center gap-1.5 text-[10.5px] font-mono-tabular uppercase tracking-wider shrink-0 cursor-pointer ${
+            className={`velum-instrument-btn h-7.5 px-2.5 rounded-[8px] inline-flex items-center gap-1.5 text-[11px] font-mono-tabular uppercase tracking-wider shrink-0 cursor-pointer ${
               explodedLayers
                 ? 'text-[var(--velum-accent)] font-semibold'
                 : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
@@ -782,7 +782,7 @@ export function HeroInteractiveCanvas({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="hidden xl:inline font-mono-tabular text-[10px] uppercase tracking-[0.1em] text-[var(--velum-ink-muted)] pr-1">
+          <span className="hidden xl:inline font-mono-tabular text-[11px] uppercase tracking-[0.1em] text-[var(--velum-ink-muted)] pr-1">
             {isModified ? 'Modified · Carries to Studio' : 'Live Vector Stage'}
           </span>
           <VelumButton variant="subtle" size="xs" onClick={() => onOpenFullEditor('ai-diagram')}>
@@ -856,7 +856,7 @@ export function HeroInteractiveCanvas({
               <div className="pt-2 border-t border-[var(--velum-border)] space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[var(--velum-ink)]">Sarah Chen</span>
-                  <span className="text-[10px] font-mono-tabular text-[var(--velum-ink-muted)]">2m ago</span>
+                  <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">2m ago</span>
                 </div>
                 <p className="text-[11.5px] text-[var(--velum-ink-secondary)] leading-relaxed">
                   Bind the AI Router directly to Cloud Snapshots so rearranging nodes keeps connectors anchored.
@@ -864,7 +864,7 @@ export function HeroInteractiveCanvas({
                 <button
                   type="button"
                   onClick={() => setCommentResolved((v) => !v)}
-                  className={`inline-flex items-center gap-1 text-[10.5px] font-semibold px-2.5 py-0.5 rounded-[6px] transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-[6px] transition-colors cursor-pointer ${
                     commentResolved
                       ? 'bg-[var(--velum-pine)]/15 text-[var(--velum-pine)]'
                       : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)]'
@@ -877,7 +877,7 @@ export function HeroInteractiveCanvas({
               <div className="pt-2 border-t border-[var(--velum-border)] space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[var(--velum-ink)]">Alex Rivera</span>
-                  <span className="text-[10px] font-mono-tabular text-[var(--velum-ink-muted)]">Just now</span>
+                  <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">Just now</span>
                 </div>
                 <p className="text-[11.5px] text-[var(--velum-ink-secondary)] leading-relaxed">
                   Converted Frame 1 &amp; 2 into our Q3 architecture slide deck.
@@ -918,7 +918,7 @@ export function HeroInteractiveCanvas({
                 data-active={paperSurface === opt.id ? 'true' : 'false'}
                 onClick={() => setPaperSurface(opt.id)}
                 title={opt.label}
-                className={`velum-instrument-btn px-2 py-1 rounded-[6px] font-mono-tabular text-[10px] uppercase tracking-wider transition-colors cursor-pointer shrink-0 ${
+                className={`velum-instrument-btn px-2 py-1 rounded-[6px] font-mono-tabular text-[11px] uppercase tracking-wider transition-colors cursor-pointer shrink-0 ${
                   paperSurface === opt.id
                     ? 'font-semibold text-[var(--velum-accent)]'
                     : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'

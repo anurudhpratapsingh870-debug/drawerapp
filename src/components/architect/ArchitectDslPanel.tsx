@@ -729,7 +729,7 @@ model Team {
                   title={tab.title}
                   data-testid={`schema-tab-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`h-6 px-2 rounded-[4px] text-[10.5px] font-medium inline-flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap transition-colors ${
+                  className={`h-6 px-2 rounded-[4px] text-[11px] font-medium inline-flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap transition-colors ${
                     isActive
                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/45 font-semibold shadow-xs'
                       : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] border border-transparent'
@@ -753,10 +753,10 @@ model Team {
         </div>
 
         <div className="flex items-center justify-between px-1">
-          <span className="text-[10px] font-mono uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+          <span className="text-[11px] font-mono uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
             {DIAGRAM_TYPE_LABELS[parsed.diagramType]}
           </span>
-          <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
+          <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] shrink-0">
             {activeTab === 'dsl'
               ? statsSummary
               : activeTab === 'sql' || activeTab === 'prisma' || activeTab === 'drizzle'
@@ -790,7 +790,7 @@ model Team {
                     compileSource(preset.code, true, `Loaded ${preset.label} blueprint`);
                     setImportStatus(`Loaded "${preset.label}" (${DIAGRAM_TYPE_LABELS[preset.diagramType]}).`);
                   }}
-                  className="h-5.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[10.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer transition-colors"
+                  className="h-5.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer transition-colors"
                 >
                   {preset.label}
                 </button>
@@ -806,7 +806,7 @@ model Team {
                     setImportStatus(res.summary);
                   }
                 }}
-                className="h-5.5 px-2 rounded-[6px] border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/18 text-[10.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                className="h-5.5 px-2 rounded-[6px] border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/18 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
               >
                 OpenAPI 3.0
               </button>
@@ -815,7 +815,7 @@ model Team {
                 data-testid="architect-file-import-btn"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isAnalyzingImage}
-                className="h-5.5 px-2 rounded-[6px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:opacity-90 text-[10.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-opacity"
+                className="h-5.5 px-2 rounded-[6px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:opacity-90 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-opacity"
               >
                 <IconUpload className="w-3 h-3" />
                 <span>{isAnalyzingImage ? 'Parsing...' : 'Import'}</span>
@@ -842,7 +842,7 @@ model Team {
                     key={cm}
                     type="button"
                     onClick={() => handleDirectiveToggle('colorMode', cm)}
-                    className={`h-4.5 px-1.5 rounded-[3.5px] text-[9.5px] font-medium capitalize cursor-pointer transition-colors ${
+                    className={`h-4.5 px-1.5 rounded-[3.5px] text-[11px] font-medium capitalize cursor-pointer transition-colors ${
                       parsed.colorMode === cm
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold'
                         : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -859,7 +859,7 @@ model Team {
                     key={sm}
                     type="button"
                     onClick={() => handleDirectiveToggle('styleMode', sm)}
-                    className={`h-4.5 px-1.5 rounded-[3.5px] text-[9.5px] font-medium capitalize cursor-pointer transition-colors ${
+                    className={`h-4.5 px-1.5 rounded-[3.5px] text-[11px] font-medium capitalize cursor-pointer transition-colors ${
                       parsed.styleMode === sm
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold'
                         : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -880,7 +880,7 @@ model Team {
                   key={item.label}
                   type="button"
                   onClick={() => handleInsertSnippet(item.snippet)}
-                  className="h-5 px-1.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] font-mono text-[9.5px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer"
+                  className="h-5 px-1.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] font-mono text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer"
                 >
                   {item.label}
                 </button>
@@ -890,7 +890,7 @@ model Team {
               type="button"
               data-testid="architect-dsl-autosync-toggle"
               onClick={() => setAutoSync((v) => !v)}
-              className={`h-5 px-1.5 rounded-[4px] font-mono text-[9.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+              className={`h-5 px-1.5 rounded-[4px] font-mono text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
                 autoSync
                   ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -905,7 +905,7 @@ model Team {
             <div
               ref={gutterRef}
               aria-hidden="true"
-              className="w-8 py-3 pr-1.5 text-right font-mono-tabular text-[10.5px] leading-[1.6] text-[var(--velum-ink-muted)]/65 bg-[var(--velum-surface-muted)]/40 border-r border-[var(--velum-border)]/70 select-none overflow-hidden shrink-0"
+              className="w-8 py-3 pr-1.5 text-right font-mono-tabular text-[11px] leading-[1.6] text-[var(--velum-ink-muted)]/65 bg-[var(--velum-surface-muted)]/40 border-r border-[var(--velum-border)]/70 select-none overflow-hidden shrink-0"
             >
               {Array.from({ length: lineCount }, (_, idx) => {
                 const ln = idx + 1;
@@ -956,7 +956,7 @@ model Team {
                     type="button"
                     data-testid={`dsl-jump-line-${err.line}`}
                     onClick={() => handleJumpToDslLine(err.line)}
-                    className="px-1.5 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-semibold shrink-0 cursor-pointer"
+                    className="px-1.5 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer"
                   >
                     Jump to Line {err.line}
                   </button>
@@ -1033,7 +1033,7 @@ model Team {
                   type="button"
                   data-testid={`schema-dialect-${d}`}
                   onClick={() => handleDialectChange(d)}
-                  className={`h-5 px-1.5 rounded-[4px] text-[10px] uppercase font-semibold cursor-pointer ${
+                  className={`h-5 px-1.5 rounded-[4px] text-[11px] uppercase font-semibold cursor-pointer ${
                     schemaDialect === d
                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40'
                       : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -1049,7 +1049,7 @@ model Team {
                 type="button"
                 data-testid="sql-migration-diff-toggle"
                 onClick={() => setSqlViewMode((m) => (m === 'diff' ? 'ddl' : 'diff'))}
-                className={`h-5 px-1.5 rounded border text-[10px] font-semibold cursor-pointer ${
+                className={`h-5 px-1.5 rounded border text-[11px] font-semibold cursor-pointer ${
                   sqlViewMode === 'diff'
                     ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                     : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -1061,7 +1061,7 @@ model Team {
                 type="button"
                 data-testid="sql-seed-preview-toggle"
                 onClick={() => setSqlViewMode((m) => (m === 'seed' ? 'ddl' : 'seed'))}
-                className={`h-5 px-1.5 rounded border text-[10px] font-semibold cursor-pointer ${
+                className={`h-5 px-1.5 rounded border text-[11px] font-semibold cursor-pointer ${
                   sqlViewMode === 'seed'
                     ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                     : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -1077,7 +1077,7 @@ model Team {
                     'sql'
                   )
                 }
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 {copiedKey === 'sql' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
                 <span>{copiedKey === 'sql' ? 'Copied' : 'Copy'}</span>
@@ -1094,7 +1094,7 @@ model Team {
                       : `schema-${schemaDialect}.sql`
                   )
                 }
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 <IconDownload className="w-3 h-3" />
                 <span>Export</span>
@@ -1104,7 +1104,7 @@ model Team {
 
           {sqlViewMode === 'diff' ? (
             <div className="flex-1 min-h-0 flex flex-col">
-              <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/20 flex items-center justify-between text-[10.5px] shrink-0">
+              <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/20 flex items-center justify-between text-[11px] shrink-0">
                 <span className="text-[var(--velum-ink-secondary)]">
                   ALTER TABLE Migration Diff ({baselineSchemaDoc?.tables.length || 0} → {currentSchemaDoc.tables.length} tables)
                 </span>
@@ -1115,7 +1115,7 @@ model Team {
                     setBaselineSchemaDoc(currentSchemaDoc);
                     setImportStatus('Captured current schema as migration baseline.');
                   }}
-                  className="h-5 px-2 rounded border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:text-[var(--velum-accent)] text-[10px] font-semibold cursor-pointer"
+                  className="h-5 px-2 rounded border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:text-[var(--velum-accent)] text-[11px] font-semibold cursor-pointer"
                 >
                   Set Baseline
                 </button>
@@ -1129,7 +1129,7 @@ model Team {
             </div>
           ) : sqlViewMode === 'seed' ? (
             <div className="flex-1 min-h-0 flex flex-col">
-              <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/20 flex items-center justify-between text-[10.5px] shrink-0">
+              <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/20 flex items-center justify-between text-[11px] shrink-0">
                 <span className="text-[var(--velum-ink-secondary)]">
                   Sample INSERT Seed Preview (3 rows / table)
                 </span>
@@ -1191,7 +1191,7 @@ model Team {
                     key={d}
                     type="button"
                     onClick={() => handleDialectChange(d)}
-                    className={`h-4.5 px-1 rounded text-[9px] uppercase font-semibold cursor-pointer ${
+                    className={`h-4.5 px-1 rounded text-[11px] uppercase font-semibold cursor-pointer ${
                       schemaDialect === d
                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                         : 'text-[var(--velum-ink-muted)]'
@@ -1207,7 +1207,7 @@ model Team {
               <button
                 type="button"
                 onClick={() => handleCopy(prismaCode, 'prisma')}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 {copiedKey === 'prisma' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
                 <span>{copiedKey === 'prisma' ? 'Copied' : 'Copy'}</span>
@@ -1215,7 +1215,7 @@ model Team {
               <button
                 type="button"
                 onClick={() => handleDownload(prismaCode, 'schema.prisma')}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 <IconDownload className="w-3 h-3" />
                 <span>Export</span>
@@ -1269,7 +1269,7 @@ model Team {
                   key={fmt}
                   type="button"
                   onClick={() => setDrizzleOutputFormat(fmt)}
-                  className={`h-5 px-1.5 rounded-[4px] text-[10px] uppercase font-semibold cursor-pointer ${
+                  className={`h-5 px-1.5 rounded-[4px] text-[11px] uppercase font-semibold cursor-pointer ${
                     drizzleOutputFormat === fmt
                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40'
                       : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -1286,7 +1286,7 @@ model Team {
                       key={d}
                       type="button"
                       onClick={() => handleDialectChange(d)}
-                      className={`h-4.5 px-1 rounded text-[9px] uppercase font-medium cursor-pointer ${
+                      className={`h-4.5 px-1 rounded text-[11px] uppercase font-medium cursor-pointer ${
                         schemaDialect === d
                           ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
                           : 'text-[var(--velum-ink-muted)]'
@@ -1309,7 +1309,7 @@ model Team {
                       : generateDbml(currentSchemaDoc);
                   handleCopy(code, 'drizzle');
                 }}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 {copiedKey === 'drizzle' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
                 <span>{copiedKey === 'drizzle' ? 'Copied' : 'Copy'}</span>
@@ -1323,7 +1323,7 @@ model Team {
                       : generateDbml(currentSchemaDoc);
                   handleDownload(code, drizzleOutputFormat === 'drizzle' ? 'schema.ts' : 'schema.dbml');
                 }}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 <IconDownload className="w-3 h-3" />
                 <span>Export</span>
@@ -1388,7 +1388,7 @@ model Team {
               <button
                 type="button"
                 onClick={() => handleCopy(terraformCode, 'terraform')}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 {copiedKey === 'terraform' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
                 <span>{copiedKey === 'terraform' ? 'Copied' : 'Copy'}</span>
@@ -1397,7 +1397,7 @@ model Team {
                 type="button"
                 data-testid="terraform-export-btn"
                 onClick={() => handleDownload(terraformCode, 'main.tf')}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[10px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 <IconDownload className="w-3 h-3" />
                 <span>Export .tf</span>
@@ -1422,13 +1422,13 @@ model Team {
           <div className="flex items-start justify-between gap-2">
             <div>
               <h4 className="text-[12px] font-semibold text-[var(--velum-ink)]">Architecture Drift Detector</h4>
-              <p className="text-[10.5px] text-[var(--velum-ink-muted)]">
+              <p className="text-[11px] text-[var(--velum-ink-muted)]">
                 Compare diagram topology against JSON snapshots or Terraform <code className="font-mono">.tf</code> HCL.
               </p>
             </div>
             {driftResult && (
               <div className="px-2.5 py-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-right shrink-0">
-                <div className="text-[9.5px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Sync Score</div>
+                <div className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Sync Score</div>
                 <div
                   className={`text-[15px] font-bold font-mono-tabular ${
                     driftResult.driftScore >= 80
@@ -1449,7 +1449,7 @@ model Team {
               type="button"
               data-testid="drift-load-tf-btn"
               onClick={() => setInfraDefinitionText(SAMPLE_TERRAFORM_DRIFT_HCL)}
-              className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface)] text-[10.5px] font-medium text-[var(--velum-ink)] cursor-pointer"
+              className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
             >
               Load Sample .tf
             </button>
@@ -1470,7 +1470,7 @@ model Team {
                       : 'All diagram nodes match deployed infra cleanly.'
                   );
                 }}
-                className="h-6 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[10.5px] font-semibold cursor-pointer"
+                className="h-6 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
               >
                 Highlight Drift on Map
               </button>
@@ -1492,25 +1492,25 @@ model Team {
                 <div className="text-[14px] font-bold text-emerald-700 dark:text-emerald-300 font-mono-tabular">
                   {driftResult.aligned.length}
                 </div>
-                <div className="text-[9.5px] text-emerald-800 dark:text-emerald-200">Aligned</div>
+                <div className="text-[11px] text-emerald-800 dark:text-emerald-200">Aligned</div>
               </div>
               <div className="p-2 rounded-[6px] bg-amber-500/10 border border-amber-500/20 text-center">
                 <div className="text-[14px] font-bold text-amber-700 dark:text-amber-300 font-mono-tabular">
                   {driftResult.driftedConfig.length}
                 </div>
-                <div className="text-[9.5px] text-amber-800 dark:text-amber-200">Drifted</div>
+                <div className="text-[11px] text-amber-800 dark:text-amber-200">Drifted</div>
               </div>
               <div className="p-2 rounded-[6px] bg-rose-500/10 border border-rose-500/20 text-center">
                 <div className="text-[14px] font-bold text-rose-700 dark:text-rose-300 font-mono-tabular">
                   {driftResult.addedInInfra.length}
                 </div>
-                <div className="text-[9.5px] text-rose-800 dark:text-rose-200">Missing in Diagram</div>
+                <div className="text-[11px] text-rose-800 dark:text-rose-200">Missing in Diagram</div>
               </div>
               <div className="p-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-center">
                 <div className="text-[14px] font-bold text-[var(--velum-ink-muted)] font-mono-tabular">
                   {driftResult.removedFromInfra.length}
                 </div>
-                <div className="text-[9.5px] text-[var(--velum-ink-muted)]">Stale in Diagram</div>
+                <div className="text-[11px] text-[var(--velum-ink-muted)]">Stale in Diagram</div>
               </div>
             </div>
           )}
@@ -1544,7 +1544,7 @@ model Team {
               value={infraDefinitionText}
               onChange={(e) => setInfraDefinitionText(e.target.value)}
               spellCheck={false}
-              className="w-full h-32 p-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[10.5px] resize-none text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+              className="w-full h-32 p-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11px] resize-none text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
             />
           </div>
         </div>
@@ -1556,7 +1556,7 @@ model Team {
           <div className="flex items-center justify-between">
             <div>
               <h4 className="text-[12px] font-semibold text-[var(--velum-ink)]">Cloud Cost BOM Estimator</h4>
-              <p className="text-[10.5px] text-[var(--velum-ink-muted)]">
+              <p className="text-[11px] text-[var(--velum-ink-muted)]">
                 Reference pricing calculated for all active cloud nodes on canvas.
               </p>
             </div>
@@ -1572,7 +1572,7 @@ model Team {
                   .join('\n');
                 handleDownload(csvHeader + csvRows, `${boardTitle || 'cloud'}-bom.csv`, 'text/csv');
               }}
-              className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface)] text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer"
+              className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface)] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
             >
               <IconDownload className="w-3 h-3" />
               <span>Export CSV</span>
@@ -1581,19 +1581,19 @@ model Team {
 
           <div className="grid grid-cols-3 gap-2">
             <div className="p-2.5 rounded-[6px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)]">
-              <div className="text-[10px] text-[var(--velum-ink-muted)] uppercase tracking-wide">Est. Monthly</div>
+              <div className="text-[11px] text-[var(--velum-ink-muted)] uppercase tracking-wide">Est. Monthly</div>
               <div className="text-[16px] font-bold text-[var(--velum-ink)] font-mono-tabular">
                 ${costEstimate.totalMonthly.toFixed(2)}
               </div>
             </div>
             <div className="p-2.5 rounded-[6px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)]">
-              <div className="text-[10px] text-[var(--velum-ink-muted)] uppercase tracking-wide">Est. Annual</div>
+              <div className="text-[11px] text-[var(--velum-ink-muted)] uppercase tracking-wide">Est. Annual</div>
               <div className="text-[16px] font-bold text-[var(--velum-ink)] font-mono-tabular">
                 ${costEstimate.totalAnnual.toFixed(2)}
               </div>
             </div>
             <div className="p-2.5 rounded-[6px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)]">
-              <div className="text-[10px] text-[var(--velum-ink-muted)] uppercase tracking-wide">Billable Items</div>
+              <div className="text-[11px] text-[var(--velum-ink-muted)] uppercase tracking-wide">Billable Items</div>
               <div className="text-[16px] font-bold text-[var(--velum-ink)] font-mono-tabular">
                 {costEstimate.items.length}
               </div>
@@ -1601,7 +1601,7 @@ model Team {
           </div>
 
           <div className="flex-1 min-h-0 border border-[var(--velum-border)] rounded-[6px] overflow-hidden flex flex-col bg-[var(--velum-bg)]/40">
-            <div className="px-2.5 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 grid grid-cols-12 text-[10px] font-semibold text-[var(--velum-ink-muted)] uppercase">
+            <div className="px-2.5 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 grid grid-cols-12 text-[11px] font-semibold text-[var(--velum-ink-muted)] uppercase">
               <span className="col-span-5">Resource</span>
               <span className="col-span-3">Tier</span>
               <span className="col-span-2 text-right">Count</span>
@@ -1616,15 +1616,15 @@ model Team {
                 costEstimate.items.map((item, idx) => (
                   <div key={idx} className="px-2.5 py-1.5 grid grid-cols-12 items-center hover:bg-[var(--velum-surface-muted)]/30">
                     <div className="col-span-5 truncate font-medium">
-                      <span className="uppercase text-[9px] font-mono mr-1 text-[var(--velum-accent)]">
+                      <span className="uppercase text-[11px] font-mono mr-1 text-[var(--velum-accent)]">
                         {item.cloud}
                       </span>
                       {item.name}
                     </div>
-                    <div className="col-span-3 text-[10px] text-[var(--velum-ink-muted)] truncate">
+                    <div className="col-span-3 text-[11px] text-[var(--velum-ink-muted)] truncate">
                       {item.tier}
                     </div>
-                    <div className="col-span-2 text-right font-mono-tabular text-[10.5px]">
+                    <div className="col-span-2 text-right font-mono-tabular text-[11px]">
                       {item.count}
                     </div>
                     <div className="col-span-2 text-right font-mono-tabular font-semibold">
@@ -1656,7 +1656,7 @@ model Team {
           <div className="flex items-center justify-between gap-2 shrink-0">
             <div>
               <h4 className="text-[12px] font-semibold text-[var(--velum-ink)]">ERD Data Dictionary</h4>
-              <p className="text-[10.5px] text-[var(--velum-ink-muted)]">
+              <p className="text-[11px] text-[var(--velum-ink-muted)]">
                 Searchable column registry across all ERD tables on canvas.
               </p>
             </div>
@@ -1675,7 +1675,7 @@ model Team {
           </div>
 
           <div className="flex-1 min-h-0 border border-[var(--velum-border)] rounded-[6px] overflow-hidden flex flex-col bg-[var(--velum-bg)]/40">
-            <div className="px-2.5 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 grid grid-cols-12 text-[10px] font-semibold text-[var(--velum-ink-muted)] uppercase shrink-0">
+            <div className="px-2.5 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 grid grid-cols-12 text-[11px] font-semibold text-[var(--velum-ink-muted)] uppercase shrink-0">
               <span className="col-span-4">Column</span>
               <span className="col-span-3">Table</span>
               <span className="col-span-3">Type</span>
@@ -1701,7 +1701,7 @@ model Team {
                         {row.columnName}
                       </div>
                       {row.referencesTarget && (
-                        <div className="truncate font-mono text-[9.5px] text-[var(--velum-accent)]">
+                        <div className="truncate font-mono text-[11px] text-[var(--velum-accent)]">
                           → {row.referencesTarget}
                         </div>
                       )}
@@ -1709,10 +1709,10 @@ model Team {
                     <div className="col-span-3 truncate text-[var(--velum-ink-secondary)]">
                       {row.tableName}
                     </div>
-                    <div className="col-span-3 truncate font-mono text-[10px] text-[var(--velum-ink-muted)]">
+                    <div className="col-span-3 truncate font-mono text-[11px] text-[var(--velum-ink-muted)]">
                       {row.dataType}
                     </div>
-                    <div className="col-span-2 text-right font-mono text-[9.5px] font-semibold text-[var(--velum-accent)]">
+                    <div className="col-span-2 text-right font-mono text-[11px] font-semibold text-[var(--velum-accent)]">
                       {row.constraint}
                     </div>
                   </button>

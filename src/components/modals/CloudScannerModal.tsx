@@ -171,25 +171,25 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
               {/* Metrics strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
-                  <div className="font-mono text-[10px] text-[var(--velum-ink-muted)] uppercase tracking-[0.05em]">Resources</div>
+                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] uppercase tracking-[0.05em]">Resources</div>
                   <div className="text-xl font-bold font-mono text-[var(--velum-ink)] mt-0.5">
                     {inventory.resources.length}
                   </div>
                 </div>
                 <div className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
-                  <div className="font-mono text-[10px] text-[var(--velum-ink-muted)] uppercase tracking-[0.05em]">Monthly Cost</div>
+                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] uppercase tracking-[0.05em]">Monthly Cost</div>
                   <div className="text-xl font-bold font-mono text-[var(--velum-ink)] mt-0.5">
                     ${inventory.totalMonthlyCost.toLocaleString()}
                   </div>
                 </div>
                 <div className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
-                  <div className="font-mono text-[10px] text-[var(--velum-ink-muted)] uppercase tracking-[0.05em]">Drift Count</div>
+                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] uppercase tracking-[0.05em]">Drift Count</div>
                   <div className="text-xl font-bold font-mono text-[var(--velum-brass)] mt-0.5">
                     {driftReport?.driftItems.length || 0}
                   </div>
                 </div>
                 <div className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
-                  <div className="font-mono text-[10px] text-[var(--velum-ink-muted)] uppercase tracking-[0.05em]">Drift Status</div>
+                  <div className="font-mono text-[11px] text-[var(--velum-ink-muted)] uppercase tracking-[0.05em]">Drift Status</div>
                   <div
                     className={`text-sm font-semibold font-mono uppercase mt-1 ${
                       driftReport && driftReport.driftItems.length > 0
@@ -209,7 +209,7 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
                   <ul className="space-y-1 text-[11px] font-mono">
                     {driftReport.driftItems.map((item) => (
                       <li key={item.resourceId} className="flex items-start gap-2">
-                        <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[10px] uppercase shrink-0">
+                        <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11px] uppercase shrink-0">
                           {item.driftType === 'missing_in_diagram'
                             ? 'Missing in Diagram'
                             : item.driftType === 'config_mismatch'
@@ -235,7 +235,7 @@ export function CloudScannerModal({ scene, onClose, onImportElements }: CloudSca
                   {inventory.resources.map((res) => (
                     <div key={res.id} className="px-3 py-2 flex items-center justify-between hover:bg-[var(--velum-surface-muted)]">
                       <div className="flex items-center gap-2">
-                        <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[10px] uppercase">
+                        <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11px] uppercase">
                           {res.category}
                         </span>
                         <span className="font-medium text-[var(--velum-ink)]">{res.name}</span>

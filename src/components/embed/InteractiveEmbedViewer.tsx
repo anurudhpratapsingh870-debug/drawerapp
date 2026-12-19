@@ -275,7 +275,7 @@ export function InteractiveEmbedViewer({
             <span className="text-xs font-semibold">{scene.title}</span>
             <span
               data-testid="embed-footer-subtitle"
-              className={`text-[10.5px] font-mono tabular-nums ${
+              className={`text-[11px] font-mono tabular-nums ${
                 isLightEmbed ? 'text-[#52525b]' : 'text-[#a1a1aa]'
               }`}
             >
@@ -330,7 +330,7 @@ export function InteractiveEmbedViewer({
             <div className="p-5 space-y-4 text-xs">
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-mono text-[10px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
+                  <label className="block font-mono text-[11px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
                     Width
                   </label>
                   <input
@@ -342,7 +342,7 @@ export function InteractiveEmbedViewer({
                   />
                 </div>
                 <div>
-                  <label className="block font-mono text-[10px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
+                  <label className="block font-mono text-[11px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
                     Height (px)
                   </label>
                   <input
@@ -354,7 +354,7 @@ export function InteractiveEmbedViewer({
                   />
                 </div>
                 <div>
-                  <label className="block font-mono text-[10px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
+                  <label className="block font-mono text-[11px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
                     Theme
                   </label>
                   <select
@@ -369,7 +369,7 @@ export function InteractiveEmbedViewer({
                 </div>
               </div>
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
+                <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-[#a1a1aa] mb-1">
                   HTML Snippet
                 </div>
                 <pre className="p-3 rounded-[8px] bg-[#0a0a0b] border border-[#27272a] font-mono text-[11px] text-[#ffffff] whitespace-pre-wrap break-all">

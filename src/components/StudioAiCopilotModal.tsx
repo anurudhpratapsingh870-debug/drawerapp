@@ -11,6 +11,7 @@ import {
 } from '../utils/studioAiKernel';
 import { SUB_APP_DEFINITIONS, resolveSceneSubApp } from '../utils/subAppEngine';
 import { IconArrowRight, IconCheck, IconClose, IconSpark, IconUndo } from './icons/VelumIcons';
+import { authorizedFetch } from '../services/clientAuth';
 
 export interface StudioAiCopilotModalProps {
   open: boolean;
@@ -86,7 +87,7 @@ export function StudioAiCopilotModal({
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 7500);
     try {
-      const resp = await fetch('/api/ai/kernel', {
+      const resp = await authorizedFetch('/api/ai/kernel', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
@@ -186,7 +187,7 @@ export function StudioAiCopilotModal({
         <div className="p-5 overflow-y-auto space-y-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 {studioDef.name} AI Skills ({skills.length})
               </span>
               <button
@@ -219,7 +220,7 @@ export function StudioAiCopilotModal({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[9.5px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                      <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                         {CATEGORY_LABEL[skill.category]}
                       </span>
                       {skill.spawnsBoard && (
@@ -241,7 +242,7 @@ export function StudioAiCopilotModal({
           <div className="space-y-1.5">
             <label
               htmlFor="copilot-prompt-input"
-              className="block font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
+              className="block font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]"
             >
               Instruction
             </label>
@@ -272,7 +273,7 @@ export function StudioAiCopilotModal({
                   <IconCheck size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span className="text-[12.5px] font-semibold truncate">{lastResult.summary}</span>
                 </div>
-                <span className="font-mono text-[10px] text-[var(--velum-ink-muted)] shrink-0">
+                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                   {lastResult.providerLabel}
                 </span>
               </div>

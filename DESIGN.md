@@ -1,48 +1,48 @@
-# Calque Suite Design System (`DESIGN.md` — Figma Monochrome & Editorial Color-Block Standard)
+# Calque Schema Studio — Eraser.io Design System (`DESIGN.md`)
 
-## Overview
+> Scoped exclusively under `.schema-eraser-studio` (Light) and `.dark .schema-eraser-studio` (Dark) so every other studio (`Trace`, `Huddle`, `Plan`, `Frame`, `Flow`, `Atlas`, `Deck`) and marketing page remains untouched.
 
-Calque's chrome — navigation, studio toolbars, primary actions (`button-primary`), selected tabs (`pricing-tab-selected`), typography, and structural hairlines — follows an editor-clean **black-and-white frame** inspired by Figma's design system.
+## 1. Visual Philosophy
+- **Monochrome Whisper-Quiet Chrome:** ~90%+ neutral surfaces (`#FCFBF9` warm snow / `#FDFDFD` / `#FFFFFF` / `#242424` graphite / `#171717` charcoal buttons; Dark `#0F1013` / `#131418` / `#181A1F`). `#2866DF` (dark `#3898EC`) is reserved strictly for active selection rings, active tools, focus outlines, and links.
+- **Crisp `3px` Technical Geometry:** `3px` inner chips/swatches/keycaps · `5px` inputs/small controls · `8px` buttons/toolbars/dropdowns · `12px` cards/floating bars/modals/drawers · `9999px` avatars/interactive pills.
+- **Zero Permanent Right Inspector Wall:** Empty canvas remains maximally open; selection controls surface inside the **Floating Contextual Property Bar** (`38px`, `8px` radius, `--shadow-float`).
+- **Per-User Independent Dark Mode:** `light | dark | system` synced on user preference with zero flash.
 
-- **Primary Monochrome System**: `{colors.primary}` (`#000000` Light / `#ffffff` Dark) carries primary CTAs, active tabs, and selection clarity; `{colors.canvas}` (`#ffffff` Light / `#0a0a0b` Dark) and `{colors.surface-soft}` (`#f7f7f5` Light / `#161618` Dark) keep containers crisp, quiet, and readable without gray mud.
-- **Oversized Editorial & Semantic Color Blocks**: Narrative sections, canvas grouping regions, callout blocks, and studio badges pull strictly from the curated pastel & deep navy token set:
-  - `{colors.block-lime}` (`#dceeb1`)
-  - `{colors.block-lilac}` (`#c5b0f4`)
-  - `{colors.block-cream}` (`#f4ecd6`)
-  - `{colors.block-mint}` (`#c8e6cd`)
-  - `{colors.block-pink}` (`#efd4d4`)
-  - `{colors.block-coral}` (`#f3c9b6`)
-  - `{colors.block-navy}` (`#1f1d3d`)
-- **Shape & Pill Discipline**:
-  - Text CTAs use `{rounded.pill}` (`50px`) in `button-primary`, `button-secondary`, and selected tab pills; compact toolbar toggles use `{rounded.sm}` (`6px`) inside clean containers; icon-only circular buttons use `{rounded.full}` (`9999px`); inputs & nested tiles use `{rounded.md}` (`8px`); cards, inspector panels, modals, and color-block containers use `{rounded.lg}` (`24px`) or `{rounded.md}`/`16px` where compact workspace chrome benefits from tighter containment.
-- **Shadow Restraint**: `L0` flat hairlines (`#e6e6e6` / `#f1f1f1`) by default; `L2` (`0 4px 16px rgba(0,0,0,0.06)`) strictly on floating docks, menus, and hovered elevation; `L3` (`0 12px 32px rgba(0,0,0,0.18)`) on modals.
-- **Scarce Accents**: `{colors.accent-magenta}` (`#ff3d8b`) strictly for single-shot promotional / snap highlights; `{colors.semantic-success}` (`#1ea64a`) strictly for clean verification checkmarks and semantic healthy states.
+## 2. Exact Scoped CSS Tokens
+- Surfaces: `--bg-page` (`#FCFBF9` / `#0F1013`), `--bg-surface` (`#FFFFFF` / `#181A1F`), `--bg-surface-low` (`#FDFDFD` / `#131418`), `--bg-surface-cool` (`#F2FAFB` / `#141B22`), `--bg-hover` (`#F2F6E8` / `#22252C`), `--bg-subtle` (`#F6F6F5` / `#1F2128`), `--bg-inverse` (`#171717` / `#F4F4F5`).
+- Canvas grid: `--bg-canvas-dot` (`#DFDFDC` / `#262932`), `--bg-canvas-line` (`#ECECE8` / `#1D2027`), `--bg-canvas-line-major` (`#DEDED9` / `#292D36`).
+- Text ramp: `--text-primary` (`#242424` / `#F6F6F6`), `--text-variant` (`#3A3A3A` / `#D1D4DC`), `--text-muted` (`#666666` / `#989DA8`), `--text-subtle` (`#878787` / `#6E7380` — placeholders, keycaps, icons ONLY), `--text-on-inverse` (`#FFFFFF` / `#111214`).
+- Borders: `--border-default` (`#D0D0D0` / `#2F333D`), `--border-hairline` (`#ECECEC` / `#22252D`), `--border-strong` (`#A5A5A5` / `#4A505E`).
+- Accents: `--accent-blue` (`#2866DF` / `#3898EC`), `--accent-blue-soft`, `--accent-blue-hover`, `--accent-cyan` (`#00A9E5`), `--accent-red` (`#EC2C40`), `--accent-amber` (`#B4780A`), `--accent-green` (`#16803C`).
+- Elevation: `--shadow-card`, `--shadow-float`, `--shadow-popover`.
+- Motion: `--ease-ui: cubic-bezier(0.2, 0, 0, 1)`, `--dur-fast: 150ms`, `--dur-norm: 200ms`, honoring `prefers-reduced-motion: reduce`.
 
-## Token Map (`src/index.css`)
+## 3. Typography
+- UI: `"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` (or `"Inter var"` when installed locally)
+- Mono / Code / Tabular: `"JetBrains Mono", "Cascadia", ui-monospace, Menlo, monospace`
+- Diagram Rough: `"Excalifont", "Shantell Sans", "Kalam", cursive` (self-hosted local woff2)
+- Scale: Dashboard `22px/600` · Doc prose `15px/400` LH `1.65` (`max-width: 680px`) · UI Nav/Buttons `13–14px/500` · Meta/Chips `11–12px/500–600` · Keycaps `10–11px` mono (`3px` radius) · DSL Editor `12.5px` mono LH `1.6`.
 
-- `--primary`: `#000000` (`.dark`: `#ffffff`)
-- `--on-primary`: `#ffffff` (`.dark`: `#000000`)
-- `--canvas`: `#ffffff` (`.dark`: `#0a0a0b`)
-- `--inverse-canvas`: `#000000` (`.dark`: `#ffffff`)
-- `--surface-soft`: `#f7f7f5` (`.dark`: `#161618`)
-- `--hairline`: `#e6e6e6` (`.dark`: `#27272a`)
-- `--hairline-soft`: `#f1f1f1` (`.dark`: `#1f1f23`)
-- `--ink`: `#000000` (`.dark`: `#ffffff`)
-- `--inverse-ink`: `#ffffff` (`.dark`: `#000000`)
-- `--semantic-success`: `#1ea64a`
-- `--accent-magenta`: `#ff3d8b`
-- `--block-lime`: `#dceeb1`
-- `--block-lilac`: `#c5b0f4`
-- `--block-cream`: `#f4ecd6`
-- `--block-mint`: `#c8e6cd`
-- `--block-pink`: `#efd4d4`
-- `--block-coral`: `#f3c9b6`
-- `--block-navy`: `#1f1d3d`
-- `--radius-xs`: `2px`
-- `--radius-sm`: `6px`
-- `--radius-md`: `8px`
-- `--radius-lg`: `24px`
-- `--radius-xl`: `32px`
-- `--radius-pill`: `50px`
-- `--radius-full`: `9999px`
-- `--space-hair`: `1px`, `--space-xxs`: `4px`, `--space-xs`: `8px`, `--space-sm`: `12px`, `--space-md`: `16px`, `--space-lg`: `24px`, `--space-xl`: `32px`, `--space-xxl`: `48px`, `--space-section`: `96px`
+## 4. HSL Identity Diagram Color Engine (`deriveDiagramSurface`)
+Every element takes 1 identity color (`white | yellow | green | blue | purple | red | orange | black | teal | gray | lightblue` or any hex/CSS color):
+- `pastel` (default): Shape fill `85%` L, Group/Lane/Pool fill `98%` L, Border/Icon `40–48%` L, Text `#242424`.
+- `bold`: Shape fill `45–52%` L, Text `#FFFFFF` (≥ 4.5:1), Group header bold / body `94%` L.
+- `outline`: Transparent fill, `1.5–2px` stroke in identity hue.
+- Dark mode (hue-preserving, applied once): Shape fill `18–23%` L, Group fill `12–15%` L, Border `58–68%` L, Text `#ECEEF2`.
+- 3 `styleMode` modes: `shadow` (`2px 3px 0` crisp offset), `plain` (flat vector), `watercolor` (unique-ID `<feTurbulence>` + `<feDisplacementMap>` filter bank).
+- Badge anchors: 9 positions (`top-left`, `top-right`, `bottom-left`, `bottom-right`, `top`, `right`, `bottom`, `left`, plus edge `start/middle/end`).
+
+## 5. 8-Pack Icon & SVG Pipeline (`packages/icons`)
+Packs: `general`, `tech-logos`, `aws`, `azure`, `gcp`, `oci`, `k8s`, `network` + `custom` (team uploads via `/api/icons`).
+- All uploaded SVGs pass fail-closed sanitization (no `<script>`, `<foreignObject>`, `on*`, `javascript:`, or external refs).
+- Built-in offline crisp vector glyphs ensure immediate studio-grade rendering before optional vendor ZIP sync via `packages/icons/scripts/sync-icons.ts`.
+- Virtualized `IconPicker`: `340×380px`, `12px` radius, `--shadow-popover`, auto-focused search, scrollable pack pills with counts, 6-column `44×44px` tile grid, keyboard navigation, bottom DSL key copy strip.
+
+## 6. Backgrounds, Device Frames & Media
+- 6 zoom-adaptive `CanvasBackground` modes (`dots`, `line`, `graph`, `solid`, `paper`, `image` with opacity/fit/lock/dim-dark/reset) stepping pitch `20→40→80px` at low zoom so patterns never blur.
+- 5 inline SVG `DeviceFrames` (`browser`, `laptop`, `phone`, `tablet` portrait/landscape, `terminal`) with clipped viewport.
+- Full image controls: upload/drop/paste (max 10 MB), aspect lock, crop overlay, opacity, border, radius, shadow, replace, and **`Send to AI`**.
+- Reusable brand logo mark, Canvas vs Map wireframe picker cards, 7 hairline empty-state illustrations, transparency checkerboard utility, and per-instance `WatercolorFilterBank`.
+
+## 7. `ActionRegistry` Contract
+Single source of truth for Schema Studio actions (`id`, `label`, `icon`, `group`, `shortcut[]`, `isVisible`, `isDisabled`, `planGate`, `execute`). Powers bottom toolbar, floating contextual property bar, `/` insert menu, `⌘K` command palette, context menus, and keyboard shortcuts. Empty groups hide cleanly; gated items show a crisp `PRO` indicator.

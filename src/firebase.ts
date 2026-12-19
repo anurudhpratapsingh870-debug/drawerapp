@@ -7,6 +7,7 @@ import {
   indexedDBLocalPersistence,
   inMemoryPersistence,
   initializeAuth,
+  onAuthStateChanged,
   signInWithPopup,
   signOut,
   User,
@@ -100,7 +101,11 @@ export async function signOutUser(): Promise<void> {
   await signOut(auth);
 }
 
+let connectionTested = false;
+
 async function testConnection(): Promise<void> {
+  if (connectionTested || !auth.currentUser) return;
+  connectionTested = true;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
@@ -110,4 +115,11 @@ async function testConnection(): Promise<void> {
   }
 }
 
-void testConnection();
+// Defer Firestore connectivity probe until the user is actually signed in so
+// anonymous visitors never trigger unauthenticated Listen/channel errors.
+const unsubConnectionProbe = onAuthStateChanged(auth, (user) => {
+  if (user) {
+    unsubConnectionProbe();
+    void testConnection();
+  }
+});

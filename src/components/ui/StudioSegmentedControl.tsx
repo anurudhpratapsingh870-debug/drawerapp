@@ -50,7 +50,6 @@ export function StudioSegmentedControl<T extends string = string>({
             type="button"
             role="tab"
             aria-selected={active}
-            aria-pressed={active}
             data-active={active ? 'true' : 'false'}
             data-testid={opt.testId}
             title={opt.shortcut ? `${opt.label} (${opt.shortcut})` : opt.label}
@@ -65,7 +64,7 @@ export function StudioSegmentedControl<T extends string = string>({
           >
             <span>{opt.label}</span>
             {opt.badge !== undefined && opt.badge !== 0 && opt.badge !== '' && (
-              <span className={`font-mono text-[10px] font-semibold tabular-nums ${badgeColor}`}>
+              <span className={`font-mono text-[11px] font-semibold tabular-nums ${badgeColor}`}>
                 {opt.badge}
               </span>
             )}

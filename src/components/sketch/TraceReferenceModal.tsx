@@ -389,7 +389,7 @@ export function TraceReferenceModal({
               <div className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)]/45 border border-[var(--velum-border)] space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                       Detection Mode
                     </div>
                     <div className="grid grid-cols-3 gap-1 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)]">
@@ -415,7 +415,7 @@ export function TraceReferenceModal({
                   </div>
 
                   <div className="space-y-1">
-                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                       Line Extraction
                     </div>
                     <div className="grid grid-cols-2 gap-1 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)]">
@@ -442,7 +442,7 @@ export function TraceReferenceModal({
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[10.5px]">
+                    <div className="flex items-center justify-between text-[11px]">
                       <span className="font-semibold uppercase tracking-[0.04em] text-[var(--velum-ink-muted)]">
                         Threshold
                       </span>
@@ -460,7 +460,7 @@ export function TraceReferenceModal({
                   </div>
 
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[10.5px]">
+                    <div className="flex items-center justify-between text-[11px]">
                       <span className="font-semibold uppercase tracking-[0.04em] text-[var(--velum-ink-muted)]">
                         Contrast
                       </span>
@@ -478,7 +478,7 @@ export function TraceReferenceModal({
                   </div>
 
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[10.5px]">
+                    <div className="flex items-center justify-between text-[11px]">
                       <span className="font-semibold uppercase tracking-[0.04em] text-[var(--velum-ink-muted)]">
                         Simplify
                       </span>
@@ -497,7 +497,7 @@ export function TraceReferenceModal({
                   </div>
 
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[10.5px]">
+                    <div className="flex items-center justify-between text-[11px]">
                       <span className="font-semibold uppercase tracking-[0.04em] text-[var(--velum-ink-muted)]">
                         Max Paths
                       </span>
@@ -535,7 +535,7 @@ export function TraceReferenceModal({
                           key={z}
                           type="button"
                           onClick={() => setPreviewZoom(z)}
-                          className={`px-2 py-0.5 rounded-[4px] font-mono-tabular text-[10.5px] cursor-pointer ${
+                          className={`px-2 py-0.5 rounded-[4px] font-mono-tabular text-[11px] cursor-pointer ${
                             previewZoom === z
                               ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold'
                               : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'

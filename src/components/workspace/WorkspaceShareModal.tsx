@@ -413,7 +413,7 @@ export function WorkspaceShareModal({
                         {copiedTarget === 'embed' ? 'Copied Embed' : 'Copy Embed Code'}
                       </button>
                     </div>
-                    <pre className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[10.5px] font-mono-tabular text-[var(--velum-ink-secondary)] overflow-x-auto whitespace-pre-wrap break-all">
+                    <pre className="p-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11px] font-mono-tabular text-[var(--velum-ink-secondary)] overflow-x-auto whitespace-pre-wrap break-all">
                       {embedCode}
                     </pre>
                   </div>
@@ -444,7 +444,7 @@ export function WorkspaceShareModal({
                       Server Passcode &amp; Expiration
                     </span>
                     {hasPasscode && (
-                      <span className="text-[10.5px] font-mono-tabular font-semibold text-[var(--velum-pine)]">
+                      <span className="text-[11px] font-mono-tabular font-semibold text-[var(--velum-pine)]">
                         Passcode Active
                       </span>
                     )}

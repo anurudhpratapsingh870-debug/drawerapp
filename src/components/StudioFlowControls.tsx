@@ -196,7 +196,7 @@ export function StudioFlowControls({
                       <span className="text-[12px] font-semibold text-[var(--velum-ink)]">
                         1-Click Board Looks
                       </span>
-                      <span className="text-[10.5px] font-mono-tabular text-[var(--velum-ink-muted)]">
+                      <span className="text-[11px] font-mono-tabular text-[var(--velum-ink-muted)]">
                         Paper + Ink + Font
                       </span>
                     </div>
@@ -216,7 +216,7 @@ export function StudioFlowControls({
                             <div className="text-[11.5px] font-semibold text-[var(--velum-ink)] truncate">
                               {kit.label}
                             </div>
-                            <div className="text-[10px] text-[var(--velum-ink-muted)] truncate">
+                            <div className="text-[11px] text-[var(--velum-ink-muted)] truncate">
                               {kit.tagline}
                             </div>
                           </div>
@@ -254,7 +254,7 @@ export function StudioFlowControls({
                     data-testid="polish-timing-click"
                     aria-pressed={!polishPrefs.autoTidyLive}
                     onClick={() => onUpdatePolishPrefs({ autoTidyLive: false })}
-                    className={`px-2 py-0.5 rounded-[6px] text-[10.5px] font-medium transition-colors cursor-pointer ${
+                    className={`px-2 py-0.5 rounded-[6px] text-[11px] font-medium transition-colors cursor-pointer ${
                       !polishPrefs.autoTidyLive
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -267,7 +267,7 @@ export function StudioFlowControls({
                     data-testid="polish-timing-live"
                     aria-pressed={polishPrefs.autoTidyLive}
                     onClick={() => onUpdatePolishPrefs({ autoTidyLive: true })}
-                    className={`px-2 py-0.5 rounded-[6px] text-[10.5px] font-medium transition-colors cursor-pointer ${
+                    className={`px-2 py-0.5 rounded-[6px] text-[11px] font-medium transition-colors cursor-pointer ${
                       polishPrefs.autoTidyLive
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-xs'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -328,7 +328,7 @@ export function StudioFlowControls({
                     data-testid={`untangle-density-${d.id}`}
                     aria-pressed={polishPrefs.untangleDensity === d.id}
                     onClick={() => onUpdatePolishPrefs({ untangleDensity: d.id })}
-                    className={`h-6 rounded-[6px] text-[10.5px] font-medium transition-colors cursor-pointer ${
+                    className={`h-6 rounded-[6px] text-[11px] font-medium transition-colors cursor-pointer ${
                       polishPrefs.untangleDensity === d.id
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -354,7 +354,7 @@ export function StudioFlowControls({
                     data-testid={`untangle-routing-${c.id}`}
                     aria-pressed={polishPrefs.untangleConnectorStyle === c.id}
                     onClick={() => onUpdatePolishPrefs({ untangleConnectorStyle: c.id })}
-                    className={`h-6 rounded-[6px] text-[10.5px] font-medium transition-colors cursor-pointer ${
+                    className={`h-6 rounded-[6px] text-[11px] font-medium transition-colors cursor-pointer ${
                       polishPrefs.untangleConnectorStyle === c.id
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -374,7 +374,7 @@ export function StudioFlowControls({
                 <span className="text-[12px] font-semibold text-[var(--velum-ink)]">
                   Drag-to-swap cards
                 </span>
-                <span className="text-[10.5px] text-[var(--velum-ink-muted)]">
+                <span className="text-[11px] text-[var(--velum-ink-muted)]">
                   Keeps arrows bound
                 </span>
               </div>
@@ -392,7 +392,7 @@ export function StudioFlowControls({
                     data-testid={`swap-mode-${m.id}`}
                     aria-pressed={polishPrefs.swapMode === m.id}
                     onClick={() => onUpdatePolishPrefs({ swapMode: m.id })}
-                    className={`h-6.5 rounded-[6px] text-[10.5px] font-medium transition-colors cursor-pointer ${
+                    className={`h-6.5 rounded-[6px] text-[11px] font-medium transition-colors cursor-pointer ${
                       polishPrefs.swapMode === m.id
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -412,7 +412,7 @@ export function StudioFlowControls({
                   data-testid="toggle-smart-snap"
                   aria-pressed={polishPrefs.smartSnap}
                   onClick={() => onUpdatePolishPrefs({ smartSnap: !polishPrefs.smartSnap })}
-                  className={`h-6 px-2.5 rounded-[8px] border text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                  className={`h-6 px-2.5 rounded-[8px] border text-[11px] font-semibold transition-colors cursor-pointer ${
                     polishPrefs.smartSnap
                       ? 'bg-[var(--velum-accent-soft)] border-[var(--velum-accent)]/50 text-[var(--velum-accent)]'
                       : 'bg-[var(--velum-segment-track)] border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -431,7 +431,7 @@ export function StudioFlowControls({
                   data-testid="toggle-auto-split-arrows"
                   aria-pressed={polishPrefs.autoSplitArrows}
                   onClick={() => onUpdatePolishPrefs({ autoSplitArrows: !polishPrefs.autoSplitArrows })}
-                  className={`h-6 px-2.5 rounded-[8px] border text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                  className={`h-6 px-2.5 rounded-[8px] border text-[11px] font-semibold transition-colors cursor-pointer ${
                     polishPrefs.autoSplitArrows
                       ? 'bg-[var(--velum-accent-soft)] border-[var(--velum-accent)]/50 text-[var(--velum-accent)]'
                       : 'bg-[var(--velum-segment-track)] border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -450,7 +450,7 @@ export function StudioFlowControls({
                 <span className="text-[12px] font-semibold text-[var(--velum-ink)]">
                   Harmonize board palette
                 </span>
-                <span className="text-[10.5px] text-[var(--velum-ink-muted)]">
+                <span className="text-[11px] text-[var(--velum-ink-muted)]">
                   Hover to preview
                 </span>
               </div>
@@ -506,7 +506,7 @@ export function StudioFlowControls({
           >
             <IconBookmark size={14} className="shrink-0" />
             {bookmarks.length > 0 && (
-              <span className="font-mono-tabular text-[10.5px]">{bookmarks.length}</span>
+              <span className="font-mono-tabular text-[11px]">{bookmarks.length}</span>
             )}
           </button>
 
@@ -564,7 +564,7 @@ export function StudioFlowControls({
                         className="flex-1 min-w-0 px-2.5 py-1.5 text-left flex items-center justify-between gap-2 text-[12px] font-medium text-[var(--velum-ink)] cursor-pointer"
                       >
                         <span className="truncate">{bm.name}</span>
-                        <span className="font-mono-tabular text-[10.5px] text-[var(--velum-ink-muted)] shrink-0">
+                        <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] shrink-0">
                           {Math.round(bm.zoom * 100)}%
                         </span>
                       </button>

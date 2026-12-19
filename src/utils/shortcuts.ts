@@ -631,7 +631,8 @@ export function computeFitBoundsViewport(
   bounds: BoundsRect | null,
   viewportWidth: number,
   viewportHeight: number,
-  padding = 88
+  padding = 88,
+  maxZoom = 2.0
 ): { zoom: number; scrollX: number; scrollY: number } {
   const vw = Math.max(300, viewportWidth);
   const vh = Math.max(240, viewportHeight);
@@ -641,7 +642,7 @@ export function computeFitBoundsViewport(
   const effectivePad = Math.min(padding, Math.round(Math.min(vw, vh) * 0.14));
   const availW = Math.max(120, vw - effectivePad * 2);
   const availH = Math.max(120, vh - effectivePad * 2);
-  const rawZoom = Math.min(availW / bounds.width, availH / bounds.height, 2.0);
+  const rawZoom = Math.min(availW / bounds.width, availH / bounds.height, maxZoom);
   const zoom = clampCanvasZoom(rawZoom);
   return {
     zoom,
