@@ -139,6 +139,10 @@ function deriveInitiativeTitle(prompt: string): string {
     .split(/[.;,\n]/)[0]
     .trim();
   const words = stripped.split(/\s+/).slice(0, 6);
+  const trailingStop = /^(?:with|and|or|for|of|to|in|on|by|via|from|the|a|an)$/i;
+  while (words.length > 2 && trailingStop.test(words[words.length - 1])) {
+    words.pop();
+  }
   const title = words
     .map((w) => (w.length <= 3 && w === w.toUpperCase() ? w : w.charAt(0).toUpperCase() + w.slice(1)))
     .join(' ');

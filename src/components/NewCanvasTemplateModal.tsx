@@ -88,11 +88,11 @@ export function NewCanvasTemplateModal({
       aria-labelledby="template-studio-modal-title"
       data-testid="new-canvas-template-modal"
       onClick={onClose}
-      className="fixed inset-0 z-[80] bg-black/60 flex items-center justify-center p-2.5 sm:p-5"
+      className="oc-command-overlay fixed inset-0 z-[80] bg-black/60 flex items-center justify-center p-2.5 sm:p-5"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[1220px] h-[min(840px,92dvh)] rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-2xl overflow-hidden flex flex-col select-none"
+        className="oc-command-dialog oc-floating-paper w-full max-w-[1220px] h-[min(840px,92dvh)] rounded-[14px] shadow-2xl overflow-hidden flex flex-col select-none"
       >
         <TemplateStudioView
           surface="modal"

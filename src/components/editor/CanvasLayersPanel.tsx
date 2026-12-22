@@ -17,9 +17,30 @@ interface CanvasLayersPanelProps {
   onSelectElement: (id: string, shiftKey: boolean) => void;
   onFocusElement: (el: ExcalidrawElement) => void;
   onToggleElementLock: (id: string) => void;
+  onToggleHidden?: (id: string) => void;
+  onToggleMask?: (id: string) => void;
+  onSetColorTag?: (id: string, tag: ExcalidrawElement['layerColorTag']) => void;
   onTidyGrid: () => void;
   onGroupToggle: () => void;
 }
+
+const LAYER_COLOR_HEX: Record<NonNullable<ExcalidrawElement['layerColorTag']>, string> = {
+  none: '#94a3b8',
+  indigo: '#6366f1',
+  emerald: '#10b981',
+  amber: '#f59e0b',
+  rose: '#f43f5e',
+  violet: '#8b5cf6',
+};
+
+const LAYER_TAG_ORDER: Array<ExcalidrawElement['layerColorTag']> = [
+  undefined,
+  'indigo',
+  'emerald',
+  'amber',
+  'rose',
+  'violet',
+];
 
 export function CanvasLayersPanel({
   visibleElements,
@@ -30,6 +51,9 @@ export function CanvasLayersPanel({
   onSelectElement,
   onFocusElement,
   onToggleElementLock,
+  onToggleHidden,
+  onToggleMask,
+  onSetColorTag,
   onTidyGrid,
   onGroupToggle,
 }: CanvasLayersPanelProps) {
@@ -70,24 +94,98 @@ export function CanvasLayersPanel({
               (el.text
                 ? el.text.split('\n')[0].slice(0, 28)
                 : `${el.type.charAt(0).toUpperCase()}${el.type.slice(1)}`);
+            const tagHex = el.layerColorTag ? LAYER_COLOR_HEX[el.layerColorTag] : undefined;
+            const hasMotion = Boolean(el.motionTrack?.preset && el.motionTrack.preset !== 'none');
+            const hasBlend = Boolean(el.blendMode && el.blendMode !== 'normal');
             return (
               <div
                 key={el.id}
-                className={`group flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                className={`group flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs transition-colors ${
                   isSelected
                     ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                     : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
-                }`}
+                } ${el.isHidden ? 'opacity-50' : ''}`}
               >
+                {onSetColorTag && (
+                  <button
+                    type="button"
+                    title="Cycle layer color tag"
+                    aria-label={`Color tag for ${layerLabel}`}
+                    onClick={() => {
+                      const idx = LAYER_TAG_ORDER.indexOf(el.layerColorTag);
+                      const nextTag = LAYER_TAG_ORDER[(idx + 1) % LAYER_TAG_ORDER.length];
+                      onSetColorTag(el.id, nextTag);
+                    }}
+                    className="w-3 h-3 rounded-full shrink-0 border border-[var(--velum-border-strong)] cursor-pointer transition-transform hover:scale-110"
+                    style={{ backgroundColor: tagHex || 'transparent' }}
+                  />
+                )}
                 <button
                   type="button"
                   onClick={(e) => onSelectElement(el.id, e.shiftKey)}
                   onDoubleClick={() => onFocusElement(el)}
-                  className="flex-1 flex items-center gap-2 min-w-0 text-left cursor-pointer"
+                  className="flex-1 flex items-center gap-1.5 min-w-0 text-left cursor-pointer"
                 >
                   <span className="shrink-0 opacity-80">{renderLayerIcon(el.type)}</span>
                   <span className="truncate font-medium">{layerLabel}</span>
+                  {el.isMaskLayer && (
+                    <span className="shrink-0 px-1 py-0.2 rounded bg-purple-500/15 text-purple-600 dark:text-purple-300 text-[9.5px] font-semibold">
+                      MASK
+                    </span>
+                  )}
+                  {hasBlend && (
+                    <span className="shrink-0 px-1 rounded bg-[var(--velum-surface-muted)] text-[var(--velum-ink-muted)] text-[9.5px] font-mono uppercase">
+                      {el.blendMode}
+                    </span>
+                  )}
+                  {hasMotion && (
+                    <span className="shrink-0 px-1 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 text-[9.5px] font-semibold">
+                      FX
+                    </span>
+                  )}
                 </button>
+                {onToggleMask && el.type !== 'arrow' && el.type !== 'line' && (
+                  <button
+                    type="button"
+                    title={el.isMaskLayer ? 'Unset clipping mask' : 'Use as clipping mask'}
+                    aria-label={`Mask ${layerLabel}`}
+                    onClick={() => onToggleMask(el.id)}
+                    className={`px-1 py-0.5 rounded text-[10px] font-semibold transition-opacity cursor-pointer ${
+                      el.isMaskLayer
+                        ? 'opacity-100 text-purple-600 dark:text-purple-300 bg-purple-500/12'
+                        : 'opacity-0 group-hover:opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    M
+                  </button>
+                )}
+                {onToggleHidden && (
+                  <button
+                    type="button"
+                    title={el.isHidden ? 'Show layer' : 'Hide layer'}
+                    aria-label={el.isHidden ? `Show ${layerLabel}` : `Hide ${layerLabel}`}
+                    onClick={() => onToggleHidden(el.id)}
+                    className={`p-1 rounded transition-opacity cursor-pointer ${
+                      el.isHidden
+                        ? 'opacity-100 text-[var(--velum-accent)]'
+                        : 'opacity-0 group-hover:opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <svg className="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                      {el.isHidden ? (
+                        <>
+                          <path d="M2 2l12 12" />
+                          <path d="M4.2 5.2C2.8 6.2 1.8 8 1.8 8s2.4 4.2 6.2 4.2c1.1 0 2.1-.3 3-.8" />
+                        </>
+                      ) : (
+                        <>
+                          <path d="M1.8 8S4.2 3.8 8 3.8 14.2 8 14.2 8 11.8 12.2 8 12.2 1.8 8 1.8 8z" />
+                          <circle cx="8" cy="8" r="1.8" />
+                        </>
+                      )}
+                    </svg>
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={isProtectedFacilitatorLock}

@@ -574,7 +574,7 @@ export const CATALOG_APP_SPECS: Record<CatalogAppId, CatalogAppLandingSpec> = {
       {
         id: 'outline',
         label: 'Outline',
-        shortcut: '6',
+        shortcut: '3',
         summary: 'Edit deep hierarchies like a distraction-free Markdown document with instant bidirectional sync.',
         toolbarTools: ['Indent / Outdent', 'Markdown Note', 'Import MD', 'Export MD'],
         inspectorLabel: 'Word Count · Linked Citations · Export',
@@ -582,7 +582,7 @@ export const CATALOG_APP_SPECS: Record<CatalogAppId, CatalogAppLandingSpec> = {
       {
         id: 'topology',
         label: 'Topology',
-        shortcut: '8',
+        shortcut: '4',
         summary: 'Inspect service tiers, multi-cloud VPC zones, attachable SLA pills, telemetry health aura, and failure blast-radius.',
         toolbarTools: ['AWS / GCP / On-Prem', 'SLA Pill', 'Health Aura', 'Trace Deps', 'Blast Radius'],
         inspectorLabel: 'Tier · Language · SLA · Runbook URL · On-Call',

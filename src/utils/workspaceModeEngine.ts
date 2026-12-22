@@ -1314,8 +1314,8 @@ export function clusterStickiesByColor(
     minX = Math.min(minX, b.minX);
     minY = Math.min(minY, b.minY);
   }
-  const originX = Math.round(minX);
-  const originY = Math.round(minY);
+  const originX = Math.max(48, Math.round(minX));
+  const originY = Math.max(120, Math.round(minY));
 
   const groups = new Map<string, ExcalidrawElement[]>();
   for (const el of targets) {

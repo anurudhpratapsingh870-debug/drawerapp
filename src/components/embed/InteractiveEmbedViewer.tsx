@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { SceneDocument } from '../../types/excalidraw';
 import { SceneThumbnailSVG } from '../SceneThumbnailSVG';
 import { IconCheck, IconClose, IconCopy, IconLink } from '../icons/VelumIcons';
+import { RouteUnavailableCard } from '../ui/RouteUnavailableCard';
 
 interface InteractiveEmbedViewerProps {
   scene: SceneDocument | null;
@@ -38,7 +39,7 @@ export function InteractiveEmbedViewer({
 
   if (loading) {
     return (
-      <div
+      <main
         data-testid="interactive-embed-loading"
         className="w-screen h-screen bg-[#0a0a0b] text-[#ffffff] flex items-center justify-center font-sans"
       >
@@ -46,43 +47,31 @@ export function InteractiveEmbedViewer({
           <div className="w-7 h-7 rounded-full border-2 border-[#27272a] border-t-[#ffffff] animate-spin mx-auto" />
           <p className="text-xs font-mono text-[#a1a1aa]">Loading embedded board…</p>
         </div>
-      </div>
+      </main>
     );
   }
 
   if (!scene) {
     return (
-      <div
-        data-testid="interactive-embed-not-found"
-        className="w-screen h-screen bg-[#0a0a0b] text-[#ffffff] flex items-center justify-center p-6 font-sans"
-      >
-        <div className="max-w-md w-full rounded-[10px] border border-[#27272a] bg-[#141416] p-8 text-center space-y-4 shadow-[var(--shadow-l3)]">
-          <div className="font-mono text-xs font-semibold uppercase tracking-widest text-amber-400">
-            404 · Embed Unavailable
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">404 Board Not Found</h1>
-          <p className="text-xs text-[#a1a1aa] leading-relaxed">
-            {errorMessage || (
-              <>
-                No active or embeddable board matches{' '}
-                <code className="px-1.5 py-0.5 rounded-[6px] bg-[#1b1b1f] text-[#ffffff] font-mono">
-                  {requestedSceneId || 'unknown'}
-                </code>
-                . The board may have been deleted, switched to private, or moved.
-              </>
-            )}
-          </p>
-          <div className="pt-2 flex items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={onBackToWorkspace || onOpenFullEditor}
-              className="h-8 px-4 rounded-[6px] bg-[#ffffff] text-[#000000] text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
-            >
-              Return to Workspace
-            </button>
-          </div>
-        </div>
-      </div>
+      <RouteUnavailableCard
+        testId="interactive-embed-not-found"
+        eyebrow="404 · Embed Unavailable"
+        title="404 Board Not Found"
+        description={
+          errorMessage || (
+            <>
+              No active or embeddable board matches{' '}
+              <code className="px-1.5 py-0.5 rounded-[6px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] font-mono">
+                {requestedSceneId || 'unknown'}
+              </code>
+              . The board may have been deleted, switched to private, or moved.
+            </>
+          )
+        }
+        actionLabel="Return to Workspace"
+        onAction={onBackToWorkspace || onOpenFullEditor}
+        app="sketch"
+      />
     );
   }
 
@@ -304,11 +293,11 @@ export function InteractiveEmbedViewer({
           role="dialog"
           aria-modal="true"
           aria-label="Configure Embed Code"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-scrim)] p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center oc-command-overlay p-4"
           onClick={() => setShowEmbedModal(false)}
         >
           <div
-            className="velum-animate-in w-full max-w-lg rounded-[10px] border border-[#27272a] bg-[#141416] text-[#ffffff] shadow-[var(--shadow-l3)] overflow-hidden"
+            className="oc-command-dialog w-full max-w-lg rounded-[10px] border border-[#27272a] bg-[#141416] text-[#ffffff] shadow-[var(--shadow-l3)] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-5 py-4 border-b border-[#27272a]">

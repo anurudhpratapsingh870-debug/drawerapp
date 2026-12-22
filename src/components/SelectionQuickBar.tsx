@@ -41,6 +41,8 @@ import {
   IconUnlock,
   IconUntangle,
 } from './icons/VelumIcons';
+import { CalqueAiDots } from './ui/VelumPrimitives';
+import { playTactileSound } from '../utils/tactileSound';
 
 interface SelectionQuickBarProps {
   selectedElements: ExcalidrawElement[];
@@ -134,6 +136,13 @@ interface SelectionQuickBarProps {
   myVotesByElement?: Record<string, number>;
   onRunSelectionAiAction?: (action: SelectionAiActionKind) => Promise<void> | void;
   aiActionLoading?: SelectionAiActionKind | null;
+  creativeProMode?: boolean;
+  onBooleanOp?: (op: 'union' | 'subtract' | 'intersect' | 'exclude') => void;
+  onOpenCoDirector?: () => void;
+  onOpenMotionTimeline?: () => void;
+  onEditBezierNodes?: () => void;
+  isEditingBezier?: boolean;
+  onJumpToPortalSource?: (sceneId: string) => void;
 }
 
 const ROUTING_OPTIONS: { id: ArrowRouting; label: string; path: string }[] = [
@@ -279,6 +288,13 @@ export function SelectionQuickBar({
   myVotesByElement,
   onRunSelectionAiAction,
   aiActionLoading = null,
+  creativeProMode = false,
+  onBooleanOp,
+  onOpenCoDirector,
+  onOpenMotionTimeline,
+  onEditBezierNodes,
+  isEditingBezier = false,
+  onJumpToPortalSource,
 }: SelectionQuickBarProps) {
   const [openMenu, setOpenMenu] = useState<'routing' | 'startArrowhead' | 'arrowhead' | 'link' | 'shape' | 'text' | 'align' | 'order' | 'wsColor' | 'wsOrganize' | 'wsTable' | 'ai' | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -395,21 +411,26 @@ export function SelectionQuickBar({
           aria-expanded={openMenu === 'ai'}
           disabled={isBusy}
           title="Inline AI Actions on Selection"
-          onClick={() => setOpenMenu((m) => (m === 'ai' ? null : 'ai'))}
-          className={`h-7.5 px-2 rounded-[7px] text-[11.5px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60 ${
+          onClick={() => {
+            playTactileSound('pop');
+            setOpenMenu((m) => (m === 'ai' ? null : 'ai'));
+          }}
+          className={`h-7.5 px-2 rounded-[7px] text-[11.5px] font-semibold inline-flex items-center gap-1.5 oc-btn-push cursor-pointer whitespace-nowrap disabled:opacity-60 ${
             openMenu === 'ai'
               ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
               : 'bg-[var(--velum-accent-soft)]/70 text-[var(--velum-accent-ink)] hover:bg-[var(--velum-accent-soft)]'
           }`}
         >
-          <IconSpark size={13} className={isBusy ? 'animate-spin' : ''} />
-          <span>{isBusy ? 'AI…' : 'AI'}</span>
+          <IconSpark size={13} />
+          <span>AI</span>
+          {isBusy && <CalqueAiDots className="text-[var(--velum-accent-ink)]" />}
           <IconChevronDown size={10} className="opacity-70" />
         </button>
         {openMenu === 'ai' && (
           <div
             data-testid="quickbar-ai-menu"
-            className="absolute top-9.5 right-0 z-50 w-56 rounded-[10px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+            data-side="bottom"
+            className="absolute top-9.5 right-0 z-50 w-56 rounded-[10px] oc-floating-paper oc-popover-panel velum-menu-surface p-1.5 space-y-0.5 text-left"
           >
             <div className="px-2 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
               AI Selection Actions
@@ -422,6 +443,7 @@ export function SelectionQuickBar({
                   type="button"
                   data-testid={`quickbar-ai-${it.id}`}
                   onClick={() => {
+                    playTactileSound('click');
                     setOpenMenu(null);
                     void onRunSelectionAiAction(it.id);
                   }}
@@ -2259,6 +2281,90 @@ export function SelectionQuickBar({
         >
           <IconUntangle size={14} />
           <span>Untangle</span>
+        </button>
+      )}
+
+      {selectedElements.length >= 2 &&
+        onBooleanOp &&
+        selectedElements.every((e) => e.type !== 'arrow' && e.type !== 'line' && e.type !== 'text') && (
+          <div className="inline-flex items-center gap-0.5 px-1 border-r border-[var(--velum-border)] mr-0.5">
+            <button
+              type="button"
+              data-testid="quickbar-boolean-union"
+              onClick={() => onBooleanOp('union')}
+              title="Pathfinder Union"
+              className="h-7 px-1.5 rounded-[7px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-semibold cursor-pointer"
+            >
+              Union
+            </button>
+            <button
+              type="button"
+              data-testid="quickbar-boolean-subtract"
+              onClick={() => onBooleanOp('subtract')}
+              title="Pathfinder Subtract"
+              className="h-7 px-1.5 rounded-[7px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11px] font-semibold cursor-pointer"
+            >
+              Subtract
+            </button>
+          </div>
+        )}
+
+      {selectedElements.length === 1 &&
+        onEditBezierNodes &&
+        !isConnector &&
+        !isTable &&
+        primary.type !== 'text' &&
+        primary.type !== 'image' &&
+        (creativeProMode || Boolean(primary.vectorPath)) && (
+          <button
+            type="button"
+            data-testid="quickbar-edit-nodes-btn"
+            onClick={onEditBezierNodes}
+            title="Edit Bezier anchor nodes"
+            className={`h-7.5 px-2 rounded-[8px] text-[11.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${
+              isEditingBezier
+                ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
+                : 'hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[var(--velum-ink-secondary)]'
+            }`}
+          >
+            <span>Nodes</span>
+          </button>
+        )}
+
+      {selectedElements.length === 1 && primary.portalRef && onJumpToPortalSource && (
+        <button
+          type="button"
+          data-testid="quickbar-portal-jump-btn"
+          onClick={() => onJumpToPortalSource(primary.portalRef!.sourceSceneId)}
+          title={`Jump to ${primary.portalRef.title}`}
+          className="h-7.5 px-2 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] text-[11.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+        >
+          <span>Open Source</span>
+        </button>
+      )}
+
+      {onOpenMotionTimeline && (
+        <button
+          type="button"
+          data-testid="quickbar-animate-btn"
+          onClick={onOpenMotionTimeline}
+          title="Animate in Motion Timeline"
+          className="h-7.5 px-2 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-medium text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+        >
+          <span>Animate</span>
+        </button>
+      )}
+
+      {onOpenCoDirector && (
+        <button
+          type="button"
+          data-testid="quickbar-codirector-btn"
+          onClick={onOpenCoDirector}
+          title="Open AI Co-Director for selection"
+          className="h-7.5 px-2 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-[11.5px] font-semibold text-[var(--velum-ink-secondary)] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+        >
+          <IconSpark size={13} />
+          <span>Co-Director</span>
         </button>
       )}
 

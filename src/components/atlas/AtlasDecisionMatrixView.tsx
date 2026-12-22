@@ -258,7 +258,7 @@ export function AtlasDecisionMatrixView({
                                   onClick={() => onUpdateScore(row.nodeId, crit.id, val)}
                                   className={`min-w-[32px] h-8 sm:min-w-[26px] sm:h-7 rounded-[5px] font-mono text-[11px] font-semibold tabular-nums cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--velum-accent-brand)] ${
                                     score === val
-                                      ? 'bg-[#4f46e5] text-white dark:bg-[#6366f1] shadow-xs'
+                                      ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] shadow-xs'
                                       : 'text-[var(--velum-ink-muted)] hover:bg-[var(--velum-surface)] hover:text-[var(--velum-ink)]'
                                   }`}
                                 >

@@ -421,7 +421,7 @@ export function KnowledgeGraphModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -430,7 +430,7 @@ export function KnowledgeGraphModal({
         aria-labelledby="atlas-kg-title"
         data-testid="atlas-knowledge-graph-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-4xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden velum-animate-in"
+        className="w-full max-w-4xl rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
       >
         <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
           <div>
@@ -562,7 +562,7 @@ export function FlashcardsStudyModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -571,7 +571,7 @@ export function FlashcardsStudyModal({
         aria-labelledby="atlas-flashcards-title"
         data-testid="atlas-flashcards-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden velum-animate-in"
+        className="w-full max-w-xl rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
       >
         <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
           <div>

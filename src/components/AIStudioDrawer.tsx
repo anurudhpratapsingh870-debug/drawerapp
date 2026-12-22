@@ -54,9 +54,8 @@ import {
   IconDownload,
   IconExpand,
   IconSidebarRight,
-  VelumPencilLoader,
 } from './icons/VelumIcons';
-import { VelumButton } from './ui/VelumPrimitives';
+import { CalqueAiDots, CalqueAiOrb, CalqueCheckbox, CalqueGlidingTabs, VelumButton } from './ui/VelumPrimitives';
 import { VelumSelect } from './VelumSelect';
 
 export type AIStudioTabId = 'rfc' | 'mermaid' | 'schema' | 'diagram' | 'wireframe' | 'import';
@@ -980,10 +979,9 @@ export function AIStudioDrawer({
         <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-[var(--velum-border)] shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-7 h-7 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] flex items-center justify-center shrink-0">
-              <VelumPencilLoader
-                size={20}
-                durationSec={isGeneratingDiagram || isGeneratingCode || isExtractingPhoto || isAnalyzing ? 1.8 : 3}
-                label="Calque Drafting Synthesis"
+              <CalqueAiOrb
+                size={18}
+                stirring={isGeneratingDiagram || isGeneratingCode || isExtractingPhoto || isAnalyzing}
               />
             </div>
             <div className="min-w-0">
@@ -1223,36 +1221,21 @@ export function AIStudioDrawer({
         {activeTab === 'diagram' && (
           <div className="space-y-4">
             {/* Segmented Sub-Mode Switcher */}
-            <div
-              role="tablist"
-              aria-label="Scoped AI Sub-Modes"
-              className="grid grid-cols-3 p-1 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] text-[11px] font-semibold"
-            >
-              {[
-                { id: 'generate' as const, label: 'Generate / Edit' },
-                { id: 'photo' as const, label: 'Photo → Canvas' },
-                { id: 'audit' as const, label: 'Audit & Synthesize' },
-              ].map((sub) => (
-                <button
-                  key={sub.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={scopedSubMode === sub.id}
-                  data-testid={`ai-submode-${sub.id}`}
-                  onClick={() => {
-                    setScopedSubMode(sub.id);
-                    setDiagramError('');
-                  }}
-                  className={`py-1.5 px-2 rounded-[8px] transition-all cursor-pointer truncate ${
-                    scopedSubMode === sub.id
-                      ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] shadow-xs'
-                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                  }`}
-                >
-                  {sub.label}
-                </button>
-              ))}
-            </div>
+            <CalqueGlidingTabs<'generate' | 'photo' | 'audit'>
+              ariaLabel="Scoped AI Sub-Modes"
+              value={scopedSubMode}
+              onChange={(id) => {
+                setScopedSubMode(id);
+                setDiagramError('');
+              }}
+              className="w-full grid grid-cols-3 !p-1 !rounded-[8px]"
+              buttonClassName="py-1.5 px-2 rounded-[6px] text-[11px]"
+              items={[
+                { id: 'generate', label: 'Generate / Edit', testId: 'ai-submode-generate' },
+                { id: 'photo', label: 'Photo → Canvas', testId: 'ai-submode-photo' },
+                { id: 'audit', label: 'Audit & Synthesize', testId: 'ai-submode-audit' },
+              ]}
+            />
 
             {/* SUB-MODE 1A: Mode-Aware Generate & Iterative Edit */}
             {scopedSubMode === 'generate' && (
@@ -1367,9 +1350,9 @@ export function AIStudioDrawer({
                 </div>
 
                 <div className="flex items-center justify-end">
-                  <VelumButton type="submit" variant="primary" size="md" disabled={isGeneratingDiagram}>
+                  <VelumButton type="submit" variant="primary" size="md" push disabled={isGeneratingDiagram}>
                     {isGeneratingDiagram ? (
-                      <VelumPencilLoader size={16} durationSec={1.6} label="Synthesizing" />
+                      <CalqueAiDots />
                     ) : (
                       <IconSpark size={14} />
                     )}
@@ -1674,27 +1657,21 @@ export function AIStudioDrawer({
 
             {/* Clean Export & Live Sync Toggles */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] bg-[var(--velum-surface-muted)]/65 border border-[var(--velum-border)] text-[11px]">
-              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none font-medium">
-                <input
-                  type="checkbox"
-                  data-testid="mermaid-exclude-tips-checkbox"
-                  checked={excludeStickiesAndTips}
-                  onChange={(e) => setExcludeStickiesAndTips(e.target.checked)}
-                  className="rounded border-[var(--velum-border-strong)]"
-                />
-                <span>Exclude Sticky Notes &amp; Quick Tips</span>
-              </label>
+              <CalqueCheckbox
+                testId="mermaid-exclude-tips-checkbox"
+                checked={excludeStickiesAndTips}
+                onChange={setExcludeStickiesAndTips}
+                label="Exclude Sticky Notes & Quick Tips"
+                className="font-medium select-none"
+              />
 
-              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none font-medium">
-                <input
-                  type="checkbox"
-                  data-testid="mermaid-live-autosync-toggle"
-                  checked={liveAutoSync}
-                  onChange={(e) => setLiveAutoSync(e.target.checked)}
-                  className="rounded border-[var(--velum-border-strong)]"
-                />
-                <span>Live Auto-Sync (350ms)</span>
-              </label>
+              <CalqueCheckbox
+                testId="mermaid-live-autosync-toggle"
+                checked={liveAutoSync}
+                onChange={setLiveAutoSync}
+                label="Live Auto-Sync (350ms)"
+                className="font-medium select-none"
+              />
             </div>
 
             {showRfcPreview ? (
@@ -1738,16 +1715,13 @@ export function AIStudioDrawer({
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--velum-ink-secondary)] cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  data-testid="mermaid-preserve-positions-checkbox"
-                  checked={preserveMermaidPositions}
-                  onChange={(e) => setPreserveMermaidPositions(e.target.checked)}
-                  className="rounded border-[var(--velum-border-strong)]"
-                />
-                <span>Keep untouched X/Y positions &amp; C4 styles</span>
-              </label>
+              <CalqueCheckbox
+                testId="mermaid-preserve-positions-checkbox"
+                checked={preserveMermaidPositions}
+                onChange={setPreserveMermaidPositions}
+                label="Keep untouched X/Y positions & C4 styles"
+                className="text-[11px] text-[var(--velum-ink-secondary)] select-none"
+              />
               <div className="flex flex-wrap items-center gap-1.5">
                 <VelumButton
                   variant="secondary"
@@ -1905,7 +1879,7 @@ export function AIStudioDrawer({
                 disabled={isGeneratingCode}
               >
                 {isGeneratingCode ? (
-                  <VelumPencilLoader size={16} durationSec={1.6} label="Compiling wireframe" />
+                  <CalqueAiDots />
                 ) : (
                   <IconCode size={13} />
                 )}
@@ -2023,15 +1997,12 @@ export function AIStudioDrawer({
             </div>
 
             <div className="flex items-center justify-between text-[11px]">
-              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={importReplaceBoard}
-                  onChange={(e) => setImportReplaceBoard(e.target.checked)}
-                  className="rounded border-[var(--velum-border-strong)]"
-                />
-                <span>Replace active board instead of appending</span>
-              </label>
+              <CalqueCheckbox
+                checked={importReplaceBoard}
+                onChange={setImportReplaceBoard}
+                label="Replace active board instead of appending"
+                className="select-none"
+              />
 
               <button
                 type="button"
@@ -2119,7 +2090,7 @@ export function AIStudioDrawer({
       aria-labelledby="ai-studio-modal-title"
       onPointerDown={onClose}
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-[#0c0e12]/40 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-4"
+      className="oc-command-overlay fixed inset-0 z-50 bg-[#0c0e12]/40 flex items-center justify-center p-2.5 sm:p-4"
     >
       {panelContent}
     </div>

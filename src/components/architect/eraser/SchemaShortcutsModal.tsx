@@ -35,7 +35,7 @@ export function SchemaShortcutsModal({ open, onClose }: SchemaShortcutsModalProp
   return (
     <div
       onClick={onClose}
-      className="er-fade-in fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]"
+      className="oc-command-overlay fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/45"
     >
       <div
         role="dialog"
@@ -46,11 +46,9 @@ export function SchemaShortcutsModal({ open, onClose }: SchemaShortcutsModalProp
         style={{
           width: 'min(420px, 100%)',
           borderRadius: 12,
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-hairline)',
           boxShadow: 'var(--shadow-popover)',
         }}
-        className="er-pop-in overflow-hidden text-[var(--text-primary)]"
+        className="oc-command-dialog oc-floating-paper overflow-hidden text-[var(--text-primary)]"
       >
         <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <h2 className="text-[14.5px] font-semibold">Keyboard Shortcuts</h2>

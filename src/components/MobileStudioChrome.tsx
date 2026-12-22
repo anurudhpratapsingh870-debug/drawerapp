@@ -27,6 +27,7 @@ import {
   IconTidyGrid,
   IconMoreHorizontal,
 } from './icons/VelumIcons';
+import { playTactileSound } from '../utils/tactileSound';
 
 export interface MobileToolDescriptor {
   id: ElementType;
@@ -211,7 +212,10 @@ export function MobileStudioChrome({
             data-testid="mobile-more-actions-btn"
             aria-label="More Board Actions"
             aria-expanded={activeSheet === 'actions'}
-            onClick={() => setActiveSheet((s) => (s === 'actions' ? null : 'actions'))}
+            onClick={() => {
+              playTactileSound('pop');
+              setActiveSheet((s) => (s === 'actions' ? null : 'actions'));
+            }}
             className={`w-10 h-10 rounded-[8px] flex items-center justify-center cursor-pointer ${
               activeSheet === 'actions'
                 ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
@@ -260,7 +264,10 @@ export function MobileStudioChrome({
             data-testid="mobile-more-tools-btn"
             aria-label="More Tools and AI"
             aria-expanded={activeSheet === 'tools'}
-            onClick={() => setActiveSheet((s) => (s === 'tools' ? null : 'tools'))}
+            onClick={() => {
+              playTactileSound('pop');
+              setActiveSheet((s) => (s === 'tools' ? null : 'tools'));
+            }}
             className={`min-w-[44px] min-h-[44px] px-2.5 rounded-[8px] border border-[var(--velum-border-strong)] text-xs font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
               activeSheet === 'tools'
                 ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
@@ -276,7 +283,7 @@ export function MobileStudioChrome({
       {/* SMOOTH MOBILE BOTTOM SHEET (Tools Sheet OR Actions Sheet) */}
       {activeSheet && (
         <div
-          className="sm:hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-end"
+          className="oc-command-overlay sm:hidden fixed inset-0 z-50 bg-black/40 flex items-end"
           onClick={() => setActiveSheet(null)}
         >
           <div
@@ -285,7 +292,7 @@ export function MobileStudioChrome({
             data-testid={activeSheet === 'tools' ? 'mobile-tools-sheet' : 'mobile-actions-sheet'}
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
-            className="w-full max-h-[78dvh] overflow-y-auto velum-thin-scroll rounded-t-[24px] bg-[var(--velum-surface)] border-t border-[var(--velum-border-strong)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 pb-6 space-y-4 text-[var(--velum-ink)] velum-animate-in"
+            className="oc-floating-paper w-full max-h-[78dvh] overflow-y-auto velum-thin-scroll rounded-t-[24px] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 pb-6 space-y-4 text-[var(--velum-ink)]"
           >
             <div className="w-10 h-1.5 rounded-full bg-[var(--velum-border-strong)] mx-auto" />
 

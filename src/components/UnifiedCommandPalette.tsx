@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { SceneDocument, ScenePage, CameraBookmark } from '../types/excalidraw';
 import { searchScenesDeep } from '../utils/usabilityEngine';
 import {
@@ -6,6 +6,8 @@ import {
   loadRecentCommandIds,
   saveRecentCommandId,
 } from '../utils/schemaActionRegistry';
+import { computeIndicatorMetrics, IndicatorMetrics } from '../utils/uiMotionEngine';
+import { playTactileSound } from '../utils/tactileSound';
 import { IconSearch, IconClose, IconArrowRight } from './icons/VelumIcons';
 
 const UNIFIED_RECENT_KEY = 'unified_recent_cmds_v1';
@@ -57,9 +59,19 @@ export function UnifiedCommandPalette({
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const rowRefs = useRef<Record<number, HTMLButtonElement | null>>({});
+  const [indicator, setIndicator] = useState<IndicatorMetrics>({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+    visible: false,
+  });
 
   useEffect(() => {
     if (isOpen) {
+      playTactileSound('pop');
       setQuery('');
       setSelectedIdx(0);
       setRecentIds(loadRecentCommandIds(UNIFIED_RECENT_KEY));
@@ -74,12 +86,12 @@ export function UnifiedCommandPalette({
     const makeRow = (row: PaletteRow): PaletteRow => ({
       ...row,
       onSelect: () => {
+        playTactileSound('click');
         setRecentIds(saveRecentCommandId(row.id, UNIFIED_RECENT_KEY));
         row.onSelect();
       },
     });
 
-    // 1. Actions matching query (fuzzy ranked)
     const scoredActions = actions
       .map((act, idx) => ({
         act,
@@ -110,7 +122,6 @@ export function UnifiedCommandPalette({
       );
     }
 
-    // 2. Pages & Bookmarks in active board
     for (const p of pages) {
       if (!q || fuzzyScoreText(q, p.name) > 0 || fuzzyScoreText(q, 'page') > 0) {
         list.push(
@@ -145,7 +156,6 @@ export function UnifiedCommandPalette({
       }
     }
 
-    // 3. Cross-board deep search (titles + canvas text inside all boards)
     const activeNonTrashed = allScenes.filter((s) => !s.isTrashed);
     const hits = searchScenesDeep(activeNonTrashed, query);
     for (const hit of hits.slice(0, 8)) {
@@ -185,6 +195,28 @@ export function UnifiedCommandPalette({
     setSelectedIdx((prev) => Math.max(0, Math.min(rows.length - 1, prev)));
   }, [rows.length]);
 
+  const measureActiveRow = useCallback(() => {
+    const list = listRef.current;
+    const rowEl = rowRefs.current[selectedIdx];
+    if (!list || !rowEl) {
+      setIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    setIndicator(
+      computeIndicatorMetrics(list.getBoundingClientRect(), rowEl.getBoundingClientRect(), {
+        left: list.scrollLeft,
+        top: list.scrollTop,
+      })
+    );
+  }, [selectedIdx]);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    measureActiveRow();
+    const rowEl = rowRefs.current[selectedIdx];
+    rowEl?.scrollIntoView({ block: 'nearest' });
+  }, [isOpen, selectedIdx, rows.length, query, measureActiveRow]);
+
   if (!isOpen) return null;
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -194,9 +226,11 @@ export function UnifiedCommandPalette({
       onClose();
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
+      playTactileSound('nav');
       setSelectedIdx((i) => (rows.length > 0 ? (i + 1) % rows.length : 0));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
+      playTactileSound('nav');
       setSelectedIdx((i) => (rows.length > 0 ? (i - 1 + rows.length) % rows.length : 0));
     } else if (e.key === 'Enter' && rows[selectedIdx]) {
       e.preventDefault();
@@ -207,7 +241,7 @@ export function UnifiedCommandPalette({
   return (
     <div
       data-testid="unified-command-palette"
-      className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-start justify-center pt-[12vh] px-4"
+      className="oc-command-overlay fixed inset-0 z-50 bg-[var(--overlay-scrim)] backdrop-blur-[2px] flex items-start justify-center pt-[12vh] px-4"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -216,7 +250,7 @@ export function UnifiedCommandPalette({
         role="dialog"
         aria-label="Calque Command Palette"
         onKeyDown={handleKeyDown}
-        className="velum-animate-in w-full max-w-[560px] rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] overflow-hidden text-[var(--velum-ink)] select-none"
+        className="oc-command-dialog oc-floating-paper w-full max-w-[560px] rounded-[12px] overflow-hidden text-[var(--velum-ink)] select-none"
       >
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)]">
           <IconSearch size={15} className="text-[var(--velum-ink-muted)] shrink-0" />
@@ -239,7 +273,21 @@ export function UnifiedCommandPalette({
           </button>
         </div>
 
-        <div className="max-h-[380px] overflow-y-auto velum-thin-scroll py-1.5 px-1.5">
+        <div
+          ref={listRef}
+          className="relative max-h-[380px] overflow-y-auto velum-thin-scroll py-1.5 px-1.5"
+        >
+          {rows.length > 0 && indicator.visible && (
+            <span
+              aria-hidden="true"
+              className="oc-command-active-indicator"
+              style={{
+                width: `${indicator.width}px`,
+                height: `${indicator.height}px`,
+                transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
+              }}
+            />
+          )}
           {rows.length === 0 ? (
             <div className="py-10 text-center text-[12px] text-[var(--velum-ink-muted)]">
               No matching boards, text, or commands for &ldquo;{query}&rdquo;.
@@ -251,30 +299,28 @@ export function UnifiedCommandPalette({
               return (
                 <React.Fragment key={row.id}>
                   {row.group !== prevGroup && (
-                    <div className="px-2.5 pt-2 pb-1 font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink-muted)]">
+                    <div className="relative z-[1] px-2.5 pt-2 pb-1 font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[var(--velum-ink-muted)]">
                       {row.group}
                     </div>
                   )}
                   <button
+                    ref={(node) => {
+                      rowRefs.current[idx] = node;
+                    }}
                     type="button"
+                    data-active={active ? 'true' : 'false'}
                     onMouseEnter={() => setSelectedIdx(idx)}
                     onClick={row.onSelect}
-                    className={`w-full px-2.5 py-1.5 rounded-[6px] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer text-[12.5px] ${
+                    className={`relative z-[1] w-full px-2.5 py-1.5 rounded-[7px] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer text-[12.5px] ${
                       active
-                        ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] font-medium'
-                        : 'text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                        ? 'text-[var(--velum-ink)] font-semibold'
+                        : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="text-[12.5px] font-medium truncate">{row.title}</div>
                       {row.subtitle && (
-                        <div
-                          className={`text-[11px] truncate mt-0.5 ${
-                            active
-                              ? 'opacity-80'
-                              : 'text-[var(--velum-ink-muted)]'
-                          }`}
-                        >
+                        <div className="text-[11px] truncate mt-0.5 text-[var(--velum-ink-muted)]">
                           {row.subtitle}
                         </div>
                       )}
@@ -284,14 +330,19 @@ export function UnifiedCommandPalette({
                         <kbd
                           className={`px-1.5 py-0.5 rounded-[6px] border font-mono-tabular text-[11px] font-medium ${
                             active
-                              ? 'border-white/25 bg-white/15 text-current'
+                              ? 'border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)]'
                               : 'border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]'
                           }`}
                         >
                           {row.shortcut}
                         </kbd>
                       )}
-                      <IconArrowRight size={12} className="opacity-70" />
+                      <IconArrowRight
+                        size={12}
+                        className={`transition-transform duration-150 ${
+                          active ? 'opacity-100 translate-x-0.5 text-[var(--velum-accent-brand)]' : 'opacity-45'
+                        }`}
+                      />
                     </div>
                   </button>
                 </React.Fragment>
@@ -300,7 +351,7 @@ export function UnifiedCommandPalette({
           )}
         </div>
 
-        <div className="px-5 py-2.5 border-t border-[var(--velum-border)] bg-[var(--velum-surface-muted)] flex items-center justify-between text-[11px] text-[var(--velum-ink-muted)]">
+        <div className="px-5 py-2.5 border-t border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 flex items-center justify-between text-[11px] text-[var(--velum-ink-muted)]">
           <span>↑↓ Navigate · Enter Run · Esc Close</span>
           <span className="font-mono-tabular tabular-nums">{allScenes.filter((s) => !s.isTrashed).length} local boards indexed</span>
         </div>

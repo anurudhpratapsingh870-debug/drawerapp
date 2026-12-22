@@ -1,4 +1,5 @@
 import React, { useId, useRef } from 'react';
+import { CalqueCheckbox } from '../../ui/VelumPrimitives';
 
 export type SchemaBackgroundMode =
   | 'dots'
@@ -371,28 +372,22 @@ export function SchemaBackgroundSwitcher({
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-[11px] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={config.dimInDarkMode !== false}
-              onChange={(e) => onChange({ ...config, dimInDarkMode: e.target.checked })}
-              className="accent-[var(--accent-blue)]"
-            />
-            <span>Dim backdrop in dark mode</span>
-          </label>
+          <CalqueCheckbox
+            checked={config.dimInDarkMode !== false}
+            onChange={(next) => onChange({ ...config, dimInDarkMode: next })}
+            label="Dim backdrop in dark mode"
+            className="text-[11px]"
+          />
         </div>
       )}
 
       {/* Export toggle */}
-      <label className="flex items-center gap-2 pt-2 border-t border-[var(--border-hairline)] text-[11px] cursor-pointer">
-        <input
-          type="checkbox"
-          checked={config.includeInExport !== false}
-          onChange={(e) => onChange({ ...config, includeInExport: e.target.checked })}
-          className="accent-[var(--accent-blue)]"
-        />
-        <span className="text-[var(--text-variant)]">Include background in export</span>
-      </label>
+      <CalqueCheckbox
+        checked={config.includeInExport !== false}
+        onChange={(next) => onChange({ ...config, includeInExport: next })}
+        label={<span className="text-[var(--text-variant)]">Include background in export</span>}
+        className="pt-2 border-t border-[var(--border-hairline)] text-[11px]"
+      />
     </div>
   );
 }

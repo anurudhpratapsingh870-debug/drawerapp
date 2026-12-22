@@ -396,6 +396,149 @@ export interface ExcalidrawElement {
   headingLevel?: 1 | 2 | 3;
   alignmentVotes?: Record<string, number>;
   alignmentUserVotes?: Record<string, number>;
+  // Creative Suite Pro Extensions (Vector, Masks, Blend, Grading, Brand Tokens, Portals, Motion)
+  vectorPath?: VectorPathData;
+  blendMode?: BlendModeId;
+  gradientConfig?: GradientConfig;
+  layerEffects?: LayerAdjustmentConfig;
+  clipMaskId?: string;
+  isMaskLayer?: boolean;
+  maskMode?: 'clip' | 'alpha';
+  layerColorTag?: 'none' | 'indigo' | 'emerald' | 'amber' | 'rose' | 'violet';
+  textEffects?: TextEffectsConfig;
+  brandTokenBindings?: {
+    fillToken?: 'primary' | 'secondary' | 'surface' | 'surfaceAlt' | 'accent';
+    strokeToken?: 'primary' | 'secondary' | 'ink' | 'border' | 'accent';
+    textToken?: 'ink' | 'muted' | 'onPrimary' | 'accent';
+    fontToken?: 'heading' | 'body' | 'mono';
+  };
+  variableBindings?: {
+    textTemplate?: string;
+  };
+  portalRef?: {
+    sourceSceneId: string;
+    sourceApp: SubAppId;
+    title: string;
+    lastSyncedAt?: string;
+    zoomPct?: number;
+    liveSummary?: string;
+  };
+  motionTrack?: MotionTrackConfig;
+}
+
+export type BlendModeId =
+  | 'normal'
+  | 'multiply'
+  | 'screen'
+  | 'overlay'
+  | 'darken'
+  | 'lighten'
+  | 'color-dodge'
+  | 'color-burn'
+  | 'soft-light'
+  | 'hard-light'
+  | 'difference'
+  | 'exclusion'
+  | 'hue'
+  | 'saturation'
+  | 'color'
+  | 'luminosity';
+
+export type BezierNodeType = 'corner' | 'mirrored' | 'asymmetric' | 'auto';
+
+export interface BezierAnchorNode {
+  id: string;
+  x: number; // normalized 0..1 relative to element bounds
+  y: number; // normalized 0..1 relative to element bounds
+  handleIn?: Point; // relative offset in normalized 0..1 space
+  handleOut?: Point;
+  nodeType: BezierNodeType;
+}
+
+export interface VectorPathData {
+  nodes: BezierAnchorNode[];
+  closed: boolean;
+  booleanOp?: 'union' | 'subtract' | 'intersect' | 'exclude';
+  strokeProfile?: 'uniform' | 'taper-start' | 'taper-end' | 'taper-both' | 'calligraphy';
+}
+
+export interface GradientStop {
+  offset: number; // 0..1
+  color: string;
+  opacity?: number;
+}
+
+export interface GradientConfig {
+  kind: 'linear' | 'radial' | 'conic';
+  angle: number;
+  stops: GradientStop[];
+}
+
+export type LutPresetId = 'none' | 'editorial' | 'kodak-warm' | 'noir' | 'cyber-teal' | 'studio-crisp';
+
+export interface LayerAdjustmentConfig {
+  blurPx?: number;
+  backdropBlurPx?: number;
+  brightness?: number; // 0..200 (100 default)
+  contrast?: number; // 0..200 (100 default)
+  saturate?: number; // 0..200 (100 default)
+  hueRotate?: number; // -180..180
+  sepia?: number; // 0..100
+  grayscale?: number; // 0..100
+  lutPreset?: LutPresetId;
+  innerShadow?: {
+    color: string;
+    blur: number;
+    offsetX: number;
+    offsetY: number;
+  };
+  customDropShadow?: {
+    color: string;
+    blur: number;
+    offsetX: number;
+    offsetY: number;
+  };
+}
+
+export interface TextEffectsConfig {
+  letterSpacing?: number; // em * 100 or px
+  lineHeight?: number; // multiplier e.g. 1.25
+  textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+  outlineWidth?: number;
+  outlineColor?: string;
+  glowColor?: string;
+  warpKind?: 'none' | 'arc' | 'wave' | 'rise';
+  autoFitScale?: boolean;
+}
+
+export type CanvaMotionPresetId =
+  | 'none'
+  | 'rise'
+  | 'pop'
+  | 'pan'
+  | 'pulse'
+  | 'ken-burns'
+  | 'typewriter'
+  | 'float';
+
+export interface MotionKeyframe {
+  id: string;
+  timeMs: number;
+  xOffset?: number;
+  yOffset?: number;
+  scale?: number;
+  opacity?: number; // 0..100
+  rotationDeg?: number;
+  blurPx?: number;
+}
+
+export interface MotionTrackConfig {
+  preset: CanvaMotionPresetId;
+  durationMs: number;
+  delayMs: number;
+  easing: 'ease-out' | 'cubic-spring' | 'linear' | 'ease-in-out';
+  loop?: boolean;
+  keyframes?: MotionKeyframe[];
 }
 
 export interface CommentMessage {

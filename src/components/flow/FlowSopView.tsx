@@ -10,6 +10,8 @@ import {
   exportSopToPrintHtml,
 } from '../../utils/flowEngine';
 import { IconCheck, IconCopy, IconDownload, IconPlay } from '../icons/VelumIcons';
+import { CalqueCheckbox, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 interface FlowSopViewProps {
   title: string;
@@ -219,27 +221,21 @@ export function FlowSopView({
 
         {/* Sub-Mode Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="calque-segment-track flex-wrap">
-            {(
-              [
-                { id: 'handbook', label: 'Runbook Handbook' },
-                { id: 'runner', label: `Live SOP Runner (${runs.length})` },
-                { id: 'diff', label: 'Version Diff' },
-                { id: 'portal', label: 'Employee Portal' },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                data-testid={`flow-sop-subtab-${t.id}`}
-                data-active={subMode === t.id ? 'true' : 'false'}
-                onClick={() => setSubMode(t.id)}
-                className="calque-segment-btn"
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <CalqueGlidingTabs<'handbook' | 'runner' | 'diff' | 'portal'>
+            ariaLabel="SOP View Mode"
+            value={subMode}
+            onChange={(next) => {
+              playTactileSound('tick');
+              setSubMode(next);
+            }}
+            className="flex-wrap"
+            items={[
+              { id: 'handbook', testId: 'flow-sop-subtab-handbook', label: 'Runbook Handbook' },
+              { id: 'runner', testId: 'flow-sop-subtab-runner', label: `Live SOP Runner (${runs.length})` },
+              { id: 'diff', testId: 'flow-sop-subtab-diff', label: 'Version Diff' },
+              { id: 'portal', testId: 'flow-sop-subtab-portal', label: 'Employee Portal' },
+            ]}
+          />
         </div>
 
         {/* =============================================================== */}
@@ -466,20 +462,24 @@ export function FlowSopView({
                         }`}
                       >
                         <div className="flex items-center justify-between gap-3">
-                          <label className="flex items-center gap-2.5 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              data-testid={`sop-run-check-${sl.nodeId}`}
-                              checked={sl.completed}
-                              onChange={() => handleToggleRunStep(activeRun.id, sl.nodeId)}
-                            />
-                            <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
-                              {String(idx + 1).padStart(2, '0')}.
-                            </span>
-                            <span className={`font-semibold text-[13px] ${sl.completed ? 'line-through opacity-75' : ''}`}>
-                              {sl.label}
-                            </span>
-                          </label>
+                          <CalqueCheckbox
+                            testId={`sop-run-check-${sl.nodeId}`}
+                            checked={sl.completed}
+                            onChange={() => {
+                              playTactileSound(sl.completed ? 'tick' : 'success');
+                              handleToggleRunStep(activeRun.id, sl.nodeId);
+                            }}
+                            label={
+                              <span className="inline-flex items-center gap-2">
+                                <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">
+                                  {String(idx + 1).padStart(2, '0')}.
+                                </span>
+                                <span className={`font-semibold text-[13px] ${sl.completed ? 'line-through opacity-75' : ''}`}>
+                                  {sl.label}
+                                </span>
+                              </span>
+                            }
+                          />
                           <div className="flex items-center gap-2 font-mono text-[11px]">
                             <span>Actual min:</span>
                             <input

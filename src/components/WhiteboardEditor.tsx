@@ -115,6 +115,8 @@ import type { SmartExportConfig } from './SmartExportModal';
 import type { LibraryDragPayload } from './editor/ShapeLibrarySidebar';
 import { RichCanvasTextEditor } from './editor/RichCanvasTextEditor';
 import { FloatingTextToolbar } from './editor/FloatingTextToolbar';
+import { CalqueCheckbox, CalqueGlidingTabs } from './ui/VelumPrimitives';
+import { playTactileSound } from '../utils/tactileSound';
 const AIStudioDrawer = lazy(() => import('./AIStudioDrawer').then((m) => ({ default: m.AIStudioDrawer })));
 const UnifiedCommandPalette = lazy(() => import('./UnifiedCommandPalette').then((m) => ({ default: m.UnifiedCommandPalette })));
 const ShortcutsModal = lazy(() => import('./ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })));
@@ -126,6 +128,30 @@ const TraceReferenceModal = lazy(() => import('./sketch/TraceReferenceModal').th
 const IssueSyncModal = lazy(() => import('./modals/IssueSyncModal').then((m) => ({ default: m.IssueSyncModal })));
 const PresentationRemoteModal = lazy(() => import('./modals/PresentationRemoteModal').then((m) => ({ default: m.PresentationRemoteModal })));
 const WireframeCodeExportModal = lazy(() => import('./modals/WireframeCodeExportModal').then((m) => ({ default: m.WireframeCodeExportModal })));
+const BrandKitAndGraphDrawer = lazy(() => import('./studio/BrandKitAndGraphDrawer').then((m) => ({ default: m.BrandKitAndGraphDrawer })));
+const CreativeCoDirectorModal = lazy(() => import('./studio/CreativeCoDirectorModal').then((m) => ({ default: m.CreativeCoDirectorModal })));
+const MotionTimelineBar = lazy(() => import('./studio/MotionTimelineBar').then((m) => ({ default: m.MotionTimelineBar })));
+const MagicResizeModal = lazy(() => import('./studio/MagicResizeModal').then((m) => ({ default: m.MagicResizeModal })));
+import {
+  bezierPathToSvgD,
+  buildVariableStrokePolygon,
+  compileLayerFilterString,
+  elementToVectorPathData,
+  getCanvasCompositeOp,
+  performPathfinderBooleanOnElements,
+  sampleMotionTransformAtTime,
+} from '../utils/creativeVectorEngine';
+import {
+  applyBrandKitToElements,
+  computeWorkspaceLiveVariables,
+  loadUnifiedGraphState,
+  propagateMasterSymbolToElements,
+  resolveVariableTemplate,
+  saveUnifiedGraphState,
+  type BrandKitConfig,
+  type MasterSymbolEntry,
+  type UnifiedGraphState,
+} from '../utils/unifiedGraphEngine';
 import { compileWireframeElementsToReactTailwind, CompiledReactComponent } from '../utils/wireframeCodeCompiler';
 import { SketchWebEmbedOverlay } from './editor/SketchWebEmbedOverlay';
 import { CanvasAriaMirror } from './editor/CanvasAriaMirror';
@@ -731,6 +757,11 @@ type InteractionMode =
       initialScore?: number;
       lastScore: number;
       hasDragged: boolean;
+    }
+  | {
+      type: 'dragging-bezier-node';
+      elementId: string;
+      nodeId: string;
     };
 
 interface ContextMenuState {
@@ -1114,7 +1145,7 @@ export function WhiteboardEditor({
   const [drawerReplyDrafts, setDrawerReplyDrafts] = useState<Record<string, string>>({});
   const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
   const [customerReviewMode, setCustomerReviewMode] = useState<boolean>(false);
-  const [rightSplitWidth, setRightSplitWidth] = useState<number>(360);
+  const [rightSplitWidth, setRightSplitWidth] = useState<number>(420);
   // Dedicated 3-Shell Layout State (Sketch 3-col, Workshop open board, Architect split workbench)
   const [sketchLeftOpen, setSketchLeftOpen] = useState<boolean>(true);
   const [sketchRightOpen, setSketchRightOpen] = useState<boolean>(false);
@@ -1168,6 +1199,73 @@ export function WhiteboardEditor({
   const [focusSoundVolume, setFocusSoundVolume] = useState<number>(0.7);
   const [remoteCursorChats, setRemoteCursorChats] = useState<Record<string, { text: string; expiresAt: number }>>({});
   const highFiveHistoryRef = useRef<Record<string, number>>({});
+  const [creativeProMode, setCreativeProMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('calque_creative_pro_mode') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [unifiedGraph, setUnifiedGraph] = useState<UnifiedGraphState>(() => loadUnifiedGraphState());
+  const [showBrandGraphDrawer, setShowBrandGraphDrawer] = useState(false);
+  const [showCoDirectorModal, setShowCoDirectorModal] = useState(false);
+  const [showMotionTimeline, setShowMotionTimeline] = useState(false);
+  const [showMagicResizeModal, setShowMagicResizeModal] = useState(false);
+  const [motionPlaying, setMotionPlaying] = useState(false);
+  const [motionPlayheadMs, setMotionPlayheadMs] = useState(0);
+  const [editingBezierId, setEditingBezierId] = useState<string | null>(null);
+  const aiUndoSnapshotRef = useRef<ExcalidrawElement[] | null>(null);
+  const [canUndoAi, setCanUndoAi] = useState(false);
+
+  const updateUnifiedGraph = useCallback(
+    (updater: (prev: UnifiedGraphState) => UnifiedGraphState) => {
+      setUnifiedGraph((prev) => {
+        const next = updater(prev);
+        saveUnifiedGraphState(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const activeBrandKit = useMemo(
+    () =>
+      unifiedGraph.brandKits.find((k) => k.id === unifiedGraph.activeBrandKitId) ||
+      unifiedGraph.brandKits[0],
+    [unifiedGraph.brandKits, unifiedGraph.activeBrandKitId]
+  );
+
+  const liveGraphVariables = useMemo(
+    () =>
+      computeWorkspaceLiveVariables(
+        allScenes && allScenes.length > 0 ? allScenes : [propScene],
+        activeBrandKit,
+        unifiedGraph.customVariables
+      ),
+    [allScenes, propScene, activeBrandKit, unifiedGraph.customVariables]
+  );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('calque_creative_pro_mode', creativeProMode ? '1' : '0');
+    } catch {
+      // ignore storage failure
+    }
+  }, [creativeProMode]);
+
+  useEffect(() => {
+    if (!motionPlaying) return;
+    let rafId = 0;
+    let lastTs = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(80, Math.max(0, now - lastTs));
+      lastTs = now;
+      setMotionPlayheadMs((prev) => (prev + dt) % 5000);
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [motionPlaying]);
 
   useEffect(() => {
     if (localCursorChatBubbles.length === 0) return;
@@ -5063,6 +5161,226 @@ export function WhiteboardEditor({
     ]
   );
 
+  const handleToggleCreativeProMode = useCallback(() => {
+    setCreativeProMode((prev) => {
+      const next = !prev;
+      triggerToast(
+        next
+          ? 'Pro Creative Mode ON — Vectors, Blend Modes, LUTs, Masks & Motion unlocked'
+          : 'Easy Mode ON — Clean Canva-style workspace active'
+      );
+      return next;
+    });
+  }, []);
+
+  const handleBooleanOp = useCallback(
+    (op: 'union' | 'subtract' | 'intersect' | 'exclude') => {
+      const currentSelected = sceneRef.current.elements.filter((el) => selectedIds.includes(el.id));
+      if (currentSelected.length < 2) {
+        triggerToast('Select at least 2 shapes to run Pathfinder Boolean');
+        return;
+      }
+      const [first, second] = currentSelected;
+      const merged = performPathfinderBooleanOnElements(first, second, op);
+      const removeIds = new Set([first.id, second.id]);
+      const nextEls = [
+        ...sceneRef.current.elements.filter((el) => !removeIds.has(el.id)),
+        merged,
+      ];
+      commitElements(nextEls, true, `Pathfinder ${op}`);
+      setSelectedIds([merged.id]);
+      setEditingBezierId(merged.id);
+      triggerToast(`Applied Pathfinder ${op}`);
+    },
+    [commitElements, selectedIds]
+  );
+
+  const handleToggleEditBezierNodes = useCallback(() => {
+    const primary = sceneRef.current.elements.find((el) => el.id === selectedIds[0]);
+    if (!primary) {
+      triggerToast('Select a shape to edit Bezier anchor nodes');
+      return;
+    }
+    if (editingBezierId === primary.id) {
+      setEditingBezierId(null);
+      return;
+    }
+    if (!primary.vectorPath) {
+      const vectorPath = elementToVectorPathData(primary);
+      const nextEls = sceneRef.current.elements.map((el) =>
+        el.id === primary.id
+          ? { ...el, vectorPath, version: el.version + 1 }
+          : el
+      );
+      commitElements(nextEls, true, 'Convert to Bezier Vector Path');
+    }
+    setEditingBezierId(primary.id);
+    setTool('selection');
+    triggerToast('Node Editing active — drag any vector anchor handle on canvas');
+  }, [commitElements, editingBezierId, selectedIds]);
+
+  const handleApplyBrandKitToBoard = useCallback(
+    (kit: BrandKitConfig, onlyBound: boolean) => {
+      const updated = applyBrandKitToElements(sceneRef.current.elements, kit, onlyBound);
+      commitElements(updated, true, `Apply Brand Kit: ${kit.name}`);
+      triggerToast(`Applied "${kit.name}" brand kit`);
+    },
+    [commitElements]
+  );
+
+  const handlePropagateSymbol = useCallback(
+    (symbol: MasterSymbolEntry) => {
+      const { elements: nextEls, updatedCount } = propagateMasterSymbolToElements(
+        sceneRef.current.elements,
+        symbol
+      );
+      if (updatedCount > 0) {
+        commitElements(nextEls, true, `Propagate Symbol: ${symbol.name}`);
+        triggerToast(`Synced ${updatedCount} instance${updatedCount === 1 ? '' : 's'} of "${symbol.name}"`);
+      } else {
+        triggerToast(`No linked instances of "${symbol.name}" on this board`);
+      }
+    },
+    [commitElements]
+  );
+
+  const handleBindVariableToSelection = useCallback(
+    (template: string) => {
+      if (selectedIds.length === 0) {
+        triggerToast('Select an element on canvas to bind this live variable');
+        return;
+      }
+      applyPropertyToSelected({
+        variableBindings: { textTemplate: template },
+        text: template,
+      });
+      triggerToast(`Bound live variable ${template}`);
+    },
+    [applyPropertyToSelected, selectedIds.length]
+  );
+
+  const handleApplyDirectorEdits = useCallback(
+    (
+      patches: Array<{
+        elementId: string;
+        text?: string;
+        backgroundColor?: string;
+        strokeColor?: string;
+        textColor?: string;
+        blendMode?: ExcalidrawElement['blendMode'];
+        motionPreset?: NonNullable<ExcalidrawElement['motionTrack']>['preset'];
+        borderRadius?: number;
+        opacity?: number;
+      }> = [],
+      created: ExcalidrawElement[] = [],
+      label = 'AI Co-Director Edit'
+    ) => {
+      const prevSnapshot = sceneRef.current.elements;
+      aiUndoSnapshotRef.current = prevSnapshot;
+      setCanUndoAi(true);
+      const patchMap = new Map(patches.map((p) => [p.elementId, p]));
+      const patchedEls = prevSnapshot.map((el) => {
+        const p = patchMap.get(el.id);
+        if (!p) return el;
+        return {
+          ...el,
+          text: p.text !== undefined ? p.text : el.text,
+          backgroundColor: p.backgroundColor !== undefined ? p.backgroundColor : el.backgroundColor,
+          strokeColor: p.strokeColor !== undefined ? p.strokeColor : el.strokeColor,
+          textColor: p.textColor !== undefined ? p.textColor : el.textColor,
+          blendMode: p.blendMode !== undefined ? p.blendMode : el.blendMode,
+          borderRadius: p.borderRadius !== undefined ? p.borderRadius : el.borderRadius,
+          opacity: p.opacity !== undefined ? p.opacity : el.opacity,
+          motionTrack: p.motionPreset
+            ? {
+                ...(el.motionTrack || { durationMs: 700, delayMs: 0, easing: 'ease-out' as const }),
+                preset: p.motionPreset,
+              }
+            : el.motionTrack,
+          version: el.version + 1,
+        };
+      });
+      const staggered = created.length > 0 ? offsetElementsToPreventStacking(created, patchedEls) : [];
+      const finalEls = [...patchedEls, ...staggered];
+      commitElements(finalEls, true, label);
+      if (staggered.length > 0) {
+        setSelectedIds(staggered.map((e) => e.id));
+      }
+      triggerToast(label);
+    },
+    [commitElements]
+  );
+
+  const handleInsertGeneratedAsset = useCallback(
+    (el: ExcalidrawElement, label: string) => {
+      const prevSnapshot = sceneRef.current.elements;
+      aiUndoSnapshotRef.current = prevSnapshot;
+      setCanUndoAi(true);
+      const [staggered] = offsetElementsToPreventStacking([el], prevSnapshot);
+      commitElements([...prevSnapshot, staggered], true, label);
+      setSelectedIds([staggered.id]);
+      setTool('selection');
+      triggerToast(label);
+    },
+    [commitElements]
+  );
+
+  const handleUndoLastAi = useCallback(() => {
+    if (!aiUndoSnapshotRef.current) return;
+    const restored = aiUndoSnapshotRef.current;
+    aiUndoSnapshotRef.current = null;
+    setCanUndoAi(false);
+    commitElements(restored, true, 'Undo AI Co-Director');
+    triggerToast('Reverted last AI Co-Director change');
+  }, [commitElements]);
+
+  const handleAutoFixContrastAndBrand = useCallback(() => {
+    const prevSnapshot = sceneRef.current.elements;
+    aiUndoSnapshotRef.current = prevSnapshot;
+    setCanUndoAi(true);
+    const updated = applyBrandKitToElements(prevSnapshot, activeBrandKit, false);
+    commitElements(updated, true, `Auto-Fix Contrast & Brand (${activeBrandKit.name})`);
+    triggerToast(`Aligned contrast and palette to "${activeBrandKit.name}"`);
+  }, [activeBrandKit, commitElements]);
+
+  const handlePatchMotionTrack = useCallback(
+    (track: NonNullable<ExcalidrawElement['motionTrack']>) => {
+      if (selectedIds.length === 0) {
+        triggerToast('Select an element to assign keyframes or motion');
+        return;
+      }
+      applyPropertyToSelected({ motionTrack: track });
+    },
+    [applyPropertyToSelected, selectedIds.length]
+  );
+
+  const handleToggleLayerMask = useCallback(
+    (elementId: string) => {
+      const next = sceneRef.current.elements.map((el) =>
+        el.id === elementId
+          ? {
+              ...el,
+              isMaskLayer: !el.isMaskLayer,
+              maskMode: !el.isMaskLayer ? ('alpha' as const) : undefined,
+              version: el.version + 1,
+            }
+          : el
+      );
+      commitElements(next, true, 'Toggle Clipping Mask');
+    },
+    [commitElements]
+  );
+
+  const handleSetLayerColorTag = useCallback(
+    (elementId: string, tag: ExcalidrawElement['layerColorTag']) => {
+      const next = sceneRef.current.elements.map((el) =>
+        el.id === elementId ? { ...el, layerColorTag: tag, version: el.version + 1 } : el
+      );
+      commitElements(next, true, 'Tag Layer Color');
+    },
+    [commitElements]
+  );
+
   const handleApplyInlineFormat = useCallback(
     (kind: InlineFormatKind, linkUrl?: string) => {
       if (editingElementId) {
@@ -7090,6 +7408,9 @@ export function WhiteboardEditor({
         target.closest('[data-testid="toggle-inspector-btn"]') ||
         target.closest('[data-testid="studio-app-menu-btn"]') ||
         target.closest('[data-testid="studio-main-menu-popover"]') ||
+        target.closest('[aria-label="Mobile Studio Menu"]') ||
+        target.closest('[data-testid="brand-kit-graph-drawer"]') ||
+        target.closest('[data-testid="creative-studio-strip"]') ||
         target.closest('[data-testid="top-theme-grid-btn"]') ||
         target.closest('[data-testid="theme-grid-popover"]') ||
         target.closest('[data-testid="workshop-header-collab-cluster"]') ||
@@ -8184,7 +8505,8 @@ export function WhiteboardEditor({
     const viewMaxX = (width - scene.appState.scrollX) / cullZoom + cullPad;
     const viewMaxY = (height - scene.appState.scrollY) / cullZoom + cullPad;
 
-    for (const el of renderList) {
+    for (let renderIdx = 0; renderIdx < renderList.length; renderIdx++) {
+      const el = renderList[renderIdx];
       if (collapsedSections.length > 0 && isElementMaskedByCollapsedSection(el, collapsedSections)) {
         continue;
       }
@@ -8229,19 +8551,31 @@ export function WhiteboardEditor({
             ? 'rgba(15, 23, 42, 0.42)'
             : adaptedFill
           : adaptedFill;
+      const resolvedVarText = el.variableBindings?.textTemplate
+        ? resolveVariableTemplate(el.variableBindings.textTemplate, liveGraphVariables)
+        : el.text;
       const renderEl = matchedStickyPalette
         ? {
             ...el,
+            text: resolvedVarText,
             textColor: theme === 'dark' ? matchedStickyPalette.darkText : matchedStickyPalette.lightText,
           }
         : isArchitectDarkCard && (!el.textColor || el.textColor === '#0F172A' || el.textColor === '#1E293B' || el.textColor === '#111827')
         ? {
             ...el,
+            text: resolvedVarText,
             textColor: '#F3F4F6',
           }
+        : el.variableBindings?.textTemplate
+        ? { ...el, text: resolvedVarText }
         : el;
-      const isGradientFill = Boolean(fill && el.fillStyle === 'gradient');
-      const elemOpacity = Math.max(0.05, (el.opacity ?? 100) / 100);
+      const motionSample =
+        motionPlaying || motionPlayheadMs > 0
+          ? sampleMotionTransformAtTime(el.motionTrack, motionPlayheadMs)
+          : null;
+      const isGradientFill = Boolean((fill && el.fillStyle === 'gradient') || el.gradientConfig);
+      const motionAlpha = motionSample ? Math.max(0, Math.min(1, motionSample.opacityPct / 100)) : 1;
+      const elemOpacity = Math.max(0.05, (el.opacity ?? 100) / 100) * motionAlpha;
       const fillAlpha = Math.max(0, Math.min(1, (el.fillOpacity ?? 100) / 100)) * elemOpacity;
       const cornerRad =
         el.borderRadius !== undefined
@@ -8252,6 +8586,48 @@ export function WhiteboardEditor({
 
       ctx.save();
       ctx.globalAlpha = elemOpacity;
+      if (el.blendMode && el.blendMode !== 'normal') {
+        ctx.globalCompositeOperation = getCanvasCompositeOp(el.blendMode);
+      }
+      const effectFilter = compileLayerFilterString(el.layerEffects);
+      const motionBlur = motionSample && motionSample.blurPx > 0 ? `blur(${motionSample.blurPx.toFixed(1)}px)` : '';
+      const combinedFilter = [effectFilter !== 'none' ? effectFilter : '', motionBlur].filter(Boolean).join(' ');
+      if (combinedFilter) {
+        ctx.filter = combinedFilter;
+      }
+
+      const prevMaskCand = renderIdx > 0 ? renderList[renderIdx - 1] : null;
+      const maskEl = el.clipMaskId
+        ? renderList.find((cand) => cand.id === el.clipMaskId)
+        : prevMaskCand?.isMaskLayer && !el.isMaskLayer
+        ? prevMaskCand
+        : undefined;
+      if (maskEl) {
+        const mb = getNormalizedBounds(maskEl);
+        ctx.beginPath();
+        if (maskEl.vectorPath && maskEl.vectorPath.nodes.length >= 2) {
+          const clipD = bezierPathToSvgD(maskEl.vectorPath, {
+            x: mb.minX,
+            y: mb.minY,
+            width: mb.width,
+            height: mb.height,
+          });
+          ctx.clip(new Path2D(clipD));
+        } else if (maskEl.type === 'ellipse') {
+          ctx.ellipse(mb.centerX, mb.centerY, mb.width / 2, mb.height / 2, 0, 0, Math.PI * 2);
+          ctx.clip();
+        } else {
+          ctx.roundRect(mb.minX, mb.minY, mb.width, mb.height, maskEl.borderRadius ?? 12);
+          ctx.clip();
+        }
+      }
+
+      if (motionSample) {
+        ctx.translate(b.centerX + motionSample.offsetX, b.centerY + motionSample.offsetY);
+        if (motionSample.scale !== 1) ctx.scale(motionSample.scale, motionSample.scale);
+        if (motionSample.rotationDeg !== 0) ctx.rotate((motionSample.rotationDeg * Math.PI) / 180);
+        ctx.translate(-b.centerX, -b.centerY);
+      }
 
       if (el.angle && el.type !== 'arrow' && el.type !== 'line' && el.type !== 'freedraw') {
         ctx.translate(b.centerX, b.centerY);
@@ -8289,6 +8665,36 @@ export function WhiteboardEditor({
       };
 
       const makeGradientFill = () => {
+        if (el.gradientConfig && el.gradientConfig.stops.length >= 2) {
+          const cfg = el.gradientConfig;
+          let grad: CanvasGradient;
+          if (cfg.kind === 'radial') {
+            grad = ctx.createRadialGradient(
+              b.centerX,
+              b.centerY,
+              4,
+              b.centerX,
+              b.centerY,
+              Math.max(b.width, b.height) * 0.65
+            );
+          } else if (cfg.kind === 'conic' && typeof ctx.createConicGradient === 'function') {
+            grad = ctx.createConicGradient(((cfg.angle ?? 0) * Math.PI) / 180, b.centerX, b.centerY);
+          } else {
+            const angRad = ((cfg.angle ?? 135) * Math.PI) / 180;
+            const dx = Math.cos(angRad) * (b.width / 2);
+            const dy = Math.sin(angRad) * (b.height / 2);
+            grad = ctx.createLinearGradient(
+              b.centerX - dx,
+              b.centerY - dy,
+              b.centerX + dx,
+              b.centerY + dy
+            );
+          }
+          for (const st of cfg.stops) {
+            grad.addColorStop(Math.max(0, Math.min(1, st.offset)), st.color);
+          }
+          return grad;
+        }
         const angRad = ((el.gradientAngle ?? 135) * Math.PI) / 180;
         const dx = Math.cos(angRad) * (b.width / 2);
         const dy = Math.sin(angRad) * (b.height / 2);
@@ -8674,6 +9080,58 @@ export function WhiteboardEditor({
           }
           ctx.restore();
         }
+      } else if (
+        el.vectorPath &&
+        el.vectorPath.nodes.length >= 2 &&
+        el.type !== 'arrow' &&
+        el.type !== 'line' &&
+        el.type !== 'freedraw'
+      ) {
+        const svgD = bezierPathToSvgD(el.vectorPath, {
+          x: b.minX,
+          y: b.minY,
+          width: b.width,
+          height: b.height,
+        });
+        const vecPath2D = new Path2D(svgD);
+        ctx.save();
+        if (fill || isGradientFill) {
+          ctx.globalAlpha = fillAlpha;
+          ctx.fillStyle = isGradientFill ? makeGradientFill() : fill || '#ffffff';
+          ctx.fill(vecPath2D);
+          ctx.globalAlpha = elemOpacity;
+        }
+        if (el.vectorPath.strokeProfile && el.vectorPath.strokeProfile !== 'uniform') {
+          const sampledPts = el.vectorPath.nodes.map((n) => ({
+            x: b.minX + n.x * b.width,
+            y: b.minY + n.y * b.height,
+          }));
+          if (el.vectorPath.closed && sampledPts.length > 2) {
+            sampledPts.push(sampledPts[0]);
+          }
+          const poly = buildVariableStrokePolygon(
+            sampledPts,
+            Math.max(1.5, el.strokeWidth),
+            el.vectorPath.strokeProfile
+          );
+          if (poly.length >= 4) {
+            ctx.fillStyle = stroke;
+            ctx.beginPath();
+            ctx.moveTo(poly[0].x, poly[0].y);
+            for (let pi = 1; pi < poly.length; pi++) ctx.lineTo(poly[pi].x, poly[pi].y);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = el.strokeWidth;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          if (el.strokeStyle === 'dashed') ctx.setLineDash([10, 6]);
+          else if (el.strokeStyle === 'dotted') ctx.setLineDash([3, 6]);
+          ctx.stroke(vecPath2D);
+        }
+        ctx.restore();
       } else if (el.type === 'rectangle' || el.type === 'sticky') {
         if (el.type === 'sticky' || el.shapeVariant === 'sticky') {
           ctx.save();
@@ -9322,11 +9780,11 @@ export function WhiteboardEditor({
         ctx.textBaseline = 'middle';
         const hasDesc = Boolean(el.description);
 
-        if (!(isEditingThisEl && editingTextSlot === 'main') && el.text) {
+        if (!(isEditingThisEl && editingTextSlot === 'main') && renderEl.text) {
           ctx.font = `${titleStyle}${titleWeight} ${Math.min(14, Math.max(12.5, fSize))}px "Plus Jakarta Sans", ${fontName}`;
           ctx.fillStyle = primaryTitleCol;
           const titleY = hasDesc ? contentCenterY - 15 : el.subtitle ? contentCenterY - 8.5 : contentCenterY;
-          ctx.fillText(el.text.split('\n')[0], textStartX, titleY, maxTextW);
+          ctx.fillText(renderEl.text.split('\n')[0], textStartX, titleY, maxTextW);
         }
 
         if (!(isEditingThisEl && editingTextSlot === 'subtitle') && el.subtitle) {
@@ -9536,6 +9994,27 @@ export function WhiteboardEditor({
         }
       }
 
+      if (el.portalRef && el.type !== 'arrow' && el.type !== 'line') {
+        const zSafe = Math.max(scene.appState.zoom, 0.25);
+        ctx.save();
+        ctx.fillStyle = theme === 'dark' ? '#1E3A8A' : '#EEF2FF';
+        ctx.strokeStyle = theme === 'dark' ? '#60A5FA' : '#6366F1';
+        ctx.lineWidth = 1 / zSafe;
+        const pW = 62;
+        const pX = b.maxX - pW - 8;
+        const pY = b.minY + 6;
+        ctx.beginPath();
+        ctx.roundRect(pX, pY, pW, 15, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = theme === 'dark' ? '#DBEAFE' : '#4338CA';
+        ctx.font = '700 8.5px "JetBrains Mono", ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('PORTAL', pX + pW / 2, pY + 7.8);
+        ctx.restore();
+      }
+
       // Highlight bind target shape while drawing an arrow
       if (hoveredBindTargetId === el.id) {
         ctx.save();
@@ -9637,6 +10116,37 @@ export function WhiteboardEditor({
             ctx.fillStyle = accentHex;
             ctx.fill();
           }
+        }
+        ctx.restore();
+      }
+
+      // Direct Bezier Anchor Node Handles when editing vector nodes
+      if (
+        editingBezierId &&
+        selectedElements.length === 1 &&
+        selectedElements[0].id === editingBezierId &&
+        selectedElements[0].vectorPath &&
+        selectedElements[0].vectorPath.nodes.length >= 2
+      ) {
+        const vecEl = selectedElements[0];
+        const vb = getNormalizedBounds(vecEl);
+        const zSafe = Math.max(scene.appState.zoom, 0.35);
+        const nr = 5 / zSafe;
+        ctx.save();
+        for (const node of vecEl.vectorPath!.nodes) {
+          const nx = vb.minX + node.x * vb.width;
+          const ny = vb.minY + node.y * vb.height;
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#6366f1';
+          ctx.lineWidth = 2 / zSafe;
+          ctx.beginPath();
+          if (node.nodeType === 'mirrored' || node.nodeType === 'asymmetric' || node.nodeType === 'auto') {
+            ctx.arc(nx, ny, nr, 0, Math.PI * 2);
+          } else {
+            ctx.rect(nx - nr, ny - nr, nr * 2, nr * 2);
+          }
+          ctx.fill();
+          ctx.stroke();
         }
         ctx.restore();
       }
@@ -10260,6 +10770,10 @@ export function WhiteboardEditor({
     showArchFlowPlayer,
     activeArchFlowStep,
     pendingEraseIds,
+    motionPlayheadMs,
+    motionPlaying,
+    editingBezierId,
+    liveGraphVariables,
   ]);
 
   renderStudioCanvasRef.current = renderStudioCanvas;
@@ -10785,6 +11299,36 @@ export function WhiteboardEditor({
             setInteraction({ type: 'dragging-callout-pin', elementId: cand.id });
             return;
           }
+        }
+      }
+
+      // 0c. Check direct Bezier anchor node hit when node editing is active
+      if (
+        editingBezierId &&
+        selectedElements.length === 1 &&
+        selectedElements[0].id === editingBezierId &&
+        selectedElements[0].vectorPath &&
+        !selectedElements[0].locked
+      ) {
+        const vecEl = selectedElements[0];
+        const vecPath = vecEl.vectorPath!;
+        const vb = getNormalizedBounds(vecEl);
+        const z = Math.max(scene.appState.zoom, 0.35);
+        const hitNode = vecPath.nodes.find((n) => {
+          const nx = vb.minX + n.x * vb.width;
+          const ny = vb.minY + n.y * vb.height;
+          return Math.hypot(worldPt.x - nx, worldPt.y - ny) <= 12 / z;
+        });
+        if (hitNode) {
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore
+          }
+          preTransformElementsRef.current = scene.elements;
+          didTransformMoveRef.current = false;
+          setInteraction({ type: 'dragging-bezier-node', elementId: vecEl.id, nodeId: hitNode.id });
+          return;
         }
       }
 
@@ -11704,6 +12248,28 @@ export function WhiteboardEditor({
       return;
     }
 
+    if (interaction.type === 'dragging-bezier-node') {
+      didTransformMoveRef.current = true;
+      const next = scene.elements.map((el) => {
+        if (el.id !== interaction.elementId || !el.vectorPath) return el;
+        const vb = getNormalizedBounds(el);
+        const relX = Math.max(-0.25, Math.min(1.25, (worldPt.x - vb.minX) / Math.max(1, vb.width)));
+        const relY = Math.max(-0.25, Math.min(1.25, (worldPt.y - vb.minY) / Math.max(1, vb.height)));
+        return {
+          ...el,
+          vectorPath: {
+            ...el.vectorPath,
+            nodes: el.vectorPath.nodes.map((n) =>
+              n.id === interaction.nodeId ? { ...n, x: +relX.toFixed(4), y: +relY.toFixed(4) } : n
+            ),
+          },
+          version: el.version + 1,
+        };
+      });
+      applyLiveScenePatch({ elements: next });
+      return;
+    }
+
     if (interaction.type === 'marquee') {
       setInteraction({ ...interaction, currentWorld: worldPt });
       const marqueeCandidates = spatialIndex.queryRect({
@@ -12529,7 +13095,8 @@ export function WhiteboardEditor({
       interaction.type === 'rotating' ||
       interaction.type === 'bending' ||
       interaction.type === 'dragging-label' ||
-      interaction.type === 'dragging-callout-pin'
+      interaction.type === 'dragging-callout-pin' ||
+      interaction.type === 'dragging-bezier-node'
     ) {
       if (didTransformMoveRef.current && preTransformElementsRef.current) {
         const preSnapshot = preTransformElementsRef.current;
@@ -12543,6 +13110,8 @@ export function WhiteboardEditor({
             ? 'Move Label'
             : interaction.type === 'dragging-callout-pin'
             ? 'Move Callout Pin'
+            : interaction.type === 'dragging-bezier-node'
+            ? 'Edit Bezier Node'
             : interaction.type === 'resizing-table-col'
             ? 'Resize Table Column'
             : interaction.type === 'cropping-image'
@@ -15484,6 +16053,13 @@ export function WhiteboardEditor({
                 applyPropertyToSelected(patch);
                 triggerToast(`Converted to ${target}`);
               }}
+              creativeProMode={creativeProMode}
+              onBooleanOp={handleBooleanOp}
+              onOpenCoDirector={() => setShowCoDirectorModal(true)}
+              onOpenMotionTimeline={() => setShowMotionTimeline(true)}
+              onEditBezierNodes={handleToggleEditBezierNodes}
+              isEditingBezier={Boolean(editingBezierId && selectedElements[0]?.id === editingBezierId)}
+              onJumpToPortalSource={(sid) => onSwitchScene?.(sid)}
             />
           );
         })()}
@@ -16388,6 +16964,102 @@ export function WhiteboardEditor({
           />
         </div>
       )}
+
+      {/* Progressive Creative Studio Strip: Easy | Pro toggle, Brand & Graph, Resize, Motion, Co-Director */}
+      {!isPresenting && !scene.appState.zenModeEnabled && (
+        <div
+          data-testid="creative-studio-strip"
+          onPointerDown={(e) => e.stopPropagation()}
+          className={`hidden sm:flex items-center gap-1 px-1.5 py-1 rounded-[12px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border-strong)] shadow-[0_8px_24px_rgba(15,23,42,0.12)] z-30 max-w-[calc(100%-1.5rem)] overflow-x-auto transition-opacity duration-200 ${
+            zenFadeActive ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          } ${
+            workspaceMode === 'sketch'
+              ? 'absolute top-[58px] right-3'
+              : workspaceMode === 'workshop'
+              ? 'absolute top-3 right-3'
+              : 'absolute top-[52px] right-3'
+          }`}
+        >
+          <button
+            type="button"
+            data-testid="creative-pro-toggle"
+            onClick={handleToggleCreativeProMode}
+            title="Switch between Canva-style Easy Mode and Adobe-grade Pro Creative Tools"
+            className={`h-7 px-2.5 rounded-[8px] text-[11px] font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+              creativeProMode
+                ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
+                : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+            }`}
+          >
+            <span>{creativeProMode ? 'Pro' : 'Easy'}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="open-brand-graph-btn"
+            onClick={() => setShowBrandGraphDrawer(true)}
+            className="h-7 px-2 rounded-[8px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            <span
+              className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15"
+              style={{ backgroundColor: activeBrandKit.primaryColor }}
+            />
+            <span>Brand &amp; Graph</span>
+          </button>
+          <button
+            type="button"
+            data-testid="open-magic-resize-btn"
+            onClick={() => setShowMagicResizeModal(true)}
+            className="h-7 px-2 rounded-[8px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer"
+          >
+            Resize
+          </button>
+          <button
+            type="button"
+            data-testid="open-motion-timeline-btn"
+            onClick={() => setShowMotionTimeline((v) => !v)}
+            className={`h-7 px-2 rounded-[8px] text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+              showMotionTimeline
+                ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] font-semibold'
+                : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
+            }`}
+          >
+            Motion
+          </button>
+          <button
+            type="button"
+            data-testid="open-codirector-btn"
+            onClick={() => setShowCoDirectorModal(true)}
+            className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:opacity-90 text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap cursor-pointer"
+          >
+            <IconSpark className="w-3.5 h-3.5" />
+            <span>Co-Director</span>
+          </button>
+        </div>
+      )}
+
+      {showMotionTimeline && !isPresenting && !scene.appState.zenModeEnabled && (
+        <Suspense fallback={null}>
+          <MotionTimelineBar
+            open={showMotionTimeline}
+            onClose={() => {
+              setMotionPlaying(false);
+              setShowMotionTimeline(false);
+            }}
+            elements={visibleElements}
+            selectedElements={selectedElements}
+            playheadMs={motionPlayheadMs}
+            isPlaying={motionPlaying}
+            durationMs={5000}
+            onScrub={(ms) => {
+              setMotionPlaying(false);
+              setMotionPlayheadMs(ms);
+            }}
+            onTogglePlay={() => setMotionPlaying((v) => !v)}
+            onPatchMotionTrack={handlePatchMotionTrack}
+            boardTitle={scene.title}
+          />
+        </Suspense>
+      )}
     </div>
   );
 
@@ -16462,13 +17134,6 @@ export function WhiteboardEditor({
       data-sketch-heading={sketchHeadingFont}
       className="flex flex-col w-full h-[100dvh] overflow-hidden select-none bg-[var(--velum-canvas)] text-[var(--velum-ink)]"
     >
-      <h1 className="sr-only">
-        {workspaceMode === 'workshop'
-          ? `Calque Workshop — ${scene.title}`
-          : workspaceMode === 'sketch'
-          ? `Calque Sketch — ${scene.title}`
-          : `Calque Architect — ${scene.title}`}
-      </h1>
       {/* Hidden file inputs */}
       <input
         ref={fileInputRef}
@@ -16486,38 +17151,6 @@ export function WhiteboardEditor({
           const f = e.target.files?.[0];
           if (f) handleImageFile(f);
           e.target.value = '';
-        }}
-      />
-
-      {/* Accessible Screen-Reader Live Region & Canvas ARIA DOM Mirror */}
-      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {liveAnnouncement}
-      </div>
-      <CanvasAriaMirror
-        elements={visibleElements}
-        selectedIds={selectedIds}
-        comments={scene.comments}
-        sceneTitle={scene.title}
-        privateBrainstormActive={workspaceMode === 'workshop' && privateBrainstormActive}
-        currentUserName={currentUserName}
-        onSelectElement={(elementId) => {
-          const target = visibleElements.find((e) => e.id === elementId);
-          if (target) {
-            setSelectedIds([target.id]);
-            focusElementInViewport(target);
-            setLiveAnnouncement(formatSelectionLiveAnnouncement([target], visibleElements.length));
-          }
-        }}
-        onEditElementText={(elementId) => {
-          const target = visibleElements.find((e) => e.id === elementId);
-          if (target) {
-            setSelectedIds([target.id]);
-            startInlineTextEditing(
-              target.id,
-              target.type === 'frame' ? target.frameName || '' : target.text || '',
-              'main'
-            );
-          }
         }}
       />
 
@@ -16639,7 +17272,7 @@ export function WhiteboardEditor({
         <div
           data-testid="studio-main-menu-popover"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`fixed ${
+          className={`hidden sm:block fixed ${
             workspaceMode === 'sketch' ? 'top-[54px]' : 'top-[48px]'
           } left-3 z-50 w-[min(16.5rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-4.5rem)] overflow-y-auto velum-thin-scroll rounded-[8px] velum-menu-surface p-1.5 text-[12px]`}
         >
@@ -17029,32 +17662,21 @@ export function WhiteboardEditor({
 
           {!scene.appState.zenModeEnabled && (
             <div className="flex items-center gap-1 shrink-0">
-              <div
-                role="tablist"
-                aria-label="Workshop Phases"
-                className="calque-segment-track"
-              >
-                {(['ideate', 'cluster', 'decide'] as WorkshopStage[]).map((stage) => {
-                  const active = workshopStage === stage;
-                  return (
-                    <button
-                      key={stage}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      data-testid={`workshop-phase-${stage}`}
-                      onClick={() => {
-                        updateAppState({ workshopStage: stage });
-                        triggerToast(`Workshop phase → ${stage[0].toUpperCase() + stage.slice(1)}`);
-                      }}
-                      className="calque-segment-btn capitalize"
-                      data-active={active ? 'true' : 'false'}
-                    >
-                      {stage}
-                    </button>
-                  );
-                })}
-              </div>
+              <CalqueGlidingTabs<WorkshopStage>
+                ariaLabel="Workshop Phases"
+                value={workshopStage}
+                onChange={(stage) => {
+                  playTactileSound('tick');
+                  updateAppState({ workshopStage: stage });
+                  triggerToast(`Workshop phase → ${stage[0].toUpperCase() + stage.slice(1)}`);
+                }}
+                buttonClassName="capitalize"
+                items={(['ideate', 'cluster', 'decide'] as WorkshopStage[]).map((stage) => ({
+                  id: stage,
+                  testId: `workshop-phase-${stage}`,
+                  label: stage,
+                }))}
+              />
             </div>
           )}
 
@@ -17144,7 +17766,7 @@ export function WhiteboardEditor({
                       closeAllTransientPopovers();
                       setWorkshopHeaderPopover(next);
                     }}
-                    className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`h-8 px-2 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                       workshopHeaderPopover === 'timer' || timerRunning || stopwatchRunning
                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                         : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -17237,15 +17859,15 @@ export function WhiteboardEditor({
                               </button>
                             ))}
                           </div>
-                          <label className="flex items-center justify-between text-[11.5px] text-[var(--velum-ink-secondary)] pt-0.5 cursor-pointer">
-                            <span>Completion chime</span>
-                            <input
-                              type="checkbox"
-                              checked={timerChimeEnabled}
-                              onChange={(e) => setTimerChimeEnabled(e.target.checked)}
-                              className="accent-[var(--velum-accent)] cursor-pointer"
-                            />
-                          </label>
+                          <CalqueCheckbox
+                            checked={timerChimeEnabled}
+                            onChange={(next) => {
+                              playTactileSound('tick');
+                              setTimerChimeEnabled(next);
+                            }}
+                            label="Completion chime"
+                            className="pt-0.5 text-[11.5px] text-[var(--velum-ink-secondary)]"
+                          />
                           <div className="space-y-1.5 pt-1 border-t border-[var(--velum-border)]">
                             <div className="flex items-center justify-between text-[11px] text-[var(--velum-ink-secondary)]">
                               <span className="font-medium">Focus Soundscape</span>
@@ -17400,7 +18022,7 @@ export function WhiteboardEditor({
                       closeAllTransientPopovers();
                       setWorkshopHeaderPopover(next);
                     }}
-                    className={`h-7 px-1.5 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`h-8 px-2 rounded-[6px] text-[11px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                       workshopHeaderPopover === 'voting' || votingSession.active
                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                         : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -17497,20 +18119,18 @@ export function WhiteboardEditor({
                         </div>
                       </div>
 
-                      <label className="flex items-center justify-between text-[11.5px] text-[var(--velum-ink-secondary)] cursor-pointer">
-                        <span>Blind voting (hide tallies until end)</span>
-                        <input
-                          type="checkbox"
-                          data-testid="workshop-voting-blind-toggle"
-                          checked={Boolean(votingSession.blindMode)}
-                          onChange={(e) =>
-                            updateAppState({
-                              votingSession: { ...votingSession, blindMode: e.target.checked },
-                            })
-                          }
-                          className="accent-[var(--velum-accent)] cursor-pointer"
-                        />
-                      </label>
+                      <CalqueCheckbox
+                        testId="workshop-voting-blind-toggle"
+                        checked={Boolean(votingSession.blindMode)}
+                        onChange={(next) => {
+                          playTactileSound('tick');
+                          updateAppState({
+                            votingSession: { ...votingSession, blindMode: next },
+                          });
+                        }}
+                        label="Blind voting (hide tallies until end)"
+                        className="text-[11.5px] text-[var(--velum-ink-secondary)]"
+                      />
 
                       <button
                         type="button"
@@ -17659,7 +18279,7 @@ export function WhiteboardEditor({
                       closeAllTransientPopovers();
                       setWorkshopHeaderPopover(next);
                     }}
-                    className={`h-7 px-1.5 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`h-8 px-2 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                       workshopHeaderPopover === 'randomizer'
                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                         : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -17706,7 +18326,7 @@ export function WhiteboardEditor({
                         : 'Participant View active — Facilitator-locked frames are protected'
                     );
                   }}
-                  className={`h-7 px-1.5 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`h-8 px-2 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                     facilitatorMode
                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                       : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -17729,7 +18349,7 @@ export function WhiteboardEditor({
                       : 'Blind / Private Brainstorm (mask teammates’ stickies)'
                   }
                   onClick={handleTogglePrivateBrainstorm}
-                  className={`h-7 px-1.5 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                  className={`h-8 px-2 rounded-[6px] text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
                     privateBrainstormActive && !facilitatorMode
                       ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] opacity-60 cursor-not-allowed'
                       : privateBrainstormActive
@@ -17856,15 +18476,15 @@ export function WhiteboardEditor({
                         {rtcMediaStatus} · {rtcPeerCount} peer connections
                       </div>
                       {spotlightPeerId && spotlightPeerId !== collabRef.current?.getClientId() && (
-                        <label className="flex items-center justify-between text-[11.5px] text-[var(--velum-ink)] cursor-pointer">
-                          <span>Follow spotlight presenter</span>
-                          <input
-                            type="checkbox"
-                            checked={followSpotlight}
-                            onChange={(e) => setFollowSpotlight(e.target.checked)}
-                            className="accent-[var(--velum-accent)]"
-                          />
-                        </label>
+                        <CalqueCheckbox
+                          checked={followSpotlight}
+                          onChange={(next) => {
+                            playTactileSound('tick');
+                            setFollowSpotlight(next);
+                          }}
+                          label="Follow spotlight presenter"
+                          className="text-[11.5px] text-[var(--velum-ink)]"
+                        />
                       )}
                       {raisedHands.length > 0 && (
                         <div className="rounded-[8px] bg-[var(--velum-surface-muted)] p-2 space-y-1">
@@ -18490,7 +19110,44 @@ export function WhiteboardEditor({
       {/* ===================================================================== */}
       {/* THREE DEDICATED WORKSPACE SHELLS WRAPPING THE SHARED CANVAS VIEWPORT  */}
       {/* ===================================================================== */}
-      <div className="flex-1 min-h-0 flex relative overflow-hidden">
+      <main className="flex-1 min-h-0 flex relative overflow-hidden">
+        <h1 className="sr-only">
+          {workspaceMode === 'workshop'
+            ? `Calque Workshop — ${scene.title}`
+            : workspaceMode === 'sketch'
+            ? `Calque Sketch — ${scene.title}`
+            : `Calque Architect — ${scene.title}`}
+        </h1>
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {liveAnnouncement}
+        </div>
+        <CanvasAriaMirror
+          elements={visibleElements}
+          selectedIds={selectedIds}
+          comments={scene.comments}
+          sceneTitle={scene.title}
+          privateBrainstormActive={workspaceMode === 'workshop' && privateBrainstormActive}
+          currentUserName={currentUserName}
+          onSelectElement={(elementId) => {
+            const target = visibleElements.find((e) => e.id === elementId);
+            if (target) {
+              setSelectedIds([target.id]);
+              focusElementInViewport(target);
+              setLiveAnnouncement(formatSelectionLiveAnnouncement([target], visibleElements.length));
+            }
+          }}
+          onEditElementText={(elementId) => {
+            const target = visibleElements.find((e) => e.id === elementId);
+            if (target) {
+              setSelectedIds([target.id]);
+              startInlineTextEditing(
+                target.id,
+                target.type === 'frame' ? target.frameName || '' : target.text || '',
+                'main'
+              );
+            }
+          }}
+        />
       <Suspense
         fallback={
           <div className="flex-1 min-h-0 w-full flex bg-[var(--velum-canvas)] p-4 gap-4">
@@ -18766,6 +19423,13 @@ export function WhiteboardEditor({
               setSelectedIds([elementId]);
               setCroppingImageId(elementId);
             }}
+            creativeProMode={creativeProMode}
+            onToggleCreativeProMode={handleToggleCreativeProMode}
+            onBooleanOp={handleBooleanOp}
+            isNodeEditing={Boolean(editingBezierId && selectedElements[0]?.id === editingBezierId)}
+            onToggleNodeEditing={handleToggleEditBezierNodes}
+            onOpenBrandGraph={() => setShowBrandGraphDrawer(true)}
+            onOpenMotionTimeline={() => setShowMotionTimeline(true)}
           >
             {canvasViewportNode}
           </SketchDesignShell>
@@ -18944,6 +19608,13 @@ export function WhiteboardEditor({
                 setArchRightOpen(false);
               } else if (nextMode === 'canvas') {
                 setArchRightOpen(true);
+              }
+              if (nextMode !== 'doc' && visibleElements.length > 0) {
+                window.requestAnimationFrame(() => {
+                  window.setTimeout(() => {
+                    fitElementsViewport(visibleElements);
+                  }, 80);
+                });
               }
             }}
             presentMode={archMapPresentMode}
@@ -19343,6 +20014,13 @@ export function WhiteboardEditor({
               }
             }}
             zenMode={Boolean(scene.appState.zenModeEnabled) || customerReviewMode}
+            creativeProMode={creativeProMode}
+            onToggleCreativeProMode={handleToggleCreativeProMode}
+            onBooleanOp={handleBooleanOp}
+            isNodeEditing={Boolean(editingBezierId && selectedElements[0]?.id === editingBezierId)}
+            onToggleNodeEditing={handleToggleEditBezierNodes}
+            onOpenBrandGraph={() => setShowBrandGraphDrawer(true)}
+            onOpenMotionTimeline={() => setShowMotionTimeline(true)}
           >
             {canvasViewportNode}
           </ArchitectWorkbenchShell>
@@ -19382,18 +20060,20 @@ export function WhiteboardEditor({
             onAddReplyToThread={handleAddReplyToThread}
           />
         )}
-      </div>
+      </main>
 
 
       {/* MOBILE MAIN MENU FALLBACK SHEET (when triggered from MobileStudioChrome on < 640px) */}
       {!isPresenting && showMainMenu && (
         <div
           className="sm:hidden fixed inset-0 z-50 bg-[#0c0e12]/40 backdrop-blur-[2px]"
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={() => setShowMainMenu(false)}
         >
           <div
             role="menu"
             aria-label="Mobile Studio Menu"
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             className="fixed top-16 left-2 right-2 max-h-[75dvh] overflow-y-auto velum-thin-scroll rounded-[16px] velum-menu-surface p-2 text-xs space-y-1"
           >
@@ -19436,6 +20116,78 @@ export function WhiteboardEditor({
               <IconFolder className="w-4 h-4" />
               <span>Back to Calque Workspace</span>
             </button>
+            <div className="my-1 border-t border-[var(--velum-border)] pt-1 space-y-1">
+              <button
+                type="button"
+                data-testid="mobile-menu-pro-toggle"
+                onClick={() => {
+                  handleToggleCreativeProMode();
+                  setShowMainMenu(false);
+                }}
+                className="w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3 rounded-[8px] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer"
+              >
+                <span>Creative Mode</span>
+                <span className="px-2 py-0.5 rounded-[6px] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] text-[11px] font-semibold">
+                  {creativeProMode ? 'Pro' : 'Easy'}
+                </span>
+              </button>
+              <button
+                type="button"
+                data-testid="mobile-menu-brand-graph"
+                onClick={() => {
+                  setShowMainMenu(false);
+                  setShowBrandGraphDrawer(true);
+                }}
+                className="w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3 rounded-[8px] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <span
+                    className="w-3 h-3 rounded-full border border-black/15"
+                    style={{ backgroundColor: activeBrandKit.primaryColor }}
+                  />
+                  <span>Brand &amp; Unified Graph</span>
+                </span>
+                <span className="text-[11px] text-[var(--velum-ink-muted)] truncate max-w-[100px]">
+                  {activeBrandKit.name}
+                </span>
+              </button>
+              <button
+                type="button"
+                data-testid="mobile-menu-codirector"
+                onClick={() => {
+                  setShowMainMenu(false);
+                  setShowCoDirectorModal(true);
+                }}
+                className="w-full min-h-[44px] flex items-center gap-2.5 px-3 rounded-[8px] bg-[var(--velum-accent-soft)]/70 hover:bg-[var(--velum-accent-soft)] font-semibold text-[var(--velum-accent)] cursor-pointer"
+              >
+                <IconSpark className="w-4 h-4" />
+                <span>AI Co-Director</span>
+              </button>
+              <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                <button
+                  type="button"
+                  data-testid="mobile-menu-resize"
+                  onClick={() => {
+                    setShowMainMenu(false);
+                    setShowMagicResizeModal(true);
+                  }}
+                  className="min-h-[40px] px-3 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer"
+                >
+                  Magic Resize
+                </button>
+                <button
+                  type="button"
+                  data-testid="mobile-menu-motion"
+                  onClick={() => {
+                    setShowMainMenu(false);
+                    setShowMotionTimeline((v) => !v);
+                  }}
+                  className="min-h-[40px] px-3 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] font-medium cursor-pointer"
+                >
+                  Motion
+                </button>
+              </div>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -19491,7 +20243,7 @@ export function WhiteboardEditor({
       {/* LAYERS & SCENE OUTLINE PANEL (Right Slide-Over) */}
       {showLayersPanel && !isPresenting && (
         <CanvasLayersPanel
-          visibleElements={visibleElements}
+          visibleElements={allPageElements}
           selectedIds={selectedIds}
           facilitatorMode={workspaceMode === 'workshop' ? facilitatorMode : true}
           renderLayerIcon={renderLayerIcon}
@@ -19507,6 +20259,9 @@ export function WhiteboardEditor({
           }}
           onFocusElement={focusElementInViewport}
           onToggleElementLock={handleToggleElementLockedById}
+          onToggleHidden={handleToggleElementHidden}
+          onToggleMask={handleToggleLayerMask}
+          onSetColorTag={handleSetLayerColorTag}
           onTidyGrid={handleTidyGrid}
           onGroupToggle={handleGroupToggle}
         />
@@ -20345,6 +21100,78 @@ export function WhiteboardEditor({
             onSaveTalktrack={handleSaveTalktrack}
             onDeleteTalktrack={handleDeleteTalktrack}
             onNavigateChapter={handleNavigateTalktrackChapter}
+          />
+        </Suspense>
+      )}
+
+      {showBrandGraphDrawer && (
+        <Suspense fallback={null}>
+          <BrandKitAndGraphDrawer
+            open={showBrandGraphDrawer}
+            onClose={() => setShowBrandGraphDrawer(false)}
+            graphState={unifiedGraph}
+            onUpdateGraphState={updateUnifiedGraph}
+            allScenes={allScenes && allScenes.length > 0 ? allScenes : [scene]}
+            currentStudio={resolveSceneSubApp(scene)}
+            selectedElements={selectedElements}
+            viewportCenter={canvasCenterWorld}
+            onApplyBrandKitToBoard={handleApplyBrandKitToBoard}
+            onInsertElements={(els, label) => {
+              const staggered = offsetElementsToPreventStacking(els, sceneRef.current.elements);
+              commitElements([...sceneRef.current.elements, ...staggered], true, label);
+              setSelectedIds(staggered.map((e) => e.id));
+              setTool('selection');
+              triggerToast(label);
+            }}
+            onPropagateSymbol={handlePropagateSymbol}
+            onJumpToScene={(sid) => {
+              setShowBrandGraphDrawer(false);
+              onSwitchScene?.(sid);
+            }}
+            onBindVariableToSelection={handleBindVariableToSelection}
+          />
+        </Suspense>
+      )}
+
+      {showCoDirectorModal && (
+        <Suspense fallback={null}>
+          <CreativeCoDirectorModal
+            open={showCoDirectorModal}
+            onClose={() => setShowCoDirectorModal(false)}
+            studio={resolveSceneSubApp(scene)}
+            brandKit={activeBrandKit}
+            elements={visibleElements}
+            selectedElements={selectedElements}
+            viewportCenter={canvasCenterWorld}
+            onApplyDirectorEdits={handleApplyDirectorEdits}
+            onInsertGeneratedAsset={handleInsertGeneratedAsset}
+            onUndoLastAi={handleUndoLastAi}
+            canUndoAi={canUndoAi}
+            onAutoFixContrastAndBrand={handleAutoFixContrastAndBrand}
+          />
+        </Suspense>
+      )}
+
+      {showMagicResizeModal && (
+        <Suspense fallback={null}>
+          <MagicResizeModal
+            open={showMagicResizeModal}
+            onClose={() => setShowMagicResizeModal(false)}
+            elements={visibleElements}
+            brandKit={activeBrandKit}
+            viewportCenter={canvasCenterWorld}
+            onApplyResize={(nextEls, label) => {
+              commitElements(nextEls, true, label);
+              fitElementsViewport(nextEls);
+              triggerToast(label);
+            }}
+            onInsertTemplate={(created, label) => {
+              const staggered = offsetElementsToPreventStacking(created, sceneRef.current.elements);
+              commitElements([...sceneRef.current.elements, ...staggered], true, label);
+              setSelectedIds(staggered.map((e) => e.id));
+              fitElementsViewport(staggered);
+              triggerToast(label);
+            }}
           />
         </Suspense>
       )}

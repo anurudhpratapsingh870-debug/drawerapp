@@ -95,7 +95,10 @@ import { StudioPopover } from '../ui/StudioPopover';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
 import { LinkedSuiteSwitcher } from '../ui/LinkedSuiteSwitcher';
 import { AtlasAiCommandBar } from './AtlasAiCommandBar';
+import { StudioBrandGraphButton } from '../studio/StudioBrandGraphButton';
 import { authorizedFetch } from '../../services/clientAuth';
+import { CalqueAiDots, CalqueAiOrb, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 export interface AtlasStudioAppProps {
   scene: SceneDocument;
@@ -1166,6 +1169,12 @@ export function AtlasStudioApp({
               localSaveStatus={localSaveStatus}
               cloudSyncStatus={cloudSyncStatus}
             />
+            <StudioBrandGraphButton
+              allScenes={allScenes}
+              currentStudio="atlas"
+              onJumpToScene={onSwitchScene}
+              compact
+            />
 
             <button
               type="button"
@@ -1861,7 +1870,7 @@ export function AtlasStudioApp({
       {/* AI KNOWLEDGE SYNTHESIZER, GEMINI EXPANDER & DOC EXTRACTOR MODAL */}
       {aiModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
           onClick={() => setAiModalOpen(false)}
         >
           <div
@@ -1870,11 +1879,11 @@ export function AtlasStudioApp({
             aria-labelledby="atlas-ai-title"
             data-testid="atlas-ai-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden velum-animate-in"
+            className="w-full max-w-xl rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
           >
             <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <IconSpark size={16} className="text-[var(--velum-accent-brand)]" />
+                <CalqueAiOrb stirring={aiLoading} size={22} />
                 <h2 id="atlas-ai-title" className="text-[14.5px] font-semibold">
                   AI Knowledge Studio
                 </h2>
@@ -1890,28 +1899,20 @@ export function AtlasStudioApp({
             </div>
 
             <div className="px-5 py-2.5 border-b border-[var(--velum-border)] flex items-center gap-2">
-              <div className="calque-segment-track">
-                {(
-                  [
-                    { id: 'branch', label: 'Expand Branch' },
-                    { id: 'extract', label: 'Extract Doc → Atlas' },
-                    { id: 'brief', label: 'Executive Brief' },
-                  ] as const
-                ).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    data-active={aiTab === t.id ? 'true' : 'false'}
-                    onClick={() => {
-                      setAiTab(t.id);
-                      setAiError(null);
-                    }}
-                    className="calque-segment-btn"
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
+              <CalqueGlidingTabs<'branch' | 'extract' | 'brief'>
+                ariaLabel="AI Knowledge Studio Tab"
+                value={aiTab}
+                onChange={(next) => {
+                  playTactileSound('tick');
+                  setAiTab(next);
+                  setAiError(null);
+                }}
+                items={[
+                  { id: 'branch', label: 'Expand Branch' },
+                  { id: 'extract', label: 'Extract Doc → Atlas' },
+                  { id: 'brief', label: 'Executive Brief' },
+                ]}
+              />
             </div>
 
             <div className="p-5 space-y-4 text-[13px]">
@@ -1980,7 +1981,13 @@ export function AtlasStudioApp({
                         className="calque-btn-primary disabled:opacity-50"
                       >
                         <IconSpark size={12} />
-                        <span>{aiLoading ? 'Generating…' : 'Generate with AI'}</span>
+                        {aiLoading ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            Generating <CalqueAiDots />
+                          </span>
+                        ) : (
+                          <span>Generate with AI</span>
+                        )}
                       </button>
                     </div>
                   </div>
@@ -2057,7 +2064,7 @@ export function AtlasStudioApp({
       {/* EXPORT / IMPORT OPEN FORMATS MODAL */}
       {exportModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
           onClick={() => setExportModalOpen(false)}
         >
           <div
@@ -2066,7 +2073,7 @@ export function AtlasStudioApp({
             aria-labelledby="atlas-export-title"
             data-testid="atlas-export-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden velum-animate-in"
+            className="w-full max-w-md rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
           >
             <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
               <h2 id="atlas-export-title" className="text-[14.5px] font-semibold">
@@ -2225,7 +2232,7 @@ export function AtlasStudioApp({
       {/* TELEMETRY JSON SNAPSHOT INGESTOR MODAL */}
       {telemetryModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
           onClick={() => setTelemetryModalOpen(false)}
         >
           <div
@@ -2234,7 +2241,7 @@ export function AtlasStudioApp({
             aria-labelledby="atlas-telemetry-title"
             data-testid="atlas-telemetry-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden velum-animate-in"
+            className="w-full max-w-lg rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
           >
             <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
               <div>

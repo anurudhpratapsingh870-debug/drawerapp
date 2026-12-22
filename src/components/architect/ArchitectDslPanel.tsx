@@ -42,12 +42,13 @@ import {
 } from '../../utils/schemaEngine';
 import {
   IconCheck,
-  IconChevronLeft,
-  IconChevronRight,
+  IconChevronDown,
   IconCode,
   IconCopy,
   IconDatabase,
   IconDownload,
+  IconFileText,
+  IconLayers,
   IconPlay,
   IconRefresh,
   IconSearch,
@@ -57,6 +58,7 @@ import {
 } from '../icons/VelumIcons';
 
 export type DslPanelTab = 'dsl' | 'sql' | 'prisma' | 'drizzle' | 'terraform' | 'drift' | 'cost' | 'dict';
+type OpenMenu = 'format' | 'insert' | null;
 
 const SAMPLE_TERRAFORM_DRIFT_HCL = `# Sample Terraform state for drift check
 resource "aws_apigatewayv2_api" "api_gateway" {
@@ -91,6 +93,80 @@ const DIAGRAM_TYPE_LABELS: Record<ArchitectDiagramType, string> = {
   sequence: 'Sequence Diagram',
   flowchart: 'Flowchart',
 };
+
+const DIAGRAM_TYPE_SHORT: Record<ArchitectDiagramType, string> = {
+  cloud: 'Cloud',
+  erd: 'ERD',
+  sequence: 'Sequence',
+  flowchart: 'Flow',
+};
+
+interface FormatOption {
+  id: DslPanelTab;
+  label: string;
+  description: string;
+  group: 'schema' | 'inspect';
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const FORMAT_OPTIONS: FormatOption[] = [
+  {
+    id: 'dsl',
+    label: 'Calque DSL',
+    description: 'Architecture, ERD, sequence & flow code',
+    group: 'schema',
+    icon: IconCode,
+  },
+  {
+    id: 'sql',
+    label: 'SQL DDL',
+    description: 'Tables, migration diff & sample seed SQL',
+    group: 'schema',
+    icon: IconDatabase,
+  },
+  {
+    id: 'prisma',
+    label: 'Prisma Schema',
+    description: 'Generate or compile schema.prisma',
+    group: 'schema',
+    icon: IconDatabase,
+  },
+  {
+    id: 'drizzle',
+    label: 'Drizzle / DBML',
+    description: 'TypeScript ORM or DBML editor',
+    group: 'schema',
+    icon: IconCode,
+  },
+  {
+    id: 'terraform',
+    label: 'Terraform HCL',
+    description: 'AWS main.tf infrastructure scaffold',
+    group: 'schema',
+    icon: IconFileText,
+  },
+  {
+    id: 'drift',
+    label: 'Drift Detector',
+    description: 'Compare canvas against JSON or .tf state',
+    group: 'inspect',
+    icon: IconShield,
+  },
+  {
+    id: 'cost',
+    label: 'Cost BOM',
+    description: 'Estimate monthly & annual cloud spend',
+    group: 'inspect',
+    icon: IconSpark,
+  },
+  {
+    id: 'dict',
+    label: 'Data Dictionary',
+    description: 'Search every table column and foreign key',
+    group: 'inspect',
+    icon: IconSearch,
+  },
+];
 
 const QUICK_SNIPPETS: Record<ArchitectDiagramType, Array<{ label: string; snippet: string }>> = {
   cloud: [
@@ -159,6 +235,26 @@ const QUICK_SNIPPETS: Record<ArchitectDiagramType, Array<{ label: string; snippe
   ],
 };
 
+const COLOR_MODE_OPTIONS: Array<{
+  id: ArchitectDslColorMode;
+  label: string;
+  swatchClass: string;
+}> = [
+  { id: 'pastel', label: 'Pastel', swatchClass: 'bg-indigo-200 border border-indigo-300 dark:bg-indigo-400/35 dark:border-indigo-400/60' },
+  { id: 'bold', label: 'Bold', swatchClass: 'bg-indigo-600 border border-indigo-700 dark:bg-indigo-500 dark:border-indigo-400' },
+  { id: 'outline', label: 'Outline', swatchClass: 'bg-transparent border-2 border-slate-500 dark:border-slate-300' },
+];
+
+const STYLE_MODE_OPTIONS: Array<{
+  id: ArchitectDslStyleMode;
+  label: string;
+  hint: string;
+}> = [
+  { id: 'shadow', label: 'Shadow', hint: 'Subtle depth' },
+  { id: 'plain', label: 'Plain', hint: 'Flat & crisp' },
+  { id: 'watercolor', label: 'Watercolor', hint: 'Soft sketch' },
+];
+
 function upsertDslDirective(source: string, key: string, value: string): string {
   const lines = source.split(/\r?\n/);
   const regex = new RegExp(`^\\s*${key}\\s+\\S+`, 'i');
@@ -207,13 +303,18 @@ export function ArchitectDslPanel({
   onFocusElement,
   onSyncSchemaToAtlas,
 }: ArchitectDslPanelProps) {
+  const panelRootRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
-  const tabStripRef = useRef<HTMLDivElement | null>(null);
+  const wrapScrollRef = useRef<HTMLDivElement | null>(null);
   const lastAutoCompiledDslRef = useRef<string>(dslCode);
 
   const [activeTab, setActiveTab] = useState<DslPanelTab>('dsl');
+  const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+  const [showTemplatesStyleDrawer, setShowTemplatesStyleDrawer] = useState(false);
+  const [wrapLines, setWrapLines] = useState(true);
+
   const [sqlCode, setSqlCode] = useState('');
   const [schemaDialect, setSchemaDialect] = useState<'postgresql' | 'mysql' | 'sqlite'>('postgresql');
   const [prismaCode, setPrismaCode] = useState('');
@@ -224,15 +325,45 @@ export function ArchitectDslPanel({
   const [baselineSchemaDoc, setBaselineSchemaDoc] = useState<SchemaDocument | null>(null);
 
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [statusTone, setStatusTone] = useState<'info' | 'success' | 'error'>('info');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isAnalyzingImage, setIsAnalyzingImage] = useState(false);
   const [autoSync, setAutoSync] = useState(true);
 
-  // Parse Eraser DSL
+  const setNotice = (message: string | null, tone: 'info' | 'success' | 'error' = 'info') => {
+    setImportStatus(message);
+    setStatusTone(tone);
+  };
+
+  // Close open popovers on outside click or Escape
+  useEffect(() => {
+    if (!openMenu) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (!panelRootRef.current) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-dsl-menu-root="true"]')) return;
+      setOpenMenu(null);
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpenMenu(null);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenu]);
+
+  // Parse Calque DSL
   const parsed = useMemo(() => parseArchitectDsl(dslCode), [dslCode]);
   const errorLineSet = useMemo(() => new Set(parsed.errors.map((e) => e.line)), [parsed.errors]);
   const overrideCount = Object.keys(manualOverrides).length;
-  const lineCount = useMemo(() => Math.max(12, dslCode.split(/\r?\n/).length), [dslCode]);
+  const dslLines = useMemo(() => dslCode.split(/\r?\n/), [dslCode]);
+  const lineCount = Math.max(12, dslLines.length);
 
   // Derive Schema Document from canvas elements
   const currentSchemaDoc = useMemo(() => {
@@ -258,16 +389,20 @@ export function ArchitectDslPanel({
   const handleJumpToDslLine = (lineNumber: number) => {
     const ta = textareaRef.current;
     if (!ta) return;
-    const lines = dslCode.split(/\r?\n/);
-    const idx = Math.max(0, Math.min(lines.length - 1, lineNumber - 1));
+    const idx = Math.max(0, Math.min(dslLines.length - 1, lineNumber - 1));
     let startOffset = 0;
     for (let i = 0; i < idx; i++) {
-      startOffset += lines[i].length + 1;
+      startOffset += dslLines[i].length + 1;
     }
-    const endOffset = startOffset + (lines[idx]?.length || 0);
-    const scrollTarget = Math.max(0, (idx - 2) * 18.4);
-    ta.scrollTop = scrollTarget;
-    if (gutterRef.current) gutterRef.current.scrollTop = scrollTarget;
+    const endOffset = startOffset + (dslLines[idx]?.length || 0);
+    if (wrapLines && wrapScrollRef.current) {
+      const targetRow = wrapScrollRef.current.querySelector<HTMLElement>(`[data-dsl-line="${idx + 1}"]`);
+      targetRow?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } else {
+      const scrollTarget = Math.max(0, (idx - 2) * 19.8);
+      ta.scrollTop = scrollTarget;
+      if (gutterRef.current) gutterRef.current.scrollTop = scrollTarget;
+    }
     ta.focus();
     ta.setSelectionRange(startOffset, endOffset);
   };
@@ -280,7 +415,7 @@ export function ArchitectDslPanel({
     }
   };
 
-  // Auto-seed SQL & Prisma code when switching tabs if empty
+  // Auto-seed SQL, Prisma & DBML code when switching tabs if empty
   useEffect(() => {
     if (activeTab === 'sql' && !sqlCode.trim()) {
       if (currentSchemaDoc.tables.length > 0) {
@@ -349,7 +484,7 @@ model Team {
       manualOverrides: resetOverrides ? {} : manualOverrides,
     });
     if (compiled.elements.length === 0) {
-      setImportStatus('Add at least one node, entity, or message to compile onto the canvas.');
+      setNotice('Add at least one node, entity, or message to compile onto the canvas.', 'error');
       return;
     }
     const typeName = DIAGRAM_TYPE_LABELS[compiled.parsed.diagramType];
@@ -365,53 +500,48 @@ model Team {
           ? `Compiled ${typeName} (preserved ${compiled.appliedOverrideCount} manual positions)`
           : `Compiled ${typeName} (${compiled.elements.length} vector elements)`),
     });
-    setImportStatus(null);
+    setNotice(null);
   };
 
-  // Compile SQL directly to Canvas
   const handleCompileSqlToCanvas = () => {
     try {
       const generatedDsl = convertSqlToEraserDsl(sqlCode, schemaDialect);
       onChangeDslCode(generatedDsl);
       compileSource(generatedDsl, true, `Compiled SQL DDL schema to ERD canvas`);
-      setImportStatus(`Successfully compiled ${schemaDialect.toUpperCase()} DDL to visual ERD!`);
+      setNotice(`Compiled ${schemaDialect.toUpperCase()} DDL to visual ERD.`, 'success');
     } catch (e: any) {
-      setImportStatus(`SQL Parse Error: ${e.message || 'Check syntax'}`);
+      setNotice(`SQL parse error: ${e.message || 'Check syntax'}`, 'error');
     }
   };
 
-  // Compile Prisma directly to Canvas
   const handleCompilePrismaToCanvas = () => {
     try {
       const generatedDsl = convertPrismaToEraserDsl(prismaCode);
       onChangeDslCode(generatedDsl);
       compileSource(generatedDsl, true, `Compiled Prisma schema to ERD canvas`);
-      setImportStatus(`Successfully compiled Prisma schema to visual ERD!`);
+      setNotice('Compiled Prisma schema to visual ERD.', 'success');
     } catch (e: any) {
-      setImportStatus(`Prisma Parse Error: ${e.message || 'Check syntax'}`);
+      setNotice(`Prisma parse error: ${e.message || 'Check syntax'}`, 'error');
     }
   };
 
-  // Compile DBML directly to Canvas
   const handleCompileDbmlToCanvas = () => {
     try {
       const generatedDsl = convertDbmlToEraserDsl(dbmlCode);
       onChangeDslCode(generatedDsl);
       compileSource(generatedDsl, true, `Compiled DBML schema to ERD canvas`);
-      setImportStatus(`Successfully compiled DBML schema to visual ERD!`);
+      setNotice('Compiled DBML schema to visual ERD.', 'success');
     } catch (e: any) {
-      setImportStatus(`DBML Parse Error: ${e.message || 'Check syntax'}`);
+      setNotice(`DBML parse error: ${e.message || 'Check syntax'}`, 'error');
     }
   };
 
-  // Copy helper
   const handleCopy = (text: string, key: string) => {
     navigator.clipboard.writeText(text);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  // Download helper
   const handleDownload = (text: string, filename: string, mimeType = 'text/plain') => {
     const blob = new Blob([text], { type: mimeType });
     const url = URL.createObjectURL(blob);
@@ -444,7 +574,10 @@ model Team {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dslCode, autoSync, activeTab]);
 
-  const handleDirectiveToggle = (key: 'colorMode' | 'styleMode', val: ArchitectDslColorMode | ArchitectDslStyleMode) => {
+  const handleDirectiveToggle = (
+    key: 'colorMode' | 'styleMode',
+    val: ArchitectDslColorMode | ArchitectDslStyleMode
+  ) => {
     const updated = upsertDslDirective(dslCode, key, val);
     onChangeDslCode(updated);
     compileSource(updated, false, `Applied ${key}: ${val}`);
@@ -473,6 +606,37 @@ model Team {
     onChangeDslCode(next);
     ta?.focus();
   };
+
+  // Cloud Cost BOM Estimate
+  const costEstimate = useMemo(() => {
+    const billableNodes = extractBillableCloudNodes(liveElements);
+    return estimateCloudCost(billableNodes);
+  }, [liveElements]);
+
+  // Terraform HCL Scaffold
+  const terraformCode = useMemo(
+    () => generateTerraformHcl(liveElements, boardTitle),
+    [liveElements, boardTitle]
+  );
+
+  // Column-Level Data Dictionary
+  const dictionaryRows = useMemo(
+    () => extractDataDictionaryRows(liveElements),
+    [liveElements]
+  );
+
+  const filteredDictionaryRows = useMemo(() => {
+    const q = dictSearch.trim().toLowerCase();
+    if (!q) return dictionaryRows;
+    return dictionaryRows.filter(
+      (r) =>
+        r.tableName.toLowerCase().includes(q) ||
+        r.columnName.toLowerCase().includes(q) ||
+        r.dataType.toLowerCase().includes(q) ||
+        r.constraint.toLowerCase().includes(q) ||
+        (r.referencesTarget && r.referencesTarget.toLowerCase().includes(q))
+    );
+  }, [dictionaryRows, dictSearch]);
 
   const handleExportBundle = () => {
     const slug = (boardTitle || 'architecture')
@@ -516,7 +680,7 @@ model Team {
       ),
     ];
     handleDownload(bundleSections.join('\n'), `${slug || 'architecture'}-bundle.md`, 'text/markdown');
-    setImportStatus('Exported complete Architecture Bundle (.md).');
+    setNotice('Exported Architecture Bundle (.md).', 'success');
   };
 
   const handleSyncFromCanvas = () => {
@@ -526,11 +690,11 @@ model Team {
       setSqlCode(generateSqlDdl(currentSchemaDoc, schemaDialect));
       setPrismaCode(generatePrismaSchema(currentSchemaDoc, schemaDialect));
     }
-    setImportStatus('Synced live canvas topology into Diagram-as-Code and Schemas.');
+    setNotice('Pulled latest canvas shapes into code.', 'success');
   };
 
   const handleInfraFileUpload = async (file: File) => {
-    setImportStatus(null);
+    setNotice(null);
     const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name);
 
     if (isImage) {
@@ -557,15 +721,16 @@ model Team {
           if (typeof data.dslCode === 'string' && data.dslCode.trim()) {
             onChangeDslCode(data.dslCode.trim());
             compileSource(data.dslCode.trim(), true, `Converted ${file.name} into editable DSL`);
-            setImportStatus(`Converted ${file.name} into editable Calque Architecture DSL.`);
+            setNotice(`Converted ${file.name} into editable DSL.`, 'success');
             return;
           }
         }
-        setImportStatus(
-          'Image uploaded — server AI image-to-diagram endpoint is inactive in local preview. Import .tf, .yml, .sql, or .mmd for instant parsing.'
+        setNotice(
+          'Image uploaded — import .tf, .yml, .sql, or .mmd for instant local parsing.',
+          'info'
         );
       } catch {
-        setImportStatus('Could not convert image automatically. Try importing a .tf, .yml, .sql, or .mmd file.');
+        setNotice('Could not convert image automatically. Try .tf, .yml, .sql, or .mmd.', 'error');
       } finally {
         setIsAnalyzingImage(false);
       }
@@ -585,7 +750,7 @@ model Team {
           resetOverrides: true,
           summary: `Imported SQL DDL schema (${erdElements.length} ERD elements) from ${file.name}`,
         });
-        setImportStatus(`Imported SQL DDL from ${file.name} directly into native ERD tables.`);
+        setNotice(`Imported SQL DDL from ${file.name} into ERD tables.`, 'success');
         return;
       }
     }
@@ -598,7 +763,7 @@ model Team {
           resetOverrides: true,
           summary: `Imported Mermaid diagram (${mmdElements.length} elements) from ${file.name}`,
         });
-        setImportStatus(`Imported Mermaid syntax from ${file.name} directly onto canvas.`);
+        setNotice(`Imported Mermaid diagram from ${file.name}.`, 'success');
         return;
       }
     }
@@ -607,9 +772,12 @@ model Team {
     if (res.dslCode) {
       onChangeDslCode(res.dslCode);
       compileSource(res.dslCode, true, res.summary);
-      setImportStatus(res.summary);
+      setNotice(res.summary, 'success');
     } else {
-      setImportStatus(`Unrecognized file format (${file.name}). Supported: OpenAPI .yaml/.json, .tf, docker-compose.yml, K8s .yaml, .sql, .mmd, .dsl.`);
+      setNotice(
+        `Unrecognized file (${file.name}). Supported: OpenAPI, .tf, Compose, K8s, .sql, .mmd, .dsl.`,
+        'error'
+      );
     }
   };
 
@@ -655,170 +823,268 @@ model Team {
     return detectArchitectureDrift(diagramResources, parsedInfra.resources);
   }, [parsedInfra, liveElements]);
 
-  // Cloud Cost BOM Estimate (billable cloud nodes only — excludes VPC zones, legends, status pills, ERD tables, users)
-  const costEstimate = useMemo(() => {
-    const billableNodes = extractBillableCloudNodes(liveElements);
-    return estimateCloudCost(billableNodes);
-  }, [liveElements]);
+  const activeFormat = FORMAT_OPTIONS.find((f) => f.id === activeTab) || FORMAT_OPTIONS[0];
+  const ActiveFormatIcon = activeFormat.icon;
+  const schemaFormats = FORMAT_OPTIONS.filter((f) => f.group === 'schema');
+  const inspectFormats = FORMAT_OPTIONS.filter((f) => f.group === 'inspect');
 
-  // Terraform HCL Scaffold
-  const terraformCode = useMemo(
-    () => generateTerraformHcl(liveElements, boardTitle),
-    [liveElements, boardTitle]
-  );
+  const headerStatText =
+    activeTab === 'dsl'
+      ? statsSummary
+      : activeTab === 'sql' || activeTab === 'prisma' || activeTab === 'drizzle'
+      ? `${currentSchemaDoc.tables.length} tables · ${currentSchemaDoc.relationships.length} fks`
+      : activeTab === 'terraform'
+      ? `${extractBillableCloudNodes(liveElements).length} resources`
+      : activeTab === 'cost'
+      ? `$${costEstimate.totalMonthly.toFixed(0)}/mo`
+      : activeTab === 'dict'
+      ? `${dictionaryRows.length} cols`
+      : driftResult
+      ? `${driftResult.driftScore}% match`
+      : '—';
 
-  // Column-Level Data Dictionary
-  const dictionaryRows = useMemo(
-    () => extractDataDictionaryRows(liveElements),
-    [liveElements]
-  );
+  const neutralBtnClass =
+    'inline-flex items-center justify-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40';
 
-  const filteredDictionaryRows = useMemo(() => {
-    const q = dictSearch.trim().toLowerCase();
-    if (!q) return dictionaryRows;
-    return dictionaryRows.filter(
-      (r) =>
-        r.tableName.toLowerCase().includes(q) ||
-        r.columnName.toLowerCase().includes(q) ||
-        r.dataType.toLowerCase().includes(q) ||
-        r.constraint.toLowerCase().includes(q) ||
-        (r.referencesTarget && r.referencesTarget.toLowerCase().includes(q))
-    );
-  }, [dictionaryRows, dictSearch]);
+  const activeStyleDot =
+    COLOR_MODE_OPTIONS.find((c) => c.id === parsed.colorMode)?.swatchClass ||
+    'bg-indigo-200 border border-indigo-300';
 
   return (
     <div
+      ref={panelRootRef}
       data-testid="architect-dsl-panel"
-      className="h-full flex flex-col bg-[var(--velum-surface)] text-[var(--velum-ink)]"
+      className="h-full flex flex-col bg-white dark:bg-[#14161b] text-slate-900 dark:text-slate-100"
     >
-      {/* Tab Switcher: Single-row horizontally scrollable 8-tab strip with chevrons + tooltips */}
-      <div className="px-2.5 pt-2 pb-2 border-b border-[var(--velum-border)] shrink-0 space-y-1">
-        <div className="flex items-center gap-1">
+      {/* Row 1: Unified Format Selector + Quiet Inline Summary */}
+      <div className="px-3 py-2.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-white dark:bg-[#14161b]">
+        <div className="relative min-w-0" data-dsl-menu-root="true">
           <button
             type="button"
-            aria-label="Scroll schema tabs left"
-            onClick={() => tabStripRef.current?.scrollBy({ left: -120, behavior: 'smooth' })}
-            className="w-5 h-6 rounded-[4px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] shrink-0 cursor-pointer"
+            data-testid="schema-format-trigger"
+            aria-haspopup="listbox"
+            aria-expanded={openMenu === 'format'}
+            onClick={() => setOpenMenu((m) => (m === 'format' ? null : 'format'))}
+            className="h-8 pl-2.5 pr-2 rounded-md border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-[12.5px] font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2 cursor-pointer transition-colors max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40"
           >
-            <IconChevronLeft className="w-3 h-3" />
+            <ActiveFormatIcon className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <span className="truncate">{activeFormat.label}</span>
+            <IconChevronDown
+              className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${
+                openMenu === 'format' ? 'rotate-180' : ''
+              }`}
+            />
           </button>
 
-          <div
-            ref={tabStripRef}
-            data-testid="schema-tab-strip"
-            className="flex-1 min-w-0 flex items-center gap-0.5 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] overflow-x-auto no-scrollbar"
-          >
-            {(
-              [
-                { id: 'dsl' as DslPanelTab, label: 'DSL', title: 'Architecture & ERD Diagram-as-Code', icon: IconCode },
-                { id: 'sql' as DslPanelTab, label: 'SQL DDL', title: 'SQL DDL & ALTER TABLE Migration Diff', icon: IconDatabase },
-                { id: 'prisma' as DslPanelTab, label: 'Prisma', title: 'Prisma schema.prisma generator & compiler', icon: IconDatabase },
-                { id: 'drizzle' as DslPanelTab, label: 'Drizzle', title: 'Drizzle ORM & DBML schema export', icon: IconCode },
-                { id: 'terraform' as DslPanelTab, label: 'Terraform', title: 'AWS Terraform HCL Scaffold', icon: IconCode },
-                { id: 'drift' as DslPanelTab, label: 'Drift', title: 'Infrastructure Drift Detector', icon: IconShield },
-                { id: 'cost' as DslPanelTab, label: 'BOM', title: 'Cloud Cost BOM & Atlas Sync', icon: IconSpark },
-                { id: 'dict' as DslPanelTab, label: 'Dict', title: 'Column Data Dictionary', icon: IconDatabase },
-              ] as const
-            ).map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  title={tab.title}
-                  data-testid={`schema-tab-${tab.id}`}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`h-6 px-2 rounded-[4px] text-[11px] font-medium inline-flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap transition-colors ${
-                    isActive
-                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/45 font-semibold shadow-xs'
-                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] border border-transparent'
-                  }`}
-                >
-                  <Icon className="w-3 h-3 shrink-0" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          {openMenu === 'format' && (
+            <div
+              role="listbox"
+              aria-label="Select code or schema view"
+              data-testid="schema-tab-strip"
+              className="absolute left-0 top-full mt-1.5 w-[272px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a1d24] shadow-lg shadow-slate-900/10 dark:shadow-black/50 p-1.5 z-50"
+            >
+              <div className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-slate-400 dark:text-slate-500">
+                Diagram &amp; Schema
+              </div>
+              {schemaFormats.map((item) => {
+                const ItemIcon = item.icon;
+                const isSelected = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    data-testid={`schema-tab-${item.id}`}
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setOpenMenu(null);
+                    }}
+                    className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-lg text-left cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200'
+                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    <ItemIcon
+                      className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
+                        isSelected ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-500'
+                      }`}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[12px] font-semibold leading-tight flex items-center justify-between gap-2">
+                        <span>{item.label}</span>
+                        {isSelected && <IconCheck className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                        {item.description}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
 
-          <button
-            type="button"
-            aria-label="Scroll schema tabs right"
-            onClick={() => tabStripRef.current?.scrollBy({ left: 120, behavior: 'smooth' })}
-            className="w-5 h-6 rounded-[4px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] shrink-0 cursor-pointer"
-          >
-            <IconChevronRight className="w-3 h-3" />
-          </button>
+              <div className="my-1.5 border-t border-slate-100 dark:border-slate-800" />
+              <div className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-slate-400 dark:text-slate-500">
+                Inspect &amp; Plan
+              </div>
+              {inspectFormats.map((item) => {
+                const ItemIcon = item.icon;
+                const isSelected = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    data-testid={`schema-tab-${item.id}`}
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setOpenMenu(null);
+                    }}
+                    className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-lg text-left cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200'
+                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    <ItemIcon
+                      className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
+                        isSelected ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-500'
+                      }`}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[12px] font-semibold leading-tight flex items-center justify-between gap-2">
+                        <span>{item.label}</span>
+                        {isSelected && <IconCheck className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                        {item.description}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center justify-between px-1">
-          <span className="text-[11px] font-mono uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
-            {DIAGRAM_TYPE_LABELS[parsed.diagramType]}
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+            {headerStatText}
           </span>
-          <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] shrink-0">
-            {activeTab === 'dsl'
-              ? statsSummary
-              : activeTab === 'sql' || activeTab === 'prisma' || activeTab === 'drizzle'
-              ? `${currentSchemaDoc.tables.length} tables · ${currentSchemaDoc.relationships.length} fks`
-              : activeTab === 'terraform'
-              ? `${extractBillableCloudNodes(liveElements).length} resources`
-              : activeTab === 'cost'
-              ? `$${costEstimate.totalMonthly.toFixed(0)}/mo`
-              : activeTab === 'dict'
-              ? `${dictionaryRows.length} cols`
-              : driftResult
-              ? `${driftResult.driftScore}% match`
-              : '—'}
-          </span>
+          {activeTab === 'dsl' && (
+            <button
+              type="button"
+              data-testid="architect-dsl-autosync-toggle"
+              aria-pressed={autoSync}
+              title={autoSync ? 'Auto-compile changes to canvas is on' : 'Auto-compile paused — click Compile to update canvas'}
+              onClick={() => setAutoSync((v) => !v)}
+              className={`h-6.5 px-2 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 ${
+                autoSync
+                  ? 'border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
+                  : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  autoSync ? 'bg-indigo-600 dark:bg-indigo-400' : 'bg-slate-400 dark:bg-slate-500'
+                }`}
+              />
+              <span>Live</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* TAB 1: ERASER DSL */}
+      {/* TAB 1: CALQUE DSL */}
       {activeTab === 'dsl' && (
         <div className="flex-1 min-h-0 flex flex-col">
-          {/* Presets & Directives */}
-          <div className="px-3 py-2 border-b border-[var(--velum-border)] space-y-1.5 shrink-0 bg-[var(--velum-surface-muted)]/20">
-            <div className="flex flex-wrap items-center gap-1">
-              {ARCHITECT_DSL_PRESETS.map((preset) => (
+          {/* Row 2: Slim Single-Line Toolbar — Insert, Templates & Styles Drawer Toggle, Import, Wrap */}
+          <div className="relative px-3 py-1.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 flex items-center justify-between gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 min-w-0">
+              {/* Insert Snippets Popover */}
+              <div data-dsl-menu-root="true">
                 <button
-                  key={preset.id}
                   type="button"
-                  data-testid={`architect-dsl-preset-${preset.id}`}
-                  onClick={() => {
-                    onChangeDslCode(preset.code);
-                    compileSource(preset.code, true, `Loaded ${preset.label} blueprint`);
-                    setImportStatus(`Loaded "${preset.label}" (${DIAGRAM_TYPE_LABELS[preset.diagramType]}).`);
-                  }}
-                  className="h-5.5 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer transition-colors"
+                  data-testid="dsl-insert-trigger"
+                  aria-haspopup="menu"
+                  aria-expanded={openMenu === 'insert'}
+                  onClick={() => setOpenMenu((m) => (m === 'insert' ? null : 'insert'))}
+                  className={`${neutralBtnClass} h-7 px-2 gap-1 text-[11.5px] font-medium ${
+                    openMenu === 'insert'
+                      ? 'border-indigo-300 dark:border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300'
+                      : ''
+                  }`}
                 >
-                  {preset.label}
+                  <span>Insert</span>
+                  <IconChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400 shrink-0" />
                 </button>
-              ))}
+
+                {openMenu === 'insert' && (
+                  <div
+                    role="menu"
+                    aria-label="Insert DSL snippets"
+                    className="absolute left-3 top-full mt-1.5 w-[212px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1a1d24] shadow-lg shadow-slate-900/10 dark:shadow-black/50 p-1.5 z-50"
+                  >
+                    <div className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
+                      Quick Snippets
+                    </div>
+                    {QUICK_SNIPPETS[parsed.diagramType].map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          handleInsertSnippet(item.snippet);
+                          setOpenMenu(null);
+                        }}
+                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left text-[12px] font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/80 cursor-pointer transition-colors"
+                      >
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Unified Templates & Styles Collapsible Drawer Toggle */}
               <button
                 type="button"
-                data-testid="dsl-load-openapi-btn"
+                data-testid="dsl-templates-styles-toggle"
+                aria-expanded={showTemplatesStyleDrawer}
+                aria-controls="dsl-templates-styles-drawer"
                 onClick={() => {
-                  const res = parseOpenApiToDsl(SAMPLE_OPENAPI_SPEC, 'velum-payments-openapi.yaml');
-                  if (res.dslCode) {
-                    onChangeDslCode(res.dslCode);
-                    compileSource(res.dslCode, true, res.summary);
-                    setImportStatus(res.summary);
-                  }
+                  setOpenMenu(null);
+                  setShowTemplatesStyleDrawer((prev) => !prev);
                 }}
-                className="h-5.5 px-2 rounded-[6px] border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/18 text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+                className={`${neutralBtnClass} h-7 px-2 gap-1.5 text-[11.5px] font-medium ${
+                  showTemplatesStyleDrawer
+                    ? 'border-indigo-300 dark:border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300'
+                    : ''
+                }`}
               >
-                OpenAPI 3.0
+                <span className={`w-2 h-2 rounded-full shrink-0 ${activeStyleDot}`} />
+                <IconLayers className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                <span className="truncate">Templates &amp; Styles</span>
+                <IconChevronDown
+                  className={`w-3 h-3 text-slate-500 dark:text-slate-400 shrink-0 transition-transform ${
+                    showTemplatesStyleDrawer ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
+
+              {/* Import Button */}
               <button
                 type="button"
                 data-testid="architect-file-import-btn"
+                aria-label="Import file"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isAnalyzingImage}
-                className="h-5.5 px-2 rounded-[6px] border border-[var(--velum-accent)]/40 bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] hover:opacity-90 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-opacity"
+                title="Import OpenAPI, Terraform, Compose, K8s, SQL, Mermaid, or image"
+                className={`${neutralBtnClass} h-7 w-7 shrink-0 disabled:opacity-50`}
               >
-                <IconUpload className="w-3 h-3" />
-                <span>{isAnalyzingImage ? 'Parsing...' : 'Import'}</span>
+                <IconUpload className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
               </button>
               <input
                 ref={fileInputRef}
@@ -834,144 +1100,258 @@ model Team {
               />
             </div>
 
-            {/* Eraser Style Controls: Color Mode & Style Mode */}
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
-                {(['pastel', 'bold', 'outline'] as const).map((cm) => (
-                  <button
-                    key={cm}
-                    type="button"
-                    onClick={() => handleDirectiveToggle('colorMode', cm)}
-                    className={`h-4.5 px-1.5 rounded-[3.5px] text-[11px] font-medium capitalize cursor-pointer transition-colors ${
-                      parsed.colorMode === cm
-                        ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold'
-                        : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    {cm}
-                  </button>
-                ))}
-              </div>
-
-              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
-                {(['shadow', 'plain', 'watercolor'] as const).map((sm) => (
-                  <button
-                    key={sm}
-                    type="button"
-                    onClick={() => handleDirectiveToggle('styleMode', sm)}
-                    className={`h-4.5 px-1.5 rounded-[3.5px] text-[11px] font-medium capitalize cursor-pointer transition-colors ${
-                      parsed.styleMode === sm
-                        ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold'
-                        : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    {sm}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Quick-Insert Strip */}
-          <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 flex items-center justify-between gap-1.5 shrink-0 overflow-x-auto no-scrollbar">
-            <div className="flex items-center gap-1 shrink-0">
-              {QUICK_SNIPPETS[parsed.diagramType].map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  onClick={() => handleInsertSnippet(item.snippet)}
-                  className="h-5 px-1.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] font-mono text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] whitespace-nowrap cursor-pointer"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
             <button
               type="button"
-              data-testid="architect-dsl-autosync-toggle"
-              onClick={() => setAutoSync((v) => !v)}
-              className={`h-5 px-1.5 rounded-[4px] font-mono text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
-                autoSync
-                  ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                  : 'border-[var(--velum-border)] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+              data-testid="dsl-wrap-toggle"
+              aria-pressed={wrapLines}
+              title={wrapLines ? 'Disable line wrapping' : 'Wrap long lines inside the editor'}
+              onClick={() => setWrapLines((w) => !w)}
+              className={`h-7 px-2 rounded-md border text-[11px] font-medium shrink-0 cursor-pointer transition-colors ${
+                wrapLines
+                  ? 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100'
+                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800/60'
               }`}
             >
-              Live {autoSync ? 'ON' : 'OFF'}
+              Wrap
             </button>
           </div>
 
-          {/* Code Editor */}
-          <div className="flex-1 min-h-0 flex bg-[var(--velum-bg)]/55 overflow-hidden">
+          {/* Inline Collapsible Templates & Styles Drawer (Zero Popover Clipping) */}
+          {showTemplatesStyleDrawer && (
             <div
-              ref={gutterRef}
-              aria-hidden="true"
-              className="w-8 py-3 pr-1.5 text-right font-mono-tabular text-[11px] leading-[1.6] text-[var(--velum-ink-muted)]/65 bg-[var(--velum-surface-muted)]/40 border-r border-[var(--velum-border)]/70 select-none overflow-hidden shrink-0"
+              id="dsl-templates-styles-drawer"
+              data-testid="dsl-templates-styles-drawer"
+              className="border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/90 dark:bg-[#12141a] px-3 py-2.5 space-y-3 max-h-[280px] overflow-y-auto velum-thin-scroll shrink-0"
             >
-              {Array.from({ length: lineCount }, (_, idx) => {
-                const ln = idx + 1;
-                const hasError = errorLineSet.has(ln);
-                return (
-                  <div
-                    key={idx}
-                    className={
-                      hasError
-                        ? 'bg-rose-500/20 text-rose-600 dark:text-rose-300 font-bold pr-0.5 rounded-l-[2px]'
-                        : ''
-                    }
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
+                    Starter Blueprints
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="dsl-load-openapi-btn"
+                    onClick={() => {
+                      const res = parseOpenApiToDsl(SAMPLE_OPENAPI_SPEC, 'velum-payments-openapi.yaml');
+                      if (res.dslCode) {
+                        onChangeDslCode(res.dslCode);
+                        compileSource(res.dslCode, true, res.summary);
+                        setNotice('Loaded sample OpenAPI 3.0 specification.', 'success');
+                      }
+                      setShowTemplatesStyleDrawer(false);
+                    }}
+                    className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
                   >
-                    {ln}
-                  </div>
-                );
-              })}
-            </div>
-            <textarea
-              ref={textareaRef}
-              data-testid="architect-dsl-textarea"
-              aria-label="Calque Architecture DSL Editor"
-              spellCheck={false}
-              value={dslCode}
-              onScroll={(e) => {
-                if (gutterRef.current) {
-                  gutterRef.current.scrollTop = e.currentTarget.scrollTop;
-                }
-              }}
-              onChange={(e) => onChangeDslCode(e.target.value)}
-              placeholder={`// Write Calque Architecture DSL (Cloud, ERD, Sequence, or Flowchart)\nVPC [color: blue] {\n  API [icon: gateway, subtitle: "Envoy"]\n  DB [icon: postgres, subtitle: "PostgreSQL 16"]\n}\nAPI > DB: SQL`}
-              className="flex-1 w-full resize-none px-3 py-3 bg-transparent font-mono text-[11.5px] leading-[1.6] text-[var(--velum-ink)] focus:outline-none velum-thin-scroll whitespace-pre"
-            />
-          </div>
+                    Load OpenAPI 3.0
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {ARCHITECT_DSL_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      data-testid={`architect-dsl-preset-${preset.id}`}
+                      onClick={() => {
+                        onChangeDslCode(preset.code);
+                        compileSource(preset.code, true, `Loaded ${preset.label} blueprint`);
+                        setNotice(`Loaded "${preset.label}" template.`, 'success');
+                        setShowTemplatesStyleDrawer(false);
+                      }}
+                      className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-md border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-600 text-left cursor-pointer transition-colors"
+                    >
+                      <span className="text-[11.5px] font-medium text-slate-800 dark:text-slate-200 truncate">
+                        {preset.label}
+                      </span>
+                      <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 shrink-0">
+                        {DIAGRAM_TYPE_SHORT[preset.diagramType]}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          {/* Errors or Notices */}
+              <div className="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400 shrink-0 w-20">
+                    Color Theme
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5 flex-1">
+                    {COLOR_MODE_OPTIONS.map((opt) => {
+                      const isSelected = parsed.colorMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => handleDirectiveToggle('colorMode', opt.id)}
+                          className={`h-7 px-2 rounded border text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                            isSelected
+                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${opt.swatchClass}`} />
+                          <span className="whitespace-nowrap">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400 shrink-0 w-20">
+                    Surface
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5 flex-1">
+                    {STYLE_MODE_OPTIONS.map((opt) => {
+                      const isSelected = parsed.styleMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => handleDirectiveToggle('styleMode', opt.id)}
+                          title={opt.hint}
+                          className={`h-7 px-2 rounded border text-[11px] font-medium flex items-center justify-center cursor-pointer transition-colors ${
+                            isSelected
+                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold'
+                              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          <span className="whitespace-nowrap">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Code Editor — Spacious, readable, sub-pixel aligned gutter in both Wrap ON and OFF */}
+          {wrapLines ? (
+            <div
+              ref={wrapScrollRef}
+              className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-slate-50/75 dark:bg-[#0e1015] velum-thin-scroll"
+            >
+              <div className="relative min-h-full">
+                {/* Invisible mirror grid drives exact row heights & full-width error highlights */}
+                <div aria-hidden="true" className="min-h-full py-3">
+                  {Array.from({ length: Math.max(lineCount, dslLines.length) }, (_, idx) => {
+                    const ln = idx + 1;
+                    const lineText = dslLines[idx] ?? '';
+                    const hasError = errorLineSet.has(ln);
+                    return (
+                      <div
+                        key={ln}
+                        data-dsl-line={ln}
+                        className={`grid grid-cols-[2.5rem_1fr] ${
+                          hasError ? 'bg-rose-500/12 dark:bg-rose-500/15' : ''
+                        }`}
+                      >
+                        <span
+                          className={`pr-2.5 text-right font-mono-tabular text-[11px] leading-[19.8px] select-none border-r border-slate-200/80 dark:border-slate-800/90 ${
+                            hasError
+                              ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          {ln}
+                        </span>
+                        <span className="px-3 font-mono text-[12px] leading-[19.8px] whitespace-pre-wrap break-words text-transparent select-none pointer-events-none">
+                          {lineText || ' '}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Live editable textarea aligned directly over column 2 */}
+                <textarea
+                  ref={textareaRef}
+                  data-testid="architect-dsl-textarea"
+                  aria-label="Calque Architecture DSL Editor"
+                  spellCheck={false}
+                  value={dslCode}
+                  onChange={(e) => onChangeDslCode(e.target.value)}
+                  placeholder={`// Write Calque Architecture DSL\nVPC [color: indigo] {\n  API [icon: gateway, subtitle: "Envoy"]\n  DB [icon: postgres, subtitle: "PostgreSQL 16"]\n}\nAPI > DB: SQL`}
+                  className="absolute top-0 bottom-0 left-[2.5rem] w-[calc(100%-2.5rem)] h-full resize-none px-3 py-3 bg-transparent font-mono text-[12px] leading-[19.8px] text-slate-800 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:outline-none whitespace-pre-wrap break-words overflow-hidden"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 min-h-0 flex bg-slate-50/75 dark:bg-[#0e1015] overflow-hidden">
+              <div
+                ref={gutterRef}
+                aria-hidden="true"
+                className="w-10 py-3 pr-2.5 text-right font-mono-tabular text-[11px] leading-[19.8px] text-slate-500 dark:text-slate-400 border-r border-slate-200/80 dark:border-slate-800/90 select-none overflow-hidden shrink-0"
+              >
+                {Array.from({ length: lineCount }, (_, idx) => {
+                  const ln = idx + 1;
+                  const hasError = errorLineSet.has(ln);
+                  return (
+                    <div
+                      key={idx}
+                      className={
+                        hasError
+                          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 font-semibold pr-0.5'
+                          : ''
+                      }
+                    >
+                      {ln}
+                    </div>
+                  );
+                })}
+              </div>
+              <textarea
+                ref={textareaRef}
+                data-testid="architect-dsl-textarea"
+                aria-label="Calque Architecture DSL Editor"
+                spellCheck={false}
+                value={dslCode}
+                onScroll={(e) => {
+                  if (gutterRef.current) {
+                    gutterRef.current.scrollTop = e.currentTarget.scrollTop;
+                  }
+                }}
+                onChange={(e) => onChangeDslCode(e.target.value)}
+                placeholder={`// Write Calque Architecture DSL\nVPC [color: indigo] {\n  API [icon: gateway, subtitle: "Envoy"]\n  DB [icon: postgres, subtitle: "PostgreSQL 16"]\n}\nAPI > DB: SQL`}
+                className="flex-1 w-full resize-none px-3 py-3 bg-transparent font-mono text-[12px] leading-[19.8px] text-slate-800 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-500 focus:outline-none velum-thin-scroll whitespace-pre"
+              />
+            </div>
+          )}
+
+          {/* Syntax Errors */}
           {parsed.errors.length > 0 && (
             <div
               data-testid="dsl-errors-banner"
-              className="px-3 py-2 border-t border-rose-500/35 bg-rose-500/10 text-[11px] text-rose-700 dark:text-rose-200 space-y-1 shrink-0"
+              className="px-3 py-2 border-t border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-[11.5px] text-rose-800 dark:text-rose-200 space-y-1.5 shrink-0"
             >
               {parsed.errors.slice(0, 3).map((err, i) => (
-                <div key={i} className="flex items-center justify-between gap-2 font-mono">
-                  <span className="truncate">
+                <div key={i} className="flex items-center justify-between gap-2">
+                  <span className="truncate font-mono text-[11px]">
                     Line {err.line}: {err.message}
                   </span>
                   <button
                     type="button"
                     data-testid={`dsl-jump-line-${err.line}`}
                     onClick={() => handleJumpToDslLine(err.line)}
-                    className="px-1.5 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+                    className="px-2 py-0.5 rounded border border-rose-300 dark:border-rose-700 bg-white dark:bg-rose-950 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-200 text-[11px] font-semibold shrink-0 cursor-pointer transition-colors"
                   >
-                    Jump to Line {err.line}
+                    Line {err.line}
                   </button>
                 </div>
               ))}
             </div>
           )}
 
+          {/* Calm Manual Layout Override Notice */}
           {overrideCount > 0 && (
             <div
               data-testid="architect-dsl-override-notice"
-              className="px-3 py-1.5 border-t border-amber-500/30 bg-amber-500/10 flex items-center justify-between gap-2 text-[11px] text-amber-800 dark:text-amber-300 shrink-0"
+              className="px-3 py-2 border-t border-amber-200/80 dark:border-amber-800/50 bg-amber-50/90 dark:bg-amber-950/35 flex items-center justify-between gap-2 text-[11.5px] text-amber-900 dark:text-amber-200 shrink-0"
             >
-              <span>
-                <strong>{overrideCount}</strong> manual layout override{overrideCount === 1 ? '' : 's'}
+              <span className="min-w-0 truncate">
+                <strong className="font-semibold tabular-nums">{overrideCount}</strong> manual position
+                {overrideCount === 1 ? '' : 's'} kept
               </span>
               <button
                 type="button"
@@ -979,43 +1359,43 @@ model Team {
                   onResetLayoutOverrides();
                   compileSource(dslCode, true);
                 }}
-                className="px-2 py-0.5 rounded-[6px] bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer shrink-0"
+                className="h-6 px-2.5 rounded-md border border-amber-300 dark:border-amber-700 bg-white dark:bg-amber-950/70 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[11px] font-semibold cursor-pointer shrink-0 transition-colors"
               >
                 Reset Layout
               </button>
             </div>
           )}
 
-          {/* Footer Actions */}
-          <div className="p-2 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center gap-1.5 shrink-0">
+          {/* Clean Unclipped Footer */}
+          <div className="px-3 py-2.5 border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#14161b] flex items-center gap-2 shrink-0">
             <button
               type="button"
               data-testid="architect-dsl-compile-btn"
               onClick={() => compileSource(dslCode, false)}
-              className="flex-1 h-7.5 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+              className="flex-1 min-w-0 h-9 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50"
             >
-              <IconPlay className="w-3.5 h-3.5" />
-              <span>Compile to Canvas</span>
+              <IconPlay className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Compile to Canvas</span>
             </button>
             <button
               type="button"
               data-testid="architect-dsl-sync-canvas-btn"
               title="Pull current canvas shapes into DSL code"
               onClick={handleSyncFromCanvas}
-              className="h-7.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+              className={`${neutralBtnClass} h-9 px-3 rounded-lg text-[12px] font-medium shrink-0`}
             >
-              <IconRefresh className="w-3.5 h-3.5" />
+              <IconRefresh className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span>From Canvas</span>
             </button>
             <button
               type="button"
               data-testid="architect-dsl-bundle-export-btn"
-              title="Export complete Architecture Bundle (DSL, SQL, Prisma, Drizzle, Terraform, BOM)"
+              aria-label="Export Architecture Bundle"
+              title="Export complete Architecture Bundle (.md)"
               onClick={handleExportBundle}
-              className="h-7.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+              className={`${neutralBtnClass} w-9 h-9 rounded-lg shrink-0 text-slate-500 dark:text-slate-400`}
             >
-              <IconDownload className="w-3.5 h-3.5" />
-              <span>Bundle</span>
+              <IconDownload className="w-4 h-4 shrink-0" />
             </button>
           </div>
         </div>
@@ -1024,19 +1404,18 @@ model Team {
       {/* TAB 2: SQL DDL */}
       {activeTab === 'sql' && (
         <div className="flex-1 min-h-0 flex flex-col">
-          <div className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/30 flex items-center justify-between gap-1.5 shrink-0 flex-wrap">
-            <div className="flex items-center gap-1">
-              <span className="text-[11px] text-[var(--velum-ink-muted)]">Dialect:</span>
+          <div className="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 flex items-center justify-between gap-2 flex-wrap shrink-0">
+            <div className="inline-flex items-center p-0.5 rounded-md bg-slate-200/60 dark:bg-slate-800">
               {(['postgresql', 'mysql', 'sqlite'] as const).map((d) => (
                 <button
                   key={d}
                   type="button"
                   data-testid={`schema-dialect-${d}`}
                   onClick={() => handleDialectChange(d)}
-                  className={`h-5 px-1.5 rounded-[4px] text-[11px] uppercase font-semibold cursor-pointer ${
+                  className={`h-6 px-2 rounded text-[11px] uppercase font-semibold cursor-pointer transition-colors ${
                     schemaDialect === d
-                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40'
-                      : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+                      ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
                   {d === 'postgresql' ? 'pg' : d}
@@ -1049,10 +1428,10 @@ model Team {
                 type="button"
                 data-testid="sql-migration-diff-toggle"
                 onClick={() => setSqlViewMode((m) => (m === 'diff' ? 'ddl' : 'diff'))}
-                className={`h-5 px-1.5 rounded border text-[11px] font-semibold cursor-pointer ${
+                className={`h-6 px-2 rounded-md border text-[11px] font-medium cursor-pointer transition-colors ${
                   sqlViewMode === 'diff'
-                    ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                    : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                    ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
               >
                 Diff
@@ -1061,10 +1440,10 @@ model Team {
                 type="button"
                 data-testid="sql-seed-preview-toggle"
                 onClick={() => setSqlViewMode((m) => (m === 'seed' ? 'ddl' : 'seed'))}
-                className={`h-5 px-1.5 rounded border text-[11px] font-semibold cursor-pointer ${
+                className={`h-6 px-2 rounded-md border text-[11px] font-medium cursor-pointer transition-colors ${
                   sqlViewMode === 'seed'
-                    ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                    : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+                    ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
               >
                 Seed
@@ -1077,9 +1456,10 @@ model Team {
                     'sql'
                   )
                 }
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                aria-label="Copy SQL"
+                className={`${neutralBtnClass} h-6 px-2 text-[11px] font-medium`}
               >
-                {copiedKey === 'sql' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
+                {copiedKey === 'sql' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3 text-slate-400" />}
                 <span>{copiedKey === 'sql' ? 'Copied' : 'Copy'}</span>
               </button>
               <button
@@ -1094,49 +1474,48 @@ model Team {
                       : `schema-${schemaDialect}.sql`
                   )
                 }
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                aria-label="Export SQL file"
+                title="Download .sql file"
+                className={`${neutralBtnClass} w-6 h-6`}
               >
-                <IconDownload className="w-3 h-3" />
-                <span>Export</span>
+                <IconDownload className="w-3 h-3 text-slate-400" />
               </button>
             </div>
           </div>
 
           {sqlViewMode === 'diff' ? (
             <div className="flex-1 min-h-0 flex flex-col">
-              <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/20 flex items-center justify-between text-[11px] shrink-0">
-                <span className="text-[var(--velum-ink-secondary)]">
-                  ALTER TABLE Migration Diff ({baselineSchemaDoc?.tables.length || 0} → {currentSchemaDoc.tables.length} tables)
+              <div className="px-3 py-1.5 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#14161b] flex items-center justify-between text-[11px] shrink-0">
+                <span className="text-slate-500 dark:text-slate-400 tabular-nums">
+                  Migration diff ({baselineSchemaDoc?.tables.length || 0} → {currentSchemaDoc.tables.length} tables)
                 </span>
                 <button
                   type="button"
                   data-testid="sql-set-baseline-btn"
                   onClick={() => {
                     setBaselineSchemaDoc(currentSchemaDoc);
-                    setImportStatus('Captured current schema as migration baseline.');
+                    setNotice('Saved current schema as migration baseline.', 'success');
                   }}
-                  className="h-5 px-2 rounded border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:text-[var(--velum-accent)] text-[11px] font-semibold cursor-pointer"
+                  className={`${neutralBtnClass} h-6 px-2 text-[11px] font-medium`}
                 >
                   Set Baseline
                 </button>
               </div>
               <pre
                 data-testid="sql-migration-diff-preview"
-                className="flex-1 w-full p-3 bg-[var(--velum-bg)]/55 font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] overflow-y-auto velum-thin-scroll whitespace-pre-wrap break-words"
+                className="flex-1 w-full p-3 bg-slate-50/75 dark:bg-[#0e1015] font-mono text-[11.5px] leading-[1.65] text-slate-800 dark:text-slate-100 overflow-y-auto velum-thin-scroll whitespace-pre-wrap break-words"
               >
                 {migrationSql}
               </pre>
             </div>
           ) : sqlViewMode === 'seed' ? (
             <div className="flex-1 min-h-0 flex flex-col">
-              <div className="px-3 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/20 flex items-center justify-between text-[11px] shrink-0">
-                <span className="text-[var(--velum-ink-secondary)]">
-                  Sample INSERT Seed Preview (3 rows / table)
-                </span>
+              <div className="px-3 py-1.5 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#14161b] text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                Sample INSERT seed preview (3 rows per table)
               </div>
               <pre
                 data-testid="sql-seed-preview"
-                className="flex-1 w-full p-3 bg-[var(--velum-bg)]/55 font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] overflow-y-auto velum-thin-scroll whitespace-pre-wrap break-words"
+                className="flex-1 w-full p-3 bg-slate-50/75 dark:bg-[#0e1015] font-mono text-[11.5px] leading-[1.65] text-slate-800 dark:text-slate-100 overflow-y-auto velum-thin-scroll whitespace-pre-wrap break-words"
               >
                 {sampleSeedSql}
               </pre>
@@ -1148,16 +1527,16 @@ model Team {
               spellCheck={false}
               value={sqlCode}
               onChange={(e) => setSqlCode(e.target.value)}
-              className="flex-1 w-full resize-none p-3 bg-[var(--velum-bg)]/55 font-mono text-[11.5px] leading-[1.6] text-[var(--velum-ink)] focus:outline-none velum-thin-scroll whitespace-pre"
+              className="flex-1 w-full resize-none p-3 bg-slate-50/75 dark:bg-[#0e1015] font-mono text-[12px] leading-[1.65] text-slate-800 dark:text-slate-100 focus:outline-none velum-thin-scroll whitespace-pre-wrap break-words"
             />
           )}
 
-          <div className="p-2 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center gap-1.5 shrink-0">
+          <div className="px-3 py-2.5 border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#14161b] flex items-center gap-2 shrink-0">
             <button
               type="button"
               data-testid="compile-sql-btn"
               onClick={handleCompileSqlToCanvas}
-              className="flex-1 h-7.5 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 h-9 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
               <IconPlay className="w-3.5 h-3.5" />
               <span>Compile SQL to Canvas</span>
@@ -1167,13 +1546,13 @@ model Team {
               onClick={() => {
                 if (currentSchemaDoc.tables.length > 0) {
                   setSqlCode(generateSqlDdl(currentSchemaDoc, schemaDialect));
-                  setImportStatus('Re-generated SQL from live canvas tables.');
+                  setNotice('Re-generated SQL from canvas tables.', 'success');
                 }
               }}
-              className="h-7.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer shrink-0"
+              className={`${neutralBtnClass} h-9 px-3 rounded-lg text-[12px] font-medium shrink-0`}
             >
-              <IconRefresh className="w-3.5 h-3.5" />
-              <span>Pull Canvas</span>
+              <IconRefresh className="w-3.5 h-3.5 text-slate-400" />
+              <span>From Canvas</span>
             </button>
           </div>
         </div>
@@ -1182,19 +1561,19 @@ model Team {
       {/* TAB 3: PRISMA */}
       {activeTab === 'prisma' && (
         <div className="flex-1 min-h-0 flex flex-col">
-          <div className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/30 flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-[var(--velum-ink-secondary)] font-medium">schema.prisma</span>
-              <div className="flex items-center gap-0.5">
+          <div className="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[11.5px] font-medium text-slate-700 dark:text-slate-300">schema.prisma</span>
+              <div className="inline-flex items-center p-0.5 rounded-md bg-slate-200/60 dark:bg-slate-800">
                 {(['postgresql', 'mysql', 'sqlite'] as const).map((d) => (
                   <button
                     key={d}
                     type="button"
                     onClick={() => handleDialectChange(d)}
-                    className={`h-4.5 px-1 rounded text-[11px] uppercase font-semibold cursor-pointer ${
+                    className={`h-5 px-1.5 rounded text-[11px] uppercase font-semibold cursor-pointer ${
                       schemaDialect === d
-                        ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
-                        : 'text-[var(--velum-ink-muted)]'
+                        ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
                     {d === 'postgresql' ? 'pg' : d}
@@ -1207,18 +1586,19 @@ model Team {
               <button
                 type="button"
                 onClick={() => handleCopy(prismaCode, 'prisma')}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className={`${neutralBtnClass} h-6 px-2 text-[11px] font-medium`}
               >
-                {copiedKey === 'prisma' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
+                {copiedKey === 'prisma' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3 text-slate-400" />}
                 <span>{copiedKey === 'prisma' ? 'Copied' : 'Copy'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleDownload(prismaCode, 'schema.prisma')}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                aria-label="Export schema.prisma"
+                title="Download schema.prisma"
+                className={`${neutralBtnClass} w-6 h-6`}
               >
-                <IconDownload className="w-3 h-3" />
-                <span>Export</span>
+                <IconDownload className="w-3 h-3 text-slate-400" />
               </button>
             </div>
           </div>
@@ -1229,15 +1609,15 @@ model Team {
             spellCheck={false}
             value={prismaCode}
             onChange={(e) => setPrismaCode(e.target.value)}
-            className="flex-1 w-full resize-none p-3 bg-[var(--velum-bg)]/55 font-mono text-[11.5px] leading-[1.6] text-[var(--velum-ink)] focus:outline-none velum-thin-scroll whitespace-pre"
+            className="flex-1 w-full resize-none p-3 bg-slate-50/75 dark:bg-[#0e1015] font-mono text-[12px] leading-[1.65] text-slate-800 dark:text-slate-100 focus:outline-none velum-thin-scroll whitespace-pre-wrap break-words"
           />
 
-          <div className="p-2 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center gap-1.5 shrink-0">
+          <div className="px-3 py-2.5 border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#14161b] flex items-center gap-2 shrink-0">
             <button
               type="button"
               data-testid="compile-prisma-btn"
               onClick={handleCompilePrismaToCanvas}
-              className="flex-1 h-7.5 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 h-9 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
               <IconPlay className="w-3.5 h-3.5" />
               <span>Compile Prisma to Canvas</span>
@@ -1247,13 +1627,13 @@ model Team {
               onClick={() => {
                 if (currentSchemaDoc.tables.length > 0) {
                   setPrismaCode(generatePrismaSchema(currentSchemaDoc, schemaDialect));
-                  setImportStatus('Re-generated Prisma from live canvas tables.');
+                  setNotice('Re-generated Prisma schema from canvas tables.', 'success');
                 }
               }}
-              className="h-7.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer shrink-0"
+              className={`${neutralBtnClass} h-9 px-3 rounded-lg text-[12px] font-medium shrink-0`}
             >
-              <IconRefresh className="w-3.5 h-3.5" />
-              <span>Pull Canvas</span>
+              <IconRefresh className="w-3.5 h-3.5 text-slate-400" />
+              <span>From Canvas</span>
             </button>
           </div>
         </div>
@@ -1262,34 +1642,36 @@ model Team {
       {/* TAB 4: DRIZZLE / DBML */}
       {activeTab === 'drizzle' && (
         <div className="flex-1 min-h-0 flex flex-col">
-          <div className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/30 flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-1">
-              {(['drizzle', 'dbml'] as const).map((fmt) => (
-                <button
-                  key={fmt}
-                  type="button"
-                  onClick={() => setDrizzleOutputFormat(fmt)}
-                  className={`h-5 px-1.5 rounded-[4px] text-[11px] uppercase font-semibold cursor-pointer ${
-                    drizzleOutputFormat === fmt
-                      ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] border border-[var(--velum-accent)]/40'
-                      : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-                  }`}
-                >
-                  {fmt}
-                </button>
-              ))}
+          <div className="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 flex items-center justify-between gap-2 flex-wrap shrink-0">
+            <div className="flex items-center gap-2">
+              <div className="inline-flex items-center p-0.5 rounded-md bg-slate-200/60 dark:bg-slate-800">
+                {(['drizzle', 'dbml'] as const).map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => setDrizzleOutputFormat(fmt)}
+                    className={`h-6 px-2 rounded text-[11px] uppercase font-semibold cursor-pointer ${
+                      drizzleOutputFormat === fmt
+                        ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {fmt}
+                  </button>
+                ))}
+              </div>
 
               {drizzleOutputFormat === 'drizzle' && (
-                <div className="flex items-center gap-0.5 ml-2">
+                <div className="inline-flex items-center p-0.5 rounded-md bg-slate-200/60 dark:bg-slate-800">
                   {(['postgresql', 'mysql', 'sqlite'] as const).map((d) => (
                     <button
                       key={d}
                       type="button"
                       onClick={() => handleDialectChange(d)}
-                      className={`h-4.5 px-1 rounded text-[11px] uppercase font-medium cursor-pointer ${
+                      className={`h-5 px-1.5 rounded text-[11px] uppercase font-semibold cursor-pointer ${
                         schemaDialect === d
-                          ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)]'
-                          : 'text-[var(--velum-ink-muted)]'
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                          : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
                       {d === 'postgresql' ? 'pg' : d}
@@ -1309,9 +1691,9 @@ model Team {
                       : generateDbml(currentSchemaDoc);
                   handleCopy(code, 'drizzle');
                 }}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className={`${neutralBtnClass} h-6 px-2 text-[11px] font-medium`}
               >
-                {copiedKey === 'drizzle' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
+                {copiedKey === 'drizzle' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3 text-slate-400" />}
                 <span>{copiedKey === 'drizzle' ? 'Copied' : 'Copy'}</span>
               </button>
               <button
@@ -1323,19 +1705,19 @@ model Team {
                       : generateDbml(currentSchemaDoc);
                   handleDownload(code, drizzleOutputFormat === 'drizzle' ? 'schema.ts' : 'schema.dbml');
                 }}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                aria-label="Export schema file"
+                className={`${neutralBtnClass} w-6 h-6`}
               >
-                <IconDownload className="w-3 h-3" />
-                <span>Export</span>
+                <IconDownload className="w-3 h-3 text-slate-400" />
               </button>
             </div>
           </div>
 
           {drizzleOutputFormat === 'drizzle' ? (
-            <div className="flex-1 min-h-0 p-3 bg-[var(--velum-bg)]/55 overflow-y-auto overflow-x-hidden velum-thin-scroll">
+            <div className="flex-1 min-h-0 p-3 bg-slate-50/75 dark:bg-[#0e1015] overflow-y-auto overflow-x-hidden velum-thin-scroll">
               <pre
                 data-testid="schema-drizzle-preview"
-                className="w-full max-w-full font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] whitespace-pre-wrap break-words"
+                className="w-full max-w-full font-mono text-[11.5px] leading-[1.65] text-slate-800 dark:text-slate-100 whitespace-pre-wrap break-words"
               >
                 {generateDrizzleSchema(currentSchemaDoc, schemaDialect)}
               </pre>
@@ -1348,14 +1730,14 @@ model Team {
                 spellCheck={false}
                 value={dbmlCode}
                 onChange={(e) => setDbmlCode(e.target.value)}
-                className="flex-1 w-full resize-none p-3 bg-[var(--velum-bg)]/55 font-mono text-[11.5px] leading-[1.6] text-[var(--velum-ink)] focus:outline-none velum-thin-scroll whitespace-pre"
+                className="flex-1 w-full resize-none p-3 bg-slate-50/75 dark:bg-[#0e1015] font-mono text-[12px] leading-[1.65] text-slate-800 dark:text-slate-100 focus:outline-none velum-thin-scroll whitespace-pre-wrap break-words"
               />
-              <div className="p-2 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center gap-1.5 shrink-0">
+              <div className="px-3 py-2.5 border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#14161b] flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   data-testid="compile-dbml-btn"
                   onClick={handleCompileDbmlToCanvas}
-                  className="flex-1 h-7.5 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 h-9 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <IconPlay className="w-3.5 h-3.5" />
                   <span>Compile DBML to Canvas</span>
@@ -1365,13 +1747,13 @@ model Team {
                   onClick={() => {
                     if (currentSchemaDoc.tables.length > 0) {
                       setDbmlCode(generateDbml(currentSchemaDoc));
-                      setImportStatus('Re-generated DBML from live canvas tables.');
+                      setNotice('Re-generated DBML from canvas tables.', 'success');
                     }
                   }}
-                  className="h-7.5 px-2 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] inline-flex items-center gap-1 cursor-pointer shrink-0"
+                  className={`${neutralBtnClass} h-9 px-3 rounded-lg text-[12px] font-medium shrink-0`}
                 >
-                  <IconRefresh className="w-3.5 h-3.5" />
-                  <span>Pull Canvas</span>
+                  <IconRefresh className="w-3.5 h-3.5 text-slate-400" />
+                  <span>From Canvas</span>
                 </button>
               </div>
             </div>
@@ -1382,33 +1764,35 @@ model Team {
       {/* TAB 5: TERRAFORM HCL */}
       {activeTab === 'terraform' && (
         <div className="flex-1 min-h-0 flex flex-col">
-          <div className="px-3 py-2 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/30 flex items-center justify-between gap-2 shrink-0">
-            <span className="text-[11px] text-[var(--velum-ink-secondary)] font-medium">main.tf (AWS HCL Scaffold)</span>
-            <div className="flex items-center gap-1">
+          <div className="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 flex items-center justify-between gap-2 shrink-0">
+            <span className="font-mono text-[11.5px] font-medium text-slate-700 dark:text-slate-300">
+              main.tf
+            </span>
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => handleCopy(terraformCode, 'terraform')}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className={`${neutralBtnClass} h-6 px-2 text-[11px] font-medium`}
               >
-                {copiedKey === 'terraform' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
+                {copiedKey === 'terraform' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3 text-slate-400" />}
                 <span>{copiedKey === 'terraform' ? 'Copied' : 'Copy'}</span>
               </button>
               <button
                 type="button"
                 data-testid="terraform-export-btn"
                 onClick={() => handleDownload(terraformCode, 'main.tf')}
-                className="h-5 px-1.5 rounded border border-[var(--velum-border)] text-[11px] inline-flex items-center gap-1 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className={`${neutralBtnClass} h-6 px-2 text-[11px] font-medium`}
               >
-                <IconDownload className="w-3 h-3" />
+                <IconDownload className="w-3 h-3 text-slate-400" />
                 <span>Export .tf</span>
               </button>
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 p-3 bg-[var(--velum-bg)]/55 overflow-y-auto overflow-x-hidden velum-thin-scroll">
+          <div className="flex-1 min-h-0 p-3 bg-slate-50/75 dark:bg-[#0e1015] overflow-y-auto overflow-x-hidden velum-thin-scroll">
             <pre
               data-testid="terraform-hcl-preview"
-              className="w-full max-w-full font-mono text-[11px] leading-[1.6] text-[var(--velum-ink)] whitespace-pre-wrap break-words"
+              className="w-full max-w-full font-mono text-[11.5px] leading-[1.65] text-slate-800 dark:text-slate-100 whitespace-pre-wrap break-words"
             >
               {terraformCode}
             </pre>
@@ -1416,21 +1800,25 @@ model Team {
         </div>
       )}
 
-      {/* TAB 6: ARCHITECTURE DRIFT DETECTOR */}
+      {/* TAB 6: DRIFT DETECTOR */}
       {activeTab === 'drift' && (
-        <div className="flex-1 min-h-0 flex flex-col p-3 space-y-3 overflow-y-auto velum-thin-scroll">
-          <div className="flex items-start justify-between gap-2">
+        <div className="flex-1 min-h-0 flex flex-col p-3 space-y-3 overflow-y-auto velum-thin-scroll bg-white dark:bg-[#14161b]">
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <h4 className="text-[12px] font-semibold text-[var(--velum-ink)]">Architecture Drift Detector</h4>
-              <p className="text-[11px] text-[var(--velum-ink-muted)]">
-                Compare diagram topology against JSON snapshots or Terraform <code className="font-mono">.tf</code> HCL.
+              <h4 className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                Drift Detector
+              </h4>
+              <p className="text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
+                Compare canvas nodes against JSON or Terraform <code className="font-mono">.tf</code> state.
               </p>
             </div>
             {driftResult && (
-              <div className="px-2.5 py-1 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] text-right shrink-0">
-                <div className="text-[11px] uppercase tracking-wider text-[var(--velum-ink-muted)]">Sync Score</div>
+              <div className="text-right shrink-0">
+                <div className="text-[10.5px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                  Match
+                </div>
                 <div
-                  className={`text-[15px] font-bold font-mono-tabular ${
+                  className={`text-[18px] font-bold font-mono-tabular leading-tight ${
                     driftResult.driftScore >= 80
                       ? 'text-emerald-600 dark:text-emerald-400'
                       : driftResult.driftScore >= 50
@@ -1449,7 +1837,7 @@ model Team {
               type="button"
               data-testid="drift-load-tf-btn"
               onClick={() => setInfraDefinitionText(SAMPLE_TERRAFORM_DRIFT_HCL)}
-              className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface)] text-[11px] font-medium text-[var(--velum-ink)] cursor-pointer"
+              className={`${neutralBtnClass} h-8 px-2.5 text-[11.5px] font-medium`}
             >
               Load Sample .tf
             </button>
@@ -1464,15 +1852,16 @@ model Team {
                     ...driftResult.removedFromInfra.map((r) => r.id),
                   ];
                   onHighlightDriftNodes(ids);
-                  setImportStatus(
+                  setNotice(
                     ids.length > 0
-                      ? `Highlighted ${ids.length} drifted / stale node${ids.length === 1 ? '' : 's'} on the canvas.`
-                      : 'All diagram nodes match deployed infra cleanly.'
+                      ? `Highlighted ${ids.length} drifted node${ids.length === 1 ? '' : 's'} on the canvas.`
+                      : 'All diagram nodes match deployed infra.',
+                    ids.length > 0 ? 'info' : 'success'
                   );
                 }}
-                className="h-6 px-2.5 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11px] font-semibold cursor-pointer"
+                className="h-8 px-3 rounded-md bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-[11.5px] font-semibold cursor-pointer transition-colors"
               >
-                Highlight Drift on Map
+                Highlight on Canvas
               </button>
             )}
           </div>
@@ -1480,84 +1869,87 @@ model Team {
           {parsedInfra.error && (
             <div
               data-testid="drift-parse-error"
-              className="p-2 rounded-[6px] border border-rose-500/35 bg-rose-500/10 text-[11px] text-rose-700 dark:text-rose-300 font-mono"
+              className="p-2.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/35 text-[11px] text-rose-700 dark:text-rose-300 font-mono"
             >
               {parsedInfra.error}
             </div>
           )}
 
           {driftResult && (
-            <div className="grid grid-cols-4 gap-1.5">
-              <div className="p-2 rounded-[6px] bg-emerald-500/10 border border-emerald-500/20 text-center">
-                <div className="text-[14px] font-bold text-emerald-700 dark:text-emerald-300 font-mono-tabular">
+            <div className="grid grid-cols-4 divide-x divide-slate-200/80 dark:divide-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-lg bg-slate-50/70 dark:bg-slate-900/40 py-2">
+              <div className="text-center px-1">
+                <div className="text-[15px] font-bold text-emerald-600 dark:text-emerald-400 font-mono-tabular">
                   {driftResult.aligned.length}
                 </div>
-                <div className="text-[11px] text-emerald-800 dark:text-emerald-200">Aligned</div>
+                <div className="text-[10.5px] text-slate-500 dark:text-slate-400">Aligned</div>
               </div>
-              <div className="p-2 rounded-[6px] bg-amber-500/10 border border-amber-500/20 text-center">
-                <div className="text-[14px] font-bold text-amber-700 dark:text-amber-300 font-mono-tabular">
+              <div className="text-center px-1">
+                <div className="text-[15px] font-bold text-amber-600 dark:text-amber-400 font-mono-tabular">
                   {driftResult.driftedConfig.length}
                 </div>
-                <div className="text-[11px] text-amber-800 dark:text-amber-200">Drifted</div>
+                <div className="text-[10.5px] text-slate-500 dark:text-slate-400">Drifted</div>
               </div>
-              <div className="p-2 rounded-[6px] bg-rose-500/10 border border-rose-500/20 text-center">
-                <div className="text-[14px] font-bold text-rose-700 dark:text-rose-300 font-mono-tabular">
+              <div className="text-center px-1">
+                <div className="text-[15px] font-bold text-rose-600 dark:text-rose-400 font-mono-tabular">
                   {driftResult.addedInInfra.length}
                 </div>
-                <div className="text-[11px] text-rose-800 dark:text-rose-200">Missing in Diagram</div>
+                <div className="text-[10.5px] text-slate-500 dark:text-slate-400">Missing</div>
               </div>
-              <div className="p-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-center">
-                <div className="text-[14px] font-bold text-[var(--velum-ink-muted)] font-mono-tabular">
+              <div className="text-center px-1">
+                <div className="text-[15px] font-bold text-slate-600 dark:text-slate-300 font-mono-tabular">
                   {driftResult.removedFromInfra.length}
                 </div>
-                <div className="text-[11px] text-[var(--velum-ink-muted)]">Stale in Diagram</div>
+                <div className="text-[10.5px] text-slate-500 dark:text-slate-400">Stale</div>
               </div>
             </div>
           )}
 
-          {/* Detailed Drift Findings */}
           {driftResult && (driftResult.driftedConfig.length > 0 || driftResult.addedInInfra.length > 0) && (
             <div className="space-y-1.5">
-              <span className="text-[11px] font-semibold text-[var(--velum-ink)]">Detected Discrepancies</span>
-              <div className="space-y-1 max-h-40 overflow-y-auto velum-thin-scroll border border-[var(--velum-border)] rounded-[6px] p-2 bg-[var(--velum-bg)]/40 text-[11px]">
+              <span className="text-[11.5px] font-semibold text-slate-700 dark:text-slate-300">
+                Discrepancies
+              </span>
+              <div className="space-y-1.5 max-h-40 overflow-y-auto velum-thin-scroll border border-slate-200/80 dark:border-slate-800 rounded-lg p-2 bg-slate-50/50 dark:bg-slate-900/30 text-[11px]">
                 {driftResult.driftedConfig.map((item, idx) => (
-                  <div key={idx} className="p-1 rounded bg-amber-500/10 text-amber-800 dark:text-amber-200">
-                    <span className="font-semibold">{item.name}</span>: Config drifted (
-                    {item.changes.map((c) => `${c.key}: "${c.diagramValue}" → "${c.infraValue}"`).join(', ')})
+                  <div key={idx} className="px-2 py-1.5 rounded-md bg-amber-50 dark:bg-amber-950/35 text-amber-900 dark:text-amber-200">
+                    <span className="font-semibold">{item.name}</span>:{' '}
+                    {item.changes.map((c) => `${c.key}: "${c.diagramValue}" → "${c.infraValue}"`).join(', ')}
                   </div>
                 ))}
                 {driftResult.addedInInfra.map((item, idx) => (
-                  <div key={idx} className="p-1 rounded bg-rose-500/10 text-rose-800 dark:text-rose-200">
-                    <span className="font-semibold">{item.name}</span>: Exists in infra but missing on diagram!
+                  <div key={idx} className="px-2 py-1.5 rounded-md bg-rose-50 dark:bg-rose-950/35 text-rose-800 dark:text-rose-200">
+                    <span className="font-semibold">{item.name}</span>: Present in infra, missing on canvas
                   </div>
                 ))}
               </div>
             </div>
           )}
 
-          <div className="space-y-1">
-            <span className="text-[11px] text-[var(--velum-ink-muted)]">
-              Infra Definition (JSON or Terraform .tf HCL · {parsedInfra.format.toUpperCase()}):
+          <div className="space-y-1.5">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              Infra definition ({parsedInfra.format.toUpperCase()})
             </span>
             <textarea
               data-testid="drift-input-textarea"
               value={infraDefinitionText}
               onChange={(e) => setInfraDefinitionText(e.target.value)}
               spellCheck={false}
-              className="w-full h-32 p-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] font-mono text-[11px] resize-none text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+              className="w-full h-36 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/75 dark:bg-[#0e1015] font-mono text-[11.5px] leading-[1.6] resize-none text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400"
             />
           </div>
         </div>
       )}
 
-      {/* TAB 6: CLOUD COST BOM */}
+      {/* TAB 7: CLOUD COST BOM */}
       {activeTab === 'cost' && (
-        <div className="flex-1 min-h-0 flex flex-col p-3 space-y-3 overflow-y-auto velum-thin-scroll">
-          <div className="flex items-center justify-between">
+        <div className="flex-1 min-h-0 flex flex-col p-3 space-y-3 overflow-y-auto velum-thin-scroll bg-white dark:bg-[#14161b]">
+          <div className="flex items-start justify-between gap-2">
             <div>
-              <h4 className="text-[12px] font-semibold text-[var(--velum-ink)]">Cloud Cost BOM Estimator</h4>
-              <p className="text-[11px] text-[var(--velum-ink-muted)]">
-                Reference pricing calculated for all active cloud nodes on canvas.
+              <h4 className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                Cloud Cost BOM
+              </h4>
+              <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Estimated spend for billable cloud nodes.
               </p>
             </div>
             <button
@@ -1572,62 +1964,63 @@ model Team {
                   .join('\n');
                 handleDownload(csvHeader + csvRows, `${boardTitle || 'cloud'}-bom.csv`, 'text/csv');
               }}
-              className="h-6 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-surface)] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+              className={`${neutralBtnClass} h-7 px-2.5 text-[11px] font-medium shrink-0`}
             >
-              <IconDownload className="w-3 h-3" />
-              <span>Export CSV</span>
+              <IconDownload className="w-3 h-3 text-slate-400" />
+              <span>CSV</span>
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <div className="p-2.5 rounded-[6px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)]">
-              <div className="text-[11px] text-[var(--velum-ink-muted)] uppercase tracking-wide">Est. Monthly</div>
-              <div className="text-[16px] font-bold text-[var(--velum-ink)] font-mono-tabular">
-                ${costEstimate.totalMonthly.toFixed(2)}
+          <div className="grid grid-cols-3 divide-x divide-slate-200/80 dark:divide-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-lg bg-slate-50/70 dark:bg-slate-900/40 py-2.5">
+            <div className="px-2.5">
+              <div className="text-[10.5px] text-slate-500 dark:text-slate-400 uppercase tracking-wide">Monthly</div>
+              <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 font-mono-tabular mt-0.5">
+                ${costEstimate.totalMonthly.toFixed(0)}
               </div>
             </div>
-            <div className="p-2.5 rounded-[6px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)]">
-              <div className="text-[11px] text-[var(--velum-ink-muted)] uppercase tracking-wide">Est. Annual</div>
-              <div className="text-[16px] font-bold text-[var(--velum-ink)] font-mono-tabular">
-                ${costEstimate.totalAnnual.toFixed(2)}
+            <div className="px-2.5">
+              <div className="text-[10.5px] text-slate-500 dark:text-slate-400 uppercase tracking-wide">Annual</div>
+              <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 font-mono-tabular mt-0.5">
+                ${costEstimate.totalAnnual.toFixed(0)}
               </div>
             </div>
-            <div className="p-2.5 rounded-[6px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)]">
-              <div className="text-[11px] text-[var(--velum-ink-muted)] uppercase tracking-wide">Billable Items</div>
-              <div className="text-[16px] font-bold text-[var(--velum-ink)] font-mono-tabular">
+            <div className="px-2.5">
+              <div className="text-[10.5px] text-slate-500 dark:text-slate-400 uppercase tracking-wide">Items</div>
+              <div className="text-[15px] font-bold text-slate-900 dark:text-slate-100 font-mono-tabular mt-0.5">
                 {costEstimate.items.length}
               </div>
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 border border-[var(--velum-border)] rounded-[6px] overflow-hidden flex flex-col bg-[var(--velum-bg)]/40">
-            <div className="px-2.5 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 grid grid-cols-12 text-[11px] font-semibold text-[var(--velum-ink-muted)] uppercase">
-              <span className="col-span-5">Resource</span>
-              <span className="col-span-3">Tier</span>
-              <span className="col-span-2 text-right">Count</span>
-              <span className="col-span-2 text-right">Mo. Total</span>
+          <div className="flex-1 min-h-0 border border-slate-200/80 dark:border-slate-800 rounded-lg overflow-hidden flex flex-col bg-white dark:bg-[#0e1015]">
+            <div className="px-2.5 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 grid grid-cols-12 text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+              <span className="col-span-6">Resource</span>
+              <span className="col-span-2 text-right">Qty</span>
+              <span className="col-span-4 text-right">Mo. Total</span>
             </div>
-            <div className="flex-1 overflow-y-auto velum-thin-scroll divide-y divide-[var(--velum-border)]/50 text-[11px]">
+            <div className="flex-1 overflow-y-auto velum-thin-scroll divide-y divide-slate-100 dark:divide-slate-800/70 text-[11.5px]">
               {costEstimate.items.length === 0 ? (
-                <div className="p-4 text-center text-[var(--velum-ink-muted)] text-[11px]">
-                  Add cloud nodes (EC2, RDS, S3, Lambda, Cloud SQL) to calculate BOM.
+                <div className="p-4 text-center text-slate-500 dark:text-slate-400 text-[11.5px]">
+                  Add cloud nodes (EC2, RDS, S3, Lambda, Cloud SQL) to estimate cost.
                 </div>
               ) : (
                 costEstimate.items.map((item, idx) => (
-                  <div key={idx} className="px-2.5 py-1.5 grid grid-cols-12 items-center hover:bg-[var(--velum-surface-muted)]/30">
-                    <div className="col-span-5 truncate font-medium">
-                      <span className="uppercase text-[11px] font-mono mr-1 text-[var(--velum-accent)]">
-                        {item.cloud}
-                      </span>
-                      {item.name}
+                  <div
+                    key={idx}
+                    className="px-2.5 py-2 grid grid-cols-12 items-center hover:bg-slate-50 dark:hover:bg-slate-900/60"
+                  >
+                    <div className="col-span-6 min-w-0 pr-2">
+                      <div className="truncate font-medium text-slate-800 dark:text-slate-200">
+                        {item.name}
+                      </div>
+                      <div className="truncate text-[10.5px] text-slate-400 dark:text-slate-500">
+                        {item.cloud.toUpperCase()} · {item.tier}
+                      </div>
                     </div>
-                    <div className="col-span-3 text-[11px] text-[var(--velum-ink-muted)] truncate">
-                      {item.tier}
-                    </div>
-                    <div className="col-span-2 text-right font-mono-tabular text-[11px]">
+                    <div className="col-span-2 text-right font-mono-tabular text-slate-500 dark:text-slate-400">
                       {item.count}
                     </div>
-                    <div className="col-span-2 text-right font-mono-tabular font-semibold">
+                    <div className="col-span-4 text-right font-mono-tabular font-semibold text-slate-900 dark:text-slate-100">
                       ${item.monthlyTotal.toFixed(2)}
                     </div>
                   </div>
@@ -1641,10 +2034,10 @@ model Team {
               type="button"
               data-testid="bom-sync-atlas-btn"
               onClick={onSyncSchemaToAtlas}
-              className="w-full h-8 px-3 rounded-[6px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+              className="w-full h-9 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
             >
               <IconSpark className="w-3.5 h-3.5" />
-              <span>Sync Topology &amp; Costs to Calque Atlas →</span>
+              <span>Sync Costs to Atlas</span>
             </button>
           )}
         </div>
@@ -1652,40 +2045,39 @@ model Team {
 
       {/* TAB 8: COLUMN DATA DICTIONARY */}
       {activeTab === 'dict' && (
-        <div className="flex-1 min-h-0 flex flex-col p-3 space-y-2.5 overflow-hidden">
-          <div className="flex items-center justify-between gap-2 shrink-0">
-            <div>
-              <h4 className="text-[12px] font-semibold text-[var(--velum-ink)]">ERD Data Dictionary</h4>
-              <p className="text-[11px] text-[var(--velum-ink-muted)]">
-                Searchable column registry across all ERD tables on canvas.
-              </p>
-            </div>
+        <div className="flex-1 min-h-0 flex flex-col p-3 space-y-2.5 overflow-hidden bg-white dark:bg-[#14161b]">
+          <div className="shrink-0">
+            <h4 className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+              Data Dictionary
+            </h4>
+            <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5">
+              Search columns and foreign keys across ERD tables.
+            </p>
           </div>
 
           <div className="relative shrink-0">
-            <IconSearch className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <IconSearch className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               data-testid="dsl-dict-search"
               value={dictSearch}
               onChange={(e) => setDictSearch(e.target.value)}
-              placeholder="Search column, table, type, or FK..."
-              className="w-full h-7.5 pl-8 pr-2.5 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-bg)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+              placeholder="Search column, table, type, or FK…"
+              className="w-full h-8 pl-8 pr-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/75 dark:bg-[#0e1015] text-[12px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-400"
             />
           </div>
 
-          <div className="flex-1 min-h-0 border border-[var(--velum-border)] rounded-[6px] overflow-hidden flex flex-col bg-[var(--velum-bg)]/40">
-            <div className="px-2.5 py-1.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/50 grid grid-cols-12 text-[11px] font-semibold text-[var(--velum-ink-muted)] uppercase shrink-0">
-              <span className="col-span-4">Column</span>
-              <span className="col-span-3">Table</span>
-              <span className="col-span-3">Type</span>
-              <span className="col-span-2 text-right">Keys</span>
+          <div className="flex-1 min-h-0 border border-slate-200/80 dark:border-slate-800 rounded-lg overflow-hidden flex flex-col bg-white dark:bg-[#0e1015]">
+            <div className="px-2.5 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 grid grid-cols-12 text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide shrink-0">
+              <span className="col-span-5">Column</span>
+              <span className="col-span-4">Table</span>
+              <span className="col-span-3 text-right">Type</span>
             </div>
-            <div className="flex-1 overflow-y-auto velum-thin-scroll divide-y divide-[var(--velum-border)]/50 text-[11px]">
+            <div className="flex-1 overflow-y-auto velum-thin-scroll divide-y divide-slate-100 dark:divide-slate-800/70 text-[11.5px]">
               {filteredDictionaryRows.length === 0 ? (
-                <div className="p-4 text-center text-[var(--velum-ink-muted)] text-[11px]">
+                <div className="p-4 text-center text-slate-500 dark:text-slate-400 text-[11.5px]">
                   {dictionaryRows.length === 0
-                    ? 'Compile SQL / Prisma or add ERD tables to populate the Data Dictionary.'
+                    ? 'Compile SQL / Prisma or add ERD tables to populate this list.'
                     : 'No matching columns.'}
                 </div>
               ) : (
@@ -1694,26 +2086,30 @@ model Team {
                     key={`${row.tableId}-${row.columnName}-${idx}`}
                     type="button"
                     onClick={() => onFocusElement?.(row.tableId)}
-                    className="w-full text-left px-2.5 py-1.5 grid grid-cols-12 items-center hover:bg-[var(--velum-surface-muted)]/40 cursor-pointer transition-colors"
+                    className="w-full text-left px-2.5 py-2 grid grid-cols-12 items-center hover:bg-slate-50 dark:hover:bg-slate-900/60 cursor-pointer transition-colors"
                   >
-                    <div className="col-span-4 min-w-0">
-                      <div className="truncate font-mono font-medium text-[var(--velum-ink)]">
+                    <div className="col-span-5 min-w-0 pr-1.5">
+                      <div className="truncate font-mono font-medium text-slate-900 dark:text-slate-100">
                         {row.columnName}
                       </div>
                       {row.referencesTarget && (
-                        <div className="truncate font-mono text-[11px] text-[var(--velum-accent)]">
+                        <div className="truncate font-mono text-[10.5px] text-indigo-600 dark:text-indigo-400">
                           → {row.referencesTarget}
                         </div>
                       )}
                     </div>
-                    <div className="col-span-3 truncate text-[var(--velum-ink-secondary)]">
+                    <div className="col-span-4 truncate text-slate-600 dark:text-slate-300 pr-1.5">
                       {row.tableName}
                     </div>
-                    <div className="col-span-3 truncate font-mono text-[11px] text-[var(--velum-ink-muted)]">
-                      {row.dataType}
-                    </div>
-                    <div className="col-span-2 text-right font-mono text-[11px] font-semibold text-[var(--velum-accent)]">
-                      {row.constraint}
+                    <div className="col-span-3 text-right min-w-0">
+                      <div className="truncate font-mono text-[10.5px] text-slate-500 dark:text-slate-400">
+                        {row.dataType}
+                      </div>
+                      {row.constraint && (
+                        <div className="font-mono text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                          {row.constraint}
+                        </div>
+                      )}
                     </div>
                   </button>
                 ))
@@ -1723,13 +2119,22 @@ model Team {
         </div>
       )}
 
-      {/* Status Bar */}
+      {/* Calm Status Bar */}
       {importStatus && (
         <div
           data-testid="architect-dsl-status"
-          className="px-3 py-1.5 border-t border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 text-[11px] text-[var(--velum-ink-secondary)] shrink-0"
+          className={`px-3 py-1.5 border-t text-[11px] flex items-center gap-1.5 shrink-0 ${
+            statusTone === 'error'
+              ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-200'
+              : statusTone === 'success'
+              ? 'border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300'
+              : 'border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 text-slate-600 dark:text-slate-400'
+          }`}
         >
-          {importStatus}
+          {statusTone === 'success' && (
+            <IconCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          )}
+          <span className="truncate">{importStatus}</span>
         </div>
       )}
     </div>

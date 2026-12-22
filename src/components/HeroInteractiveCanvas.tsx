@@ -125,7 +125,7 @@ const HERO_SEED_ELEMENTS: ExcalidrawElement[] = [
     y: 184,
     width: 176,
     height: 86,
-    text: 'Cloud Snapshots\n(SOC 2 Sync)',
+    text: 'Cloud Snapshots\n(Encrypted Sync)',
     strokeColor: '#b86a12',
     backgroundColor: '#fbeed7',
     fillStyle: 'hachure',
@@ -736,7 +736,7 @@ export function HeroInteractiveCanvas({
               title={t.label}
               aria-label={t.label}
               onClick={() => setTool(t.id)}
-              className={`velum-instrument-btn w-7.5 h-7.5 rounded-[8px] flex items-center justify-center shrink-0 cursor-pointer ${
+              className={`velum-instrument-btn min-w-[44px] min-h-[44px] rounded-[8px] flex items-center justify-center shrink-0 cursor-pointer ${
                 tool === t.id
                   ? 'font-semibold text-[var(--velum-accent)]'
                   : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
@@ -746,7 +746,7 @@ export function HeroInteractiveCanvas({
             </button>
           ))}
 
-          <div className="w-px h-4 bg-[var(--velum-border)] mx-1 shrink-0" />
+          <div className="w-px h-5 bg-[var(--velum-border)] mx-1 shrink-0" />
 
           <button
             type="button"
@@ -754,7 +754,7 @@ export function HeroInteractiveCanvas({
             aria-pressed={explodedLayers}
             onClick={() => setExplodedLayers((v) => !v)}
             title="Toggle exploded layer projection & coordinate calipers"
-            className={`velum-instrument-btn h-7.5 px-2.5 rounded-[8px] inline-flex items-center gap-1.5 text-[11px] font-mono-tabular uppercase tracking-wider shrink-0 cursor-pointer ${
+            className={`velum-instrument-btn min-h-[44px] min-w-[44px] px-3 rounded-[8px] inline-flex items-center justify-center gap-1.5 text-[11px] font-mono-tabular uppercase tracking-wider shrink-0 cursor-pointer ${
               explodedLayers
                 ? 'text-[var(--velum-accent)] font-semibold'
                 : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
@@ -775,9 +775,9 @@ export function HeroInteractiveCanvas({
               setExplodedLayers(false);
               onSketchChange?.(HERO_SEED_ELEMENTS, false);
             }}
-            className="w-7.5 h-7.5 rounded-[8px] flex items-center justify-center shrink-0 text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
+            className="min-w-[44px] min-h-[44px] rounded-[8px] flex items-center justify-center shrink-0 text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
           >
-            <IconRotateCcw size={13} />
+            <IconRotateCcw size={14} />
           </button>
         </div>
 
@@ -785,12 +785,12 @@ export function HeroInteractiveCanvas({
           <span className="hidden xl:inline font-mono-tabular text-[11px] uppercase tracking-[0.1em] text-[var(--velum-ink-muted)] pr-1">
             {isModified ? 'Modified · Carries to Studio' : 'Live Vector Stage'}
           </span>
-          <VelumButton variant="subtle" size="xs" onClick={() => onOpenFullEditor('ai-diagram')}>
+          <VelumButton variant="subtle" size="sm" className="!min-h-[44px]" onClick={() => onOpenFullEditor('ai-diagram')}>
             <IconSpark size={13} />
             <span className="hidden sm:inline">AI Synthesis</span>
             <span className="sm:hidden">AI</span>
           </VelumButton>
-          <VelumButton variant="primary" size="xs" onClick={() => onOpenFullEditor('default')}>
+          <VelumButton variant="primary" size="sm" className="!min-h-[44px]" onClick={() => onOpenFullEditor('default')}>
             Full Studio
             <IconArrowRight size={13} />
           </VelumButton>
@@ -824,11 +824,11 @@ export function HeroInteractiveCanvas({
         </div>
 
         {/* Top-Right Compact Review Note Trigger & Popover */}
-        <div className="absolute top-3.5 right-3.5 z-10 flex flex-col items-end">
+        <div className="absolute top-3 right-3 z-10 flex flex-col items-end">
           <button
             type="button"
             onClick={() => setNotesOpen((v) => !v)}
-            className={`h-8 px-3 rounded-[8px] border text-[11px] font-mono-tabular font-semibold inline-flex items-center gap-1.5 shadow-[var(--velum-shadow-sm)] transition-colors cursor-pointer ${
+            className={`min-h-[44px] min-w-[44px] px-3.5 rounded-[8px] border text-[11px] font-mono-tabular font-semibold inline-flex items-center justify-center gap-1.5 shadow-[var(--velum-shadow-sm)] transition-colors cursor-pointer ${
               notesOpen
                 ? 'bg-[var(--velum-accent-soft)] border-[var(--velum-accent)] text-[var(--velum-accent)]'
                 : 'bg-[var(--velum-surface)]/95 border-[var(--velum-border-strong)] text-[var(--velum-ink)] hover:border-[var(--velum-accent)]'
@@ -848,9 +848,9 @@ export function HeroInteractiveCanvas({
                   type="button"
                   onClick={() => setNotesOpen(false)}
                   aria-label="Close review notes"
-                  className="text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] -mr-2 -my-2 flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
                 >
-                  <IconClose size={13} />
+                  <IconClose size={14} />
                 </button>
               </div>
               <div className="pt-2 border-t border-[var(--velum-border)] space-y-1.5">
@@ -864,7 +864,7 @@ export function HeroInteractiveCanvas({
                 <button
                   type="button"
                   onClick={() => setCommentResolved((v) => !v)}
-                  className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-[6px] transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 min-h-[44px] text-[11px] font-semibold px-3 py-1 rounded-[6px] transition-colors cursor-pointer ${
                     commentResolved
                       ? 'bg-[var(--velum-pine)]/15 text-[var(--velum-pine)]'
                       : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)]'
@@ -886,104 +886,99 @@ export function HeroInteractiveCanvas({
             </div>
           )}
         </div>
+      </div>
 
-        {/* Bottom-Center Tactile Instrument Rail: Pigment Ink Wells + Paper Switcher + Fill + Script */}
-        <div className="hidden sm:flex items-center gap-2.5 px-3 py-1.5 velum-instrument-rail absolute bottom-3 left-1/2 -translate-x-1/2 z-10 text-[11px] max-w-[calc(100%-24px)] overflow-x-auto no-scrollbar">
-          {/* Architectural Circular Pigment Ink Wells */}
-          <div className="flex items-center gap-1.5 shrink-0" role="group" aria-label="Pigment ink wells">
-            {HERO_SWATCHES.map((sw) => (
-              <VelumNibSwatch
-                key={sw.stroke}
-                color={sw.stroke}
-                label={sw.label}
-                active={activeColor === sw.stroke}
-                size="sm"
-                onClick={() => {
-                  setActiveColor(sw.stroke);
-                  setActiveBg(sw.bg);
-                  applyStyle({ strokeColor: sw.stroke, backgroundColor: sw.bg });
-                }}
-              />
-            ))}
-          </div>
+      {/* Bottom Docked Instrument Rail: Pigment Ink Wells + Paper Switcher + Fill + Script */}
+      <div className="hidden sm:flex items-center justify-between flex-wrap gap-2.5 px-4 py-1.5 border-t border-[var(--velum-border)] bg-[var(--velum-surface)] text-[11px]">
+        {/* Architectural Circular Pigment Ink Wells */}
+        <div className="flex items-center gap-0.5 shrink-0" role="group" aria-label="Pigment ink wells">
+          {HERO_SWATCHES.map((sw) => (
+            <VelumNibSwatch
+              key={sw.stroke}
+              color={sw.stroke}
+              label={sw.label}
+              active={activeColor === sw.stroke}
+              size="sm"
+              touchSize="comfortable"
+              onClick={() => {
+                setActiveColor(sw.stroke);
+                setActiveBg(sw.bg);
+                applyStyle({ strokeColor: sw.stroke, backgroundColor: sw.bg });
+              }}
+            />
+          ))}
+        </div>
 
-          <div className="w-px h-5 bg-[var(--velum-border)] shrink-0" />
+        {/* Paper Texture Switcher */}
+        <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Stage paper texture">
+          {VELUM_PAPER_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              data-active={paperSurface === opt.id ? 'true' : 'false'}
+              onClick={() => setPaperSurface(opt.id)}
+              title={opt.label}
+              className={`velum-instrument-btn min-h-[44px] min-w-[44px] px-2.5 rounded-[6px] font-mono-tabular text-[11px] uppercase tracking-wider transition-colors cursor-pointer shrink-0 inline-flex items-center justify-center ${
+                paperSurface === opt.id
+                  ? 'font-semibold text-[var(--velum-accent)]'
+                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              {opt.shortLabel}
+            </button>
+          ))}
+        </div>
 
-          {/* Paper Texture Switcher */}
-          <div className="flex items-center gap-0.5 shrink-0" role="group" aria-label="Stage paper texture">
-            {VELUM_PAPER_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                data-active={paperSurface === opt.id ? 'true' : 'false'}
-                onClick={() => setPaperSurface(opt.id)}
-                title={opt.label}
-                className={`velum-instrument-btn px-2 py-1 rounded-[6px] font-mono-tabular text-[11px] uppercase tracking-wider transition-colors cursor-pointer shrink-0 ${
-                  paperSurface === opt.id
-                    ? 'font-semibold text-[var(--velum-accent)]'
-                    : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                {opt.shortLabel}
-              </button>
-            ))}
-          </div>
+        {/* Fill Treatment */}
+        <div className="hidden md:flex items-center gap-1 shrink-0">
+          {(['gradient', 'hachure', 'solid'] as FillStyle[]).map((fs) => (
+            <button
+              key={fs}
+              type="button"
+              data-active={activeFill === fs ? 'true' : 'false'}
+              onClick={() => {
+                setActiveFill(fs);
+                applyStyle({ fillStyle: fs });
+              }}
+              className={`velum-instrument-btn min-h-[44px] min-w-[44px] px-2.5 rounded-[6px] capitalize transition-colors cursor-pointer inline-flex items-center justify-center ${
+                activeFill === fs
+                  ? 'text-[var(--velum-accent)] font-semibold'
+                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              {fs}
+            </button>
+          ))}
+        </div>
 
-          <div className="w-px h-5 bg-[var(--velum-border)] shrink-0 hidden md:block" />
-
-          {/* Fill Treatment */}
-          <div className="hidden md:flex items-center gap-0.5 shrink-0">
-            {(['gradient', 'hachure', 'solid'] as FillStyle[]).map((fs) => (
-              <button
-                key={fs}
-                type="button"
-                data-active={activeFill === fs ? 'true' : 'false'}
-                onClick={() => {
-                  setActiveFill(fs);
-                  applyStyle({ fillStyle: fs });
-                }}
-                className={`velum-instrument-btn px-2 py-1 rounded-[6px] capitalize transition-colors cursor-pointer ${
-                  activeFill === fs
-                    ? 'text-[var(--velum-accent)] font-semibold'
-                    : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                {fs}
-              </button>
-            ))}
-          </div>
-
-          <div className="w-px h-5 bg-[var(--velum-border)] shrink-0 hidden lg:block" />
-
-          {/* Typeface Pairing */}
-          <div className="hidden lg:flex items-center gap-0.5 shrink-0">
-            {(
-              [
-                { id: 2, label: 'Sans', font: "'DM Sans', sans-serif" },
-                { id: 4, label: 'Serif', font: "'Playfair Display', serif" },
-                { id: 5, label: 'Script', font: "'Caveat', cursive" },
-              ] as const
-            ).map((scr) => (
-              <button
-                key={scr.id}
-                type="button"
-                data-active={activeFontFamily === scr.id ? 'true' : 'false'}
-                onClick={() => {
-                  setActiveFontFamily(scr.id);
-                  setIsModified(true);
-                  setElements((prev) => prev.map((el) => ({ ...el, fontFamily: scr.id })));
-                }}
-                style={{ fontFamily: scr.font }}
-                className={`velum-instrument-btn px-2 py-1 rounded-[6px] transition-colors cursor-pointer ${
-                  activeFontFamily === scr.id
-                    ? 'text-[var(--velum-accent)] font-semibold'
-                    : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                {scr.label}
-              </button>
-            ))}
-          </div>
+        {/* Typeface Pairing */}
+        <div className="hidden lg:flex items-center gap-1 shrink-0">
+          {(
+            [
+              { id: 2, label: 'Sans', font: "'DM Sans', sans-serif" },
+              { id: 4, label: 'Serif', font: "'Playfair Display', serif" },
+              { id: 5, label: 'Script', font: "'Caveat', cursive" },
+            ] as const
+          ).map((scr) => (
+            <button
+              key={scr.id}
+              type="button"
+              data-active={activeFontFamily === scr.id ? 'true' : 'false'}
+              onClick={() => {
+                setActiveFontFamily(scr.id);
+                setIsModified(true);
+                setElements((prev) => prev.map((el) => ({ ...el, fontFamily: scr.id })));
+              }}
+              style={{ fontFamily: scr.font }}
+              className={`velum-instrument-btn min-h-[44px] min-w-[44px] px-2.5 rounded-[6px] transition-colors cursor-pointer inline-flex items-center justify-center ${
+                activeFontFamily === scr.id
+                  ? 'text-[var(--velum-accent)] font-semibold'
+                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
+              }`}
+            >
+              {scr.label}
+            </button>
+          ))}
         </div>
       </div>
     </div>

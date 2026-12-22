@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { authorizedFetch } from '../../../services/clientAuth';
+import { playTactileSound } from '../../../utils/tactileSound';
+import { emitCalqueToast } from '../../ui/CalqueToast';
 
 export type SchemaExportFormat = 'svg' | 'drawio' | 'bpmn' | 'visio' | 'powerpoint' | 'html' | 'markdown';
 
@@ -89,6 +91,8 @@ export function SchemaExportModal({
       a.download = `${(boardTitle || 'schema-diagram').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.${ext}`;
       a.click();
       URL.revokeObjectURL(url);
+      playTactileSound('success');
+      emitCalqueToast({ title: `Downloaded .${ext}`, kind: 'success' });
       setDoneMsg(`Downloaded .${ext} (${blob.size.toLocaleString()} bytes)`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Export request failed.');
@@ -101,7 +105,7 @@ export function SchemaExportModal({
     <div
       data-testid="schema-export-modal-backdrop"
       onClick={onClose}
-      className="er-fade-in fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]"
+      className="oc-command-overlay fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/45"
     >
       <div
         role="dialog"
@@ -112,11 +116,9 @@ export function SchemaExportModal({
         style={{
           width: 'min(560px, 100%)',
           borderRadius: 12,
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-hairline)',
           boxShadow: 'var(--shadow-popover)',
         }}
-        className="er-pop-in overflow-hidden text-[var(--text-primary)]"
+        className="oc-command-dialog oc-floating-paper overflow-hidden text-[var(--text-primary)]"
       >
         <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <div>
@@ -250,7 +252,7 @@ export function SchemaExportModal({
             type="button"
             disabled={loading}
             onClick={handleDownload}
-            className="h-8 px-4 rounded-[8px] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
+            className="t-raise oc-btn-push h-8 px-4 rounded-[8px] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
           >
             {loading ? 'Exporting...' : `Download .${FORMAT_OPTIONS.find((f) => f.id === format)?.ext}`}
           </button>

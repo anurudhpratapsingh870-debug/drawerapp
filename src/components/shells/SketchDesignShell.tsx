@@ -43,6 +43,7 @@ import {
   createWireframeKitElement,
   getNextCalloutNumber,
 } from '../../utils/workspaceModeEngine';
+import { CalqueCheckbox } from '../ui/VelumPrimitives';
 import { CANVAS_TEMPLATES, CanvasTemplateId } from '../../utils/canvasTemplates';
 import { SKETCH_FRAME_PRESETS, SketchFramePreset, getOrderedSlideFrames } from '../../utils/sketchPlusEngine';
 import {
@@ -103,6 +104,7 @@ import {
 } from '../icons/VelumIcons';
 import { SketchAssetGlyph } from './ShellAssetGlyphs';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
+import { ProCreativeInspectorTabs } from '../studio/ProCreativeInspectorTabs';
 
 export interface SketchDesignShellProps {
   theme: 'light' | 'dark';
@@ -251,6 +253,13 @@ export interface SketchDesignShellProps {
   onEnterImageCropMode?: (elementId: string) => void;
   localSaveStatus?: LocalSaveStatus;
   cloudSyncStatus?: 'guest' | 'loading' | 'saving' | 'synced' | 'offline';
+  creativeProMode?: boolean;
+  onToggleCreativeProMode?: () => void;
+  onBooleanOp?: (op: 'union' | 'subtract' | 'intersect' | 'exclude') => void;
+  isNodeEditing?: boolean;
+  onToggleNodeEditing?: () => void;
+  onOpenBrandGraph?: () => void;
+  onOpenMotionTimeline?: () => void;
   children: React.ReactNode;
 }
 
@@ -701,6 +710,13 @@ export function SketchDesignShell({
   onEnterImageCropMode,
   localSaveStatus = 'saved',
   cloudSyncStatus = 'guest',
+  creativeProMode = false,
+  onToggleCreativeProMode,
+  onBooleanOp,
+  isNodeEditing = false,
+  onToggleNodeEditing,
+  onOpenBrandGraph,
+  onOpenMotionTimeline,
   children,
 }: SketchDesignShellProps) {
   const [showBrushPop, setShowBrushPop] = useState(false);
@@ -3598,6 +3614,29 @@ export function SketchDesignShell({
                       </div>
                     )}
                   </div>
+
+                  {creativeProMode ? (
+                    <ProCreativeInspectorTabs
+                      selectedElements={selectedElements}
+                      onPatchSelected={onPatchSelected}
+                      onBooleanOp={onBooleanOp}
+                      isNodeEditing={isNodeEditing}
+                      onToggleNodeEditing={onToggleNodeEditing}
+                      onOpenBrandGraph={onOpenBrandGraph}
+                      onOpenMotionTimeline={onOpenMotionTimeline}
+                    />
+                  ) : onToggleCreativeProMode ? (
+                    <div className="pt-2 border-t border-[var(--velum-border)]">
+                      <button
+                        type="button"
+                        data-testid="sketch-enable-pro-stack-btn"
+                        onClick={onToggleCreativeProMode}
+                        className="w-full h-8 px-2.5 rounded-[8px] border border-dashed border-[var(--velum-border-strong)] hover:border-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] cursor-pointer transition-colors"
+                      >
+                        Pro Stack (Vectors, Blend, LUTs, Masks)
+                      </button>
+                    </div>
+                  ) : null}
                 </>
               )}
 
@@ -4385,15 +4424,12 @@ export function SketchDesignShell({
                     Unread
                   </button>
                 </div>
-                <label className="inline-flex items-center gap-1 text-[var(--velum-ink-muted)] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showResolvedComments}
-                    onChange={(e) => setShowResolvedComments(e.target.checked)}
-                    className="rounded accent-[var(--velum-accent)]"
-                  />
-                  <span>Resolved</span>
-                </label>
+                <CalqueCheckbox
+                  checked={showResolvedComments}
+                  onChange={setShowResolvedComments}
+                  label="Resolved"
+                  className="text-[11px] text-[var(--velum-ink-muted)]"
+                />
               </div>
             </div>
 

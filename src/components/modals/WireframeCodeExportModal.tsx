@@ -7,6 +7,9 @@ import {
   compileWireframeElementsToReactTailwind,
 } from '../../utils/wireframeCodeCompiler';
 import { canvasAudio } from '../../utils/canvasAudioEngine';
+import { CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
+import { emitCalqueToast } from '../ui/CalqueToast';
 
 interface WireframeCodeExportModalProps {
   compiled: CompiledReactComponent;
@@ -58,6 +61,8 @@ export function WireframeCodeExportModal({
     navigator.clipboard?.writeText(activeCompiled.code);
     setCopied(true);
     canvasAudio.play('pop');
+    playTactileSound('copy');
+    emitCalqueToast({ title: 'React + Tailwind component copied', tone: 'success' });
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -70,6 +75,8 @@ export function WireframeCodeExportModal({
     a.click();
     URL.revokeObjectURL(url);
     canvasAudio.play('snap');
+    playTactileSound('success');
+    emitCalqueToast({ title: `Downloaded ${activeCompiled.componentName}.tsx`, tone: 'success' });
   };
 
   return (
@@ -77,11 +84,11 @@ export function WireframeCodeExportModal({
       role="dialog"
       aria-modal="true"
       data-testid="wireframe-code-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 oc-command-overlay"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-6xl rounded-[14px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] p-6 shadow-2xl text-[#000000] dark:text-[#ffffff] space-y-4"
+        className="w-full max-w-6xl rounded-[14px] oc-command-dialog oc-floating-paper p-6 shadow-2xl text-[#000000] dark:text-[#ffffff] space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">
@@ -96,27 +103,19 @@ export function WireframeCodeExportModal({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {/* Responsive Preview Width Toggles */}
-            <div
-              role="group"
-              aria-label="Preview viewport width"
-              className="inline-flex items-center p-0.5 rounded-[8px] bg-[#f4f4f5] dark:bg-[#1f1f23] border border-[#e4e4e7] dark:border-[#2a2a2e]"
-            >
-              {WIDTH_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  data-testid={`wireframe-width-${preset.id}`}
-                  onClick={() => setWidthMode(preset.id)}
-                  className={`px-2.5 py-1 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors ${
-                    widthMode === preset.id
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                      : 'text-[#52525b] dark:text-[#a1a1aa] hover:text-[#000000] dark:hover:text-[#ffffff]'
-                  }`}
-                >
-                  {preset.label} ({preset.px})
-                </button>
-              ))}
-            </div>
+            <CalqueGlidingTabs<WireframePreviewWidthMode>
+              ariaLabel="Preview viewport width"
+              value={widthMode}
+              onChange={(next) => {
+                playTactileSound('tick');
+                setWidthMode(next);
+              }}
+              items={WIDTH_PRESETS.map((preset) => ({
+                id: preset.id,
+                testId: `wireframe-width-${preset.id}`,
+                label: `${preset.label} (${preset.px})`,
+              }))}
+            />
 
             {/* Preview Theme Toggle */}
             <div

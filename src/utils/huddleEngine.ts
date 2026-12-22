@@ -302,6 +302,27 @@ export function extractStickyTags(text: string | undefined): string[] {
   return Array.from(new Set(matches.map((m) => m.toLowerCase())));
 }
 
+export function resolveHuddleStickyColorName(rawHex?: string): string {
+  const normalized = (rawHex || '#fef08a').trim().toLowerCase();
+  if (HUDDLE_STICKY_COLOR_LABELS[normalized]) {
+    return HUDDLE_STICKY_COLOR_LABELS[normalized];
+  }
+  const clean = normalized.replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  if (/^[0-9a-f]{6}$/i.test(full)) {
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    if (g >= r && g >= b && b < g - 20) return 'Mint Green';
+    if (r > 210 && g > 195 && b < 170) return 'Sunny Yellow';
+    if (r > 210 && g > 170 && g < 225 && b < 195) return 'Peach Amber';
+    if (r > 195 && b > g + 15 && r > g + 15) return 'Warm Coral';
+    if (b > r + 15 && b >= g) return 'Sky Blue';
+    if (b >= 200 && r >= 180) return 'Soft Lavender';
+  }
+  return 'Tagged Cluster';
+}
+
 /**
  * Sorts and clusters sticky notes cleanly into grouped columns by color, author, tag, or vote count
  */
@@ -402,7 +423,7 @@ export function magicSortStickies(
     let curY = originY + framePad;
     const readableTitle =
       criterion === 'color'
-        ? (HUDDLE_STICKY_COLOR_LABELS[groupName] || groupName).toUpperCase()
+        ? resolveHuddleStickyColorName(groupName).toUpperCase()
         : groupName.toUpperCase();
     const headerLabel = `${readableTitle} (${groupItems.length})`;
 

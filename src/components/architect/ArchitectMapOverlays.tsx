@@ -30,6 +30,7 @@ import {
   IconShield,
   IconSpark,
 } from '../icons/VelumIcons';
+import { CalqueCheckbox } from '../ui/VelumPrimitives';
 
 // =============================================================================
 // 1. BOTTOM LIVE FIELD FILTER BAR (Dims non-matching canvas elements in place)
@@ -714,15 +715,12 @@ export function ArchitectVerifyDrawer({
           <IconPlus className="w-3 h-3" />
           <span>Add Team Rule</span>
         </button>
-        <label className="inline-flex items-center gap-1.5 text-[var(--velum-ink-secondary)] cursor-pointer">
-          <input
-            type="checkbox"
-            checked={showDismissed}
-            onChange={(e) => setShowDismissed(e.target.checked)}
-            className="rounded"
-          />
-          <span>Show dismissed ({dismissedRuleIds.length})</span>
-        </label>
+        <CalqueCheckbox
+          checked={showDismissed}
+          onChange={setShowDismissed}
+          label={`Show dismissed (${dismissedRuleIds.length})`}
+          className="text-[var(--velum-ink-secondary)]"
+        />
       </div>
 
       {showNewRuleForm && (

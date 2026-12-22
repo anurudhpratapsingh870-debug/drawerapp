@@ -99,7 +99,7 @@ export function DeckAiCommandBar({
   return (
     <div
       data-testid="deck-ai-command-bar"
-      className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 w-[min(680px,calc(100%-24px))] pointer-events-auto flex flex-col gap-2"
+      className="w-full max-w-[680px] pointer-events-auto flex flex-col gap-2"
     >
       {error && (
         <div

@@ -86,7 +86,7 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
   return (
     <div
       onClick={onClose}
-      className="er-fade-in fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]"
+      className="oc-command-overlay fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/45"
     >
       <div
         role="dialog"
@@ -97,11 +97,9 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
         style={{
           width: 'min(780px, 100%)',
           borderRadius: 12,
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-hairline)',
           boxShadow: 'var(--shadow-popover)',
         }}
-        className="er-pop-in overflow-hidden text-[var(--text-primary)]"
+        className="oc-command-dialog oc-floating-paper overflow-hidden text-[var(--text-primary)]"
       >
         <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <div>
@@ -199,7 +197,7 @@ export function SchemaCustomStyleModal({ open, onClose }: SchemaCustomStyleModal
                 type="button"
                 disabled={saving}
                 onClick={handleSave}
-                className="h-8 px-4 rounded-[8px] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
+                className="t-raise oc-btn-push h-8 px-4 rounded-[8px] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
               >
                 {saving ? 'Saving...' : 'Save Style'}
               </button>

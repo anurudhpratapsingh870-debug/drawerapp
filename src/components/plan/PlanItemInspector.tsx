@@ -31,6 +31,8 @@ import { IconArrowRight } from '../icons/VelumIcons';
 import { VelumSelect } from '../VelumSelect';
 import { StudioInspectorDrawer } from '../ui/StudioInspectorDrawer';
 import { StudioPropertyRow } from '../ui/StudioPropertyRow';
+import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 interface PlanItemInspectorProps {
   item: PlanItem | null;
@@ -561,17 +563,19 @@ export function PlanItemInspector({
                 key={st.id}
                 className="flex items-center justify-between gap-2 text-[12px] bg-[var(--velum-surface-muted)]/60 rounded-[7px] px-2.5 py-1.5 border border-[var(--velum-border)]"
               >
-                <label className="flex items-center gap-2 cursor-pointer min-w-0 flex-1">
-                  <input
-                    type="checkbox"
-                    checked={st.done}
-                    onChange={() => handleToggleSubtask(st.id)}
-                    className="accent-[var(--velum-accent-brand)] shrink-0 cursor-pointer"
-                  />
-                  <span className={st.done ? 'line-through opacity-55 truncate' : 'truncate'}>
-                    {st.title}
-                  </span>
-                </label>
+                <CalqueCheckbox
+                  checked={st.done}
+                  onChange={() => {
+                    playTactileSound('tick');
+                    handleToggleSubtask(st.id);
+                  }}
+                  className="min-w-0 flex-1"
+                  label={
+                    <span className={st.done ? 'line-through opacity-55 truncate' : 'truncate'}>
+                      {st.title}
+                    </span>
+                  }
+                />
                 <div className="flex items-center gap-1 shrink-0">
                   {onPromoteSubtask && (
                     <button

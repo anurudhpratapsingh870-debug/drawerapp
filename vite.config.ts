@@ -121,11 +121,6 @@ export default defineConfig(() => {
                 test: /node_modules[\\/]@excalidraw[\\/]/,
                 priority: 10,
               },
-              {
-                name: 'studio-templates',
-                test: /src[\\/]utils[\\/]canvasTemplates\.ts/,
-                priority: 12,
-              },
             ],
           },
         },

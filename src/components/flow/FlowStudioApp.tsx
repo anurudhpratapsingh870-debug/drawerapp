@@ -73,7 +73,10 @@ import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioPopover } from '../ui/StudioPopover';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
 import { LinkedSuiteSwitcher } from '../ui/LinkedSuiteSwitcher';
+import { StudioBrandGraphButton } from '../studio/StudioBrandGraphButton';
 import { authorizedFetch } from '../../services/clientAuth';
+import { CalqueAiDots, CalqueAiOrb, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 export interface FlowStudioAppProps {
   scene: SceneDocument;
@@ -995,7 +998,6 @@ export function FlowStudioApp({
       data-testid="flow-studio-app"
       className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      <h1 className="sr-only">Calque Flow — {scene.title}</h1>
       {/* DEDICATED CALQUE FLOW STUDIO TOP NAVBAR (44px Unified Chrome) */}
       <StudioTopBar
         testId="flow-top-bar"
@@ -1158,6 +1160,12 @@ export function FlowStudioApp({
             <StudioSyncIndicator
               localSaveStatus={localSaveStatus}
               cloudSyncStatus={cloudSyncStatus}
+            />
+            <StudioBrandGraphButton
+              allScenes={allScenes}
+              currentStudio="flow"
+              onJumpToScene={onSwitchScene}
+              compact
             />
             <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
 
@@ -1340,6 +1348,7 @@ export function FlowStudioApp({
 
       {/* MAIN BODY */}
       <main className="flex-1 min-h-0 flex overflow-hidden relative z-10">
+        <h1 className="sr-only">Calque Flow — {scene.title}</h1>
         {flowState.mode === 'sop' ? (
           <FlowSopView
             title={scene.title}
@@ -1513,14 +1522,14 @@ export function FlowStudioApp({
               {flowState.mode === 'model' && (
                 <div
                   data-testid="flow-floating-dock"
-                  className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 p-1 rounded-[10px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border)] shadow-[var(--shadow-l3)] pointer-events-auto select-none"
+                  className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100%-24px)] overflow-x-auto no-scrollbar flex items-center gap-1 p-1 rounded-[10px] bg-[var(--velum-surface)]/95 backdrop-blur-md border border-[var(--velum-border)] shadow-[var(--shadow-l3)] pointer-events-auto select-none"
                 >
                   <button
                     type="button"
                     data-testid="flow-dock-start-btn"
                     title="Add Start Event"
                     onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'start')}
-                    className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink)] transition-colors"
+                    className="h-8 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink)] transition-colors"
                   >
                     <span className="w-3 h-3 rounded-full border-2 border-[var(--velum-pine)] shrink-0" />
                     <span>Start</span>
@@ -1530,7 +1539,7 @@ export function FlowStudioApp({
                     data-testid="flow-dock-task-btn"
                     title="Add User Task"
                     onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'user_task')}
-                    className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink)] transition-colors"
+                    className="h-8 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink)] transition-colors"
                   >
                     <span className="w-3.5 h-2.5 rounded-[2px] border border-[var(--velum-ink)] shrink-0" />
                     <span>Task</span>
@@ -1540,7 +1549,7 @@ export function FlowStudioApp({
                     data-testid="flow-dock-service-btn"
                     title="Add Service Task"
                     onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'service_task')}
-                    className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink)] transition-colors"
+                    className="h-8 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink)] transition-colors"
                   >
                     <span className="w-3.5 h-2.5 rounded-[2px] border border-[var(--velum-accent-brand)] bg-[var(--velum-accent-soft)] shrink-0" />
                     <span>Service</span>
@@ -1550,7 +1559,7 @@ export function FlowStudioApp({
                     data-testid="flow-dock-gateway-btn"
                     title="Add XOR Gateway"
                     onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'xor_gateway')}
-                    className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink)] transition-colors"
+                    className="h-8 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink)] transition-colors"
                   >
                     <span className="w-2.5 h-2.5 rotate-45 border border-[var(--velum-brass)] shrink-0" />
                     <span>Gateway</span>
@@ -1560,18 +1569,18 @@ export function FlowStudioApp({
                     data-testid="flow-dock-end-btn"
                     title="Add End Event"
                     onClick={() => handleAddNodeInLane(activeLaneId || flowState.lanes[0]?.id, 'end')}
-                    className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer text-[var(--velum-ink)] transition-colors"
+                    className="h-8 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer text-[var(--velum-ink)] transition-colors"
                   >
                     <span className="w-3 h-3 rounded-full border-[2px] border-[var(--velum-danger)] shrink-0" />
                     <span>End</span>
                   </button>
-                  <div className="w-[1px] h-4 bg-[var(--velum-border)] mx-0.5" />
+                  <div className="w-[1px] h-4 bg-[var(--velum-border)] mx-0.5 shrink-0" />
                   <button
                     type="button"
                     data-testid="flow-dock-arrange-btn"
                     title="Auto-Arrange Diagram"
                     onClick={handleAutoArrangeFlow}
-                    className="h-7 px-2 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
+                    className="h-8 px-2.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] text-[11.5px] font-medium whitespace-nowrap shrink-0 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
                   >
                     Arrange
                   </button>
@@ -1580,7 +1589,7 @@ export function FlowStudioApp({
                     data-testid="flow-dock-toggle-rail-btn"
                     title={leftRailOpen ? 'Collapse Left Palette Rail' : 'Expand Left Palette Rail'}
                     onClick={() => setLeftRailOpen((v) => !v)}
-                    className={`h-7 px-2 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors ${
+                    className={`h-8 px-2.5 rounded-[6px] text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       leftRailOpen
                         ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)]'
                         : 'hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -1741,7 +1750,7 @@ export function FlowStudioApp({
       {/* AI PROCESS GENERATOR & OPTIMIZER MODAL */}
       {aiModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
           onClick={() => setAiModalOpen(false)}
         >
           <div
@@ -1750,11 +1759,11 @@ export function FlowStudioApp({
             aria-labelledby="flow-ai-title"
             data-testid="flow-ai-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden velum-animate-in"
+            className="w-full max-w-lg rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
           >
             <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <IconSpark size={15} className="text-[var(--velum-accent-brand)]" />
+                <CalqueAiOrb stirring={aiLoading} size={22} />
                 <h2 id="flow-ai-title" className="text-[14.5px] font-semibold">
                   AI Process Architect &amp; Optimizer
                 </h2>
@@ -1770,32 +1779,20 @@ export function FlowStudioApp({
             </div>
 
             <div className="px-5 pt-3 border-b border-[var(--velum-border)] pb-3">
-              <div className="calque-segment-track w-full flex">
-                <button
-                  type="button"
-                  data-testid="flow-ai-tab-optimize"
-                  data-active={aiTab === 'optimize' ? 'true' : 'false'}
-                  onClick={() => {
-                    setAiError(null);
-                    setAiTab('optimize');
-                  }}
-                  className="calque-segment-btn flex-1 justify-center"
-                >
-                  Optimize Current Flow
-                </button>
-                <button
-                  type="button"
-                  data-testid="flow-ai-tab-generate"
-                  data-active={aiTab === 'generate' ? 'true' : 'false'}
-                  onClick={() => {
-                    setAiError(null);
-                    setAiTab('generate');
-                  }}
-                  className="calque-segment-btn flex-1 justify-center"
-                >
-                  Text / Photo → BPMN
-                </button>
-              </div>
+              <CalqueGlidingTabs<'optimize' | 'generate'>
+                ariaLabel="AI Process Mode"
+                value={aiTab}
+                onChange={(next) => {
+                  playTactileSound('tick');
+                  setAiError(null);
+                  setAiTab(next);
+                }}
+                className="w-full grid grid-cols-2"
+                items={[
+                  { id: 'optimize', testId: 'flow-ai-tab-optimize', label: 'Optimize Current Flow' },
+                  { id: 'generate', testId: 'flow-ai-tab-generate', label: 'Text / Photo → BPMN' },
+                ]}
+              />
             </div>
 
             <div className="p-5 space-y-3 text-[13px] max-h-[70vh] overflow-y-auto velum-thin-scroll">
@@ -1952,7 +1949,13 @@ export function FlowStudioApp({
                     disabled={aiLoading}
                     className="calque-btn-primary w-full !h-9 justify-center disabled:opacity-50"
                   >
-                    {aiLoading ? 'Synthesizing BPMN Graph…' : 'Generate Multi-Lane BPMN Flow'}
+                    {aiLoading ? (
+                      <span className="inline-flex items-center gap-2">
+                        Synthesizing BPMN Graph <CalqueAiDots />
+                      </span>
+                    ) : (
+                      'Generate Multi-Lane BPMN Flow'
+                    )}
                   </button>
                 </form>
               )}
@@ -1964,7 +1967,7 @@ export function FlowStudioApp({
       {/* IMPORT / EXPORT MODAL */}
       {exportModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
           onClick={() => setExportModalOpen(false)}
         >
           <div
@@ -1973,7 +1976,7 @@ export function FlowStudioApp({
             aria-labelledby="flow-export-title"
             data-testid="flow-export-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden velum-animate-in"
+            className="w-full max-w-md rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
           >
             <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
               <h2 id="flow-export-title" className="text-[14.5px] font-semibold">
@@ -1990,25 +1993,19 @@ export function FlowStudioApp({
             </div>
 
             <div className="px-5 pt-3 border-b border-[var(--velum-border)] pb-3">
-              <div className="calque-segment-track w-full flex">
-                <button
-                  type="button"
-                  data-active={ioTab === 'export' ? 'true' : 'false'}
-                  onClick={() => setIoTab('export')}
-                  className="calque-segment-btn flex-1 justify-center"
-                >
-                  Export Bundle
-                </button>
-                <button
-                  type="button"
-                  data-testid="flow-io-tab-import"
-                  data-active={ioTab === 'import' ? 'true' : 'false'}
-                  onClick={() => setIoTab('import')}
-                  className="calque-segment-btn flex-1 justify-center"
-                >
-                  Import .bpmn / Draw.io
-                </button>
-              </div>
+              <CalqueGlidingTabs<'export' | 'import'>
+                ariaLabel="Process Export or Import"
+                value={ioTab}
+                onChange={(next) => {
+                  playTactileSound('tick');
+                  setIoTab(next);
+                }}
+                className="w-full grid grid-cols-2"
+                items={[
+                  { id: 'export', label: 'Export Bundle' },
+                  { id: 'import', testId: 'flow-io-tab-import', label: 'Import .bpmn / Draw.io' },
+                ]}
+              />
             </div>
 
             {ioTab === 'export' ? (

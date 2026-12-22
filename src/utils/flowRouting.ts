@@ -637,7 +637,7 @@ export function computeSugiyamaAutoArrange<
       n.type === 'intermediate_message' ||
       n.type === 'boundary_sla_event';
     const centerOffset = isCircle ? 42 : 0;
-    xById.set(n.id, 56 + col * 224 + centerOffset);
+    xById.set(n.id, 56 + col * 256 + centerOffset);
   }
 
   return nodes.map((n) => {

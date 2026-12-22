@@ -120,9 +120,13 @@ export function extractArchitectureModels(elements: ExcalidrawElement[]): Archit
   return active.filter(isModelEligibleElement).map((el) => {
     const kind = classifyElementKind(el);
     const rawName = (el.text || el.name || kind).split('\n')[0].trim() || kind;
+    const erdColCount =
+      el.tableData && el.tableData.rows.length > 0
+        ? Math.max(0, el.tableData.rows.length - 1)
+        : 0;
     const techFromErd =
       el.tableData && el.tableData.rows.length > 0
-        ? `${el.tableData.rows.length} columns`
+        ? `${erdColCount} ${erdColCount === 1 ? 'column' : 'columns'}`
         : '';
     const technology = el.subtitle?.trim() || techFromErd || el.roleLayer?.trim() || 'Unspecified';
     const fanIn = connectors.filter((c) => c.endBinding?.elementId === el.id).length;
@@ -230,8 +234,10 @@ export function evaluateArchitectureRules(elements: ExcalidrawElement[]): Archit
       computeModels.length === 0
         ? 'Add services or datastores to evaluate component metadata.'
         : unannotated.length === 0
-        ? `All ${computeModels.length} components specify runtime or role metadata.`
-        : `${unannotated.length} component(s) missing runtime/technology subtitle (${unannotated.map((u) => u.name).slice(0, 3).join(', ')}).`,
+        ? computeModels.length === 1
+          ? '1 component specifies runtime or role metadata.'
+          : `All ${computeModels.length} components specify runtime or role metadata.`
+        : `${unannotated.length} ${unannotated.length === 1 ? 'component' : 'components'} missing runtime/technology subtitle (${unannotated.map((u) => u.name).slice(0, 3).join(', ')}).`,
     affectedElementIds: unannotated.map((u) => u.elementId),
   };
 
@@ -244,7 +250,7 @@ export function evaluateArchitectureRules(elements: ExcalidrawElement[]): Archit
     status: boundaries.length > 0 ? 'pass' : hasDatastore ? 'fail' : 'warn',
     detail:
       boundaries.length > 0
-        ? `${boundaries.length} network/isolation boundary zone(s) protect workload topology.`
+        ? `${boundaries.length} network/isolation boundary ${boundaries.length === 1 ? 'zone protects' : 'zones protect'} workload topology.`
         : hasDatastore
         ? 'Datastores or caches exist without a VPC or Private Subnet boundary.'
         : 'Add a VPC Zone or Subnet container to define network trust boundaries.',
@@ -267,8 +273,10 @@ export function evaluateArchitectureRules(elements: ExcalidrawElement[]): Archit
       connectors.length === 0
         ? 'No system connectors drawn yet.'
         : unlabeledEdges.length === 0
-        ? `All ${connectors.length} connectors specify transport protocols (HTTPS, gRPC, SQL, etc.).`
-        : `${unlabeledEdges.length} connector(s) have no transport protocol label.`,
+        ? connectors.length === 1
+          ? '1 connector specifies a transport protocol (HTTPS, gRPC, SQL, etc.).'
+          : `All ${connectors.length} connectors specify transport protocols (HTTPS, gRPC, SQL, etc.).`
+        : `${unlabeledEdges.length} ${unlabeledEdges.length === 1 ? 'connector has' : 'connectors have'} no transport protocol label.`,
     affectedElementIds: unlabeledEdges.map((c) => c.id),
   };
 

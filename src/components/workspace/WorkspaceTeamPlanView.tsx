@@ -15,7 +15,9 @@ import {
   IconUserPlus,
   IconUsers,
 } from '../icons/VelumIcons';
-import { VelumButton } from '../ui/VelumPrimitives';
+import { CalqueCheckbox, CalqueSwitch, VelumButton } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
+import { emitCalqueToast } from '../ui/CalqueToast';
 import {
   authorizedFetch,
   setTwoFactorSessionToken,
@@ -112,18 +114,75 @@ export function WorkspaceTeamPlanView({
   scenes = [],
 }: WorkspaceTeamPlanViewProps) {
   const isAuthenticated = Boolean(user);
-  const actorLabel = user?.email || 'Local personal session';
+  const [sandboxEnabled, setSandboxEnabled] = useState(false);
+  const [sandboxRole, setSandboxRole] = useState<WorkspaceMember['role']>('Editor');
+  const isSandboxActive = !isAuthenticated && sandboxEnabled;
+  const effectiveRole: WorkspaceMember['role'] = isAuthenticated ? activeMemberRole : sandboxRole;
+  const actorLabel = user?.email || (isSandboxActive ? `${sandboxRole.toLowerCase()}@sandbox.local` : 'Local personal session');
+
+  const INITIAL_SANDBOX_MEMBERS: WorkspaceMember[] = [
+    {
+      id: 'sandbox_editor',
+      name: 'Sandbox Editor',
+      email: 'editor@sandbox.local',
+      role: 'Editor',
+      status: 'Active',
+      avatarColor: '#4f46e5',
+      twoFactorEnabled: false,
+    },
+    {
+      id: 'sandbox_viewer',
+      name: 'Sandbox Viewer',
+      email: 'viewer@sandbox.local',
+      role: 'Viewer',
+      status: 'Active',
+      avatarColor: '#64748b',
+      twoFactorEnabled: false,
+    },
+  ];
+  const [sandboxMembers, setSandboxMembers] = useState<WorkspaceMember[]>(INITIAL_SANDBOX_MEMBERS);
+  const [sandboxPlan, setSandboxPlan] = useState<WorkspacePlanTier>(workspacePlan);
+  const [sandboxPolicies, setSandboxPolicies] = useState({
+    allowOpenSessions: true,
+    ssoEnabled: false,
+    domainCaptureEnabled: false,
+    scimEnabled: false,
+    requireTwoFactorForAdmins: false,
+  });
+  const [sandboxTeams, setSandboxTeams] = useState<
+    Array<{ id: string; name: string; description: string; memberEmails: string[] }>
+  >([
+    {
+      id: 'sb_team_design',
+      name: 'Sandbox Design Group',
+      description: 'Preview permission group for collaborative design reviews.',
+      memberEmails: ['editor@sandbox.local'],
+    },
+  ]);
+
+  const handleToggleSandbox = (enable: boolean) => {
+    setSandboxEnabled(enable);
+    setInviteFeedback(null);
+    setGovError(null);
+    if (enable) {
+      setSandboxRole('Editor');
+      setSandboxMembers(INITIAL_SANDBOX_MEMBERS);
+      setSandboxPlan(workspacePlan);
+    }
+  };
+
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<WorkspaceMember['role']>('Editor');
   const [inviteFeedback, setInviteFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [inviting, setInviting] = useState(false);
 
+  const canExploreGovernance = isAuthenticated || isSandboxActive;
   const canManageMembers =
-    isAuthenticated && canMemberPerformGovernanceAction(activeMemberRole, 'manage_members');
+    canExploreGovernance && canMemberPerformGovernanceAction(effectiveRole, 'manage_members');
   const canManageSecurity =
-    isAuthenticated && canMemberPerformGovernanceAction(activeMemberRole, 'manage_security');
+    canExploreGovernance && canMemberPerformGovernanceAction(effectiveRole, 'manage_security');
   const canManageTokens =
-    isAuthenticated && canMemberPerformGovernanceAction(activeMemberRole, 'manage_tokens');
+    canExploreGovernance && canMemberPerformGovernanceAction(effectiveRole, 'manage_tokens');
 
   // Full Backend Governance State
   const [gov, setGov] = useState<WorkspaceGovernancePublic | null>(null);
@@ -229,6 +288,11 @@ export function WorkspaceTeamPlanView({
   };
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      setGov(null);
+      setGovError(null);
+      return;
+    }
     let cancelled = false;
     void authorizedFetch('/api/workspace/governance')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('Failed to load governance state'))))
@@ -243,20 +307,39 @@ export function WorkspaceTeamPlanView({
     return () => {
       cancelled = true;
     };
-  }, [hydrateFromGov]);
+  }, [hydrateFromGov, isAuthenticated]);
 
   const handleInviteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canManageMembers) {
       setInviteFeedback({
         ok: false,
-        message: `Access denied: "${activeMemberRole}" role cannot invite or modify workspace members.`,
+        message: `Access denied: "${effectiveRole}" role cannot invite or modify workspace members.`,
       });
       return;
     }
     const trimmed = inviteEmail.trim();
     if (!trimmed || !trimmed.includes('@')) {
       setInviteFeedback({ ok: false, message: 'Enter a valid work email address.' });
+      return;
+    }
+    if (isSandboxActive) {
+      const localName = trimmed.split('@')[0] || 'Sandbox Member';
+      setSandboxMembers((prev) => [
+        ...prev,
+        {
+          id: `sandbox_${Date.now()}`,
+          name: `${localName} (Sandbox)`,
+          email: trimmed,
+          role: inviteRole,
+          status: 'Invited',
+          avatarColor: '#0f766e',
+          twoFactorEnabled: false,
+        },
+      ]);
+      setInviteEmail('');
+      setInviteFeedback({ ok: true, message: `Sandbox preview: added ${trimmed} as ${inviteRole} (local only).` });
+      window.setTimeout(() => setInviteFeedback(null), 3200);
       return;
     }
     setInviting(true);
@@ -279,6 +362,10 @@ export function WorkspaceTeamPlanView({
   };
 
   const handleRoleChange = async (memberId: string, role: WorkspaceMember['role']) => {
+    if (isSandboxActive) {
+      setSandboxMembers((prev) => prev.map((m) => (m.id === memberId ? { ...m, role } : m)));
+      return;
+    }
     const result = await onUpdateMemberRole(memberId, role);
     if (result && typeof result === 'object' && 'ok' in result && !result.ok) {
       setInviteFeedback({
@@ -289,6 +376,10 @@ export function WorkspaceTeamPlanView({
   };
 
   const handleRemoveMemberClick = async (memberId: string) => {
+    if (isSandboxActive) {
+      setSandboxMembers((prev) => prev.filter((m) => m.id !== memberId));
+      return;
+    }
     if (!onRemoveMember) return;
     const result = await onRemoveMember(memberId);
     if (result && typeof result === 'object' && 'ok' in result && !result.ok) {
@@ -303,6 +394,19 @@ export function WorkspaceTeamPlanView({
     patch: Record<string, unknown>,
     clientPatch?: Parameters<WorkspaceTeamPlanViewProps['onUpdatePolicies']>[0]
   ) => {
+    if (isSandboxActive) {
+      setSandboxPolicies((prev) => ({
+        ...prev,
+        ...(typeof patch.allowOpenSessions === 'boolean' ? { allowOpenSessions: patch.allowOpenSessions } : {}),
+        ...(typeof patch.ssoEnabled === 'boolean' ? { ssoEnabled: patch.ssoEnabled } : {}),
+        ...(typeof patch.domainCaptureEnabled === 'boolean' ? { domainCaptureEnabled: patch.domainCaptureEnabled } : {}),
+        ...(typeof patch.scimEnabled === 'boolean' ? { scimEnabled: patch.scimEnabled } : {}),
+        ...(typeof patch.requireTwoFactorForAdmins === 'boolean'
+          ? { requireTwoFactorForAdmins: patch.requireTwoFactorForAdmins }
+          : {}),
+      }));
+      return;
+    }
     if (clientPatch) onUpdatePolicies(clientPatch);
     try {
       const resp = await authorizedFetch('/api/workspace/policies', {
@@ -333,6 +437,10 @@ export function WorkspaceTeamPlanView({
   const handleVerifyDomain = async () => {
     setDomainFeedback(null);
     setGovError(null);
+    if (!isAuthenticated) {
+      setDomainFeedback('Sandbox preview: domain verification requires a signed-in Owner account.');
+      return;
+    }
     try {
       const resp = await authorizedFetch('/api/workspace/policies/verify-domain', {
         method: 'POST',
@@ -368,6 +476,21 @@ export function WorkspaceTeamPlanView({
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+    if (isSandboxActive) {
+      setSandboxTeams((prev) => [
+        ...prev,
+        {
+          id: `sb_team_${Date.now()}`,
+          name: newTeamName.trim(),
+          description: newTeamDesc.trim() || 'Local sandbox permission group.',
+          memberEmails,
+        },
+      ]);
+      setNewTeamName('');
+      setNewTeamDesc('');
+      setNewTeamMembers('');
+      return;
+    }
     const resp = await authorizedFetch('/api/workspace/teams', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -390,6 +513,10 @@ export function WorkspaceTeamPlanView({
   };
 
   const handleDeleteTeam = async (teamId: string) => {
+    if (isSandboxActive) {
+      setSandboxTeams((prev) => prev.filter((t) => t.id !== teamId));
+      return;
+    }
     const resp = await authorizedFetch(`/api/workspace/teams/${encodeURIComponent(teamId)}`, {
       method: 'DELETE',
     });
@@ -403,6 +530,10 @@ export function WorkspaceTeamPlanView({
   const handleBeginTwoFactor = async () => {
     setTotpFeedback(null);
     setTotpBackupCodes(null);
+    if (!isAuthenticated) {
+      setTotpFeedback('Sandbox preview: TOTP 2FA enrollment requires signing in with Google.');
+      return;
+    }
     const resp = await authorizedFetch('/api/workspace/2fa/setup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -425,6 +556,10 @@ export function WorkspaceTeamPlanView({
   const handleVerifyTwoFactor = async (e: React.FormEvent) => {
     e.preventDefault();
     setTotpFeedback(null);
+    if (!isAuthenticated) {
+      setTotpFeedback('Sandbox preview: TOTP verification requires signing in with Google.');
+      return;
+    }
     const resp = await authorizedFetch('/api/workspace/2fa/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -448,6 +583,7 @@ export function WorkspaceTeamPlanView({
   };
 
   const handleDisableTwoFactor = async () => {
+    if (!isAuthenticated) return;
     const resp = await authorizedFetch('/api/workspace/2fa/disable', { method: 'POST' });
     const data = (await resp.json().catch(() => ({}))) as {
       ok?: boolean;
@@ -469,6 +605,11 @@ export function WorkspaceTeamPlanView({
 
   const handleCreateApiToken = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated) {
+      setGovError(null);
+      setInviteFeedback({ ok: true, message: 'Sandbox preview: API token generation requires signing in with Google.' });
+      return;
+    }
     const submitToken = async () => {
       const resp = await authorizedFetch('/api/workspace/tokens', {
         method: 'POST',
@@ -498,6 +639,7 @@ export function WorkspaceTeamPlanView({
   };
 
   const handleRevokeApiToken = async (tokenId: string) => {
+    if (!isAuthenticated) return;
     const resp = await authorizedFetch(`/api/workspace/tokens/${encodeURIComponent(tokenId)}`, {
       method: 'DELETE',
     });
@@ -520,6 +662,8 @@ export function WorkspaceTeamPlanView({
     } catch {
       // ignore clipboard errors
     }
+    playTactileSound('copy');
+    emitCalqueToast({ title: 'API token copied', kind: 'success' });
     setCopiedToken(true);
     window.setTimeout(() => setCopiedToken(false), 1800);
   };
@@ -527,6 +671,10 @@ export function WorkspaceTeamPlanView({
   const handleCreateWebhook = async (e: React.FormEvent) => {
     e.preventDefault();
     setWebhookFeedback(null);
+    if (!isAuthenticated) {
+      setWebhookFeedback('Sandbox preview: outbound webhook registration requires signing in with Google.');
+      return;
+    }
     const submitHook = async () => {
       const resp = await authorizedFetch('/api/workspace/webhooks', {
         method: 'POST',
@@ -568,6 +716,7 @@ export function WorkspaceTeamPlanView({
   };
 
   const handleRotateWebhookSecret = async (id: string, name: string) => {
+    if (!isAuthenticated) return;
     const resp = await authorizedFetch(`/api/workspace/webhooks/${encodeURIComponent(id)}/rotate-secret`, {
       method: 'POST',
     });
@@ -600,11 +749,14 @@ export function WorkspaceTeamPlanView({
     } catch {
       // ignore
     }
+    playTactileSound('copy');
+    emitCalqueToast({ title: 'Webhook signing secret copied', kind: 'success' });
     setCopiedWebhookSecret(true);
     window.setTimeout(() => setCopiedWebhookSecret(false), 1800);
   };
 
   const handleTestWebhook = async (id: string) => {
+    if (!isAuthenticated) return;
     const resp = await authorizedFetch(`/api/workspace/webhooks/${encodeURIComponent(id)}/test`, {
       method: 'POST',
     });
@@ -616,6 +768,7 @@ export function WorkspaceTeamPlanView({
   };
 
   const handleDeleteWebhook = async (id: string) => {
+    if (!isAuthenticated) return;
     const resp = await authorizedFetch(`/api/workspace/webhooks/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
@@ -633,10 +786,14 @@ export function WorkspaceTeamPlanView({
 
   const handleSaveAiPolicy = async (opts?: { clearKey?: boolean; patch?: Record<string, unknown> }) => {
     if (!canManageSecurity) {
-      setAiFeedback(`Access denied: "${activeMemberRole}" role cannot modify AI security policies.`);
+      setAiFeedback(`Access denied: "${effectiveRole}" role cannot modify AI security policies.`);
       return;
     }
     setAiFeedback(null);
+    if (!isAuthenticated) {
+      setAiFeedback('Sandbox preview: AI policy & BYOK updates require signing in with Google.');
+      return;
+    }
     const body = {
       aiEnabled: gov?.aiConfig.aiEnabled ?? true,
       allowExternalProviders: gov?.aiConfig.allowExternalProviders ?? true,
@@ -672,9 +829,24 @@ export function WorkspaceTeamPlanView({
     }
   };
 
-  const effectiveAllowOpen = gov ? gov.policies.allowOpenSessions : policies.allowOpenSessions !== false;
-  const effectiveSsoEnabled = gov ? gov.policies.ssoEnabled : policies.ssoEnabled;
-  const effectiveDomainCapture = gov ? gov.policies.domainCaptureEnabled : policies.domainCaptureEnabled;
+  const effectiveAllowOpen = isSandboxActive
+    ? sandboxPolicies.allowOpenSessions
+    : gov
+      ? gov.policies.allowOpenSessions
+      : policies.allowOpenSessions !== false;
+  const effectiveSsoEnabled = isSandboxActive
+    ? sandboxPolicies.ssoEnabled
+    : gov
+      ? gov.policies.ssoEnabled
+      : policies.ssoEnabled;
+  const effectiveDomainCapture = isSandboxActive
+    ? sandboxPolicies.domainCaptureEnabled
+    : gov
+      ? gov.policies.domainCaptureEnabled
+      : policies.domainCaptureEnabled;
+  const activePlan = isSandboxActive ? sandboxPlan : workspacePlan;
+  const visibleMembers = isSandboxActive ? sandboxMembers : members;
+  const visibleTeams = isSandboxActive ? sandboxTeams : gov?.teams || [];
 
   return (
     <div className="space-y-7">
@@ -717,33 +889,85 @@ export function WorkspaceTeamPlanView({
             <span>·</span>
             <span>{sharedBoardsCount} shared links</span>
             <span>·</span>
-            <span>{isAuthenticated ? `${members.length + 1} seats` : '1 local seat'}</span>
+            <span>{canExploreGovernance ? `${visibleMembers.length + 1} ${isSandboxActive ? 'sandbox seats' : 'seats'}` : '1 local seat'}</span>
           </span>
         </div>
       </div>
 
       {!isAuthenticated ? (
-        <div
-          data-testid="team-plan-auth-gate"
-          className="rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        >
-          <div className="min-w-0">
-            <div className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
-              Sign in to manage team seats, billing &amp; enterprise policies
-            </div>
-            <p className="text-xs text-[var(--velum-ink-secondary)] mt-1">
-              You are viewing a read-only preview in a local browser session. Sign in with Google to invite teammates, assign Admin/Editor/Viewer roles, change workspace plans, or configure SSO, 2FA, and API tokens.
-            </p>
-          </div>
-          <button
-            type="button"
-            data-testid="team-plan-signin-btn"
-            onClick={() => void onSignInGoogle()}
-            className="calque-btn-primary shrink-0 self-start sm:self-center"
+        isSandboxActive ? (
+          <div
+            data-testid="team-plan-sandbox-banner"
+            className="rounded-[10px] border border-[var(--velum-accent-brand)]/35 bg-[var(--velum-accent-soft)] px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
           >
-            Sign in with Google
-          </button>
-        </div>
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
+                Guest Multi-User RBAC Sandbox Active (Local Preview Only)
+              </div>
+              <p className="text-xs text-[var(--velum-ink-secondary)] mt-1">
+                Try switching between synthetic roles below to see real RBAC permission gating. Zero real accounts, personal emails, or server mutations are used.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <label className="inline-flex items-center gap-2 rounded-[8px] border border-[var(--velum-accent-brand)]/30 bg-[var(--velum-surface)] px-3 py-1.5 text-xs">
+                <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-accent-brand)]">
+                  Sandbox Role
+                </span>
+                <select
+                  data-testid="team-plan-sandbox-role-select"
+                  aria-label="Sandbox preview role"
+                  value={sandboxRole}
+                  onChange={(e) => setSandboxRole(e.target.value as WorkspaceMember['role'])}
+                  className="bg-transparent font-sans text-xs font-semibold text-[var(--velum-ink)] outline-none cursor-pointer"
+                >
+                  <option value="Owner">Guest Owner (Owner)</option>
+                  <option value="Editor">Sandbox Editor (Editor)</option>
+                  <option value="Viewer">Sandbox Viewer (Viewer)</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                data-testid="team-plan-sandbox-exit"
+                onClick={() => handleToggleSandbox(false)}
+                className="calque-btn-secondary !h-9 !px-3.5"
+              >
+                Exit Sandbox
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div
+            data-testid="team-plan-auth-gate"
+            className="rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-semibold text-[var(--velum-ink)]">
+                Sign in to manage team seats, billing &amp; enterprise policies
+              </div>
+              <p className="text-xs text-[var(--velum-ink-secondary)] mt-1">
+                You are viewing a read-only preview in a local browser session. Sign in with Google to invite teammates, assign Admin/Editor/Viewer roles, change workspace plans, or configure SSO, 2FA, and API tokens.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-center">
+              <button
+                type="button"
+                data-testid="team-plan-sandbox-toggle"
+                onClick={() => handleToggleSandbox(true)}
+                className="calque-btn-secondary !h-9 !px-3.5 whitespace-nowrap"
+              >
+                Try Team RBAC Sandbox
+              </button>
+              <button
+                type="button"
+                data-testid="team-plan-signin-btn"
+                onClick={() => void onSignInGoogle()}
+                className="calque-btn-primary whitespace-nowrap"
+              >
+                Sign in with Google
+              </button>
+            </div>
+          </div>
+        )
       ) : (
         !canManageMembers && (
           <div
@@ -753,6 +977,16 @@ export function WorkspaceTeamPlanView({
             Acting with <strong>{activeMemberRole}</strong> permissions. Member invitations, role changes, security policies, and API token controls require <strong>Admin</strong> or <strong>Owner</strong> access.
           </div>
         )
+      )}
+
+      {isSandboxActive && !canManageMembers && (
+        <div
+          role="alert"
+          data-testid="team-plan-sandbox-rbac-alert"
+          className="rounded-[10px] border border-amber-500/40 bg-[var(--velum-brass-soft)] px-4 py-3 text-xs text-[var(--velum-brass)] font-medium"
+        >
+          Sandbox acting as <strong>{sandboxRole}</strong>. Member invitations, role edits, plan changes, teams, and security toggles are locked—switch to <strong>Guest Owner</strong> above to unlock them locally.
+        </div>
       )}
 
       {govError && isAuthenticated && (
@@ -765,12 +999,16 @@ export function WorkspaceTeamPlanView({
       <section aria-label="Workspace Plan Tier" className="space-y-3.5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
-            {isAuthenticated ? 'Active Workspace Plan' : 'Workspace Plans (Read-only Preview)'}
+            {isAuthenticated
+              ? 'Active Workspace Plan'
+              : isSandboxActive
+                ? 'Workspace Plans (Local Sandbox)'
+                : 'Workspace Plans (Read-only Preview)'}
           </h2>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {PLAN_TIERS.map((tier) => {
-            const active = workspacePlan === tier.id;
+            const active = activePlan === tier.id;
             return (
               <div
                 key={tier.id}
@@ -787,7 +1025,7 @@ export function WorkspaceTeamPlanView({
                         {tier.name}
                       </span>
                       {active && (
-                        <span className="inline-block mt-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#4f46e5] dark:text-[#a5b4fc]">
+                        <span className="inline-block mt-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--velum-accent-brand)]">
                           Current plan
                         </span>
                       )}
@@ -808,8 +1046,16 @@ export function WorkspaceTeamPlanView({
                     variant="secondary"
                     size="sm"
                     disabled={active || !canManageMembers}
-                    onClick={() => canManageMembers && onChangeWorkspacePlan(tier.id)}
-                    className={`w-full ${active ? '!border-[var(--velum-accent-brand)] !text-[var(--velum-accent-brand)]' : ''}`}
+                    onClick={() => {
+                      if (!canManageMembers) return;
+                      if (isSandboxActive) setSandboxPlan(tier.id);
+                      else onChangeWorkspacePlan(tier.id);
+                    }}
+                    className={`w-full ${
+                      active
+                        ? 'disabled:!opacity-100 !border-[var(--velum-accent-brand)] !bg-[var(--velum-accent-soft)] !text-[var(--velum-accent-brand)] !cursor-default'
+                        : ''
+                    }`}
                   >
                     {active ? (
                       <>
@@ -901,9 +1147,11 @@ export function WorkspaceTeamPlanView({
               <tr className="border-b border-[var(--velum-border)]">
                 <td className="py-3.5 px-6">
                   <div className="font-semibold text-[var(--velum-ink)]">
-                    {user?.displayName || 'Local Personal Workspace'}
+                    {user?.displayName || (isSandboxActive ? 'Guest Owner' : 'Local Personal Workspace')}
                   </div>
-                  <div className="text-[11px] text-[var(--velum-ink-muted)]">{actorLabel}</div>
+                  <div className="text-[11px] text-[var(--velum-ink-muted)]">
+                    {isSandboxActive ? 'owner@sandbox.local' : actorLabel}
+                  </div>
                 </td>
                 <td className="py-3.5 px-4 font-mono-tabular text-[11px] font-semibold text-[var(--velum-pine)]">
                   Active
@@ -913,14 +1161,14 @@ export function WorkspaceTeamPlanView({
                   —
                 </td>
               </tr>
-              {!isAuthenticated ? (
+              {!canExploreGovernance ? (
                 <tr>
                   <td colSpan={4} className="py-5 px-6 text-center text-xs text-[var(--velum-ink-muted)]">
-                    Sign in with Google to invite teammates and assign Admin, Editor, or Viewer roles.
+                    Sign in with Google or try the Team RBAC Sandbox above to explore Admin, Editor, and Viewer roles.
                   </td>
                 </tr>
               ) : (
-                members.map((member) => (
+                visibleMembers.map((member) => (
                   <tr
                     key={member.id}
                     className="border-b border-[var(--velum-border)] last:border-b-0"
@@ -1017,13 +1265,13 @@ export function WorkspaceTeamPlanView({
           </form>
         </div>
 
-        {!isAuthenticated ? (
+        {!canExploreGovernance ? (
           <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 text-xs text-[var(--velum-ink-muted)]">
-            Sign in with Google to view or configure team permission groups.
+            Sign in with Google or enable the Team RBAC Sandbox above to configure permission groups.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {(gov?.teams || []).map((team) => (
+            {visibleTeams.map((team) => (
               <div
                 key={team.id}
                 className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)] p-4 flex items-start justify-between gap-3"
@@ -1096,18 +1344,24 @@ export function WorkspaceTeamPlanView({
               key: 'scimEnabled',
               label: 'Enable SCIM 2.0 Directory Sync',
               desc: 'Provision and deprovision members automatically from Okta or Entra ID.',
-              checked: gov?.policies.scimEnabled ?? false,
+              checked: isSandboxActive ? sandboxPolicies.scimEnabled : gov?.policies.scimEnabled ?? false,
               onToggle: () =>
-                void handlePatchBackendPolicies({ scimEnabled: !(gov?.policies.scimEnabled ?? false) }),
+                void handlePatchBackendPolicies({
+                  scimEnabled: !(isSandboxActive ? sandboxPolicies.scimEnabled : gov?.policies.scimEnabled ?? false),
+                }),
             },
             {
               key: 'requireTwoFactorForAdmins',
               label: 'Require TOTP 2FA for Admins',
               desc: 'Enforce two-factor authenticator verification for Admin and Owner actions.',
-              checked: gov?.policies.requireTwoFactorForAdmins ?? false,
+              checked: isSandboxActive
+                ? sandboxPolicies.requireTwoFactorForAdmins
+                : gov?.policies.requireTwoFactorForAdmins ?? false,
               onToggle: () =>
                 void handlePatchBackendPolicies({
-                  requireTwoFactorForAdmins: !(gov?.policies.requireTwoFactorForAdmins ?? false),
+                  requireTwoFactorForAdmins: !(isSandboxActive
+                    ? sandboxPolicies.requireTwoFactorForAdmins
+                    : gov?.policies.requireTwoFactorForAdmins ?? false),
                 }),
             },
           ].map((item) => (
@@ -1119,25 +1373,13 @@ export function WorkspaceTeamPlanView({
                 <div className="text-[12.5px] font-semibold text-[var(--velum-ink)]">{item.label}</div>
                 <p className="text-[11.5px] text-[var(--velum-ink-secondary)] mt-0.5">{item.desc}</p>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={item.checked}
-                aria-label={item.label}
+              <CalqueSwitch
+                checked={item.checked}
+                onChange={() => item.onToggle()}
+                ariaLabel={item.label}
                 disabled={!canManageSecurity}
-                onClick={item.onToggle}
-                className={`w-10 h-5.5 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
-                  item.checked
-                    ? 'bg-[var(--velum-accent-brand)]'
-                    : 'bg-[var(--velum-border-strong)]'
-                }`}
-              >
-                <span
-                  className={`block w-4.5 h-4.5 rounded-full shadow transition-transform bg-white ${
-                    item.checked ? 'translate-x-4.5' : 'translate-x-0'
-                  }`}
-                />
-              </button>
+                size="sm"
+              />
             </div>
           ))}
 
@@ -1584,37 +1826,25 @@ export function WorkspaceTeamPlanView({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xs">
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={gov?.aiConfig.aiEnabled ?? true}
-                onChange={(e) => void handleSaveAiPolicy({ patch: { aiEnabled: e.target.checked } })}
-                className="accent-[var(--velum-accent-brand)]"
-              />
-              <span>AI Enabled</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={gov?.aiConfig.allowExternalProviders ?? true}
-                onChange={(e) =>
-                  void handleSaveAiPolicy({ patch: { allowExternalProviders: e.target.checked } })
-                }
-                className="accent-[var(--velum-accent-brand)]"
-              />
-              <span>Allow External Providers</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={gov?.aiConfig.trainingOptOut ?? true}
-                onChange={(e) =>
-                  void handleSaveAiPolicy({ patch: { trainingOptOut: e.target.checked } })
-                }
-                className="accent-[var(--velum-accent-brand)]"
-              />
-              <span>Opt Out of Training</span>
-            </label>
+            <CalqueCheckbox
+              checked={gov?.aiConfig.aiEnabled ?? true}
+              onChange={(next) => void handleSaveAiPolicy({ patch: { aiEnabled: next } })}
+              label="AI Enabled"
+            />
+            <CalqueCheckbox
+              checked={gov?.aiConfig.allowExternalProviders ?? true}
+              onChange={(next) =>
+                void handleSaveAiPolicy({ patch: { allowExternalProviders: next } })
+              }
+              label="Allow External Providers"
+            />
+            <CalqueCheckbox
+              checked={gov?.aiConfig.trainingOptOut ?? true}
+              onChange={(next) =>
+                void handleSaveAiPolicy({ patch: { trainingOptOut: next } })
+              }
+              label="Opt Out of Training"
+            />
           </div>
         </div>
 
@@ -1739,7 +1969,7 @@ export function WorkspaceTeamPlanView({
       {/* Enforced 2FA Step-Up Elevation Modal */}
       {twoFaChallengeOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-scrim)] p-4"
+          className="oc-command-overlay fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-scrim)] p-4"
           role="dialog"
           aria-modal="true"
           aria-label="2FA Admin Verification Challenge"
@@ -1748,7 +1978,7 @@ export function WorkspaceTeamPlanView({
           <form
             onSubmit={handleSubmitTwoFactorChallenge}
             onClick={(e) => e.stopPropagation()}
-            className="velum-animate-in w-full max-w-md rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] p-6 space-y-4 shadow-[var(--shadow-l3)]"
+            className="oc-command-dialog oc-floating-paper w-full max-w-md rounded-[12px] text-[var(--velum-ink)] p-6 space-y-4 shadow-[var(--shadow-l3)]"
           >
             <div className="flex items-center gap-2 text-[15px] font-semibold">
               <IconShield size={16} />
@@ -1764,7 +1994,11 @@ export function WorkspaceTeamPlanView({
               onChange={(e) => setTwoFaChallengeCode(e.target.value)}
               placeholder="6-digit code or backup code"
               aria-label="2FA elevation code"
-              className="w-full h-10 px-3 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono-tabular text-sm text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)]"
+              className={`w-full h-10 px-3 rounded-[8px] bg-[var(--velum-surface-muted)] border font-mono-tabular text-sm text-[var(--velum-ink)] outline-none focus:border-[var(--velum-border-strong)] ${
+                twoFaChallengeError
+                  ? 'oc-input-shake border-[var(--velum-danger)]'
+                  : 'border-[var(--velum-border)]'
+              }`}
             />
             {twoFaChallengeError && (
               <div className="text-xs font-medium text-[var(--velum-danger)]">
@@ -1780,7 +2014,7 @@ export function WorkspaceTeamPlanView({
               >
                 Cancel
               </VelumButton>
-              <button type="submit" disabled={twoFaChallengeBusy} className="calque-btn-primary !h-8 !px-3.5">
+              <button type="submit" disabled={twoFaChallengeBusy} className="calque-btn-primary oc-btn-push !h-8 !px-3.5">
                 {twoFaChallengeBusy ? 'Verifying…' : 'Verify & Continue'}
               </button>
             </div>

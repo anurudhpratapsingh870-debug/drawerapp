@@ -10,6 +10,8 @@ import {
   IconLayers,
   VelumStudioEmblem,
 } from '../icons/VelumIcons';
+import { CalqueGlareCard, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 interface CatalogAppLandingViewProps {
   app: CatalogAppId;
@@ -432,7 +434,7 @@ function InteractiveCatalogModeCanvas({
             Live Embedded Board · Calque Schema
           </div>
           <div className="text-[14px] font-semibold">Payments VPC &amp; Failover Topology</div>
-          <div className="text-[12px] font-light">
+          <div className="text-[12px] font-normal">
             Edge WAF → API Gateway → Ledger Cluster → PostgreSQL 16 (Interactive Zoom Enabled)
           </div>
         </div>
@@ -442,7 +444,7 @@ function InteractiveCatalogModeCanvas({
           <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
             Speaker Notes
           </div>
-          <p className="text-[12.5px] font-light leading-relaxed mt-2">
+          <p className="text-[12.5px] font-normal leading-relaxed mt-2">
             Click directly into the VPC portal if Finance asks about regional failover latency—no tab switching required.
           </p>
         </div>
@@ -495,7 +497,7 @@ export function CatalogAppLandingView({
               {spec.headline}
             </h1>
 
-            <p className="text-[18px] sm:text-[20px] font-light leading-[1.42] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-[60ch]">
+            <p className="text-[18px] sm:text-[20px] font-normal leading-[1.42] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-[60ch]">
               {spec.subheadline}
             </p>
 
@@ -503,8 +505,11 @@ export function CatalogAppLandingView({
               <button
                 type="button"
                 data-testid={`catalog-hero-launch-${app}`}
-                onClick={() => onLaunchApp(app)}
-                className="figma-btn figma-btn-primary figma-cta-responsive"
+                onClick={() => {
+                  playTactileSound('pop');
+                  onLaunchApp(app);
+                }}
+                className="figma-btn figma-btn-primary figma-cta-responsive t-raise oc-btn-push"
               >
                 <span>{spec.ctaLabel}</span>
                 <IconArrowRight size={15} />
@@ -512,8 +517,11 @@ export function CatalogAppLandingView({
               <button
                 type="button"
                 data-testid={`catalog-hero-workspace-${app}`}
-                onClick={() => onNavigate('workspace', { workspaceLens: app })}
-                className="figma-btn figma-btn-secondary figma-cta-responsive"
+                onClick={() => {
+                  playTactileSound('click');
+                  onNavigate('workspace', { workspaceLens: app });
+                }}
+                className="figma-btn figma-btn-secondary figma-cta-responsive t-raise"
               >
                 <IconLayers size={15} />
                 <span>{spec.workspaceLabel}</span>
@@ -537,36 +545,24 @@ export function CatalogAppLandingView({
             className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden"
           >
             <div className="px-5 py-3.5 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] flex flex-wrap items-center justify-between gap-3">
-              <div
-                role="tablist"
-                aria-label={`${spec.fullName} Studio Modes`}
-                className="inline-flex items-center gap-1.5 flex-wrap"
-              >
-                {spec.navbarModes.map((mode) => {
-                  const selected = mode.id === activeMode.id;
-                  return (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      data-testid={`catalog-mode-tab-${app}-${mode.id}`}
-                      onClick={() => setActiveModeId(mode.id)}
-                      className={`min-h-[34px] px-3.5 rounded-[6px] text-[13.5px] font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        selected
-                          ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                          : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f1f1f1] dark:hover:bg-[#26262b]'
-                      }`}
-                    >
+              <CalqueGlidingTabs
+                ariaLabel={`${spec.fullName} Studio Modes`}
+                value={activeMode.id}
+                onChange={setActiveModeId}
+                items={spec.navbarModes.map((mode) => ({
+                  id: mode.id,
+                  label: (
+                    <span className="inline-flex items-center gap-1.5">
                       <span>{mode.label}</span>
                       <span className="font-mono text-[11px] opacity-60">{mode.shortcut}</span>
-                    </button>
-                  );
-                })}
-              </div>
+                    </span>
+                  ),
+                  testId: `catalog-mode-tab-${app}-${mode.id}`,
+                }))}
+              />
 
               <span className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
-                {spec.fullName} Dedicated Navbar
+                Live Interactive Preview · Synced to Workspace
               </span>
             </div>
 
@@ -576,7 +572,7 @@ export function CatalogAppLandingView({
                   <h2 className="text-[18px] font-semibold tracking-[-0.015em]">
                     {spec.previewTitle}
                   </h2>
-                  <p className="text-[14px] font-light opacity-75 mt-1">{activeMode.summary}</p>
+                  <p className="text-[14px] font-normal opacity-75 mt-1">{activeMode.summary}</p>
                 </div>
                 <div className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-70">
                   Inspector: {activeMode.inspectorLabel}
@@ -592,7 +588,7 @@ export function CatalogAppLandingView({
                 <button
                   type="button"
                   onClick={() => onLaunchApp(app)}
-                  className="font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
+                  className="min-h-[36px] inline-flex items-center font-medium underline underline-offset-4 cursor-pointer whitespace-nowrap"
                 >
                   Open Live {spec.name} Studio →
                 </button>
@@ -629,7 +625,7 @@ export function CatalogAppLandingView({
                   Step {step.step}
                 </div>
                 <h3 className="text-[16px] font-semibold leading-snug">{step.title}</h3>
-                <p className="text-[14px] font-light leading-[1.45] opacity-85">{step.detail}</p>
+                <p className="text-[14px] font-normal leading-[1.45] opacity-85">{step.detail}</p>
               </div>
             ))}
           </div>
@@ -652,7 +648,7 @@ export function CatalogAppLandingView({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {spec.subFeatures.map((feat) => (
-            <article
+            <CalqueGlareCard
               key={feat.code}
               className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] p-7 space-y-3"
             >
@@ -662,12 +658,12 @@ export function CatalogAppLandingView({
               <h3 className="font-sans text-[20px] font-semibold tracking-[-0.015em]">
                 {feat.title}
               </h3>
-              <p className="text-[15px] font-light leading-[1.5] opacity-85">{feat.description}</p>
+              <p className="text-[15px] font-normal leading-[1.5] opacity-85">{feat.description}</p>
               <div className="pt-2 border-t border-[#f1f1f1] dark:border-[#2a2a2e] font-mono text-[11px] uppercase tracking-[0.05em] opacity-70 flex items-center gap-2">
                 <IconCheck size={13} className="shrink-0" />
                 <span>{feat.detailLine}</span>
               </div>
-            </article>
+            </CalqueGlareCard>
           ))}
         </div>
       </section>
@@ -689,8 +685,11 @@ export function CatalogAppLandingView({
             </div>
             <button
               type="button"
-              onClick={() => onLaunchApp(app)}
-              className="figma-btn figma-btn-secondary"
+              onClick={() => {
+                playTactileSound('click');
+                onLaunchApp(app);
+              }}
+              className="figma-btn figma-btn-secondary t-raise"
             >
               <span>Blank {spec.name} Board</span>
               <IconArrowRight size={14} />
@@ -699,31 +698,38 @@ export function CatalogAppLandingView({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {spec.templates.map((tpl) => (
-              <button
+              <CalqueGlareCard
                 key={tpl.id}
-                type="button"
-                data-testid={`catalog-template-${tpl.id}`}
-                onClick={() => onLaunchTemplate(app, tpl.id, tpl.title)}
-                className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group"
+                className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] transition-colors"
               >
-                <div className="space-y-3">
-                  <div
-                    className="h-2.5 w-14 rounded-full"
-                    style={{ backgroundColor: tpl.swatch }}
-                  />
-                  <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
-                    {tpl.meta}
+                <button
+                  type="button"
+                  data-testid={`catalog-template-${tpl.id}`}
+                  onClick={() => {
+                    playTactileSound('pop');
+                    onLaunchTemplate(app, tpl.id, tpl.title);
+                  }}
+                  className="w-full h-full p-6 text-left flex flex-col justify-between gap-6 cursor-pointer group"
+                >
+                  <div className="space-y-3">
+                    <div
+                      className="h-2.5 w-14 rounded-full"
+                      style={{ backgroundColor: tpl.swatch }}
+                    />
+                    <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-65">
+                      {tpl.meta}
+                    </div>
+                    <h3 className="text-[17px] font-semibold leading-snug">{tpl.title}</h3>
+                    <p className="text-[13.5px] font-normal leading-[1.45] opacity-80">
+                      {tpl.subtitle}
+                    </p>
                   </div>
-                  <h3 className="text-[17px] font-semibold leading-snug">{tpl.title}</h3>
-                  <p className="text-[13.5px] font-light leading-[1.45] opacity-80">
-                    {tpl.subtitle}
-                  </p>
-                </div>
-                <div className="inline-flex items-center gap-1.5 text-[13px] font-medium">
-                  <span>Use Template</span>
-                  <IconArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </button>
+                  <div className="inline-flex items-center gap-1.5 text-[13px] font-medium">
+                    <span>Use Template</span>
+                    <IconArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                </button>
+              </CalqueGlareCard>
             ))}
           </div>
         </div>
@@ -739,7 +745,10 @@ export function CatalogAppLandingView({
             </div>
             <button
               type="button"
-              onClick={() => onNavigate('home')}
+              onClick={() => {
+                playTactileSound('click');
+                onNavigate('home');
+              }}
               className="text-[14px] font-medium underline underline-offset-4 cursor-pointer"
             >
               View all 8 studios →
@@ -750,28 +759,35 @@ export function CatalogAppLandingView({
             {spec.connections.map((conn) => {
               const target = SUB_APP_DEFINITIONS[conn.targetApp];
               return (
-                <button
+                <CalqueGlareCard
                   key={conn.targetApp}
-                  type="button"
-                  onClick={() => onNavigate(subAppToProductView(conn.targetApp))}
-                  className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] p-5 text-left space-y-2.5 transition-colors cursor-pointer group"
+                  className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#1b1b1f] hover:border-[#000000] dark:hover:border-[#ffffff] transition-colors"
                 >
-                  <div className="flex items-center justify-between">
-                    <span
-                      className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[#000000]"
-                      style={{ backgroundColor: target.blockBg }}
-                    >
-                      <VelumStudioEmblem app={conn.targetApp} size={18} />
-                    </span>
-                    <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-65">
-                      {conn.relation}
-                    </span>
-                  </div>
-                  <div className="text-[16px] font-semibold">{target.fullName}</div>
-                  <p className="text-[13.5px] font-light leading-[1.45] opacity-80">
-                    {conn.description}
-                  </p>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTactileSound('nav');
+                      onNavigate(subAppToProductView(conn.targetApp));
+                    }}
+                    className="w-full h-full p-5 text-left space-y-2.5 cursor-pointer group"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span
+                        className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[#000000]"
+                        style={{ backgroundColor: target.blockBg }}
+                      >
+                        <VelumStudioEmblem app={conn.targetApp} size={18} />
+                      </span>
+                      <span className="font-mono text-[11px] uppercase tracking-[0.05em] opacity-65">
+                        {conn.relation}
+                      </span>
+                    </div>
+                    <div className="text-[16px] font-semibold">{target.fullName}</div>
+                    <p className="text-[13.5px] font-normal leading-[1.45] opacity-80">
+                      {conn.description}
+                    </p>
+                  </button>
+                </CalqueGlareCard>
               );
             })}
           </div>

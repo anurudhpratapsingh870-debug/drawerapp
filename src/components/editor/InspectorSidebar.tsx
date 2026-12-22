@@ -31,6 +31,7 @@ import {
 } from '../../utils/workspaceModeEngine';
 import { InlineFormatKind, TEXT_HIGHLIGHT_SWATCHES } from '../../utils/richTextEngine';
 import { GeometryInspectorSection } from '../GeometryInspectorSection';
+import { ProCreativeInspectorTabs } from '../studio/ProCreativeInspectorTabs';
 import { IconClose, IconCopy, IconLock, IconTrash, IconUnlock } from '../icons/VelumIcons';
 
 type InspectorTab = 'style' | 'text' | 'arrange';
@@ -114,6 +115,13 @@ interface InspectorSidebarProps {
   onToggleGroup: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  creativeProMode?: boolean;
+  onToggleCreativeProMode?: () => void;
+  onBooleanOp?: (op: 'union' | 'subtract' | 'intersect' | 'exclude') => void;
+  isNodeEditing?: boolean;
+  onToggleNodeEditing?: () => void;
+  onOpenBrandGraph?: () => void;
+  onOpenMotionTimeline?: () => void;
 }
 
 const ARROWHEAD_CHOICES: { id: ArrowheadType; label: string }[] = [
@@ -198,6 +206,13 @@ export function InspectorSidebar({
   onToggleGroup,
   onDuplicate,
   onDelete,
+  creativeProMode = false,
+  onToggleCreativeProMode,
+  onBooleanOp,
+  isNodeEditing = false,
+  onToggleNodeEditing,
+  onOpenBrandGraph,
+  onOpenMotionTimeline,
 }: InspectorSidebarProps) {
   const [activeTab, setActiveTab] = useState<InspectorTab>('style');
   const resizeDragRef = useRef<{ startX: number; startW: number } | null>(null);
@@ -1873,6 +1888,27 @@ export function InspectorSidebar({
                 className="velum-slider w-full"
               />
             </div>
+
+            {creativeProMode ? (
+              <ProCreativeInspectorTabs
+                selectedElements={selectedElements}
+                onPatchSelected={onPatchSelected}
+                onBooleanOp={onBooleanOp}
+                isNodeEditing={isNodeEditing}
+                onToggleNodeEditing={onToggleNodeEditing}
+                onOpenBrandGraph={onOpenBrandGraph}
+                onOpenMotionTimeline={onOpenMotionTimeline}
+              />
+            ) : onToggleCreativeProMode ? (
+              <button
+                type="button"
+                data-testid="enable-pro-stack-btn"
+                onClick={onToggleCreativeProMode}
+                className="w-full h-8 px-2.5 rounded-[8px] border border-dashed border-[var(--velum-border-strong)] hover:border-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] cursor-pointer transition-colors"
+              >
+                Unlock Pro Stack (Vectors, Blend, LUTs, Masks)
+              </button>
+            ) : null}
           </>
         )}
 

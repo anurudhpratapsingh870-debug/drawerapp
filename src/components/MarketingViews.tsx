@@ -38,6 +38,9 @@ import {
 } from './icons/VelumIcons';
 import { MultiLanguageCompilerFlowSVG } from './illustrations/VelumIllustrations';
 import {
+  CalqueAccordionItem,
+  CalqueGlareCard,
+  CalqueGlidingTabs,
   VelumButton,
   VelumKbd,
   VelumDraftingPlate,
@@ -46,6 +49,8 @@ import {
   VelumPaperSurface,
   getVelumPaperClass,
 } from './ui/VelumPrimitives';
+import { playTactileSound } from '../utils/tactileSound';
+import { emitCalqueToast } from './ui/CalqueToast';
 import { OverviewTypographySpecimen } from './OverviewTypographySpecimen';
 import {
   CursiveInkCallout,
@@ -148,7 +153,7 @@ export function HomeMarketingView({
   const previewBg = theme === 'dark' ? '#10141e' : '#fafbfe';
 
   return (
-    <div className="bg-[var(--velum-bg)] text-[var(--velum-ink)] transition-colors">
+    <main className="bg-[var(--velum-bg)] text-[var(--velum-ink)] transition-colors">
       {/* HERO: Calm Architectural Drafting Stage + Dominant Interactive Canvas */}
       <section className="relative overflow-hidden velum-vellum-field pt-6 sm:pt-8 pb-9 sm:pb-11 px-4 sm:px-6 border-b border-[var(--velum-border)]">
         <VelumHeroSketchBackdrop />
@@ -194,7 +199,7 @@ export function HomeMarketingView({
             </p>
 
             <div className="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-3 velum-stagger-3">
-              <VelumButton variant="primary" size="lg" onClick={() => onOpenEditorWithMode('default')}>
+              <VelumButton variant="primary" size="lg" push onClick={() => onOpenEditorWithMode('default')}>
                 {t.startDrawing}
                 <IconArrowRight size={15} />
               </VelumButton>
@@ -683,37 +688,17 @@ export function HomeMarketingView({
                 </h2>
               </div>
 
-              <div className="inline-flex items-center border-b border-[var(--velum-border)] gap-6 self-start md:self-auto">
-                {(
-                  [
-                    { id: 'uml', label: 'Architecture' },
-                    { id: 'wireframe', label: 'Wireframes' },
-                    { id: 'presentation', label: 'Sprint Decks' },
-                  ] as const
-                ).map((tab) => {
-                  const active = selectedUsecase === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setSelectedUsecase(tab.id)}
-                      className={`relative pb-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        active
-                          ? 'text-[var(--velum-ink)]'
-                          : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-                      }`}
-                    >
-                      {tab.label}
-                      {active && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-[var(--velum-accent)]"
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+              <CalqueGlidingTabs
+                ariaLabel="Workflow preview modes"
+                value={selectedUsecase}
+                onChange={setSelectedUsecase}
+                buttonClassName="px-3.5 py-1.5 text-xs"
+                items={[
+                  { id: 'uml', label: 'Architecture' },
+                  { id: 'wireframe', label: 'Wireframes' },
+                  { id: 'presentation', label: 'Sprint Decks' },
+                ]}
+              />
             </div>
 
             <VelumDraftingPlate variant="chamfer" className="overflow-hidden">
@@ -804,37 +789,18 @@ export function HomeMarketingView({
               </div>
             </div>
 
-            {/* Clean Underlined Sector Selector Tabs */}
-            <div
-              role="tablist"
-              aria-label="Industry Sector Blueprints"
-              className="flex items-center gap-6 border-b border-[var(--velum-border)] overflow-x-auto velum-thin-scroll"
-            >
-              {SECTOR_BLUEPRINTS.map((sec) => {
-                const isSelected = sec.id === activeSector.id;
-                return (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => setActiveSectorId(sec.id)}
-                    className={`relative pb-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      isSelected
-                        ? 'text-[var(--velum-accent)]'
-                        : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-                    }`}
-                  >
-                    {sec.sectorLabel}
-                    {isSelected && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-0 -bottom-[1px] h-[2px] bg-[var(--velum-accent)]"
-                      />
-                    )}
-                  </button>
-                );
-              })}
+            {/* Gliding Sector Selector Tabs */}
+            <div className="overflow-x-auto velum-thin-scroll pb-1">
+              <CalqueGlidingTabs
+                ariaLabel="Industry Sector Blueprints"
+                value={activeSector.id}
+                onChange={(id) => setActiveSectorId(id as VelumTemplateId)}
+                buttonClassName="px-3 py-1.5 text-xs"
+                items={SECTOR_BLUEPRINTS.map((sec) => ({
+                  id: sec.id,
+                  label: sec.sectorLabel,
+                }))}
+              />
             </div>
 
             {/* Asymmetric Gallery Preview + Unboxed Editorial Spec Column */}
@@ -970,7 +936,7 @@ export function HomeMarketingView({
           </div>
         </div>
       </section>
-    </div>
+    </main>
   );
 }
 
@@ -996,7 +962,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
   const annualHoursSaved = hoursSavedPerWeek * 50;
 
   return (
-    <div className="bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff] transition-colors">
+    <main className="bg-[#ffffff] dark:bg-[#0a0a0b] text-[#000000] dark:text-[#ffffff] transition-colors">
       <div className="max-w-[1280px] mx-auto pt-14 sm:pt-20 pb-24 px-5 sm:px-8 lg:px-12">
         {/* Header */}
         <div className="max-w-3xl space-y-5">
@@ -1004,39 +970,35 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
           <h1 className="figma-display-xl text-[#000000] dark:text-[#ffffff]">
             Start free. Scale when your studio grows.
           </h1>
-          <p className="text-[18px] sm:text-[20px] font-light leading-[1.45] tracking-[-0.14px] max-w-2xl">
+          <p className="text-[18px] sm:text-[20px] font-normal leading-[1.45] tracking-[-0.14px] max-w-2xl">
             Trace, Huddle, and Schema are free forever for solo builders. Upgrade to Calque Plus or Team for cloud collections, 24h Open Sessions, embeds, and SSO.
           </p>
 
-          {/* Segmented Billing Cycle Toggle */}
-          <div className="pt-2 inline-flex items-center gap-1 p-1 rounded-[10px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]">
-            <button
-              type="button"
-              data-testid="pricing-billing-monthly"
-              aria-pressed={billingCycle === 'monthly'}
-              onClick={() => setBillingCycle('monthly')}
-              className={`min-h-[34px] px-4 rounded-[7px] text-[13.5px] font-medium transition-all cursor-pointer ${
-                billingCycle === 'monthly'
-                  ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-sm'
-                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-              }`}
-            >
-              Monthly
-            </button>
-            <button
-              type="button"
-              data-testid="pricing-billing-annual"
-              aria-pressed={billingCycle === 'annual'}
-              onClick={() => setBillingCycle('annual')}
-              className={`min-h-[34px] px-4 rounded-[7px] text-[13.5px] font-medium transition-all cursor-pointer inline-flex items-center gap-2 ${
-                billingCycle === 'annual'
-                  ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#4f46e5] shadow-sm'
-                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-              }`}
-            >
-              <span>Annual</span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.04em] opacity-90">-20%</span>
-            </button>
+          {/* Gliding Segmented Billing Cycle Toggle */}
+          <div className="pt-2">
+            <CalqueGlidingTabs
+              ariaLabel="Billing cycle"
+              value={billingCycle}
+              onChange={setBillingCycle}
+              buttonClassName="min-h-[34px] px-4 text-[13.5px]"
+              items={[
+                {
+                  id: 'monthly',
+                  label: 'Monthly',
+                  testId: 'pricing-billing-monthly',
+                },
+                {
+                  id: 'annual',
+                  testId: 'pricing-billing-annual',
+                  label: (
+                    <span className="inline-flex items-center gap-2">
+                      <span>Annual</span>
+                      <span className="font-mono text-[11px] uppercase tracking-[0.04em] opacity-85">-20%</span>
+                    </span>
+                  ),
+                },
+              ]}
+            />
           </div>
         </div>
 
@@ -1046,7 +1008,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
           className="mt-14 grid grid-cols-1 md:grid-cols-2 min-[960px]:grid-cols-3 gap-6 items-stretch"
         >
           {/* SOLO */}
-          <article
+          <CalqueGlareCard
             data-testid="pricing-card-solo"
             className="figma-pricing-card flex flex-col justify-between"
           >
@@ -1059,7 +1021,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                   <h2 className="font-sans text-[24px] font-bold leading-[1.35]">
                     Calque Solo
                   </h2>
-                  <p className="text-[14px] font-light opacity-75 mt-1">
+                  <p className="text-[14px] font-normal opacity-75 mt-1">
                     Instant browser studio
                   </p>
                 </div>
@@ -1073,7 +1035,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 </div>
               </div>
 
-              <ul className="mt-6 space-y-3.5 text-[15px] font-light leading-[1.45]">
+              <ul className="mt-6 space-y-3.5 text-[15px] font-normal leading-[1.45]">
                 {[
                   'Full Trace, Huddle & Schema canvases',
                   'RoughJS hand-drawn strokes, stickies & timers',
@@ -1095,16 +1057,16 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 Open Solo Studio
               </VelumButton>
             </div>
-          </article>
+          </CalqueGlareCard>
 
           {/* PLUS (RECOMMENDED) */}
-          <article
+          <CalqueGlareCard
             data-testid="pricing-card-plus"
-            className="rounded-[12px] border-2 border-[#4f46e5] dark:border-[#6366f1] bg-[var(--velum-surface)] p-6 flex flex-col justify-between shadow-[0_8px_28px_-8px_rgba(79,70,229,0.16)]"
+            className="rounded-[12px] border-2 border-[var(--velum-accent-brand)] bg-[var(--velum-surface)] p-6 flex flex-col justify-between shadow-sm"
           >
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4f46e5] dark:text-[#a5b4fc]">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-accent-brand)]">
                   Plus Edition · Most Popular
                 </span>
               </div>
@@ -1113,7 +1075,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                   <h2 className="font-sans text-[24px] font-bold leading-[1.35]">
                     Calque Plus
                   </h2>
-                  <p className="text-[14px] font-light opacity-75 mt-1">
+                  <p className="text-[14px] font-normal opacity-75 mt-1">
                     For builders &amp; facilitators
                   </p>
                 </div>
@@ -1130,7 +1092,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 </div>
               </div>
 
-              <ul className="mt-6 space-y-3.5 text-[15px] font-light leading-[1.45]">
+              <ul className="mt-6 space-y-3.5 text-[15px] font-normal leading-[1.45]">
                 {[
                   'Everything in Solo, plus unlimited cloud boards',
                   'Read-only stakeholder links & live <iframe> embeds',
@@ -1151,6 +1113,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               <VelumButton
                 variant="primary"
                 size="lg"
+                push
                 onClick={() => onNavigate('workspace')}
                 className="w-full"
               >
@@ -1161,10 +1124,10 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 No credit card required · Guests join free
               </p>
             </div>
-          </article>
+          </CalqueGlareCard>
 
           {/* TEAM & ORG */}
-          <article
+          <CalqueGlareCard
             data-testid="pricing-card-team"
             className="figma-pricing-card flex flex-col justify-between md:col-span-2 min-[960px]:col-span-1"
           >
@@ -1177,7 +1140,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                   <h2 className="font-sans text-[24px] font-bold leading-[1.35]">
                     Calque Team
                   </h2>
-                  <p className="text-[14px] font-light opacity-75 mt-1">
+                  <p className="text-[14px] font-normal opacity-75 mt-1">
                     For product &amp; platform orgs
                   </p>
                 </div>
@@ -1194,7 +1157,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 </div>
               </div>
 
-              <ul className="mt-6 space-y-3.5 text-[15px] font-light leading-[1.45]">
+              <ul className="mt-6 space-y-3.5 text-[15px] font-normal leading-[1.45]">
                 {[
                   'Everything in Plus, with unlimited version history',
                   'SAML / Google Workspace SSO & domain capture',
@@ -1221,7 +1184,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 Configure Team Workspace
               </VelumButton>
             </div>
-          </article>
+          </CalqueGlareCard>
         </div>
 
         {/* Interactive Studio Estimator — Warm Cream Color Block */}
@@ -1279,21 +1242,21 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 <div className="font-sans text-[28px] font-semibold tracking-[-0.02em] mt-1">
                   ${monthlyTotal}
                 </div>
-                <div className="text-[12px] font-light opacity-75 mt-1">unlimited guests free</div>
+                <div className="text-[12px] font-normal opacity-75 mt-1">unlimited guests free</div>
               </div>
               <div className="p-5 rounded-[16px] bg-[#ffffff] text-[#000000] border border-[#e6e6e6]">
                 <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-70">Weekly Saved</div>
                 <div className="font-sans text-[28px] font-semibold tracking-[-0.02em] text-[#1ea64a] mt-1">
                   {hoursSavedPerWeek} hrs
                 </div>
-                <div className="text-[12px] font-light opacity-75 mt-1">diagram + retro sync</div>
+                <div className="text-[12px] font-normal opacity-75 mt-1">diagram + retro sync</div>
               </div>
               <div className="p-5 rounded-[16px] bg-[#ffffff] text-[#000000] border border-[#e6e6e6]">
                 <div className="font-mono text-[11px] uppercase tracking-[0.06em] opacity-70">Annual Reclaimed</div>
                 <div className="font-sans text-[28px] font-semibold tracking-[-0.02em] mt-1">
                   {annualHoursSaved.toLocaleString()}h
                 </div>
-                <div className="text-[12px] font-light opacity-75 mt-1">across 50 sprint weeks</div>
+                <div className="text-[12px] font-normal opacity-75 mt-1">across 50 sprint weeks</div>
               </div>
             </div>
           </div>
@@ -1310,7 +1273,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
             <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
               Built for verified enterprise compliance.
             </h2>
-            <p className="text-[16px] font-light text-[#666666] dark:text-[#a1a1aa] max-w-2xl">
+            <p className="text-[16px] font-normal text-[#666666] dark:text-[#a1a1aa] max-w-2xl">
               Every Calque workspace protects sensitive architecture specs, roadmaps, and board snapshots with verifiable transport encryption, local-first offline vaults, and workspace-level access controls.
             </p>
           </div>
@@ -1322,9 +1285,9 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               </div>
               <div>
                 <h3 className="font-sans text-[16px] font-semibold tracking-[-0.01em] text-[#000000] dark:text-[#ffffff]">
-                  SOC 2 Type II Controls
+                  Workspace Access Controls
                 </h3>
-                <p className="text-[13px] font-light leading-[1.5] text-[#666666] dark:text-[#a1a1aa] mt-1">
+                <p className="text-[13px] font-normal leading-[1.5] text-[#666666] dark:text-[#a1a1aa] mt-1">
                   Scoped Firebase Firestore security rules, role-based workspace isolation, and auditable revision checkpoints.
                 </p>
               </div>
@@ -1338,7 +1301,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 <h3 className="font-sans text-[16px] font-semibold tracking-[-0.01em] text-[#000000] dark:text-[#ffffff]">
                   TLS 1.3 &amp; AES-256
                 </h3>
-                <p className="text-[13px] font-light leading-[1.5] text-[#666666] dark:text-[#a1a1aa] mt-1">
+                <p className="text-[13px] font-normal leading-[1.5] text-[#666666] dark:text-[#a1a1aa] mt-1">
                   Encrypted in transit and at rest, with optional passcode-protected guest share links and read-only review modes.
                 </p>
               </div>
@@ -1352,7 +1315,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 <h3 className="font-sans text-[16px] font-semibold tracking-[-0.01em] text-[#000000] dark:text-[#ffffff]">
                   Offline-First Vault
                 </h3>
-                <p className="text-[13px] font-light leading-[1.5] text-[#666666] dark:text-[#a1a1aa] mt-1">
+                <p className="text-[13px] font-normal leading-[1.5] text-[#666666] dark:text-[#a1a1aa] mt-1">
                   Instant IndexedDB persistence keeps drawings safe offline with full .excalidraw, SVG, and PNG portability.
                 </p>
               </div>
@@ -1366,7 +1329,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                 <h3 className="font-sans text-[16px] font-semibold tracking-[-0.01em] text-[#000000] dark:text-[#ffffff]">
                   Verified Live Sync
                 </h3>
-                <p className="text-[13px] font-light leading-[1.5] text-[#666666] dark:text-[#a1a1aa] mt-1">
+                <p className="text-[13px] font-normal leading-[1.5] text-[#666666] dark:text-[#a1a1aa] mt-1">
                   Low-latency collaborative cursors, scene presence, and deterministic state merging across Trace, Huddle, and Schema.
                 </p>
               </div>
@@ -1420,7 +1383,7 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
                           key={row.feature}
                           className="border-b border-[#f1f1f1] dark:border-[#2a2a2e] last:border-b-0 hover:bg-[#f7f7f5]/50 dark:hover:bg-[#1b1b1f]/50 transition-colors"
                         >
-                          <td className="py-3.5 px-6 font-light">
+                          <td className="py-3.5 px-6 font-normal">
                             <span>{row.feature}</span>
                             {row.badge && (
                               <span className="ml-2 inline-block px-2 py-0.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#26262b] font-mono text-[11px] uppercase tracking-[0.05em]">
@@ -1499,59 +1462,51 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               {PRICING_COMPARISON_CATEGORIES.map((cat) => {
                 const isOpen = !!openCompareCats[cat.category];
                 return (
-                  <div
+                  <CalqueAccordionItem
                     key={cat.category}
+                    open={isOpen}
+                    onToggle={() =>
+                      setOpenCompareCats((prev) => ({ ...prev, [cat.category]: !isOpen }))
+                    }
                     className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden"
-                  >
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={() =>
-                        setOpenCompareCats((prev) => ({ ...prev, [cat.category]: !isOpen }))
-                      }
-                      className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left cursor-pointer"
-                    >
+                    buttonClassName="px-5 py-4"
+                    title={
                       <span className="font-mono text-[12px] uppercase tracking-[0.60px] font-medium">
                         {cat.category}
                       </span>
-                      <span className="w-8 h-8 rounded-full bg-[#f7f7f5] dark:bg-[#1b1b1f] flex items-center justify-center shrink-0">
-                        {isOpen ? <IconMinus size={14} /> : <IconPlus size={14} />}
-                      </span>
-                    </button>
-                    {isOpen && (
-                      <div className="divide-y divide-[#f1f1f1] dark:divide-[#2a2a2e] border-t border-[#e6e6e6] dark:border-[#2a2a2e] px-5">
-                        {cat.rows.map((row) => {
-                          const rawVal =
-                            mobileCompareTier === 'solo'
-                              ? row.freeValue
-                              : mobileCompareTier === 'plus'
-                              ? row.plusValue
-                              : row.teamValue !== undefined
-                              ? row.teamValue
-                              : row.plusValue;
-                          return (
-                            <div
-                              key={row.feature}
-                              className="py-3 flex items-center justify-between gap-4 text-[14px]"
-                            >
-                              <span className="font-light">{row.feature}</span>
-                              <span className="shrink-0">
-                                {typeof rawVal === 'boolean' ? (
-                                  rawVal ? (
-                                    <span className="figma-checkmark" aria-label="Included">✓</span>
-                                  ) : (
-                                    <span className="font-mono opacity-35">—</span>
-                                  )
-                                ) : (
-                                  <span className="font-mono text-[12px] font-medium">{rawVal}</span>
-                                )}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
+                    }
+                    contentClassName="divide-y divide-[#f1f1f1] dark:divide-[#2a2a2e] border-t border-[#e6e6e6] dark:border-[#2a2a2e] px-5"
+                  >
+                    {cat.rows.map((row) => {
+                      const rawVal =
+                        mobileCompareTier === 'solo'
+                          ? row.freeValue
+                          : mobileCompareTier === 'plus'
+                          ? row.plusValue
+                          : row.teamValue !== undefined
+                          ? row.teamValue
+                          : row.plusValue;
+                      return (
+                        <div
+                          key={row.feature}
+                          className="py-3 flex items-center justify-between gap-4 text-[14px]"
+                        >
+                          <span className="font-normal">{row.feature}</span>
+                          <span className="shrink-0">
+                            {typeof rawVal === 'boolean' ? (
+                              rawVal ? (
+                                <span className="figma-checkmark" aria-label="Included">✓</span>
+                              ) : (
+                                <span className="font-mono opacity-35">—</span>
+                              )
+                            ) : (
+                              <span className="font-mono text-[12px] font-medium">{rawVal}</span>
+                            )}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </CalqueAccordionItem>
                 );
               })}
             </div>
@@ -1574,33 +1529,29 @@ export function PricingMarketingView({ onNavigate, onOpenEditor }: PricingViewPr
               {PRICING_FAQ_ITEMS.map((faq, idx) => {
                 const isOpen = openFaqIndex === idx;
                 return (
-                  <div key={faq.question} className="py-5">
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                      className="w-full flex items-center justify-between gap-4 text-left cursor-pointer"
-                    >
+                  <CalqueAccordionItem
+                    key={faq.question}
+                    open={isOpen}
+                    onToggle={() => setOpenFaqIndex(isOpen ? null : idx)}
+                    className="py-5"
+                    title={
                       <span className="text-[18px] font-medium tracking-[-0.015em] text-[#000000]">
                         {faq.question}
                       </span>
-                      <span className="w-10 h-10 rounded-full bg-[#ffffff] text-[#000000] flex items-center justify-center shrink-0">
-                        {isOpen ? <IconMinus size={16} /> : <IconPlus size={16} />}
-                      </span>
-                    </button>
-                    {isOpen && (
-                      <p className="mt-3 text-[16px] font-light text-[#000000] leading-[1.5] pr-10">
-                        {faq.answer}
-                      </p>
-                    )}
-                  </div>
+                    }
+                    contentClassName="pt-3 pr-10"
+                  >
+                    <p className="text-[16px] font-normal text-[#000000] leading-[1.5]">
+                      {faq.answer}
+                    </p>
+                  </CalqueAccordionItem>
                 );
               })}
             </div>
           </div>
         </section>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -1611,10 +1562,21 @@ export function RoadmapMarketingView() {
 
   const handleVote = (id: string) => {
     const alreadyVoted = !!votedIds[id];
+    const targetItem = items.find((it) => it.id === id);
+    playTactileSound(alreadyVoted ? 'toggleOff' : 'success');
     setVotedIds((prev) => ({ ...prev, [id]: !alreadyVoted }));
     setItems((prev) =>
       prev.map((it) => (it.id === id ? { ...it, votes: it.votes + (alreadyVoted ? -1 : 1) } : it))
     );
+    if (!alreadyVoted && targetItem) {
+      emitCalqueToast({
+        id: `vote-${id}`,
+        title: `Upvoted "${targetItem.title}"`,
+        tone: 'success',
+        durationMs: 2200,
+        silent: true,
+      });
+    }
   };
 
   const filtered = items.filter(
@@ -1650,11 +1612,11 @@ export function RoadmapMarketingView() {
   ];
 
   return (
-    <div className="bg-[var(--velum-bg)] text-[var(--velum-ink)] transition-colors">
+    <main className="bg-[var(--velum-bg)] text-[var(--velum-ink)] transition-colors">
       <div className="max-w-[1280px] mx-auto pt-12 sm:pt-16 pb-24 px-5 sm:px-8 lg:px-12">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[var(--velum-border)]">
           <div className="space-y-2.5">
-            <p className="text-[12px] font-medium text-[#4f46e5] dark:text-[#818cf8]">
+            <p className="text-[12px] font-medium text-[var(--velum-accent-brand)]">
               Public Release Log
             </p>
             <h1 className="figma-display-lg text-[var(--velum-ink)]">
@@ -1693,7 +1655,7 @@ export function RoadmapMarketingView() {
                   <div>
                     <div className="flex items-center gap-2 font-sans text-[15px] font-semibold tracking-[-0.01em] text-[var(--velum-ink)]">
                       <span className={`w-2 h-2 rounded-full ${col.dotClass}`} aria-hidden="true" />
-                      <span>{col.title}</span>
+                      <h2 className="m-0 text-[15px] font-semibold leading-tight">{col.title}</h2>
                     </div>
                     <p className="text-[12px] text-[var(--velum-ink-muted)] mt-0.5">
                       {col.subtitle}
@@ -1708,7 +1670,7 @@ export function RoadmapMarketingView() {
                   {colItems.map((item) => {
                     const voted = !!votedIds[item.id];
                     return (
-                      <div
+                      <CalqueGlareCard
                         key={item.id}
                         className="p-3.5 rounded-[10px] bg-[var(--velum-surface)] text-[var(--velum-ink)] border border-[var(--velum-border)] flex items-start justify-between gap-3 transition-colors hover:border-[var(--velum-border-strong)]"
                       >
@@ -1723,16 +1685,16 @@ export function RoadmapMarketingView() {
                           onClick={() => handleVote(item.id)}
                           aria-label={`${item.votes} votes — Upvote ${item.title}`}
                           aria-pressed={voted}
-                          className={`inline-flex items-center justify-center gap-1 min-h-[30px] px-2.5 rounded-[6px] text-[12px] font-mono tabular-nums font-medium transition-all active:scale-[0.96] cursor-pointer shrink-0 ${
+                          className={`t-raise inline-flex items-center justify-center gap-1 min-h-[36px] sm:min-h-[32px] px-2.5 rounded-[6px] text-[12px] font-mono tabular-nums font-medium cursor-pointer shrink-0 ${
                             voted
-                              ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#4f46e5]'
+                              ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)]'
                               : 'bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] border border-[var(--velum-border)] hover:text-[var(--velum-ink)] hover:border-[var(--velum-border-strong)]'
                           }`}
                         >
                           <IconUpvote size={11} filled={voted} />
                           <span>{item.votes}</span>
                         </button>
-                      </div>
+                      </CalqueGlareCard>
                     );
                   })}
                 </div>
@@ -1741,6 +1703,6 @@ export function RoadmapMarketingView() {
           })}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

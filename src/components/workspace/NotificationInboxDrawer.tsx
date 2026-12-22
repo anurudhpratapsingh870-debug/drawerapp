@@ -9,6 +9,7 @@ import {
 } from '../../utils/notificationInboxEngine';
 import { IconClose } from '../icons/VelumIcons';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
+import { playTactileSound } from '../../utils/tactileSound';
 
 export type NotificationDrawerFilter = 'all' | 'unread' | 'mentions' | 'alerts' | 'git_sync';
 
@@ -43,10 +44,12 @@ export function NotificationInboxDrawer({
   const unreadCount = getUnreadNotificationCount(notifications);
 
   const handleMarkAllRead = () => {
+    playTactileSound('success');
     onUpdateNotifications(markAllNotificationsRead(notifications));
   };
 
   const handleClickItem = (item: SuiteNotification) => {
+    playTactileSound('nav');
     if (!item.read) {
       onUpdateNotifications(markNotificationRead(notifications, item.id));
     }
@@ -62,10 +65,10 @@ export function NotificationInboxDrawer({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex justify-end bg-[var(--overlay-scrim)] animate-fade-in"
+      className="oc-command-overlay fixed inset-0 z-50 flex justify-end bg-[var(--overlay-scrim)]"
     >
       <div
-        className="w-full max-w-md bg-[var(--velum-surface)] border-l border-[var(--velum-border)] shadow-[var(--shadow-l3)] flex flex-col h-full text-[var(--velum-ink)]"
+        className="oc-floating-paper w-full max-w-md border-l border-[var(--velum-border)] shadow-[var(--shadow-l3)] flex flex-col h-full text-[var(--velum-ink)]"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--velum-border)]">

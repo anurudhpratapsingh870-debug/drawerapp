@@ -20,6 +20,8 @@ import {
 } from '../../utils/flowEngine';
 import { IconCheck, IconClose, IconPlay, IconSpark, IconTrash } from '../icons/VelumIcons';
 import { SceneDocument } from '../../types/excalidraw';
+import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 interface FlowRightPanelProps {
   state: FlowState;
@@ -935,15 +937,16 @@ export function FlowRightPanel({
               </label>
             </div>
 
-            <label className="flex items-center gap-2 text-[12px] cursor-pointer">
-              <input
-                type="checkbox"
-                disabled={isPublishedLocked}
-                checked={Boolean(selectedNode.automated)}
-                onChange={(e) => onUpdateNode(selectedNode.id, { automated: e.target.checked })}
-              />
-              <span>Automated system execution (no human wait)</span>
-            </label>
+            <CalqueCheckbox
+              checked={Boolean(selectedNode.automated)}
+              disabled={isPublishedLocked}
+              onChange={(next) => {
+                playTactileSound('tick');
+                onUpdateNode(selectedNode.id, { automated: next });
+              }}
+              label="Automated system execution (no human wait)"
+              className="text-[12px]"
+            />
 
             {/* AI Execution Mode */}
             <div className="rounded-[8px] border border-[var(--velum-border)] p-2.5 space-y-2 bg-[var(--velum-surface-muted)]/60">
@@ -1057,17 +1060,16 @@ export function FlowRightPanel({
                       </option>
                     ))}
                 </select>
-                <label className="flex items-center gap-2 text-[11.5px] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    disabled={isPublishedLocked}
-                    checked={selectedNode.nonInterrupting !== false}
-                    onChange={(e) =>
-                      onUpdateNode(selectedNode.id, { nonInterrupting: e.target.checked })
-                    }
-                  />
-                  <span>Non-interrupting (dashed boundary ring)</span>
-                </label>
+                <CalqueCheckbox
+                  checked={selectedNode.nonInterrupting !== false}
+                  disabled={isPublishedLocked}
+                  onChange={(next) => {
+                    playTactileSound('tick');
+                    onUpdateNode(selectedNode.id, { nonInterrupting: next });
+                  }}
+                  label="Non-interrupting (dashed boundary ring)"
+                  className="text-[11.5px]"
+                />
               </div>
             )}
 
@@ -1342,16 +1344,15 @@ export function FlowRightPanel({
                             className="rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] px-2 py-1 text-[11px] font-mono tabular-nums"
                           />
                         </div>
-                        <label className="flex items-center gap-1.5 text-[11px] text-[var(--velum-ink-secondary)] cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(edge.isFallback)}
-                            onChange={(e) =>
-                              onUpdateEdge(edge.id, { isFallback: e.target.checked })
-                            }
-                          />
-                          <span>Default fallback branch</span>
-                        </label>
+                        <CalqueCheckbox
+                          checked={Boolean(edge.isFallback)}
+                          onChange={(next) => {
+                            playTactileSound('tick');
+                            onUpdateEdge(edge.id, { isFallback: next });
+                          }}
+                          label="Default fallback branch"
+                          className="text-[11px] text-[var(--velum-ink-secondary)]"
+                        />
                       </div>
                     );
                   })}

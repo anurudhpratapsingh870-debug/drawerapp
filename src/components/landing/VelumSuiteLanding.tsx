@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SceneDocument, SubAppId } from '../../types/excalidraw';
 import { ActiveAppView } from '../MarketingChrome';
 import { WorkspaceProductLens, subAppToProductView } from '../../utils/suiteRouting';
@@ -24,6 +24,9 @@ import {
   TrustCredentialIcon,
   TrustCredentialId,
 } from '../icons/TrustEcosystemIcons';
+import { CalqueGlareCard, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { computeIndicatorMetrics, computePointerGlare, IndicatorMetrics } from '../../utils/uiMotionEngine';
+import { playTactileSound } from '../../utils/tactileSound';
 
 interface VelumSuiteLandingProps {
   scenes: SceneDocument[];
@@ -169,7 +172,7 @@ const VERIFIED_TRUST_CREDENTIALS: {
 }[] = [
   {
     id: 'soc2',
-    title: 'SOC 2 Type II Controls',
+    title: 'Workspace Access Controls',
     detail: 'Audit logs, RBAC roles & passcode share links',
   },
   {
@@ -200,6 +203,37 @@ function SuiteHeroPreviewStage({
   onNavigate: (view: ActiveAppView, options?: { workspaceLens?: WorkspaceProductLens }) => void;
   onLaunchSubApp: (app: SubAppId) => void;
 }) {
+  const tabTrackRef = useRef<HTMLDivElement | null>(null);
+  const tabBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [indicator, setIndicator] = useState<IndicatorMetrics>({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+    visible: false,
+  });
+
+  const measureHeroTabs = useCallback(() => {
+    const track = tabTrackRef.current;
+    const btn = tabBtnRefs.current[activeApp];
+    if (!track || !btn) return;
+    setIndicator(
+      computeIndicatorMetrics(track.getBoundingClientRect(), btn.getBoundingClientRect(), {
+        left: track.scrollLeft,
+        top: track.scrollTop,
+      })
+    );
+  }, [activeApp]);
+
+  useLayoutEffect(() => {
+    measureHeroTabs();
+    const el = tabTrackRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measureHeroTabs());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measureHeroTabs]);
+
   return (
     <div
       data-testid="suite-hero-stage"
@@ -214,8 +248,11 @@ function SuiteHeroPreviewStage({
           <button
             type="button"
             data-testid="suite-hero-stage-launch"
-            onClick={() => onLaunchSubApp(activeApp)}
-            className="text-[13px] font-medium text-[#4f46e5] dark:text-[#818cf8] hover:opacity-80 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
+            onClick={() => {
+              playTactileSound('click');
+              onLaunchSubApp(activeApp);
+            }}
+            className="text-[13px] font-medium text-[var(--velum-accent-brand)] hover:opacity-80 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
           >
             <span>Open {SUB_APP_DEFINITIONS[activeApp].name}</span>
             <IconArrowRight size={13} />
@@ -223,24 +260,48 @@ function SuiteHeroPreviewStage({
         </div>
 
         <div
+          ref={tabTrackRef}
           role="tablist"
           aria-label="Preview all 8 Calque Studio Apps"
-          className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-[10px] bg-[var(--velum-surface-muted)]"
+          className="oc-sliding-tabs grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-[10px] bg-[var(--velum-surface-muted)]"
         >
+          {indicator.visible && (
+            <span
+              aria-hidden="true"
+              data-slot="tabs-indicator"
+              className="!rounded-[7px]"
+              style={{
+                width: `${indicator.width}px`,
+                height: `${indicator.height}px`,
+                transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
+              }}
+            />
+          )}
           {SUB_APP_ORDER.map((appId) => {
             const def = SUB_APP_DEFINITIONS[appId];
             const selected = activeApp === appId;
             return (
               <button
                 key={appId}
+                ref={(node) => {
+                  tabBtnRefs.current[appId] = node;
+                }}
                 type="button"
                 role="tab"
                 aria-selected={selected}
+                data-active={selected ? 'true' : 'false'}
                 data-testid={`suite-hero-tab-${appId}`}
-                onClick={() => onSelectApp(appId)}
-                className={`h-[32px] px-2 rounded-[7px] text-[12.5px] tracking-[-0.01em] inline-flex items-center justify-center gap-1.5 transition-[background-color,color,box-shadow] duration-150 whitespace-nowrap cursor-pointer ${
+                onClick={() => {
+                  if (!selected) playTactileSound('nav');
+                  onSelectApp(appId);
+                }}
+                className={`relative z-[1] h-[32px] px-2 rounded-[7px] text-[12.5px] tracking-[-0.01em] inline-flex items-center justify-center gap-1.5 transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                   selected
-                    ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] font-semibold shadow-[0_1px_3px_rgba(16,24,40,0.08)]'
+                    ? `${
+                        indicator.visible
+                          ? 'bg-transparent'
+                          : 'bg-[var(--velum-surface)] shadow-[0_1px_3px_rgba(16,24,40,0.08)]'
+                      } text-[var(--velum-ink)] font-semibold`
                     : 'text-[var(--velum-ink-muted)] font-medium hover:text-[var(--velum-ink)]'
                 }`}
               >
@@ -433,7 +494,7 @@ function SuiteHeroPreviewStage({
                 <div className="text-[13px] font-semibold mt-1">
                   Payments API + Workers
                 </div>
-                <div className="text-[11.5px] font-light mt-1">
+                <div className="text-[11.5px] font-normal mt-1">
                   gRPC · Idempotent ledger queue
                 </div>
               </div>
@@ -665,7 +726,7 @@ function SuiteHeroPreviewStage({
               <div className="col-span-8 rounded-[8px] bg-[#d8e6f8] text-[#000000] p-3.5 flex flex-col justify-between">
                 <span className="font-mono text-[11px] uppercase opacity-75">Embedded Live Schema Board</span>
                 <div className="text-[14px] font-semibold">Payments VPC Failover Architecture</div>
-                <div className="text-[11.5px] font-light">Interactive zoom &amp; pan enabled inside slide</div>
+                <div className="text-[11.5px] font-normal">Interactive zoom &amp; pan enabled inside slide</div>
               </div>
               <div className="col-span-4 rounded-[8px] bg-[#f3c9b6] text-[#000000] p-3 flex flex-col justify-between">
                 <span className="font-mono text-[11px] uppercase opacity-75">Speaker Cue</span>
@@ -742,7 +803,7 @@ export function VelumSuiteLanding({
       <section className="bg-[var(--velum-surface)] pt-8 sm:pt-10 lg:pt-12 pb-8 lg:pb-10 border-b border-[var(--velum-border)]">
         <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           <div className="lg:col-span-5 space-y-6">
-            <p className="text-[13px] font-medium text-[#4f46e5] dark:text-[#818cf8]">
+            <p className="text-[13px] font-medium text-[var(--velum-accent-brand)]">
               Eight dedicated visual studios in one workspace
             </p>
             <h1 className="text-[clamp(2.25rem,3.6vw,3.35rem)] font-bold leading-[1.08] tracking-[-0.03em] text-[var(--velum-ink)] [text-wrap:balance]">
@@ -756,8 +817,11 @@ export function VelumSuiteLanding({
               <button
                 type="button"
                 data-testid="suite-hero-cta-workspace"
-                onClick={() => onNavigate('workspace', { workspaceLens: 'all' })}
-                className="h-[44px] px-5 rounded-[9px] bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] dark:bg-[#4f46e5] dark:hover:bg-[#4338ca] dark:text-[#ffffff] text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.98]"
+                onClick={() => {
+                  playTactileSound('click');
+                  onNavigate('workspace', { workspaceLens: 'all' });
+                }}
+                className="oc-btn-push h-[44px] px-5 rounded-[9px] bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap cursor-pointer"
               >
                 <span>Enter Workspace</span>
                 <IconArrowRight size={15} />
@@ -766,9 +830,10 @@ export function VelumSuiteLanding({
                 type="button"
                 data-testid="suite-hero-cta-explore"
                 onClick={() => {
+                  playTactileSound('click');
                   document.getElementById('suite-catalog')?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="h-[44px] px-5 rounded-[9px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[14px] font-medium inline-flex items-center whitespace-nowrap cursor-pointer transition-colors"
+                className="t-raise h-[44px] px-5 rounded-[9px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] text-[14px] font-medium inline-flex items-center whitespace-nowrap cursor-pointer"
               >
                 Explore All 8 Apps
               </button>
@@ -806,7 +871,7 @@ export function VelumSuiteLanding({
             >
               <RealAppIcon app={item.id} size={14} className="opacity-90" />
               <span>{item.name}</span>
-              <span className="opacity-75 font-light">· {item.category}</span>
+              <span className="opacity-75 font-normal">· {item.category}</span>
             </span>
           ))}
         </div>
@@ -848,46 +913,26 @@ export function VelumSuiteLanding({
             </h2>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Filter Calque App Catalog by category"
-            className="inline-flex items-center gap-1.5 flex-wrap"
-          >
-            {(
-              [
-                { id: 'all', label: 'All 8 Studios' },
-                { id: 'create', label: 'Create & Design' },
-                { id: 'align', label: 'Align & Plan' },
-                { id: 'engineer', label: 'Engineer & Operate' },
-              ] as const
-            ).map((cat) => {
-              const active = catalogCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  data-testid={`catalog-category-${cat.id}`}
-                  onClick={() => setCatalogCategory(cat.id)}
-                  className={`min-h-[34px] px-3.5 rounded-[6px] text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                      : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f]'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
-          </div>
+          <CalqueGlidingTabs
+            ariaLabel="Filter Calque App Catalog by category"
+            value={catalogCategory}
+            onChange={(id) => setCatalogCategory(id as 'all' | SubAppCategory)}
+            className="flex-wrap"
+            buttonClassName="min-h-[30px] px-3 text-[13px]"
+            items={[
+              { id: 'all', label: 'All 8 Studios', testId: 'catalog-category-all' },
+              { id: 'create', label: 'Create & Design', testId: 'catalog-category-create' },
+              { id: 'align', label: 'Align & Plan', testId: 'catalog-category-align' },
+              { id: 'engineer', label: 'Engineer & Operate', testId: 'catalog-category-engineer' },
+            ]}
+          />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {filteredCatalogApps.map((appId) => {
             const def = SUB_APP_DEFINITIONS[appId];
             return (
-              <article
+              <CalqueGlareCard
                 key={appId}
                 data-testid={`suite-catalog-card-${appId}`}
                 className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-5 flex flex-col justify-between gap-5 transition-colors"
@@ -909,7 +954,7 @@ export function VelumSuiteLanding({
                     <h3 className="font-sans text-[18px] font-semibold tracking-[-0.015em] text-[#000000] dark:text-[#ffffff]">
                       {def.fullName}
                     </h3>
-                    <p className="text-[13.5px] font-light leading-[1.45] text-[#000000]/80 dark:text-[#ffffff]/80 mt-1">
+                    <p className="text-[13.5px] font-normal leading-[1.45] text-[#000000]/80 dark:text-[#ffffff]/80 mt-1">
                       {def.shortTagline} — {def.primaryWorkflow}.
                     </p>
                   </div>
@@ -919,7 +964,10 @@ export function VelumSuiteLanding({
                   <button
                     type="button"
                     data-testid={`suite-catalog-explore-${appId}`}
-                    onClick={() => onNavigate(subAppToProductView(appId))}
+                    onClick={() => {
+                      playTactileSound('nav');
+                      onNavigate(subAppToProductView(appId));
+                    }}
                     className="text-[13px] font-medium text-[#000000] dark:text-[#ffffff] hover:opacity-70 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                   >
                     <span>Explore</span>
@@ -928,13 +976,16 @@ export function VelumSuiteLanding({
                   <button
                     type="button"
                     data-testid={`suite-catalog-open-${appId}`}
-                    onClick={() => onLaunchSubApp(appId)}
-                    className="h-8 px-3.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap"
+                    onClick={() => {
+                      playTactileSound('click');
+                      onLaunchSubApp(appId);
+                    }}
+                    className="t-raise h-8 px-3.5 rounded-[6px] bg-[#f7f7f5] dark:bg-[#1b1b1f] hover:bg-[#000000] hover:text-[#ffffff] dark:hover:bg-[#ffffff] dark:hover:text-[#000000] text-[12.5px] font-medium cursor-pointer whitespace-nowrap"
                   >
                     Open
                   </button>
                 </div>
-              </article>
+              </CalqueGlareCard>
             );
           })}
         </div>
@@ -950,7 +1001,7 @@ export function VelumSuiteLanding({
           <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff]">
             Deep applications. Zero compromised toolbars.
           </h2>
-          <p className="text-[18px] sm:text-[20px] font-light leading-[1.45] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff]">
+          <p className="text-[18px] sm:text-[20px] font-normal leading-[1.45] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff]">
             Instead of squeezing every feature onto one cluttered screen, each Calque studio has its own canvas mechanics, templates, inspector, and dedicated home.
           </p>
         </div>
@@ -983,7 +1034,7 @@ export function VelumSuiteLanding({
                     {product.headline}
                   </h3>
 
-                  <p className="text-[17px] sm:text-[18px] font-light leading-[1.45] tracking-[-0.2px] opacity-90">
+                  <p className="text-[17px] sm:text-[18px] font-normal leading-[1.45] tracking-[-0.2px] opacity-90">
                     {product.description}
                   </p>
 
@@ -1064,7 +1115,7 @@ export function VelumSuiteLanding({
             <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.6rem)] leading-[1.1] tracking-[-0.025em] text-[#000000]">
               One shared library, filtered to whichever studio you open.
             </h2>
-            <p className="text-[17px] font-light leading-[1.45] tracking-[-0.14px] text-[#000000]">
+            <p className="text-[17px] font-normal leading-[1.45] tracking-[-0.14px] text-[#000000]">
               No juggling separate dashboards or duplicate team lists. Every Trace board, Huddle session, and Schema blueprint syncs through one workspace—and opens filtered to your active studio whenever you want focus.
             </p>
 
@@ -1161,7 +1212,7 @@ export function VelumSuiteLanding({
                   );
                 })
               ) : (
-                <div className="px-4 py-8 text-center text-[14px] font-light text-[#000000]">
+                <div className="px-4 py-8 text-center text-[14px] font-normal text-[#000000]">
                   No boards in this lens yet. Launch a studio to create your first file.
                 </div>
               )}
@@ -1201,8 +1252,20 @@ export function VelumSuiteLanding({
               key={wf.id}
               type="button"
               data-testid={`workflow-app-card-${wf.id}`}
-              onClick={() => onLaunchSubApp(wf.studio)}
-              className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group"
+              onPointerMove={(e) => {
+                const { gx, gy } = computePointerGlare(
+                  e.clientX,
+                  e.clientY,
+                  e.currentTarget.getBoundingClientRect()
+                );
+                e.currentTarget.style.setProperty('--oc-gx', gx);
+                e.currentTarget.style.setProperty('--oc-gy', gy);
+              }}
+              onClick={() => {
+                playTactileSound('click');
+                onLaunchSubApp(wf.studio);
+              }}
+              className="oc-card-glare rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] p-6 text-left flex flex-col justify-between gap-6 transition-colors cursor-pointer group active:scale-[0.99]"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -1227,7 +1290,7 @@ export function VelumSuiteLanding({
                   <h3 className="font-sans text-[18px] font-semibold leading-[1.28] tracking-[-0.015em] text-[#000000] dark:text-[#ffffff]">
                     {wf.title}
                   </h3>
-                  <p className="text-[14px] font-light leading-[1.45] text-[#000000]/80 dark:text-[#ffffff]/80">
+                  <p className="text-[14px] font-normal leading-[1.45] text-[#000000]/80 dark:text-[#ffffff]/80">
                     {wf.description}
                   </p>
                 </div>
@@ -1255,7 +1318,7 @@ export function VelumSuiteLanding({
                 <div className="font-sans text-[14.5px] font-semibold text-[#000000] dark:text-[#ffffff] leading-snug">
                   {cred.title}
                 </div>
-                <p className="text-[12.5px] font-light text-[#000000]/75 dark:text-[#ffffff]/70 leading-snug mt-0.5">
+                <p className="text-[12.5px] font-normal text-[#000000]/75 dark:text-[#ffffff]/70 leading-snug mt-0.5">
                   {cred.detail}
                 </p>
               </div>
@@ -1272,7 +1335,7 @@ export function VelumSuiteLanding({
         <h2 className="figma-display-lg text-[#000000] dark:text-[#ffffff] max-w-3xl mx-auto">
           Start in one studio. Grow across the whole suite.
         </h2>
-        <p className="text-[18px] font-light leading-[1.45] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-xl mx-auto">
+        <p className="text-[18px] font-normal leading-[1.45] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-xl mx-auto">
           Open a fresh Trace, kick off a Huddle board, or map your system in Schema—with instant local saving and cloud sync whenever you sign in.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-3">

@@ -29,6 +29,14 @@ import {
   SubAppId,
 } from '../types/excalidraw';
 import { SUB_APP_ORDER } from '../utils/subAppEngine';
+import { normalizeAiSpeedProfile } from '../utils/aiProviderLayer';
+import type { ProjectMemoryEntry } from '../utils/projectMemoryEngine';
+import type { ReusableWorkflowSkill } from '../utils/workflowSkillEngine';
+import {
+  type WorkspacePreferencesRecord,
+  sanitizeMemoryEntryForCloud,
+  sanitizeWorkflowForCloud,
+} from '../utils/workspaceSyncMerge';
 
 function sanitizeId(raw: string, fallbackPrefix = 'id'): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
@@ -958,4 +966,241 @@ export async function deleteCloudComment(
     handleFirestoreError(err, OperationType.DELETE, path);
   }
 }
+
+export async function loadCloudWorkflowsAndMemory(workspaceId: string): Promise<{
+  workflows: ReusableWorkflowSkill[];
+  memoryEntries: ProjectMemoryEntry[];
+}> {
+  const [wfSnap, memSnap] = await Promise.all([
+    getDocs(query(collection(db, 'workspaces', workspaceId, 'workflows'), limit(60))),
+    getDocs(query(collection(db, 'workspaces', workspaceId, 'memory'), limit(120))),
+  ]);
+
+  const workflows: ReusableWorkflowSkill[] = wfSnap.docs.map((d) => {
+    const data = d.data();
+    return {
+      id: d.id,
+      name: typeof data.name === 'string' ? data.name : 'Custom Workflow',
+      purpose: typeof data.purpose === 'string' ? data.purpose : '',
+      intent: data.intent || 'suite-build',
+      examplePrompt: typeof data.examplePrompt === 'string' ? data.examplePrompt : '',
+      inputs: [
+        {
+          key: 'objective',
+          label: 'Objective or prompt',
+          type: 'textarea',
+          placeholder: 'Describe your specific goal for this run...',
+          required: true,
+        },
+      ],
+      steps: Array.isArray(data.steps) ? data.steps : [],
+      expectedOutputs: Array.isArray(data.expectedOutputs) ? data.expectedOutputs : [],
+      validationRules: Array.isArray(data.validationRules) ? data.validationRules : [],
+      version: typeof data.version === 'number' ? data.version : 1,
+      isBuiltIn: false,
+      updatedAt:
+        typeof data.clientUpdatedAt === 'string'
+          ? data.clientUpdatedAt
+          : data.updatedAt instanceof Timestamp
+          ? data.updatedAt.toDate().toISOString()
+          : new Date().toISOString(),
+      history: Array.isArray(data.history) ? data.history : [],
+    };
+  });
+
+  const memoryEntries: ProjectMemoryEntry[] = memSnap.docs.map((d) => {
+    const data = d.data();
+    return {
+      id: d.id,
+      scopeKey: typeof data.scopeKey === 'string' ? data.scopeKey : 'global',
+      kind: data.kind || 'decision',
+      title: typeof data.title === 'string' ? data.title : 'Note',
+      content: typeof data.content === 'string' ? data.content : '',
+      tags: Array.isArray(data.tags) ? data.tags : [],
+      enabled: data.enabled !== false,
+      updatedAt:
+        typeof data.clientUpdatedAt === 'string'
+          ? data.clientUpdatedAt
+          : data.updatedAt instanceof Timestamp
+          ? data.updatedAt.toDate().toISOString()
+          : new Date().toISOString(),
+    };
+  });
+
+  return { workflows, memoryEntries };
+}
+
+export async function saveCloudWorkflow(
+  workspaceId: string,
+  ownerId: string,
+  workflow: ReusableWorkflowSkill,
+  isCreate = false
+): Promise<void> {
+  if (workflow.isBuiltIn) return;
+  const clean = sanitizeWorkflowForCloud(workflow);
+  const path = `workspaces/${workspaceId}/workflows/${clean.id}`;
+  const ref = doc(db, 'workspaces', workspaceId, 'workflows', clean.id);
+  const updatePayload = {
+    name: clean.name,
+    purpose: clean.purpose,
+    intent: clean.intent,
+    examplePrompt: clean.examplePrompt,
+    steps: clean.steps,
+    expectedOutputs: clean.expectedOutputs,
+    validationRules: clean.validationRules,
+    version: clean.version,
+    history: clean.history,
+    clientUpdatedAt: clean.clientUpdatedAt,
+    updatedAt: serverTimestamp(),
+  };
+  const createPayload = {
+    id: clean.id,
+    workspaceId,
+    ownerId,
+    ...updatePayload,
+    createdAt: serverTimestamp(),
+  };
+
+  try {
+    if (isCreate) {
+      await setDoc(ref, createPayload);
+    } else {
+      try {
+        await updateDoc(ref, updatePayload);
+      } catch (updateErr) {
+        const errCode = (updateErr as { code?: string })?.code;
+        if (
+          errCode === 'not-found' ||
+          (updateErr instanceof Error && /not-found|no document to update/i.test(updateErr.message))
+        ) {
+          await setDoc(ref, createPayload);
+        } else {
+          throw updateErr;
+        }
+      }
+    }
+  } catch (err) {
+    handleFirestoreError(err, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteCloudWorkflow(workspaceId: string, workflowId: string): Promise<void> {
+  const safeId = sanitizeId(workflowId, 'wf');
+  const path = `workspaces/${workspaceId}/workflows/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'workspaces', workspaceId, 'workflows', safeId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function saveCloudMemoryEntry(
+  workspaceId: string,
+  ownerId: string,
+  entry: ProjectMemoryEntry,
+  isCreate = false
+): Promise<void> {
+  const clean = sanitizeMemoryEntryForCloud(entry);
+  const path = `workspaces/${workspaceId}/memory/${clean.id}`;
+  const ref = doc(db, 'workspaces', workspaceId, 'memory', clean.id);
+  const updatePayload = {
+    scopeKey: clean.scopeKey,
+    kind: clean.kind,
+    title: clean.title,
+    content: clean.content,
+    tags: clean.tags,
+    enabled: clean.enabled,
+    clientUpdatedAt: clean.updatedAt,
+    updatedAt: serverTimestamp(),
+  };
+  const createPayload = {
+    id: clean.id,
+    workspaceId,
+    ownerId,
+    ...updatePayload,
+    createdAt: serverTimestamp(),
+  };
+
+  try {
+    if (isCreate) {
+      await setDoc(ref, createPayload);
+    } else {
+      try {
+        await updateDoc(ref, updatePayload);
+      } catch (updateErr) {
+        const errCode = (updateErr as { code?: string })?.code;
+        if (
+          errCode === 'not-found' ||
+          (updateErr instanceof Error && /not-found|no document to update/i.test(updateErr.message))
+        ) {
+          await setDoc(ref, createPayload);
+        } else {
+          throw updateErr;
+        }
+      }
+    }
+  } catch (err) {
+    handleFirestoreError(err, isCreate ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteCloudMemoryEntry(workspaceId: string, entryId: string): Promise<void> {
+  const safeId = sanitizeId(entryId, 'mem');
+  const path = `workspaces/${workspaceId}/memory/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'workspaces', workspaceId, 'memory', safeId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+export async function loadUserPreferences(userId: string): Promise<WorkspacePreferencesRecord | null> {
+  const safeUid = sanitizeId(userId);
+  const path = `users/${safeUid}/preferences/workspace`;
+  try {
+    const snap = await getDoc(doc(db, 'users', safeUid, 'preferences', 'workspace'));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    return {
+      theme: data.theme === 'dark' ? 'dark' : 'light',
+      aiSpeedProfile: normalizeAiSpeedProfile(data.aiSpeedProfile),
+      updatedAt:
+        data.updatedAt instanceof Timestamp
+          ? data.updatedAt.toDate().toISOString()
+          : undefined,
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+}
+
+export async function saveUserPreferences(
+  userId: string,
+  prefs: Pick<WorkspacePreferencesRecord, 'theme' | 'aiSpeedProfile'>
+): Promise<void> {
+  const safeUid = sanitizeId(userId);
+  const path = `users/${safeUid}/preferences/workspace`;
+  const ref = doc(db, 'users', safeUid, 'preferences', 'workspace');
+  const payload = {
+    uid: safeUid,
+    theme: prefs.theme === 'dark' ? 'dark' : 'light',
+    aiSpeedProfile: normalizeAiSpeedProfile(prefs.aiSpeedProfile),
+    updatedAt: serverTimestamp(),
+  };
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      await setDoc(ref, payload);
+    } else {
+      await updateDoc(ref, {
+        theme: payload.theme,
+        aiSpeedProfile: payload.aiSpeedProfile,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
 

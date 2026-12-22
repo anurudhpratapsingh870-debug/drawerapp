@@ -4,6 +4,7 @@ import {
   ATLAS_STATUS_META,
   AtlasSkeletonTheme,
   AtlasState,
+  computeAtlasRelationArcPath,
   computeFishboneLayout,
   computeNodeRollupStats,
   computeRadialMindMapLayout,
@@ -392,51 +393,60 @@ export function AtlasSpatialCanvas({
             const fromR = rectMap.get(rel.fromId);
             const toR = rectMap.get(rel.toId);
             if (!fromR || !toR) return null;
-            const x1 = fromR.x + fromR.w / 2;
-            const y1 = fromR.y;
-            const x2 = toR.x + toR.w / 2;
-            const y2 = toR.y;
-            const spanMinX = Math.min(x1, x2) - 48;
-            const spanMaxX = Math.max(x1, x2) + 48;
-            const obstacleTops = layout.rects
-              .filter(
-                (r) =>
-                  r.x + r.w >= spanMinX &&
-                  r.x <= spanMaxX &&
-                  r.y < Math.max(y1, y2) + 20
-              )
-              .map((r) => r.y);
-            const minObstacleY =
-              obstacleTops.length > 0 ? Math.min(...obstacleTops) : Math.min(y1, y2);
-            const baseMidY = Math.min(y1, y2) - Math.max(42, Math.abs(x2 - x1) * 0.18);
-            const desiredMidY = Math.max(28, Math.min(baseMidY, minObstacleY - 36));
-            const cx = (x1 + x2) / 2;
-            const cy = 2 * desiredMidY - 0.5 * (y1 + y2);
-            const labelY = Math.max(16, desiredMidY - 10);
+            const route = computeAtlasRelationArcPath(fromR, toR, layout.rects, layout.width);
             return (
               <g key={rel.id}>
                 <path
-                  d={`M ${x1} ${y1} Q ${cx} ${cy}, ${x2} ${y2}`}
+                  d={route.d}
                   fill="none"
                   stroke="#d97706"
                   strokeWidth={1.75}
                   strokeDasharray="5 4"
-                  strokeOpacity={0.85}
+                  strokeOpacity={0.88}
                 />
                 {rel.label && (() => {
-                  const labelText = rel.label.length > 28 ? `${rel.label.slice(0, 26)}…` : rel.label;
-                  const boxW = Math.max(96, Math.round(labelText.length * 6.3 + 20));
-                  const clampedLabelX = Math.min(
-                    Math.max(cx, boxW / 2 + 12),
-                    Math.max(boxW / 2 + 12, layout.width - boxW / 2 - 12)
-                  );
+                  const fullLabel = rel.label.trim();
+                  const shouldWrap = route.mode === 'side-gutter' && fullLabel.length > 14;
+                  const lines: string[] = [];
+                  if (shouldWrap) {
+                    const words = fullLabel.split(/\s+/);
+                    let cur = '';
+                    for (const w of words) {
+                      if (!cur) cur = w;
+                      else if ((cur + ' ' + w).length <= 15) cur += ' ' + w;
+                      else {
+                        lines.push(cur);
+                        cur = w;
+                      }
+                    }
+                    if (cur) lines.push(cur);
+                    if (lines.length > 2) {
+                      lines[1] = `${lines[1].slice(0, 12)}…`;
+                      lines.length = 2;
+                    }
+                  } else {
+                    lines.push(fullLabel.length > 28 ? `${fullLabel.slice(0, 26)}…` : fullLabel);
+                  }
+                  const maxLen = Math.max(...lines.map((l) => l.length));
+                  const boxW = Math.max(82, Math.round(maxLen * 5.6 + 12));
+                  const boxH = lines.length > 1 ? 28 : 18;
+                  const gutterOffset = -4;
+                  const labelCenterX =
+                    route.mode === 'side-gutter'
+                      ? route.side === 'right'
+                        ? route.labelX + gutterOffset + boxW / 2
+                        : route.labelX - gutterOffset - boxW / 2
+                      : Math.min(
+                          Math.max(route.labelX, boxW / 2 + 12),
+                          Math.max(boxW / 2 + 12, layout.width - boxW / 2 - 12)
+                        );
                   return (
-                    <g transform={`translate(${clampedLabelX}, ${labelY})`}>
+                    <g transform={`translate(${labelCenterX}, ${route.labelY})`}>
                       <rect
                         x={-boxW / 2}
-                        y={-10}
+                        y={-boxH / 2}
                         width={boxW}
-                        height={18}
+                        height={boxH}
                         rx={5}
                         fill="#ffffff"
                         stroke="#d97706"
@@ -444,13 +454,17 @@ export function AtlasSpatialCanvas({
                       />
                       <text
                         x={0}
-                        y={2}
+                        y={lines.length > 1 ? -2.5 : 3}
                         textAnchor="middle"
-                        fontSize="9.5"
+                        fontSize="9"
                         fontFamily="ui-monospace, monospace"
                         fill="#92400e"
                       >
-                        {labelText}
+                        {lines.map((ln, idx) => (
+                          <tspan key={idx} x={0} dy={idx === 0 ? 0 : 11}>
+                            {ln}
+                          </tspan>
+                        ))}
                       </text>
                     </g>
                   );
@@ -531,9 +545,23 @@ export function AtlasSpatialCanvas({
                       {node.priority}
                     </span>
                   )}
-                  <span className="truncate">
-                    {mode === 'timeline' && node.timeframe ? node.timeframe : node.owner}
-                  </span>
+                  {mode === 'timeline' && node.timeframe ? (
+                    <span className="truncate">{node.timeframe}</span>
+                  ) : node.owner ? (
+                    <span
+                      title={node.owner}
+                      aria-label={node.owner}
+                      className="inline-flex items-center justify-center px-1 h-4 rounded-[4px] bg-[#000000]/10 font-mono text-[10px] font-bold leading-none text-[#000000] shrink-0"
+                    >
+                      {node.owner
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .map((part) => part[0])
+                        .slice(0, 2)
+                        .join('')
+                        .toUpperCase()}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="shrink-0 tabular-nums">
                   {mode === 'tree' && rollup && rollup.descendantCount > 0

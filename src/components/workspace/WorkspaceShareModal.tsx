@@ -15,7 +15,9 @@ import {
   IconShield,
   IconUsers,
 } from '../icons/VelumIcons';
-import { VelumButton } from '../ui/VelumPrimitives';
+import { VelumButton, CalqueSwitch } from '../ui/VelumPrimitives';
+import { emitCalqueToast } from '../ui/CalqueToast';
+import { playTactileSound } from '../../utils/tactileSound';
 import { authorizedFetch } from '../../services/clientAuth';
 
 interface WorkspaceShareModalProps {
@@ -257,20 +259,25 @@ export function WorkspaceShareModal({
     } catch {
       // ignore clipboard fallback in restricted contexts
     }
+    playTactileSound('copy');
+    emitCalqueToast({
+      message: kind === 'embed' ? 'Copied embed snippet to clipboard.' : 'Copied share link to clipboard.',
+      tone: 'success',
+    });
     setCopiedTarget(kind);
     window.setTimeout(() => setCopiedTarget(null), 1800);
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-scrim)] p-4"
+      className="oc-command-overlay fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-scrim)] p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Share ${scene.title}`}
       onClick={onClose}
     >
       <div
-        className="velum-animate-in w-full max-w-xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
+        className="oc-command-dialog oc-floating-paper w-full max-w-xl rounded-[14px] text-[var(--velum-ink)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[var(--velum-border)]">
@@ -378,24 +385,11 @@ export function WorkspaceShareModal({
                       Embed live boards in Notion, Linear, Confluence, or docs.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={allowEmbed}
-                    aria-label="Allow iframe embed"
-                    onClick={handleToggleEmbed}
-                    className={`w-10 h-5.5 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 ${
-                      allowEmbed
-                        ? 'bg-[var(--velum-accent-brand)]'
-                        : 'bg-[var(--velum-border-strong)]'
-                    }`}
-                  >
-                    <span
-                      className={`block w-4.5 h-4.5 rounded-full shadow transition-transform bg-white ${
-                        allowEmbed ? 'translate-x-4.5' : 'translate-x-0'
-                      }`}
-                    />
-                  </button>
+                  <CalqueSwitch
+                    checked={allowEmbed}
+                    onChange={handleToggleEmbed}
+                    ariaLabel="Allow iframe embed"
+                  />
                 </div>
 
                 {allowEmbed && (

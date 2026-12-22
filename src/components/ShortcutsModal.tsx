@@ -5,6 +5,8 @@ import {
   filterShortcuts,
 } from '../utils/shortcuts';
 import { IconClose, IconSearch, IconKey } from './icons/VelumIcons';
+import { CalqueGlidingTabs } from './ui/VelumPrimitives';
+import { playTactileSound } from '../utils/tactileSound';
 
 interface ShortcutsModalProps {
   isOpen: boolean;
@@ -50,20 +52,23 @@ export function ShortcutsModal({
 
   return (
     <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-5"
+      onClick={() => {
+        playTactileSound('click');
+        onClose();
+      }}
+      className="oc-command-overlay fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-5"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Keyboard and Mouse Shortcuts Atlas"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl max-h-[88dvh] flex flex-col rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-2xl text-[var(--velum-ink)] overflow-hidden velum-animate-in select-none"
+        className="oc-command-dialog oc-floating-paper w-full max-w-3xl max-h-[88dvh] flex flex-col rounded-[16px] text-[var(--velum-ink)] overflow-hidden select-none"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 border-b border-[var(--velum-border)] shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-[6px] bg-[var(--velum-ink)] text-[var(--velum-canvas)] flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-[6px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] flex items-center justify-center shrink-0">
               <IconKey className="w-3.5 h-3.5" />
             </div>
             <div className="min-w-0">
@@ -117,31 +122,17 @@ export function ShortcutsModal({
             )}
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Shortcut Categories"
-            className="flex items-center gap-1 p-1 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] overflow-x-auto no-scrollbar w-fit max-w-full"
-          >
-            {CATEGORY_TABS.map((tab) => {
-              const selected = category === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  role="tab"
-                  type="button"
-                  aria-selected={selected}
-                  onClick={() => setCategory(tab.id)}
-                  className={`px-3 py-1 rounded-[6px] text-[11px] whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                    selected
-                      ? 'bg-[var(--velum-ink)] text-[var(--velum-canvas)] font-semibold'
-                      : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+          <CalqueGlidingTabs
+            ariaLabel="Shortcut Categories"
+            size="sm"
+            className="overflow-x-auto no-scrollbar max-w-full"
+            value={category}
+            onChange={(v) => setCategory(v as ShortcutCategory)}
+            items={CATEGORY_TABS.map((tab) => ({
+              id: tab.id,
+              label: tab.label,
+            }))}
+          />
         </div>
 
         {/* Shortcut List */}

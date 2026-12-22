@@ -9,6 +9,8 @@ import {
 import { SAMPLE_PRISMA_SCHEMA } from '../utils/architectFileImporters';
 import { IconClose, IconSpark, IconUpload, IconCheck, IconArrowRight } from './icons/VelumIcons';
 import { authorizedFetch } from '../services/clientAuth';
+import { CalqueAiDots, CalqueAiOrb } from './ui/VelumPrimitives';
+import { playTactileSound } from '../utils/tactileSound';
 
 export interface SuitePipelineModalProps {
   open: boolean;
@@ -113,6 +115,7 @@ export function SuitePipelineModal({
 
     setCompiledResult({ suite, providerLabel, aiPowered });
     setGenerating(false);
+    playTactileSound('success');
   };
 
   const handleOpenScene = (targetId: string) => {
@@ -129,16 +132,16 @@ export function SuitePipelineModal({
       aria-label="Cross-Studio AI Suite Pipeline"
       data-testid="suite-pipeline-modal"
       onClick={onClose}
-      className="fixed inset-0 z-[130] bg-[var(--overlay-scrim)] backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="oc-command-overlay fixed inset-0 z-[130] bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[88vh]"
+        className="oc-command-dialog oc-floating-paper w-full max-w-2xl rounded-[12px] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[88vh]"
       >
         <div className="px-6 py-4 border-b border-[var(--velum-border)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-[6px] bg-[var(--velum-ink)] text-[var(--velum-canvas)] flex items-center justify-center shrink-0">
-              <IconSpark size={14} />
+            <div className="w-7 h-7 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] flex items-center justify-center shrink-0">
+              <CalqueAiOrb stirring={generating} size={18} />
             </div>
             <div className="min-w-0">
               <h2 className="text-[14.5px] font-semibold tracking-tight truncate">
@@ -301,10 +304,19 @@ export function SuitePipelineModal({
                   type="submit"
                   disabled={generating}
                   data-testid="suite-generate-btn"
-                  className="calque-btn-primary !px-4"
+                  className="calque-btn-primary oc-btn-push !px-4"
                 >
-                  <IconSpark size={13} />
-                  <span>{generating ? 'Compiling 4 Studios…' : 'Generate 4-Studio Suite'}</span>
+                  {generating ? (
+                    <>
+                      <CalqueAiDots />
+                      <span>Compiling 4 Studios</span>
+                    </>
+                  ) : (
+                    <>
+                      <IconSpark size={13} />
+                      <span>Generate 4-Studio Suite</span>
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -355,7 +367,7 @@ export function SuitePipelineModal({
                     className="text-left p-3.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-accent)] bg-[var(--velum-surface-muted)]/60 transition-colors cursor-pointer group"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-ink)] text-[var(--velum-canvas)]">
+                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[4px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)]">
                         {card.studio}
                       </span>
                       <IconArrowRight size={13} className="opacity-50 group-hover:opacity-100" />
@@ -378,7 +390,7 @@ export function SuitePipelineModal({
                   type="button"
                   data-testid="suite-open-deck-primary-btn"
                   onClick={() => handleOpenScene(compiledResult.suite.deckScene.id)}
-                  className="calque-btn-primary !px-4"
+                  className="calque-btn-primary oc-btn-push !px-4"
                 >
                   <span>Open Executive Deck with Live Portals</span>
                   <IconArrowRight size={13} />

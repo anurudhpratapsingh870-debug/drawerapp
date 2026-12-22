@@ -8,6 +8,8 @@ import {
 } from '../../utils/huddleEngine';
 import { canvasAudio } from '../../utils/canvasAudioEngine';
 import { IconClose, IconSpark, IconSticky } from '../icons/VelumIcons';
+import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 export interface BulkStickyModalProps {
   isOpen: boolean;
@@ -24,7 +26,7 @@ const PRESETS = [
   },
   {
     label: 'Feature Ideation',
-    text: `Instant full-text global search\nCustom design tokens\nReal-time presence avatars\n1-click PDF/PPTX export\nMulti-layer undo/redo tree`,
+    text: `Instant full-text global search\nCustom design tokens\nShared cursor follow mode\n1-click PDF/PPTX export\nMulti-layer undo/redo tree`,
   },
   {
     label: 'CSV Feedback',
@@ -73,8 +75,8 @@ export function BulkStickyModal({
     if (!text.trim() || lineCount === 0) return;
 
     const stickies = parseBulkStickies(text, {
-      originX: Math.round(viewportCenter.x - (columns * (180 + 24)) / 2),
-      originY: Math.round(viewportCenter.y - 120),
+      originX: Math.max(60, Math.round(viewportCenter.x - (columns * (180 + 24)) / 2)),
+      originY: Math.max(96, Math.round(viewportCenter.y - 120)),
       columns,
       defaultColor: selectedColor,
       author: currentUserName,
@@ -94,9 +96,9 @@ export function BulkStickyModal({
       aria-modal="true"
       data-testid="bulk-sticky-modal"
       onPointerDown={(e) => e.stopPropagation()}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 oc-command-overlay"
     >
-      <div className="w-full max-w-[520px] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-5 space-y-4 velum-animate-in">
+      <div className="w-full max-w-[520px] rounded-[16px] oc-command-dialog oc-floating-paper shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-5 space-y-4">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--velum-border)] pb-3">
           <div className="flex items-center gap-2">
@@ -165,15 +167,15 @@ export function BulkStickyModal({
                   Detected {detectedCols.columnCount} {detectedCols.delimiter.toUpperCase()} cols
                 </span>
                 {detectedCols.hasHeaderLikely && (
-                  <label className="inline-flex items-center gap-1 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={skipHeader}
-                      onChange={(e) => setSkipHeader(e.target.checked)}
-                      className="rounded accent-[var(--velum-accent)]"
-                    />
-                    <span>Skip header</span>
-                  </label>
+                  <CalqueCheckbox
+                    checked={skipHeader}
+                    onChange={(next) => {
+                      playTactileSound('tick');
+                      setSkipHeader(next);
+                    }}
+                    label="Skip header"
+                    className="text-[11px]"
+                  />
                 )}
               </div>
             ) : (
@@ -245,15 +247,15 @@ export function BulkStickyModal({
         </div>
 
         <div className="flex items-center justify-between pt-1">
-          <label className="flex items-center gap-2 cursor-pointer text-[11.5px] text-[var(--velum-ink-secondary)]">
-            <input
-              type="checkbox"
-              checked={addJitter}
-              onChange={(e) => setAddJitter(e.target.checked)}
-              className="rounded accent-[var(--velum-accent)]"
-            />
-            <span>Organic slight angle jitter</span>
-          </label>
+          <CalqueCheckbox
+            checked={addJitter}
+            onChange={(next) => {
+              playTactileSound('tick');
+              setAddJitter(next);
+            }}
+            label="Organic slight angle jitter"
+            className="text-[11.5px] text-[var(--velum-ink-secondary)]"
+          />
         </div>
 
         {/* Footer Actions */}
@@ -261,7 +263,7 @@ export function BulkStickyModal({
           <button
             type="button"
             onClick={onClose}
-            className="h-8 px-3 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer"
+            className="h-8 px-3 rounded-[8px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[12px] font-medium text-[var(--velum-ink-secondary)] cursor-pointer oc-btn-push"
           >
             Cancel
           </button>
@@ -270,7 +272,7 @@ export function BulkStickyModal({
             data-testid="bulk-sticky-spawn-btn"
             disabled={lineCount === 0}
             onClick={handleSpawn}
-            className="h-8 px-4 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] disabled:opacity-40 text-[var(--velum-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm transition-colors"
+            className="h-8 px-4 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] disabled:opacity-40 text-[var(--velum-on-accent)] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-sm transition-colors oc-btn-push"
           >
             <IconSpark className="w-3.5 h-3.5" />
             <span>Spawn {lineCount} Sticky {lineCount === 1 ? 'Note' : 'Notes'}</span>

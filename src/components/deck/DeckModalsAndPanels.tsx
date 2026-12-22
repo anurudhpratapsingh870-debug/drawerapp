@@ -15,6 +15,8 @@ import {
 import { uploadBlobToServer } from '../../services/workspaceApi';
 import { resolveSceneSubApp, SUB_APP_DEFINITIONS } from '../../utils/subAppEngine';
 import { IconClose, IconPlay, IconTrash } from '../icons/VelumIcons';
+import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 // ============================================================================
 // 1. "/" SLASH COMMAND QUICK-INSERT PALETTE
@@ -40,7 +42,7 @@ export function DeckSlashCommandModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-start justify-center pt-20 p-4"
+      className="fixed inset-0 z-50 oc-command-overlay flex items-start justify-center pt-20 p-4"
       onClick={onClose}
     >
       <div
@@ -49,7 +51,7 @@ export function DeckSlashCommandModal({
         aria-label="Slash Quick Insert Slide"
         data-testid="deck-slash-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden velum-animate-in"
+        className="w-full max-w-md rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
       >
         <div className="p-3 border-b border-[var(--velum-border)] flex items-center gap-2">
           <input
@@ -121,7 +123,7 @@ export function DeckBrandKitModal({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -130,7 +132,7 @@ export function DeckBrandKitModal({
         aria-label="Brand Kit and Team Master Slides"
         data-testid="deck-brand-masters-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[85vh] velum-animate-in"
+        className="w-full max-w-2xl rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[85vh]"
       >
         <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
           <h2 className="text-[14px] font-semibold">Brand Kit &amp; Team Master Slides</h2>
@@ -150,16 +152,15 @@ export function DeckBrandKitModal({
               <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                 Deck Brand Kit
               </span>
-              <label className="flex items-center gap-2 text-[12px] font-medium cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={brandKit.locked}
-                  onChange={(e) =>
-                    onUpdateBrandKit({ ...brandKit, locked: e.target.checked })
-                  }
-                />
-                <span>Lock Brand Kit Across Deck</span>
-              </label>
+              <CalqueCheckbox
+                checked={brandKit.locked}
+                onChange={(next) => {
+                  playTactileSound('tick');
+                  onUpdateBrandKit({ ...brandKit, locked: next });
+                }}
+                label="Lock Brand Kit Across Deck"
+                className="text-[12px] font-medium"
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -270,7 +271,7 @@ export function DeckReadabilityModal({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -279,7 +280,7 @@ export function DeckReadabilityModal({
         aria-label="Deck Readability Audit"
         data-testid="deck-readability-modal"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[80vh] velum-animate-in"
+        className="w-full max-w-lg rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[80vh]"
       >
         <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
           <div>

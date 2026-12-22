@@ -30,6 +30,7 @@ import { AuditFinding } from '../../utils/aiCanvasBuilders';
 import {
   ArchitectMapFilterState,
   BlastRadiusResult,
+  formatCompactSchemaIconLabel,
   hasActiveMapFilters,
 } from '../../utils/architectMapEngine';
 import type { AIStudioTabId, ScopedAISubMode } from '../AIStudioDrawer';
@@ -97,6 +98,7 @@ import { SchemaCustomStyleModal } from '../architect/eraser/SchemaCustomStyleMod
 import { SchemaPresetsDrawer } from '../architect/eraser/SchemaPresetsDrawer';
 import { SchemaShortcutsModal } from '../architect/eraser/SchemaShortcutsModal';
 import type { DeviceFrameKind } from '../architect/eraser/SchemaDeviceFrames';
+import { ProCreativeInspectorTabs } from '../studio/ProCreativeInspectorTabs';
 
 export type ArchitectRightTab = 'dsl' | 'studio' | 'inspector';
 
@@ -227,6 +229,13 @@ export interface ArchitectWorkbenchShellProps {
   onClearBlastRadius: () => void;
   onHighlightDriftNodes?: (ids: string[]) => void;
   zenMode?: boolean;
+  creativeProMode?: boolean;
+  onToggleCreativeProMode?: () => void;
+  onBooleanOp?: (op: 'union' | 'subtract' | 'intersect' | 'exclude') => void;
+  isNodeEditing?: boolean;
+  onToggleNodeEditing?: () => void;
+  onOpenBrandGraph?: () => void;
+  onOpenMotionTimeline?: () => void;
   children: React.ReactNode;
 }
 
@@ -376,6 +385,13 @@ export function ArchitectWorkbenchShell({
   onClearBlastRadius,
   onHighlightDriftNodes,
   zenMode = false,
+  creativeProMode = false,
+  onToggleCreativeProMode,
+  onBooleanOp,
+  isNodeEditing = false,
+  onToggleNodeEditing,
+  onOpenBrandGraph,
+  onOpenMotionTimeline,
   children,
 }: ArchitectWorkbenchShellProps) {
   const [leftTab, setLeftTab] = useState<'stencils' | 'icons' | 'outline'>('stencils');
@@ -395,6 +411,7 @@ export function ArchitectWorkbenchShell({
   const [styleModalOpen, setStyleModalOpen] = useState(false);
   const [presetsDrawerOpen, setPresetsDrawerOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
+  const [showExtendedNodeSpecs, setShowExtendedNodeSpecs] = useState(false);
   const [customIcons, setCustomIcons] = useState<CustomUploadedIcon[]>([]);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const dragStateRef = useRef<{ startX: number; startW: number } | null>(null);
@@ -1038,32 +1055,45 @@ export function ArchitectWorkbenchShell({
                     className="w-full h-7 pl-8 pr-2 rounded-[5px] bg-[var(--bg-subtle)] text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-subtle)] focus:outline-none focus:ring-1 focus:ring-[var(--accent-blue)]"
                   />
                 </div>
-                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setSidebarIconPack('all')}
-                    className={`px-1.5 h-5 rounded-[3px] font-mono text-[10px] shrink-0 cursor-pointer ${
-                      sidebarIconPack === 'all'
-                        ? 'bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]'
-                        : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                    }`}
+                <div className="relative">
+                  <div
+                    onWheel={(e) => {
+                      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                        e.currentTarget.scrollLeft += e.deltaY;
+                      }
+                    }}
+                    className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5 pr-6 scroll-smooth"
                   >
-                    all
-                  </button>
-                  {SCHEMA_ICON_PACKS.map((pk) => (
                     <button
-                      key={pk}
                       type="button"
-                      onClick={() => setSidebarIconPack(pk)}
-                      className={`px-1.5 h-5 rounded-[3px] font-mono text-[10px] shrink-0 cursor-pointer ${
-                        sidebarIconPack === pk
+                      onClick={() => setSidebarIconPack('all')}
+                      className={`px-1.5 h-5 rounded-[3px] font-mono text-[10px] shrink-0 cursor-pointer transition-colors duration-150 ${
+                        sidebarIconPack === 'all'
                           ? 'bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]'
                           : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
-                      {pk === 'tech-logos' ? 'tech' : pk}
+                      all
                     </button>
-                  ))}
+                    {SCHEMA_ICON_PACKS.map((pk) => (
+                      <button
+                        key={pk}
+                        type="button"
+                        onClick={() => setSidebarIconPack(pk)}
+                        className={`px-1.5 h-5 rounded-[3px] font-mono text-[10px] shrink-0 cursor-pointer transition-colors duration-150 ${
+                          sidebarIconPack === pk
+                            ? 'bg-[var(--bg-inverse)] text-[var(--text-on-inverse)]'
+                            : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {pk === 'tech-logos' ? 'tech' : pk}
+                      </button>
+                    ))}
+                  </div>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--bg-panel,var(--bg-surface))] to-transparent"
+                  />
                 </div>
               </div>
               <div className="flex-1 overflow-y-auto velum-thin-scroll p-2">
@@ -1083,8 +1113,8 @@ export function ArchitectWorkbenchShell({
                       className="h-12 rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--accent-blue)] hover:bg-[var(--accent-blue-soft)] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors"
                     >
                       <IconGlyph name={icon.id} size={18} theme={theme} customIcons={customIcons} />
-                      <span className="text-[8.5px] font-mono text-[var(--text-muted)] truncate max-w-[46px]">
-                        {icon.name.split(' ')[0]}
+                      <span className="text-[9px] font-mono text-[var(--text-muted)] truncate max-w-[50px] px-0.5">
+                        {formatCompactSchemaIconLabel(icon.name)}
                       </span>
                     </button>
                   ))}
@@ -1382,7 +1412,9 @@ export function ArchitectWorkbenchShell({
                 type="button"
                 data-testid="schema-top-styles-btn"
                 onClick={() => setStyleModalOpen(true)}
-                className="hidden lg:inline-flex h-[28px] px-2.5 rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11.5px] font-medium text-[var(--text-variant)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] items-center cursor-pointer shadow-[var(--shadow-card)]"
+                className={`${
+                  layoutMode === 'split' ? 'hidden xl:inline-flex' : 'hidden lg:inline-flex'
+                } h-[28px] px-2.5 rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11.5px] font-medium text-[var(--text-variant)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] items-center cursor-pointer shadow-[var(--shadow-card)]`}
               >
                 Styles
               </button>
@@ -1390,7 +1422,9 @@ export function ArchitectWorkbenchShell({
                 type="button"
                 data-testid="schema-top-export-btn"
                 onClick={() => setExportModalOpen(true)}
-                className="hidden md:inline-flex h-[28px] px-2.5 rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11.5px] font-medium text-[var(--text-variant)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] items-center gap-1 cursor-pointer shadow-[var(--shadow-card)]"
+                className={`${
+                  layoutMode === 'split' ? 'hidden xl:inline-flex' : 'hidden md:inline-flex'
+                } h-[28px] px-2.5 rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11.5px] font-medium text-[var(--text-variant)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] items-center gap-1 cursor-pointer shadow-[var(--shadow-card)]`}
               >
                 <IconDownload className="w-3 h-3" />
                 <span>Export</span>
@@ -2038,13 +2072,13 @@ export function ArchitectWorkbenchShell({
         />
       )}
 
-      {/* RIGHT RESIZABLE SPLIT PANE (360px default, 260-560px draggable divider) */}
+      {/* RIGHT RESIZABLE SPLIT PANE (420px default, 380-620px draggable divider) */}
       {!zenMode && !presentMode && layoutMode !== 'doc' && rightOpen && (
         <aside
           data-testid="architect-right-split-pane"
-          style={{ width: `${Math.max(260, Math.min(560, rightWidth))}px` }}
+          style={{ width: `${Math.max(380, Math.min(620, rightWidth))}px` }}
           onPointerDown={(e) => e.stopPropagation()}
-          className="hidden md:flex max-w-[300px] 2xl:max-w-[560px] shrink-0 h-full relative flex-col bg-[var(--velum-surface)] border-l border-[var(--velum-border)] select-none z-20"
+          className="hidden md:flex max-w-[46vw] xl:max-w-[620px] shrink-0 h-full relative flex-col bg-white dark:bg-[#14161b] border-l border-slate-200 dark:border-slate-800 select-none z-20"
         >
           {/* Draggable Resize Divider */}
           <div
@@ -2057,11 +2091,11 @@ export function ArchitectWorkbenchShell({
               e.stopPropagation();
               dragStateRef.current = { startX: e.clientX, startW: rightWidth };
             }}
-            className="absolute left-0 top-0 bottom-0 w-1.5 -ml-0.5 cursor-col-resize hover:bg-[var(--velum-accent)]/45 transition-colors z-30"
+            className="absolute left-0 top-0 bottom-0 w-1.5 -ml-0.5 cursor-col-resize hover:bg-indigo-500/40 transition-colors z-30"
           />
 
           {/* Top Tabs: [ Code & Schema | Properties ] + Collapse */}
-          <div className="h-[40px] px-2.5 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0 bg-[var(--velum-surface)]">
+          <div className="h-[44px] px-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-white dark:bg-[#14161b]">
             <StudioSegmentedControl<ArchitectRightTab>
               ariaLabel="Architect Right Panel Tabs"
               size="sm"
@@ -2078,9 +2112,9 @@ export function ArchitectWorkbenchShell({
               title="Collapse Panel"
               aria-label="Collapse Right Split Pane"
               onClick={onToggleRight}
-              className="w-6 h-6 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer shrink-0"
+              className="w-7 h-7 rounded-md flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0 transition-colors"
             >
-              <IconChevronRight className="w-3.5 h-3.5" />
+              <IconChevronRight className="w-4 h-4" />
             </button>
           </div>
 
@@ -2181,102 +2215,123 @@ export function ArchitectWorkbenchShell({
                             />
                           </label>
 
-                          <label className="block space-y-1">
-                            <span className="text-[11px] text-[var(--velum-ink-secondary)]">
-                              Role / CIDR Layer
-                            </span>
-                            <input
-                              type="text"
-                              data-testid="arch-spec-role"
-                              value={primary.roleLayer || ''}
-                              placeholder="e.g. Compute · 10.0.1.0/24"
-                              onChange={(e) => onPatchSelected({ roleLayer: e.target.value }, 'Update Role Layer')}
-                              className="w-full h-7 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
-                            />
-                          </label>
-
-                          <div className="grid grid-cols-2 gap-1.5">
-                            <label className="block space-y-1">
-                              <span className="text-[11px] text-[var(--velum-ink-secondary)]">Owner Team</span>
-                              <input
-                                type="text"
-                                data-testid="arch-spec-owner"
-                                value={primary.ownerName || ''}
-                                placeholder="Platform"
-                                onChange={(e) => onPatchSelected({ ownerName: e.target.value }, 'Update Owner Team')}
-                                className="w-full h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
-                              />
-                            </label>
-                            <label className="block space-y-1">
-                              <span className="text-[11px] text-[var(--velum-ink-secondary)]">SLA Target</span>
-                              <input
-                                type="text"
-                                data-testid="arch-spec-sla"
-                                value={primary.slaMetric || ''}
-                                placeholder="99.99%"
-                                onChange={(e) => onPatchSelected({ slaMetric: e.target.value }, 'Update SLA Target')}
-                                className="w-full h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
-                              />
-                            </label>
-                          </div>
-
-                          <label className="block space-y-1">
-                            <span className="text-[11px] text-[var(--velum-ink-secondary)]">
-                              Drill-Down Linked View
-                            </span>
-                            <select
-                              data-testid="arch-spec-drill-view"
-                              value={primary.linkTarget?.kind === 'page' ? primary.linkTarget.targetId : ''}
-                              onChange={(e) => {
-                                const targetId = e.target.value;
-                                if (!targetId) {
-                                  onPatchSelected({ linkTarget: undefined }, 'Clear Drill-Down View');
-                                  return;
-                                }
-                                const targetPage = pages.find((p) => p.id === targetId);
-                                onPatchSelected(
-                                  {
-                                    linkTarget: {
-                                      kind: 'page',
-                                      targetId,
-                                      label: targetPage?.name || 'Child View',
-                                    },
-                                  },
-                                  'Bind Drill-Down View'
-                                );
-                              }}
-                              className="w-full h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                          <div className="pt-1">
+                            <button
+                              type="button"
+                              data-testid="arch-spec-metadata-toggle"
+                              aria-expanded={showExtendedNodeSpecs}
+                              onClick={() => setShowExtendedNodeSpecs((v) => !v)}
+                              className="w-full h-7 px-2 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-muted)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] flex items-center justify-between cursor-pointer transition-colors"
                             >
-                              <option value="">None (Inspect Record Only)</option>
-                              {pages
-                                .filter((p) => p.id !== activePageId)
-                                .map((p) => (
-                                  <option key={p.id} value={p.id}>
-                                    {p.name}
-                                  </option>
-                                ))}
-                            </select>
-                          </label>
+                              <span>Metadata, SLA &amp; Drill-Down</span>
+                              <IconChevronDown
+                                className={`w-3.5 h-3.5 text-[var(--velum-ink-muted)] transition-transform ${
+                                  showExtendedNodeSpecs ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
 
-                          <label className="block space-y-1">
-                            <span className="text-[11px] text-[var(--velum-ink-secondary)]">
-                              Tags (comma-separated, filterable)
-                            </span>
-                            <input
-                              type="text"
-                              data-testid="arch-spec-tags"
-                              value={(primary.tags || []).join(', ')}
-                              placeholder="pci, edge, public-api"
-                              onChange={(e) => {
-                                const tags = e.target.value
-                                  .split(',')
-                                  .map((t) => t.trim().replace(/^#/, ''))
-                                  .filter(Boolean);
-                                onPatchSelected({ tags }, 'Update Node Tags');
-                              }}
-                              className="w-full h-7 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
-                            />
-                          </label>
+                            {showExtendedNodeSpecs && (
+                              <div className="mt-2 pt-2 border-t border-[var(--velum-border)] space-y-2">
+                                <label className="block space-y-1">
+                                  <span className="text-[11px] text-[var(--velum-ink-secondary)]">
+                                    Role / CIDR Layer
+                                  </span>
+                                  <input
+                                    type="text"
+                                    data-testid="arch-spec-role"
+                                    value={primary.roleLayer || ''}
+                                    placeholder="e.g. Compute · 10.0.1.0/24"
+                                    onChange={(e) => onPatchSelected({ roleLayer: e.target.value }, 'Update Role Layer')}
+                                    className="w-full h-7 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                                  />
+                                </label>
+
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  <label className="block space-y-1">
+                                    <span className="text-[11px] text-[var(--velum-ink-secondary)]">Owner Team</span>
+                                    <input
+                                      type="text"
+                                      data-testid="arch-spec-owner"
+                                      value={primary.ownerName || ''}
+                                      placeholder="Platform"
+                                      onChange={(e) => onPatchSelected({ ownerName: e.target.value }, 'Update Owner Team')}
+                                      className="w-full h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                                    />
+                                  </label>
+                                  <label className="block space-y-1">
+                                    <span className="text-[11px] text-[var(--velum-ink-secondary)]">SLA Target</span>
+                                    <input
+                                      type="text"
+                                      data-testid="arch-spec-sla"
+                                      value={primary.slaMetric || ''}
+                                      placeholder="99.99%"
+                                      onChange={(e) => onPatchSelected({ slaMetric: e.target.value }, 'Update SLA Target')}
+                                      className="w-full h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                                    />
+                                  </label>
+                                </div>
+
+                                <label className="block space-y-1">
+                                  <span className="text-[11px] text-[var(--velum-ink-secondary)]">
+                                    Drill-Down Linked View
+                                  </span>
+                                  <select
+                                    data-testid="arch-spec-drill-view"
+                                    value={primary.linkTarget?.kind === 'page' ? primary.linkTarget.targetId : ''}
+                                    onChange={(e) => {
+                                      const targetId = e.target.value;
+                                      if (!targetId) {
+                                        onPatchSelected({ linkTarget: undefined }, 'Clear Drill-Down View');
+                                        return;
+                                      }
+                                      const targetPage = pages.find((p) => p.id === targetId);
+                                      onPatchSelected(
+                                        {
+                                          linkTarget: {
+                                            kind: 'page',
+                                            targetId,
+                                            label: targetPage?.name || 'Child View',
+                                          },
+                                        },
+                                        'Bind Drill-Down View'
+                                      );
+                                    }}
+                                    className="w-full h-7 px-2 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] text-[11.5px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                                  >
+                                    <option value="">None (Inspect Record Only)</option>
+                                    {pages
+                                      .filter((p) => p.id !== activePageId)
+                                      .map((p) => (
+                                        <option key={p.id} value={p.id}>
+                                          {p.name}
+                                        </option>
+                                      ))}
+                                  </select>
+                                </label>
+
+                                <label className="block space-y-1">
+                                  <span className="text-[11px] text-[var(--velum-ink-secondary)]">
+                                    Tags (comma-separated, filterable)
+                                  </span>
+                                  <input
+                                    type="text"
+                                    data-testid="arch-spec-tags"
+                                    value={(primary.tags || []).join(', ')}
+                                    placeholder="pci, edge, public-api"
+                                    onChange={(e) => {
+                                      const tags = e.target.value
+                                        .split(',')
+                                        .map((t) => t.trim().replace(/^#/, ''))
+                                        .filter(Boolean);
+                                      onPatchSelected({ tags }, 'Update Node Tags');
+                                    }}
+                                    className="w-full h-7 px-2.5 rounded-[6px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] font-mono text-[11px] text-[var(--velum-ink)] focus:outline-none focus:border-[var(--velum-accent)]"
+                                  />
+                                </label>
+                              </div>
+                            )}
+                          </div>
 
                           <button
                             type="button"
@@ -2453,6 +2508,31 @@ export function ArchitectWorkbenchShell({
                       </label>
                     </section>
                   )}
+
+                  {creativeProMode ? (
+                    <section className="p-3.5">
+                      <ProCreativeInspectorTabs
+                        selectedElements={selectedElements}
+                        onPatchSelected={onPatchSelected}
+                        onBooleanOp={onBooleanOp}
+                        isNodeEditing={isNodeEditing}
+                        onToggleNodeEditing={onToggleNodeEditing}
+                        onOpenBrandGraph={onOpenBrandGraph}
+                        onOpenMotionTimeline={onOpenMotionTimeline}
+                      />
+                    </section>
+                  ) : onToggleCreativeProMode ? (
+                    <section className="p-3.5">
+                      <button
+                        type="button"
+                        data-testid="arch-enable-pro-stack-btn"
+                        onClick={onToggleCreativeProMode}
+                        className="w-full h-8 px-2.5 rounded-[8px] border border-dashed border-[var(--velum-border-strong)] hover:border-[var(--velum-accent)] text-[11px] font-semibold text-[var(--velum-ink-secondary)] hover:text-[var(--velum-accent)] cursor-pointer transition-colors"
+                      >
+                        Pro Stack (Vectors, Blend, LUTs, Masks)
+                      </button>
+                    </section>
+                  ) : null}
                 </>
               ) : (
                 /* Nothing Selected: Architecture Precision Controls */

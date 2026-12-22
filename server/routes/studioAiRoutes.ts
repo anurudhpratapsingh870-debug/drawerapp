@@ -1,5 +1,11 @@
-import type { Express, RequestHandler } from 'express';
+import type { Express, Request, RequestHandler } from 'express';
 import type { GoogleGenAI } from '@google/genai';
+import {
+  executeGeminiWithFallback,
+  executeStructuredAiTask,
+  getAiCapabilitiesSummary,
+} from '../ai/providerRouter';
+import { type AiTaskComplexity, normalizeAiSpeedProfile } from '../../src/utils/aiProviderLayer';
 
 export type AuthorizedAiResult =
   | {
@@ -37,9 +43,59 @@ export function registerStudioAiRoutes(app: Express, deps: StudioAiRoutesDeps): 
     aiPipelineLimiter,
     resolveAuthorizedAiClient,
     withGeminiRetry,
-    withGeminiModelRetry,
     extractCleanErrorMessage,
   } = deps;
+
+  async function runStudioInteractionJson<T>(
+    req: Request,
+    aiAuth: Extract<AuthorizedAiResult, { ok: true }>,
+    options: {
+      complexity?: AiTaskComplexity;
+      system_instruction: string;
+      input: unknown;
+      response_format: {
+        type: 'text';
+        mime_type: 'application/json';
+        schema: Record<string, unknown>;
+      };
+      timeoutMs?: number;
+    }
+  ): Promise<{ result: T; model: string; fallbackUsed: boolean; providerLabel: string }> {
+    const speedProfile = normalizeAiSpeedProfile(
+      req.body?.speedProfile ?? req.headers['x-calque-ai-speed']
+    );
+    const { result: interaction, model, fallbackUsed } = await executeGeminiWithFallback({
+      complexity: options.complexity || 'standard',
+      speedProfile,
+      configuredOverride: aiAuth.modelName,
+      timeoutMs: options.timeoutMs ?? 12000,
+      run: (candidateModel) =>
+        aiAuth.ai.interactions.create({
+          model: candidateModel,
+          store: false,
+          system_instruction: options.system_instruction,
+          input: options.input as string,
+          response_format: options.response_format,
+        }),
+    });
+    const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
+    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+    const parsed = JSON.parse(cleaned) as T;
+    const providerLabel = aiAuth.isByok
+      ? `Gemini (${model}) · BYOK`
+      : fallbackUsed
+      ? `Gemini (${model}) · Auto-fallback`
+      : `Gemini (${model})`;
+    return { result: parsed, model, fallbackUsed, providerLabel };
+  }
+
+  // GET /api/ai/capabilities — Non-secret status of configured AI providers & optional integrations
+  app.get('/api/ai/capabilities', requireAuth('read'), (_req, res) => {
+    res.json({
+      ok: true,
+      ...getAiCapabilitiesSummary(),
+    });
+  });
 
   // POST /api/ai/studio-assist — Structured Gemini Interactions API for Calque Studio Co-Planners & Triage
   app.post('/api/ai/studio-assist', requireAuth('read-write'), aiAssistLimiter, async (req, res) => {
@@ -68,71 +124,65 @@ export function registerStudioAiRoutes(app: Express, deps: StudioAiRoutesDeps): 
         .join(', ');
 
       try {
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are a Principal Technical Program Manager decomposing an initiative into 5 realistic, finish-to-start dependency-linked delivery items (1 RFC task, 2 parallel implementation epics, 1 QA/security task, 1 launch milestone). Use only the provided squad IDs and ensure startWeek + durationWeeks of blockers never exceed dependent startWeek.',
-            input: `Initiative Goal: ${prompt}\nStart Week Index (0-based): ${startWeek}\nAvailable Squads: ${squadSummary || 'sq_platform (Core Platform), sq_product (Product Experience)'}\nReturn JSON with items array.`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  summary: { type: 'string' },
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'standard',
+          system_instruction:
+            'You are a Principal Technical Program Manager decomposing an initiative into 5 realistic, finish-to-start dependency-linked delivery items (1 RFC task, 2 parallel implementation epics, 1 QA/security task, 1 launch milestone). Use only the provided squad IDs and ensure startWeek + durationWeeks of blockers never exceed dependent startWeek.',
+          input: `Initiative Goal: ${prompt}\nStart Week Index (0-based): ${startWeek}\nAvailable Squads: ${squadSummary || 'sq_platform (Core Platform), sq_product (Product Experience)'}\nReturn JSON with items array.`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                items: {
+                  type: 'array',
                   items: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        tempId: { type: 'string' },
-                        title: { type: 'string' },
-                        description: { type: 'string' },
-                        kind: { type: 'string', enum: ['epic', 'task', 'milestone'] },
-                        priority: { type: 'string', enum: ['p0', 'p1', 'p2', 'p3'] },
-                        squadId: { type: 'string' },
-                        owner: { type: 'string' },
-                        startWeekOffset: { type: 'number' },
-                        durationWeeks: { type: 'number' },
-                        points: { type: 'number' },
-                        dependsOnTempIds: { type: 'array', items: { type: 'string' } },
-                        reach: { type: 'number' },
-                        impact: { type: 'number' },
-                        confidence: { type: 'number' },
-                        effort: { type: 'number' },
-                        subtasks: { type: 'array', items: { type: 'string' } },
-                      },
-                      required: [
-                        'tempId',
-                        'title',
-                        'description',
-                        'kind',
-                        'priority',
-                        'squadId',
-                        'owner',
-                        'startWeekOffset',
-                        'durationWeeks',
-                        'points',
-                        'dependsOnTempIds',
-                      ],
+                    type: 'object',
+                    properties: {
+                      tempId: { type: 'string' },
+                      title: { type: 'string' },
+                      description: { type: 'string' },
+                      kind: { type: 'string', enum: ['epic', 'task', 'milestone'] },
+                      priority: { type: 'string', enum: ['p0', 'p1', 'p2', 'p3'] },
+                      squadId: { type: 'string' },
+                      owner: { type: 'string' },
+                      startWeekOffset: { type: 'number' },
+                      durationWeeks: { type: 'number' },
+                      points: { type: 'number' },
+                      dependsOnTempIds: { type: 'array', items: { type: 'string' } },
+                      reach: { type: 'number' },
+                      impact: { type: 'number' },
+                      confidence: { type: 'number' },
+                      effort: { type: 'number' },
+                      subtasks: { type: 'array', items: { type: 'string' } },
                     },
+                    required: [
+                      'tempId',
+                      'title',
+                      'description',
+                      'kind',
+                      'priority',
+                      'squadId',
+                      'owner',
+                      'startWeekOffset',
+                      'durationWeeks',
+                      'points',
+                      'dependsOnTempIds',
+                    ],
                   },
                 },
-                required: ['summary', 'items'],
               },
+              required: ['summary', 'items'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini plan co-planner failed.',
+          error: extractCleanErrorMessage(err, 'Gemini plan co-planner failed.'),
         });
       }
       return;
@@ -148,45 +198,39 @@ export function registerStudioAiRoutes(app: Express, deps: StudioAiRoutesDeps): 
       }
 
       try {
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are an Engineering Triage Lead. Recommend the best squadId, priority (p0..p3), story points (1,2,3,5,8,13), owner, concise rationale, and any duplicate key from existing backlog items.',
-            input: `Incoming Triage Item:\nTitle: ${String(item.title)}\nDescription: ${String(item.description || '')}\nSource: ${String(item.sourceChannel || 'Intake')}\n\nSquads: ${JSON.stringify(squads)}\nExisting Backlog: ${JSON.stringify(backlog)}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  recommendedSquadId: { type: 'string' },
-                  recommendedPriority: { type: 'string', enum: ['p0', 'p1', 'p2', 'p3'] },
-                  recommendedPoints: { type: 'number' },
-                  recommendedOwner: { type: 'string' },
-                  possibleDuplicateKey: { type: 'string' },
-                  rationale: { type: 'string' },
-                },
-                required: [
-                  'recommendedSquadId',
-                  'recommendedPriority',
-                  'recommendedPoints',
-                  'recommendedOwner',
-                  'rationale',
-                ],
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'simple',
+          system_instruction:
+            'You are an Engineering Triage Lead. Recommend the best squadId, priority (p0..p3), story points (1,2,3,5,8,13), owner, concise rationale, and any duplicate key from existing backlog items.',
+          input: `Incoming Triage Item:\nTitle: ${String(item.title)}\nDescription: ${String(item.description || '')}\nSource: ${String(item.sourceChannel || 'Intake')}\n\nSquads: ${JSON.stringify(squads)}\nExisting Backlog: ${JSON.stringify(backlog)}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                recommendedSquadId: { type: 'string' },
+                recommendedPriority: { type: 'string', enum: ['p0', 'p1', 'p2', 'p3'] },
+                recommendedPoints: { type: 'number' },
+                recommendedOwner: { type: 'string' },
+                possibleDuplicateKey: { type: 'string' },
+                rationale: { type: 'string' },
               },
+              required: [
+                'recommendedSquadId',
+                'recommendedPriority',
+                'recommendedPoints',
+                'recommendedOwner',
+                'rationale',
+              ],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini triage assistant failed.',
+          error: extractCleanErrorMessage(err, 'Gemini triage assistant failed.'),
         });
       }
       return;
@@ -236,83 +280,77 @@ Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
             })()
           : textInstruction;
 
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are a Principal Product Designer building AI-native, token-bound multi-screen UI artboards. Keep copy crisp, domain-authentic, accessible, and never emit script tags or inline JS handlers inside customHtml.',
-            input: inputPayload as string,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  summary: { type: 'string' },
-                  screens: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        name: { type: 'string' },
-                        nodes: {
-                          type: 'array',
-                          items: {
-                            type: 'object',
-                            properties: {
-                              type: {
-                                type: 'string',
-                                enum: [
-                                  'navbar',
-                                  'hero',
-                                  'button',
-                                  'input',
-                                  'card',
-                                  'metric',
-                                  'list',
-                                  'tabs',
-                                  'avatar',
-                                  'modal',
-                                  'sidebar',
-                                  'table',
-                                  'toast',
-                                  'tabbar',
-                                  'icon',
-                                  'custom_html',
-                                ],
-                              },
-                              label: { type: 'string' },
-                              sublabel: { type: 'string' },
-                              variant: {
-                                type: 'string',
-                                enum: ['primary', 'secondary', 'surface', 'pastel'],
-                              },
-                              height: { type: 'number' },
-                              customHtml: { type: 'string' },
-                              items: { type: 'array', items: { type: 'string' } },
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'standard',
+          system_instruction:
+            'You are a Principal Product Designer building AI-native, token-bound multi-screen UI artboards. Keep copy crisp, domain-authentic, accessible, and never emit script tags or inline JS handlers inside customHtml.',
+          input: inputPayload,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                screens: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      name: { type: 'string' },
+                      nodes: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            type: {
+                              type: 'string',
+                              enum: [
+                                'navbar',
+                                'hero',
+                                'button',
+                                'input',
+                                'card',
+                                'metric',
+                                'list',
+                                'tabs',
+                                'avatar',
+                                'modal',
+                                'sidebar',
+                                'table',
+                                'toast',
+                                'tabbar',
+                                'icon',
+                                'custom_html',
+                              ],
                             },
-                            required: ['type', 'label', 'variant'],
+                            label: { type: 'string' },
+                            sublabel: { type: 'string' },
+                            variant: {
+                              type: 'string',
+                              enum: ['primary', 'secondary', 'surface', 'pastel'],
+                            },
+                            height: { type: 'number' },
+                            customHtml: { type: 'string' },
+                            items: { type: 'array', items: { type: 'string' } },
                           },
+                          required: ['type', 'label', 'variant'],
                         },
                       },
-                      required: ['name', 'nodes'],
                     },
+                    required: ['name', 'nodes'],
                   },
                 },
-                required: ['summary', 'screens'],
               },
+              required: ['summary', 'screens'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini Frame UI generation failed.',
+          error: extractCleanErrorMessage(err, 'Gemini Frame UI generation failed.'),
         });
       }
       return;
@@ -337,45 +375,39 @@ Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
             ? 'Tighten all UI labels and sublabels to crisp, high-clarity microcopy.'
             : 'Replace placeholder copy with realistic, cohesive B2B SaaS product content matching the screen context.';
 
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are a Senior UX Writer updating UI component labels while keeping exact node IDs unchanged.',
-            input: `${modePrompt}\n\nNodes:\n${JSON.stringify(nodes)}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  updates: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        id: { type: 'string' },
-                        label: { type: 'string' },
-                        sublabel: { type: 'string' },
-                      },
-                      required: ['id', 'label'],
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'simple',
+          system_instruction:
+            'You are a Senior UX Writer updating UI component labels while keeping exact node IDs unchanged.',
+          input: `${modePrompt}\n\nNodes:\n${JSON.stringify(nodes)}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                updates: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string' },
+                      label: { type: 'string' },
+                      sublabel: { type: 'string' },
                     },
+                    required: ['id', 'label'],
                   },
                 },
-                required: ['updates'],
               },
+              required: ['updates'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini UX copy rewrite failed.',
+          error: extractCleanErrorMessage(err, 'Gemini UX copy rewrite failed.'),
         });
       }
       return;
@@ -400,118 +432,112 @@ Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
 
       try {
         const ctxNote = workspaceContext ? `\nWorkspace context:\n${workspaceContext}\n` : '';
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are an AI-Native Product Design Copilot emitting a minimal, non-destructive JSON patch for Calque Frame. Never delete unrelated nodes. Use type="custom_html" with clean semantic HTML/SVG and CSS variables (var(--frame-surface), var(--frame-surface-alt), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text)) whenever the user asks for bespoke widgets (pricing cards, charts, steppers, skeletons, date pickers, KPI grids). Never include <script> tags or inline on*= event handlers.',
-            input: `Instruction: "${prompt}"\nTarget artboard: "${targetArtboardId}"\nSelected node: "${selectedNodeId || 'none'}"${ctxNote}\nCurrent artboards:\n${JSON.stringify(artboardsSummary).slice(0, 9000)}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  summary: { type: 'string' },
-                  targetArtboardId: { type: 'string' },
-                  addNodes: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        type: {
-                          type: 'string',
-                          enum: [
-                            'navbar', 'hero', 'button', 'input', 'card', 'metric',
-                            'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
-                            'toast', 'tabbar', 'icon', 'custom_html',
-                          ],
-                        },
-                        label: { type: 'string' },
-                        sublabel: { type: 'string' },
-                        variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
-                        height: { type: 'number' },
-                        customHtml: { type: 'string' },
-                        aiPrompt: { type: 'string' },
-                        items: { type: 'array', items: { type: 'string' } },
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'standard',
+          system_instruction:
+            'You are an AI-Native Product Design Copilot emitting a minimal, non-destructive JSON patch for Calque Frame. Never delete unrelated nodes. Use type="custom_html" with clean semantic HTML/SVG and CSS variables (var(--frame-surface), var(--frame-surface-alt), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text)) whenever the user asks for bespoke widgets (pricing cards, charts, steppers, skeletons, date pickers, KPI grids). Never include <script> tags or inline on*= event handlers.',
+          input: `Instruction: "${prompt}"\nTarget artboard: "${targetArtboardId}"\nSelected node: "${selectedNodeId || 'none'}"${ctxNote}\nCurrent artboards:\n${JSON.stringify(artboardsSummary).slice(0, 9000)}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                targetArtboardId: { type: 'string' },
+                addNodes: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      type: {
+                        type: 'string',
+                        enum: [
+                          'navbar', 'hero', 'button', 'input', 'card', 'metric',
+                          'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
+                          'toast', 'tabbar', 'icon', 'custom_html',
+                        ],
                       },
-                      required: ['type', 'label'],
+                      label: { type: 'string' },
+                      sublabel: { type: 'string' },
+                      variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
+                      height: { type: 'number' },
+                      customHtml: { type: 'string' },
+                      aiPrompt: { type: 'string' },
+                      items: { type: 'array', items: { type: 'string' } },
                     },
-                  },
-                  updateNodes: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        id: { type: 'string' },
-                        type: {
-                          type: 'string',
-                          enum: [
-                            'navbar', 'hero', 'button', 'input', 'card', 'metric',
-                            'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
-                            'toast', 'tabbar', 'icon', 'custom_html',
-                          ],
-                        },
-                        label: { type: 'string' },
-                        sublabel: { type: 'string' },
-                        variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
-                        height: { type: 'number' },
-                        customHtml: { type: 'string' },
-                        aiPrompt: { type: 'string' },
-                        items: { type: 'array', items: { type: 'string' } },
-                      },
-                      required: ['id'],
-                    },
-                  },
-                  removeNodeIds: { type: 'array', items: { type: 'string' } },
-                  addArtboards: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        name: { type: 'string' },
-                        nodes: {
-                          type: 'array',
-                          items: {
-                            type: 'object',
-                            properties: {
-                              type: {
-                                type: 'string',
-                                enum: [
-                                  'navbar', 'hero', 'button', 'input', 'card', 'metric',
-                                  'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
-                                  'toast', 'tabbar', 'icon', 'custom_html',
-                                ],
-                              },
-                              label: { type: 'string' },
-                              sublabel: { type: 'string' },
-                              variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
-                              height: { type: 'number' },
-                              customHtml: { type: 'string' },
-                              items: { type: 'array', items: { type: 'string' } },
-                            },
-                            required: ['type', 'label'],
-                          },
-                        },
-                      },
-                      required: ['name', 'nodes'],
-                    },
+                    required: ['type', 'label'],
                   },
                 },
-                required: ['summary'],
+                updateNodes: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string' },
+                      type: {
+                        type: 'string',
+                        enum: [
+                          'navbar', 'hero', 'button', 'input', 'card', 'metric',
+                          'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
+                          'toast', 'tabbar', 'icon', 'custom_html',
+                        ],
+                      },
+                      label: { type: 'string' },
+                      sublabel: { type: 'string' },
+                      variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
+                      height: { type: 'number' },
+                      customHtml: { type: 'string' },
+                      aiPrompt: { type: 'string' },
+                      items: { type: 'array', items: { type: 'string' } },
+                    },
+                    required: ['id'],
+                  },
+                },
+                removeNodeIds: { type: 'array', items: { type: 'string' } },
+                addArtboards: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      name: { type: 'string' },
+                      nodes: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            type: {
+                              type: 'string',
+                              enum: [
+                                'navbar', 'hero', 'button', 'input', 'card', 'metric',
+                                'list', 'tabs', 'avatar', 'modal', 'sidebar', 'table',
+                                'toast', 'tabbar', 'icon', 'custom_html',
+                              ],
+                            },
+                            label: { type: 'string' },
+                            sublabel: { type: 'string' },
+                            variant: { type: 'string', enum: ['primary', 'secondary', 'surface', 'pastel'] },
+                            height: { type: 'number' },
+                            customHtml: { type: 'string' },
+                            items: { type: 'array', items: { type: 'string' } },
+                          },
+                          required: ['type', 'label'],
+                        },
+                      },
+                    },
+                    required: ['name', 'nodes'],
+                  },
+                },
               },
+              required: ['summary'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini Frame copilot failed.',
+          error: extractCleanErrorMessage(err, 'Gemini Frame copilot failed.'),
         });
       }
       return;
@@ -538,46 +564,40 @@ Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
           required: ['surface', 'surfaceAlt', 'textPrimary', 'textMuted', 'border', 'accent', 'accentText'],
         };
 
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are a Design Systems Architect. Synthesize accessible WCAG AA-compliant 6-digit hex color token palettes for light, dark, high-contrast, and warm-editorial modes matching the brand brief.',
-            input: `Synthesize complete design tokens for brand direction: "${prompt}"`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  summary: { type: 'string' },
-                  radiusScale: { type: 'number', enum: [4, 10, 16] },
-                  accentSwatch: { type: 'string' },
-                  modes: {
-                    type: 'object',
-                    properties: {
-                      light: paletteSchema,
-                      dark: paletteSchema,
-                      'high-contrast': paletteSchema,
-                      'warm-editorial': paletteSchema,
-                    },
-                    required: ['light', 'dark', 'high-contrast', 'warm-editorial'],
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'simple',
+          system_instruction:
+            'You are a Design Systems Architect. Synthesize accessible WCAG AA-compliant 6-digit hex color token palettes for light, dark, high-contrast, and warm-editorial modes matching the brand brief.',
+          input: `Synthesize complete design tokens for brand direction: "${prompt}"`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                radiusScale: { type: 'number', enum: [4, 10, 16] },
+                accentSwatch: { type: 'string' },
+                modes: {
+                  type: 'object',
+                  properties: {
+                    light: paletteSchema,
+                    dark: paletteSchema,
+                    'high-contrast': paletteSchema,
+                    'warm-editorial': paletteSchema,
                   },
+                  required: ['light', 'dark', 'high-contrast', 'warm-editorial'],
                 },
-                required: ['summary', 'radiusScale', 'modes'],
               },
+              required: ['summary', 'radiusScale', 'modes'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini token synthesizer failed.',
+          error: extractCleanErrorMessage(err, 'Gemini token synthesizer failed.'),
         });
       }
       return;
@@ -613,167 +633,161 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
             })()
           : textInstruction;
 
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are a Principal AI-Native Process Architect generating complete BPMN 2.0 + AI agent + DMN workflows where AI executes repetitive steps and humans approve high-risk gates. Always return strictly valid JSON matching the schema.',
-            input: inputPayload as string,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  title: { type: 'string' },
-                  summary: { type: 'string' },
-                  lanes: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        tempId: { type: 'string' },
-                        name: { type: 'string' },
-                        role: { type: 'string' },
-                      },
-                      required: ['tempId', 'name', 'role'],
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'standard',
+          system_instruction:
+            'You are a Principal AI-Native Process Architect generating complete BPMN 2.0 + AI agent + DMN workflows where AI executes repetitive steps and humans approve high-risk gates. Always return strictly valid JSON matching the schema.',
+          input: inputPayload,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                title: { type: 'string' },
+                summary: { type: 'string' },
+                lanes: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      tempId: { type: 'string' },
+                      name: { type: 'string' },
+                      role: { type: 'string' },
                     },
-                  },
-                  nodes: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        tempId: { type: 'string' },
-                        laneTempId: { type: 'string' },
-                        type: {
-                          type: 'string',
-                          enum: [
-                            'start',
-                            'user_task',
-                            'service_task',
-                            'script_task',
-                            'business_rule_task',
-                            'task',
-                            'xor_gateway',
-                            'and_gateway',
-                            'or_gateway',
-                            'timer_event',
-                            'boundary_sla_event',
-                            'call_subprocess',
-                            'end',
-                            'end_error',
-                          ],
-                        },
-                        label: { type: 'string' },
-                        description: { type: 'string' },
-                        durationMinutes: { type: 'number' },
-                        costAmount: { type: 'number' },
-                        slaMinutes: { type: 'number' },
-                        itSystem: { type: 'string' },
-                        riskLevel: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
-                        regulationTag: {
-                          type: 'string',
-                          enum: ['none', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'],
-                        },
-                        controlId: { type: 'string' },
-                        auditEvidence: { type: 'string' },
-                        aiConfig: {
-                          type: 'object',
-                          properties: {
-                            mode: { type: 'string', enum: ['autonomous', 'copilot', 'human_gate'] },
-                            model: { type: 'string' },
-                            prompt: { type: 'string' },
-                            tools: { type: 'array', items: { type: 'string' } },
-                            confidenceThresholdPct: { type: 'number' },
-                            fallbackLabel: { type: 'string' },
-                          },
-                          required: ['mode'],
-                        },
-                      },
-                      required: [
-                        'tempId',
-                        'laneTempId',
-                        'type',
-                        'label',
-                        'description',
-                        'durationMinutes',
-                        'costAmount',
-                      ],
-                    },
-                  },
-                  edges: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        sourceTempId: { type: 'string' },
-                        targetTempId: { type: 'string' },
-                        conditionLabel: { type: 'string' },
-                        probabilityPct: { type: 'number' },
-                        isFallback: { type: 'boolean' },
-                      },
-                      required: ['sourceTempId', 'targetTempId', 'probabilityPct'],
-                    },
-                  },
-                  dmnTables: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        name: { type: 'string' },
-                        linkedNodeTempId: { type: 'string' },
-                        hitPolicy: { type: 'string', enum: ['FIRST', 'UNIQUE', 'COLLECT'] },
-                        inputs: {
-                          type: 'array',
-                          items: {
-                            type: 'object',
-                            properties: {
-                              name: { type: 'string' },
-                              type: { type: 'string', enum: ['number', 'string', 'boolean'] },
-                            },
-                            required: ['name', 'type'],
-                          },
-                        },
-                        outputs: {
-                          type: 'array',
-                          items: {
-                            type: 'object',
-                            properties: { name: { type: 'string' } },
-                            required: ['name'],
-                          },
-                        },
-                        rules: {
-                          type: 'array',
-                          items: {
-                            type: 'object',
-                            properties: {
-                              inputExprs: { type: 'array', items: { type: 'string' } },
-                              outputValues: { type: 'array', items: { type: 'string' } },
-                              annotation: { type: 'string' },
-                            },
-                            required: ['inputExprs', 'outputValues'],
-                          },
-                        },
-                      },
-                      required: ['name', 'inputs', 'outputs', 'rules'],
-                    },
+                    required: ['tempId', 'name', 'role'],
                   },
                 },
-                required: ['title', 'summary', 'lanes', 'nodes', 'edges'],
+                nodes: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      tempId: { type: 'string' },
+                      laneTempId: { type: 'string' },
+                      type: {
+                        type: 'string',
+                        enum: [
+                          'start',
+                          'user_task',
+                          'service_task',
+                          'script_task',
+                          'business_rule_task',
+                          'task',
+                          'xor_gateway',
+                          'and_gateway',
+                          'or_gateway',
+                          'timer_event',
+                          'boundary_sla_event',
+                          'call_subprocess',
+                          'end',
+                          'end_error',
+                        ],
+                      },
+                      label: { type: 'string' },
+                      description: { type: 'string' },
+                      durationMinutes: { type: 'number' },
+                      costAmount: { type: 'number' },
+                      slaMinutes: { type: 'number' },
+                      itSystem: { type: 'string' },
+                      riskLevel: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
+                      regulationTag: {
+                        type: 'string',
+                        enum: ['none', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'],
+                      },
+                      controlId: { type: 'string' },
+                      auditEvidence: { type: 'string' },
+                      aiConfig: {
+                        type: 'object',
+                        properties: {
+                          mode: { type: 'string', enum: ['autonomous', 'copilot', 'human_gate'] },
+                          model: { type: 'string' },
+                          prompt: { type: 'string' },
+                          tools: { type: 'array', items: { type: 'string' } },
+                          confidenceThresholdPct: { type: 'number' },
+                          fallbackLabel: { type: 'string' },
+                        },
+                        required: ['mode'],
+                      },
+                    },
+                    required: [
+                      'tempId',
+                      'laneTempId',
+                      'type',
+                      'label',
+                      'description',
+                      'durationMinutes',
+                      'costAmount',
+                    ],
+                  },
+                },
+                edges: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      sourceTempId: { type: 'string' },
+                      targetTempId: { type: 'string' },
+                      conditionLabel: { type: 'string' },
+                      probabilityPct: { type: 'number' },
+                      isFallback: { type: 'boolean' },
+                    },
+                    required: ['sourceTempId', 'targetTempId', 'probabilityPct'],
+                  },
+                },
+                dmnTables: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      name: { type: 'string' },
+                      linkedNodeTempId: { type: 'string' },
+                      hitPolicy: { type: 'string', enum: ['FIRST', 'UNIQUE', 'COLLECT'] },
+                      inputs: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            name: { type: 'string' },
+                            type: { type: 'string', enum: ['number', 'string', 'boolean'] },
+                          },
+                          required: ['name', 'type'],
+                        },
+                      },
+                      outputs: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: { name: { type: 'string' } },
+                          required: ['name'],
+                        },
+                      },
+                      rules: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            inputExprs: { type: 'array', items: { type: 'string' } },
+                            outputValues: { type: 'array', items: { type: 'string' } },
+                            annotation: { type: 'string' },
+                          },
+                          required: ['inputExprs', 'outputValues'],
+                        },
+                      },
+                    },
+                    required: ['name', 'inputs', 'outputs', 'rules'],
+                  },
+                },
               },
+              required: ['title', 'summary', 'lanes', 'nodes', 'edges'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini BPMN generation failed.',
+          error: extractCleanErrorMessage(err, 'Gemini BPMN generation failed.'),
         });
       }
       return;
@@ -825,205 +839,199 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
             : [],
         };
 
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are an AI-Native BPMN Process Editor. Apply the user request as a minimal, non-destructive JSON patch against the existing lanes, nodes, and edges. Reuse existing lane IDs and node IDs whenever possible. Use tempId/laneTempId/sourceTempId/targetTempId only for newly created lanes/nodes. Set aiConfig on steps handled autonomously by AI ("autonomous"), assisted by AI ("copilot"), or requiring human approval ("human_gate"). Return strictly valid JSON matching the schema.',
-            input: `Current Process Graph:\n${JSON.stringify(compactGraph)}\n\nUser Edit Request:\n"${instruction}"`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  summary: { type: 'string' },
-                  addLanes: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        tempId: { type: 'string' },
-                        name: { type: 'string' },
-                        role: { type: 'string' },
-                      },
-                      required: ['tempId', 'name', 'role'],
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'standard',
+          system_instruction:
+            'You are an AI-Native BPMN Process Editor. Apply the user request as a minimal, non-destructive JSON patch against the existing lanes, nodes, and edges. Reuse existing lane IDs and node IDs whenever possible. Use tempId/laneTempId/sourceTempId/targetTempId only for newly created lanes/nodes. Set aiConfig on steps handled autonomously by AI ("autonomous"), assisted by AI ("copilot"), or requiring human approval ("human_gate"). Return strictly valid JSON matching the schema.',
+          input: `Current Process Graph:\n${JSON.stringify(compactGraph)}\n\nUser Edit Request:\n"${instruction}"`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                addLanes: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      tempId: { type: 'string' },
+                      name: { type: 'string' },
+                      role: { type: 'string' },
                     },
+                    required: ['tempId', 'name', 'role'],
                   },
-                  addNodes: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        tempId: { type: 'string' },
-                        laneId: { type: 'string' },
-                        laneTempId: { type: 'string' },
-                        type: {
-                          type: 'string',
-                          enum: [
-                            'start',
-                            'task',
-                            'user_task',
-                            'service_task',
-                            'script_task',
-                            'business_rule_task',
-                            'xor_gateway',
-                            'and_gateway',
-                            'or_gateway',
-                            'timer_event',
-                            'boundary_sla_event',
-                            'call_subprocess',
-                            'end',
-                            'end_error',
-                          ],
-                        },
-                        label: { type: 'string' },
-                        description: { type: 'string' },
-                        durationMinutes: { type: 'number' },
-                        costAmount: { type: 'number' },
-                        slaMinutes: { type: 'number' },
-                        itSystem: { type: 'string' },
-                        riskLevel: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
-                        regulationTag: {
-                          type: 'string',
-                          enum: ['none', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'],
-                        },
-                        controlId: { type: 'string' },
-                        auditEvidence: { type: 'string' },
-                        webhookUrl: { type: 'string' },
-                        aiConfig: {
-                          type: 'object',
-                          properties: {
-                            mode: { type: 'string', enum: ['autonomous', 'copilot', 'human_gate'] },
-                            model: { type: 'string' },
-                            prompt: { type: 'string' },
-                            tools: { type: 'array', items: { type: 'string' } },
-                            confidenceThresholdPct: { type: 'number' },
-                            fallbackLabel: { type: 'string' },
-                          },
-                          required: ['mode'],
-                        },
+                },
+                addNodes: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      tempId: { type: 'string' },
+                      laneId: { type: 'string' },
+                      laneTempId: { type: 'string' },
+                      type: {
+                        type: 'string',
+                        enum: [
+                          'start',
+                          'task',
+                          'user_task',
+                          'service_task',
+                          'script_task',
+                          'business_rule_task',
+                          'xor_gateway',
+                          'and_gateway',
+                          'or_gateway',
+                          'timer_event',
+                          'boundary_sla_event',
+                          'call_subprocess',
+                          'end',
+                          'end_error',
+                        ],
                       },
-                      required: ['tempId', 'type', 'label'],
-                    },
-                  },
-                  updateNodes: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        id: { type: 'string' },
-                        label: { type: 'string' },
-                        description: { type: 'string' },
-                        type: { type: 'string' },
-                        laneId: { type: 'string' },
-                        durationMinutes: { type: 'number' },
-                        costAmount: { type: 'number' },
-                        slaMinutes: { type: 'number' },
-                        automated: { type: 'boolean' },
-                        itSystem: { type: 'string' },
-                        riskLevel: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
-                        regulationTag: {
-                          type: 'string',
-                          enum: ['none', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'],
-                        },
-                        controlId: { type: 'string' },
-                        auditEvidence: { type: 'string' },
-                        stepGuideCaption: { type: 'string' },
-                        webhookUrl: { type: 'string' },
-                        aiConfig: {
-                          type: 'object',
-                          properties: {
-                            mode: { type: 'string', enum: ['autonomous', 'copilot', 'human_gate'] },
-                            model: { type: 'string' },
-                            prompt: { type: 'string' },
-                            tools: { type: 'array', items: { type: 'string' } },
-                            confidenceThresholdPct: { type: 'number' },
-                            fallbackLabel: { type: 'string' },
-                          },
-                          required: ['mode'],
-                        },
+                      label: { type: 'string' },
+                      description: { type: 'string' },
+                      durationMinutes: { type: 'number' },
+                      costAmount: { type: 'number' },
+                      slaMinutes: { type: 'number' },
+                      itSystem: { type: 'string' },
+                      riskLevel: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
+                      regulationTag: {
+                        type: 'string',
+                        enum: ['none', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'],
                       },
-                      required: ['id'],
-                    },
-                  },
-                  removeNodeIds: { type: 'array', items: { type: 'string' } },
-                  addEdges: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        sourceId: { type: 'string' },
-                        sourceTempId: { type: 'string' },
-                        targetId: { type: 'string' },
-                        targetTempId: { type: 'string' },
-                        conditionLabel: { type: 'string' },
-                        probabilityPct: { type: 'number' },
-                        isFallback: { type: 'boolean' },
-                        edgeKind: { type: 'string', enum: ['sequence', 'message'] },
+                      controlId: { type: 'string' },
+                      auditEvidence: { type: 'string' },
+                      webhookUrl: { type: 'string' },
+                      aiConfig: {
+                        type: 'object',
+                        properties: {
+                          mode: { type: 'string', enum: ['autonomous', 'copilot', 'human_gate'] },
+                          model: { type: 'string' },
+                          prompt: { type: 'string' },
+                          tools: { type: 'array', items: { type: 'string' } },
+                          confidenceThresholdPct: { type: 'number' },
+                          fallbackLabel: { type: 'string' },
+                        },
+                        required: ['mode'],
                       },
                     },
+                    required: ['tempId', 'type', 'label'],
                   },
-                  removeEdgeIds: { type: 'array', items: { type: 'string' } },
-                  addDmnTables: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        name: { type: 'string' },
-                        linkedNodeId: { type: 'string' },
-                        linkedNodeTempId: { type: 'string' },
-                        hitPolicy: { type: 'string', enum: ['FIRST', 'UNIQUE', 'COLLECT'] },
-                        inputs: {
-                          type: 'array',
-                          items: {
-                            type: 'object',
-                            properties: {
-                              name: { type: 'string' },
-                              type: { type: 'string', enum: ['number', 'string', 'boolean'] },
-                            },
-                            required: ['name', 'type'],
-                          },
-                        },
-                        outputs: {
-                          type: 'array',
-                          items: {
-                            type: 'object',
-                            properties: { name: { type: 'string' } },
-                            required: ['name'],
-                          },
-                        },
-                        rules: {
-                          type: 'array',
-                          items: {
-                            type: 'object',
-                            properties: {
-                              inputExprs: { type: 'array', items: { type: 'string' } },
-                              outputValues: { type: 'array', items: { type: 'string' } },
-                              annotation: { type: 'string' },
-                            },
-                            required: ['inputExprs', 'outputValues'],
-                          },
-                        },
+                },
+                updateNodes: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string' },
+                      label: { type: 'string' },
+                      description: { type: 'string' },
+                      type: { type: 'string' },
+                      laneId: { type: 'string' },
+                      durationMinutes: { type: 'number' },
+                      costAmount: { type: 'number' },
+                      slaMinutes: { type: 'number' },
+                      automated: { type: 'boolean' },
+                      itSystem: { type: 'string' },
+                      riskLevel: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
+                      regulationTag: {
+                        type: 'string',
+                        enum: ['none', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'],
                       },
-                      required: ['name', 'inputs', 'outputs', 'rules'],
+                      controlId: { type: 'string' },
+                      auditEvidence: { type: 'string' },
+                      stepGuideCaption: { type: 'string' },
+                      webhookUrl: { type: 'string' },
+                      aiConfig: {
+                        type: 'object',
+                        properties: {
+                          mode: { type: 'string', enum: ['autonomous', 'copilot', 'human_gate'] },
+                          model: { type: 'string' },
+                          prompt: { type: 'string' },
+                          tools: { type: 'array', items: { type: 'string' } },
+                          confidenceThresholdPct: { type: 'number' },
+                          fallbackLabel: { type: 'string' },
+                        },
+                        required: ['mode'],
+                      },
+                    },
+                    required: ['id'],
+                  },
+                },
+                removeNodeIds: { type: 'array', items: { type: 'string' } },
+                addEdges: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      sourceId: { type: 'string' },
+                      sourceTempId: { type: 'string' },
+                      targetId: { type: 'string' },
+                      targetTempId: { type: 'string' },
+                      conditionLabel: { type: 'string' },
+                      probabilityPct: { type: 'number' },
+                      isFallback: { type: 'boolean' },
+                      edgeKind: { type: 'string', enum: ['sequence', 'message'] },
                     },
                   },
                 },
-                required: ['summary'],
+                removeEdgeIds: { type: 'array', items: { type: 'string' } },
+                addDmnTables: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      name: { type: 'string' },
+                      linkedNodeId: { type: 'string' },
+                      linkedNodeTempId: { type: 'string' },
+                      hitPolicy: { type: 'string', enum: ['FIRST', 'UNIQUE', 'COLLECT'] },
+                      inputs: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            name: { type: 'string' },
+                            type: { type: 'string', enum: ['number', 'string', 'boolean'] },
+                          },
+                          required: ['name', 'type'],
+                        },
+                      },
+                      outputs: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: { name: { type: 'string' } },
+                          required: ['name'],
+                        },
+                      },
+                      rules: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            inputExprs: { type: 'array', items: { type: 'string' } },
+                            outputValues: { type: 'array', items: { type: 'string' } },
+                            annotation: { type: 'string' },
+                          },
+                          required: ['inputExprs', 'outputValues'],
+                        },
+                      },
+                    },
+                    required: ['name', 'inputs', 'outputs', 'rules'],
+                  },
+                },
               },
+              required: ['summary'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini Flow copilot edit failed.',
+          error: extractCleanErrorMessage(err, 'Gemini Flow copilot edit failed.'),
         });
       }
       return;
@@ -1037,65 +1045,60 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
         return;
       }
       try {
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are a DMN 1.3 Decision Architect. Generate crisp, conflict-free decision rules using standard expressions (>= 10000, < 500, == "Enterprise", *, true, false). Always include a final catch-all fallback row with "*" inputs so every case routes safely.',
-            input: `Decision Goal: "${desc || 'Business routing policy'}"\nLinked Node: ${JSON.stringify(linkedNode)}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  name: { type: 'string' },
-                  hitPolicy: { type: 'string', enum: ['FIRST', 'UNIQUE', 'COLLECT'] },
-                  inputs: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        name: { type: 'string' },
-                        type: { type: 'string', enum: ['number', 'string', 'boolean'] },
-                      },
-                      required: ['name', 'type'],
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'simple',
+          system_instruction:
+            'You are a DMN 1.3 Decision Architect. Generate crisp, conflict-free decision rules using standard expressions (>= 10000, < 500, == "Enterprise", *, true, false). Always include a final catch-all fallback row with "*" inputs so every case routes safely.',
+          input: `Decision Goal: "${desc || 'Business routing policy'}"\nLinked Node: ${JSON.stringify(linkedNode)}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                hitPolicy: { type: 'string', enum: ['FIRST', 'UNIQUE', 'COLLECT'] },
+                inputs: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      name: { type: 'string' },
+                      type: { type: 'string', enum: ['number', 'string', 'boolean'] },
                     },
-                  },
-                  outputs: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: { name: { type: 'string' } },
-                      required: ['name'],
-                    },
-                  },
-                  rules: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        inputExprs: { type: 'array', items: { type: 'string' } },
-                        outputValues: { type: 'array', items: { type: 'string' } },
-                        annotation: { type: 'string' },
-                      },
-                      required: ['inputExprs', 'outputValues'],
-                    },
+                    required: ['name', 'type'],
                   },
                 },
-                required: ['name', 'hitPolicy', 'inputs', 'outputs', 'rules'],
+                outputs: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: { name: { type: 'string' } },
+                    required: ['name'],
+                  },
+                },
+                rules: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      inputExprs: { type: 'array', items: { type: 'string' } },
+                      outputValues: { type: 'array', items: { type: 'string' } },
+                      annotation: { type: 'string' },
+                    },
+                    required: ['inputExprs', 'outputValues'],
+                  },
+                },
               },
+              required: ['name', 'hitPolicy', 'inputs', 'outputs', 'rules'],
             },
-          })
-        );
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini DMN generation failed.',
+          error: extractCleanErrorMessage(err, 'Gemini DMN generation failed.'),
         });
       }
       return;
@@ -1109,64 +1112,59 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
         return;
       }
       try {
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are an AI Operations & Compliance Architect. Enrich every process step with concise SOP execution instructions, realistic stepGuideCaption, itSystem, riskLevel, regulationTag, controlId, auditEvidence, slaMinutes, and aiConfig (autonomous / copilot / human_gate). Preserve every exact node id.',
-            input: `Process: "${processTitle}"\nSteps:\n${JSON.stringify(nodes)}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  summary: { type: 'string' },
-                  updateNodes: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        id: { type: 'string' },
-                        description: { type: 'string' },
-                        stepGuideCaption: { type: 'string' },
-                        itSystem: { type: 'string' },
-                        slaMinutes: { type: 'number' },
-                        riskLevel: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
-                        regulationTag: {
-                          type: 'string',
-                          enum: ['none', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'],
-                        },
-                        controlId: { type: 'string' },
-                        auditEvidence: { type: 'string' },
-                        aiConfig: {
-                          type: 'object',
-                          properties: {
-                            mode: { type: 'string', enum: ['autonomous', 'copilot', 'human_gate'] },
-                            model: { type: 'string' },
-                            prompt: { type: 'string' },
-                            confidenceThresholdPct: { type: 'number' },
-                          },
-                          required: ['mode'],
-                        },
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'standard',
+          system_instruction:
+            'You are an AI Operations & Compliance Architect. Enrich every process step with concise SOP execution instructions, realistic stepGuideCaption, itSystem, riskLevel, regulationTag, controlId, auditEvidence, slaMinutes, and aiConfig (autonomous / copilot / human_gate). Preserve every exact node id.',
+          input: `Process: "${processTitle}"\nSteps:\n${JSON.stringify(nodes)}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                updateNodes: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string' },
+                      description: { type: 'string' },
+                      stepGuideCaption: { type: 'string' },
+                      itSystem: { type: 'string' },
+                      slaMinutes: { type: 'number' },
+                      riskLevel: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
+                      regulationTag: {
+                        type: 'string',
+                        enum: ['none', 'SOX', 'SOC2', 'GDPR', 'HIPAA', 'ISO9001'],
                       },
-                      required: ['id', 'description'],
+                      controlId: { type: 'string' },
+                      auditEvidence: { type: 'string' },
+                      aiConfig: {
+                        type: 'object',
+                        properties: {
+                          mode: { type: 'string', enum: ['autonomous', 'copilot', 'human_gate'] },
+                          model: { type: 'string' },
+                          prompt: { type: 'string' },
+                          confidenceThresholdPct: { type: 'number' },
+                        },
+                        required: ['mode'],
+                      },
                     },
+                    required: ['id', 'description'],
                   },
                 },
-                required: ['summary', 'updateNodes'],
               },
+              required: ['summary', 'updateNodes'],
             },
-          })
-        );
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini autopilot enrichment failed.',
+          error: extractCleanErrorMessage(err, 'Gemini autopilot enrichment failed.'),
         });
       }
       return;
@@ -1182,51 +1180,45 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
       }
 
       try {
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are a Lean Six Sigma & Process Automation Architect. Inspect the BPMN nodes and recommend 2 to 4 concrete optimizations using only valid existing nodeIds and actionType values (automate, trim_sla, add_dmn, parallelize).',
-            input: `Process Nodes (Current P90 Lead Time: ${p90Minutes} min):\n${JSON.stringify(nodes)}\nEdges:\n${JSON.stringify(edges)}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  summary: { type: 'string' },
-                  suggestions: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        id: { type: 'string' },
-                        nodeId: { type: 'string' },
-                        title: { type: 'string' },
-                        impactLabel: { type: 'string' },
-                        actionType: {
-                          type: 'string',
-                          enum: ['automate', 'trim_sla', 'add_dmn', 'parallelize'],
-                        },
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'simple',
+          system_instruction:
+            'You are a Lean Six Sigma & Process Automation Architect. Inspect the BPMN nodes and recommend 2 to 4 concrete optimizations using only valid existing nodeIds and actionType values (automate, trim_sla, add_dmn, parallelize).',
+          input: `Process Nodes (Current P90 Lead Time: ${p90Minutes} min):\n${JSON.stringify(nodes)}\nEdges:\n${JSON.stringify(edges)}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                suggestions: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string' },
+                      nodeId: { type: 'string' },
+                      title: { type: 'string' },
+                      impactLabel: { type: 'string' },
+                      actionType: {
+                        type: 'string',
+                        enum: ['automate', 'trim_sla', 'add_dmn', 'parallelize'],
                       },
-                      required: ['id', 'nodeId', 'title', 'impactLabel', 'actionType'],
                     },
+                    required: ['id', 'nodeId', 'title', 'impactLabel', 'actionType'],
                   },
                 },
-                required: ['summary', 'suggestions'],
               },
+              required: ['summary', 'suggestions'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini process optimization failed.',
+          error: extractCleanErrorMessage(err, 'Gemini process optimization failed.'),
         });
       }
       return;
@@ -1264,51 +1256,45 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
           : 'Brainstorm 3 high-signal, non-overlapping child sub-branches (distinct from existing siblings) with crisp notes, owners, and P1–P3 priorities.';
 
       try {
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are a Principal Strategy & Knowledge Architect expanding a structured mind map node. Return concise, non-generic, high-signal concepts using only P1, P2, P3, P4, or P5 priorities.',
-            input: `Map Root: ${rootTitle || 'Knowledge Atlas'}\nTarget Branch: ${nodeTitle}\nExisting Notes: ${nodeNotes || '(none)'}\nExisting Siblings: ${contextSiblings.join(', ') || '(none)'}\nTask: ${modeInstruction}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  summary: { type: 'string' },
-                  children: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        title: { type: 'string' },
-                        notes: { type: 'string' },
-                        owner: { type: 'string' },
-                        priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
-                        pros: { type: 'array', items: { type: 'string' } },
-                        cons: { type: 'array', items: { type: 'string' } },
-                      },
-                      required: ['title', 'notes', 'priority'],
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'simple',
+          system_instruction:
+            'You are a Principal Strategy & Knowledge Architect expanding a structured mind map node. Return concise, non-generic, high-signal concepts using only P1, P2, P3, P4, or P5 priorities.',
+          input: `Map Root: ${rootTitle || 'Knowledge Atlas'}\nTarget Branch: ${nodeTitle}\nExisting Notes: ${nodeNotes || '(none)'}\nExisting Siblings: ${contextSiblings.join(', ') || '(none)'}\nTask: ${modeInstruction}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                children: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      title: { type: 'string' },
+                      notes: { type: 'string' },
+                      owner: { type: 'string' },
+                      priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
+                      pros: { type: 'array', items: { type: 'string' } },
+                      cons: { type: 'array', items: { type: 'string' } },
                     },
+                    required: ['title', 'notes', 'priority'],
                   },
-                  parentPros: { type: 'array', items: { type: 'string' } },
-                  parentCons: { type: 'array', items: { type: 'string' } },
                 },
-                required: ['summary', 'children'],
+                parentPros: { type: 'array', items: { type: 'string' } },
+                parentCons: { type: 'array', items: { type: 'string' } },
               },
+              required: ['summary', 'children'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini Atlas branch assist failed.',
+          error: extractCleanErrorMessage(err, 'Gemini Atlas branch assist failed.'),
         });
       }
       return;
@@ -1328,62 +1314,56 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
       }
 
       try {
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are a Knowledge Synthesis Architect converting raw notes, PRDs, or transcripts into a crisp multi-level mind map tree with verbatim key quote excerpts.',
-            input: `Extract a clean 2-level Knowledge Atlas (rootTitle, executive summary, 3 to 6 top-level theme branches each with a verbatim short quote from the source and 2 to 4 child concepts) from the following text:\n\n${docText}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  rootTitle: { type: 'string' },
-                  summary: { type: 'string' },
-                  branches: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        title: { type: 'string' },
-                        owner: { type: 'string' },
-                        priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
-                        notes: { type: 'string' },
-                        quote: { type: 'string' },
-                        sourceTitle: { type: 'string' },
-                        children: {
-                          type: 'array',
-                          items: {
-                            type: 'object',
-                            properties: {
-                              title: { type: 'string' },
-                              notes: { type: 'string' },
-                              priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
-                            },
-                            required: ['title', 'notes'],
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'standard',
+          system_instruction:
+            'You are a Knowledge Synthesis Architect converting raw notes, PRDs, or transcripts into a crisp multi-level mind map tree with verbatim key quote excerpts.',
+          input: `Extract a clean 2-level Knowledge Atlas (rootTitle, executive summary, 3 to 6 top-level theme branches each with a verbatim short quote from the source and 2 to 4 child concepts) from the following text:\n\n${docText}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                rootTitle: { type: 'string' },
+                summary: { type: 'string' },
+                branches: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      title: { type: 'string' },
+                      owner: { type: 'string' },
+                      priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
+                      notes: { type: 'string' },
+                      quote: { type: 'string' },
+                      sourceTitle: { type: 'string' },
+                      children: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            title: { type: 'string' },
+                            notes: { type: 'string' },
+                            priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
                           },
+                          required: ['title', 'notes'],
                         },
                       },
-                      required: ['title', 'notes', 'children'],
                     },
+                    required: ['title', 'notes', 'children'],
                   },
                 },
-                required: ['rootTitle', 'summary', 'branches'],
               },
+              required: ['rootTitle', 'summary', 'branches'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini document-to-Atlas extraction failed.',
+          error: extractCleanErrorMessage(err, 'Gemini document-to-Atlas extraction failed.'),
         });
       }
       return;
@@ -1408,93 +1388,87 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
       }
 
       try {
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are a Principal Strategy, Knowledge & SRE Topology Copilot editing a structured Calque Atlas graph. Return a minimal, high-signal JSON patch using existing node IDs for updateNodes/removeNodeIds/addRelations/parentId. Never delete the rootId. Use only enum values for status/priority/serviceTier/cloudProvider/healthStatus. When breaking circular dependencies, propose an Async Event Bus or facade node and clear relation arcs. When filling SRE specs, supply realistic target onCall handles, monthlyCostUsd estimates, and concise slaMetric strings.',
-            input: `Root Node ID: ${rootId || '(unknown)'}\nSelected Node ID: ${selectedNodeId || '(none)'}\n\nCurrent Atlas Nodes:\n${ragIndex || '(empty)'}\n\nCross-Studio Workspace Context:\n${workspaceContext || '(none)'}\n\nUser Instruction:\n${instruction}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  summary: { type: 'string' },
-                  addNodes: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        parentId: { type: 'string' },
-                        title: { type: 'string' },
-                        owner: { type: 'string' },
-                        priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
-                        status: { type: 'string', enum: ['exploring', 'aligned', 'decided', 'parked'] },
-                        notesMarkdown: { type: 'string' },
-                        tags: { type: 'array', items: { type: 'string' } },
-                        pros: { type: 'array', items: { type: 'string' } },
-                        cons: { type: 'array', items: { type: 'string' } },
-                        serviceTier: { type: 'string', enum: ['Tier-1', 'Tier-2', 'Tier-3'] },
-                        cloudProvider: { type: 'string', enum: ['aws', 'gcp', 'on-prem'] },
-                        monthlyCostUsd: { type: 'number' },
-                        onCall: { type: 'string' },
-                      },
-                      required: ['title'],
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'standard',
+          system_instruction:
+            'You are a Principal Strategy, Knowledge & SRE Topology Copilot editing a structured Calque Atlas graph. Return a minimal, high-signal JSON patch using existing node IDs for updateNodes/removeNodeIds/addRelations/parentId. Never delete the rootId. Use only enum values for status/priority/serviceTier/cloudProvider/healthStatus. When breaking circular dependencies, propose an Async Event Bus or facade node and clear relation arcs. When filling SRE specs, supply realistic target onCall handles, monthlyCostUsd estimates, and concise slaMetric strings.',
+          input: `Root Node ID: ${rootId || '(unknown)'}\nSelected Node ID: ${selectedNodeId || '(none)'}\n\nCurrent Atlas Nodes:\n${ragIndex || '(empty)'}\n\nCross-Studio Workspace Context:\n${workspaceContext || '(none)'}\n\nUser Instruction:\n${instruction}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                addNodes: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      parentId: { type: 'string' },
+                      title: { type: 'string' },
+                      owner: { type: 'string' },
+                      priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
+                      status: { type: 'string', enum: ['exploring', 'aligned', 'decided', 'parked'] },
+                      notesMarkdown: { type: 'string' },
+                      tags: { type: 'array', items: { type: 'string' } },
+                      pros: { type: 'array', items: { type: 'string' } },
+                      cons: { type: 'array', items: { type: 'string' } },
+                      serviceTier: { type: 'string', enum: ['Tier-1', 'Tier-2', 'Tier-3'] },
+                      cloudProvider: { type: 'string', enum: ['aws', 'gcp', 'on-prem'] },
+                      monthlyCostUsd: { type: 'number' },
+                      onCall: { type: 'string' },
                     },
-                  },
-                  updateNodes: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        id: { type: 'string' },
-                        title: { type: 'string' },
-                        owner: { type: 'string' },
-                        priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
-                        status: { type: 'string', enum: ['exploring', 'aligned', 'decided', 'parked'] },
-                        notesMarkdown: { type: 'string' },
-                        tags: { type: 'array', items: { type: 'string' } },
-                        pros: { type: 'array', items: { type: 'string' } },
-                        cons: { type: 'array', items: { type: 'string' } },
-                        serviceTier: { type: 'string', enum: ['Tier-1', 'Tier-2', 'Tier-3'] },
-                        cloudProvider: { type: 'string', enum: ['aws', 'gcp', 'on-prem'] },
-                        healthStatus: { type: 'string', enum: ['healthy', 'degraded', 'outage'] },
-                        monthlyCostUsd: { type: 'number' },
-                        onCall: { type: 'string' },
-                        slaMetric: { type: 'string' },
-                      },
-                      required: ['id'],
-                    },
-                  },
-                  removeNodeIds: { type: 'array', items: { type: 'string' } },
-                  addRelations: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        fromId: { type: 'string' },
-                        toId: { type: 'string' },
-                        label: { type: 'string' },
-                      },
-                      required: ['fromId', 'toId', 'label'],
-                    },
+                    required: ['title'],
                   },
                 },
-                required: ['summary'],
+                updateNodes: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string' },
+                      title: { type: 'string' },
+                      owner: { type: 'string' },
+                      priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'P4', 'P5'] },
+                      status: { type: 'string', enum: ['exploring', 'aligned', 'decided', 'parked'] },
+                      notesMarkdown: { type: 'string' },
+                      tags: { type: 'array', items: { type: 'string' } },
+                      pros: { type: 'array', items: { type: 'string' } },
+                      cons: { type: 'array', items: { type: 'string' } },
+                      serviceTier: { type: 'string', enum: ['Tier-1', 'Tier-2', 'Tier-3'] },
+                      cloudProvider: { type: 'string', enum: ['aws', 'gcp', 'on-prem'] },
+                      healthStatus: { type: 'string', enum: ['healthy', 'degraded', 'outage'] },
+                      monthlyCostUsd: { type: 'number' },
+                      onCall: { type: 'string' },
+                      slaMetric: { type: 'string' },
+                    },
+                    required: ['id'],
+                  },
+                },
+                removeNodeIds: { type: 'array', items: { type: 'string' } },
+                addRelations: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      fromId: { type: 'string' },
+                      toId: { type: 'string' },
+                      label: { type: 'string' },
+                    },
+                    required: ['fromId', 'toId', 'label'],
+                  },
+                },
               },
+              required: ['summary'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini Atlas copilot edit failed.',
+          error: extractCleanErrorMessage(err, 'Gemini Atlas copilot edit failed.'),
         });
       }
       return;
@@ -1516,47 +1490,41 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
       }
 
       try {
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You answer questions strictly grounded in the provided Calque Atlas knowledge index and cross-studio workspace context. Cite exact nodeIds from the index in citations (with short verbatim or faithful snippet). If information is missing from the map, say so clearly and suggest what node to add.',
-            input: `Knowledge Base Index:\n${ragIndex || '(empty)'}\n\nWorkspace Context:\n${workspaceContext || '(none)'}\n\nQuestion:\n${question}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  answer: { type: 'string' },
-                  citations: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        nodeId: { type: 'string' },
-                        title: { type: 'string' },
-                        snippet: { type: 'string' },
-                      },
-                      required: ['nodeId', 'title', 'snippet'],
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'simple',
+          system_instruction:
+            'You answer questions strictly grounded in the provided Calque Atlas knowledge index and cross-studio workspace context. Cite exact nodeIds from the index in citations (with short verbatim or faithful snippet). If information is missing from the map, say so clearly and suggest what node to add.',
+          input: `Knowledge Base Index:\n${ragIndex || '(empty)'}\n\nWorkspace Context:\n${workspaceContext || '(none)'}\n\nQuestion:\n${question}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                answer: { type: 'string' },
+                citations: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      nodeId: { type: 'string' },
+                      title: { type: 'string' },
+                      snippet: { type: 'string' },
                     },
+                    required: ['nodeId', 'title', 'snippet'],
                   },
-                  followUpQuestions: { type: 'array', items: { type: 'string' } },
                 },
-                required: ['answer', 'citations'],
+                followUpQuestions: { type: 'array', items: { type: 'string' } },
               },
+              required: ['answer', 'citations'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini Atlas Q&A failed.',
+          error: extractCleanErrorMessage(err, 'Gemini Atlas Q&A failed.'),
         });
       }
       return;
@@ -1588,67 +1556,61 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
           )
           .join('\n');
 
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are a Principal Executive Storyteller building crisp 16:9 boardroom presentations. Mix slide layouts deliberately: start with "title", include "metrics" (3 concrete KPI cards), include "chart" (with valid CSV in chartCsv like "Quarter,Target,Actual\\nQ1,40,46\\nQ2,55,64\\nQ3,70,83"), include "portal" referencing any provided board id if relevant, optionally "comparison" or "code-quote", and end with "closing". Keep headlines sharp (under 11 words) and include speakerNotes on every slide.',
-            input: `Deck Title: ${deckTitle}\nAuthor Brief / PRD:\n${brief || 'Synthesize an executive review from the connected workspace boards.'}\n\nAvailable Live Calque Boards:\n${boardContext || '(none selected)'}\nReturn a 5 to 7 slide deck JSON matching the schema.`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  deckTitle: { type: 'string' },
-                  slides: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        layout: {
-                          type: 'string',
-                          enum: ['title', 'split', 'metrics', 'chart', 'portal', 'comparison', 'code-quote', 'closing'],
-                        },
-                        surface: { type: 'string', enum: ['paper', 'cream', 'ink'] },
-                        kicker: { type: 'string' },
-                        title: { type: 'string' },
-                        subtitle: { type: 'string' },
-                        bullets: { type: 'array', items: { type: 'string' } },
-                        metrics: {
-                          type: 'array',
-                          items: {
-                            type: 'object',
-                            properties: {
-                              label: { type: 'string' },
-                              value: { type: 'string' },
-                              delta: { type: 'string' },
-                            },
-                            required: ['label', 'value', 'delta'],
-                          },
-                        },
-                        portalSceneId: { type: 'string' },
-                        chartCsv: { type: 'string' },
-                        speakerNotes: { type: 'string' },
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'standard',
+          system_instruction:
+            'You are a Principal Executive Storyteller building crisp 16:9 boardroom presentations. Mix slide layouts deliberately: start with "title", include "metrics" (3 concrete KPI cards), include "chart" (with valid CSV in chartCsv like "Quarter,Target,Actual\\nQ1,40,46\\nQ2,55,64\\nQ3,70,83"), include "portal" referencing any provided board id if relevant, optionally "comparison" or "code-quote", and end with "closing". Keep headlines sharp (under 11 words) and include speakerNotes on every slide.',
+          input: `Deck Title: ${deckTitle}\nAuthor Brief / PRD:\n${brief || 'Synthesize an executive review from the connected workspace boards.'}\n\nAvailable Live Calque Boards:\n${boardContext || '(none selected)'}\nReturn a 5 to 7 slide deck JSON matching the schema.`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                deckTitle: { type: 'string' },
+                slides: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      layout: {
+                        type: 'string',
+                        enum: ['title', 'split', 'metrics', 'chart', 'portal', 'comparison', 'code-quote', 'closing'],
                       },
-                      required: ['layout', 'title', 'subtitle', 'bullets', 'speakerNotes'],
+                      surface: { type: 'string', enum: ['paper', 'cream', 'ink'] },
+                      kicker: { type: 'string' },
+                      title: { type: 'string' },
+                      subtitle: { type: 'string' },
+                      bullets: { type: 'array', items: { type: 'string' } },
+                      metrics: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            label: { type: 'string' },
+                            value: { type: 'string' },
+                            delta: { type: 'string' },
+                          },
+                          required: ['label', 'value', 'delta'],
+                        },
+                      },
+                      portalSceneId: { type: 'string' },
+                      chartCsv: { type: 'string' },
+                      speakerNotes: { type: 'string' },
                     },
+                    required: ['layout', 'title', 'subtitle', 'bullets', 'speakerNotes'],
                   },
                 },
-                required: ['deckTitle', 'slides'],
               },
+              required: ['deckTitle', 'slides'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini Deck Storyteller failed.',
+          error: extractCleanErrorMessage(err, 'Gemini Deck Storyteller failed.'),
         });
       }
       return;
@@ -1679,53 +1641,47 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
           : 'Tighten this slide for executive back-row legibility: crisp 6–9 word headline, 1-sentence subtitle, and at most 3 scannable bullets under 12 words each.';
 
       try {
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are an Executive Presentation Editor polishing one 16:9 slide for high clarity and back-row scannability.',
-            input: `Slide Layout: ${String(slide.layout || 'split')}\nTitle: ${String(slide.title)}\nSubtitle: ${String(
-              slide.subtitle || ''
-            )}\nBullets: ${JSON.stringify(slide.bullets || [])}\nSpeaker Notes: ${String(
-              slide.speakerNotes || ''
-            )}\nTask: ${modeInstruction}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  title: { type: 'string' },
-                  subtitle: { type: 'string' },
-                  bullets: { type: 'array', items: { type: 'string' } },
-                  metrics: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        label: { type: 'string' },
-                        value: { type: 'string' },
-                        delta: { type: 'string' },
-                      },
-                      required: ['label', 'value', 'delta'],
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'simple',
+          system_instruction:
+            'You are an Executive Presentation Editor polishing one 16:9 slide for high clarity and back-row scannability.',
+          input: `Slide Layout: ${String(slide.layout || 'split')}\nTitle: ${String(slide.title)}\nSubtitle: ${String(
+            slide.subtitle || ''
+          )}\nBullets: ${JSON.stringify(slide.bullets || [])}\nSpeaker Notes: ${String(
+            slide.speakerNotes || ''
+          )}\nTask: ${modeInstruction}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                title: { type: 'string' },
+                subtitle: { type: 'string' },
+                bullets: { type: 'array', items: { type: 'string' } },
+                metrics: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      label: { type: 'string' },
+                      value: { type: 'string' },
+                      delta: { type: 'string' },
                     },
+                    required: ['label', 'value', 'delta'],
                   },
-                  speakerNotes: { type: 'string' },
                 },
-                required: ['title', 'subtitle', 'bullets', 'speakerNotes'],
+                speakerNotes: { type: 'string' },
               },
+              required: ['title', 'subtitle', 'bullets', 'speakerNotes'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini slide polish failed.',
+          error: extractCleanErrorMessage(err, 'Gemini slide polish failed.'),
         });
       }
       return;
@@ -1749,115 +1705,109 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
       }
 
       try {
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'You are a Principal Presentation Designer & Executive Storyteller editing a Calque Deck. Return a minimal, crisp JSON patch using existing slide IDs in updateSlides/removeSlideIds, or addSlides for new slides. Ground KPIs in the provided workspaceMetrics whenever relevant—never fabricate numbers if real ones exist. Keep bullets concise (<=12 words each) and headlines punchy (<=10 words). When asked for a comparison/pricing/feature matrix, include tableData { headers, rows }. When asked for a visual diagram/infographic, include a clean self-contained inline <svg viewBox="0 0 640 260" ...> in customSvg using neutral strokes (#18181b / #71717a / #4f46e5) with zero scripts or external URLs.',
-            input: `Active Slide ID: ${activeSlideId || '(none)'}\n\nCurrent Deck Slides:\n${deckSummary || '(empty)'}\n\nReal Workspace Metrics:\n${workspaceMetrics || '(none)'}\n\nUser Instruction:\n${instruction}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  summary: { type: 'string' },
-                  updateSlides: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        id: { type: 'string' },
-                        layout: {
-                          type: 'string',
-                          enum: ['title', 'split', 'metrics', 'portal', 'comparison', 'chart', 'word-cloud', 'code-quote', 'closing'],
-                        },
-                        surface: { type: 'string', enum: ['paper', 'cream', 'ink'] },
-                        kicker: { type: 'string' },
-                        title: { type: 'string' },
-                        subtitle: { type: 'string' },
-                        bullets: { type: 'array', items: { type: 'string' } },
-                        metrics: {
-                          type: 'array',
-                          items: {
-                            type: 'object',
-                            properties: {
-                              label: { type: 'string' },
-                              value: { type: 'string' },
-                              delta: { type: 'string' },
-                            },
-                            required: ['label', 'value', 'delta'],
-                          },
-                        },
-                        tableData: {
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'standard',
+          system_instruction:
+            'You are a Principal Presentation Designer & Executive Storyteller editing a Calque Deck. Return a minimal, crisp JSON patch using existing slide IDs in updateSlides/removeSlideIds, or addSlides for new slides. Ground KPIs in the provided workspaceMetrics whenever relevant—never fabricate numbers if real ones exist. Keep bullets concise (<=12 words each) and headlines punchy (<=10 words). When asked for a comparison/pricing/feature matrix, include tableData { headers, rows }. When asked for a visual diagram/infographic, include a clean self-contained inline <svg viewBox="0 0 640 260" ...> in customSvg using neutral strokes (#18181b / #71717a / #4f46e5) with zero scripts or external URLs.',
+          input: `Active Slide ID: ${activeSlideId || '(none)'}\n\nCurrent Deck Slides:\n${deckSummary || '(empty)'}\n\nReal Workspace Metrics:\n${workspaceMetrics || '(none)'}\n\nUser Instruction:\n${instruction}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                updateSlides: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string' },
+                      layout: {
+                        type: 'string',
+                        enum: ['title', 'split', 'metrics', 'portal', 'comparison', 'chart', 'word-cloud', 'code-quote', 'closing'],
+                      },
+                      surface: { type: 'string', enum: ['paper', 'cream', 'ink'] },
+                      kicker: { type: 'string' },
+                      title: { type: 'string' },
+                      subtitle: { type: 'string' },
+                      bullets: { type: 'array', items: { type: 'string' } },
+                      metrics: {
+                        type: 'array',
+                        items: {
                           type: 'object',
                           properties: {
-                            headers: { type: 'array', items: { type: 'string' } },
-                            rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
+                            label: { type: 'string' },
+                            value: { type: 'string' },
+                            delta: { type: 'string' },
                           },
-                          required: ['headers', 'rows'],
+                          required: ['label', 'value', 'delta'],
                         },
-                        customSvg: { type: 'string' },
-                        speakerNotes: { type: 'string' },
                       },
+                      tableData: {
+                        type: 'object',
+                        properties: {
+                          headers: { type: 'array', items: { type: 'string' } },
+                          rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
+                        },
+                        required: ['headers', 'rows'],
+                      },
+                      customSvg: { type: 'string' },
+                      speakerNotes: { type: 'string' },
                     },
                   },
-                  addSlides: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        layout: {
-                          type: 'string',
-                          enum: ['title', 'split', 'metrics', 'portal', 'comparison', 'chart', 'word-cloud', 'code-quote', 'closing'],
-                        },
-                        surface: { type: 'string', enum: ['paper', 'cream', 'ink'] },
-                        kicker: { type: 'string' },
-                        title: { type: 'string' },
-                        subtitle: { type: 'string' },
-                        bullets: { type: 'array', items: { type: 'string' } },
-                        metrics: {
-                          type: 'array',
-                          items: {
-                            type: 'object',
-                            properties: {
-                              label: { type: 'string' },
-                              value: { type: 'string' },
-                              delta: { type: 'string' },
-                            },
-                            required: ['label', 'value', 'delta'],
-                          },
-                        },
-                        tableData: {
-                          type: 'object',
-                          properties: {
-                            headers: { type: 'array', items: { type: 'string' } },
-                            rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
-                          },
-                          required: ['headers', 'rows'],
-                        },
-                        customSvg: { type: 'string' },
-                        speakerNotes: { type: 'string' },
-                      },
-                      required: ['layout', 'title'],
-                    },
-                  },
-                  removeSlideIds: { type: 'array', items: { type: 'string' } },
                 },
-                required: ['summary'],
+                addSlides: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      layout: {
+                        type: 'string',
+                        enum: ['title', 'split', 'metrics', 'portal', 'comparison', 'chart', 'word-cloud', 'code-quote', 'closing'],
+                      },
+                      surface: { type: 'string', enum: ['paper', 'cream', 'ink'] },
+                      kicker: { type: 'string' },
+                      title: { type: 'string' },
+                      subtitle: { type: 'string' },
+                      bullets: { type: 'array', items: { type: 'string' } },
+                      metrics: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            label: { type: 'string' },
+                            value: { type: 'string' },
+                            delta: { type: 'string' },
+                          },
+                          required: ['label', 'value', 'delta'],
+                        },
+                      },
+                      tableData: {
+                        type: 'object',
+                        properties: {
+                          headers: { type: 'array', items: { type: 'string' } },
+                          rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } },
+                        },
+                        required: ['headers', 'rows'],
+                      },
+                      customSvg: { type: 'string' },
+                      speakerNotes: { type: 'string' },
+                    },
+                    required: ['layout', 'title'],
+                  },
+                },
+                removeSlideIds: { type: 'array', items: { type: 'string' } },
               },
+              required: ['summary'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini Deck copilot edit failed.',
+          error: extractCleanErrorMessage(err, 'Gemini Deck copilot edit failed.'),
         });
       }
       return;
@@ -1871,47 +1821,41 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
       }
 
       try {
-        const interaction = await withGeminiRetry(() =>
-          ai.interactions.create({
-            model: 'gemini-4-hydrogen',
-            store: false,
-            system_instruction:
-              'Condense each dense presentation slide for executive back-row readability: 6-9 word headline, crisp 1-sentence subtitle, max 3 bullets under 11 words each. Preserve exact meaning and numbers.',
-            input: `Dense slides to condense:\n${JSON.stringify(denseSlides)}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  summary: { type: 'string' },
-                  updateSlides: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        id: { type: 'string' },
-                        title: { type: 'string' },
-                        subtitle: { type: 'string' },
-                        bullets: { type: 'array', items: { type: 'string' } },
-                      },
-                      required: ['id', 'title', 'subtitle', 'bullets'],
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: 'simple',
+          system_instruction:
+            'Condense each dense presentation slide for executive back-row readability: 6-9 word headline, crisp 1-sentence subtitle, max 3 bullets under 11 words each. Preserve exact meaning and numbers.',
+          input: `Dense slides to condense:\n${JSON.stringify(denseSlides)}`,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                summary: { type: 'string' },
+                updateSlides: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string' },
+                      title: { type: 'string' },
+                      subtitle: { type: 'string' },
+                      bullets: { type: 'array', items: { type: 'string' } },
                     },
+                    required: ['id', 'title', 'subtitle', 'bullets'],
                   },
                 },
-                required: ['summary', 'updateSlides'],
               },
+              required: ['summary', 'updateSlides'],
             },
-          })
-        );
-
-        const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: 'gemini-4-hydrogen', result: parsed });
+          },
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
       } catch (err) {
         res.status(502).json({
           ok: false,
-          error: err instanceof Error ? err.message : 'Gemini batch condense failed.',
+          error: extractCleanErrorMessage(err, 'Gemini batch condense failed.'),
         });
       }
       return;
@@ -1949,142 +1893,127 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
     }
 
     try {
-      const interactionPromise = withGeminiRetry(
-        () =>
-          aiAuth.ai.interactions.create({
-            model: aiAuth.modelName,
-            store: false,
-            system_instruction:
-              'You are a Principal Systems Architect, BPMN Process Architect, and Product Lead. Given a feature or system prompt (and optional infrastructure/schema source), synthesize a coherent JSON specification connecting an Architecture DSL diagram (node_name [shape: service|db|queue|gateway|cache] and a -> b: label edges), a BPMN 2.0 swimlane process (strictly with 1 start, xor_gateway branch summing to 100% with isFallback, and 1 end), and 5 dependency-ordered delivery items with zero schedule conflicts (blocker startWeek + durationWeeks <= dependent startWeek). Use only squadId values from: sq_platform, sq_product, sq_billing, sq_infra.',
-            input: `Prompt: ${prompt || 'System architecture & delivery suite'}\n${
-              infraFilename ? `Attached Source File: ${infraFilename}\n` : ''
-            }${infraCode ? `Source Excerpt:\n${infraCode.slice(0, 5000)}` : ''}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  initiativeTitle: { type: 'string' },
-                  executiveSummary: { type: 'string' },
-                  kpis: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        label: { type: 'string' },
-                        value: { type: 'string' },
-                        delta: { type: 'string' },
-                      },
-                      required: ['label', 'value'],
-                    },
+      const { result: parsed, providerLabel } = await runStudioInteractionJson(req, aiAuth, {
+        complexity: 'standard',
+        timeoutMs: 8500,
+        system_instruction:
+          'You are a Principal Systems Architect, BPMN Process Architect, and Product Lead. Given a feature or system prompt (and optional infrastructure/schema source), synthesize a coherent JSON specification connecting an Architecture DSL diagram (node_name [shape: service|db|queue|gateway|cache] and a -> b: label edges), a BPMN 2.0 swimlane process (strictly with 1 start, xor_gateway branch summing to 100% with isFallback, and 1 end), and 5 dependency-ordered delivery items with zero schedule conflicts (blocker startWeek + durationWeeks <= dependent startWeek). Use only squadId values from: sq_platform, sq_product, sq_billing, sq_infra.',
+        input: `Prompt: ${prompt || 'System architecture & delivery suite'}\n${
+          infraFilename ? `Attached Source File: ${infraFilename}\n` : ''
+        }${infraCode ? `Source Excerpt:\n${infraCode.slice(0, 5000)}` : ''}`,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              initiativeTitle: { type: 'string' },
+              executiveSummary: { type: 'string' },
+              kpis: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    label: { type: 'string' },
+                    value: { type: 'string' },
+                    delta: { type: 'string' },
                   },
-                  architectureDsl: { type: 'string' },
-                  flowLanes: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        tempId: { type: 'string' },
-                        name: { type: 'string' },
-                        role: { type: 'string' },
-                      },
-                      required: ['tempId', 'name', 'role'],
-                    },
+                  required: ['label', 'value'],
+                },
+              },
+              architectureDsl: { type: 'string' },
+              flowLanes: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    tempId: { type: 'string' },
+                    name: { type: 'string' },
+                    role: { type: 'string' },
                   },
-                  flowNodes: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        tempId: { type: 'string' },
-                        laneTempId: { type: 'string' },
-                        type: {
-                          type: 'string',
-                          enum: [
-                            'start',
-                            'user_task',
-                            'service_task',
-                            'business_rule_task',
-                            'xor_gateway',
-                            'end',
-                          ],
-                        },
-                        label: { type: 'string' },
-                        durationMinutes: { type: 'number' },
-                        costAmount: { type: 'number' },
-                        itSystem: { type: 'string' },
-                      },
-                      required: ['tempId', 'laneTempId', 'type', 'label'],
-                    },
-                  },
-                  flowEdges: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        sourceTempId: { type: 'string' },
-                        targetTempId: { type: 'string' },
-                        conditionLabel: { type: 'string' },
-                        probabilityPct: { type: 'number' },
-                        isFallback: { type: 'boolean' },
-                      },
-                      required: ['sourceTempId', 'targetTempId', 'probabilityPct'],
-                    },
-                  },
-                  planItems: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        tempId: { type: 'string' },
-                        title: { type: 'string' },
-                        description: { type: 'string' },
-                        kind: { type: 'string', enum: ['epic', 'task', 'milestone'] },
-                        priority: { type: 'string', enum: ['p0', 'p1', 'p2', 'p3'] },
-                        squadId: { type: 'string' },
-                        owner: { type: 'string' },
-                        startWeek: { type: 'number' },
-                        durationWeeks: { type: 'number' },
-                        points: { type: 'number' },
-                        dependsOnTempIds: { type: 'array', items: { type: 'string' } },
-                      },
-                      required: [
-                        'tempId',
-                        'title',
-                        'description',
-                        'kind',
-                        'priority',
-                        'squadId',
-                        'owner',
-                        'startWeek',
-                        'durationWeeks',
-                        'points',
+                  required: ['tempId', 'name', 'role'],
+                },
+              },
+              flowNodes: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    tempId: { type: 'string' },
+                    laneTempId: { type: 'string' },
+                    type: {
+                      type: 'string',
+                      enum: [
+                        'start',
+                        'user_task',
+                        'service_task',
+                        'business_rule_task',
+                        'xor_gateway',
+                        'end',
                       ],
                     },
+                    label: { type: 'string' },
+                    durationMinutes: { type: 'number' },
+                    costAmount: { type: 'number' },
+                    itSystem: { type: 'string' },
                   },
+                  required: ['tempId', 'laneTempId', 'type', 'label'],
                 },
-                required: ['initiativeTitle', 'executiveSummary'],
+              },
+              flowEdges: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    sourceTempId: { type: 'string' },
+                    targetTempId: { type: 'string' },
+                    conditionLabel: { type: 'string' },
+                    probabilityPct: { type: 'number' },
+                    isFallback: { type: 'boolean' },
+                  },
+                  required: ['sourceTempId', 'targetTempId', 'probabilityPct'],
+                },
+              },
+              planItems: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    tempId: { type: 'string' },
+                    title: { type: 'string' },
+                    description: { type: 'string' },
+                    kind: { type: 'string', enum: ['epic', 'task', 'milestone'] },
+                    priority: { type: 'string', enum: ['p0', 'p1', 'p2', 'p3'] },
+                    squadId: { type: 'string' },
+                    owner: { type: 'string' },
+                    startWeek: { type: 'number' },
+                    durationWeeks: { type: 'number' },
+                    points: { type: 'number' },
+                    dependsOnTempIds: { type: 'array', items: { type: 'string' } },
+                  },
+                  required: [
+                    'tempId',
+                    'title',
+                    'description',
+                    'kind',
+                    'priority',
+                    'squadId',
+                    'owner',
+                    'startWeek',
+                    'durationWeeks',
+                    'points',
+                  ],
+                },
               },
             },
-          }),
-        1
-      );
-      let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
-      const interaction = await Promise.race([
-        interactionPromise,
-        new Promise<never>((_, reject) => {
-          timeoutHandle = setTimeout(() => reject(new Error('SUITE_AI_TIMEOUT')), 6500);
-        }),
-      ]).finally(() => {
-        if (timeoutHandle) clearTimeout(timeoutHandle);
+            required: ['initiativeTitle', 'executiveSummary'],
+          },
+        },
       });
-      const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-      const parsed = JSON.parse(rawText);
       res.json({
         ok: true,
         aiPowered: true,
-        providerLabel: aiAuth.providerLabel,
+        providerLabel,
         spec: parsed,
       });
     } catch {
@@ -2126,71 +2055,56 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
     }
 
     try {
-      const interactionPromise = withGeminiRetry(
-        () =>
-          aiAuth.ai.interactions.create({
-            model: aiAuth.modelName,
-            store: false,
-            system_instruction:
-              'You are the unified Calque Studio AI Kernel spanning Trace, Huddle, Schema, Frame, Flow, Atlas, Plan, and Deck. Return strict, concise JSON suggestions matching the requested skillId and studio context.',
-            input: `Studio: ${studio}\nSkill: ${skillId}\nInstruction: ${prompt || 'Optimize and audit current workspace state.'}\nContext:\n${context}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  summary: { type: 'string' },
-                  highlights: { type: 'array', items: { type: 'string' } },
-                  dslAppend: { type: 'string' },
-                  atlasBranches: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        title: { type: 'string' },
-                        notes: { type: 'string' },
-                        priority: { type: 'string', enum: ['p1', 'p2', 'p3', 'p4', 'p5'] },
-                        owner: { type: 'string' },
-                      },
-                      required: ['title'],
-                    },
+      const { result: parsed, providerLabel } = await runStudioInteractionJson(req, aiAuth, {
+        complexity: 'simple',
+        timeoutMs: 8000,
+        system_instruction:
+          'You are the unified Calque Studio AI Kernel spanning Trace, Huddle, Schema, Frame, Flow, Atlas, Plan, and Deck. Return strict, concise JSON suggestions matching the requested skillId and studio context.',
+        input: `Studio: ${studio}\nSkill: ${skillId}\nInstruction: ${prompt || 'Optimize and audit current workspace state.'}\nContext:\n${context}`,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              summary: { type: 'string' },
+              highlights: { type: 'array', items: { type: 'string' } },
+              dslAppend: { type: 'string' },
+              atlasBranches: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    title: { type: 'string' },
+                    notes: { type: 'string' },
+                    priority: { type: 'string', enum: ['p1', 'p2', 'p3', 'p4', 'p5'] },
+                    owner: { type: 'string' },
                   },
-                  deckSlideEdits: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        slideId: { type: 'string' },
-                        title: { type: 'string' },
-                        subtitle: { type: 'string' },
-                        bullets: { type: 'array', items: { type: 'string' } },
-                        speakerNotes: { type: 'string' },
-                      },
-                    },
+                  required: ['title'],
+                },
+              },
+              deckSlideEdits: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    slideId: { type: 'string' },
+                    title: { type: 'string' },
+                    subtitle: { type: 'string' },
+                    bullets: { type: 'array', items: { type: 'string' } },
+                    speakerNotes: { type: 'string' },
                   },
                 },
-                required: ['summary'],
               },
             },
-          }),
-        1
-      );
-      let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
-      const interaction = await Promise.race([
-        interactionPromise,
-        new Promise<never>((_, reject) => {
-          timeoutHandle = setTimeout(() => reject(new Error('KERNEL_AI_TIMEOUT')), 6500);
-        }),
-      ]).finally(() => {
-        if (timeoutHandle) clearTimeout(timeoutHandle);
+            required: ['summary'],
+          },
+        },
       });
-      const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-      const parsed = JSON.parse(rawText);
       res.json({
         ok: true,
         aiPowered: true,
-        providerLabel: aiAuth.providerLabel,
+        providerLabel,
         aiSpec: parsed,
       });
     } catch {
@@ -2232,101 +2146,85 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
     }
 
     try {
-      const interactionPromise = withGeminiModelRetry(
-        (model) =>
-          aiAuth.ai.interactions.create({
-            model,
-            store: false,
-            system_instruction:
-              'You are an AI design & architecture copilot operating directly on selected canvas nodes. Return crisp, pragmatic JSON matching the requested action ("clarify", "expand", "connect", "summarize", or "promote-plan"). Keep labels scannable (2-6 words) and subtitles short technical stacks or owners.',
-            input: `Action: ${action}\nWorkspace Mode: ${workspaceMode}\n${context}`,
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: {
-                type: 'object',
-                properties: {
-                  summary: { type: 'string' },
-                  rewrites: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        elementId: { type: 'string' },
-                        text: { type: 'string' },
-                        subtitle: { type: 'string' },
-                      },
-                      required: ['elementId', 'text'],
-                    },
+      const { result: transform, model, providerLabel } = await runStudioInteractionJson(req, aiAuth, {
+        complexity: 'simple',
+        timeoutMs: 8000,
+        system_instruction:
+          'You are an AI design & architecture copilot operating directly on selected canvas nodes. Return crisp, pragmatic JSON matching the requested action ("clarify", "expand", "connect", "summarize", or "promote-plan"). Keep labels scannable (2-6 words) and subtitles short technical stacks or owners.',
+        input: `Action: ${action}\nWorkspace Mode: ${workspaceMode}\n${context}`,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              summary: { type: 'string' },
+              rewrites: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    elementId: { type: 'string' },
+                    text: { type: 'string' },
+                    subtitle: { type: 'string' },
                   },
-                  newNodes: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        label: { type: 'string' },
-                        subtitle: { type: 'string' },
-                        kind: {
-                          type: 'string',
-                          enum: ['service', 'datastore', 'cache', 'gateway', 'sticky', 'card'],
-                        },
-                      },
-                      required: ['label'],
-                    },
-                  },
-                  connectorLabels: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        sourceId: { type: 'string' },
-                        targetId: { type: 'string' },
-                        label: { type: 'string' },
-                      },
-                      required: ['sourceId', 'targetId', 'label'],
-                    },
-                  },
-                  summaryTitle: { type: 'string' },
-                  summaryBullets: {
-                    type: 'array',
-                    items: { type: 'string' },
-                  },
-                  planTasks: {
-                    type: 'array',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        title: { type: 'string' },
-                        description: { type: 'string' },
-                        priority: { type: 'string', enum: ['p0', 'p1', 'p2'] },
-                      },
-                      required: ['title', 'description', 'priority'],
-                    },
-                  },
+                  required: ['elementId', 'text'],
                 },
-                required: ['summary'],
+              },
+              newNodes: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    label: { type: 'string' },
+                    subtitle: { type: 'string' },
+                    kind: {
+                      type: 'string',
+                      enum: ['service', 'datastore', 'cache', 'gateway', 'sticky', 'card'],
+                    },
+                  },
+                  required: ['label'],
+                },
+              },
+              connectorLabels: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    sourceId: { type: 'string' },
+                    targetId: { type: 'string' },
+                    label: { type: 'string' },
+                  },
+                  required: ['sourceId', 'targetId', 'label'],
+                },
+              },
+              summaryTitle: { type: 'string' },
+              summaryBullets: {
+                type: 'array',
+                items: { type: 'string' },
+              },
+              planTasks: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    title: { type: 'string' },
+                    description: { type: 'string' },
+                    priority: { type: 'string', enum: ['p0', 'p1', 'p2'] },
+                  },
+                  required: ['title', 'description', 'priority'],
+                },
               },
             },
-          }),
-        aiAuth.modelName
-      );
-
-      let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
-      const interaction = await Promise.race([
-        interactionPromise,
-        new Promise<never>((_, reject) => {
-          timeoutHandle = setTimeout(() => reject(new Error('SELECTION_AI_TIMEOUT')), 7000);
-        }),
-      ]).finally(() => {
-        if (timeoutHandle) clearTimeout(timeoutHandle);
+            required: ['summary'],
+          },
+        },
       });
-
-      const rawText = (interaction as unknown as { output_text?: string }).output_text || '';
-      const transform = JSON.parse(rawText);
       res.json({
         ok: true,
         aiPowered: true,
-        providerLabel: aiAuth.providerLabel,
+        model,
+        providerLabel,
         transform,
       });
     } catch (err) {
@@ -2335,5 +2233,137 @@ Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decis
         error: extractCleanErrorMessage(err, 'Gemini selection transform failed.'),
       });
     }
+  });
+
+  // POST /api/ai/operator — Provider-Independent Outcome-First Workspace Operator (Intent & Editable Plan)
+  app.post('/api/ai/operator', requireAuth('read-write'), aiAssistLimiter, async (req, res) => {
+    const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 3000) : '';
+    const attachmentName =
+      typeof req.body?.attachmentName === 'string' ? req.body.attachmentName.trim().slice(0, 120) : '';
+    const attachmentExcerpt =
+      typeof req.body?.attachmentExcerpt === 'string' ? req.body.attachmentExcerpt.trim().slice(0, 6000) : '';
+    const memoryContext =
+      typeof req.body?.memoryContext === 'string' ? req.body.memoryContext.trim().slice(0, 2000) : '';
+    const workspaceDigest =
+      typeof req.body?.workspaceDigest === 'string' ? req.body.workspaceDigest.trim().slice(0, 2000) : '';
+    const targetSceneTitle =
+      typeof req.body?.targetSceneTitle === 'string' ? req.body.targetSceneTitle.trim().slice(0, 160) : '';
+    const targetSceneStudio =
+      typeof req.body?.targetSceneStudio === 'string' ? req.body.targetSceneStudio.trim().slice(0, 40) : '';
+
+    if (!prompt && !attachmentExcerpt) {
+      res.status(400).json({ ok: false, error: 'Describe what you are trying to accomplish or attach a file.' });
+      return;
+    }
+
+    const speedProfile = normalizeAiSpeedProfile(
+      req.body?.speedProfile ?? req.headers['x-calque-ai-speed']
+    );
+
+    const result = await executeStructuredAiTask<{
+      intent: 'suite-build' | 'doc-import' | 'board-improve' | 'design-flow' | 'workflow-create';
+      intentLabel: string;
+      reasoningSummary: string;
+      suggestedWorkflowName?: string;
+      operations: Array<{
+        id: string;
+        kind:
+          | 'compile-linked-suite'
+          | 'parse-source-to-diagram'
+          | 'run-studio-skill'
+          | 'validate-artifacts'
+          | 'synthesize-summary'
+          | 'create-workflow-definition';
+        title: string;
+        description: string;
+        targetStudio?: 'sketch' | 'workshop' | 'architect' | 'frame' | 'flow' | 'atlas' | 'plan' | 'deck' | 'workspace';
+        approvalRequired?: boolean;
+        dependsOn?: string[];
+      }>;
+    }>(
+      {
+        complexity: 'simple',
+        speedProfile,
+        timeoutMs: 7500,
+        systemInstruction:
+          'You are the AI Operator for Calque, a visual thinking, architecture, flow, roadmap, design, and presentation workspace. Classify the user objective into one exact intent and return a crisp, practical 2-to-3 step execution plan using ONLY the allowed operation kinds. Mark any step that modifies an existing board (run-studio-skill) with approvalRequired: true. Keep titles under 9 words and descriptions under 20 words.',
+        input: [
+          `Objective: ${prompt || '(derive from attached file)'}`,
+          targetSceneTitle ? `Selected Board: "${targetSceneTitle}" (${targetSceneStudio || 'sketch'})` : 'Selected Board: (none)',
+          attachmentName ? `Attached File: ${attachmentName}` : '',
+          attachmentExcerpt ? `Attachment Excerpt:\n${attachmentExcerpt.slice(0, 3000)}` : '',
+          memoryContext ? `Relevant Project Memory:\n${memoryContext}` : '',
+          workspaceDigest ? `Relevant Workspace Boards:\n${workspaceDigest}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+        schema: {
+          type: 'object',
+          properties: {
+            intent: {
+              type: 'string',
+              enum: ['suite-build', 'doc-import', 'board-improve', 'design-flow', 'workflow-create'],
+            },
+            intentLabel: { type: 'string' },
+            reasoningSummary: { type: 'string' },
+            suggestedWorkflowName: { type: 'string' },
+            operations: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string' },
+                  kind: {
+                    type: 'string',
+                    enum: [
+                      'compile-linked-suite',
+                      'parse-source-to-diagram',
+                      'run-studio-skill',
+                      'validate-artifacts',
+                      'synthesize-summary',
+                      'create-workflow-definition',
+                    ],
+                  },
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  targetStudio: {
+                    type: 'string',
+                    enum: ['sketch', 'workshop', 'architect', 'frame', 'flow', 'atlas', 'plan', 'deck', 'workspace'],
+                  },
+                  approvalRequired: { type: 'boolean' },
+                  dependsOn: { type: 'array', items: { type: 'string' } },
+                },
+                required: ['id', 'kind', 'title', 'description'],
+              },
+            },
+          },
+          required: ['intent', 'intentLabel', 'reasoningSummary', 'operations'],
+        },
+      },
+      {
+        resolveAuthorizedAiClient,
+        withGeminiRetry,
+        extractCleanErrorMessage,
+      }
+    );
+
+    if (!result.ok) {
+      res.status(result.status).json({
+        ok: false,
+        aiPowered: false,
+        reason: result.reason,
+        error: result.error,
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      aiPowered: true,
+      provider: result.provider,
+      model: result.model,
+      providerLabel: result.providerLabel,
+      plan: result.data,
+    });
   });
 }

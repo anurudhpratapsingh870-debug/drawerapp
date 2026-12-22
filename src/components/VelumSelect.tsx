@@ -1,6 +1,8 @@
-import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { IconCheck, IconChevronDown } from './icons/VelumIcons';
+import { computeFloatingPanelPlacement, FloatingSide } from '../utils/uiMotionEngine';
+import { playTactileSound } from '../utils/tactileSound';
 
 export interface VelumSelectOption {
   value: string;
@@ -25,9 +27,9 @@ interface VelumSelectProps {
 }
 
 interface MenuCoords {
-  top?: number;
-  bottom?: number;
+  top: number;
   left: number;
+  side: FloatingSide;
   minWidth: number;
   maxWidth: number;
 }
@@ -52,48 +54,45 @@ export function VelumSelect({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const activeOption = options.find((o) => o.value === value) || options[0];
 
-  const computeCoords = () => {
+  const computeCoords = useCallback(() => {
     const btn = triggerRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const gutter = 8;
-    const estMenuHeight = Math.min(236, options.length * 36 + 14);
-    const spaceBelow = vh - rect.bottom - gutter;
-    const spaceAbove = rect.top - gutter;
-    const openUp = preferUp
-      ? spaceAbove >= Math.min(140, estMenuHeight) || spaceAbove > spaceBelow
-      : spaceBelow < estMenuHeight && spaceAbove > spaceBelow;
-
+    const estMenuHeight = menuRef.current?.offsetHeight || Math.min(236, options.length * 36 + 14);
     const availWidth = vw - gutter * 2;
     const minWidth = Math.min(Math.max(rect.width, 160), availWidth);
     const maxWidth = Math.min(Math.max(rect.width, 320), availWidth);
 
-    let left = align === 'right' ? rect.right - minWidth : rect.left;
-    left = Math.max(gutter, Math.min(vw - minWidth - gutter, left));
+    const placement = computeFloatingPanelPlacement(
+      { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+      { width: minWidth, height: estMenuHeight },
+      { width: vw, height: vh },
+      {
+        preferredSide: preferUp ? 'top' : 'bottom',
+        align: align === 'right' ? 'end' : 'start',
+        offsetPx: 6,
+        marginPx: gutter,
+      }
+    );
 
-    if (openUp) {
-      setCoords({
-        bottom: vh - rect.top + 6,
-        left,
-        minWidth,
-        maxWidth,
-      });
-    } else {
-      setCoords({
-        top: rect.bottom + 6,
-        left,
-        minWidth,
-        maxWidth,
-      });
-    }
-  };
+    setCoords({
+      top: placement.top,
+      left: placement.left,
+      side: placement.side,
+      minWidth,
+      maxWidth,
+    });
+  }, [options.length, preferUp, align]);
 
   useLayoutEffect(() => {
     if (!open) return;
     computeCoords();
-  }, [open, options.length, align, preferUp]);
+    const raf = window.requestAnimationFrame(computeCoords);
+    return () => window.cancelAnimationFrame(raf);
+  }, [open, computeCoords]);
 
   useEffect(() => {
     if (!open) return;
@@ -132,7 +131,7 @@ export function VelumSelect({
       window.removeEventListener('resize', onViewportChange);
       window.removeEventListener('scroll', onViewportChange, true);
     };
-  }, [open]);
+  }, [open, computeCoords]);
 
   const isDarkTone = tone === 'dark';
   const isInline = variant === 'inline';
@@ -147,7 +146,7 @@ export function VelumSelect({
       : 'border-transparent bg-transparent hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)]'
     : open
     ? 'border-[var(--velum-border-strong)] bg-[var(--velum-surface)] ring-2 ring-[var(--velum-accent-ring)] text-[var(--velum-ink)]'
-    : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[var(--velum-ink)]';
+    : 'border-[var(--velum-border)] bg-[var(--velum-surface)] hover:border-[var(--velum-border-strong)] text-[var(--velum-ink)] t-raise';
 
   const visibleValueLabel = activeOption?.label || placeholder;
   const triggerAriaLabel = ariaLabel ? `${ariaLabel}: ${visibleValueLabel}` : undefined;
@@ -161,8 +160,11 @@ export function VelumSelect({
         aria-label={triggerAriaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className={`w-full flex items-center justify-between gap-2 rounded-[6px] border transition-colors cursor-pointer text-left ${
+        onClick={() => {
+          playTactileSound(open ? 'click' : 'pop');
+          setOpen((v) => !v);
+        }}
+        className={`w-full flex items-center justify-between gap-2 rounded-[6px] border transition-colors cursor-pointer text-left active:scale-[0.99] ${
           isInline
             ? 'h-7 px-2 text-[12.5px]'
             : compact
@@ -209,19 +211,19 @@ export function VelumSelect({
             ref={menuRef}
             role="listbox"
             aria-label={ariaLabel}
+            data-side={coords.side}
             onPointerDown={(e) => e.stopPropagation()}
             style={{
               position: 'fixed',
-              top: coords.top !== undefined ? `${coords.top}px` : undefined,
-              bottom: coords.bottom !== undefined ? `${coords.bottom}px` : undefined,
+              top: `${coords.top}px`,
               left: `${coords.left}px`,
               minWidth: `${coords.minWidth}px`,
               maxWidth: `${coords.maxWidth}px`,
             }}
-            className={`z-[90] max-h-56 overflow-y-auto velum-thin-scroll rounded-[10px] p-1 ${
+            className={`z-[90] max-h-56 overflow-y-auto velum-thin-scroll rounded-[10px] p-1 oc-popover-panel ${
               isDarkTone
-                ? 'bg-[#141417] border border-white/10 shadow-[var(--shadow-l3)] text-[#f4f4f5] velum-animate-in'
-                : 'bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[var(--shadow-l3)] text-[var(--velum-ink)] velum-animate-in'
+                ? 'bg-[#141417]/95 backdrop-blur-xl border border-white/12 shadow-[var(--shadow-l3)] text-[#f4f4f5]'
+                : 'oc-floating-paper text-[var(--velum-ink)]'
             }`}
           >
             {options.map((opt) => {
@@ -233,6 +235,7 @@ export function VelumSelect({
                   role="option"
                   aria-selected={isSelected}
                   onClick={() => {
+                    playTactileSound('click');
                     onChange(opt.value);
                     setOpen(false);
                   }}

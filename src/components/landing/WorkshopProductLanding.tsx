@@ -13,6 +13,8 @@ import {
 } from '../icons/VelumIcons';
 import { RealAppIcon } from '../icons/TrustEcosystemIcons';
 import { EditorialShowcaseMedia } from '../illustrations/EditorialShowcaseMedia';
+import { CalqueGlareCard } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 interface WorkshopProductLandingProps {
   onNavigate: (view: ActiveAppView, options?: { workspaceLens?: WorkspaceProductLens }) => void;
@@ -162,6 +164,7 @@ export function WorkshopProductLanding({
     e.preventDefault();
     const clean = draftNote.trim();
     if (!clean) return;
+    playTactileSound('pop');
     setStickies((prev) => [
       ...prev,
       {
@@ -177,6 +180,7 @@ export function WorkshopProductLanding({
   };
 
   const handleToggleVote = (id: string) => {
+    playTactileSound('click');
     setStickies((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
@@ -207,15 +211,18 @@ export function WorkshopProductLanding({
             <h1 className="figma-display-xl text-[#000000]">
               Run workshops that actually reach decisions.
             </h1>
-            <p className="text-[18px] sm:text-[20px] font-light leading-[1.4] tracking-[-0.14px] text-[#000000] max-w-xl">
+            <p className="text-[18px] sm:text-[20px] font-normal leading-[1.4] tracking-[-0.14px] text-[#000000] max-w-xl">
               Bring product, design, and engineering onto one energetic canvas. Capture ideas on sticky notes, run timed brainstorms, vote on priorities, and turn clusters into action plans.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 type="button"
                 data-testid="workshop-hero-start-btn"
-                onClick={onLaunchWorkshop}
-                className="figma-btn figma-btn-primary-fixed figma-cta-responsive"
+                onClick={() => {
+                  playTactileSound('pop');
+                  onLaunchWorkshop();
+                }}
+                className="figma-btn figma-btn-primary figma-cta-responsive t-raise oc-btn-push"
               >
                 <span>Start a Huddle Board</span>
                 <IconArrowRight size={16} />
@@ -223,8 +230,11 @@ export function WorkshopProductLanding({
               <button
                 type="button"
                 data-testid="workshop-hero-boards-btn"
-                onClick={() => onNavigate('workspace', { workspaceLens: 'workshop' })}
-                className="figma-btn figma-btn-on-color figma-cta-responsive"
+                onClick={() => {
+                  playTactileSound('click');
+                  onNavigate('workspace', { workspaceLens: 'workshop' });
+                }}
+                className="figma-btn figma-btn-on-color figma-cta-responsive t-raise"
               >
                 Open Huddle Boards
               </button>
@@ -320,8 +330,11 @@ export function WorkshopProductLanding({
                 <button
                   type="button"
                   data-testid="workshop-demo-timer-toggle"
-                  onClick={() => setTimerRunning((v) => !v)}
-                  className="px-2.5 py-1 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium cursor-pointer transition-transform active:scale-[0.97]"
+                  onClick={() => {
+                    playTactileSound('toggle');
+                    setTimerRunning((v) => !v);
+                  }}
+                  className="t-raise min-h-[44px] min-w-[44px] px-3.5 py-1.5 rounded-[6px] bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[12px] font-medium cursor-pointer transition-transform active:scale-[0.97]"
                 >
                   {timerRunning ? 'Pause' : 'Start'}
                 </button>
@@ -329,19 +342,23 @@ export function WorkshopProductLanding({
                   type="button"
                   aria-label="Reset demo timer"
                   onClick={() => {
+                    playTactileSound('click');
                     setTimerRunning(false);
                     setSecondsLeft(300);
                   }}
-                  className="w-7 h-7 rounded-[6px] bg-[#f7f7f5] dark:bg-[#26262b] hover:bg-[#ebebea] flex items-center justify-center cursor-pointer"
+                  className="t-raise min-w-[44px] min-h-[44px] rounded-[6px] bg-[#f7f7f5] dark:bg-[#26262b] hover:bg-[#ebebea] flex items-center justify-center cursor-pointer"
                 >
-                  <IconRotateCcw size={12} />
+                  <IconRotateCcw size={14} />
                 </button>
               </div>
 
               <button
                 type="button"
-                onClick={onLaunchWorkshop}
-                className="min-h-[36px] px-3.5 rounded-[8px] bg-[#000000] hover:bg-[#1a1a1a] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000] text-[13.5px] font-medium cursor-pointer whitespace-nowrap transition-transform active:scale-[0.97]"
+                onClick={() => {
+                  playTactileSound('pop');
+                  onLaunchWorkshop();
+                }}
+                className="t-raise oc-btn-push min-h-[44px] px-4 rounded-[8px] bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] text-[13.5px] font-medium cursor-pointer whitespace-nowrap transition-[background-color,transform] duration-150 ease-out active:scale-[0.97]"
               >
                 Open Full Board
               </button>
@@ -384,7 +401,7 @@ export function WorkshopProductLanding({
                         data-testid={`workshop-vote-btn-${sticky.id}`}
                         onClick={() => handleToggleVote(sticky.id)}
                         aria-pressed={Boolean(sticky.votedByMe)}
-                        className={`min-h-[28px] px-2.5 rounded-[6px] text-[12px] font-mono font-medium inline-flex items-center gap-1 cursor-pointer transition-transform active:scale-[0.96] ${
+                        className={`min-h-[44px] min-w-[44px] px-3 rounded-[6px] text-[12px] font-mono font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition-transform active:scale-[0.96] ${
                           sticky.votedByMe
                             ? 'bg-[#000000] text-[#ffffff]'
                             : 'bg-[#ffffff] text-[#000000] hover:bg-[#f7f7f5]'
@@ -406,20 +423,24 @@ export function WorkshopProductLanding({
               onSubmit={handleAddSticky}
               className="rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
             >
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 {(Object.keys(STICKY_COLORS) as DemoSticky['color'][]).map((c) => (
                   <button
                     key={c}
                     type="button"
                     aria-label={`Select ${STICKY_COLORS[c].label} sticky note`}
                     onClick={() => setDraftColor(c)}
-                    className={`w-7 h-7 rounded-full border cursor-pointer transition-transform ${
-                      draftColor === c
-                        ? 'scale-110 ring-2 ring-[#000000] dark:ring-[#ffffff] border-[#000000]'
-                        : 'border-black/20 hover:scale-105'
-                    }`}
-                    style={{ backgroundColor: STICKY_COLORS[c].swatch }}
-                  />
+                    className="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer group"
+                  >
+                    <span
+                      className={`w-7 h-7 rounded-full border block transition-transform ${
+                        draftColor === c
+                          ? 'scale-110 ring-2 ring-[#000000] dark:ring-[#ffffff] border-[#000000]'
+                          : 'border-black/20 group-hover:scale-105'
+                      }`}
+                      style={{ backgroundColor: STICKY_COLORS[c].swatch }}
+                    />
+                  </button>
                 ))}
               </div>
               <input
@@ -457,7 +478,7 @@ export function WorkshopProductLanding({
             <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.12] tracking-[-0.025em] text-[#000000]">
               Turn fifty scattered ideas into crisp, prioritized themes in seconds.
             </h2>
-            <p className="text-[17px] font-light leading-[1.45] tracking-[-0.14px] text-[#000000]">
+            <p className="text-[17px] font-normal leading-[1.45] tracking-[-0.14px] text-[#000000]">
               Organize brainstorms inside resizable section frames, attach checklist tasks directly on sticky cards, and let the Workshop AI helper cluster duplicate notes and summarize top decisions.
             </p>
           </div>
@@ -495,7 +516,7 @@ export function WorkshopProductLanding({
               <h3 className="font-sans text-[22px] sm:text-[24px] font-semibold leading-[1.28] tracking-[-0.02em]">
                 Keep every session time-boxed and democratic.
               </h3>
-              <p className="text-[15.5px] font-light leading-[1.45] tracking-[-0.14px]">
+              <p className="text-[15.5px] font-normal leading-[1.45] tracking-[-0.14px]">
                 Run silent brainstorming intervals with the integrated session timer, then surface the strongest proposals with clear dot-vote counts.
               </p>
             </div>
@@ -508,7 +529,7 @@ export function WorkshopProductLanding({
               <h3 className="font-sans text-[22px] sm:text-[24px] font-semibold leading-[1.28] tracking-[-0.02em]">
                 Carry decisions straight into Trace or Schema.
               </h3>
-              <p className="text-[15.5px] font-light leading-[1.45] tracking-[-0.14px]">
+              <p className="text-[15.5px] font-normal leading-[1.45] tracking-[-0.14px]">
                 Every Huddle board lives inside your shared team folders alongside your wireframes and technical blueprints.
               </p>
             </div>
@@ -533,8 +554,11 @@ export function WorkshopProductLanding({
             </div>
             <button
               type="button"
-              onClick={() => onNavigate('workspace', { workspaceLens: 'workshop' })}
-              className="figma-btn figma-btn-secondary"
+              onClick={() => {
+                playTactileSound('click');
+                onNavigate('workspace', { workspaceLens: 'workshop' });
+              }}
+              className="figma-btn figma-btn-secondary t-raise"
             >
               <span>View all Huddle boards</span>
               <IconArrowRight size={15} />
@@ -543,35 +567,42 @@ export function WorkshopProductLanding({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {WORKSHOP_TEMPLATES.map((tpl) => (
-              <button
+              <CalqueGlareCard
                 key={tpl.id}
-                type="button"
-                data-testid={`workshop-template-card-${tpl.id}`}
-                onClick={() => onLaunchWorkshopTemplate(tpl.id, tpl.title)}
-                className="figma-template-card text-left flex flex-col justify-between gap-5 cursor-pointer group"
+                className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] transition-colors"
               >
-                <div className="space-y-3">
-                  <div
-                    className="h-24 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-end justify-between"
-                    style={{ backgroundColor: tpl.swatch }}
-                  >
-                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
-                      {tpl.meta}
-                    </span>
-                    <IconUsers size={14} className="text-[#000000]" />
+                <button
+                  type="button"
+                  data-testid={`workshop-template-card-${tpl.id}`}
+                  onClick={() => {
+                    playTactileSound('pop');
+                    onLaunchWorkshopTemplate(tpl.id, tpl.title);
+                  }}
+                  className="w-full h-full p-5 text-left flex flex-col justify-between gap-5 cursor-pointer group"
+                >
+                  <div className="space-y-3">
+                    <div
+                      className="h-24 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-end justify-between"
+                      style={{ backgroundColor: tpl.swatch }}
+                    >
+                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
+                        {tpl.meta}
+                      </span>
+                      <IconUsers size={14} className="text-[#000000]" />
+                    </div>
+                    <div className="font-sans text-[18px] font-semibold tracking-[-0.015em]">
+                      {tpl.title}
+                    </div>
+                    <p className="text-[14.5px] font-normal leading-[1.45] opacity-85">
+                      {tpl.subtitle}
+                    </p>
                   </div>
-                  <div className="font-sans text-[18px] font-semibold tracking-[-0.015em]">
-                    {tpl.title}
+                  <div className="inline-flex items-center gap-1.5 text-[14px] font-medium">
+                    <span>Open in Huddle</span>
+                    <IconArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
                   </div>
-                  <p className="text-[14.5px] font-light leading-[1.45] opacity-85">
-                    {tpl.subtitle}
-                  </p>
-                </div>
-                <div className="inline-flex items-center gap-1.5 text-[14px] font-medium">
-                  <span>Open in Huddle</span>
-                  <IconArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </button>
+                </button>
+              </CalqueGlareCard>
             ))}
           </div>
         </div>

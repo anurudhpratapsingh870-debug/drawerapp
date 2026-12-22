@@ -7,6 +7,8 @@ import {
 } from '../../utils/huddleEngine';
 import { canvasAudio } from '../../utils/canvasAudioEngine';
 import { IconClose, IconSpark } from '../icons/VelumIcons';
+import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 export interface MagicSortPopoverProps {
   isOpen: boolean;
@@ -55,12 +57,14 @@ export function MagicSortPopover({
 
     const minStickyX = validStickies.reduce((acc, s) => Math.min(acc, s.x), Infinity);
     const minStickyY = validStickies.reduce((acc, s) => Math.min(acc, s.y), Infinity);
-    const originX = Number.isFinite(minStickyX)
-      ? Math.round(minStickyX)
-      : Math.round(viewportCenter.x - 300);
-    const originY = Number.isFinite(minStickyY)
-      ? Math.round(minStickyY - 44)
-      : Math.round(viewportCenter.y - 200);
+    const originX = Math.max(
+      48,
+      Number.isFinite(minStickyX) ? Math.round(minStickyX) : Math.round(viewportCenter.x - 300)
+    );
+    const originY = Math.max(
+      120,
+      Number.isFinite(minStickyY) ? Math.round(minStickyY - 44) : Math.round(viewportCenter.y - 200)
+    );
 
     const { updatedStickies, headers, frames } = magicSortStickies(validStickies, criterion, {
       originX,
@@ -100,11 +104,11 @@ export function MagicSortPopover({
       data-testid="magic-sort-popover"
       onPointerDown={(e) => e.stopPropagation()}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 oc-command-overlay"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[356px] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 space-y-3 velum-animate-in"
+        className="w-full max-w-[356px] rounded-[16px] oc-command-dialog oc-floating-paper shadow-[0_12px_32px_rgba(0,0,0,0.18)] p-4 space-y-3"
       >
         <div className="flex items-center justify-between border-b border-[var(--velum-border)] pb-2.5">
           <div className="flex items-center gap-2">
@@ -205,31 +209,34 @@ export function MagicSortPopover({
           )}
         </div>
 
-        <div className="pt-2 border-t border-[var(--velum-border)] flex flex-col gap-1.5 text-[11px] text-[var(--velum-ink-secondary)]">
+        <div className="pt-2 border-t border-[var(--velum-border)] flex flex-col gap-2 text-[11px] text-[var(--velum-ink-secondary)]">
           <div className="flex items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={wrapInFrames}
-                onChange={(e) => setWrapInFrames(e.target.checked)}
-                className="rounded accent-[var(--velum-accent)]"
-              />
-              <span>Wrap columns in Section Frames</span>
-            </label>
+            <CalqueCheckbox
+              checked={wrapInFrames}
+              onChange={(next) => {
+                playTactileSound('tick');
+                setWrapInFrames(next);
+              }}
+              label="Wrap columns in Section Frames"
+              className="text-[11px] text-[var(--velum-ink-secondary)]"
+            />
           </div>
           <div className="flex items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={crossTag}
-                onChange={(e) => setCrossTag(e.target.checked)}
-                className="rounded accent-[var(--velum-accent)]"
-              />
-              <span>Duplicate cards for multi-#tag</span>
-            </label>
+            <CalqueCheckbox
+              checked={crossTag}
+              onChange={(next) => {
+                playTactileSound('tick');
+                setCrossTag(next);
+              }}
+              label="Duplicate cards for multi-#tag"
+              className="text-[11px] text-[var(--velum-ink-secondary)]"
+            />
             <button
               type="button"
-              onClick={handleCopyMarkdown}
+              onClick={() => {
+                playTactileSound('copy');
+                handleCopyMarkdown();
+              }}
               className="text-[11px] font-medium text-[var(--velum-accent)] hover:underline cursor-pointer shrink-0"
             >
               {copiedMd ? 'Copied MD' : 'Copy MD'}

@@ -454,7 +454,7 @@ export function WorkshopBoardShell({
             data-testid="workshop-left-dock"
             data-workshop-flyout-zone="true"
             onPointerDown={(e) => e.stopPropagation()}
-            className="calque-dock absolute left-[12px] top-1/2 -translate-y-1/2 z-30 w-[48px] !py-1.5 !px-1.5 flex flex-col items-center gap-1 select-none"
+            className="calque-dock absolute left-[12px] top-1/2 -translate-y-1/2 z-30 w-[52px] max-h-[calc(100dvh-112px)] overflow-y-auto no-scrollbar !py-1.5 !px-1.5 flex flex-col items-center gap-1 select-none"
           >
             {/* 1. Select (V) */}
             <button
@@ -470,7 +470,7 @@ export function WorkshopBoardShell({
                 onSelectStamp(null);
                 onSelectTool('selection');
               }}
-              className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`relative w-10 h-10 shrink-0 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'selection' && !activeFlyout
                   ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -488,7 +488,7 @@ export function WorkshopBoardShell({
               onMouseEnter={(e) => showDelayedDockTooltip(e.currentTarget, 'Templates & Boards')}
               onMouseLeave={hideDockTooltip}
               onClick={() => toggleFlyout('templates')}
-              className={`w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-10 h-10 shrink-0 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                 activeFlyout === 'templates'
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -510,7 +510,7 @@ export function WorkshopBoardShell({
                 setActiveFlyout(null);
                 onSelectTool('text');
               }}
-              className={`w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-10 h-10 shrink-0 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'text'
                   ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -535,7 +535,7 @@ export function WorkshopBoardShell({
                 }
                 toggleFlyout('sticky');
               }}
-              className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-all ${
+              className={`relative w-10 h-10 shrink-0 rounded-[8px] flex items-center justify-center cursor-pointer transition-all ${
                 activeFlyout === 'sticky' || tool === 'sticky'
                   ? 'bg-[#FFE066] text-[#1E1E1E] ring-2 ring-[#F59E0B] shadow-[0_2px_0_rgba(217,119,6,0.32)] scale-[1.03]'
                   : 'bg-[#FEF3C7]/90 text-[#92400E] border border-[#FCD34D]/70 shadow-[0_1px_0_rgba(217,119,6,0.20)] hover:bg-[#FFE066] hover:text-[#1E1E1E]'
@@ -554,7 +554,7 @@ export function WorkshopBoardShell({
               onMouseEnter={(e) => showDelayedDockTooltip(e.currentTarget, 'Shapes & Cloud', 'R')}
               onMouseLeave={hideDockTooltip}
               onClick={() => toggleFlyout('shapes')}
-              className={`w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-10 h-10 shrink-0 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                 activeFlyout === 'shapes' || tool === 'rectangle'
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -576,7 +576,7 @@ export function WorkshopBoardShell({
                 setActiveFlyout(null);
                 onSelectTool('arrow');
               }}
-              className={`w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-10 h-10 shrink-0 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'arrow'
                   ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -600,7 +600,7 @@ export function WorkshopBoardShell({
                 }
                 toggleFlyout('draw');
               }}
-              className={`w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-10 h-10 shrink-0 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                 activeFlyout === 'draw' || isDrawingToolActive
                   ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -629,7 +629,7 @@ export function WorkshopBoardShell({
                 setActiveFlyout(null);
                 onSelectTool('frame');
               }}
-              className={`w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-10 h-10 shrink-0 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'frame'
                   ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -638,7 +638,7 @@ export function WorkshopBoardShell({
               <IconSection className="w-[17px] h-[17px]" />
             </button>
 
-            <div className="w-6 h-px bg-[var(--velum-border)] my-0.5" />
+            <div className="w-6 h-px bg-[var(--velum-border)] my-0.5 shrink-0" />
 
             {/* 9. Workshop Widgets + Mindmap + Code + Poll + Tracker + Rich Table */}
             <button
@@ -649,7 +649,7 @@ export function WorkshopBoardShell({
               onMouseEnter={(e) => showDelayedDockTooltip(e.currentTarget, 'Widgets & Matrices')}
               onMouseLeave={hideDockTooltip}
               onClick={() => toggleFlyout('widgets')}
-              className={`w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-10 h-10 shrink-0 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                 activeFlyout === 'widgets'
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -668,7 +668,7 @@ export function WorkshopBoardShell({
               onMouseEnter={(e) => showDelayedDockTooltip(e.currentTarget, 'Stamps & Emotes', 'E')}
               onMouseLeave={hideDockTooltip}
               onClick={() => toggleFlyout('stickers')}
-              className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`relative w-10 h-10 shrink-0 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                 activeFlyout === 'stickers' || armedStamp || cursorChatActive
                   ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent)] ring-1 ring-[var(--velum-accent)]'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -695,7 +695,7 @@ export function WorkshopBoardShell({
                 setActiveFlyout(null);
                 onSelectTool('comment');
               }}
-              className={`w-9 h-9 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
+              className={`w-10 h-10 shrink-0 rounded-[8px] flex items-center justify-center cursor-pointer transition-colors ${
                 tool === 'comment'
                   ? 'bg-[var(--velum-accent)] text-[var(--velum-on-accent)] shadow-xs'
                   : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'
@@ -718,7 +718,7 @@ export function WorkshopBoardShell({
                   setActiveFlyout(null);
                   onOpenWorkshopAiAssist();
                 }}
-                className="w-9 h-9 rounded-[8px] flex items-center justify-center text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer transition-colors"
+                className="w-10 h-10 shrink-0 rounded-[8px] flex items-center justify-center text-[var(--velum-accent)] hover:bg-[var(--velum-accent-soft)] cursor-pointer transition-colors"
               >
                 <IconSpark className="w-[17px] h-[17px]" />
               </button>
@@ -1672,7 +1672,7 @@ export function WorkshopBoardShell({
                 data-testid="workshop-pages-popover-btn"
                 data-workshop-flyout-zone="true"
                 onClick={() => toggleFlyout('pages')}
-                className={`h-8 px-2.5 rounded-[8px] bg-[var(--velum-surface)] border shadow-sm text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`h-9 px-2.5 rounded-[8px] bg-[var(--velum-surface)] border shadow-sm text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   activeFlyout === 'pages'
                     ? 'border-[var(--velum-accent)] text-[var(--velum-accent)]'
                     : 'border-[var(--velum-border)] text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
@@ -1886,14 +1886,14 @@ export function WorkshopBoardShell({
                 type="button"
                 aria-label="Zoom out"
                 onClick={onZoomOut}
-                className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                className="w-8 h-8 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
               >
                 <IconMinus className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={onResetZoom}
-                className="px-1.5 h-7 rounded-[6px] font-mono-tabular font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                className="px-2 h-8 rounded-[6px] font-mono-tabular font-medium text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
               >
                 {zoomPct}%
               </button>
@@ -1901,7 +1901,7 @@ export function WorkshopBoardShell({
                 type="button"
                 aria-label="Zoom in"
                 onClick={onZoomIn}
-                className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                className="w-8 h-8 rounded-[6px] flex items-center justify-center text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
               >
                 <IconPlus className="w-3.5 h-3.5" />
               </button>
@@ -1909,7 +1909,7 @@ export function WorkshopBoardShell({
               <button
                 type="button"
                 onClick={onFitCanvas}
-                className="px-2 h-7 rounded-[6px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
+                className="px-2.5 h-8 rounded-[6px] font-medium text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
               >
                 Fit
               </button>
@@ -1917,7 +1917,7 @@ export function WorkshopBoardShell({
                 type="button"
                 data-testid="workshop-toggle-map-btn"
                 onClick={onToggleMinimap}
-                className={`px-2 h-7 rounded-[6px] font-medium cursor-pointer transition-colors ${
+                className={`px-2.5 h-8 rounded-[6px] font-medium cursor-pointer transition-colors ${
                   showMinimap
                     ? 'bg-[var(--velum-accent-soft)] text-[var(--velum-accent-ink)] font-semibold'
                     : 'text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)]'

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { authorizedFetch } from '../../../services/clientAuth';
 import type { LinkAccessMode } from '../../../utils/eraserPhase1Core';
+import { playTactileSound } from '../../../utils/tactileSound';
+import { emitCalqueToast } from '../../ui/CalqueToast';
 
 export interface SchemaShareModalProps {
   open: boolean;
@@ -79,7 +81,7 @@ export function SchemaShareModal({
     <div
       data-testid="schema-share-modal-backdrop"
       onClick={onClose}
-      className="er-fade-in fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px]"
+      className="oc-command-overlay fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/45"
     >
       <div
         role="dialog"
@@ -90,11 +92,9 @@ export function SchemaShareModal({
         style={{
           width: 'min(460px, 100%)',
           borderRadius: 12,
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-hairline)',
           boxShadow: 'var(--shadow-popover)',
         }}
-        className="er-pop-in overflow-hidden text-[var(--text-primary)]"
+        className="oc-command-dialog oc-floating-paper overflow-hidden text-[var(--text-primary)]"
       >
         <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <div>
@@ -157,7 +157,7 @@ export function SchemaShareModal({
               type="button"
               disabled={busy}
               onClick={handleMintEmbed}
-              className="w-full h-8.5 rounded-[8px] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
+              className="t-raise oc-btn-push w-full h-8.5 rounded-[8px] bg-[var(--bg-inverse)] text-[var(--text-on-inverse)] text-[12.5px] font-medium cursor-pointer disabled:opacity-50"
             >
               {busy ? 'Generating...' : 'Generate Signed Embed URL'}
             </button>
@@ -174,6 +174,8 @@ export function SchemaShareModal({
                 type="button"
                 onClick={() => {
                   navigator.clipboard?.writeText(embedUrl).catch(() => {});
+                  playTactileSound('copy');
+                  emitCalqueToast({ title: 'Embed URL copied', kind: 'success' });
                   setStatusMsg('Copied embed URL.');
                 }}
                 className="px-2 h-6 rounded-[3px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[11px] font-medium cursor-pointer"

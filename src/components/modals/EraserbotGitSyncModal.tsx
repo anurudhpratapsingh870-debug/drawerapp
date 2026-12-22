@@ -122,10 +122,10 @@ export function EraserbotGitSyncModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="eraserbot-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--overlay-scrim)] velum-animate-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 oc-command-overlay"
     >
       <div
-        className="w-full max-w-3xl bg-[var(--velum-surface)] border border-[var(--velum-border)] rounded-[10px] shadow-[var(--shadow-l3)] flex flex-col max-h-[90vh] overflow-hidden text-[var(--velum-ink)]"
+        className="w-full max-w-3xl oc-command-dialog oc-floating-paper rounded-[10px] shadow-[var(--shadow-l3)] flex flex-col max-h-[90vh] overflow-hidden text-[var(--velum-ink)]"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--velum-border)]">

@@ -1,0 +1,50 @@
+{
+  "checks": {
+    "workshopHeroCtaBg": "rgb(79, 70, 229)",
+    "trashNewBoardVisible": 0,
+    "trashFilterTabsVisible": 0,
+    "templatesHasVellum": false,
+    "templatesHasCalqueCanvas": true,
+    "schemaIconsFadePresent": 1,
+    "schemaReviewsGrammarBad": false,
+    "planTodayGap": {
+      "todayBottom": 136,
+      "weekTop": 138,
+      "gapPx": 2
+    },
+    "atlasInitialBadges": [
+      {
+        "text": "ML",
+        "title": "Maya Lin"
+      },
+      {
+        "text": "ER",
+        "title": "Elena Rostova"
+      },
+      {
+        "text": "NV",
+        "title": "Noah Vance"
+      },
+      {
+        "text": "KS",
+        "title": "Kira Sato"
+      },
+      {
+        "text": "DP",
+        "title": "Devon Patel"
+      },
+      {
+        "text": "ER",
+        "title": "Elena Rostova"
+      }
+    ],
+    "frameKitLetterSpacing": "normal",
+    "pub404_room_bg_light": "rgb(255, 255, 255)",
+    "pub404_room_bg_dark": "rgb(15, 15, 18)",
+    "pub404_embed_bg_light": "rgb(255, 255, 255)",
+    "pub404_embed_bg_dark": "rgb(15, 15, 18)",
+    "pub404_deck_live_bg_light": "rgb(255, 255, 255)",
+    "pub404_deck_live_bg_dark": "rgb(15, 15, 18)"
+  },
+  "axeSummary": {}
+}

@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ExcalidrawElement, ScenePage, HistoryCheckpoint } from '../types/excalidraw';
 import { IconClose, IconHistory, IconPlus } from './icons/VelumIcons';
+import { playTactileSound } from '../utils/tactileSound';
+import { emitCalqueToast } from './ui/CalqueToast';
 
 interface StudioBottomTabsAndHistoryProps {
   pages: ScenePage[];
@@ -211,6 +213,8 @@ export function StudioBottomTabsAndHistory({
     if (!onSaveMilestone) return;
     const label = milestoneLabel.trim() || `Milestone ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
     onSaveMilestone(label);
+    playTactileSound('success');
+    emitCalqueToast({ title: `Saved milestone "${label}"`, kind: 'success' });
     setMilestoneLabel('');
   };
 
@@ -339,7 +343,8 @@ export function StudioBottomTabsAndHistory({
         {historyOpen && (
           <div
             data-testid="history-timeline-popover"
-            className="absolute bottom-10 left-0 w-[336px] velum-glass-surface rounded-[16px] p-3.5 space-y-3"
+            data-side="bottom"
+            className="oc-floating-paper oc-popover-panel absolute bottom-10 left-0 w-[336px] rounded-[16px] p-3.5 space-y-3"
           >
             <div className="flex items-center justify-between">
               <div>

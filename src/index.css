@@ -150,10 +150,10 @@
     --block-coral: #f3c9b6;
     --block-navy: #1f1d3d;
 
-    /* Exact Typography Families — Plus Jakarta Sans for crisp UI & display precision */
+    /* Loaded Typography Families — Bricolage Grotesque display + Plus Jakarta Sans UI + JetBrains Mono */
     --sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-    --font-display: var(--sans);
+    --font-display: 'Bricolage Grotesque', var(--sans);
     --font-sans: var(--sans);
     --font-mono: var(--mono);
     --font-cursive: 'Caveat', 'Dancing Script', cursive;
@@ -193,6 +193,7 @@
     /* Unified Calque Light Tokens — Serene Cool-Neutral 60-30-10 Canvas */
     --velum-bg: #f6f7f9;
     --velum-canvas-bg: #ffffff;
+    --velum-canvas: #ffffff;
     --velum-surface: #ffffff;
     --velum-surface-muted: #f2f4f7;
     --velum-surface-hover: #eaecf0;
@@ -206,18 +207,18 @@
     --velum-ink-secondary: #344054;
     --velum-ink-muted: #525d6d;
 
-    /* Unified Brand Accent (Figma/Miro Precision Indigo) */
-    --velum-accent-brand: #4f46e5;
-    --velum-accent-brand-hover: #4338ca;
-    --velum-accent-brand-soft: rgba(79, 70, 229, 0.08);
+    /* Unified Brand Accent (High-Contrast Precision Cobalt-Indigo) */
+    --velum-accent-brand: #3b4be0;
+    --velum-accent-brand-hover: #2f3ec7;
+    --velum-accent-brand-soft: rgba(59, 75, 224, 0.08);
     --velum-on-accent-brand: #ffffff;
     --velum-accent: #101828;
     --velum-accent-hover: #1d2939;
     --velum-accent-soft: #f2f4f7;
     --velum-accent-ink: #101828;
     --velum-on-accent: #ffffff;
-    --velum-accent-ring: rgba(79, 70, 229, 0.22);
-    --velum-selection-halo: #4f46e5;
+    --velum-accent-ring: rgba(59, 75, 224, 0.24);
+    --velum-selection-halo: #3b4be0;
     --velum-snap-guide: #e11d48;
     --velum-nib: #e11d48;
     --velum-brass: #b45309;
@@ -263,6 +264,7 @@
     /* High-Contrast Monochrome Dark Mode Layering */
     --velum-bg: #0b0b0d;
     --velum-canvas-bg: #0f0f12;
+    --velum-canvas: #0f0f12;
     --velum-surface: #141417;
     --velum-surface-muted: #1b1b20;
     --velum-surface-hover: #242429;
@@ -276,17 +278,17 @@
     --velum-ink-secondary: #d4d4d8;
     --velum-ink-muted: #9ca3af;
 
-    --velum-accent-brand: #818cf8;
-    --velum-accent-brand-hover: #6366f1;
-    --velum-accent-brand-soft: rgba(129, 140, 248, 0.14);
+    --velum-accent-brand: #8090ff;
+    --velum-accent-brand-hover: #99a6ff;
+    --velum-accent-brand-soft: rgba(128, 144, 255, 0.14);
     --velum-on-accent-brand: #0b0b0d;
     --velum-accent: #f4f4f5;
     --velum-accent-hover: #ffffff;
     --velum-accent-soft: #1f1f24;
     --velum-accent-ink: #f4f4f5;
     --velum-on-accent: #0b0b0d;
-    --velum-accent-ring: rgba(129, 140, 248, 0.30);
-    --velum-selection-halo: #818cf8;
+    --velum-accent-ring: rgba(128, 144, 255, 0.30);
+    --velum-selection-halo: #8090ff;
     --velum-snap-guide: #ff3d8b;
     --velum-nib: #ff3d8b;
     --velum-brass: #fbbf24;
@@ -332,16 +334,16 @@
 
   .dark [data-workspace-mode="sketch"],
   [data-workspace-mode="sketch"].dark {
-    --velum-bg: #0a0a0b;
-    --velum-canvas-bg: #0e0e10;
-    --velum-surface: #141416;
-    --velum-border: #27272a;
-    --velum-accent: #c5b0f4;
-    --velum-accent-hover: #d8c8fa;
-    --velum-accent-soft: rgba(197, 176, 244, 0.16);
-    --velum-accent-ink: #d8c8fa;
-    --velum-on-accent: #0a0a0b;
-    --velum-selection-halo: #c5b0f4;
+    --velum-bg: #0b0b0d;
+    --velum-canvas-bg: #0f0f12;
+    --velum-surface: #141417;
+    --velum-border: rgba(255, 255, 255, 0.10);
+    --velum-accent: #f4f4f5;
+    --velum-accent-hover: #ffffff;
+    --velum-accent-soft: #202026;
+    --velum-accent-ink: #f4f4f5;
+    --velum-on-accent: #0b0b0d;
+    --velum-selection-halo: #8090ff;
   }
 
   [data-workspace-mode="sketch"][data-sketch-heading="editorial"] .sketch-heading-font {
@@ -370,17 +372,17 @@
 
   .dark [data-workspace-mode="workshop"],
   [data-workspace-mode="workshop"].dark {
-    --velum-bg: #0a0a0b;
-    --velum-canvas-bg: #0e0e10;
-    --velum-surface: #141416;
-    --velum-surface-muted: #1b1b1f;
-    --velum-border: #27272a;
-    --velum-accent: #dceeb1;
-    --velum-accent-hover: #eaf5cc;
-    --velum-accent-soft: rgba(220, 238, 177, 0.16);
-    --velum-accent-ink: #dceeb1;
-    --velum-on-accent: #0a0a0b;
-    --velum-selection-halo: #dceeb1;
+    --velum-bg: #0b0b0d;
+    --velum-canvas-bg: #0f0f12;
+    --velum-surface: #141417;
+    --velum-surface-muted: #1b1b20;
+    --velum-border: rgba(255, 255, 255, 0.10);
+    --velum-accent: #f4f4f5;
+    --velum-accent-hover: #ffffff;
+    --velum-accent-soft: #202026;
+    --velum-accent-ink: #f4f4f5;
+    --velum-on-accent: #0b0b0d;
+    --velum-selection-halo: #8090ff;
   }
 
   [data-workspace-mode="workshop"] .velum-instrument-rail {
@@ -403,17 +405,17 @@
 
   .dark [data-workspace-mode="pro"],
   [data-workspace-mode="pro"].dark {
-    --velum-bg: #0a0a0b;
-    --velum-canvas-bg: #0e0e10;
-    --velum-surface: #141416;
-    --velum-surface-muted: #1b1b1f;
-    --velum-border: #27272a;
-    --velum-accent: #f3c9b6;
-    --velum-accent-hover: #f8ddd0;
-    --velum-accent-soft: rgba(243, 201, 182, 0.16);
-    --velum-accent-ink: #f3c9b6;
-    --velum-on-accent: #0a0a0b;
-    --velum-selection-halo: #f3c9b6;
+    --velum-bg: #0b0b0d;
+    --velum-canvas-bg: #0f0f12;
+    --velum-surface: #141417;
+    --velum-surface-muted: #1b1b20;
+    --velum-border: rgba(255, 255, 255, 0.10);
+    --velum-accent: #f4f4f5;
+    --velum-accent-hover: #ffffff;
+    --velum-accent-soft: #202026;
+    --velum-accent-ink: #f4f4f5;
+    --velum-on-accent: #0b0b0d;
+    --velum-selection-halo: #8090ff;
   }
 
   [data-workspace-mode="pro"] .velum-instrument-rail {
@@ -643,9 +645,9 @@
   }
 
   h1, h2, h3, .font-display {
-    font-family: var(--sans);
+    font-family: var(--font-display);
     font-feature-settings: "kern" 1;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
 
@@ -833,18 +835,24 @@
 }
 
 .velum-menu-surface {
-  background-color: color-mix(in srgb, var(--velum-surface) 93%, transparent);
-  backdrop-filter: blur(20px) saturate(1.45);
-  -webkit-backdrop-filter: blur(20px) saturate(1.45);
-  border: 1px solid color-mix(in srgb, var(--velum-border-strong) 65%, transparent);
-  box-shadow: var(--velum-shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.72);
-  animation: velum-popover-enter 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  background-color: color-mix(in srgb, var(--velum-surface) 91%, transparent);
+  backdrop-filter: blur(18px) saturate(1.45);
+  -webkit-backdrop-filter: blur(18px) saturate(1.45);
+  border: 1px solid color-mix(in srgb, var(--velum-border-strong) 62%, transparent);
+  box-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.12),
+    0 2px 8px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  animation: oc-pop-in 175ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .dark .velum-menu-surface {
-  background-color: color-mix(in srgb, var(--velum-surface) 91%, transparent);
+  background-color: color-mix(in srgb, var(--velum-surface) 88%, transparent);
   border: 1px solid color-mix(in srgb, var(--velum-border-strong) 75%, transparent);
-  box-shadow: var(--velum-shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.48),
+    0 4px 12px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
 .velum-studio-hairline {
@@ -884,26 +892,24 @@
 
 .velum-paper-blueprint,
 .velum-blueprint-grid {
-  background-color: #f3f6fc;
+  background-color: #f4f6fb;
   background-image:
-    radial-gradient(circle at 85% 15%, rgba(27, 67, 198, 0.075), transparent 52%),
-    linear-gradient(to right, rgba(27, 67, 198, 0.095) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(27, 67, 198, 0.095) 1px, transparent 1px),
-    linear-gradient(to right, rgba(27, 67, 198, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(27, 67, 198, 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 112px 112px, 112px 112px, 28px 28px, 28px 28px;
+    linear-gradient(to right, rgba(59, 75, 224, 0.085) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(59, 75, 224, 0.085) 1px, transparent 1px),
+    linear-gradient(to right, rgba(59, 75, 224, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(59, 75, 224, 0.04) 1px, transparent 1px);
+  background-size: 112px 112px, 112px 112px, 28px 28px, 28px 28px;
 }
 
 .dark .velum-paper-blueprint,
 .dark .velum-blueprint-grid {
-  background-color: #0d1322;
+  background-color: #0e121c;
   background-image:
-    radial-gradient(circle at 85% 15%, rgba(88, 130, 255, 0.14), transparent 52%),
-    linear-gradient(to right, rgba(88, 130, 255, 0.14) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(88, 130, 255, 0.14) 1px, transparent 1px),
-    linear-gradient(to right, rgba(88, 130, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(88, 130, 255, 0.06) 1px, transparent 1px);
-  background-size: 100% 100%, 112px 112px, 112px 112px, 28px 28px, 28px 28px;
+    linear-gradient(to right, rgba(128, 144, 255, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(128, 144, 255, 0.12) 1px, transparent 1px),
+    linear-gradient(to right, rgba(128, 144, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(128, 144, 255, 0.05) 1px, transparent 1px);
+  background-size: 112px 112px, 112px 112px, 28px 28px, 28px 28px;
 }
 
 .velum-paper-isometric {
@@ -1066,19 +1072,18 @@
       border-color 200ms var(--velum-ease);
   }
 
-  /* 5. High-Contrast Obsidian Console Stage (Deep slate contrast showcase) */
+  /* 5. High-Contrast Obsidian Console Stage (Clean graphite architectural grid) */
   .velum-obsidian-stage {
     position: relative;
-    border: 1px solid rgba(132, 162, 255, 0.22);
-    border-radius: 18px;
-    background-color: #0e131e;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    background-color: #111318;
     background-image:
-      radial-gradient(circle at 82% 14%, rgba(88, 130, 255, 0.16), transparent 48%),
-      linear-gradient(to right, rgba(148, 178, 255, 0.05) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(148, 178, 255, 0.05) 1px, transparent 1px);
-    background-size: 100% 100%, 30px 30px, 30px 30px;
-    color: #f3f4f8;
-    box-shadow: 0 18px 44px -14px rgba(10, 14, 24, 0.42);
+      linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    background-size: 32px 32px, 32px 32px;
+    color: #f4f4f5;
+    box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.36);
   }
 
   .velum-drafting-header {
@@ -1223,21 +1228,38 @@
     background-color: var(--velum-accent-brand);
     color: var(--velum-on-accent-brand);
     border: 1px solid transparent;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.16),
+      0 1px 2px rgba(15, 23, 42, 0.14);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 5px;
     white-space: nowrap;
     cursor: pointer;
-    transition: background-color 140ms var(--velum-ease), transform 110ms var(--velum-ease);
+    transition:
+      background-color 160ms var(--oc-ease-out),
+      box-shadow 160ms var(--oc-ease-out),
+      filter 160ms var(--oc-ease-out),
+      transform 120ms var(--oc-push-spring);
   }
 
   .calque-btn-primary:hover {
     background-color: var(--velum-accent-brand-hover);
+    filter: brightness(1.03);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.18),
+      0 2px 6px rgba(15, 23, 42, 0.18);
   }
 
   .calque-btn-primary:active {
-    transform: scale(0.98);
+    transform: scale(0.985);
+    filter: brightness(0.97);
+    box-shadow:
+      inset 0 1px 2px rgba(0, 0, 0, 0.22),
+      0 1px 1px rgba(15, 23, 42, 0.1);
   }
 
   .calque-btn-secondary {
@@ -1250,18 +1272,35 @@
     background-color: var(--velum-surface);
     color: var(--velum-ink);
     border: 1px solid var(--velum-border);
+    box-shadow:
+      inset 0 1px 0 var(--oc-raise-lip),
+      inset 0 -1px 0 var(--oc-raise-shade),
+      0 1px 2px rgba(15, 23, 42, 0.05);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
     white-space: nowrap;
     cursor: pointer;
-    transition: background-color 140ms var(--velum-ease), border-color 140ms var(--velum-ease), transform 110ms var(--velum-ease);
+    transition:
+      background-color 160ms var(--oc-ease-out),
+      border-color 160ms var(--oc-ease-out),
+      box-shadow 160ms var(--oc-ease-out),
+      transform 120ms var(--oc-push-spring);
   }
 
   .calque-btn-secondary:hover {
     background-color: var(--velum-surface-muted);
     border-color: var(--velum-border-strong);
+    box-shadow:
+      inset 0 1px 0 var(--oc-raise-lip),
+      inset 0 -1px 0 var(--oc-raise-shade),
+      0 2px 5px rgba(15, 23, 42, 0.07);
+  }
+
+  .calque-btn-secondary:active {
+    transform: scale(0.985);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.09);
   }
 
   .calque-icon-btn {
@@ -1271,18 +1310,28 @@
     background-color: var(--velum-surface);
     color: var(--velum-ink-secondary);
     border: 1px solid var(--velum-border);
+    box-shadow: inset 0 1px 0 var(--oc-raise-lip), 0 1px 2px rgba(15, 23, 42, 0.04);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
     cursor: pointer;
-    transition: background-color 140ms var(--velum-ease), color 140ms var(--velum-ease), transform 110ms var(--velum-ease);
+    transition:
+      background-color 140ms var(--oc-ease-out),
+      color 140ms var(--oc-ease-out),
+      border-color 140ms var(--oc-ease-out),
+      box-shadow 140ms var(--oc-ease-out),
+      transform 120ms var(--oc-push-spring);
   }
 
   .calque-icon-btn:hover {
     background-color: var(--velum-surface-muted);
     color: var(--velum-ink);
     border-color: var(--velum-border-strong);
+  }
+
+  .calque-icon-btn:active {
+    transform: scale(0.96);
   }
 }
 
@@ -1455,37 +1504,27 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
-/* Luminous soft card for showcase items (no heavy rigid borders) */
+/* Luminous soft card for showcase items (crisp hairline border, restrained elevation) */
 .velum-luminous-plate {
   position: relative;
-  border-radius: 20px;
+  border-radius: 14px;
   background-color: var(--velum-surface);
-  border: 1px solid color-mix(in srgb, var(--velum-border) 60%, transparent);
-  box-shadow:
-    0 2px 8px -2px rgba(18, 20, 23, 0.035),
-    0 12px 28px -6px rgba(18, 20, 23, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
-  transition: transform 220ms var(--velum-ease), box-shadow 220ms var(--velum-ease), border-color 220ms var(--velum-ease);
+  border: 1px solid var(--velum-border);
+  box-shadow: var(--velum-shadow-sm);
+  transition: transform 180ms var(--velum-ease), box-shadow 180ms var(--velum-ease), border-color 180ms var(--velum-ease);
 }
 .velum-luminous-plate:hover {
-  transform: translate3d(0, -2.5px, 0);
-  border-color: color-mix(in srgb, var(--velum-accent) 35%, var(--velum-border));
-  box-shadow:
-    0 6px 18px -3px rgba(27, 67, 198, 0.08),
-    0 20px 42px -10px rgba(18, 20, 23, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transform: translate3d(0, -1.5px, 0);
+  border-color: var(--velum-border-strong);
+  box-shadow: var(--velum-shadow-md);
 }
 .dark .velum-luminous-plate {
-  border-color: color-mix(in srgb, var(--velum-border-strong) 50%, transparent);
-  box-shadow:
-    0 8px 24px -6px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-color: var(--velum-border);
+  box-shadow: none;
 }
 .dark .velum-luminous-plate:hover {
-  border-color: color-mix(in srgb, var(--velum-accent) 50%, var(--velum-border-strong));
-  box-shadow:
-    0 12px 32px -8px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(88, 130, 255, 0.16);
+  border-color: var(--velum-border-strong);
+  box-shadow: var(--velum-shadow-md);
 }
 
 /* ============================================================================
@@ -2073,29 +2112,29 @@ textarea:focus-visible,
 
 /* Typography Scale */
 .figma-display-xl {
-  font-family: var(--sans);
+  font-family: var(--font-display);
   font-size: clamp(2.25rem, 3.8vw, 3.35rem); /* 36px -> 54px balanced editorial scale */
   font-weight: 600;
-  line-height: 1.08;
-  letter-spacing: -0.028em;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
 .figma-display-lg {
-  font-family: var(--sans);
+  font-family: var(--font-display);
   font-size: clamp(1.875rem, 3vw, 2.75rem); /* 30px -> 44px */
   font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.024em;
+  line-height: 1.08;
+  letter-spacing: -0.026em;
   text-wrap: balance;
 }
 
 .figma-section-heading {
-  font-family: var(--sans);
+  font-family: var(--font-display);
   font-size: clamp(1.5rem, 2.8vw, 2.5rem); /* 24px -> 40px */
   font-weight: 600;
   line-height: 1.1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.022em;
   text-wrap: balance;
 }
 
@@ -2212,19 +2251,19 @@ textarea:focus-visible,
 }
 
 .figma-btn-primary {
-  background-color: #4f46e5;
-  color: #ffffff;
+  background-color: var(--velum-accent-brand);
+  color: var(--velum-on-accent-brand);
   border: 1px solid transparent;
 }
 .figma-btn-primary:hover {
-  background-color: #4338ca;
+  background-color: var(--velum-accent-brand-hover);
 }
 .dark .figma-btn-primary {
-  background-color: #4f46e5;
-  color: #ffffff;
+  background-color: var(--velum-accent-brand);
+  color: var(--velum-on-accent-brand);
 }
 .dark .figma-btn-primary:hover {
-  background-color: #4338ca;
+  background-color: var(--velum-accent-brand-hover);
 }
 
 .figma-btn-primary-fixed {
@@ -2331,8 +2370,8 @@ textarea:focus-visible,
     transition: border-color 150ms ease, box-shadow 150ms ease;
   }
   .figma-input:focus {
-    border-color: #4f46e5;
-    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+    border-color: var(--velum-accent-brand);
+    box-shadow: 0 0 0 3px var(--velum-accent-ring);
   }
   .dark .figma-input {
     background-color: var(--velum-surface);
@@ -2340,8 +2379,8 @@ textarea:focus-visible,
     color: var(--velum-ink);
   }
   .dark .figma-input:focus {
-    border-color: #818cf8;
-    box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.22);
+    border-color: var(--velum-accent-brand);
+    box-shadow: 0 0 0 3px var(--velum-accent-ring);
   }
 }
 
@@ -2742,8 +2781,597 @@ textarea:focus-visible,
   }
 }
 
+/* ============================================================================
+ * ONE & COMPASS — TACTILE MOTION, PHYSICS & INTERACTIVE COMPONENT SYSTEM
+ * Integrated globally across Light and Dark surfaces.
+ * ============================================================================ */
+@property --oc-orb-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
 
+:root {
+  --oc-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --oc-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --oc-ease-exit: cubic-bezier(0.4, 0, 0.6, 1);
+  --oc-push-spring: cubic-bezier(0.22, 1.32, 0.36, 1);
+  --oc-tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --oc-tabs-duration: 240ms;
+  --oc-toggle-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --oc-toggle-dur: 220ms;
+  --oc-toggle-grow: 5px;
+  --oc-check-ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --oc-toast-morph-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --oc-raise-lip: rgba(255, 255, 255, 0.72);
+  --oc-raise-shade: rgba(15, 23, 42, 0.08);
+  --oc-raise-rim: rgba(15, 23, 42, 0.12);
+}
 
+.dark {
+  --oc-raise-lip: rgba(255, 255, 255, 0.11);
+  --oc-raise-shade: rgba(0, 0, 0, 0.34);
+  --oc-raise-rim: rgba(255, 255, 255, 0.14);
+}
 
+/* Specular Raised Surface & Tactile Active Compression */
+.t-raise {
+  box-shadow:
+    inset 0 1px 0 var(--oc-raise-lip),
+    inset 0 -1px 0 var(--oc-raise-shade),
+    0 1px 2px rgba(15, 23, 42, 0.06);
+  transition:
+    transform 130ms var(--oc-push-spring),
+    box-shadow 160ms var(--oc-ease-out),
+    filter 160ms var(--oc-ease-out),
+    background-color 160ms var(--oc-ease-out),
+    border-color 160ms var(--oc-ease-out);
+}
+.t-raise:hover:not(:disabled) {
+  filter: brightness(1.025);
+  box-shadow:
+    inset 0 1px 0 var(--oc-raise-lip),
+    inset 0 -1px 0 var(--oc-raise-shade),
+    0 2px 7px rgba(15, 23, 42, 0.1);
+}
+.t-raise:active:not(:disabled) {
+  transform: scale(0.985);
+  box-shadow: inset 0 1px 2px var(--oc-raise-shade);
+}
 
+/* 3D Bevel Physical Push Button */
+.oc-btn-push {
+  transform: translateY(0);
+  box-shadow:
+    0 3px 0 0 rgba(15, 23, 42, 0.24),
+    0 4px 10px -2px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition:
+    transform 130ms var(--oc-push-spring),
+    box-shadow 130ms var(--oc-ease-out),
+    filter 150ms var(--oc-ease-out);
+}
+.oc-btn-push:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 4px 0 0 rgba(15, 23, 42, 0.26),
+    0 6px 14px -2px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.oc-btn-push:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 0 rgba(15, 23, 42, 0.26),
+    inset 0 1px 1px rgba(0, 0, 0, 0.16);
+}
+.dark .oc-btn-push {
+  box-shadow:
+    0 3px 0 0 rgba(0, 0, 0, 0.52),
+    0 5px 14px -2px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.dark .oc-btn-push:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 rgba(0, 0, 0, 0.52);
+}
 
+/* Gliding Segment / Tab Indicator ([data-slot="tabs-indicator"]) */
+.oc-sliding-tabs {
+  position: relative;
+}
+[data-slot="tabs-indicator"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 6px;
+  background-color: var(--velum-segment-active);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.06),
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    transform var(--oc-tabs-duration) var(--oc-tabs-ease),
+    width var(--oc-tabs-duration) var(--oc-tabs-ease),
+    height var(--oc-tabs-duration) var(--oc-tabs-ease),
+    opacity 150ms ease;
+}
+.dark [data-slot="tabs-indicator"] {
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Clip-Path Stretching Toggle Switch */
+.oc-toggle {
+  --oc-track-w: 38px;
+  --oc-track-h: 22px;
+  --oc-thumb-size: 18px;
+  --oc-pad: 2px;
+  --oc-grow: 0px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: var(--oc-track-w);
+  height: var(--oc-track-h);
+  border-radius: 999px;
+  background-color: var(--velum-border-strong);
+  border: 1px solid color-mix(in srgb, var(--velum-border-strong) 80%, transparent);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.12);
+  cursor: pointer;
+  transition:
+    background-color var(--oc-toggle-dur) var(--oc-toggle-ease),
+    border-color var(--oc-toggle-dur) var(--oc-toggle-ease),
+    box-shadow var(--oc-toggle-dur) var(--oc-toggle-ease);
+}
+.oc-toggle[data-size="sm"] {
+  --oc-track-w: 34px;
+  --oc-track-h: 19px;
+  --oc-thumb-size: 15px;
+}
+.oc-toggle[aria-checked="true"],
+.oc-toggle[data-checked="true"] {
+  background-color: var(--velum-accent-brand);
+  border-color: var(--velum-accent-brand);
+}
+.oc-toggle:hover:not(:disabled),
+.oc-toggle:focus-visible:not(:disabled) {
+  --oc-grow: var(--oc-toggle-grow);
+}
+.oc-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.oc-toggle-thumb {
+  position: absolute;
+  top: 50%;
+  left: var(--oc-pad);
+  width: calc(var(--oc-thumb-size) + var(--oc-grow));
+  height: var(--oc-thumb-size);
+  transform: translate3d(0, -50%, 0);
+  border-radius: 999px;
+  background-color: #ffffff;
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.24),
+    0 0 0 0.5px rgba(15, 23, 42, 0.08);
+  transition:
+    left var(--oc-toggle-dur) var(--oc-toggle-ease),
+    width var(--oc-toggle-dur) var(--oc-toggle-ease),
+    transform var(--oc-toggle-dur) var(--oc-toggle-ease);
+}
+.oc-toggle[aria-checked="true"] .oc-toggle-thumb,
+.oc-toggle[data-checked="true"] .oc-toggle-thumb {
+  left: calc(var(--oc-track-w) - var(--oc-pad) - var(--oc-thumb-size) - var(--oc-grow) - 2px);
+}
+.oc-toggle:active:not(:disabled) {
+  --oc-grow: calc(var(--oc-toggle-grow) + 1.5px);
+}
+
+/* Animated SVG Path-Draw Checkbox */
+.oc-check-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  border: 1.5px solid var(--velum-border-strong);
+  background-color: var(--velum-surface);
+  color: var(--velum-on-accent-brand);
+  box-shadow: inset 0 1px 0 var(--oc-raise-lip);
+  transition:
+    background-color 170ms var(--oc-ease-out),
+    border-color 170ms var(--oc-ease-out),
+    transform 120ms var(--oc-push-spring);
+}
+.oc-check-box[data-checked="true"] {
+  background-color: var(--velum-accent-brand);
+  border-color: var(--velum-accent-brand);
+}
+.oc-check-box:active {
+  transform: scale(0.92);
+}
+.oc-check-path {
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 260ms var(--oc-check-ease),
+    opacity 140ms ease;
+}
+.oc-check-box[data-checked="true"] .oc-check-path {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+/* Directional Perspective Popover & Floating Paper Surface */
+@keyframes oc-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes oc-popover-flip-in {
+  from {
+    opacity: 0;
+    transform: perspective(600px) rotateX(var(--oc-flip-x, -7deg)) rotateY(var(--oc-flip-y, 0deg)) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(600px) rotateX(0deg) rotateY(0deg) scale(1);
+  }
+}
+
+.oc-floating-paper {
+  background-color: color-mix(in srgb, var(--velum-surface) 92%, transparent);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--velum-border-strong) 72%, transparent);
+  box-shadow:
+    0 14px 36px rgba(15, 23, 42, 0.14),
+    0 3px 10px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+.dark .oc-floating-paper {
+  background-color: color-mix(in srgb, var(--velum-surface) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--velum-border-strong) 78%, transparent);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.54),
+    0 4px 12px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.oc-popover-panel {
+  transform-origin: top center;
+  animation: oc-popover-flip-in 185ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.oc-popover-panel[data-side="bottom"] {
+  --oc-flip-x: -7deg;
+  --oc-flip-y: 0deg;
+  transform-origin: top center;
+}
+.oc-popover-panel[data-side="top"] {
+  --oc-flip-x: 7deg;
+  --oc-flip-y: 0deg;
+  transform-origin: bottom center;
+}
+.oc-popover-panel[data-side="left"] {
+  --oc-flip-x: 0deg;
+  --oc-flip-y: -7deg;
+  transform-origin: right center;
+}
+.oc-popover-panel[data-side="right"] {
+  --oc-flip-x: 0deg;
+  --oc-flip-y: 7deg;
+  transform-origin: left center;
+}
+
+/* Command Palette Overlay, Dialog & Gliding Active Row Highlight */
+@keyframes oc-overlay-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes oc-dialog-scale-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.oc-command-overlay {
+  animation: oc-overlay-fade 150ms var(--oc-ease-out) both;
+}
+.oc-command-dialog {
+  animation: oc-dialog-scale-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.oc-command-active-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 7px;
+  background-color: var(--velum-surface-muted);
+  border: 1px solid var(--velum-border);
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    width 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    height 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 120ms ease;
+}
+
+/* Docked & Floating Toast Stack */
+@keyframes oc-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.95);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+@keyframes oc-toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+.oc-toast-stack {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 140;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(380px, calc(100vw - 24px));
+  pointer-events: none;
+}
+.oc-toast-item {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 240px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--velum-surface) 94%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid var(--velum-border-strong);
+  box-shadow:
+    0 14px 30px rgba(15, 23, 42, 0.14),
+    0 2px 6px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 var(--oc-raise-lip);
+  animation: oc-toast-enter 220ms var(--oc-toast-morph-ease) both;
+}
+.dark .oc-toast-item {
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.54),
+    0 3px 10px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.oc-toast-item.oc-toast-exit {
+  animation: oc-toast-out 170ms var(--oc-ease-exit) both;
+}
+
+/* Dotted Rail Divider (.nav-rule) */
+.oc-nav-rule {
+  width: 1px;
+  background-image: linear-gradient(to bottom, var(--velum-border-strong) 1px, transparent 1px);
+  background-size: 1px 5px;
+  background-repeat: repeat-y;
+}
+
+/* Card Pointer Glare Tracking */
+.oc-card-glare {
+  position: relative;
+  overflow: hidden;
+  --oc-gx: 50%;
+  --oc-gy: 50%;
+}
+.oc-card-glare::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--oc-gx) var(--oc-gy),
+    rgba(255, 255, 255, 0.36),
+    transparent 58%
+  );
+  transition: opacity 220ms var(--oc-ease-out);
+}
+.dark .oc-card-glare::after {
+  background: radial-gradient(
+    420px circle at var(--oc-gx) var(--oc-gy),
+    rgba(255, 255, 255, 0.08),
+    transparent 58%
+  );
+}
+.oc-card-glare:hover::after {
+  opacity: 1;
+}
+
+/* Smooth Skeleton Blur-to-Sharp Reveal */
+@keyframes oc-skel-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.oc-skel-bar {
+  background: linear-gradient(
+    90deg,
+    var(--velum-surface-muted) 20%,
+    color-mix(in srgb, var(--velum-surface) 85%, var(--velum-surface-muted)) 50%,
+    var(--velum-surface-muted) 80%
+  );
+  background-size: 200% 100%;
+  animation: oc-skel-shimmer 1.6s linear infinite;
+}
+.oc-skel-reveal {
+  animation: oc-blur-unveil 240ms var(--oc-ease-out) both;
+}
+@keyframes oc-blur-unveil {
+  from {
+    opacity: 0.45;
+    filter: blur(2.5px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+/* 3-Dot AI / Thinking Bounce */
+@keyframes oc-dot-bounce {
+  0%, 80%, 100% {
+    transform: translateY(0) scale(0.85);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-3.5px) scale(1);
+    opacity: 1;
+  }
+}
+.oc-msg-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+}
+.oc-msg-dot {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 999px;
+  background-color: currentColor;
+  animation: oc-dot-bounce 0.85s ease-in-out infinite;
+}
+.oc-msg-dot:nth-child(2) { animation-delay: 0.14s; }
+.oc-msg-dot:nth-child(3) { animation-delay: 0.28s; }
+
+/* Stirring AI OKLCH Gradient Orb */
+@keyframes oc-orb-spin {
+  to { --oc-orb-angle: 360deg; }
+}
+.oc-editor-orb {
+  display: inline-block;
+  border-radius: 999px;
+  background: conic-gradient(
+    from var(--oc-orb-angle),
+    oklch(0.68 0.17 255),
+    oklch(0.72 0.15 200),
+    oklch(0.74 0.14 310),
+    oklch(0.68 0.17 255)
+  );
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.55), 0 0 0 1px rgba(15, 23, 42, 0.08);
+  transition: filter 220ms ease, transform 220ms var(--oc-ease-out);
+}
+.oc-editor-orb[data-stirring="true"] {
+  animation: oc-orb-spin 2.4s linear infinite;
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.7),
+    0 0 12px color-mix(in srgb, var(--velum-accent-brand) 42%, transparent);
+}
+
+/* Validation Input Shake */
+@keyframes oc-input-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+.oc-input-shake {
+  animation: oc-input-shake 320ms var(--oc-ease-out) both;
+}
+
+/* Smooth Grid Accordion Transition */
+.oc-accordion-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms var(--oc-ease-out);
+}
+.oc-accordion-body[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.oc-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Animated Sound Icon Waves & Slash */
+.oc-sound-wave,
+.oc-sound-slash {
+  transition: opacity 180ms var(--oc-ease-out), transform 180ms var(--oc-ease-out);
+}
+[data-muted="true"] .oc-sound-wave {
+  opacity: 0;
+  transform: scale(0.7);
+}
+[data-muted="false"] .oc-sound-slash {
+  opacity: 0;
+  transform: scale(0.75);
+}
+
+/* Reduced motion & accessibility compliance for all One & Compass animations */
+@media (prefers-reduced-motion: reduce) {
+  .t-raise,
+  .oc-btn-push,
+  [data-slot="tabs-indicator"],
+  .oc-toggle,
+  .oc-toggle-thumb,
+  .oc-check-box,
+  .oc-check-path,
+  .oc-popover-panel,
+  .oc-floating-paper,
+  .oc-command-overlay,
+  .oc-command-dialog,
+  .oc-command-active-indicator,
+  .oc-toast-item,
+  .oc-card-glare::after,
+  .oc-skel-bar,
+  .oc-skel-reveal,
+  .oc-msg-dot,
+  .oc-editor-orb,
+  .oc-input-shake,
+  .oc-accordion-body {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+:root[data-motion-level="reduced"] .t-raise,
+:root[data-motion-level="reduced"] .oc-btn-push,
+:root[data-motion-level="reduced"] [data-slot="tabs-indicator"],
+:root[data-motion-level="reduced"] .oc-toggle,
+:root[data-motion-level="reduced"] .oc-toggle-thumb,
+:root[data-motion-level="reduced"] .oc-popover-panel,
+:root[data-motion-level="reduced"] .oc-command-overlay,
+:root[data-motion-level="reduced"] .oc-command-dialog,
+:root[data-motion-level="reduced"] .oc-toast-item,
+:root[data-motion-level="reduced"] .oc-msg-dot,
+:root[data-motion-level="reduced"] .oc-editor-orb,
+:root[data-motion-level="reduced"] .oc-accordion-body {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
+}

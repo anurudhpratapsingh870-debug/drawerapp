@@ -18,6 +18,17 @@ import { ServerYjsRoomStore } from './src/utils/serverYjsRoomStore.ts';
 import { ServerBlobStore } from './src/utils/serverBlobStore.ts';
 import { safeAtomicWriteFile } from './src/utils/serverAtomicWrite.ts';
 import { registerStudioAiRoutes } from './server/routes/studioAiRoutes.ts';
+import { registerCreativeAiRoutes } from './server/routes/creativeAiRoutes.ts';
+import {
+  getCooledDownGeminiModels,
+  isGeminiTransientError,
+  markGeminiModelCooldown,
+} from './server/ai/providerRouter.ts';
+import {
+  type AiSpeedProfile,
+  normalizeAiSpeedProfile,
+  orderGeminiModelsForExecution,
+} from './src/utils/aiProviderLayer.ts';
 import { registerDeckLiveRoutes } from './server/routes/deckLiveRoutes.ts';
 import { registerPhase1ApiRoutes } from './server/routes/phase1ApiRoutes.ts';
 import { registerPhase2DiagramRoutes } from './server/routes/phase2DiagramRoutes.ts';
@@ -121,16 +132,31 @@ async function withGeminiRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise
 async function withGeminiModelRetry<T>(
   fn: (model: string) => Promise<T>,
   primaryModel = 'gemini-4-hydrogen',
-  fallbackModel = 'gemini-3.5-flash-lite'
+  _fallbackModel = 'gemini-3.5-flash-lite',
+  speedProfile: AiSpeedProfile = 'auto'
 ): Promise<T> {
-  try {
-    return await withGeminiRetry(() => fn(primaryModel), 1);
-  } catch (err) {
-    if (isRetryableGeminiError(err) && primaryModel !== fallbackModel) {
-      return await withGeminiRetry(() => fn(fallbackModel), 1);
+  const chain = orderGeminiModelsForExecution({
+    complexity: speedProfile === 'fast' ? 'simple' : 'standard',
+    speedProfile,
+    configuredOverride: primaryModel,
+    cooledDownModels: getCooledDownGeminiModels(),
+  });
+  let lastError: unknown;
+  for (let i = 0; i < chain.length; i++) {
+    const candidate = chain[i];
+    try {
+      return await withGeminiRetry(() => fn(candidate), 1);
+    } catch (err) {
+      lastError = err;
+      if (isGeminiTransientError(err)) {
+        markGeminiModelCooldown(candidate);
+      }
+      if (i === chain.length - 1 || !isRetryableGeminiError(err) && !isGeminiTransientError(err)) {
+        throw err;
+      }
     }
-    throw err;
   }
+  throw lastError;
 }
 
 function extractCleanErrorMessage(err: unknown, fallback: string): string {
@@ -864,6 +890,9 @@ async function startServer() {
       const nodeCountHint =
         complexity === 'concise' ? '4 to 5 nodes' : complexity === 'microservices' ? '7 to 10 nodes' : '5 to 7 nodes';
 
+      const reqSpeedProfile = normalizeAiSpeedProfile(
+        (req.body as { speedProfile?: unknown })?.speedProfile ?? req.headers['x-calque-ai-speed']
+      );
       const response = await withGeminiModelRetry((model) =>
         ai.models.generateContent({
           model,
@@ -916,7 +945,10 @@ Return both valid Mermaid flowchart code (starting with "flowchart ${direction}"
               required: ['title', 'mermaidSyntax', 'nodes', 'edges'],
             },
           },
-        })
+        }),
+        aiAuth.modelName,
+        undefined,
+        reqSpeedProfile
       );
 
       const rawText = (response.text ?? '{}').trim();
@@ -969,6 +1001,9 @@ Return both valid Mermaid flowchart code (starting with "flowchart ${direction}"
       const targetLang = parameters?.targetLanguage || 'react-tailwind';
       const theme = parameters?.theme || 'light';
 
+      const reqSpeedProfile = normalizeAiSpeedProfile(
+        (req.body as { speedProfile?: unknown })?.speedProfile ?? req.headers['x-calque-ai-speed']
+      );
       const response = await withGeminiModelRetry((model) =>
         ai.models.generateContent({
           model,
@@ -999,7 +1034,10 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
               required: ['languageLabel', 'sourceCode', 'htmlPreview'],
             },
           },
-        })
+        }),
+        aiAuth.modelName,
+        undefined,
+        reqSpeedProfile
       );
 
       const rawText = (response.text ?? '{}').trim();
@@ -1051,6 +1089,9 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
           ? 'Collab Workshop Mode: favor colorful sticky notes (sticky), 2x2 matrices (matrix), and checklist action cards (checklist).'
           : 'Architecture Pro Studio Mode: favor C4 multi-slot cards (c4), cloud/infra nodes (gateway, service, database, cache, queue), VPC boundaries (vpc), and elbow connectors.';
 
+      const reqSpeedProfile = normalizeAiSpeedProfile(
+        (req.body as { speedProfile?: unknown })?.speedProfile ?? req.headers['x-calque-ai-speed']
+      );
       const response = await withGeminiModelRetry((model) =>
         ai.models.generateContent({
           model,
@@ -1136,7 +1177,10 @@ User Request: "${prompt}"`,
               required: ['title', 'summary', 'mode', 'newNodes', 'newEdges'],
             },
           },
-        })
+        }),
+        aiAuth.modelName,
+        undefined,
+        reqSpeedProfile
       );
 
       const parsed = JSON.parse((response.text ?? '{}').trim());
@@ -1175,6 +1219,9 @@ User Request: "${prompt}"`,
 
       const hint = typeof body.promptHint === 'string' ? body.promptHint.trim().slice(0, 600) : '';
 
+      const reqSpeedProfile = normalizeAiSpeedProfile(
+        (req.body as { speedProfile?: unknown })?.speedProfile ?? req.headers['x-calque-ai-speed']
+      );
       const response = await withGeminiModelRetry((model) =>
         ai.models.generateContent({
           model,
@@ -1236,7 +1283,10 @@ Preserve spatial layout cleanly so nodes don't overlap, and wire every visible c
               required: ['title', 'summary', 'nodes', 'edges'],
             },
           },
-        })
+        }),
+        aiAuth.modelName,
+        undefined,
+        reqSpeedProfile
       );
 
       const parsed = JSON.parse((response.text ?? '{}').trim());
@@ -1271,6 +1321,9 @@ Preserve spatial layout cleanly so nodes don't overlap, and wire every visible c
       }
       const ai = aiAuth.ai;
 
+      const reqSpeedProfile = normalizeAiSpeedProfile(
+        (req.body as { speedProfile?: unknown })?.speedProfile ?? req.headers['x-calque-ai-speed']
+      );
       const response = await withGeminiModelRetry((model) =>
         ai.models.generateContent({
           model,
@@ -1290,7 +1343,10 @@ SourceId --> AsyncTargetId: Event Label`,
               },
             ],
           },
-        })
+        }),
+        aiAuth.modelName,
+        undefined,
+        reqSpeedProfile
       );
 
       const dslCode = (response.text || '')
@@ -1331,6 +1387,9 @@ SourceId --> AsyncTargetId: Event Label`,
       }
       const ai = aiAuth.ai;
 
+      const reqSpeedProfile = normalizeAiSpeedProfile(
+        (req.body as { speedProfile?: unknown })?.speedProfile ?? req.headers['x-calque-ai-speed']
+      );
       if (task === 'audit') {
         if (nodes.length === 0) {
           res.status(400).json({ error: 'Add architecture nodes onto the canvas before auditing.' });
@@ -1375,7 +1434,10 @@ Pin each finding to an exact "nodeId" from Nodes and provide a concrete 1-click 
                 required: ['summary', 'findings'],
               },
             },
-          })
+          }),
+          aiAuth.modelName,
+          undefined,
+          reqSpeedProfile
         );
         res.json(JSON.parse((response.text ?? '{}').trim()));
         return;
@@ -1426,7 +1488,10 @@ Stickies: ${JSON.stringify(stickies)}`,
                 required: ['summary', 'clusters', 'checklistTitle', 'checklistItems'],
               },
             },
-          })
+          }),
+          aiAuth.modelName,
+          undefined,
+          reqSpeedProfile
         );
         res.json(JSON.parse((response.text ?? '{}').trim()));
         return;
@@ -1454,7 +1519,10 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
               required: ['title', 'markdownRfc'],
             },
           },
-        })
+        }),
+        aiAuth.modelName,
+        undefined,
+        reqSpeedProfile
       );
       res.json(JSON.parse((response.text ?? '{}').trim()));
     } catch (err: unknown) {
@@ -2089,12 +2157,17 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
             },
           },
         });
-        // Default to gemini-4-hydrogen (upgrade any legacy 2.5/1.5 defaults automatically)
+        // Order model via unified free-tier auto-fallback chain
+        const reqSpeedProfile = normalizeAiSpeedProfile(
+          (req.body as { speedProfile?: unknown })?.speedProfile ?? req.headers['x-calque-ai-speed']
+        );
         const requestedModel = (aiConfig.model || '').trim();
-        const modelName =
-          !requestedModel || /^gemini-(1\.5|2\.0|2\.5)/i.test(requestedModel)
-            ? 'gemini-4-hydrogen'
-            : requestedModel;
+        const modelName = orderGeminiModelsForExecution({
+          complexity: 'standard',
+          speedProfile: reqSpeedProfile,
+          configuredOverride: requestedModel,
+          cooledDownModels: getCooledDownGeminiModels(),
+        })[0];
         const providerBadge = aiConfig.customApiKey
           ? `Gemini (${modelName}) · BYOK`
           : `Gemini (${modelName})`;
@@ -2136,34 +2209,38 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
                   ? 'Rewrite each card in clear, decisive executive summary tone (action-oriented, concise, zero fluff).'
                   : `Translate each card naturally and accurately into ${langNames[targetLang]} (${targetLang}). Do NOT prefix with [${targetLang}].`;
 
-              const resp = await withGeminiRetry(() =>
-                ai.models.generateContent({
-                  model: modelName,
-                  contents: `You are a collaborative workshop facilitator assistant.\nTask: ${directive}\nAdditional user guidance: ${prompt || 'None'}\nCards to transform (return EVERY id exactly as provided):\n${JSON.stringify(
-                    textTargets.map((t) => ({ id: t.id, text: t.text || '' }))
-                  )}`,
-                  config: {
-                    responseMimeType: 'application/json',
-                    responseSchema: {
-                      type: Type.OBJECT,
-                      properties: {
-                        summary: { type: Type.STRING },
-                        edits: {
-                          type: Type.ARRAY,
-                          items: {
-                            type: Type.OBJECT,
-                            properties: {
-                              id: { type: Type.STRING },
-                              after: { type: Type.STRING },
+              const resp = await withGeminiModelRetry(
+                (activeModel) =>
+                  ai.models.generateContent({
+                    model: activeModel,
+                    contents: `You are a collaborative workshop facilitator assistant.\nTask: ${directive}\nAdditional user guidance: ${prompt || 'None'}\nCards to transform (return EVERY id exactly as provided):\n${JSON.stringify(
+                      textTargets.map((t) => ({ id: t.id, text: t.text || '' }))
+                    )}`,
+                    config: {
+                      responseMimeType: 'application/json',
+                      responseSchema: {
+                        type: Type.OBJECT,
+                        properties: {
+                          summary: { type: Type.STRING },
+                          edits: {
+                            type: Type.ARRAY,
+                            items: {
+                              type: Type.OBJECT,
+                              properties: {
+                                id: { type: Type.STRING },
+                                after: { type: Type.STRING },
+                              },
+                              required: ['id', 'after'],
                             },
-                            required: ['id', 'after'],
                           },
                         },
+                        required: ['summary', 'edits'],
                       },
-                      required: ['summary', 'edits'],
                     },
-                  },
-                })
+                  }),
+                modelName,
+                undefined,
+                reqSpeedProfile
               );
 
               const parsed = JSON.parse(resp.text || '{}') as {
@@ -2187,23 +2264,27 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
               }
             }
           } else if (action === 'extract-actions') {
-            const resp = await withGeminiRetry(() =>
-              ai.models.generateContent({
-                model: modelName,
-                contents: `Extract 4 to 6 concrete, owner-ready workshop action items from these board items.\nUser goal: ${prompt || 'Synthesize next steps'}\nBoard content:\n${JSON.stringify(contextSnippets)}`,
-                config: {
-                  responseMimeType: 'application/json',
-                  responseSchema: {
-                    type: Type.OBJECT,
-                    properties: {
-                      title: { type: Type.STRING },
-                      summary: { type: Type.STRING },
-                      items: { type: Type.ARRAY, items: { type: Type.STRING } },
+            const resp = await withGeminiModelRetry(
+              (activeModel) =>
+                ai.models.generateContent({
+                  model: activeModel,
+                  contents: `Extract 4 to 6 concrete, owner-ready workshop action items from these board items.\nUser goal: ${prompt || 'Synthesize next steps'}\nBoard content:\n${JSON.stringify(contextSnippets)}`,
+                  config: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                      type: Type.OBJECT,
+                      properties: {
+                        title: { type: Type.STRING },
+                        summary: { type: Type.STRING },
+                        items: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      },
+                      required: ['title', 'summary', 'items'],
                     },
-                    required: ['title', 'summary', 'items'],
                   },
-                },
-              })
+                }),
+              modelName,
+              undefined,
+              reqSpeedProfile
             );
             const parsed = JSON.parse(resp.text || '{}') as {
               title?: string;
@@ -2242,22 +2323,26 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
               scopedEls.find((e) => e.type !== 'arrow' && e.type !== 'line' && e.type !== 'frame') ||
               scopedEls[0];
             const topic = (anchor?.text || prompt || 'Workshop Strategy').split('\n')[0];
-            const resp = await withGeminiRetry(() =>
-              ai.models.generateContent({
-                model: modelName,
-                contents: `Generate 4 distinct, concrete, non-generic mind map sub-branches expanding on the topic "${topic}".\nExtra prompt: ${prompt || 'None'}\nBoard context:\n${JSON.stringify(contextSnippets.slice(0, 12))}`,
-                config: {
-                  responseMimeType: 'application/json',
-                  responseSchema: {
-                    type: Type.OBJECT,
-                    properties: {
-                      summary: { type: Type.STRING },
-                      branches: { type: Type.ARRAY, items: { type: Type.STRING } },
+            const resp = await withGeminiModelRetry(
+              (activeModel) =>
+                ai.models.generateContent({
+                  model: activeModel,
+                  contents: `Generate 4 distinct, concrete, non-generic mind map sub-branches expanding on the topic "${topic}".\nExtra prompt: ${prompt || 'None'}\nBoard context:\n${JSON.stringify(contextSnippets.slice(0, 12))}`,
+                  config: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                      type: Type.OBJECT,
+                      properties: {
+                        summary: { type: Type.STRING },
+                        branches: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      },
+                      required: ['summary', 'branches'],
                     },
-                    required: ['summary', 'branches'],
                   },
-                },
-              })
+                }),
+              modelName,
+              undefined,
+              reqSpeedProfile
             );
             const parsed = JSON.parse(resp.text || '{}') as { summary?: string; branches?: string[] };
             const branches = (parsed.branches || []).map((b) => b.trim()).filter(Boolean).slice(0, 5);
@@ -2313,26 +2398,30 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
             }
           } else if (action === 'generate-table') {
             const topic = prompt || 'Workshop Decision Matrix';
-            const resp = await withGeminiRetry(() =>
-              ai.models.generateContent({
-                model: modelName,
-                contents: `Create a structured 4-column workshop table (1 header row + 4 concise data rows) for "${topic}".\nBoard context:\n${JSON.stringify(contextSnippets.slice(0, 14))}`,
-                config: {
-                  responseMimeType: 'application/json',
-                  responseSchema: {
-                    type: Type.OBJECT,
-                    properties: {
-                      title: { type: Type.STRING },
-                      summary: { type: Type.STRING },
-                      rows: {
-                        type: Type.ARRAY,
-                        items: { type: Type.ARRAY, items: { type: Type.STRING } },
+            const resp = await withGeminiModelRetry(
+              (activeModel) =>
+                ai.models.generateContent({
+                  model: activeModel,
+                  contents: `Create a structured 4-column workshop table (1 header row + 4 concise data rows) for "${topic}".\nBoard context:\n${JSON.stringify(contextSnippets.slice(0, 14))}`,
+                  config: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                      type: Type.OBJECT,
+                      properties: {
+                        title: { type: Type.STRING },
+                        summary: { type: Type.STRING },
+                        rows: {
+                          type: Type.ARRAY,
+                          items: { type: Type.ARRAY, items: { type: Type.STRING } },
+                        },
                       },
+                      required: ['title', 'summary', 'rows'],
                     },
-                    required: ['title', 'summary', 'rows'],
                   },
-                },
-              })
+                }),
+              modelName,
+              undefined,
+              reqSpeedProfile
             );
             const parsed = JSON.parse(resp.text || '{}') as {
               title?: string;
@@ -2350,33 +2439,37 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
             }
           } else if (action === 'generate-timeline') {
             const topic = prompt || 'Launch Roadmap';
-            const resp = await withGeminiRetry(() =>
-              ai.models.generateContent({
-                model: modelName,
-                contents: `Create a 3-phase workshop roadmap timeline for "${topic}". Each phase needs a crisp short label (e.g. "Phase 1 · Discovery") and 1-sentence milestone detail.\nBoard context:\n${JSON.stringify(contextSnippets.slice(0, 12))}`,
-                config: {
-                  responseMimeType: 'application/json',
-                  responseSchema: {
-                    type: Type.OBJECT,
-                    properties: {
-                      title: { type: Type.STRING },
-                      summary: { type: Type.STRING },
-                      phases: {
-                        type: Type.ARRAY,
-                        items: {
-                          type: Type.OBJECT,
-                          properties: {
-                            label: { type: Type.STRING },
-                            detail: { type: Type.STRING },
+            const resp = await withGeminiModelRetry(
+              (activeModel) =>
+                ai.models.generateContent({
+                  model: activeModel,
+                  contents: `Create a 3-phase workshop roadmap timeline for "${topic}". Each phase needs a crisp short label (e.g. "Phase 1 · Discovery") and 1-sentence milestone detail.\nBoard context:\n${JSON.stringify(contextSnippets.slice(0, 12))}`,
+                  config: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                      type: Type.OBJECT,
+                      properties: {
+                        title: { type: Type.STRING },
+                        summary: { type: Type.STRING },
+                        phases: {
+                          type: Type.ARRAY,
+                          items: {
+                            type: Type.OBJECT,
+                            properties: {
+                              label: { type: Type.STRING },
+                              detail: { type: Type.STRING },
+                            },
+                            required: ['label', 'detail'],
                           },
-                          required: ['label', 'detail'],
                         },
                       },
+                      required: ['title', 'summary', 'phases'],
                     },
-                    required: ['title', 'summary', 'phases'],
                   },
-                },
-              })
+                }),
+              modelName,
+              undefined,
+              reqSpeedProfile
             );
             const parsed = JSON.parse(resp.text || '{}') as {
               title?: string;
@@ -2431,23 +2524,27 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
             }
           } else if (action === 'generate-stickies') {
             const topic = prompt || 'Workshop Brainstorm';
-            const resp = await withGeminiRetry(() =>
-              ai.models.generateContent({
-                model: modelName,
-                contents: `Generate 6 distinct, specific, high-signal brainstorming sticky notes for a workshop on "${topic}". Keep each sticky concise (under 14 words).\nBoard context:\n${JSON.stringify(contextSnippets.slice(0, 12))}`,
-                config: {
-                  responseMimeType: 'application/json',
-                  responseSchema: {
-                    type: Type.OBJECT,
-                    properties: {
-                      title: { type: Type.STRING },
-                      summary: { type: Type.STRING },
-                      ideas: { type: Type.ARRAY, items: { type: Type.STRING } },
+            const resp = await withGeminiModelRetry(
+              (activeModel) =>
+                ai.models.generateContent({
+                  model: activeModel,
+                  contents: `Generate 6 distinct, specific, high-signal brainstorming sticky notes for a workshop on "${topic}". Keep each sticky concise (under 14 words).\nBoard context:\n${JSON.stringify(contextSnippets.slice(0, 12))}`,
+                  config: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                      type: Type.OBJECT,
+                      properties: {
+                        title: { type: Type.STRING },
+                        summary: { type: Type.STRING },
+                        ideas: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      },
+                      required: ['title', 'summary', 'ideas'],
                     },
-                    required: ['title', 'summary', 'ideas'],
                   },
-                },
-              })
+                }),
+              modelName,
+              undefined,
+              reqSpeedProfile
             );
             const parsed = JSON.parse(resp.text || '{}') as {
               title?: string;
@@ -2490,23 +2587,27 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
             }
           } else {
             // explain-selection
-            const resp = await withGeminiRetry(() =>
-              ai.models.generateContent({
-                model: modelName,
-                contents: `Provide a crisp facilitator walkthrough of these workshop board elements: highlight key themes, top priorities, and 1 recommended next step.\nUser question: ${prompt || 'Summarize this selection'}\nBoard items:\n${JSON.stringify(contextSnippets)}`,
-                config: {
-                  responseMimeType: 'application/json',
-                  responseSchema: {
-                    type: Type.OBJECT,
-                    properties: {
-                      title: { type: Type.STRING },
-                      summary: { type: Type.STRING },
-                      insightText: { type: Type.STRING },
+            const resp = await withGeminiModelRetry(
+              (activeModel) =>
+                ai.models.generateContent({
+                  model: activeModel,
+                  contents: `Provide a crisp facilitator walkthrough of these workshop board elements: highlight key themes, top priorities, and 1 recommended next step.\nUser question: ${prompt || 'Summarize this selection'}\nBoard items:\n${JSON.stringify(contextSnippets)}`,
+                  config: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                      type: Type.OBJECT,
+                      properties: {
+                        title: { type: Type.STRING },
+                        summary: { type: Type.STRING },
+                        insightText: { type: Type.STRING },
+                      },
+                      required: ['title', 'summary', 'insightText'],
                     },
-                    required: ['title', 'summary', 'insightText'],
                   },
-                },
-              })
+                }),
+              modelName,
+              undefined,
+              reqSpeedProfile
             );
             const parsed = JSON.parse(resp.text || '{}') as {
               title?: string;
@@ -2626,6 +2727,13 @@ ${folderContext ? `Context: ${folderContext}` : ''}`,
     resolveAuthorizedAiClient,
     withGeminiRetry,
     withGeminiModelRetry,
+    extractCleanErrorMessage,
+  });
+
+  registerCreativeAiRoutes(app, {
+    requireAuth,
+    aiAssistLimiter,
+    resolveAuthorizedAiClient,
     extractCleanErrorMessage,
   });
 

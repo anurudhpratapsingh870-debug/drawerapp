@@ -476,12 +476,84 @@
         }
       },
       "required": ["shareId", "workspaceId", "sceneId", "ownerId", "title", "shareMode", "elements", "appState", "createdAt", "updatedAt"]
+    },
+    "UserPreference": {
+      "title": "UserPreference",
+      "description": "Synced workspace preferences such as UI theme and AI speed routing profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "aiSpeedProfile": {
+          "type": "string",
+          "enum": ["auto", "fast", "balanced"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "theme", "aiSpeedProfile", "updatedAt"]
+    },
+    "WorkspaceWorkflow": {
+      "title": "WorkspaceWorkflow",
+      "description": "Reusable custom AI operator workflow with versioned steps and run history.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "purpose": { "type": "string", "maxLength": 260 },
+        "intent": { "type": "string", "enum": ["suite-build", "doc-import", "board-improve", "design-flow", "workflow-create"] },
+        "examplePrompt": { "type": "string", "maxLength": 600 },
+        "steps": { "type": "array" },
+        "expectedOutputs": { "type": "array" },
+        "validationRules": { "type": "array" },
+        "version": { "type": "number" },
+        "history": { "type": "array" },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "ownerId", "name", "purpose", "intent", "examplePrompt", "steps", "expectedOutputs", "validationRules", "version", "history", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "ProjectMemoryEntry": {
+      "title": "ProjectMemoryEntry",
+      "description": "Transparent user-curated context note for selective workspace AI grounding.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workspaceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scopeKey": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["objective", "decision", "convention", "status", "preference", "artifact"] },
+        "title": { "type": "string", "maxLength": 100 },
+        "content": { "type": "string", "maxLength": 800 },
+        "tags": { "type": "array" },
+        "enabled": { "type": "boolean" },
+        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workspaceId", "ownerId", "scopeKey", "kind", "title", "content", "tags", "enabled", "clientUpdatedAt", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Private user profiles with strict owner-only PII isolation."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreference" },
+      "description": "Private user workspace preferences (theme, AI speed profile)."
     },
     "/workspaces/{workspaceId}": {
       "schema": { "$ref": "#/entities/Workspace" },
@@ -510,6 +582,14 @@
     "/workspaces/{workspaceId}/libraries/{libraryId}": {
       "schema": { "$ref": "#/entities/ShapeLibrary" },
       "description": "Personal and workspace shape library items."
+    },
+    "/workspaces/{workspaceId}/workflows/{workflowId}": {
+      "schema": { "$ref": "#/entities/WorkspaceWorkflow" },
+      "description": "Custom reusable AI operator workflows synced per workspace."
+    },
+    "/workspaces/{workspaceId}/memory/{entryId}": {
+      "schema": { "$ref": "#/entities/ProjectMemoryEntry" },
+      "description": "Curated project memory notes synced per workspace."
     },
     "/publicShares/{shareId}": {
       "schema": { "$ref": "#/entities/PublicShare" },

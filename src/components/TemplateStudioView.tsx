@@ -24,6 +24,7 @@ import {
 import { parseMermaidToExcalidraw } from '../utils/excalidrawEngine';
 import { SceneThumbnailSVG } from './SceneThumbnailSVG';
 import { VelumSelect } from './VelumSelect';
+import { CalqueGlidingTabs } from './ui/VelumPrimitives';
 import {
   IconCheck,
   IconClose,
@@ -308,6 +309,10 @@ export function TemplateStudioView({
     }
   }, [selectedTemplate, titleDirty]);
 
+  useEffect(() => {
+    setPreviewThemeOverride(null);
+  }, [theme]);
+
   const previewTheme = previewThemeOverride ?? theme;
 
   const activePreviewElements = useMemo(() => {
@@ -453,7 +458,7 @@ export function TemplateStudioView({
   }> = [
     { id: 'all', label: 'All Templates', icon: <IconGridView size={15} /> },
     { id: 'featured', label: 'Featured', icon: <IconSpark size={15} /> },
-    { id: 'favorites', label: 'Favourites', icon: <IconStar size={15} /> },
+    { id: 'favorites', label: 'Favorites', icon: <IconStar size={15} /> },
     { id: 'recent', label: 'Recently Used', icon: <IconHistory size={15} /> },
     { id: 'custom', label: 'My Templates', icon: <IconLibrary size={15} /> },
   ];
@@ -509,40 +514,17 @@ export function TemplateStudioView({
         <div className="flex items-center gap-2.5 shrink-0">
           {/* Dual Mode Switcher when opened from inside an active canvas */}
           {canInsertIntoActive && subView !== 'save-custom' && (
-            <div
-              role="tablist"
-              aria-label="Template placement mode"
-              className="inline-flex items-center p-0.5 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)]"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={actionMode === 'insert'}
-                data-testid="template-mode-insert"
-                onClick={() => setActionMode('insert')}
-                className={`px-3 py-1 rounded-[6px] text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  actionMode === 'insert'
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                    : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                Insert on Canvas
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={actionMode === 'create'}
-                data-testid="template-mode-create"
-                onClick={() => setActionMode('create')}
-                className={`px-3 py-1 rounded-[6px] text-[12px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  actionMode === 'create'
-                    ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                    : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-                }`}
-              >
-                New Canvas
-              </button>
-            </div>
+            <CalqueGlidingTabs<TemplateStudioActionMode>
+              ariaLabel="Template placement mode"
+              value={actionMode}
+              onChange={setActionMode}
+              className="!p-0.5 !rounded-[8px]"
+              buttonClassName="px-3 py-1 rounded-[6px] text-[12px]"
+              items={[
+                { id: 'insert', label: 'Insert on Canvas', testId: 'template-mode-insert' },
+                { id: 'create', label: 'New Canvas', testId: 'template-mode-create' },
+              ]}
+            />
           )}
 
           {saveFeedback && (
@@ -1043,7 +1025,7 @@ export function TemplateStudioView({
                           Blank Canvas
                         </span>
                         <span className="block text-[11px] text-[var(--velum-ink-muted)] truncate">
-                          Fresh vellum sheet
+                          Blank Calque canvas
                         </span>
                       </span>
                     </button>
@@ -1118,7 +1100,7 @@ export function TemplateStudioView({
                       {searchQuery.trim()
                         ? `No templates match "${searchQuery.trim()}"`
                         : category === 'favorites'
-                        ? 'No favourite templates yet'
+                        ? 'No favorite templates yet'
                         : category === 'recent'
                         ? 'No recently used templates yet'
                         : category === 'custom'
@@ -1256,8 +1238,8 @@ export function TemplateStudioView({
                                 type="button"
                                 aria-label={
                                   isFav
-                                    ? `Remove ${tpl.title} from favourites`
-                                    : `Add ${tpl.title} to favourites`
+                                    ? `Remove ${tpl.title} from favorites`
+                                    : `Add ${tpl.title} to favorites`
                                 }
                                 aria-pressed={isFav}
                                 data-testid={`template-star-${tpl.id}`}
@@ -1267,7 +1249,7 @@ export function TemplateStudioView({
                                     ? 'text-amber-500 opacity-100'
                                     : 'text-[var(--velum-ink-muted)] hover:text-amber-500 opacity-0 group-hover:opacity-100 focus:opacity-100'
                                 }`}
-                                title={isFav ? 'Remove favourite' : 'Add to favourites'}
+                                title={isFav ? 'Remove favorite' : 'Add to favorites'}
                               >
                                 <IconStar size={13} filled={isFav} />
                               </button>
@@ -1361,9 +1343,9 @@ export function TemplateStudioView({
                   mobileInspectorOpen ? 'flex' : 'hidden lg:flex'
                 } w-full lg:w-[348px] xl:w-[376px] shrink-0 flex-col border-t lg:border-t-0 lg:border-l border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/35 overflow-hidden max-h-[56dvh] lg:max-h-none`}
               >
-                <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
+                <div className="flex-1 min-h-0 overflow-y-auto p-4 pb-8 space-y-3">
                   {/* Interactive Preview Frame */}
-                  <div className="relative aspect-[16/11] w-full rounded-xl overflow-hidden border border-[var(--velum-border)] bg-[var(--velum-surface)]">
+                  <div className="relative aspect-[16/10] max-h-[168px] w-full rounded-xl overflow-hidden border border-[var(--velum-border)] bg-[var(--velum-surface)]">
                     {isBlankSelected ? (
                       <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-[var(--velum-ink-muted)] velum-paper-dots">
                         <IconPlus size={22} />
@@ -1453,7 +1435,7 @@ export function TemplateStudioView({
                           onClick={() => setVariant('populated')}
                           className={`py-1 px-2.5 rounded-[6px] text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                             variant === 'populated'
-                              ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#6366f1]'
+                              ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)]'
                               : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                           }`}
                         >
@@ -1467,7 +1449,7 @@ export function TemplateStudioView({
                           onClick={() => setVariant('skeleton')}
                           className={`py-1 px-2.5 rounded-[6px] text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                             variant === 'skeleton'
-                              ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#6366f1]'
+                              ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)]'
                               : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
                           }`}
                         >
@@ -1487,8 +1469,8 @@ export function TemplateStudioView({
                         type="button"
                         aria-label={
                           prefs.favoriteIds.includes(selectedTemplate.id)
-                            ? 'Remove from favourites'
-                            : 'Save to favourites'
+                            ? 'Remove from favorites'
+                            : 'Save to favorites'
                         }
                         onClick={() => handleToggleFavorite(selectedTemplate.id)}
                         className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
@@ -1664,11 +1646,11 @@ export function TemplateStudioView({
           aria-label={`Magnified preview of ${lightboxTemplate.title}`}
           data-testid="template-preview-lightbox"
           onClick={() => setLightboxTemplateId(null)}
-          className="fixed inset-0 z-[95] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-8"
+          className="oc-command-overlay fixed inset-0 z-[95] bg-black/60 flex items-center justify-center p-4 sm:p-8"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[1040px] h-[min(760px,88dvh)] rounded-2xl border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
+            className="oc-command-dialog oc-floating-paper w-full max-w-[1040px] h-[min(760px,88dvh)] rounded-2xl shadow-[0_12px_32px_rgba(0,0,0,0.18)] flex flex-col overflow-hidden"
           >
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--velum-border)]">
               <div className="min-w-0">

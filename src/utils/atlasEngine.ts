@@ -5163,4 +5163,99 @@ export function applyAtlasAiEditPatch(
   };
 }
 
+export interface AtlasRelationRoute {
+  d: string;
+  labelX: number;
+  labelY: number;
+  mode: 'top-arc' | 'side-gutter';
+  side?: 'left' | 'right';
+}
+
+export function computeAtlasRelationArcPath(
+  fromR: Pick<AtlasLayoutRect, 'x' | 'y' | 'w' | 'h'>,
+  toR: Pick<AtlasLayoutRect, 'x' | 'y' | 'w' | 'h'>,
+  allRects: Array<Pick<AtlasLayoutRect, 'x' | 'y' | 'w' | 'h'>>,
+  canvasWidth = 1400
+): AtlasRelationRoute {
+  const fromCx = fromR.x + fromR.w / 2;
+  const toCx = toR.x + toR.w / 2;
+  const fromCy = fromR.y + fromR.h / 2;
+  const toCy = toR.y + toR.h / 2;
+  const minY = Math.min(fromR.y, toR.y);
+  const maxY = Math.max(fromR.y + fromR.h, toR.y + toR.h);
+  const horizontalOverlap =
+    Math.min(fromR.x + fromR.w, toR.x + toR.w) - Math.max(fromR.x, toR.x);
+  const sameColumn =
+    Math.abs(fromCx - toCx) < Math.max(fromR.w, toR.w) * 0.7 || horizontalOverlap > -24;
+
+  const hitsObstacleVertically = allRects.some((r) => {
+    const isEndpoint =
+      (Math.abs(r.x - fromR.x) < 1 && Math.abs(r.y - fromR.y) < 1) ||
+      (Math.abs(r.x - toR.x) < 1 && Math.abs(r.y - toR.y) < 1);
+    if (isEndpoint) return false;
+    const xOverlap =
+      r.x + r.w > Math.min(fromR.x, toR.x) - 12 &&
+      r.x < Math.max(fromR.x + fromR.w, toR.x + toR.w) + 12;
+    const yBetween = r.y + r.h > minY && r.y < maxY;
+    return xOverlap && yBetween;
+  });
+
+  if (sameColumn && (hitsObstacleVertically || Math.abs(fromCy - toCy) > Math.max(fromR.h, toR.h))) {
+    const colRight = Math.max(fromR.x + fromR.w, toR.x + toR.w);
+    const colLeft = Math.min(fromR.x, toR.x);
+    const obstaclesInBand = allRects.filter(
+      (r) => r.y + r.h > minY - 12 && r.y < maxY + 12
+    );
+    const maxBandRight = obstaclesInBand.reduce((m, r) => Math.max(m, r.x + r.w), colRight);
+    const minBandLeft = obstaclesInBand.reduce((m, r) => Math.min(m, r.x), colLeft);
+    const rightSpace = maxBandRight - colRight;
+    const leftSpace = colLeft - minBandLeft;
+    const useRight = rightSpace <= leftSpace;
+    const gutterX = useRight
+      ? Math.max(colRight + 44, maxBandRight + 44)
+      : Math.max(24, minBandLeft - 44);
+    const x1 = useRight ? fromR.x + fromR.w : fromR.x;
+    const x2 = useRight ? toR.x + toR.w : toR.x;
+    const radius = Math.min(14, Math.abs(toCy - fromCy) / 2);
+    const dir = useRight ? 1 : -1;
+    const yDir = fromCy <= toCy ? 1 : -1;
+    const d = [
+      `M ${x1} ${fromCy}`,
+      `L ${gutterX - dir * radius} ${fromCy}`,
+      `Q ${gutterX} ${fromCy}, ${gutterX} ${fromCy + yDir * radius}`,
+      `L ${gutterX} ${toCy - yDir * radius}`,
+      `Q ${gutterX} ${toCy}, ${gutterX - dir * radius} ${toCy}`,
+      `L ${x2} ${toCy}`,
+    ].join(' ');
+    return {
+      d,
+      labelX: useRight ? Math.min(canvasWidth + 140, gutterX + 10) : gutterX - 10,
+      labelY: (fromCy + toCy) / 2,
+      mode: 'side-gutter',
+      side: useRight ? 'right' : 'left',
+    };
+  }
+
+  const x1 = fromCx;
+  const y1 = fromR.y;
+  const x2 = toCx;
+  const y2 = toR.y;
+  const spanMinX = Math.min(x1, x2) - 48;
+  const spanMaxX = Math.max(x1, x2) + 48;
+  const obstacleTops = allRects
+    .filter((r) => r.x + r.w >= spanMinX && r.x <= spanMaxX && r.y < Math.max(y1, y2) + 20)
+    .map((r) => r.y);
+  const minObstacleY = obstacleTops.length > 0 ? Math.min(...obstacleTops) : minY;
+  const baseMidY = minY - Math.max(42, Math.abs(x2 - x1) * 0.18);
+  const desiredMidY = Math.max(28, Math.min(baseMidY, minObstacleY - 36));
+  const cx = (x1 + x2) / 2;
+  const cy = 2 * desiredMidY - 0.5 * (y1 + y2);
+  return {
+    d: `M ${x1} ${y1} Q ${cx} ${cy}, ${x2} ${y2}`,
+    labelX: cx,
+    labelY: Math.max(16, desiredMidY - 10),
+    mode: 'top-arc',
+  };
+}
+
 

@@ -9,6 +9,12 @@ import {
   loadWorkspacePersonalization,
 } from '../utils/personalizationEngine';
 import { ElementType } from '../types/excalidraw';
+import {
+  CalqueGlidingTabs,
+  CalqueSoundToggle,
+  CalqueSwitch,
+} from './ui/VelumPrimitives';
+import { playTactileSound } from '../utils/tactileSound';
 
 export type StudioPaletteId = 'ultramarine' | 'archival' | 'emerald' | 'imperial' | 'vermilion';
 export type StudioDisplayFontId = 'bricolage' | 'playfair' | 'cormorant' | 'outfit' | 'jakarta';
@@ -457,11 +463,12 @@ export function StudioStyleDrawer({
           <div
             ref={drawerRef}
             role="dialog"
+            data-side="top"
             aria-label="Personal Workspace and Style Customizer"
             data-testid="studio-customizer-drawer"
-            className={`absolute ${
+            className={`oc-floating-paper oc-popover-panel absolute ${
               compactTrigger ? 'bottom-[4.5rem]' : 'bottom-16 sm:bottom-[4.5rem]'
-            } right-2.5 sm:right-5 z-50 w-[min(calc(100vw-1.25rem),412px)] max-h-[min(80dvh,660px)] overflow-y-auto velum-thin-scroll rounded-[16px] velum-glass-surface p-4 sm:p-5 text-[var(--velum-ink)] velum-animate-in shadow-[0_12px_32px_rgba(0,0,0,0.18)] pointer-events-auto`}
+            } right-2.5 sm:right-5 z-50 w-[min(calc(100vw-1.25rem),412px)] max-h-[min(80dvh,660px)] overflow-y-auto velum-thin-scroll rounded-[16px] p-4 sm:p-5 text-[var(--velum-ink)] pointer-events-auto`}
           >
           <div className="flex items-start justify-between gap-3 pb-3 border-b border-[var(--velum-border)]">
             <div>
@@ -475,42 +482,35 @@ export function StudioStyleDrawer({
                 Tailor layout, comfort, accessibility &amp; looks — saved automatically
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close Studio Customizer"
-              className="p-1.5 rounded-[8px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
-            >
-              <IconClose size={15} />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <CalqueSoundToggle />
+              <button
+                type="button"
+                onClick={() => {
+                  playTactileSound('click');
+                  setOpen(false);
+                }}
+                aria-label="Close Studio Customizer"
+                className="t-raise p-1.5 rounded-[8px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+              >
+                <IconClose size={15} />
+              </button>
+            </div>
           </div>
 
           {/* Segmented Tab Switcher: Layout & Comfort vs Look & Fonts */}
-          <div className="mt-3 grid grid-cols-2 gap-1 p-1 rounded-[8px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)]">
-            <button
-              type="button"
-              data-testid="customizer-tab-workspace"
-              onClick={() => setActiveTab('workspace')}
-              className={`h-8 rounded-[8px] text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === 'workspace'
-                  ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] shadow-xs'
-                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-              }`}
-            >
-              Layout &amp; Comfort
-            </button>
-            <button
-              type="button"
-              data-testid="customizer-tab-appearance"
-              onClick={() => setActiveTab('appearance')}
-              className={`h-8 rounded-[8px] text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === 'appearance'
-                  ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] shadow-xs'
-                  : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
-              }`}
-            >
-              Fonts, Color &amp; Motion
-            </button>
+          <div className="mt-3">
+            <CalqueGlidingTabs
+              ariaLabel="Customizer Sections"
+              className="w-full grid grid-cols-2"
+              size="sm"
+              value={activeTab}
+              onChange={(v) => setActiveTab(v as 'workspace' | 'appearance')}
+              items={[
+                { id: 'workspace', label: 'Layout & Comfort', testId: 'customizer-tab-workspace' },
+                { id: 'appearance', label: 'Fonts, Color & Motion', testId: 'customizer-tab-appearance' },
+              ]}
+            />
           </div>
 
           {activeTab === 'workspace' ? (
@@ -683,25 +683,12 @@ export function StudioStyleDrawer({
                       Crisper borders &amp; AAA text contrast
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    data-testid="high-contrast-switch"
-                    aria-checked={workPrefs.highContrast}
-                    aria-label="Toggle High-Contrast Mode"
-                    onClick={() => updateWorkPref('highContrast', !workPrefs.highContrast)}
-                    className={`relative inline-flex h-[22px] w-[40px] items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                      workPrefs.highContrast ? 'bg-[var(--velum-accent)]' : 'bg-[var(--velum-border-strong)]'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-[16px] w-[16px] rounded-full shadow-xs transition-transform duration-150 ${
-                        workPrefs.highContrast
-                          ? 'translate-x-[21px] bg-[var(--velum-on-accent)]'
-                          : 'translate-x-[3px] bg-white'
-                      }`}
-                    />
-                  </button>
+                  <CalqueSwitch
+                    checked={workPrefs.highContrast}
+                    onChange={(next) => updateWorkPref('highContrast', next)}
+                    ariaLabel="Toggle High-Contrast Mode"
+                    testId="high-contrast-switch"
+                  />
                 </div>
 
                 <div>
@@ -944,47 +931,21 @@ export function StudioStyleDrawer({
                   <span className="font-medium text-[var(--velum-ink)]">
                     Live SVG connector data pulses
                   </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={prefs.connectorPulses}
-                    aria-label="Live SVG connector data pulses"
-                    onClick={() => updatePref('connectorPulses', !prefs.connectorPulses)}
-                    className={`relative inline-flex h-[20px] w-[36px] items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                      prefs.connectorPulses ? 'bg-[var(--velum-accent)]' : 'bg-[var(--velum-border-strong)]'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-[14px] w-[14px] rounded-full shadow-xs transition-transform duration-150 ${
-                        prefs.connectorPulses
-                          ? 'translate-x-[19px] bg-[var(--velum-on-accent)]'
-                          : 'translate-x-[3px] bg-white'
-                      }`}
-                    />
-                  </button>
+                  <CalqueSwitch
+                    checked={prefs.connectorPulses}
+                    onChange={(next) => updatePref('connectorPulses', next)}
+                    ariaLabel="Live SVG connector data pulses"
+                  />
                 </div>
                 <div className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-[8px] bg-[var(--velum-surface-muted)]/70 border border-[var(--velum-border)]/80 text-xs">
                   <span className="font-medium text-[var(--velum-ink)]">
                     Interactive canvas cursor ink trail
                   </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={prefs.cursorTrail}
-                    aria-label="Interactive canvas cursor ink trail"
-                    onClick={() => updatePref('cursorTrail', !prefs.cursorTrail)}
-                    className={`relative inline-flex h-[20px] w-[36px] items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                      prefs.cursorTrail ? 'bg-[var(--velum-accent)]' : 'bg-[var(--velum-border-strong)]'
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-[14px] w-[14px] rounded-full shadow-xs transition-transform duration-150 ${
-                        prefs.cursorTrail
-                          ? 'translate-x-[19px] bg-[var(--velum-on-accent)]'
-                          : 'translate-x-[3px] bg-white'
-                      }`}
-                    />
-                  </button>
+                  <CalqueSwitch
+                    checked={prefs.cursorTrail}
+                    onChange={(next) => updatePref('cursorTrail', next)}
+                    ariaLabel="Interactive canvas cursor ink trail"
+                  />
                 </div>
               </div>
             </div>

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   PLAN_PRIORITY_LABELS,
   PLAN_STATUS_LABELS,
@@ -23,6 +23,8 @@ import {
   wouldCreateDependencyCycle,
 } from '../../utils/planEngine';
 import { IconArrowRight, IconCheck, IconPlus, IconSpark } from '../icons/VelumIcons';
+import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 function formatSprintMonthLabel(
   startWeek: number,
@@ -71,7 +73,17 @@ export function PlanRoadmapView({
   onUpdateItem,
   onQuickAdd,
 }: PlanRoadmapViewProps) {
-  const [weekColPx, setWeekColPx] = useState<number>(88);
+  const [weekColPx, setWeekColPx] = useState<number>(72);
+  const [squadRailPx, setSquadRailPx] = useState<number>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 148 : SQUAD_RAIL_PX
+  );
+  useEffect(() => {
+    const onResize = () => {
+      setSquadRailPx(window.innerWidth < 640 ? 148 : SQUAD_RAIL_PX);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const totalWeeks = Math.max(
     state.totalWeeks,
@@ -305,23 +317,23 @@ export function PlanRoadmapView({
     >
       <div
         className="min-w-max relative"
-        style={{ width: SQUAD_RAIL_PX + timelineWidth }}
+        style={{ width: squadRailPx + timelineWidth }}
       >
         {/* Sticky Sprint & Week Timeline Header */}
         <div className="sticky top-0 z-30 flex border-b border-[var(--velum-border)] bg-[var(--velum-surface-muted)]">
           <div
-            style={{ width: SQUAD_RAIL_PX }}
-            className="shrink-0 sticky left-0 z-40 bg-[var(--velum-surface-muted)] border-r border-[var(--velum-border)] px-3 py-2 flex flex-col justify-between gap-1"
+            style={{ width: squadRailPx }}
+            className="shrink-0 sticky left-0 z-40 bg-[var(--velum-surface-muted)] border-r border-[var(--velum-border)] px-2 sm:px-3 py-2 flex flex-col justify-between gap-1 overflow-hidden"
           >
             <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)] truncate">
               Squads · {state.quarterLabel}
             </span>
-            <div className="flex items-center justify-between gap-1">
-              <div className="inline-flex items-center rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-0.5">
+            <div className="flex items-center justify-between gap-1 min-w-0">
+              <div className="inline-flex items-center rounded-[5px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-0.5 shrink-0">
                 {[
-                  { px: 56, label: 'S' },
-                  { px: 88, label: 'M' },
-                  { px: 128, label: 'L' },
+                  { px: 52, label: 'S' },
+                  { px: 72, label: 'M' },
+                  { px: 112, label: 'L' },
                 ].map((opt) => (
                   <button
                     key={opt.px}
@@ -329,7 +341,7 @@ export function PlanRoadmapView({
                     data-testid={`roadmap-zoom-${opt.label.toLowerCase()}`}
                     onClick={() => setWeekColPx(opt.px)}
                     title={`Timeline zoom: ${opt.label === 'S' ? 'Compact' : opt.label === 'M' ? 'Default' : 'Wide'}`}
-                    className={`px-1.5 py-0.5 rounded-[3px] font-mono text-[11px] leading-none cursor-pointer transition-colors ${
+                    className={`h-8 min-w-[22px] sm:min-w-[28px] px-1.5 sm:px-2 rounded-[3px] font-mono text-[11px] leading-none cursor-pointer transition-colors ${
                       weekColPx === opt.px
                         ? 'bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)] font-bold'
                         : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -347,7 +359,7 @@ export function PlanRoadmapView({
                     const targetX = Math.max(0, todayOffsetWeeks * weekColPx - 220);
                     scrollContainerRef.current?.scrollTo({ left: targetX, behavior: 'smooth' });
                   }}
-                  className="font-mono text-[11px] px-1.5 py-0.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] cursor-pointer"
+                  className="h-8 font-mono text-[11px] px-1.5 sm:px-2.5 rounded-[4px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] cursor-pointer shrink-0"
                 >
                   Today
                 </button>
@@ -395,7 +407,7 @@ export function PlanRoadmapView({
                 <div
                   key={wIdx}
                   style={{ width: weekColPx }}
-                  className="px-1.5 pt-3.5 pb-1 border-r border-[var(--velum-border)] text-center"
+                  className="px-1.5 pt-5 pb-1.5 border-r border-[var(--velum-border)] text-center"
                 >
                   <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-[var(--velum-ink-secondary)] leading-tight tabular-nums">
                     {formatWeekLabel(wIdx, state.quarterStartIso)}
@@ -409,7 +421,7 @@ export function PlanRoadmapView({
                 <div
                   data-testid="roadmap-today-badge"
                   style={{ left: todayOffsetWeeks * weekColPx }}
-                  className="absolute top-0.5 -translate-x-1/2 px-1.5 py-0.5 rounded-[4px] bg-[#b91c1c] text-white font-mono text-[11px] leading-none uppercase tracking-[0.04em] font-semibold pointer-events-none z-10 whitespace-nowrap"
+                  className="absolute top-0.5 -translate-x-1/2 px-1.5 h-[16px] leading-[16px] rounded-[4px] bg-[#b91c1c] text-white font-mono text-[10px] uppercase tracking-[0.05em] font-semibold pointer-events-none z-10 whitespace-nowrap"
                 >
                   Today
                 </div>
@@ -422,7 +434,7 @@ export function PlanRoadmapView({
         <div className="relative flex" style={{ height: layout.totalHeight }}>
           {/* Left Sticky Squad Rail (z-30 strictly masks horizontal scrolling bars) */}
           <div
-            style={{ width: SQUAD_RAIL_PX }}
+            style={{ width: squadRailPx }}
             className="shrink-0 sticky left-0 z-30 bg-[var(--velum-surface)] border-r border-[var(--velum-border)]"
           >
             {layout.lanes.map((lane) => (
@@ -449,7 +461,7 @@ export function PlanRoadmapView({
                   type="button"
                   data-testid={`roadmap-quick-add-${lane.squad.id}`}
                   onClick={() => onQuickAdd(lane.squad.id, 1)}
-                  className="self-start inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer transition-colors"
+                  className="self-start h-8 px-2 -ml-2 rounded-[5px] inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer transition-colors"
                 >
                   <IconPlus size={12} />
                   <span>Add item</span>
@@ -594,7 +606,7 @@ export function PlanRoadmapView({
                 const isDragging = dragPreview?.itemId === item.id;
                 const isDimmed = Boolean(dimNonMatching && matchedItemIds && !matchedItemIds.has(item.id));
                 const isWireTarget = wireDrag?.hoverTargetId === item.id;
-                const isCompactBar = item.kind !== 'milestone' && rect.w < 130;
+                const isCompactBar = item.kind !== 'milestone' && rect.w < 175;
                 const milestoneEval =
                   item.kind === 'milestone'
                     ? evaluateMilestoneCountdown(item, state.items, state.quarterStartIso)
@@ -713,7 +725,11 @@ export function PlanRoadmapView({
                             ◆
                           </span>
                         )}
-                        <span className="font-mono text-[11px] opacity-75 shrink-0">{item.key}</span>
+                        {(!isCompactBar || rect.w >= 76) && (
+                          <span className="font-mono text-[11px] opacity-80 shrink-0 whitespace-nowrap">
+                            {item.key}
+                          </span>
+                        )}
                         {!isCompactBar && (
                           <>
                             <span className="font-mono text-[11px] font-bold uppercase px-1 rounded-[3px] bg-[#111827]/8 shrink-0">
@@ -741,12 +757,12 @@ export function PlanRoadmapView({
                         </div>
                       ) : (
                         <div className="flex items-center gap-1.5 shrink-0">
-                          {rect.w >= 165 && item.owner && (
+                          {rect.w >= 260 && item.owner && (
                             <span className="text-[11px] opacity-75 truncate max-w-[68px]">
                               {item.owner.split(' ')[0]}
                             </span>
                           )}
-                          {rect.w >= 130 && (
+                          {rect.w >= 210 && (
                             <span className="font-mono text-[11px] opacity-75 tabular-nums">{item.points}p</span>
                           )}
                           {/* Right Edge Resize Handle (Duration) */}
@@ -795,12 +811,12 @@ export function PlanRoadmapView({
                         onPointerMove={handleWirePortPointerMove}
                         onPointerUp={handleWirePortPointerUp}
                         onClick={(e) => e.stopPropagation()}
-                        className="w-3 h-3 rounded-full border border-[#111827] bg-white hover:scale-125 transition-all opacity-0 group-hover:opacity-100 focus:opacity-100 shrink-0 cursor-crosshair"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 z-40 w-3.5 h-3.5 rounded-full border border-[#111827] bg-white hover:scale-125 transition-all opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-crosshair"
                         aria-label={`Connect dependency from ${item.key}`}
                       />
                     </div>
 
-                    {/* External Compact Bar Label for 1-week / tiny bars */}
+                    {/* External Compact Bar Label for narrow bars */}
                     {isCompactBar && (
                       <div
                         style={{
@@ -809,10 +825,13 @@ export function PlanRoadmapView({
                           height: rect.h,
                         }}
                         className={`absolute z-10 flex items-center gap-1.5 pointer-events-none select-none whitespace-nowrap ${
-                          isDimmed ? 'opacity-25' : 'opacity-90'
+                          isDimmed ? 'opacity-25' : 'opacity-95'
                         }`}
                       >
                         <span className="font-mono text-[11px] text-[var(--velum-ink-muted)]">{item.key}</span>
+                        <span className="font-mono text-[11px] font-semibold uppercase px-1 rounded-[3px] bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)]">
+                          {item.priority.toUpperCase()}
+                        </span>
                         <span className="text-[11.5px] font-medium text-[var(--velum-ink)] max-w-[180px] truncate">
                           {item.title}
                         </span>
@@ -1017,7 +1036,7 @@ export function PlanKanbanView({
       {swimlane !== 'none' && (
         <div
           data-testid="kanban-swimlane-col-headers"
-          className="grid grid-cols-5 gap-2.5 sm:gap-3 w-full min-w-[960px] xl:min-w-0 max-w-full"
+          className="grid grid-cols-5 gap-2.5 sm:gap-3 w-full min-w-[1120px] xl:min-w-0 max-w-full"
         >
           {PLAN_STATUS_ORDER.map((status) => {
             const globalColCount = globalActiveItems.filter((i) => i.status === status).length;
@@ -1034,9 +1053,9 @@ export function PlanKanbanView({
                   wipExceeded ? 'border-[var(--velum-brass)]' : 'border-[var(--velum-border)]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <h3 className="text-[13px] font-semibold whitespace-nowrap">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                    <h3 className="text-[13px] font-semibold truncate">
                       {PLAN_STATUS_LABELS[status]}
                     </h3>
                     <span
@@ -1101,7 +1120,7 @@ export function PlanKanbanView({
             </div>
           )}
 
-          <div className="grid grid-cols-5 gap-2.5 sm:gap-3 w-full min-w-[960px] xl:min-w-0 max-w-full items-start">
+          <div className="grid grid-cols-5 gap-2.5 sm:gap-3 w-full min-w-[1120px] xl:min-w-0 max-w-full items-start">
             {PLAN_STATUS_ORDER.map((status) => {
               const colItems = lane.items.filter((i) => i.status === status);
               const matchedColItems =
@@ -1146,9 +1165,9 @@ export function PlanKanbanView({
                   {swimlane === 'none' ? (
                     <>
                       {/* Flat Board Column Header + Live WIP Cap Control */}
-                      <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-[var(--velum-border)]">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <h3 className="text-[13px] font-semibold whitespace-nowrap">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--velum-border)] min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                          <h3 className="text-[13px] font-semibold truncate">
                             {PLAN_STATUS_LABELS[status]}
                           </h3>
                           <span
@@ -1842,12 +1861,13 @@ export function PlanTableView({
           <thead>
             <tr className="bg-[var(--velum-surface-muted)] border-b border-[var(--velum-border)] font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
               <th className="px-2.5 py-2.5 w-9">
-                <input
-                  type="checkbox"
-                  aria-label="Select all rows"
+                <CalqueCheckbox
+                  ariaLabel="Select all rows"
                   checked={allChecked}
-                  onChange={toggleCheckAll}
-                  className="accent-[var(--velum-accent-brand)] cursor-pointer"
+                  onChange={() => {
+                    playTactileSound('tick');
+                    toggleCheckAll();
+                  }}
                 />
               </th>
               {(
@@ -1897,13 +1917,14 @@ export function PlanTableView({
                     }`}
                   >
                   <td className="px-2.5 py-2" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${item.key}`}
-                      data-testid={`table-check-${item.id}`}
+                    <CalqueCheckbox
+                      ariaLabel={`Select ${item.key}`}
+                      testId={`table-check-${item.id}`}
                       checked={isChecked}
-                      onChange={() => toggleCheckOne(item.id)}
-                      className="accent-[var(--velum-accent-brand)] cursor-pointer"
+                      onChange={() => {
+                        playTactileSound('tick');
+                        toggleCheckOne(item.id);
+                      }}
                     />
                   </td>
                   <td className="px-2.5 py-2 font-mono text-[11.5px] whitespace-nowrap text-[var(--velum-ink-secondary)]">
@@ -2121,26 +2142,27 @@ export function PlanTableView({
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                         {(item.subtasks || []).map((st) => (
-                          <label
+                          <div
                             key={st.id}
                             onClick={(e) => e.stopPropagation()}
-                            className="flex items-center gap-2 p-1.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11.5px] cursor-pointer"
+                            className="p-1.5 rounded-[6px] bg-[var(--velum-surface)] border border-[var(--velum-border)] text-[11.5px]"
                           >
-                            <input
-                              type="checkbox"
+                            <CalqueCheckbox
                               checked={st.done}
                               onChange={() => {
+                                playTactileSound('tick');
                                 const updated = (item.subtasks || []).map((s) =>
                                   s.id === st.id ? { ...s, done: !s.done } : s
                                 );
                                 onUpdateItem(item.id, { subtasks: updated });
                               }}
-                              className="accent-[var(--velum-accent-brand)] shrink-0"
+                              label={
+                                <span className={st.done ? 'line-through opacity-50 truncate' : 'truncate'}>
+                                  {st.title}
+                                </span>
+                              }
                             />
-                            <span className={st.done ? 'line-through opacity-50 truncate' : 'truncate'}>
-                              {st.title}
-                            </span>
-                          </label>
+                          </div>
                         ))}
                       </div>
                     </td>

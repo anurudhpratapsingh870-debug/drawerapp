@@ -20,6 +20,8 @@ import {
   sanitizeSafeHttpUrl,
 } from '../../utils/atlasEngine';
 import { IconCheck, IconClose, IconPlus, IconSpark, IconTrash } from '../icons/VelumIcons';
+import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 interface AtlasNodeSidecarProps {
   state: AtlasState;
@@ -850,31 +852,29 @@ export function AtlasNodeSidecar({
               ))}
             </div>
             {!isRoot && (
-              <label className="flex items-center gap-1.5 text-[11.5px] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean(node.isDecisionOption)}
-                  onChange={(e) =>
-                    onUpdateNode(node.id, { isDecisionOption: e.target.checked })
-                  }
-                />
-                <span>Matrix Option</span>
-              </label>
+              <CalqueCheckbox
+                checked={Boolean(node.isDecisionOption)}
+                onChange={(next) => {
+                  playTactileSound('tick');
+                  onUpdateNode(node.id, { isDecisionOption: next });
+                }}
+                label="Matrix Option"
+                className="text-[11.5px]"
+              />
             )}
           </div>
 
           {!isRoot && state.viewMode === 'tree' && (
             <div className="flex items-center justify-between gap-2 pt-1">
-              <label className="flex items-center gap-1.5 text-[11.5px] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean(node.isOpenRole)}
-                  onChange={(e) =>
-                    onUpdateNode(node.id, { isOpenRole: e.target.checked })
-                  }
-                />
-                <span>Open Hiring Slot</span>
-              </label>
+              <CalqueCheckbox
+                checked={Boolean(node.isOpenRole)}
+                onChange={(next) => {
+                  playTactileSound('tick');
+                  onUpdateNode(node.id, { isOpenRole: next });
+                }}
+                label="Open Hiring Slot"
+                className="text-[11.5px]"
+              />
               <select
                 value={node.dottedManagerId || ''}
                 aria-label="Dotted line secondary manager"
@@ -1133,26 +1133,24 @@ export function AtlasNodeSidecar({
           </div>
           <div className="space-y-1.5">
             {node.checklist.map((item) => (
-              <label
+              <CalqueCheckbox
                 key={item.id}
-                className="flex items-start gap-2 text-[12px] cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={item.done}
-                  onChange={() =>
-                    onUpdateNode(node.id, {
-                      checklist: node.checklist.map((c) =>
-                        c.id === item.id ? { ...c, done: !c.done } : c
-                      ),
-                    })
-                  }
-                  className="mt-0.5"
-                />
-                <span className={item.done ? 'line-through text-[var(--velum-ink-muted)]' : ''}>
-                  {item.text}
-                </span>
-              </label>
+                checked={item.done}
+                onChange={() => {
+                  playTactileSound('tick');
+                  onUpdateNode(node.id, {
+                    checklist: node.checklist.map((c) =>
+                      c.id === item.id ? { ...c, done: !c.done } : c
+                    ),
+                  });
+                }}
+                label={
+                  <span className={item.done ? 'line-through text-[var(--velum-ink-muted)]' : ''}>
+                    {item.text}
+                  </span>
+                }
+                className="text-[12px]"
+              />
             ))}
           </div>
           <form onSubmit={handleAddChecklist} className="flex items-center gap-1.5">

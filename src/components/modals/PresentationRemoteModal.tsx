@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { canvasAudio } from '../../utils/canvasAudioEngine';
+import { playTactileSound } from '../../utils/tactileSound';
+import { emitCalqueToast } from '../ui/CalqueToast';
 
 interface PresentationRemoteModalProps {
   sceneId: string;
@@ -29,6 +31,8 @@ export function PresentationRemoteModal({
     navigator.clipboard?.writeText(remoteUrl);
     setCopied(true);
     canvasAudio.play('pop');
+    playTactileSound('copy');
+    emitCalqueToast({ title: 'Remote pairing link copied', tone: 'success' });
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -37,11 +41,11 @@ export function PresentationRemoteModal({
       role="dialog"
       aria-modal="true"
       data-testid="presentation-remote-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 oc-command-overlay"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-[14px] bg-[#ffffff] dark:bg-[#141416] border border-[#e6e6e6] dark:border-[#2a2a2e] p-6 shadow-2xl text-[#000000] dark:text-[#ffffff] text-center space-y-4"
+        className="w-full max-w-sm rounded-[14px] oc-command-dialog oc-floating-paper p-6 shadow-2xl text-[#000000] dark:text-[#ffffff] text-center space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between pb-3 border-b border-[#e6e6e6] dark:border-[#2a2a2e]">

@@ -112,6 +112,7 @@ export function ArchitectDocSplitPane({
 }: ArchitectDocSplitPaneProps) {
   const [docMode, setDocMode] = useState<'write' | 'preview'>('preview');
   const [showOutline, setShowOutline] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -195,7 +196,7 @@ export function ArchitectDocSplitPane({
       {/* Doc Header Bar (compact Eraser.io chrome — zero clipping in Split mode) */}
       <div className="h-10 px-2.5 border-b border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-between gap-1.5 shrink-0 min-w-0">
         <div className="flex items-center gap-1.5 min-w-0 shrink">
-          <IconFileText className="w-3.5 h-3.5 text-[var(--velum-ink-muted)] shrink-0" />
+          <IconFileText className="hidden xl:block w-3.5 h-3.5 text-[var(--velum-ink-muted)] shrink-0" />
           <span className="hidden xl:inline text-[12px] font-semibold text-[var(--velum-ink)] whitespace-nowrap">
             Doc
           </span>
@@ -206,7 +207,7 @@ export function ArchitectDocSplitPane({
                 type="button"
                 data-testid={`architect-doc-mode-${m}`}
                 onClick={() => setDocMode(m)}
-                className={`h-5.5 px-2 rounded-[3px] text-[11px] font-medium capitalize whitespace-nowrap cursor-pointer transition-colors ${
+                className={`h-6 px-2 rounded-[3px] text-[11px] font-medium capitalize whitespace-nowrap cursor-pointer transition-colors ${
                   docMode === m
                     ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
                     : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
@@ -221,7 +222,7 @@ export function ArchitectDocSplitPane({
               type="button"
               data-testid="architect-doc-outline-toggle"
               onClick={() => setShowOutline((v) => !v)}
-              className={`h-6 px-2 rounded-[5px] border text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors shrink-0 ${
+              className={`h-6.5 px-2 rounded-[5px] border text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors shrink-0 ${
                 showOutline
                   ? 'border-[var(--velum-accent)] bg-[var(--velum-accent-soft)] text-[var(--velum-accent)]'
                   : 'border-[var(--velum-border)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -232,12 +233,12 @@ export function ArchitectDocSplitPane({
           )}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1 shrink-0 relative">
           <button
             type="button"
             data-testid="architect-doc-embed-btn"
             onClick={handleInsertDiagramEmbed}
-            className="h-6.5 px-2 rounded-[5px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] cursor-pointer whitespace-nowrap"
+            className="hidden xl:inline-flex h-6.5 px-2 rounded-[5px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] items-center cursor-pointer whitespace-nowrap"
           >
             + Embed
           </button>
@@ -256,7 +257,7 @@ export function ArchitectDocSplitPane({
             title="Copy Markdown"
             aria-label="Copy Markdown"
             onClick={() => void handleCopyText(effectiveMarkdown, 'doc_all')}
-            className="w-6.5 h-6.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] flex items-center justify-center cursor-pointer shrink-0"
+            className="hidden xl:flex w-6.5 h-6.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] items-center justify-center cursor-pointer shrink-0"
           >
             {copiedId === 'doc_all' ? <IconCheck className="w-3 h-3 text-emerald-500" /> : <IconCopy className="w-3 h-3" />}
           </button>
@@ -266,10 +267,60 @@ export function ArchitectDocSplitPane({
             title="Export .md"
             aria-label="Export Markdown File"
             onClick={handleDownloadMarkdown}
-            className="w-6.5 h-6.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] flex items-center justify-center cursor-pointer shrink-0"
+            className="hidden xl:flex w-6.5 h-6.5 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] items-center justify-center cursor-pointer shrink-0"
           >
             <IconDownload className="w-3 h-3" />
           </button>
+          <div className="relative xl:hidden">
+            <button
+              type="button"
+              data-testid="architect-doc-more-btn"
+              title="More Doc actions"
+              aria-label="More Doc actions"
+              aria-expanded={moreMenuOpen}
+              onClick={() => setMoreMenuOpen((v) => !v)}
+              className="w-7 h-7 rounded-[6px] border border-[var(--velum-border)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink-secondary)] flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <span aria-hidden="true" className="text-[13px] leading-none font-bold">⋯</span>
+            </button>
+            {moreMenuOpen && (
+              <div
+                data-testid="architect-doc-more-menu"
+                className="absolute right-0 top-8 z-40 w-44 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l2)] p-1 text-[11.5px]"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleInsertDiagramEmbed();
+                    setMoreMenuOpen(false);
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-[5px] text-left text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                >
+                  + Embed Diagram
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleCopyText(effectiveMarkdown, 'doc_all');
+                    setMoreMenuOpen(false);
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-[5px] text-left text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                >
+                  Copy Markdown
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleDownloadMarkdown();
+                    setMoreMenuOpen(false);
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-[5px] text-left text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
+                >
+                  Export .md
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

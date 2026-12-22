@@ -1,4 +1,12 @@
-import { auth } from '../firebase';
+import { loadAiSpeedProfile } from '../utils/aiProviderLayer';
+
+let firebaseTokenGetter: ((forceRefresh: boolean) => Promise<string | null>) | null = null;
+
+export function registerFirebaseTokenGetter(
+  getter: ((forceRefresh: boolean) => Promise<string | null>) | null
+): void {
+  firebaseTokenGetter = getter;
+}
 
 const GUEST_TOKEN_STORAGE_KEY = 'velum_guest_session_token_v1';
 const TWO_FACTOR_SESSION_KEY = 'velum_2fa_elevation_token_v1';
@@ -119,8 +127,8 @@ async function fetchFreshGuestToken(actorName = 'Workspace Guest'): Promise<stri
  */
 export async function getClientAuthToken(forceRefresh = false): Promise<string | null> {
   try {
-    if (auth.currentUser) {
-      const idToken = await auth.currentUser.getIdToken(forceRefresh);
+    if (firebaseTokenGetter) {
+      const idToken = await firebaseTokenGetter(forceRefresh);
       if (idToken) return idToken;
     }
   } catch {
@@ -160,6 +168,9 @@ export async function authorizedFetch(
     const activeMemberId = getActiveWorkspaceMemberId();
     if (activeMemberId && activeMemberId !== 'owner_local' && !headers.has('X-Calque-Member-Id')) {
       headers.set('X-Calque-Member-Id', activeMemberId);
+    }
+    if (!headers.has('X-Calque-Ai-Speed')) {
+      headers.set('X-Calque-Ai-Speed', loadAiSpeedProfile());
     }
     return headers;
   };

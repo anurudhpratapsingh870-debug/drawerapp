@@ -7,6 +7,8 @@ import {
   normalizeHexInput,
 } from '../utils/canvasProEngine';
 import { IconClose, IconEyedropper } from './icons/VelumIcons';
+import { CalqueGlidingTabs, CalqueSwitch } from './ui/VelumPrimitives';
+import { playTactileSound } from '../utils/tactileSound';
 
 function hexToRgb(hex: string): [number, number, number] | null {
   const raw = hex.replace('#', '').trim();
@@ -165,7 +167,8 @@ export function ColorStudioPopover({
     <div
       ref={popoverRef}
       data-testid="color-studio-popover"
-      className="w-full max-w-[284px] sm:w-[280px] rounded-[16px] velum-menu-surface text-[var(--velum-ink)] p-3.5 sm:p-4 space-y-3.5 select-none max-h-[min(76dvh,540px)] overflow-y-auto velum-thin-scroll shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-[var(--velum-border-strong)]"
+      data-side="bottom"
+      className="oc-floating-paper oc-popover-panel w-full max-w-[284px] sm:w-[280px] rounded-[16px] text-[var(--velum-ink)] p-3.5 sm:p-4 space-y-3.5 select-none max-h-[min(76dvh,540px)] overflow-y-auto velum-thin-scroll"
       onPointerDown={(e) => e.stopPropagation()}
     >
       {/* Header */}
@@ -207,26 +210,18 @@ export function ColorStudioPopover({
         </div>
       </div>
 
-      {/* Palette Set Recessed Segmented Tabs */}
-      <div className="grid grid-cols-4 gap-0.5 bg-[var(--velum-segment-track)] p-0.5 rounded-[8px]">
-        {CURATED_COLOR_GROUPS.map((g) => {
-          const shortLabel = g.id === 'architect' ? 'Studio' : g.label.split(' ')[0];
-          return (
-            <button
-              key={g.id}
-              type="button"
-              onClick={() => setActiveGroupId(g.id)}
-              className={`py-1 px-1 text-[11px] rounded-[6px] truncate transition-all cursor-pointer ${
-                activeGroupId === g.id
-                  ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-[var(--velum-shadow-xs)]'
-                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] font-medium'
-              }`}
-            >
-              {shortLabel}
-            </button>
-          );
-        })}
-      </div>
+      {/* Palette Set Gliding Tabs */}
+      <CalqueGlidingTabs
+        ariaLabel="Color palette collection"
+        size="sm"
+        className="w-full grid grid-cols-4"
+        value={activeGroupId}
+        onChange={setActiveGroupId}
+        items={CURATED_COLOR_GROUPS.map((g) => ({
+          id: g.id,
+          label: g.id === 'architect' ? 'Studio' : g.label.split(' ')[0],
+        }))}
+      />
 
       {/* Swatches */}
       <div className="grid grid-cols-6 gap-1.5">
@@ -419,22 +414,11 @@ export function ColorStudioPopover({
                 <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                   2-stop gradient
                 </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={gradientEnabled}
-                  aria-label="Toggle 2-stop gradient"
-                  onClick={() => onChangeGradient({ enabled: !gradientEnabled })}
-                  className={`relative inline-flex h-[20px] w-[34px] items-center rounded-full transition-colors cursor-pointer ${
-                    gradientEnabled ? 'bg-[var(--velum-accent)]' : 'bg-[var(--velum-border-strong)]'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-[14px] w-[14px] rounded-full bg-white shadow-xs transition-transform duration-150 ${
-                      gradientEnabled ? 'translate-x-[17px]' : 'translate-x-[3px]'
-                    }`}
-                  />
-                </button>
+                <CalqueSwitch
+                  checked={gradientEnabled}
+                  onChange={(next) => onChangeGradient({ enabled: next })}
+                  ariaLabel="Toggle 2-stop gradient"
+                />
               </div>
               {gradientEnabled && (
                 <div className="flex items-center gap-2.5">
@@ -476,22 +460,19 @@ export function ColorStudioPopover({
               <span className="text-[11.5px] font-medium text-[var(--velum-ink-secondary)]">
                 Elevation
               </span>
-              <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)]">
-                {(['none', 'subtle', 'lifted'] as ElementShadow[]).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => onChangeShadow(s)}
-                    className={`px-2 py-1 rounded-[6px] text-[11px] capitalize transition-all cursor-pointer ${
-                      shadow === s
-                        ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-[var(--velum-shadow-xs)]'
-                        : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
+              <CalqueGlidingTabs
+                ariaLabel="Surface elevation"
+                size="sm"
+                value={shadow}
+                onChange={(v) => {
+                  playTactileSound('click');
+                  onChangeShadow(v as ElementShadow);
+                }}
+                items={(['none', 'subtle', 'lifted'] as ElementShadow[]).map((s) => ({
+                  id: s,
+                  label: s.charAt(0).toUpperCase() + s.slice(1),
+                }))}
+              />
             </div>
           )}
 

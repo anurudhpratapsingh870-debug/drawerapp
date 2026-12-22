@@ -13,6 +13,8 @@ import {
   IconArrowRight,
   IconRotateCcw,
 } from './icons/VelumIcons';
+import { playTactileSound } from '../utils/tactileSound';
+import { emitCalqueToast } from './ui/CalqueToast';
 
 interface LocalVaultPanelProps {
   scenes: SceneDocument[];
@@ -49,6 +51,11 @@ export function LocalVaultPanel({
     setRequestingPersist(true);
     const granted = await requestPersistentVaultStorage();
     setRequestingPersist(false);
+    playTactileSound(granted ? 'success' : 'nav');
+    emitCalqueToast({
+      title: granted ? 'Persistent storage enabled' : 'Standard storage mode kept',
+      kind: granted ? 'success' : 'info',
+    });
     setPersistNotice(
       granted
         ? 'Persistent browser storage enabled. Your OS will not automatically evict local boards.'
@@ -65,14 +72,18 @@ export function LocalVaultPanel({
       const result = await onImportFullVaultBackup(file);
       if (result && typeof result === 'object' && 'ok' in result) {
         setImportNotice(result);
+        playTactileSound(result.ok ? 'success' : 'error');
+        emitCalqueToast({ title: result.message, kind: result.ok ? 'success' : 'error' });
       } else {
         setImportNotice({ ok: true, message: `Restored vault archive from ${file.name}.` });
+        playTactileSound('success');
+        emitCalqueToast({ title: `Restored vault archive from ${file.name}`, kind: 'success' });
       }
     } catch (err: unknown) {
-      setImportNotice({
-        ok: false,
-        message: err instanceof Error ? err.message : `Failed to restore ${file.name}.`,
-      });
+      const msg = err instanceof Error ? err.message : `Failed to restore ${file.name}.`;
+      setImportNotice({ ok: false, message: msg });
+      playTactileSound('error');
+      emitCalqueToast({ title: msg, kind: 'error' });
     } finally {
       e.target.value = '';
     }
@@ -116,7 +127,12 @@ export function LocalVaultPanel({
           <VelumButton
             variant="primary"
             size="sm"
-            onClick={onDownloadFullVaultBackup}
+            push
+            onClick={() => {
+              playTactileSound('success');
+              onDownloadFullVaultBackup();
+              emitCalqueToast({ title: 'Exporting .calque.json vault backup', kind: 'success' });
+            }}
           >
             Export .calque.json
           </VelumButton>

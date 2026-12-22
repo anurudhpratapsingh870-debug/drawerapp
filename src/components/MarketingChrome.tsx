@@ -18,8 +18,9 @@ import {
   IconLayers,
 } from './icons/VelumIcons';
 import { TrustCredentialIcon } from './icons/TrustEcosystemIcons';
-import { VelumButton, VelumThemeToggle } from './ui/VelumPrimitives';
+import { CalqueSoundToggle, VelumButton, VelumThemeToggle } from './ui/VelumPrimitives';
 import { VelumSelect } from './VelumSelect';
+import { playTactileSound } from '../utils/tactileSound';
 
 export type ActiveAppView = SuiteAppView;
 
@@ -89,12 +90,12 @@ const PRODUCT_NAV_SPECS: Record<SubAppId, ProductNavSpec> = {
     tagline: 'System architecture, Mermaid, SQL ERDs & cloud maps',
     blockBg: '#f3c9b6',
     ctaLabel: 'Launch Schema',
-    workspaceLabel: 'Schema Blueprints',
+    workspaceLabel: 'Schema Files',
     links: [
       { id: 'playground', label: 'Diagram-as-Code', anchor: '#architect-playground' },
       { id: 'features', label: 'Capabilities', anchor: '#architect-features' },
       { id: 'templates', label: 'Blueprints', anchor: '#architect-templates' },
-      { id: 'workspace', label: 'Schema Blueprints', action: 'workspace' },
+      { id: 'workspace', label: 'Schema Files', action: 'workspace' },
     ],
   },
   plan: {
@@ -245,25 +246,28 @@ export function MarketingNavbar({
         data-testid={`product-navbar-${productSpec.app}`}
         className="sticky top-0 z-40 bg-[#ffffff] dark:bg-[#0a0a0b] border-b border-[#e6e6e6] dark:border-[#2a2a2e] transition-colors"
       >
-        <div className="max-w-[1440px] mx-auto flex min-[960px]:grid min-[960px]:grid-cols-[1fr_auto_1fr] items-center justify-between gap-1.5 sm:gap-6 px-3 sm:px-8 lg:px-12 h-16">
+        <div className="max-w-[1440px] mx-auto flex min-[960px]:grid min-[960px]:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center justify-between gap-2 sm:gap-6 px-3 sm:px-8 lg:px-12 h-16">
           {/* Zone 1: Product Brand Lockup + Suite Switcher */}
-          <div className="relative min-w-0 justify-self-start" ref={dropdownRef}>
+          <div className="relative shrink-0 justify-self-start" ref={dropdownRef}>
             <button
               ref={productsBtnRef}
               type="button"
               data-testid="product-suite-switcher-btn"
               aria-expanded={productsMenuOpen}
               aria-haspopup="menu"
-              onClick={() => setProductsMenuOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 sm:gap-2.5 h-9 px-1.5 sm:px-2.5 sm:-ml-2.5 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] transition-colors whitespace-nowrap max-w-full cursor-pointer"
+              onClick={() => {
+                playTactileSound(productsMenuOpen ? 'click' : 'pop');
+                setProductsMenuOpen((v) => !v);
+              }}
+              className="inline-flex items-center gap-1.5 sm:gap-2.5 h-9 px-1.5 sm:px-2.5 sm:-ml-2.5 rounded-[8px] hover:bg-[#f7f7f5] dark:hover:bg-[#1b1b1f] transition-colors whitespace-nowrap cursor-pointer active:scale-[0.985]"
             >
               <VelumBrandMark size={22} />
-              <span className="font-sans text-[14.5px] sm:text-[18px] font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#ffffff] truncate">
+              <span className="font-sans text-[14px] sm:text-[18px] font-semibold tracking-[-0.02em] text-[#000000] dark:text-[#ffffff] whitespace-nowrap">
                 {productSpec.name}
               </span>
               <IconChevronDown
                 size={14}
-                className={`text-[#000000] dark:text-[#ffffff] opacity-70 transition-transform duration-150 ${
+                className={`text-[#000000] dark:text-[#ffffff] opacity-70 transition-transform duration-150 shrink-0 ${
                   productsMenuOpen ? 'rotate-180' : ''
                 }`}
               />
@@ -273,7 +277,8 @@ export function MarketingNavbar({
               <div
                 role="menu"
                 data-testid="suite-switcher-menu"
-                className="absolute left-0 top-12 w-[560px] max-w-[calc(100vw-2rem)] rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)] p-3 z-50"
+                data-side="bottom"
+                className="oc-floating-paper oc-popover-panel absolute left-0 top-12 w-[560px] max-w-[calc(100vw-2rem)] rounded-[16px] p-3 z-50"
               >
                 <button
                   type="button"
@@ -289,7 +294,7 @@ export function MarketingNavbar({
                     <div className="text-[14px] font-medium text-[#000000] dark:text-[#ffffff]">
                       Calque Suite Home
                     </div>
-                    <div className="text-[12px] font-light text-[#000000]/75 dark:text-[#ffffff]/70">
+                    <div className="text-[12px] font-normal text-[#000000]/75 dark:text-[#ffffff]/70">
                       Overview of all 8 flagship visual studios
                     </div>
                   </div>
@@ -335,7 +340,7 @@ export function MarketingNavbar({
                               </span>
                             )}
                           </div>
-                          <div className="text-[11.5px] font-light text-[#000000]/75 dark:text-[#ffffff]/70 leading-snug mt-0.5 line-clamp-1">
+                          <div className="text-[11.5px] font-normal text-[#000000]/75 dark:text-[#ffffff]/70 leading-snug mt-0.5 line-clamp-1">
                             {spec.tagline}
                           </div>
                         </div>
@@ -366,7 +371,7 @@ export function MarketingNavbar({
           {/* Zone 2: Dedicated Product Navigation Links (centered) */}
           <nav
             aria-label={`${productSpec.name} Navigation`}
-            className="hidden min-[960px]:flex items-center justify-self-center gap-7 min-w-0"
+            className="hidden min-[960px]:flex items-center justify-self-center gap-5 lg:gap-7 min-w-0"
           >
             {productSpec.links.map((item) => (
               <button
@@ -391,13 +396,15 @@ export function MarketingNavbar({
             ))}
           </nav>
 
-          {/* Zone 3: Theme Toggle + Monochrome Pill Launch CTA */}
-          <div className="flex items-center justify-self-end gap-1.5 sm:gap-2.5 shrink-0">
+          {/* Zone 3: Sound Toggle + Theme Toggle + Monochrome Pill Launch CTA */}
+          <div className="flex items-center justify-self-end gap-1.5 sm:gap-2 shrink-0">
+            <CalqueSoundToggle className="hidden sm:inline-flex" />
             <VelumThemeToggle theme={theme} onToggle={onToggleTheme} />
             <button
               type="button"
               data-testid={`product-launch-cta-${productSpec.app}`}
               onClick={() => {
+                playTactileSound('click');
                 setMobileMenuOpen(false);
                 if (onLaunchSubApp) {
                   onLaunchSubApp(productSpec.app);
@@ -405,7 +412,7 @@ export function MarketingNavbar({
                   onNavigate('editor');
                 }
               }}
-              className="min-h-[36px] sm:min-h-[38px] px-2.5 sm:px-4 rounded-[8px] bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] dark:bg-[#4f46e5] dark:hover:bg-[#4338ca] dark:text-[#ffffff] text-[13px] sm:text-[13.5px] font-medium inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.98]"
+              className="oc-btn-push min-h-[36px] sm:min-h-[38px] px-2.5 sm:px-4 rounded-[8px] bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] text-[13px] sm:text-[13.5px] font-medium inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span className="sm:hidden">Launch</span>
               <span className="hidden sm:inline">{productSpec.ctaLabel}</span>
@@ -414,10 +421,13 @@ export function MarketingNavbar({
 
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
+              onClick={() => {
+                playTactileSound('nav');
+                setMobileMenuOpen((v) => !v);
+              }}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
-              className="min-[960px]:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-[8px] bg-[#f7f7f5] hover:bg-[#ebebea] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center shrink-0 transition-colors cursor-pointer active:scale-[0.96]"
+              className="t-raise min-[960px]:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-[8px] bg-[#f7f7f5] hover:bg-[#ebebea] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center shrink-0 cursor-pointer"
             >
               {mobileMenuOpen ? <IconClose size={18} /> : <IconMenu size={18} />}
             </button>
@@ -428,7 +438,8 @@ export function MarketingNavbar({
         {mobileMenuOpen && (
           <nav
             aria-label={`${productSpec.name} Mobile Navigation`}
-            className="min-[960px]:hidden border-t border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#0a0a0b] px-5 py-5 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.12)]"
+            data-side="bottom"
+            className="oc-popover-panel min-[960px]:hidden border-t border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#0a0a0b] px-5 py-5 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.12)]"
           >
             {productSpec.links.map((item) => (
               <button
@@ -525,7 +536,7 @@ export function MarketingNavbar({
       className="sticky top-0 z-40 bg-[var(--velum-surface)] border-b border-[var(--velum-border)] transition-colors"
     >
       <div
-        className={`max-w-[1440px] mx-auto flex min-[960px]:grid min-[960px]:grid-cols-[1fr_auto_1fr] items-center justify-between gap-4 px-5 sm:px-8 ${
+        className={`max-w-[1440px] mx-auto flex min-[960px]:grid min-[960px]:grid-cols-[1fr_auto_1fr] items-center justify-between gap-2 sm:gap-4 px-3.5 sm:px-8 ${
           isWorkspaceNav ? 'lg:px-5 h-[48px]' : 'lg:px-10 h-16'
         }`}
       >
@@ -538,13 +549,13 @@ export function MarketingNavbar({
             setProductsMenuOpen(false);
             onNavigate('home');
           }}
-          className="inline-flex items-center gap-2.5 justify-self-start group whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 rounded-[8px] py-1 pr-2"
+          className="inline-flex items-center gap-2 sm:gap-2.5 justify-self-start group whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 rounded-[8px] py-1 pr-1 sm:pr-2"
         >
           <VelumBrandMark
-            size={26}
+            size={24}
             className="transition-transform duration-150 group-hover:scale-[1.04]"
           />
-          <span className="font-sans text-[19px] font-semibold tracking-[-0.025em] text-[#000000] dark:text-[#ffffff]">
+          <span className="font-sans text-[17.5px] sm:text-[19px] font-semibold tracking-[-0.025em] text-[#000000] dark:text-[#ffffff]">
             Calque
           </span>
         </button>
@@ -561,7 +572,10 @@ export function MarketingNavbar({
               data-testid="navbar-products-dropdown"
               aria-expanded={productsMenuOpen}
               aria-haspopup="menu"
-              onClick={() => setProductsMenuOpen((v) => !v)}
+              onClick={() => {
+                playTactileSound(productsMenuOpen ? 'click' : 'pop');
+                setProductsMenuOpen((v) => !v);
+              }}
               className={`relative py-2 inline-flex items-center gap-1.5 tracking-[-0.01em] text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 isWorkspaceNav ? 'text-[13px] font-medium' : 'text-[14.5px] font-medium'
               }`}
@@ -579,7 +593,8 @@ export function MarketingNavbar({
               <div
                 role="menu"
                 data-testid="suite-products-menu"
-                className="absolute left-1/2 -translate-x-1/2 top-12 w-[620px] max-w-[calc(100vw-2rem)] rounded-[16px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] shadow-[0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)] p-4 z-50 space-y-3"
+                data-side="bottom"
+                className="oc-floating-paper oc-popover-panel absolute left-0 top-12 w-[620px] max-w-[calc(100vw-2rem)] rounded-[16px] p-4 z-50 space-y-3"
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {PRODUCT_NAV_GROUPS.map((group) => (
@@ -615,7 +630,7 @@ export function MarketingNavbar({
                                 <div className="text-[13.5px] font-medium text-[#000000] dark:text-[#ffffff]">
                                   {spec.name}
                                 </div>
-                                <div className="text-[11.5px] font-light text-[#000000]/75 dark:text-[#ffffff]/70 leading-snug mt-0.5">
+                                <div className="text-[11.5px] font-normal text-[#000000]/75 dark:text-[#ffffff]/70 leading-snug mt-0.5">
                                   {spec.tagline}
                                 </div>
                               </div>
@@ -647,7 +662,7 @@ export function MarketingNavbar({
               {item.label}
               <span
                 aria-hidden="true"
-                className={`absolute inset-x-0 -bottom-[1px] h-[2px] rounded-full bg-[#4f46e5] dark:bg-[#818cf8] transition-transform duration-150 origin-left ${
+                className={`absolute inset-x-0 -bottom-[1px] h-[2px] rounded-full bg-[var(--velum-accent-brand)] transition-transform duration-150 origin-left ${
                   item.isActive ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
                 }`}
               />
@@ -655,8 +670,9 @@ export function MarketingNavbar({
           ))}
         </nav>
 
-        {/* Zone 3: Theme Toggle + Right-Anchored Pill CTAs */}
-        <div className="flex items-center justify-self-end gap-2 shrink-0">
+        {/* Zone 3: Sound Toggle + Theme Toggle + Right-Anchored Pill CTAs */}
+        <div className="flex items-center justify-self-end gap-1.5 sm:gap-2 shrink-0">
+          <CalqueSoundToggle compact={isWorkspaceNav} className={isWorkspaceNav ? '!w-8 !h-8 !rounded-[8px]' : ''} />
           <VelumThemeToggle
             theme={theme}
             onToggle={onToggleTheme}
@@ -668,6 +684,7 @@ export function MarketingNavbar({
               type="button"
               data-testid="navbar-open-studio-btn"
               onClick={() => {
+                playTactileSound('click');
                 setMobileMenuOpen(false);
                 if (onLaunchSubApp && activeSubApp) {
                   onLaunchSubApp(activeSubApp);
@@ -675,30 +692,36 @@ export function MarketingNavbar({
                   onNavigate('editor', { subApp: activeSubApp || 'sketch' });
                 }
               }}
-              className="calque-btn-primary active:scale-[0.97]"
+              className="calque-btn-primary oc-btn-push !px-2.5 sm:!px-3.5"
             >
-              <span>Open Studio</span>
+              <span className="sm:hidden">Studio</span>
+              <span className="hidden sm:inline">Open Studio</span>
             </button>
           ) : (
             <button
               type="button"
               data-testid="navbar-open-workspace-btn"
               onClick={() => {
+                playTactileSound('click');
                 setMobileMenuOpen(false);
                 onNavigate('workspace', { workspaceLens: 'all' });
               }}
-              className="min-h-[36px] sm:min-h-[38px] px-3 sm:px-4 rounded-[8px] bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] dark:bg-[#4f46e5] dark:hover:bg-[#4338ca] dark:text-[#ffffff] text-[13px] sm:text-[13.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.98]"
+              className="oc-btn-push min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-4 rounded-[8px] bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] text-[12.5px] sm:text-[13.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span>{user ? 'Open Workspace' : 'Enter Workspace'}</span>
+              <span className="sm:hidden">Workspace</span>
+              <span className="hidden sm:inline">{user ? 'Open Workspace' : 'Enter Workspace'}</span>
             </button>
           )}
 
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
+            onClick={() => {
+              playTactileSound('nav');
+              setMobileMenuOpen((v) => !v);
+            }}
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
-            className="min-[960px]:hidden w-10 h-10 rounded-[8px] bg-[#f7f7f5] hover:bg-[#ebebea] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center transition-colors cursor-pointer active:scale-[0.96]"
+            className="t-raise min-[960px]:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-[8px] bg-[#f7f7f5] hover:bg-[#ebebea] dark:bg-[#1b1b1f] dark:hover:bg-[#26262b] text-[#000000] dark:text-[#ffffff] flex items-center justify-center shrink-0 cursor-pointer"
           >
             {mobileMenuOpen ? <IconClose size={18} /> : <IconMenu size={18} />}
           </button>
@@ -709,7 +732,8 @@ export function MarketingNavbar({
       {mobileMenuOpen && (
         <nav
           aria-label="Mobile Navigation"
-          className="min-[960px]:hidden border-t border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#0a0a0b] px-5 py-5 space-y-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.12)]"
+          data-side="bottom"
+          className="oc-popover-panel min-[960px]:hidden border-t border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#0a0a0b] px-5 py-5 space-y-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.12)]"
         >
           <div className="px-3 py-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] dark:text-[#ffffff] opacity-65">
             8 Flagship Studios
@@ -817,7 +841,7 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
                   Calque Suite
                 </span>
               </div>
-              <p className="text-[16px] font-light leading-[1.45] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] opacity-85 mt-4 max-w-sm">
+              <p className="text-[16px] font-normal leading-[1.45] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] opacity-85 mt-4 max-w-sm">
                 Eight dedicated visual studios—Trace, Huddle, Schema, Plan, Frame, Flow, Atlas, and Deck—connected by one cloud-synced workspace.
               </p>
             </div>
@@ -831,9 +855,9 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
                 <TrustCredentialIcon credential="soc2" size={20} className="text-[#000000] dark:text-[#ffffff]" />
                 <div className="text-left">
                   <div className="font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[#000000] dark:text-[#ffffff] leading-tight">
-                    SOC 2 Type II
+                    Enterprise Security
                   </div>
-                  <div className="text-[12px] font-light text-[#000000]/75 dark:text-[#ffffff]/70 leading-tight mt-0.5">
+                  <div className="text-[12px] font-normal text-[#000000]/75 dark:text-[#ffffff]/70 leading-tight mt-0.5">
                     AES-256 · TLS 1.3
                   </div>
                 </div>
@@ -845,7 +869,7 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
                   <div className="font-mono text-[11px] uppercase tracking-[0.06em] font-medium text-[#000000] dark:text-[#ffffff] leading-tight">
                     Offline Vault
                   </div>
-                  <div className="text-[12px] font-light text-[#000000]/75 dark:text-[#ffffff]/70 leading-tight mt-0.5">
+                  <div className="text-[12px] font-normal text-[#000000]/75 dark:text-[#ffffff]/70 leading-tight mt-0.5">
                     IndexedDB + Cloud
                   </div>
                 </div>
@@ -871,7 +895,7 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
             <h3 className="font-mono text-[12px] font-medium uppercase tracking-[0.60px] text-[#000000] dark:text-[#ffffff]">
               Studios
             </h3>
-            <ul className="space-y-2.5 text-[14.5px] font-light tracking-[-0.14px]">
+            <ul className="space-y-2.5 text-[14.5px] font-normal tracking-[-0.14px]">
               <li>
                 <button
                   type="button"
@@ -899,7 +923,7 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
             <h3 className="font-mono text-[12px] font-medium uppercase tracking-[0.60px] text-[#000000] dark:text-[#ffffff]">
               Workspace
             </h3>
-            <ul className="space-y-2.5 text-[14.5px] font-light tracking-[-0.14px]">
+            <ul className="space-y-2.5 text-[14.5px] font-normal tracking-[-0.14px]">
               <li>
                 <button
                   type="button"
@@ -927,7 +951,7 @@ export function MarketingFooter({ onNavigate, lang, onChangeLang }: FooterProps)
             <h3 className="font-mono text-[12px] font-medium uppercase tracking-[0.60px] text-[#000000] dark:text-[#ffffff]">
               Suite &amp; Contact
             </h3>
-            <ul className="space-y-3 text-[15px] font-light tracking-[-0.14px] mb-4">
+            <ul className="space-y-3 text-[15px] font-normal tracking-[-0.14px] mb-4">
               <li>
                 <button
                   type="button"

@@ -6,6 +6,7 @@ import {
   type SchemaActionItem,
   type SchemaActionRegistry,
 } from '../../../utils/schemaActionRegistry';
+import { playTactileSound } from '../../../utils/tactileSound';
 
 export interface SchemaCommandPaletteProps {
   open: boolean;
@@ -61,6 +62,7 @@ export function SchemaCommandPalette({
 
   const runAction = (action: SchemaActionItem) => {
     if (action.isDisabled?.()) return;
+    playTactileSound('nav');
     setRecentIds(saveRecentCommandId(action.id));
     action.execute();
     onClose();
@@ -72,7 +74,7 @@ export function SchemaCommandPalette({
     <div
       data-testid="schema-command-palette-backdrop"
       onClick={onClose}
-      className="er-fade-in fixed inset-0 z-[90] flex items-start justify-center pt-[14vh] px-4 bg-black/40 backdrop-blur-[2px]"
+      className="oc-command-overlay fixed inset-0 z-[90] flex items-start justify-center pt-[14vh] px-4 bg-black/40"
     >
       <div
         data-testid="schema-command-palette"
@@ -100,11 +102,9 @@ export function SchemaCommandPalette({
         style={{
           width: 'min(560px, 100%)',
           borderRadius: 12,
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-hairline)',
           boxShadow: 'var(--shadow-popover)',
         }}
-        className="er-pop-in overflow-hidden text-[var(--text-primary)]"
+        className="oc-command-dialog oc-floating-paper overflow-hidden text-[var(--text-primary)]"
       >
         <div className="p-3 border-b border-[var(--border-hairline)] flex items-center gap-2">
           <svg width="15" height="15" viewBox="0 0 24 24" className="text-[var(--text-subtle)] shrink-0">

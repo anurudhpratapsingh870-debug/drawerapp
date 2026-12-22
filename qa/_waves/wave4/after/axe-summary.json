@@ -1,0 +1,105 @@
+{
+  "checks": {
+    "wsSearchEmptyHasReset": 1,
+    "wsHeadings": [
+      "H1:Calque Workspace",
+      "H2:Workspace Boards",
+      "H3:Executive Product Review Deck",
+      "H3:Mobile & Web UI Prototype",
+      "H3:Product Strategy Atlas",
+      "H3:Q3 Delivery Roadmap",
+      "H3:System Architecture Studio",
+      "H3:Checkout Flow Sketch",
+      "H3:Q3 Product Sprint Retro",
+      "H3:Order-to-Cash Process Flow",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout",
+      "H3:Multi-tenant AI Agent Checkout"
+    ],
+    "wsCmdkEmptyCopy": false,
+    "wsMobileFold": {
+      "firstBoardTop": 2,
+      "visibleAboveFold": true
+    },
+    "wsTemplatesDark": {
+      "isDark": true,
+      "hasFavouritesTypos": false,
+      "favoritesCount": 1
+    },
+    "schemaSplitTablet": {
+      "hasZeroPluralBug": false,
+      "zoomText": "43%FitMapdots?",
+      "headerOverlap": false
+    },
+    "schemaIconsSample": [
+      "Icons",
+      "70",
+      "",
+      "Lambda",
+      "EC2",
+      "S3",
+      "RDS",
+      "SQS"
+    ],
+    "huddleDesktop": {
+      "smallTargets": 27,
+      "clippedRight": 0,
+      "hasHexHeaders": false
+    },
+    "planDesktop": {
+      "smallTargets": 32,
+      "clippedRight": 0,
+      "roadmapScrollWidth": 1440,
+      "roadmapClientWidth": 1440,
+      "zoomMHeight": 32,
+      "todayHeight": 32
+    },
+    "frameDark": {
+      "isDark": true,
+      "toggleText": "Screens: Dark",
+      "artboardBg": "rgb(20, 20, 22)"
+    },
+    "flowDesktop": {
+      "bodyHasZeroHealth": false,
+      "lintText": [
+        "Lint\n2",
+        "Health: 84/100"
+      ],
+      "hasActorLanePlaceholder": false,
+      "hasUserTaskPlaceholder": false
+    },
+    "flowTablet": {
+      "paletteText": "Palette ☰",
+      "paletteHeight": 32
+    },
+    "atlasDesktop": {
+      "orangeArcCount": 1,
+      "samplePath": "M 1180 97 L 1210 97 Q 1224 97, 1224 111 L 1224 255 Q 1224 269, 1210 269 L 1180 269"
+    },
+    "deckNotes": {
+      "aiPosition": "static",
+      "aiOverlapsScrollViewport": false,
+      "notesBottom": 941,
+      "aiTop": 852
+    },
+    "landingSketch": {
+      "hasSoc2Claim": false,
+      "smallStageControls": 3
+    }
+  },
+  "axeSummary": {},
+  "axeDetails": []
+}

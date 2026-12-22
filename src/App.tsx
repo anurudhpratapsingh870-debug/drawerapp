@@ -4,8 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
-import { auth, signInWithGoogle, signOutUser } from './firebase';
+import type { User } from 'firebase/auth';
 import {
   ensureUserWorkspace,
   loadWorkspaceSnapshot,
@@ -23,7 +22,16 @@ import {
   publishPublicShare,
   fetchPublicShare,
   subscribeToSceneDetails,
-} from './services/cloudWorkspaceService';
+  loadFirebaseModule,
+  subscribeToAuthState,
+  loadCloudWorkflowsAndMemory,
+  saveCloudWorkflow,
+  deleteCloudWorkflow,
+  saveCloudMemoryEntry,
+  deleteCloudMemoryEntry,
+  loadUserPreferences,
+  saveUserPreferences,
+} from './services/lazyCloudWorkspace';
 import {
   fetchGovernanceFromServer,
   fetchWorkspaceFromServer,
@@ -36,6 +44,7 @@ import {
 import {
   authorizedFetch,
   getActiveWorkspaceMemberId,
+  registerFirebaseTokenGetter,
   setActiveWorkspaceMemberId,
 } from './services/clientAuth';
 import {
@@ -92,20 +101,14 @@ import {
   resolveInitialTheme,
   THEME_STORAGE_KEY,
 } from './utils/themePreference';
-import {
-  CANVAS_TEMPLATES,
+import { CalqueToastProvider, emitCalqueToast } from './components/ui/CalqueToast';
+import { playTactileSound } from './utils/tactileSound';
+import type {
   CanvasTemplateCategory,
   CanvasTemplateDefinition,
   CanvasTemplateFilterCategory,
   CanvasTemplateId,
   TemplateStartVariant,
-  cloneElementsWithRemappedBindings,
-  computeInitialTemplateViewport,
-  computeNonOverlappingInsertOrigin,
-  createAndSaveCustomTemplate,
-  deleteStoredCustomTemplate,
-  instantiateCanvasTemplate,
-  loadCustomTemplates,
 } from './utils/canvasTemplates';
 import { CanvasGridStyle } from './types/excalidraw';
 import {
@@ -139,6 +142,32 @@ import {
 } from './utils/workspaceHubEngine';
 import { INITIAL_PROJECT_SPACES, ProjectSpace } from './utils/projectSpacesEngine';
 import { SEED_SUITE_NOTIFICATIONS, SuiteNotification } from './utils/notificationInboxEngine';
+import {
+  type AiSpeedProfile,
+  loadAiSpeedProfile,
+  normalizeAiSpeedProfile,
+  saveAiSpeedProfile,
+} from './utils/aiProviderLayer';
+import {
+  type ProjectMemoryEntry,
+  loadProjectMemory,
+  saveProjectMemory,
+} from './utils/projectMemoryEngine';
+import {
+  type ReusableWorkflowSkill,
+  loadCustomWorkflows,
+  saveCustomWorkflows,
+} from './utils/workflowSkillEngine';
+import {
+  mergeCustomWorkflows,
+  mergeMemoryEntries,
+  mergeWorkspacePreferences,
+} from './utils/workspaceSyncMerge';
+import {
+  applyActiveBrandCssVars,
+  loadUnifiedGraphState,
+  subscribeUnifiedGraphState,
+} from './utils/unifiedGraphEngine';
 
 function lazyWithRetry<T extends React.ComponentType<any>>(
   factory: () => Promise<{ default: T }>,
@@ -244,28 +273,28 @@ function StudioSuspenseFallback({ label }: { label: string }) {
     >
       <div className="h-11 px-4 border-b border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-5 h-5 rounded-[4px] bg-[#ececec] dark:bg-[#22252d] er-shimmer" />
-          <div className="w-28 h-3 rounded-[3px] bg-[#ececec] dark:bg-[#22252d] er-shimmer" />
+          <div className="w-5 h-5 rounded-[4px] oc-skel-bar" />
+          <div className="w-28 h-3 rounded-[3px] oc-skel-bar" />
         </div>
         <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#666666] dark:text-[#989da8]">
           {label}
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-14 h-6 rounded-[6px] bg-[#f2f2f0] dark:bg-[#1f2128] er-shimmer" />
-          <div className="w-16 h-6 rounded-[6px] bg-[#e8e8e6] dark:bg-[#262932] er-shimmer" />
+          <div className="w-14 h-6 rounded-[6px] oc-skel-bar" />
+          <div className="w-16 h-6 rounded-[6px] oc-skel-bar" />
         </div>
       </div>
       <div className="flex-1 flex min-h-0">
         <div className="hidden md:flex w-60 p-4 border-r border-[#ececec] dark:border-[#22252d] bg-[#fdfdfd] dark:bg-[#131418] flex-col gap-2.5 shrink-0">
-          <div className="h-7 rounded-[5px] bg-[#f2f2f0] dark:bg-[#1f2128] er-shimmer" />
-          <div className="h-5 w-3/4 rounded-[3px] bg-[#f2f2f0] dark:bg-[#1f2128] er-shimmer mt-2" />
-          <div className="h-5 w-5/6 rounded-[3px] bg-[#f2f2f0] dark:bg-[#1f2128] er-shimmer" />
-          <div className="h-5 w-2/3 rounded-[3px] bg-[#f2f2f0] dark:bg-[#1f2128] er-shimmer" />
+          <div className="h-7 rounded-[5px] oc-skel-bar" />
+          <div className="h-5 w-3/4 rounded-[3px] oc-skel-bar mt-2" />
+          <div className="h-5 w-5/6 rounded-[3px] oc-skel-bar" />
+          <div className="h-5 w-2/3 rounded-[3px] oc-skel-bar" />
         </div>
         <div className="flex-1 p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 content-start">
-          <div className="h-32 rounded-[10px] border border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] er-shimmer" />
-          <div className="h-32 rounded-[10px] border border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] er-shimmer" />
-          <div className="h-32 rounded-[10px] border border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] er-shimmer" />
+          <div className="h-32 rounded-[10px] border border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] oc-skel-bar" />
+          <div className="h-32 rounded-[10px] border border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] oc-skel-bar" />
+          <div className="h-32 rounded-[10px] border border-[#ececec] dark:border-[#22252d] bg-[#ffffff] dark:bg-[#181a1f] oc-skel-bar" />
         </div>
       </div>
     </div>
@@ -497,6 +526,46 @@ function AppShell() {
     return () => mq.removeEventListener('change', onSchemeChange);
   }, []);
 
+  const [aiSpeedProfile, setAiSpeedProfile] = useState<AiSpeedProfile>(() => loadAiSpeedProfile());
+  const [memoryEntries, setMemoryEntries] = useState<ProjectMemoryEntry[]>(() => loadProjectMemory());
+  const [customWorkflows, setCustomWorkflows] = useState<ReusableWorkflowSkill[]>(() =>
+    loadCustomWorkflows()
+  );
+
+  const memoryEntriesRef = useRef(memoryEntries);
+  memoryEntriesRef.current = memoryEntries;
+  const customWorkflowsRef = useRef(customWorkflows);
+  customWorkflowsRef.current = customWorkflows;
+  const appThemeRef = useRef(appTheme);
+  appThemeRef.current = appTheme;
+  const aiSpeedProfileRef = useRef(aiSpeedProfile);
+  aiSpeedProfileRef.current = aiSpeedProfile;
+
+  useEffect(() => {
+    saveProjectMemory(memoryEntries);
+  }, [memoryEntries]);
+
+  useEffect(() => {
+    saveCustomWorkflows(customWorkflows);
+  }, [customWorkflows]);
+
+  useEffect(() => {
+    saveAiSpeedProfile(aiSpeedProfile);
+  }, [aiSpeedProfile]);
+
+  useEffect(() => {
+    const syncBrandVars = () => {
+      const state = loadUnifiedGraphState();
+      const kit = state.brandKits.find((k) => k.id === state.activeBrandKitId) || state.brandKits[0];
+      if (kit) applyActiveBrandCssVars(kit);
+    };
+    syncBrandVars();
+    return subscribeUnifiedGraphState((state) => {
+      const kit = state.brandKits.find((k) => k.id === state.activeBrandKitId) || state.brandKits[0];
+      if (kit) applyActiveBrandCssVars(kit);
+    });
+  }, []);
+
   const handleToggleTheme = useCallback(() => {
     setAppTheme((prev) => {
       const next = prev === 'dark' ? 'light' : 'dark';
@@ -505,9 +574,129 @@ function AppShell() {
       } catch {
         // ignore storage errors
       }
+      if (firebaseUserRef.current && workspaceIdRef.current) {
+        setCloudSyncStatus('saving');
+        void saveUserPreferences(firebaseUserRef.current.uid, {
+          theme: next,
+          aiSpeedProfile: aiSpeedProfileRef.current,
+        })
+          .then(() => setCloudSyncStatus('synced'))
+          .catch(() => {});
+      }
+      emitCalqueToast({
+        id: 'theme-switch',
+        title: next === 'dark' ? 'Obsidian Dark surface active' : 'Paper Light surface active',
+        tone: 'info',
+        durationMs: 1800,
+        silent: true,
+      });
       return next;
     });
   }, []);
+
+  const handleChangeAiSpeedProfile = useCallback((nextRaw: AiSpeedProfile) => {
+    const next = normalizeAiSpeedProfile(nextRaw);
+    setAiSpeedProfile(next);
+    saveAiSpeedProfile(next);
+    if (firebaseUserRef.current && workspaceIdRef.current) {
+      setCloudSyncStatus('saving');
+      void saveUserPreferences(firebaseUserRef.current.uid, {
+        theme: appThemeRef.current,
+        aiSpeedProfile: next,
+      })
+        .then(() => setCloudSyncStatus('synced'))
+        .catch(() => {});
+    }
+  }, []);
+
+  const handleChangeMemoryEntries = useCallback(
+    (updater: ProjectMemoryEntry[] | ((prev: ProjectMemoryEntry[]) => ProjectMemoryEntry[])) => {
+      const prev = memoryEntriesRef.current;
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      setMemoryEntries(next);
+      saveProjectMemory(next);
+
+      const user = firebaseUserRef.current;
+      const wsId = workspaceIdRef.current;
+      if (!user || !wsId) return;
+
+      const prevById = new Map(prev.map((m) => [m.id, m]));
+      const nextById = new Map(next.map((m) => [m.id, m]));
+      const writes: Promise<void>[] = [];
+
+      for (const item of next) {
+        const old = prevById.get(item.id);
+        if (!old) {
+          writes.push(saveCloudMemoryEntry(wsId, user.uid, item, true));
+        } else if (
+          old.updatedAt !== item.updatedAt ||
+          old.enabled !== item.enabled ||
+          old.title !== item.title ||
+          old.content !== item.content
+        ) {
+          writes.push(saveCloudMemoryEntry(wsId, user.uid, item, false));
+        }
+      }
+      for (const oldItem of prev) {
+        if (!nextById.has(oldItem.id)) {
+          writes.push(deleteCloudMemoryEntry(wsId, oldItem.id));
+        }
+      }
+
+      if (writes.length > 0) {
+        setCloudSyncStatus('saving');
+        void Promise.all(writes)
+          .then(() => setCloudSyncStatus('synced'))
+          .catch(() => {});
+      }
+    },
+    []
+  );
+
+  const handleChangeCustomWorkflows = useCallback(
+    (updater: ReusableWorkflowSkill[] | ((prev: ReusableWorkflowSkill[]) => ReusableWorkflowSkill[])) => {
+      const prev = customWorkflowsRef.current;
+      const next = (typeof updater === 'function' ? updater(prev) : updater).filter(
+        (w) => !w.isBuiltIn
+      );
+      setCustomWorkflows(next);
+      saveCustomWorkflows(next);
+
+      const user = firebaseUserRef.current;
+      const wsId = workspaceIdRef.current;
+      if (!user || !wsId) return;
+
+      const prevById = new Map(prev.map((w) => [w.id, w]));
+      const nextById = new Map(next.map((w) => [w.id, w]));
+      const writes: Promise<void>[] = [];
+
+      for (const wf of next) {
+        const old = prevById.get(wf.id);
+        if (!old) {
+          writes.push(saveCloudWorkflow(wsId, user.uid, wf, true));
+        } else if (
+          old.updatedAt !== wf.updatedAt ||
+          old.version !== wf.version ||
+          old.history.length !== wf.history.length
+        ) {
+          writes.push(saveCloudWorkflow(wsId, user.uid, wf, false));
+        }
+      }
+      for (const oldWf of prev) {
+        if (!nextById.has(oldWf.id)) {
+          writes.push(deleteCloudWorkflow(wsId, oldWf.id));
+        }
+      }
+
+      if (writes.length > 0) {
+        setCloudSyncStatus('saving');
+        void Promise.all(writes)
+          .then(() => setCloudSyncStatus('synced'))
+          .catch(() => {});
+      }
+    },
+    []
+  );
 
   const [showGlobalShortcuts, setShowGlobalShortcuts] = useState(false);
   const [styleDrawerOpen, setStyleDrawerOpen] = useState(false);
@@ -547,9 +736,33 @@ function AppShell() {
     mode?: 'create' | 'insert';
     openSaveComposer?: boolean;
   }>({ open: false });
-  const [customTemplates, setCustomTemplates] = useState<CanvasTemplateDefinition[]>(() =>
-    loadCustomTemplates()
-  );
+  const [customTemplates, setCustomTemplates] = useState<CanvasTemplateDefinition[]>(() => {
+    try {
+      const raw = localStorage.getItem('velum_custom_templates_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed as CanvasTemplateDefinition[];
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return [];
+  });
+  const canvasTemplatesModRef = useRef<typeof import('./utils/canvasTemplates') | null>(null);
+  const ensureCanvasTemplatesMod = useCallback(async () => {
+    if (canvasTemplatesModRef.current) return canvasTemplatesModRef.current;
+    const mod = await import('./utils/canvasTemplates');
+    canvasTemplatesModRef.current = mod;
+    return mod;
+  }, []);
+
+  useEffect(() => {
+    if (activeView === 'workspace' || activeView === 'editor' || quickStartModal.open) {
+      void ensureCanvasTemplatesMod().then((mod) => {
+        setCustomTemplates(mod.loadCustomTemplates());
+      });
+    }
+  }, [activeView, quickStartModal.open, ensureCanvasTemplatesMod]);
 
   useEffect(() => {
     const onGlobalKeyDown = (e: KeyboardEvent) => {
@@ -581,16 +794,21 @@ function AppShell() {
             currentSubApp === 'deck');
         if ((activeView !== 'editor' && activeView !== 'workspace') || isStandaloneStudio) {
           e.preventDefault();
-          setGlobalPaletteOpen((v) => !v);
+          setGlobalPaletteOpen((v) => {
+            playTactileSound(!v ? 'pop' : 'click');
+            return !v;
+          });
           return;
         }
       }
 
       if (e.key === 'Escape' && (globalPaletteOpen || studioCopilotOpen)) {
         if (studioCopilotOpen) {
+          playTactileSound('click');
           setStudioCopilotOpen(false);
           return;
         }
+        playTactileSound('click');
         setGlobalPaletteOpen(false);
         return;
       }
@@ -646,6 +864,10 @@ function AppShell() {
   // Firebase Auth & Cloud Workspace state
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const firebaseUserRef = useRef<User | null>(null);
+  firebaseUserRef.current = firebaseUser;
+  const workspaceIdRef = useRef<string | null>(null);
+  workspaceIdRef.current = workspaceId;
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'guest' | 'saving' | 'synced'>('guest');
 
@@ -1029,6 +1251,7 @@ function AppShell() {
         error?: string;
       };
       if (!resp.ok || !payload.ok) {
+        playTactileSound('error');
         setShareGateState((prev) =>
           prev
             ? {
@@ -1041,6 +1264,7 @@ function AppShell() {
         );
         return;
       }
+      playTactileSound('success');
       const doc = await fetchPublicShare(shareGateState.shareId);
       setShareGateState(null);
       if (doc) {
@@ -1101,45 +1325,153 @@ function AppShell() {
     };
   }, [appTheme, folders]);
 
-  // Subscribe to Firebase Authentication & hydrate Firestore workspace when signed in
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      setFirebaseUser(user);
-      if (!user) {
-        setWorkspaceId(null);
-        setCloudSyncStatus('guest');
-        return;
-      }
-
-      setCloudLoading(true);
-      try {
-        const wsId = await ensureUserWorkspace(
-          user,
-          INITIAL_FOLDERS,
-          INITIAL_SCENES,
-          INITIAL_LIBRARIES
-        );
-        setWorkspaceId(wsId);
-        const snap = await loadWorkspaceSnapshot(wsId);
-        if (snap.scenes.length > 0) {
-          setScenes(snap.scenes);
-          setActiveSceneId((prev) =>
-            snap.scenes.some((s) => s.id === prev) ? prev : snap.scenes[0].id
-          );
+  // Defer Firebase Auth initialization on anonymous marketing landing visits until
+  // the user navigates into Workspace/Studio, clicks Sign In, or has a returning auth hint.
+  const shouldInitFirebaseAuth =
+    activeView === 'workspace' ||
+    activeView === 'editor' ||
+    Boolean(firebaseUser) ||
+    (typeof window !== 'undefined' &&
+      ((() => {
+        try {
+          return localStorage.getItem('velum_auth_hint_v1') === '1';
+        } catch {
+          return false;
         }
-        if (snap.folders.length > 0) setFolders(snap.folders);
-        if (snap.libraries.length > 0) setLibraries(snap.libraries);
-        if (snap.members.length > 0) setMembers(snap.members);
-        setPolicies((prev) => ({ ...prev, ...snap.policies }));
-        setCloudSyncStatus('synced');
+      })() ||
+        window.location.search.includes('share=')));
+  const firebaseAuthInitRef = useRef(false);
+
+  useEffect(() => {
+    if (!shouldInitFirebaseAuth || firebaseAuthInitRef.current) return;
+    firebaseAuthInitRef.current = true;
+    let cancelled = false;
+    let unsub: (() => void) | null = null;
+
+    void (async () => {
+      try {
+        const fb = await loadFirebaseModule();
+        registerFirebaseTokenGetter(async (forceRefresh) => {
+          if (!fb.auth.currentUser) return null;
+          return fb.auth.currentUser.getIdToken(forceRefresh);
+        });
+        if (cancelled) return;
+        unsub = await subscribeToAuthState(async (user) => {
+          setFirebaseUser(user);
+          try {
+            if (user) localStorage.setItem('velum_auth_hint_v1', '1');
+            else localStorage.removeItem('velum_auth_hint_v1');
+          } catch {
+            // ignore storage errors
+          }
+          if (!user) {
+            setWorkspaceId(null);
+            setCloudSyncStatus('guest');
+            return;
+          }
+
+          setCloudLoading(true);
+          try {
+            const wsId = await ensureUserWorkspace(
+              user,
+              INITIAL_FOLDERS,
+              INITIAL_SCENES,
+              INITIAL_LIBRARIES
+            );
+            setWorkspaceId(wsId);
+            const [snap, wfMemSnap, cloudPrefs] = await Promise.all([
+              loadWorkspaceSnapshot(wsId),
+              loadCloudWorkflowsAndMemory(wsId).catch(() => ({
+                workflows: [] as ReusableWorkflowSkill[],
+                memoryEntries: [] as ProjectMemoryEntry[],
+              })),
+              loadUserPreferences(user.uid).catch(() => null),
+            ]);
+            if (snap.scenes.length > 0) {
+              setScenes(snap.scenes);
+              setActiveSceneId((prev) =>
+                snap.scenes.some((s) => s.id === prev) ? prev : snap.scenes[0].id
+              );
+            }
+            if (snap.folders.length > 0) setFolders(snap.folders);
+            if (snap.libraries.length > 0) setLibraries(snap.libraries);
+            if (snap.members.length > 0) setMembers(snap.members);
+            setPolicies((prev) => ({ ...prev, ...snap.policies }));
+
+            // Merge & bi-directionally hydrate Workflows + Memory + Preferences
+            const mergedWorkflows = mergeCustomWorkflows(
+              customWorkflowsRef.current,
+              wfMemSnap.workflows
+            );
+            setCustomWorkflows(mergedWorkflows);
+            saveCustomWorkflows(mergedWorkflows);
+
+            const cloudWfIds = new Set(wfMemSnap.workflows.map((w) => w.id));
+            for (const wf of mergedWorkflows) {
+              if (!cloudWfIds.has(wf.id)) {
+                void saveCloudWorkflow(wsId, user.uid, wf, true).catch(() => {});
+              }
+            }
+
+            const mergedMemory = mergeMemoryEntries(
+              memoryEntriesRef.current,
+              wfMemSnap.memoryEntries
+            );
+            setMemoryEntries(mergedMemory);
+            saveProjectMemory(mergedMemory);
+
+            const cloudMemIds = new Set(wfMemSnap.memoryEntries.map((m) => m.id));
+            for (const mem of mergedMemory) {
+              if (!cloudMemIds.has(mem.id)) {
+                void saveCloudMemoryEntry(wsId, user.uid, mem, true).catch(() => {});
+              }
+            }
+
+            const mergedPrefs = mergeWorkspacePreferences(
+              {
+                theme: appThemeRef.current,
+                aiSpeedProfile: aiSpeedProfileRef.current,
+              },
+              cloudPrefs
+            );
+            if (cloudPrefs) {
+              if (mergedPrefs.theme !== appThemeRef.current) {
+                setAppTheme(mergedPrefs.theme);
+                try {
+                  localStorage.setItem(THEME_STORAGE_KEY, mergedPrefs.theme);
+                } catch {
+                  // ignore storage errors
+                }
+              }
+              if (mergedPrefs.aiSpeedProfile !== aiSpeedProfileRef.current) {
+                setAiSpeedProfile(mergedPrefs.aiSpeedProfile);
+                saveAiSpeedProfile(mergedPrefs.aiSpeedProfile);
+              }
+            } else {
+              void saveUserPreferences(user.uid, {
+                theme: appThemeRef.current,
+                aiSpeedProfile: aiSpeedProfileRef.current,
+              }).catch(() => {});
+            }
+
+            setCloudSyncStatus('synced');
+          } catch (err) {
+            console.error('Workspace cloud hydration failed:', err);
+          } finally {
+            setCloudLoading(false);
+          }
+        });
       } catch (err) {
-        console.error('Workspace cloud hydration failed:', err);
-      } finally {
-        setCloudLoading(false);
+        firebaseAuthInitRef.current = false;
+        console.error('Deferred Firebase Auth init failed:', err);
       }
-    });
-    return () => unsub();
-  }, []);
+    })();
+
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
+  }, [shouldInitFirebaseAuth]);
 
   // Subscribe to active scene's cloud version snapshots & comment threads when signed in
   useEffect(() => {
@@ -1209,12 +1541,37 @@ function AppShell() {
     }
   }, []);
 
+  // Load decorative canvas Google Fonts dynamically only when entering Workspace or any studio editor
   useEffect(() => {
+    if (activeView !== 'editor' && activeView !== 'workspace') return;
+    if (document.getElementById('calque-editor-fonts')) return;
+    const link = document.createElement('link');
+    link.id = 'calque-editor-fonts';
+    link.rel = 'stylesheet';
+    link.href =
+      'https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Dancing+Script:wght@600;700&family=Kalam:wght@400;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sacramento&display=swap';
+    document.head.appendChild(link);
+  }, [activeView]);
+
+  const shouldHydrateWorkspace =
+    activeView === 'workspace' ||
+    activeView === 'editor' ||
+    Boolean(firebaseUser) ||
+    (typeof window !== 'undefined' &&
+      (window.location.search.includes('scene=') ||
+        window.location.search.includes('share=') ||
+        window.location.search.includes('mode=')));
+  const workspaceHydratedRef = useRef(false);
+
+  useEffect(() => {
+    if (!shouldHydrateWorkspace) return;
+    if (workspaceHydratedRef.current && !firebaseUser) return;
+    workspaceHydratedRef.current = true;
     let cancelled = false;
     void Promise.all([
       loadFullVaultFromIndexedDB(),
       fetchWorkspaceFromServer(),
-      fetchGovernanceFromServer(),
+      firebaseUser ? fetchGovernanceFromServer() : Promise.resolve(null),
     ]).then(async ([loaded, serverState, govState]) => {
       if (cancelled) return;
 
@@ -1246,7 +1603,9 @@ function AppShell() {
           return;
         }
         if (sceneParam) {
-          const exactMatch = targetScenes.find((s) => s.id === sceneParam && !s.isTrashed);
+          const exactMatch =
+            targetScenes.find((s) => s.id === sceneParam && !s.isTrashed) ||
+            scenesRef.current.find((s) => s.id === sceneParam && !s.isTrashed);
           if (exactMatch) {
             setActiveSceneId(exactMatch.id);
             setUrlSessionError(null);
@@ -1314,12 +1673,17 @@ function AppShell() {
       }
 
       const mergeDirtyOverrides = (base: SceneDocument[]): SceneDocument[] => {
-        const keys = Object.keys(dirtyOverrides);
-        if (keys.length === 0) return base;
         const map = new Map(base.map((s) => [s.id, s]));
-        for (const id of keys) {
+        for (const id of Object.keys(dirtyOverrides)) {
           const ov = dirtyOverrides[id];
-          if (ov && ov.id) map.set(id, ov);
+          if (ov && ov.id) map.set(ov.id, ov);
+        }
+        // Keep newly created in-session scenes (e.g., launched from a product landing page)
+        const starterIds = new Set(INITIAL_SCENES.map((s) => s.id));
+        for (const memScene of scenesRef.current) {
+          if (memScene && memScene.id && !starterIds.has(memScene.id) && !map.has(memScene.id)) {
+            map.set(memScene.id, memScene);
+          }
         }
         return Array.from(map.values());
       };
@@ -1415,7 +1779,7 @@ function AppShell() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firebaseUser]);
+  }, [firebaseUser, shouldHydrateWorkspace]);
 
   // Fast per-scene debounced IndexedDB v2 + Express Backend persistence
   useEffect(() => {
@@ -1623,7 +1987,18 @@ function AppShell() {
 
   const handleSignInGoogle = useCallback(async () => {
     try {
-      await signInWithGoogle();
+      const fb = await loadFirebaseModule();
+      registerFirebaseTokenGetter(async (forceRefresh) => {
+        if (!fb.auth.currentUser) return null;
+        return fb.auth.currentUser.getIdToken(forceRefresh);
+      });
+      const user = await fb.signInWithGoogle();
+      setFirebaseUser(user);
+      try {
+        localStorage.setItem('velum_auth_hint_v1', '1');
+      } catch {
+        // ignore
+      }
     } catch (err) {
       console.error('Google Sign-In failed or cancelled:', err);
     }
@@ -1631,7 +2006,14 @@ function AppShell() {
 
   const handleSignOut = useCallback(async () => {
     try {
-      await signOutUser();
+      const fb = await loadFirebaseModule();
+      await fb.signOutUser();
+      try {
+        localStorage.removeItem('velum_auth_hint_v1');
+      } catch {
+        // ignore
+      }
+      setFirebaseUser(null);
       setWorkspaceId(null);
       setCloudSyncStatus('guest');
     } catch (err) {
@@ -1848,8 +2230,10 @@ function AppShell() {
           },
         };
 
+        scenesRef.current = [newScene, ...scenesRef.current.filter((s) => s.id !== newScene.id)];
         setSharedScene(null);
         setUrlViewMode(false);
+        setUrlSessionError(null);
         setFocusElementId(null);
         setScenes((prev) => [newScene, ...prev]);
         setActiveSceneId(newScene.id);
@@ -2013,17 +2397,30 @@ function AppShell() {
       gridStyle: CanvasGridStyle;
       elements: ExcalidrawElement[];
     }): CanvasTemplateDefinition | null => {
-      const nextList = createAndSaveCustomTemplate(input);
-      setCustomTemplates(nextList);
-      return nextList[0] || null;
+      const mod = canvasTemplatesModRef.current;
+      if (mod) {
+        const nextList = mod.createAndSaveCustomTemplate(input);
+        setCustomTemplates(nextList);
+        return nextList[0] || null;
+      }
+      void ensureCanvasTemplatesMod().then((loaded) => {
+        const nextList = loaded.createAndSaveCustomTemplate(input);
+        setCustomTemplates(nextList);
+      });
+      return null;
     },
-    []
+    [ensureCanvasTemplatesMod]
   );
 
-  const handleDeleteCustomTemplate = useCallback((templateId: string) => {
-    const nextList = deleteStoredCustomTemplate(templateId);
-    setCustomTemplates(nextList);
-  }, []);
+  const handleDeleteCustomTemplate = useCallback(
+    (templateId: string) => {
+      void ensureCanvasTemplatesMod().then((mod) => {
+        const nextList = mod.deleteStoredCustomTemplate(templateId);
+        setCustomTemplates(nextList);
+      });
+    },
+    [ensureCanvasTemplatesMod]
+  );
 
   const handleCreateCanvasFromTemplate = useCallback(
     ({
@@ -2037,67 +2434,69 @@ function AppShell() {
       templateId: CanvasTemplateId;
       variant?: TemplateStartVariant;
     }) => {
-      const instantiated = instantiateCanvasTemplate(templateId, {
-        customTemplates,
-        variant,
+      void ensureCanvasTemplatesMod().then((mod) => {
+        const instantiated = mod.instantiateCanvasTemplate(templateId, {
+          customTemplates,
+          variant,
+        });
+        const viewport = mod.computeInitialTemplateViewport(instantiated.elements);
+        const cleanTitle = title.trim() || instantiated.defaultTitle;
+        const appType: SubAppId =
+          templateId.startsWith('workshop-') || instantiated.tags.some((t) => /retro|workshop|brainstorm|journey/i.test(t))
+            ? 'workshop'
+            : templateId.startsWith('arch-') ||
+              templateId.startsWith('erd-') ||
+              instantiated.tags.some((t) => /architecture|c4|erd|cloud|sql|kubernetes/i.test(t))
+            ? 'architect'
+            : 'sketch';
+        const complexityMode = subAppToComplexityMode(appType);
+        const preset = MODE_AESTHETIC_PRESETS[complexityMode];
+        const modeSpec = appTheme === 'dark' ? preset.dark : preset.light;
+
+        const newScene: SceneDocument = {
+          id: `scene_${Date.now()}`,
+          appType,
+          title: cleanTitle,
+          folderId: folderId || folders[0]?.id || 'folder_arch',
+          tags: instantiated.tags,
+          updatedAt: 'Just now',
+          isFavorite: false,
+          author: firebaseUser?.displayName || 'Guest Creator',
+          collaboratorsCount: 1,
+          elements: instantiated.elements,
+          comments: [],
+          appState: {
+            viewBackgroundColor: modeSpec.canvasBg,
+            zoom: viewport.zoom,
+            scrollX: viewport.scrollX,
+            scrollY: viewport.scrollY,
+            gridSize: 20,
+            gridStyle: instantiated.gridStyle || modeSpec.gridStyle,
+            theme: appTheme,
+            zenModeEnabled: false,
+            viewModeEnabled: false,
+            complexityMode,
+            snapToPort: appType === 'architect',
+            roughBowing: appType === 'sketch' ? 1 : 0,
+            hachureGap: 5,
+          },
+        };
+
+        setQuickStartModal((prev) => ({ ...prev, open: false }));
+        setSharedScene(null);
+        setUrlViewMode(false);
+        setFocusElementId(null);
+        setScenes((prev) => [newScene, ...prev]);
+        setActiveSceneId(newScene.id);
+        setEditorInitialMode('default');
+        navigateToView('editor', { subApp: appType, workspaceLens: appType, sceneId: newScene.id });
+
+        if (firebaseUser && workspaceId) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, newScene, true);
+        }
       });
-      const viewport = computeInitialTemplateViewport(instantiated.elements);
-      const cleanTitle = title.trim() || instantiated.defaultTitle;
-      const appType: SubAppId =
-        templateId.startsWith('workshop-') || instantiated.tags.some((t) => /retro|workshop|brainstorm|journey/i.test(t))
-          ? 'workshop'
-          : templateId.startsWith('arch-') ||
-            templateId.startsWith('erd-') ||
-            instantiated.tags.some((t) => /architecture|c4|erd|cloud|sql|kubernetes/i.test(t))
-          ? 'architect'
-          : 'sketch';
-      const complexityMode = subAppToComplexityMode(appType);
-      const preset = MODE_AESTHETIC_PRESETS[complexityMode];
-      const modeSpec = appTheme === 'dark' ? preset.dark : preset.light;
-
-      const newScene: SceneDocument = {
-        id: `scene_${Date.now()}`,
-        appType,
-        title: cleanTitle,
-        folderId: folderId || folders[0]?.id || 'folder_arch',
-        tags: instantiated.tags,
-        updatedAt: 'Just now',
-        isFavorite: false,
-        author: firebaseUser?.displayName || 'Guest Creator',
-        collaboratorsCount: 1,
-        elements: instantiated.elements,
-        comments: [],
-        appState: {
-          viewBackgroundColor: modeSpec.canvasBg,
-          zoom: viewport.zoom,
-          scrollX: viewport.scrollX,
-          scrollY: viewport.scrollY,
-          gridSize: 20,
-          gridStyle: instantiated.gridStyle || modeSpec.gridStyle,
-          theme: appTheme,
-          zenModeEnabled: false,
-          viewModeEnabled: false,
-          complexityMode,
-          snapToPort: appType === 'architect',
-          roughBowing: appType === 'sketch' ? 1 : 0,
-          hachureGap: 5,
-        },
-      };
-
-      setQuickStartModal((prev) => ({ ...prev, open: false }));
-      setSharedScene(null);
-      setUrlViewMode(false);
-      setFocusElementId(null);
-      setScenes((prev) => [newScene, ...prev]);
-      setActiveSceneId(newScene.id);
-      setEditorInitialMode('default');
-      navigateToView('editor', { subApp: appType, workspaceLens: appType, sceneId: newScene.id });
-
-      if (firebaseUser && workspaceId) {
-        void saveCloudScene(workspaceId, firebaseUser.uid, newScene, true);
-      }
     },
-    [appTheme, customTemplates, firebaseUser, folders, navigateToView, workspaceId]
+    [appTheme, customTemplates, ensureCanvasTemplatesMod, firebaseUser, folders, navigateToView, workspaceId]
   );
 
   const handleInsertTemplateIntoActive = useCallback(
@@ -2108,33 +2507,35 @@ function AppShell() {
       templateId: CanvasTemplateId;
       variant?: TemplateStartVariant;
     }) => {
-      const pool = [...CANVAS_TEMPLATES, ...customTemplates];
-      const tpl = pool.find((t) => t.id === templateId);
-      if (!tpl || tpl.id === 'blank') return;
+      void ensureCanvasTemplatesMod().then((mod) => {
+        const pool = [...mod.CANVAS_TEMPLATES, ...customTemplates];
+        const tpl = pool.find((t) => t.id === templateId);
+        if (!tpl || tpl.id === 'blank') return;
 
-      const { offsetX, offsetY } = computeNonOverlappingInsertOrigin(
-        activeScene.elements,
-        tpl.previewElements
-      );
-      const instantiated = instantiateCanvasTemplate(templateId, {
-        customTemplates,
-        variant,
-        offset: { x: offsetX, y: offsetY },
+        const { offsetX, offsetY } = mod.computeNonOverlappingInsertOrigin(
+          activeScene.elements,
+          tpl.previewElements
+        );
+        const instantiated = mod.instantiateCanvasTemplate(templateId, {
+          customTemplates,
+          variant,
+          offset: { x: offsetX, y: offsetY },
+        });
+
+        const updated: SceneDocument = {
+          ...activeScene,
+          updatedAt: 'Just now',
+          elements: [...activeScene.elements, ...instantiated.elements],
+        };
+
+        setQuickStartModal((prev) => ({ ...prev, open: false }));
+        handleUpdateScene(updated);
+        if (instantiated.elements[0]?.id) {
+          setFocusElementId(instantiated.elements[0].id);
+        }
       });
-
-      const updated: SceneDocument = {
-        ...activeScene,
-        updatedAt: 'Just now',
-        elements: [...activeScene.elements, ...instantiated.elements],
-      };
-
-      setQuickStartModal((prev) => ({ ...prev, open: false }));
-      handleUpdateScene(updated);
-      if (instantiated.elements[0]?.id) {
-        setFocusElementId(instantiated.elements[0].id);
-      }
     },
-    [activeScene, customTemplates, handleUpdateScene]
+    [activeScene, customTemplates, ensureCanvasTemplatesMod, handleUpdateScene]
   );
 
   const handleCreatePageFromTemplate = useCallback(
@@ -2148,49 +2549,51 @@ function AppShell() {
       variant?: TemplateStartVariant;
     }) => {
       if (!activeScene) return;
-      const instantiated = instantiateCanvasTemplate(templateId, {
-        customTemplates,
-        variant,
+      void ensureCanvasTemplatesMod().then((mod) => {
+        const instantiated = mod.instantiateCanvasTemplate(templateId, {
+          customTemplates,
+          variant,
+        });
+        const existingPages =
+          activeScene.pages && activeScene.pages.length > 0
+            ? activeScene.pages.map((p) =>
+                p.id === (activeScene.activePageId || activeScene.pages![0].id)
+                  ? { ...p, elements: activeScene.elements }
+                  : p
+              )
+            : [
+                {
+                  id: activeScene.activePageId || 'page_1',
+                  name: 'Page 1',
+                  elements: activeScene.elements,
+                  guides: activeScene.guides,
+                },
+              ];
+        const newPageId = `page_${Date.now()}`;
+        const newPage = {
+          id: newPageId,
+          name: title.trim() || instantiated.defaultTitle || `Page ${existingPages.length + 1}`,
+          elements: instantiated.elements,
+        };
+        const viewport = mod.computeInitialTemplateViewport(instantiated.elements);
+        const updated: SceneDocument = {
+          ...activeScene,
+          updatedAt: 'Just now',
+          activePageId: newPageId,
+          pages: [...existingPages, newPage],
+          elements: instantiated.elements,
+          appState: {
+            ...activeScene.appState,
+            zoom: viewport.zoom,
+            scrollX: viewport.scrollX,
+            scrollY: viewport.scrollY,
+          },
+        };
+        setQuickStartModal((prev) => ({ ...prev, open: false }));
+        handleUpdateScene(updated);
       });
-      const existingPages =
-        activeScene.pages && activeScene.pages.length > 0
-          ? activeScene.pages.map((p) =>
-              p.id === (activeScene.activePageId || activeScene.pages![0].id)
-                ? { ...p, elements: activeScene.elements }
-                : p
-            )
-          : [
-              {
-                id: activeScene.activePageId || 'page_1',
-                name: 'Page 1',
-                elements: activeScene.elements,
-                guides: activeScene.guides,
-              },
-            ];
-      const newPageId = `page_${Date.now()}`;
-      const newPage = {
-        id: newPageId,
-        name: title.trim() || instantiated.defaultTitle || `Page ${existingPages.length + 1}`,
-        elements: instantiated.elements,
-      };
-      const viewport = computeInitialTemplateViewport(instantiated.elements);
-      const updated: SceneDocument = {
-        ...activeScene,
-        updatedAt: 'Just now',
-        activePageId: newPageId,
-        pages: [...existingPages, newPage],
-        elements: instantiated.elements,
-        appState: {
-          ...activeScene.appState,
-          zoom: viewport.zoom,
-          scrollX: viewport.scrollX,
-          scrollY: viewport.scrollY,
-        },
-      };
-      setQuickStartModal((prev) => ({ ...prev, open: false }));
-      handleUpdateScene(updated);
     },
-    [activeScene, customTemplates, handleUpdateScene]
+    [activeScene, customTemplates, ensureCanvasTemplatesMod, handleUpdateScene]
   );
 
   const handleCreateFromMermaid = useCallback(
@@ -2203,74 +2606,78 @@ function AppShell() {
       folderId: string | null;
       elements: ExcalidrawElement[];
     }) => {
-      const cloned = cloneElementsWithRemappedBindings(elements, 0, 0, 'mmd');
-      const viewport = computeInitialTemplateViewport(cloned);
-      const newScene: SceneDocument = {
-        id: `scene_${Date.now()}`,
-        appType: 'architect',
-        title: title.trim() || 'Mermaid Diagram',
-        folderId: folderId || folders[0]?.id || 'folder_arch',
-        tags: ['Mermaid', 'Architect'],
-        updatedAt: 'Just now',
-        isFavorite: false,
-        author: firebaseUser?.displayName || 'Guest Creator',
-        collaboratorsCount: 1,
-        elements: cloned,
-        comments: [],
-        appState: {
-          viewBackgroundColor: appTheme === 'dark' ? '#0B1221' : '#F8FAFC',
-          zoom: viewport.zoom,
-          scrollX: viewport.scrollX,
-          scrollY: viewport.scrollY,
-          gridSize: 20,
-          gridStyle: appTheme === 'dark' ? 'blueprint' : 'grid',
-          theme: appTheme,
-          zenModeEnabled: false,
-          viewModeEnabled: false,
-          complexityMode: 'pro',
-          snapToPort: true,
-          roughBowing: 0,
-          hachureGap: 5,
-        },
-      };
+      void ensureCanvasTemplatesMod().then((mod) => {
+        const cloned = mod.cloneElementsWithRemappedBindings(elements, 0, 0, 'mmd');
+        const viewport = mod.computeInitialTemplateViewport(cloned);
+        const newScene: SceneDocument = {
+          id: `scene_${Date.now()}`,
+          appType: 'architect',
+          title: title.trim() || 'Mermaid Diagram',
+          folderId: folderId || folders[0]?.id || 'folder_arch',
+          tags: ['Mermaid', 'Architect'],
+          updatedAt: 'Just now',
+          isFavorite: false,
+          author: firebaseUser?.displayName || 'Guest Creator',
+          collaboratorsCount: 1,
+          elements: cloned,
+          comments: [],
+          appState: {
+            viewBackgroundColor: appTheme === 'dark' ? '#0B1221' : '#F8FAFC',
+            zoom: viewport.zoom,
+            scrollX: viewport.scrollX,
+            scrollY: viewport.scrollY,
+            gridSize: 20,
+            gridStyle: appTheme === 'dark' ? 'blueprint' : 'grid',
+            theme: appTheme,
+            zenModeEnabled: false,
+            viewModeEnabled: false,
+            complexityMode: 'pro',
+            snapToPort: true,
+            roughBowing: 0,
+            hachureGap: 5,
+          },
+        };
 
-      setQuickStartModal((prev) => ({ ...prev, open: false }));
-      setSharedScene(null);
-      setUrlViewMode(false);
-      setFocusElementId(null);
-      setScenes((prev) => [newScene, ...prev]);
-      setActiveSceneId(newScene.id);
-      setEditorInitialMode('default');
-      navigateToView('editor', { subApp: 'architect', workspaceLens: 'architect', sceneId: newScene.id });
+        setQuickStartModal((prev) => ({ ...prev, open: false }));
+        setSharedScene(null);
+        setUrlViewMode(false);
+        setFocusElementId(null);
+        setScenes((prev) => [newScene, ...prev]);
+        setActiveSceneId(newScene.id);
+        setEditorInitialMode('default');
+        navigateToView('editor', { subApp: 'architect', workspaceLens: 'architect', sceneId: newScene.id });
 
-      if (firebaseUser && workspaceId) {
-        void saveCloudScene(workspaceId, firebaseUser.uid, newScene, true);
-      }
+        if (firebaseUser && workspaceId) {
+          void saveCloudScene(workspaceId, firebaseUser.uid, newScene, true);
+        }
+      });
     },
-    [appTheme, firebaseUser, folders, navigateToView, workspaceId]
+    [appTheme, ensureCanvasTemplatesMod, firebaseUser, folders, navigateToView, workspaceId]
   );
 
   const handleInsertFromMermaid = useCallback(
     (elements: ExcalidrawElement[]) => {
       if (elements.length === 0) return;
-      const { offsetX, offsetY } = computeNonOverlappingInsertOrigin(
-        activeScene.elements,
-        elements
-      );
-      const cloned = cloneElementsWithRemappedBindings(elements, offsetX, offsetY, 'mmd');
-      const updated: SceneDocument = {
-        ...activeScene,
-        updatedAt: 'Just now',
-        elements: [...activeScene.elements, ...cloned],
-      };
+      void ensureCanvasTemplatesMod().then((mod) => {
+        const { offsetX, offsetY } = mod.computeNonOverlappingInsertOrigin(
+          activeScene.elements,
+          elements
+        );
+        const cloned = mod.cloneElementsWithRemappedBindings(elements, offsetX, offsetY, 'mmd');
+        const updated: SceneDocument = {
+          ...activeScene,
+          updatedAt: 'Just now',
+          elements: [...activeScene.elements, ...cloned],
+        };
 
-      setQuickStartModal((prev) => ({ ...prev, open: false }));
-      handleUpdateScene(updated);
-      if (cloned[0]?.id) {
-        setFocusElementId(cloned[0].id);
-      }
+        setQuickStartModal((prev) => ({ ...prev, open: false }));
+        handleUpdateScene(updated);
+        if (cloned[0]?.id) {
+          setFocusElementId(cloned[0].id);
+        }
+      });
     },
-    [activeScene, handleUpdateScene]
+    [activeScene, ensureCanvasTemplatesMod, handleUpdateScene]
   );
 
   const handleRenameScene = (sceneId: string, title: string) => {
@@ -3069,11 +3476,11 @@ function AppShell() {
         <div
           onClick={() => setGlobalPaletteOpen(false)}
           data-testid="global-command-palette"
-          className="fixed inset-0 z-[125] bg-black/60 backdrop-blur-[2px] flex items-start justify-center pt-16 sm:pt-20 p-3 sm:p-4"
+          className="oc-command-overlay fixed inset-0 z-[125] bg-black/60 backdrop-blur-[2px] flex items-start justify-center pt-16 sm:pt-20 p-3 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="velum-animate-in w-full max-w-xl rounded-[14px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] text-[var(--velum-ink)] shadow-2xl overflow-hidden"
+            className="oc-command-dialog oc-floating-paper w-full max-w-xl rounded-[14px] text-[var(--velum-ink)] overflow-hidden"
           >
             <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)]/80">
               <input
@@ -3910,6 +4317,40 @@ function AppShell() {
               onUpdatePolicies={handleUpdatePolicies}
               onPromoteScene={handlePromoteScene}
               onCompileSelectedToDeck={handleCompileSelectedToDeck}
+              onCommitScenes={(createdScenes, openSceneId, openImmediately = false) => {
+                if (createdScenes.length === 0) return;
+                if (openImmediately) {
+                  handleCommitLinkedSuite(createdScenes, openSceneId);
+                  return;
+                }
+                for (const s of createdScenes) {
+                  dirtySceneIdsRef.current.add(s.id);
+                  saveSceneToVault(s).catch(() => {});
+                }
+                setScenes((prev) => [...createdScenes, ...prev]);
+                if (firebaseUser && workspaceId) {
+                  for (const s of createdScenes) {
+                    void saveCloudScene(workspaceId, firebaseUser.uid, s, true);
+                  }
+                }
+              }}
+              onApplyUpdatedScene={(updated) => {
+                handleUpdateScene(updated);
+              }}
+              aiSpeedProfile={aiSpeedProfile}
+              onChangeAiSpeedProfile={handleChangeAiSpeedProfile}
+              cloudSyncEnabled={Boolean(firebaseUser && workspaceId)}
+              syncStatusLabel={
+                firebaseUser && workspaceId
+                  ? cloudSyncStatus === 'saving'
+                    ? 'Syncing…'
+                    : 'Cloud Synced'
+                  : 'Local Only'
+              }
+              memoryEntries={memoryEntries}
+              onChangeMemoryEntries={handleChangeMemoryEntries}
+              customWorkflows={customWorkflows}
+              onChangeCustomWorkflows={handleChangeCustomWorkflows}
             />
           </Suspense>
         )}
@@ -3973,12 +4414,12 @@ function AppShell() {
 
       {shareGateState && (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
+          className="oc-command-overlay fixed inset-0 z-[120] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Protected Share Link"
         >
-          <div className="w-full max-w-md rounded-[16px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-2xl p-6 space-y-4">
+          <div className="oc-command-dialog oc-floating-paper w-full max-w-md rounded-[16px] text-[var(--velum-ink)] p-6 space-y-4">
             <h2 className="font-display text-lg font-bold">
               {shareGateState.status === 'expired'
                 ? 'Shared Link Expired'
@@ -4004,7 +4445,9 @@ function AppShell() {
                   }
                   placeholder="Enter board passcode"
                   aria-label="Share passcode"
-                  className="w-full h-9 px-3 rounded-[8px] bg-[var(--velum-bg)] border border-[var(--velum-border-strong)] text-xs outline-none focus:border-[var(--velum-accent)]"
+                  className={`w-full h-9 px-3 rounded-[8px] bg-[var(--velum-bg)] border border-[var(--velum-border-strong)] text-xs outline-none focus:border-[var(--velum-accent)] ${
+                    shareGateState.error ? 'oc-input-shake border-[var(--velum-danger)]' : ''
+                  }`}
                 />
                 {shareGateState.error && (
                   <p className="text-xs text-[var(--velum-danger)] font-medium">
@@ -4056,7 +4499,9 @@ function AppShell() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <AppShell />
+      <CalqueToastProvider>
+        <AppShell />
+      </CalqueToastProvider>
     </ErrorBoundary>
   );
 }

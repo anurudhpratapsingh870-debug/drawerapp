@@ -16,6 +16,8 @@ import { uploadBlobToServer } from '../../services/workspaceApi';
 import { resolveSceneSubApp, SUB_APP_DEFINITIONS } from '../../utils/subAppEngine';
 import { IconSpark, IconTrash } from '../icons/VelumIcons';
 import { authorizedFetch } from '../../services/clientAuth';
+import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 interface DeckInspectorPanelProps {
   slide: DeckSlide;
@@ -353,14 +355,15 @@ export function DeckInspectorPanel({
           </label>
         </div>
 
-        <label className="flex items-center gap-2 text-[12px] cursor-pointer">
-          <input
-            type="checkbox"
-            checked={slide.stepBuildEnabled}
-            onChange={(e) => onUpdateSlide({ stepBuildEnabled: e.target.checked })}
-          />
-          <span>Step-by-step build reveal in Presenter View</span>
-        </label>
+        <CalqueCheckbox
+          checked={slide.stepBuildEnabled}
+          onChange={(next) => {
+            playTactileSound('tick');
+            onUpdateSlide({ stepBuildEnabled: next });
+          }}
+          label="Step-by-step build reveal in Presenter View"
+          className="text-[12px]"
+        />
 
         {/* AI 1-Click Slide Polish */}
         <div className="space-y-2 pt-2 border-t border-[var(--velum-border)]">
@@ -713,11 +716,14 @@ export function DeckInspectorPanel({
               <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-[var(--velum-ink-muted)]">
                 Audience Poll / Rating / Quiz
               </span>
-              <input
-                type="checkbox"
-                data-testid="deck-poll-enabled-checkbox"
+              <CalqueCheckbox
+                testId="deck-poll-enabled-checkbox"
                 checked={Boolean(slide.poll?.enabled)}
-                onChange={(e) => updatePoll({ enabled: e.target.checked })}
+                onChange={(next) => {
+                  playTactileSound('tick');
+                  updatePoll({ enabled: next });
+                }}
+                ariaLabel="Enable audience poll"
               />
             </div>
             {slide.poll?.enabled && (

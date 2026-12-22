@@ -76,7 +76,8 @@ export function FrameAccessibilityPanel({
       data-testid="frame-a11y-panel"
       role="dialog"
       aria-label="WCAG Accessibility Auditor and Vision Simulator"
-      className="fixed top-[44px] bottom-0 right-0 z-40 w-full max-w-[380px] border-l border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] flex flex-col overflow-hidden velum-animate-in"
+      data-side="right"
+      className="fixed top-[44px] bottom-0 right-0 z-40 w-full max-w-[380px] border-l border-[var(--velum-border)] oc-floating-paper oc-popover-panel shadow-[var(--shadow-l3)] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
         <div>

@@ -204,7 +204,8 @@ export function FrameTokensDrawer({
       data-testid="frame-tokens-drawer"
       role="dialog"
       aria-label="Design Tokens and Variables"
-      className="fixed top-[44px] bottom-0 right-0 z-40 w-full max-w-[380px] border-l border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] flex flex-col overflow-hidden velum-animate-in"
+      data-side="right"
+      className="fixed top-[44px] bottom-0 right-0 z-40 w-full max-w-[380px] border-l border-[var(--velum-border)] oc-floating-paper oc-popover-panel shadow-[var(--shadow-l3)] flex flex-col overflow-hidden"
     >
       <div className="px-4 py-3 border-b border-[var(--velum-border)] flex items-center justify-between gap-2">
         <div>

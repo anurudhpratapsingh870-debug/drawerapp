@@ -7,6 +7,8 @@ import { HeroInteractiveCanvas } from '../HeroInteractiveCanvas';
 import { IconArrowRight, IconCheck, IconComment, IconLayers, IconPen, VelumStudioEmblem } from '../icons/VelumIcons';
 import { RealAppIcon } from '../icons/TrustEcosystemIcons';
 import { EditorialShowcaseMedia } from '../illustrations/EditorialShowcaseMedia';
+import { CalqueGlareCard, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 interface SketchProductLandingProps {
   theme: 'light' | 'dark';
@@ -79,15 +81,12 @@ export function SketchProductLanding({
             </div>
             <h1 className="figma-display-xl text-[#000000] dark:text-[#ffffff]">
               Online{' '}
-              <span
-                className="inline-block px-4 py-0.5 rounded-[16px] bg-[#c5b0f4] text-[#000000]"
-                style={{ fontFamily: 'Caveat, cursive', fontWeight: 700 }}
-              >
+              <span className="velum-mark-underline font-editorial-italic text-[var(--velum-accent-brand)] px-1">
                 Whiteboarding
               </span>{' '}
               made effortless.
             </h1>
-            <p className="text-[18px] sm:text-[20px] font-light leading-[1.4] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-2xl">
+            <p className="text-[18px] sm:text-[20px] font-normal leading-[1.4] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-2xl">
               Draft wireframes, rough flows, and annotated reviews with authentic hand-drawn strokes, hachure fills, and threaded comments—synced across your Calque workspace.
             </p>
 
@@ -95,8 +94,11 @@ export function SketchProductLanding({
               <button
                 type="button"
                 data-testid="sketch-hero-start-btn"
-                onClick={() => onLaunchSketch('default')}
-                className="figma-btn figma-btn-primary figma-cta-responsive"
+                onClick={() => {
+                  playTactileSound('pop');
+                  onLaunchSketch('default');
+                }}
+                className="figma-btn figma-btn-primary figma-cta-responsive t-raise oc-btn-push"
               >
                 <span>Start Drawing in Trace</span>
                 <IconArrowRight size={16} />
@@ -104,8 +106,11 @@ export function SketchProductLanding({
               <button
                 type="button"
                 data-testid="sketch-hero-files-btn"
-                onClick={() => onNavigate('workspace', { workspaceLens: 'sketch' })}
-                className="figma-btn figma-btn-secondary figma-cta-responsive"
+                onClick={() => {
+                  playTactileSound('click');
+                  onNavigate('workspace', { workspaceLens: 'sketch' });
+                }}
+                className="figma-btn figma-btn-secondary figma-cta-responsive t-raise"
               >
                 Open Trace Files
               </button>
@@ -156,60 +161,34 @@ export function SketchProductLanding({
             <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.12] tracking-[-0.025em] text-[#000000]">
               Switch from architectural lines to expressive hand-drawn sketches in one click.
             </h2>
-            <p className="text-[17px] font-light leading-[1.45] tracking-[-0.14px] text-[#000000]">
+            <p className="text-[17px] font-normal leading-[1.45] tracking-[-0.14px] text-[#000000]">
               Dial in stroke weight, sloppiness, corner roundness, and hachure patterns from the slim floating style inspector without leaving your canvas.
             </p>
           </div>
 
           <div className="lg:col-span-7 rounded-[12px] bg-[#ffffff] text-[#000000] p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-1.5 flex-wrap">
-                {(
-                  [
-                    { id: 'clean', label: 'Architect' },
-                    { id: 'artist', label: 'Artist' },
-                    { id: 'cartoonist', label: 'Cartoonist' },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-testid={`sketch-spec-rough-${item.id}`}
-                    onClick={() => setSampleRoughness(item.id)}
-                    className={`min-h-[34px] px-3.5 rounded-[6px] text-[13px] font-medium cursor-pointer transition-colors ${
-                      sampleRoughness === item.id
-                        ? 'bg-[#000000] text-[#ffffff]'
-                        : 'bg-[#f7f7f5] text-[#000000] hover:bg-[#ebebea]'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
+              <CalqueGlidingTabs
+                ariaLabel="Roughness preset"
+                value={sampleRoughness}
+                onChange={(v) => setSampleRoughness(v as 'clean' | 'artist' | 'cartoonist')}
+                items={[
+                  { id: 'clean', label: 'Architect', testId: 'sketch-spec-rough-clean' },
+                  { id: 'artist', label: 'Artist', testId: 'sketch-spec-rough-artist' },
+                  { id: 'cartoonist', label: 'Cartoonist', testId: 'sketch-spec-rough-cartoonist' },
+                ]}
+              />
 
-              <div className="inline-flex items-center gap-1.5 flex-wrap">
-                {(
-                  [
-                    { id: 'hachure', label: 'Hachure' },
-                    { id: 'cross-hatch', label: 'Cross-hatch' },
-                    { id: 'solid', label: 'Solid' },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-testid={`sketch-spec-fill-${item.id}`}
-                    onClick={() => setSampleFill(item.id)}
-                    className={`min-h-[34px] px-3 rounded-[6px] text-[13px] font-medium cursor-pointer transition-colors ${
-                      sampleFill === item.id
-                        ? 'bg-[#000000] text-[#ffffff]'
-                        : 'bg-[#ffffff] text-[#000000] border border-[#e6e6e6] hover:bg-[#f7f7f5]'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
+              <CalqueGlidingTabs
+                ariaLabel="Fill pattern preset"
+                value={sampleFill}
+                onChange={(v) => setSampleFill(v as 'hachure' | 'cross-hatch' | 'solid')}
+                items={[
+                  { id: 'hachure', label: 'Hachure', testId: 'sketch-spec-fill-hachure' },
+                  { id: 'cross-hatch', label: 'Cross-hatch', testId: 'sketch-spec-fill-cross-hatch' },
+                  { id: 'solid', label: 'Solid', testId: 'sketch-spec-fill-solid' },
+                ]}
+              />
             </div>
 
             <svg viewBox="0 0 460 116" className="w-full h-[120px]" aria-label="Interactive stroke style specimen">
@@ -318,7 +297,7 @@ export function SketchProductLanding({
               <h3 className="font-sans text-[22px] sm:text-[24px] font-semibold leading-[1.28] tracking-[-0.02em]">
                 Pin feedback directly onto shapes and resolve threads in place.
               </h3>
-              <p className="text-[15.5px] font-light leading-[1.45] tracking-[-0.14px]">
+              <p className="text-[15.5px] font-normal leading-[1.45] tracking-[-0.14px]">
                 Keep design reviews attached to exact canvas coordinates with unread filters, reply threads, and Firestore cloud persistence.
               </p>
             </div>
@@ -331,7 +310,7 @@ export function SketchProductLanding({
               <h3 className="font-sans text-[22px] sm:text-[24px] font-semibold leading-[1.28] tracking-[-0.02em]">
                 Instant offline drafting with one-click SVG, PNG &amp; JSON export.
               </h3>
-              <ul className="space-y-2 text-[14.5px] font-light pt-1">
+              <ul className="space-y-2 text-[14.5px] font-normal pt-1">
                 <li className="flex items-center gap-2.5">
                   <span className="figma-checkmark" aria-hidden="true">✓</span>
                   <span>Multi-page sketchbooks and presentation frames</span>
@@ -363,8 +342,11 @@ export function SketchProductLanding({
             </div>
             <button
               type="button"
-              onClick={() => onNavigate('workspace', { workspaceLens: 'sketch' })}
-              className="figma-btn figma-btn-secondary"
+              onClick={() => {
+                playTactileSound('click');
+                onNavigate('workspace', { workspaceLens: 'sketch' });
+              }}
+              className="figma-btn figma-btn-secondary t-raise"
             >
               <span>Browse all Trace files</span>
               <IconArrowRight size={15} />
@@ -373,35 +355,42 @@ export function SketchProductLanding({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {SKETCH_TEMPLATES.map((tpl) => (
-              <button
+              <CalqueGlareCard
                 key={tpl.id}
-                type="button"
-                data-testid={`sketch-template-card-${tpl.id}`}
-                onClick={() => onLaunchSketchTemplate(tpl.id, tpl.title)}
-                className="figma-template-card text-left flex flex-col justify-between gap-5 cursor-pointer group"
+                className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] transition-colors"
               >
-                <div className="space-y-3">
-                  <div
-                    className="h-24 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-end justify-between"
-                    style={{ backgroundColor: tpl.swatch }}
-                  >
-                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
-                      {tpl.meta}
-                    </span>
-                    <IconPen size={14} className="text-[#000000]" />
+                <button
+                  type="button"
+                  data-testid={`sketch-template-card-${tpl.id}`}
+                  onClick={() => {
+                    playTactileSound('pop');
+                    onLaunchSketchTemplate(tpl.id, tpl.title);
+                  }}
+                  className="w-full h-full p-5 text-left flex flex-col justify-between gap-5 cursor-pointer group"
+                >
+                  <div className="space-y-3">
+                    <div
+                      className="h-24 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-end justify-between"
+                      style={{ backgroundColor: tpl.swatch }}
+                    >
+                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
+                        {tpl.meta}
+                      </span>
+                      <IconPen size={14} className="text-[#000000]" />
+                    </div>
+                    <div className="font-sans text-[18px] font-semibold tracking-[-0.015em]">
+                      {tpl.title}
+                    </div>
+                    <p className="text-[14.5px] font-normal leading-[1.45] opacity-85">
+                      {tpl.subtitle}
+                    </p>
                   </div>
-                  <div className="font-sans text-[18px] font-semibold tracking-[-0.015em]">
-                    {tpl.title}
+                  <div className="inline-flex items-center gap-1.5 text-[14px] font-medium">
+                    <span>Open in Trace</span>
+                    <IconArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
                   </div>
-                  <p className="text-[14.5px] font-light leading-[1.45] opacity-85">
-                    {tpl.subtitle}
-                  </p>
-                </div>
-                <div className="inline-flex items-center gap-1.5 text-[14px] font-medium">
-                  <span>Open in Trace</span>
-                  <IconArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </button>
+                </button>
+              </CalqueGlareCard>
             ))}
           </div>
         </div>

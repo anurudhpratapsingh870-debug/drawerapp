@@ -6,6 +6,7 @@ import {
   getAvailableBridgesForScene,
 } from '../../utils/crossAppBridgeEngine';
 import { IconArrowRight, IconClose, VelumStudioEmblem } from '../icons/VelumIcons';
+import { playTactileSound } from '../../utils/tactileSound';
 
 export interface CrossAppPromoteModalProps {
   scene: SceneDocument | null;
@@ -43,9 +44,9 @@ export function CrossAppPromoteModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[115] flex items-center justify-center bg-[var(--overlay-scrim)] backdrop-blur-xs p-4"
+      className="oc-command-overlay fixed inset-0 z-[115] flex items-center justify-center bg-[var(--overlay-scrim)] p-4"
     >
-      <div className="velum-animate-in w-full max-w-xl rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden">
+      <div className="oc-command-dialog oc-floating-paper w-full max-w-xl rounded-[12px] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-[var(--velum-border)]">
           <div className="min-w-0">
@@ -84,10 +85,11 @@ export function CrossAppPromoteModal({
                 type="button"
                 data-testid={`bridge-option-${bridge.id}`}
                 onClick={() => {
+                  playTactileSound('success');
                   onRunBridge(scene, bridge.id);
                   onClose();
                 }}
-                className="w-full text-left p-4 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-hover)] hover:border-[var(--velum-border-strong)] transition-all group flex items-start gap-3.5 cursor-pointer"
+                className="t-raise w-full text-left p-4 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/60 hover:bg-[var(--velum-surface-hover)] hover:border-[var(--velum-border-strong)] transition-all group flex items-start gap-3.5 cursor-pointer"
               >
                 <div className="w-8 h-8 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] flex items-center justify-center shrink-0 mt-0.5">
                   <VelumStudioEmblem app={bridge.targetApp} size={18} />

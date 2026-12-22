@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ExcalidrawElement } from '../types/excalidraw';
 import { findMatchingElements } from '../utils/canvasProEngine';
 import { IconClose } from './icons/VelumIcons';
+import { CalqueGlidingTabs } from './ui/VelumPrimitives';
+import { playTactileSound } from '../utils/tactileSound';
 
 type FindFieldFilter = 'all' | 'text' | 'frameName' | 'table';
 
@@ -88,9 +90,10 @@ export function FindReplacePanel({
     <div
       ref={panelRef}
       data-testid="find-replace-panel"
+      data-side="top"
       role="region"
       aria-label="Find and replace on canvas"
-      className="fixed top-18 sm:top-20 right-2.5 sm:right-3.5 z-40 w-[min(324px,calc(100vw-1.25rem))] rounded-[16px] velum-menu-surface text-[var(--velum-ink)] p-3.5 space-y-2.5 select-none shadow-[0_12px_32px_rgba(0,0,0,0.18)] border border-[var(--velum-border-strong)]"
+      className="oc-floating-paper oc-popover-panel fixed top-18 sm:top-20 right-2.5 sm:right-3.5 z-40 w-[min(324px,calc(100vw-1.25rem))] rounded-[16px] text-[var(--velum-ink)] p-3.5 space-y-2.5 select-none shadow-[0_12px_32px_rgba(0,0,0,0.18)]"
       onPointerDown={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between gap-2">
@@ -160,27 +163,19 @@ export function FindReplacePanel({
           className="w-full h-8.5 px-2.5 rounded-[8px] border border-[var(--velum-border)] bg-[var(--velum-surface-muted)]/85 text-[12px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus:border-[var(--velum-accent)] focus:bg-[var(--velum-surface)] transition-colors"
         />
 
-        <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-[7px] bg-[var(--velum-segment-track)]/90">
-          {([
+        <CalqueGlidingTabs<FindFieldFilter>
+          ariaLabel="Search scope"
+          value={fieldFilter}
+          onChange={setFieldFilter}
+          className="w-full grid grid-cols-4 !p-0.5 !rounded-[7px]"
+          buttonClassName="h-6 rounded-[5px] text-[11px]"
+          items={[
             { id: 'all', label: 'All' },
             { id: 'text', label: 'Text' },
             { id: 'frameName', label: 'Frames' },
             { id: 'table', label: 'Tables' },
-          ] as const).map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setFieldFilter(f.id)}
-              className={`h-6 rounded-[5px] text-[11px] font-medium transition-colors cursor-pointer ${
-                fieldFilter === f.id
-                  ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] font-semibold shadow-xs'
-                  : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+          ]}
+        />
       </div>
 
       <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -188,7 +183,10 @@ export function FindReplacePanel({
           <button
             type="button"
             disabled={matches.length === 0}
-            onClick={() => jump(-1)}
+            onClick={() => {
+              playTactileSound('nav');
+              jump(-1);
+            }}
             aria-label="Previous match"
             className="h-6.5 px-2 rounded-[6px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-segment-active)] disabled:opacity-35 transition-colors cursor-pointer"
           >
@@ -197,7 +195,10 @@ export function FindReplacePanel({
           <button
             type="button"
             disabled={matches.length === 0}
-            onClick={() => jump(1)}
+            onClick={() => {
+              playTactileSound('nav');
+              jump(1);
+            }}
             aria-label="Next match"
             className="h-6.5 px-2 rounded-[6px] text-[11px] font-medium text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-segment-active)] disabled:opacity-35 transition-colors cursor-pointer"
           >
@@ -209,19 +210,23 @@ export function FindReplacePanel({
           <button
             type="button"
             disabled={!currentMatch}
-            onClick={() =>
-              currentMatch &&
-              onReplaceOne(currentMatch.elementId, query, replaceWith, { caseSensitive })
-            }
-            className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-border)]/80 text-[11.5px] font-medium text-[var(--velum-ink)] disabled:opacity-35 transition-colors cursor-pointer"
+            onClick={() => {
+              if (!currentMatch) return;
+              playTactileSound('click');
+              onReplaceOne(currentMatch.elementId, query, replaceWith, { caseSensitive });
+            }}
+            className="t-raise h-7 px-2.5 rounded-[8px] bg-[var(--velum-surface-muted)] hover:bg-[var(--velum-border)]/80 text-[11.5px] font-medium text-[var(--velum-ink)] disabled:opacity-35 transition-colors cursor-pointer"
           >
             Replace
           </button>
           <button
             type="button"
             disabled={matches.length === 0}
-            onClick={() => onReplaceAll(query, replaceWith, { caseSensitive })}
-            className="h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold disabled:opacity-35 transition-colors cursor-pointer"
+            onClick={() => {
+              playTactileSound('success');
+              onReplaceAll(query, replaceWith, { caseSensitive });
+            }}
+            className="t-raise oc-btn-push h-7 px-2.5 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[11.5px] font-semibold disabled:opacity-35 transition-colors cursor-pointer"
           >
             All
           </button>

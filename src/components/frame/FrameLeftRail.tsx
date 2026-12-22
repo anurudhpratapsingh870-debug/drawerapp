@@ -165,8 +165,8 @@ export function FrameLeftRail({
                   onClick={() => onInsertComponent(kit.type)}
                   className="w-full text-left px-2.5 py-2 rounded-[7px] hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer flex items-center justify-between gap-2 group"
                 >
-                  <span className="text-[12.5px] font-medium text-[var(--velum-ink-secondary)] group-hover:text-[var(--velum-ink)] truncate">{kit.name}</span>
-                  <span className="text-[11px] text-[var(--velum-ink-muted)] shrink-0">{kit.category}</span>
+                  <span className="text-[12.5px] font-medium tracking-normal text-[var(--velum-ink-secondary)] group-hover:text-[var(--velum-ink)] truncate">{kit.name}</span>
+                  <span className="text-[11px] tracking-normal text-[var(--velum-ink-muted)] shrink-0">{kit.category}</span>
                 </button>
               ))}
             </div>

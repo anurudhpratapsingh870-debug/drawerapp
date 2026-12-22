@@ -86,7 +86,10 @@ import { StudioTopBar } from '../ui/StudioTopBar';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
 import { StudioPopover } from '../ui/StudioPopover';
 import { StudioSyncIndicator } from '../ui/StudioSyncIndicator';
+import { StudioBrandGraphButton } from '../studio/StudioBrandGraphButton';
 import { authorizedFetch } from '../../services/clientAuth';
+import { CalqueAiDots, CalqueAiOrb, CalqueCheckbox, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 export interface FrameStudioAppProps {
   scene: SceneDocument;
@@ -174,6 +177,7 @@ export function FrameStudioApp({
   const [pendingAiPatch, setPendingAiPatch] = useState<FrameAiPatchResult | null>(null);
   const [mobileRailOpen, setMobileRailOpen] = useState(false);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+  const [artboardThemeMode, setArtboardThemeMode] = useState<'auto' | 'light' | 'dark'>('auto');
   const [undoStack, setUndoStack] = useState<Array<{ state: FrameState; title: string }>>([]);
   const [redoStack, setRedoStack] = useState<Array<{ state: FrameState; title: string }>>([]);
   const [exportModalOpen, setExportModalOpen] = useState(false);
@@ -273,6 +277,40 @@ export function FrameStudioApp({
     () => extractWorkspaceContextForFrame(allScenes),
     [allScenes]
   );
+
+  const effectiveStageState = useMemo<FrameState>(() => {
+    const base = frameState.tokens;
+    const explicitMode = base.activeMode || base.previewMode || 'light';
+    if (artboardThemeMode === 'light') {
+      return {
+        ...frameState,
+        tokens: { ...base, activeMode: 'light', previewMode: 'light' },
+      };
+    }
+    if (artboardThemeMode === 'dark') {
+      return {
+        ...frameState,
+        tokens: { ...base, activeMode: 'dark', previewMode: 'dark' },
+      };
+    }
+    if (appTheme === 'dark' && explicitMode === 'light') {
+      return {
+        ...frameState,
+        tokens: { ...base, activeMode: 'dark', previewMode: 'dark' },
+      };
+    }
+    return frameState;
+  }, [appTheme, artboardThemeMode, frameState]);
+
+  const effectiveArtboardIsDark =
+    (effectiveStageState.tokens.activeMode || effectiveStageState.tokens.previewMode || 'light') === 'dark';
+
+  const handleToggleArtboardTheme = useCallback(() => {
+    setArtboardThemeMode((prev) => {
+      if (prev === 'auto') return effectiveArtboardIsDark ? 'light' : 'dark';
+      return prev === 'dark' ? 'light' : 'dark';
+    });
+  }, [effectiveArtboardIsDark]);
 
   const triggerScrollToArtboard = useCallback((artboardId: string) => {
     setStageScrollTarget({ artboardId, nonce: Date.now() });
@@ -1508,6 +1546,12 @@ export function FrameStudioApp({
         }
         right={
           <>
+            <StudioBrandGraphButton
+              allScenes={allScenes}
+              currentStudio="frame"
+              onJumpToScene={onSwitchScene}
+              compact
+            />
             <button
               type="button"
               onClick={handleUndo}
@@ -1530,6 +1574,17 @@ export function FrameStudioApp({
             >
               <IconRedo size={13} />
             </button>
+            <button
+              type="button"
+              onClick={handleToggleArtboardTheme}
+              data-testid="frame-artboard-theme-toggle"
+              aria-pressed={effectiveArtboardIsDark}
+              title="Toggle artboard preview surface between Light and Dark"
+              className="hidden md:inline-flex calque-btn-secondary !h-[28px] !px-2 whitespace-nowrap"
+            >
+              <span>Screens: {effectiveArtboardIsDark ? 'Dark' : 'Light'}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -1643,6 +1698,17 @@ export function FrameStudioApp({
                       <span>Redo</span>
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileToolsOpen(false);
+                      handleToggleArtboardTheme();
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--velum-surface-muted)] flex items-center justify-between cursor-pointer"
+                  >
+                    <span>Screen Preview</span>
+                    <span className="text-[11px] font-mono">{effectiveArtboardIsDark ? 'Dark' : 'Light'}</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -1761,7 +1827,7 @@ export function FrameStudioApp({
         {/* CENTER INTERACTIVE ARTBOARD STAGE + FLOATING AI COMMAND BAR */}
         <div className="relative flex-1 min-w-0 h-full overflow-hidden flex">
           <FrameStageCanvas
-            state={frameState}
+            state={effectiveStageState}
             selectedArtboardId={selectedArtboard?.id || null}
             selectedNodeId={selectedNodeId}
             selectedNodeIds={selectedNodeIds}
@@ -1898,7 +1964,7 @@ export function FrameStudioApp({
       {/* FULL-SCREEN INTERACTIVE PROTOTYPE PLAYER */}
       {playerOpen && (
         <FramePrototypePlayer
-          state={frameState}
+          state={effectiveStageState}
           initialArtboardId={selectedArtboard?.id}
           currentUserName={currentUserName}
           onAddComment={handleAddComment}
@@ -1910,7 +1976,7 @@ export function FrameStudioApp({
       {/* AI UI FLOW & SKETCH-TO-FRAME GENERATOR MODAL */}
       {aiModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
           onClick={() => setAiModalOpen(false)}
         >
           <div
@@ -1919,11 +1985,11 @@ export function FrameStudioApp({
             aria-labelledby="frame-ai-title"
             data-testid="frame-ai-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] overflow-hidden"
+            className="w-full max-w-md rounded-[10px] oc-command-dialog oc-floating-paper shadow-[var(--shadow-l3)] overflow-hidden"
           >
             <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <IconSpark size={16} className="text-[var(--velum-accent-brand)]" />
+                <CalqueAiOrb stirring={aiLoading} size={22} />
                 <h2 id="frame-ai-title" className="text-[14.5px] font-semibold">
                   AI UI &amp; Sketch-to-Frame Generator
                 </h2>
@@ -1986,30 +2052,32 @@ export function FrameStudioApp({
 
               <div className="space-y-1.5">
                 <span className="font-mono text-[11px] uppercase text-[var(--velum-ink-muted)]">Device Preset</span>
-                <div className="calque-segment-track w-full grid grid-cols-3">
-                  {(['mobile', 'tablet', 'desktop'] as DevicePresetId[]).map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      data-active={aiPreset === preset ? 'true' : 'false'}
-                      onClick={() => setAiPreset(preset)}
-                      className="calque-segment-btn capitalize"
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
+                <CalqueGlidingTabs<DevicePresetId>
+                  ariaLabel="Device Preset"
+                  value={aiPreset}
+                  onChange={(next) => {
+                    playTactileSound('tick');
+                    setAiPreset(next);
+                  }}
+                  className="w-full grid grid-cols-3"
+                  buttonClassName="capitalize"
+                  items={(['mobile', 'tablet', 'desktop'] as DevicePresetId[]).map((preset) => ({
+                    id: preset,
+                    label: preset,
+                  }))}
+                />
               </div>
 
-              <label className="flex items-center gap-2 text-[12px] cursor-pointer">
-                <input
-                  type="checkbox"
-                  data-testid="frame-ai-state-matrix-toggle"
-                  checked={aiIncludeStateMatrix}
-                  onChange={(e) => setAiIncludeStateMatrix(e.target.checked)}
-                />
-                <span>Include State Matrix (Loading Skeleton + Empty/Error screens)</span>
-              </label>
+              <CalqueCheckbox
+                testId="frame-ai-state-matrix-toggle"
+                checked={aiIncludeStateMatrix}
+                onChange={(next) => {
+                  playTactileSound('tick');
+                  setAiIncludeStateMatrix(next);
+                }}
+                label="Include State Matrix (Loading Skeleton + Empty/Error screens)"
+                className="text-[12px]"
+              />
 
               {aiError && (
                 <div className="rounded-[6px] border border-[var(--velum-danger)]/35 bg-[var(--velum-danger-soft)] px-3 py-2 text-[11.5px] text-[var(--velum-danger)]">
@@ -2021,7 +2089,10 @@ export function FrameStudioApp({
                 <button
                   type="button"
                   data-testid="frame-ai-local-fallback-btn"
-                  onClick={handleGenerateLocalFlow}
+                  onClick={() => {
+                    playTactileSound('pop');
+                    handleGenerateLocalFlow();
+                  }}
                   className="calque-btn-secondary !h-8"
                 >
                   Local Blueprint
@@ -2040,7 +2111,13 @@ export function FrameStudioApp({
                     data-testid="frame-ai-generate-submit"
                     className="calque-btn-primary !h-8 !px-3.5 disabled:opacity-50"
                   >
-                    {aiLoading ? 'Generating…' : 'Generate with AI'}
+                    {aiLoading ? (
+                      <span className="inline-flex items-center gap-2">
+                        Generating <CalqueAiDots />
+                      </span>
+                    ) : (
+                      'Generate with AI'
+                    )}
                   </button>
                 </div>
               </div>
@@ -2052,7 +2129,7 @@ export function FrameStudioApp({
       {/* EXPORT BUNDLE MODAL */}
       {exportModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
           onClick={() => setExportModalOpen(false)}
         >
           <div
@@ -2061,7 +2138,7 @@ export function FrameStudioApp({
             aria-labelledby="frame-export-title"
             data-testid="frame-export-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] overflow-hidden"
+            className="w-full max-w-lg rounded-[10px] oc-command-dialog oc-floating-paper shadow-[var(--shadow-l3)] overflow-hidden"
           >
             <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
               <div>

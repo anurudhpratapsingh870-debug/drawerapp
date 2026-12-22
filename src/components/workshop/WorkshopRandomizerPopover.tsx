@@ -19,6 +19,8 @@ import {
   pickRandomWorkshopIdea,
 } from '../../utils/workshopPhase1Engine';
 import { WORKSHOP_STICKY_PALETTE } from '../../utils/workspaceModeEngine';
+import { CalqueCheckbox, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 interface WorkshopRandomizerPopoverProps {
   theme: 'light' | 'dark';
@@ -138,7 +140,8 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
   return (
     <div
       data-testid="workshop-randomizer-popover"
-      className="absolute right-0 top-full mt-2 w-[336px] velum-menu-surface p-3.5 z-[110] text-left"
+      data-side="bottom"
+      className="absolute right-0 top-full mt-2 w-[336px] oc-floating-paper oc-popover-panel velum-menu-surface p-3.5 z-[110] text-left"
       onMouseDown={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between mb-2.5">
@@ -150,40 +153,45 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
           type="button"
           onClick={onClose}
           aria-label="Close Randomizer"
-          className="w-6 h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]"
+          className="w-6 h-6 rounded-[6px] inline-flex items-center justify-center text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)] cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {/* Segmented Switcher */}
-      <div className="grid grid-cols-2 gap-1 p-1 rounded-[8px] bg-[var(--velum-surface-muted)] border border-[var(--velum-border)] mb-3">
-        <button
-          type="button"
-          data-testid="randomizer-tab-idea"
-          onClick={() => setActiveTab('idea')}
-          className={`h-7 rounded-[8px] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-            activeTab === 'idea'
-              ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-sm'
-              : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-          }`}
-        >
-          <Sparkles className="w-3 h-3" />
-          <span>Random Idea</span>
-        </button>
-        <button
-          type="button"
-          data-testid="randomizer-tab-groups"
-          onClick={() => setActiveTab('groups')}
-          className={`h-7 rounded-[8px] text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-            activeTab === 'groups'
-              ? 'bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-sm'
-              : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
-          }`}
-        >
-          <Users className="w-3 h-3" />
-          <span>Breakout Groups</span>
-        </button>
+      {/* Gliding Segmented Switcher */}
+      <div className="mb-3">
+        <CalqueGlidingTabs<'idea' | 'groups'>
+          ariaLabel="Workshop Randomizer Mode"
+          value={activeTab}
+          onChange={(next) => {
+            playTactileSound('tick');
+            setActiveTab(next);
+          }}
+          className="w-full grid grid-cols-2"
+          items={[
+            {
+              id: 'idea',
+              testId: 'randomizer-tab-idea',
+              label: (
+                <span className="inline-flex items-center justify-center gap-1.5">
+                  <Sparkles className="w-3 h-3" />
+                  <span>Random Idea</span>
+                </span>
+              ),
+            },
+            {
+              id: 'groups',
+              testId: 'randomizer-tab-groups',
+              label: (
+                <span className="inline-flex items-center justify-center gap-1.5">
+                  <Users className="w-3 h-3" />
+                  <span>Breakout Groups</span>
+                </span>
+              ),
+            },
+          ]}
+        />
       </div>
 
       {activeTab === 'idea' ? (
@@ -210,21 +218,24 @@ export const WorkshopRandomizerPopover: React.FC<WorkshopRandomizerPopoverProps>
             </select>
           </div>
 
-          <label className="flex items-center justify-between text-[11px] text-[var(--velum-ink-muted)] cursor-pointer select-none">
-            <span>Avoid repeating picked cards</span>
-            <input
-              type="checkbox"
-              checked={avoidRepeats}
-              onChange={(e) => setAvoidRepeats(e.target.checked)}
-              className="accent-[var(--velum-accent)] w-3.5 h-3.5"
-            />
-          </label>
+          <CalqueCheckbox
+            checked={avoidRepeats}
+            onChange={(next) => {
+              playTactileSound('tick');
+              setAvoidRepeats(next);
+            }}
+            label="Avoid repeating picked cards"
+            className="text-[11px] text-[var(--velum-ink-muted)]"
+          />
 
           <button
             type="button"
             data-testid="randomizer-pick-idea-btn"
-            onClick={handlePickRandomIdea}
-            className="w-full h-9 rounded-[8px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity cursor-pointer"
+            onClick={() => {
+              playTactileSound('pop');
+              handlePickRandomIdea();
+            }}
+            className="w-full h-9 rounded-[8px] bg-[var(--velum-accent)] text-white dark:text-[#0b0b0c] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 oc-btn-push hover:opacity-95 transition-opacity cursor-pointer"
           >
             <Shuffle className="w-3.5 h-3.5" />
             <span>Pick Random Idea</span>

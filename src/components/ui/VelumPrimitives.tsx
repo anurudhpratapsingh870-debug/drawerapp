@@ -1,5 +1,12 @@
-import React from 'react';
-import { IconSun, IconMoon } from '../icons/VelumIcons';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { IconSun, IconMoon, IconPlus } from '../icons/VelumIcons';
+import { playTactileSound, useTactileSound } from '../../utils/tactileSound';
+import {
+  computeIndicatorMetrics,
+  computePointerGlare,
+  IndicatorMetrics,
+  TactileSoundKind,
+} from '../../utils/uiMotionEngine';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'subtle' | 'danger' | 'magenta' | 'inverse';
 type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
@@ -7,23 +14,27 @@ type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 interface VelumButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /** Enables deep 3D tactile bevel press feel from One & Compass (.oc-btn-push). */
+  push?: boolean;
+  /** Optional tactile audio cue override; set false to silence. */
+  sound?: TactileSoundKind | false;
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#4f46e5] hover:bg-[#4338ca] text-[#ffffff] border border-transparent dark:bg-[#4f46e5] dark:hover:bg-[#4338ca] dark:text-[#ffffff]',
+    'bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] border border-transparent t-raise',
   secondary:
-    'bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border border-[var(--velum-border-strong)]',
+    'bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] border border-[var(--velum-border-strong)] t-raise',
   magenta:
-    'bg-[#c81e68] hover:bg-[#ad1457] text-[#ffffff] border border-transparent',
+    'bg-[#c81e68] hover:bg-[#ad1457] text-[#ffffff] border border-transparent t-raise',
   inverse:
-    'bg-[#ffffff] hover:bg-[#f7f7f5] text-[#000000] border border-transparent',
+    'bg-[#ffffff] hover:bg-[#f7f7f5] text-[#000000] border border-transparent t-raise',
   subtle:
-    'bg-[#f7f7f5] hover:bg-[#f1f1f1] text-[#000000] border border-[#e6e6e6] dark:bg-[#1b1b1f] dark:hover:bg-[#252529] dark:text-[#ffffff] dark:border-[#27272a]',
+    'bg-[#f7f7f5] hover:bg-[#f1f1f1] text-[#000000] border border-[#e6e6e6] dark:bg-[#1b1b1f] dark:hover:bg-[#252529] dark:text-[#ffffff] dark:border-[#27272a] t-raise',
   ghost:
     'bg-transparent hover:bg-[#f7f7f5] text-[#000000] border border-transparent dark:hover:bg-[#1e1e22] dark:text-[#ffffff]',
   danger:
-    'bg-[#dc2626]/10 hover:bg-[#dc2626]/16 text-[#dc2626] dark:text-[#f87171] border border-[#dc2626]/30',
+    'bg-[#dc2626]/10 hover:bg-[#dc2626]/16 text-[#dc2626] dark:text-[#f87171] border border-[#dc2626]/30 t-raise',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -36,14 +47,27 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 export function VelumButton({
   variant = 'primary',
   size = 'md',
+  push = false,
+  sound = 'click',
   className = '',
   type = 'button',
+  onClick,
   ...props
 }: VelumButtonProps) {
+  const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (sound !== false) {
+      playTactileSound(sound);
+    }
+    onClick?.(e);
+  };
+
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4f46e5]/35 dark:focus-visible:ring-[#818cf8]/40 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--velum-bg)] disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      onClick={handleClick}
+      className={`inline-flex items-center justify-center whitespace-nowrap shrink-0 transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--velum-bg)] disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${
+        VARIANT_CLASSES[variant]
+      } ${SIZE_CLASSES[size]} ${push ? 'oc-btn-push' : ''} ${className}`}
       {...props}
     />
   );
@@ -53,26 +77,37 @@ interface VelumIconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElem
   active?: boolean;
   size?: 'sm' | 'md';
   inverse?: boolean;
+  sound?: TactileSoundKind | false;
 }
 
 export function VelumIconButton({
   active = false,
   size = 'md',
   inverse = false,
+  sound = 'click',
   className = '',
   type = 'button',
+  onClick,
   ...props
 }: VelumIconButtonProps) {
   const dims = size === 'sm' ? 'w-7 h-7 rounded-[6px]' : 'w-8 h-8 rounded-[6px]';
+  const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (sound !== false) {
+      playTactileSound(sound);
+    }
+    onClick?.(e);
+  };
+
   return (
     <button
       type={type}
+      onClick={handleClick}
       data-active={active ? 'true' : 'false'}
-      className={`velum-instrument-btn inline-flex items-center justify-center shrink-0 border border-transparent transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4f46e5]/35 dark:focus-visible:ring-[#818cf8]/40 disabled:opacity-35 disabled:pointer-events-none cursor-pointer ${dims} ${
+      className={`velum-instrument-btn inline-flex items-center justify-center shrink-0 border border-transparent transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer ${dims} ${
         inverse
           ? 'bg-white/16 hover:bg-white/24 text-white'
           : active
-          ? 'bg-[#4f46e5] text-[#ffffff] dark:bg-[#4f46e5] dark:text-[#ffffff]'
+          ? 'bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] t-raise'
           : 'bg-transparent text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)] hover:text-[var(--velum-ink)] border-[var(--velum-border)]/60'
       } ${className}`}
       {...props}
@@ -92,13 +127,401 @@ export function VelumThemeToggle({
   return (
     <button
       type="button"
-      onClick={onToggle}
+      onClick={() => {
+        playTactileSound('toggle');
+        onToggle();
+      }}
       aria-label={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
       title={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
-      className={`inline-flex items-center justify-center w-8 h-8 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 cursor-pointer shrink-0 ${className}`}
+      className={`t-raise inline-flex items-center justify-center w-8 h-8 rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] transition-[background-color,color,transform] duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#000000]/25 dark:focus-visible:ring-white/30 cursor-pointer shrink-0 ${className}`}
     >
       {theme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
     </button>
+  );
+}
+
+/**
+ * Tactile Acoustic Feedback Toggle using One & Compass animated sound-wave SVG morph.
+ */
+export function CalqueSoundToggle({
+  className = '',
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
+  const { muted, toggleMuted } = useTactileSound();
+  return (
+    <button
+      type="button"
+      data-testid="calque-sound-toggle"
+      data-muted={muted ? 'true' : 'false'}
+      aria-pressed={!muted}
+      aria-label={muted ? 'Unmute interface sounds' : 'Mute interface sounds'}
+      title={muted ? 'UI sounds muted — click to enable' : 'UI sounds enabled — click to mute'}
+      onClick={toggleMuted}
+      className={`t-raise inline-flex items-center justify-center ${
+        compact ? 'w-7 h-7' : 'w-8 h-8'
+      } rounded-[6px] border border-[var(--velum-border)] bg-[var(--velum-surface)] hover:bg-[var(--velum-surface-muted)] text-[var(--velum-ink)] cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${className}`}
+    >
+      <svg
+        width="15"
+        height="15"
+        viewBox="0 0 18 18"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M8 4.2L4.6 7H2.5v4h2.1L8 13.8V4.2z" />
+        <path className="oc-sound-wave" d="M11.2 6.6a3.4 3.4 0 0 1 0 4.8" />
+        <path className="oc-sound-wave" d="M13.5 4.6a6.4 6.4 0 0 1 0 8.8" />
+        <path className="oc-sound-slash" d="M11.5 6.8l4 4.4M15.5 6.8l-4 4.4" />
+      </svg>
+    </button>
+  );
+}
+
+/**
+ * Tactile stretching pill toggle switch (.oc-toggle + .oc-toggle-thumb).
+ */
+export function CalqueSwitch({
+  checked,
+  onChange,
+  ariaLabel,
+  size = 'md',
+  disabled = false,
+  className = '',
+  testId,
+  id,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  ariaLabel?: string;
+  size?: 'sm' | 'md';
+  disabled?: boolean;
+  className?: string;
+  testId?: string;
+  id?: string;
+}) {
+  return (
+    <button
+      id={id}
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={ariaLabel}
+      data-checked={checked ? 'true' : 'false'}
+      data-size={size}
+      data-testid={testId}
+      disabled={disabled}
+      onClick={() => {
+        playTactileSound(checked ? 'toggleOff' : 'toggle');
+        onChange(!checked);
+      }}
+      className={`oc-toggle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] ${className}`}
+    >
+      <span className="oc-toggle-thumb" aria-hidden="true" />
+    </button>
+  );
+}
+
+/**
+ * Animated SVG path-draw checkbox primitive (.oc-check-box + .oc-check-path).
+ */
+export function CalqueCheckbox({
+  checked,
+  onChange,
+  label,
+  ariaLabel,
+  disabled = false,
+  className = '',
+  testId,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label?: React.ReactNode;
+  ariaLabel?: string;
+  disabled?: boolean;
+  className?: string;
+  testId?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={ariaLabel}
+      data-checked={checked ? 'true' : 'false'}
+      data-testid={testId}
+      disabled={disabled}
+      onClick={() => {
+        playTactileSound('click');
+        onChange(!checked);
+      }}
+      className={`inline-flex items-center gap-2 text-left cursor-pointer disabled:opacity-45 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--velum-accent-ring)] rounded-[6px] ${className}`}
+    >
+      <span className="oc-check-box shrink-0" data-checked={checked ? 'true' : 'false'} aria-hidden="true">
+        <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+          <path
+            d="M2.2 6.3L4.8 8.9L9.8 3.2"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="oc-check-path"
+          />
+        </svg>
+      </span>
+      {label !== undefined && <span>{label}</span>}
+    </button>
+  );
+}
+
+/**
+ * Smooth grid-row accordion item (.oc-accordion-body + .oc-accordion-inner).
+ */
+export function CalqueAccordionItem({
+  open,
+  onToggle,
+  title,
+  children,
+  className = '',
+  buttonClassName = '',
+  contentClassName = '',
+  testId,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  title: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  buttonClassName?: string;
+  contentClassName?: string;
+  testId?: string;
+}) {
+  return (
+    <div data-testid={testId} className={className}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          playTactileSound('nav');
+          onToggle();
+        }}
+        className={`w-full text-left flex items-center justify-between gap-4 cursor-pointer ${buttonClassName}`}
+      >
+        <span className="min-w-0 flex-1">{title}</span>
+        <span
+          aria-hidden="true"
+          className={`shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+            open ? 'rotate-45 text-[var(--velum-accent-brand)]' : 'rotate-0 opacity-65'
+          }`}
+        >
+          <IconPlus size={15} />
+        </span>
+      </button>
+      <div className="oc-accordion-body" data-open={open ? 'true' : 'false'}>
+        <div className="oc-accordion-inner">
+          <div className={contentClassName}>{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Interactive pointer-glare card surface (.oc-card-glare).
+ */
+export function CalqueGlareCard({
+  children,
+  className = '',
+  style,
+  onPointerMove,
+  ...rest
+}: React.HTMLAttributes<HTMLDivElement>) {
+  const handleMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const { gx, gy } = computePointerGlare(e.clientX, e.clientY, rect);
+    e.currentTarget.style.setProperty('--oc-gx', gx);
+    e.currentTarget.style.setProperty('--oc-gy', gy);
+    onPointerMove?.(e);
+  };
+
+  return (
+    <div
+      onPointerMove={handleMove}
+      style={style}
+      className={`oc-card-glare ${className}`}
+      {...rest}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * AI typing/thinking 3-dot bounce indicator (.oc-msg-dots).
+ */
+export function CalqueAiDots({ className = '' }: { className?: string }) {
+  return (
+    <span className={`oc-msg-dots ${className}`} aria-hidden="true">
+      <span className="oc-msg-dot" />
+      <span className="oc-msg-dot" />
+      <span className="oc-msg-dot" />
+    </span>
+  );
+}
+
+/**
+ * Living OKLCH AI gradient orb (.oc-editor-orb) that stirs when generating.
+ */
+export function CalqueAiOrb({
+  stirring = false,
+  size = 16,
+  className = '',
+}: {
+  stirring?: boolean;
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      data-stirring={stirring ? 'true' : 'false'}
+      style={{ width: size, height: size }}
+      className={`oc-editor-orb shrink-0 ${className}`}
+    />
+  );
+}
+
+/**
+ * Shimmer skeleton placeholder (.oc-skel-bar).
+ */
+export function CalqueSkeleton({ className = 'h-4 w-28 rounded-[6px]' }: { className?: string }) {
+  return <div aria-hidden="true" className={`oc-skel-bar ${className}`} />;
+}
+
+/**
+ * Reusable gliding pill tab bar backed by computeIndicatorMetrics + ResizeObserver.
+ */
+export function CalqueGlidingTabs<T extends string>({
+  items,
+  value,
+  onChange,
+  ariaLabel,
+  size = 'sm',
+  className = '',
+  indicatorClassName = '',
+  buttonClassName = '',
+}: {
+  items: Array<{
+    id: T;
+    label: React.ReactNode;
+    testId?: string;
+    title?: string;
+    ariaLabel?: string;
+  }>;
+  value: T;
+  onChange: (id: T) => void;
+  ariaLabel: string;
+  size?: 'xs' | 'sm' | 'md';
+  className?: string;
+  indicatorClassName?: string;
+  buttonClassName?: string;
+}) {
+  const navRef = useRef<HTMLDivElement | null>(null);
+  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [indicator, setIndicator] = useState<IndicatorMetrics>({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+    visible: false,
+  });
+
+  const measure = useCallback(() => {
+    const container = navRef.current;
+    const activeBtn = itemRefs.current[value];
+    if (!container || !activeBtn) {
+      setIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const next = computeIndicatorMetrics(
+      container.getBoundingClientRect(),
+      activeBtn.getBoundingClientRect(),
+      { left: container.scrollLeft, top: container.scrollTop }
+    );
+    setIndicator(next);
+  }, [value]);
+
+  useLayoutEffect(() => {
+    measure();
+    const el = navRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measure, items.length]);
+
+  const defaultButtonSizeClass =
+    size === 'xs'
+      ? 'h-6.5 px-2 text-[11.5px] rounded-[5px] gap-1'
+      : size === 'md'
+      ? 'h-8 px-3 text-[13px] rounded-[7px] gap-1.5'
+      : 'h-7 px-2.5 text-[12px] rounded-[6px] gap-1.5';
+
+  return (
+    <div
+      ref={navRef}
+      role="tablist"
+      aria-label={ariaLabel}
+      className={`oc-sliding-tabs inline-flex items-center gap-0.5 p-1 rounded-[10px] bg-[var(--velum-segment-track)] border border-[var(--velum-border)] ${className}`}
+    >
+      {indicator.visible && (
+        <span
+          aria-hidden="true"
+          data-slot="tabs-indicator"
+          className={indicatorClassName}
+          style={{
+            width: `${indicator.width}px`,
+            height: `${indicator.height}px`,
+            transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
+          }}
+        />
+      )}
+      {items.map((item) => {
+        const active = item.id === value;
+        return (
+          <button
+            key={item.id}
+            ref={(node) => {
+              itemRefs.current[item.id] = node;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            aria-label={item.ariaLabel}
+            data-active={active ? 'true' : 'false'}
+            data-testid={item.testId}
+            title={item.title || item.ariaLabel}
+            onClick={() => {
+              if (!active) playTactileSound('nav');
+              onChange(item.id);
+            }}
+            className={`relative z-[1] inline-flex items-center justify-center shrink-0 whitespace-nowrap cursor-pointer transition-colors duration-150 ${defaultButtonSizeClass} ${
+              active
+                ? 'text-[var(--velum-segment-active-ink)] font-semibold'
+                : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] font-medium'
+            } ${!indicator.visible && active ? 'bg-[var(--velum-segment-active)] rounded-[6px]' : ''} ${buttonClassName}`}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -157,10 +580,6 @@ interface VelumDraftingPlateProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
 }
 
-/**
- * Editorial Hairline Container System:
- * Clean 24px rounded hairline frames aligned with the Figma monochrome + color-block system.
- */
 export function VelumDraftingPlate({
   fig,
   title,
@@ -224,16 +643,12 @@ export function VelumDraftingPlate({
   );
 }
 
-/**
- * Architectural Circular Pigment Well Swatch:
- * Jewel-like recessed circular pigment vessel with hairline bezel and specular sheen,
- * replacing harsh triangle nib silhouettes across Hero, Inspector, and QuickBar.
- */
 export function VelumNibSwatch({
   color,
   label,
   active = false,
   size = 'md',
+  touchSize = 'default',
   onClick,
   transparent = false,
   testId,
@@ -242,27 +657,40 @@ export function VelumNibSwatch({
   label: string;
   active?: boolean;
   size?: 'sm' | 'md';
+  touchSize?: 'default' | 'comfortable';
   onClick: () => void;
   transparent?: boolean;
   testId?: string;
 }) {
-  const outerCls = size === 'sm' ? 'w-6 h-6' : 'w-7 h-7';
+  const outerCls =
+    touchSize === 'comfortable'
+      ? 'w-11 h-11'
+      : size === 'sm'
+      ? 'w-6 h-6'
+      : 'w-7 h-7';
+  const ringCls = size === 'sm' ? 'w-6 h-6' : 'w-7 h-7';
   const wellCls = size === 'sm' ? 'w-[18px] h-[18px]' : 'w-[22px] h-[22px]';
 
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={() => {
+        playTactileSound('click');
+        onClick();
+      }}
       aria-label={label}
       title={label}
       data-testid={testId}
       data-active={active ? 'true' : 'false'}
-      className={`relative inline-flex items-center justify-center ${outerCls} rounded-full transition-all duration-150 cursor-pointer shrink-0 ${
-        active
-          ? 'ring-2 ring-[var(--velum-accent)] ring-offset-2 ring-offset-[var(--velum-surface)] scale-[1.06]'
-          : 'ring-1 ring-[var(--velum-border-strong)]/80 hover:ring-[var(--velum-ink-muted)] hover:scale-[1.05]'
-      }`}
+      className={`relative inline-flex items-center justify-center ${outerCls} rounded-full transition-all duration-150 cursor-pointer shrink-0 group active:scale-[0.94]`}
     >
+      <span
+        className={`relative inline-flex items-center justify-center ${ringCls} rounded-full transition-all duration-150 ${
+          active
+            ? 'ring-2 ring-[var(--velum-accent)] ring-offset-2 ring-offset-[var(--velum-surface)] scale-[1.06]'
+            : 'ring-1 ring-[var(--velum-border-strong)]/80 group-hover:ring-[var(--velum-ink-muted)] group-hover:scale-[1.05]'
+        }`}
+      >
       {transparent ? (
         <span
           className={`relative inline-flex items-center justify-center ${wellCls} rounded-full border border-[var(--velum-border-strong)] overflow-hidden bg-[var(--velum-surface)]`}
@@ -288,18 +716,16 @@ export function VelumNibSwatch({
           {active && (
             <span
               aria-hidden="true"
-              className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_2px_rgba(0,0,0,0.45)]"
+              className="w-1.5 h-1.5 rounded-full bg-white ring-1 ring-black/25"
             />
           )}
         </span>
       )}
+      </span>
     </button>
   );
 }
 
-/**
- * Tactile 4-Paper Surface Switcher for Overview Specimen Stage & Studio Canvas Chrome
- */
 export function VelumPaperSwitcher({
   value,
   onChange,
@@ -309,28 +735,78 @@ export function VelumPaperSwitcher({
   onChange: (paper: VelumPaperSurface) => void;
   compact?: boolean;
 }) {
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [indicator, setIndicator] = useState<IndicatorMetrics>({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+    visible: false,
+  });
+
+  const measure = useCallback(() => {
+    const rail = railRef.current;
+    const activeBtn = btnRefs.current[value];
+    if (!rail || !activeBtn) return;
+    setIndicator(
+      computeIndicatorMetrics(rail.getBoundingClientRect(), activeBtn.getBoundingClientRect(), {
+        left: rail.scrollLeft,
+        top: rail.scrollTop,
+      })
+    );
+  }, [value]);
+
+  useLayoutEffect(() => {
+    measure();
+    const el = railRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measure]);
+
   return (
     <div
-      className="velum-instrument-rail inline-flex items-center p-0.5 gap-0.5 shrink-0"
+      ref={railRef}
+      className="velum-instrument-rail oc-sliding-tabs inline-flex items-center p-0.5 gap-0.5 shrink-0"
       role="group"
       aria-label="Drafting paper surface"
     >
+      {indicator.visible && (
+        <span
+          aria-hidden="true"
+          data-slot="tabs-indicator"
+          className="!rounded-[4px]"
+          style={{
+            width: `${indicator.width}px`,
+            height: `${indicator.height}px`,
+            transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
+          }}
+        />
+      )}
       {VELUM_PAPER_OPTIONS.map((opt) => {
         const isActive = value === opt.id;
         return (
           <button
             key={opt.id}
+            ref={(node) => {
+              btnRefs.current[opt.id] = node;
+            }}
             type="button"
             data-active={isActive ? 'true' : 'false'}
-            onClick={() => onChange(opt.id)}
+            onClick={() => {
+              if (!isActive) playTactileSound('nav');
+              onChange(opt.id);
+            }}
             title={opt.label}
             aria-label={`Paper surface: ${opt.label}`}
-            className={`velum-instrument-btn inline-flex items-center gap-1.5 rounded-[4px] font-mono-tabular uppercase tracking-wider cursor-pointer whitespace-nowrap ${
+            className={`velum-instrument-btn relative z-[1] inline-flex items-center gap-1.5 rounded-[4px] font-mono-tabular uppercase tracking-wider cursor-pointer whitespace-nowrap transition-colors duration-150 ${
               compact ? 'h-7 px-2 text-[11px]' : 'h-7 px-2.5 text-[11px]'
             } ${
               isActive
                 ? 'font-semibold text-[var(--velum-accent)]'
-                : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] hover:bg-[var(--velum-surface-muted)]'
+                : 'text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)]'
             }`}
           >
             <span

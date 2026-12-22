@@ -5,6 +5,7 @@ import {
   AtlasPacketFlowStory,
   AtlasServiceHealth,
   AtlasState,
+  computeAtlasRelationArcPath,
   computeServiceReadinessScore,
   computeTeamCatalogRollups,
   computeTopologyLayout,
@@ -922,12 +923,20 @@ export function AtlasTopologyCanvas({
               const fromR = rectMap.get(rel.fromId);
               const toR = rectMap.get(rel.toId);
               if (!fromR || !toR) return null;
-              const x1 = fromR.x + fromR.w;
-              const y1 = fromR.y + fromR.h / 2;
-              const x2 = toR.x;
-              const y2 = toR.y + toR.h / 2;
-              const cx = (x1 + x2) / 2;
-              const cy = Math.min(y1, y2) - 28;
+              const isSameCol =
+                Math.abs(fromR.x + fromR.w / 2 - (toR.x + toR.w / 2)) <
+                Math.max(fromR.w, toR.w) * 0.7;
+              const d = isSameCol
+                ? computeAtlasRelationArcPath(fromR, toR, effectiveRects).d
+                : (() => {
+                    const x1 = fromR.x + fromR.w;
+                    const y1 = fromR.y + fromR.h / 2;
+                    const x2 = toR.x;
+                    const y2 = toR.y + toR.h / 2;
+                    const cx = (x1 + x2) / 2;
+                    const cy = Math.min(y1, y2) - 28;
+                    return `M ${x1} ${y1} Q ${cx} ${cy}, ${x2} ${y2}`;
+                  })();
               const isBlastEdge =
                 blastResult &&
                 blastResult.impactedIds.has(rel.fromId) &&
@@ -941,7 +950,7 @@ export function AtlasTopologyCanvas({
               return (
                 <g key={rel.id}>
                   <path
-                    d={`M ${x1} ${y1} Q ${cx} ${cy}, ${x2} ${y2}`}
+                    d={d}
                     fill="none"
                     stroke={
                       isBlastEdge
@@ -1012,12 +1021,12 @@ export function AtlasTopologyCanvas({
 
             const healthBorderClass =
               effectiveHealth === 'outage'
-                ? 'border-2 border-[#dc2626] ring-4 ring-[#dc2626]/30 shadow-[0_0_20px_rgba(220,38,38,0.35)]'
+                ? 'border-2 border-[#dc2626] ring-2 ring-[#dc2626]/25'
                 : effectiveHealth === 'degraded'
-                ? 'border-2 border-[#d97706] ring-3 ring-[#d97706]/25 shadow-[0_0_14px_rgba(217,119,6,0.25)]'
+                ? 'border-2 border-[#d97706] ring-2 ring-[#d97706]/20'
                 : isCurrentStoryHop
-                ? 'border-2 border-[#2563eb] ring-4 ring-[#2563eb]/35 shadow-[0_0_20px_rgba(37,99,235,0.35)]'
-                : 'border border-[#000000]/25 shadow-xs';
+                ? 'border-2 border-[var(--velum-accent-brand)] ring-2 ring-[var(--velum-accent-ring)]'
+                : 'border border-[#000000]/20 dark:border-white/20 shadow-xs';
 
             const healthDotColor =
               effectiveHealth === 'outage'

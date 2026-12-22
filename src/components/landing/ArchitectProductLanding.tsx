@@ -13,6 +13,8 @@ import {
 } from '../icons/VelumIcons';
 import { RealAppIcon } from '../icons/TrustEcosystemIcons';
 import { EditorialShowcaseMedia } from '../illustrations/EditorialShowcaseMedia';
+import { CalqueGlareCard, CalqueGlidingTabs } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 interface ArchitectProductLandingProps {
   onNavigate: (view: ActiveAppView, options?: { workspaceLens?: WorkspaceProductLens }) => void;
@@ -115,7 +117,7 @@ export function ArchitectProductLanding({
             <h1 className="figma-display-xl text-[#000000] dark:text-[#ffffff]">
               Technical diagrams grounded in code and architecture.
             </h1>
-            <p className="text-[18px] sm:text-[20px] font-light leading-[1.4] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-2xl">
+            <p className="text-[18px] sm:text-[20px] font-normal leading-[1.4] tracking-[-0.14px] text-[#000000] dark:text-[#ffffff] max-w-2xl">
               Architecture models, cloud maps, Mermaid flows, and SQL ERDs—built on a precision snap-to-port blueprint canvas with AI engineering reviews.
             </p>
 
@@ -123,8 +125,11 @@ export function ArchitectProductLanding({
               <button
                 type="button"
                 data-testid="architect-hero-start-btn"
-                onClick={() => onLaunchArchitect('default')}
-                className="figma-btn figma-btn-primary figma-cta-responsive"
+                onClick={() => {
+                  playTactileSound('pop');
+                  onLaunchArchitect('default');
+                }}
+                className="figma-btn figma-btn-primary figma-cta-responsive t-raise oc-btn-push"
               >
                 <span>Open Schema Studio</span>
                 <IconArrowRight size={16} />
@@ -132,8 +137,11 @@ export function ArchitectProductLanding({
               <button
                 type="button"
                 data-testid="architect-hero-mermaid-btn"
-                onClick={() => onLaunchArchitect('mermaid')}
-                className="figma-btn figma-btn-secondary figma-cta-responsive"
+                onClick={() => {
+                  playTactileSound('click');
+                  onLaunchArchitect('mermaid');
+                }}
+                className="figma-btn figma-btn-secondary figma-cta-responsive t-raise"
               >
                 Open Mermaid &amp; SQL Studio
               </button>
@@ -174,35 +182,16 @@ export function ArchitectProductLanding({
             className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#ffffff] dark:bg-[#141416] overflow-hidden scroll-mt-20"
           >
             <div className="px-6 py-4 border-b border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#1b1b1f] flex flex-wrap items-center justify-between gap-3">
-              <div
-                role="tablist"
-                aria-label="Architect Diagram Modes"
-                className="inline-flex items-center gap-1.5 flex-wrap"
-              >
-                {(
-                  [
-                    { id: 'cloud', label: 'Cloud VPC Topology' },
-                    { id: 'mermaid', label: 'Mermaid Sequence' },
-                    { id: 'erd', label: 'SQL DDL Schema ERD' },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={demoTab === tab.id}
-                    data-testid={`architect-demo-tab-${tab.id}`}
-                    onClick={() => setDemoTab(tab.id)}
-                    className={`min-h-[34px] px-3.5 rounded-[6px] text-[13.5px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      demoTab === tab.id
-                        ? 'bg-[#000000] text-[#ffffff] dark:bg-[#ffffff] dark:text-[#000000]'
-                        : 'bg-[#ffffff] dark:bg-[#141416] text-[#000000] dark:text-[#ffffff] border border-[#e6e6e6] dark:border-[#2a2a2e] hover:bg-[#f1f1f1] dark:hover:bg-[#26262b]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+              <CalqueGlidingTabs
+                ariaLabel="Architect Diagram Modes"
+                value={demoTab}
+                onChange={(v) => setDemoTab(v as ArchitectDemoTab)}
+                items={[
+                  { id: 'cloud', label: 'Cloud VPC Topology', testId: 'architect-demo-tab-cloud' },
+                  { id: 'mermaid', label: 'Mermaid Sequence', testId: 'architect-demo-tab-mermaid' },
+                  { id: 'erd', label: 'SQL DDL Schema ERD', testId: 'architect-demo-tab-erd' },
+                ]}
+              />
 
               <button
                 type="button"
@@ -269,7 +258,7 @@ export function ArchitectProductLanding({
                           <div className="text-[14px] font-semibold mt-1">
                             {svc.title}
                           </div>
-                          <div className="text-[12.5px] font-light mt-1">
+                          <div className="text-[12.5px] font-normal mt-1">
                             {svc.desc}
                           </div>
                         </div>
@@ -285,7 +274,7 @@ export function ArchitectProductLanding({
                       <div className="text-[14px] font-semibold">
                         PostgreSQL 16 Replica
                       </div>
-                      <div className="text-[12.5px] font-light">
+                      <div className="text-[12.5px] font-normal">
                         Private subnet only · Cross-region WAL replication · RPO &lt; 5s
                       </div>
                     </div>
@@ -433,7 +422,7 @@ export function ArchitectProductLanding({
             <h2 className="font-sans font-semibold text-[clamp(1.75rem,3vw,2.5rem)] leading-[1.12] tracking-[-0.025em] text-[#ffffff]">
               Paste Mermaid syntax or SQL DDL and edit directly on a live vector blueprint.
             </h2>
-            <p className="text-[17px] font-light leading-[1.45] tracking-[-0.14px] text-white/90">
+            <p className="text-[17px] font-normal leading-[1.45] tracking-[-0.14px] text-white/90">
               Stop redrawing database tables and sequence flows by hand. Parse SQL schemas and Mermaid definitions into editable nodes with preserved bindings, orthogonal connectors, and clean exports.
             </p>
           </div>
@@ -450,7 +439,7 @@ export function ArchitectProductLanding({
                 className="rounded-[16px] bg-white/10 border border-white/15 p-5 flex items-start gap-3 text-[#ffffff]"
               >
                 <IconCheck size={16} className="shrink-0 mt-0.5 text-[#dceeb1]" />
-                <span className="text-[15px] font-light leading-[1.45]">{item}</span>
+                <span className="text-[15px] font-normal leading-[1.45]">{item}</span>
               </div>
             ))}
           </div>
@@ -471,7 +460,7 @@ export function ArchitectProductLanding({
               <h3 className="font-sans text-[22px] sm:text-[24px] font-semibold leading-[1.28] tracking-[-0.02em]">
                 Draft topologies from plain specs and catch single points of failure.
               </h3>
-              <p className="text-[15.5px] font-light leading-[1.45]">
+              <p className="text-[15.5px] font-normal leading-[1.45]">
                 Generate multi-tier system diagrams from natural language and run structured review checks directly inside Architect Studio.
               </p>
             </div>
@@ -484,7 +473,7 @@ export function ArchitectProductLanding({
               <h3 className="font-sans text-[22px] sm:text-[24px] font-semibold leading-[1.28] tracking-[-0.02em]">
                 Snapshot milestones and share read-only review links cleanly.
               </h3>
-              <p className="text-[15.5px] font-light leading-[1.45]">
+              <p className="text-[15.5px] font-normal leading-[1.45]">
                 Save named cloud checkpoints, export crisp SVG/PNG specs for RFCs, and store every blueprint in your unified Calque Workspace.
               </p>
             </div>
@@ -509,8 +498,11 @@ export function ArchitectProductLanding({
             </div>
             <button
               type="button"
-              onClick={() => onNavigate('workspace', { workspaceLens: 'architect' })}
-              className="figma-btn figma-btn-secondary"
+              onClick={() => {
+                playTactileSound('click');
+                onNavigate('workspace', { workspaceLens: 'architect' });
+              }}
+              className="figma-btn figma-btn-secondary t-raise"
             >
               <span>Browse all Schema blueprints</span>
               <IconArrowRight size={15} />
@@ -519,35 +511,42 @@ export function ArchitectProductLanding({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {ARCHITECT_TEMPLATES.map((tpl) => (
-              <button
+              <CalqueGlareCard
                 key={tpl.id}
-                type="button"
-                data-testid={`architect-template-card-${tpl.id}`}
-                onClick={() => onLaunchArchitectTemplate(tpl.id, tpl.title)}
-                className="figma-template-card text-left flex flex-col justify-between gap-5 cursor-pointer group"
+                className="rounded-[12px] border border-[#e6e6e6] dark:border-[#2a2a2e] bg-[#f7f7f5] dark:bg-[#141416] hover:border-[#000000] dark:hover:border-[#ffffff] transition-colors"
               >
-                <div className="space-y-3">
-                  <div
-                    className="h-24 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-end justify-between"
-                    style={{ backgroundColor: tpl.swatch }}
-                  >
-                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
-                      {tpl.meta}
-                    </span>
-                    <IconFlowGraph size={14} className="text-[#000000]" />
+                <button
+                  type="button"
+                  data-testid={`architect-template-card-${tpl.id}`}
+                  onClick={() => {
+                    playTactileSound('pop');
+                    onLaunchArchitectTemplate(tpl.id, tpl.title);
+                  }}
+                  className="w-full h-full p-5 text-left flex flex-col justify-between gap-5 cursor-pointer group"
+                >
+                  <div className="space-y-3">
+                    <div
+                      className="h-24 rounded-[6px] border border-[#e6e6e6] dark:border-[#2a2a2e] p-3 flex items-end justify-between"
+                      style={{ backgroundColor: tpl.swatch }}
+                    >
+                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#000000] opacity-75">
+                        {tpl.meta}
+                      </span>
+                      <IconFlowGraph size={14} className="text-[#000000]" />
+                    </div>
+                    <div className="font-sans text-[18px] font-semibold tracking-[-0.015em]">
+                      {tpl.title}
+                    </div>
+                    <p className="text-[14.5px] font-normal leading-[1.45] opacity-85">
+                      {tpl.subtitle}
+                    </p>
                   </div>
-                  <div className="font-sans text-[18px] font-semibold tracking-[-0.015em]">
-                    {tpl.title}
+                  <div className="inline-flex items-center gap-1.5 text-[14px] font-medium">
+                    <span>Open in Schema</span>
+                    <IconArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
                   </div>
-                  <p className="text-[14.5px] font-light leading-[1.45] opacity-85">
-                    {tpl.subtitle}
-                  </p>
-                </div>
-                <div className="inline-flex items-center gap-1.5 text-[14px] font-medium">
-                  <span>Open in Schema</span>
-                  <IconArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </button>
+                </button>
+              </CalqueGlareCard>
             ))}
           </div>
         </div>

@@ -2425,7 +2425,7 @@ export function importBpmnXmlToFlowState(xmlString: string): {
     nodes.forEach((n, idx) => {
       const d = depth.get(n.id);
       if (typeof d === 'number') {
-        n.x = 36 + d * 224;
+        n.x = 36 + d * 256;
       } else {
         n.x = 36 + idx * 200;
       }

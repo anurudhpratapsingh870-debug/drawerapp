@@ -676,7 +676,7 @@ export function FlowSwimlaneCanvas({
       <div className="flex min-w-max flex-1">
         {/* STICKY LEFT ACTOR SWIMLANE HEADERS */}
         <div
-          className="sticky left-0 z-20 shrink-0 w-[156px] sm:w-[216px] bg-[var(--velum-surface-muted)] border-r border-[var(--velum-border)] shadow-[2px_0_8px_-4px_rgba(0,0,0,0.12)]"
+          className="sticky left-0 z-20 shrink-0 w-[148px] sm:w-[216px] bg-[var(--velum-surface-muted)] border-r border-[var(--velum-border)] shadow-[2px_0_8px_-4px_rgba(0,0,0,0.12)]"
         >
           {state.lanes.map((lane, laneIdx) => {
             const laneNodes = state.nodes.filter((n) => n.laneId === lane.id);
@@ -691,7 +691,7 @@ export function FlowSwimlaneCanvas({
                 key={lane.id}
                 data-testid={`flow-lane-${lane.id}`}
                 style={{ height: LANE_H }}
-                className={`px-3 py-2.5 border-b border-[var(--velum-border)] flex flex-col justify-between transition-colors ${
+                className={`px-2.5 sm:px-3 py-2.5 border-b border-[var(--velum-border)] flex flex-col justify-between transition-colors ${
                   startsNewPool ? 'border-t-2 border-t-[#0f766e]/50' : ''
                 } ${
                   isDropTarget
@@ -754,17 +754,18 @@ export function FlowSwimlaneCanvas({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-1.5">
+                <div className="flex items-center justify-between gap-1">
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onAddNodeInLane(lane.id, 'user_task');
                     }}
-                    className="calque-btn-secondary w-fit !h-7 !px-2 !text-[11px] shrink-0"
+                    className="calque-btn-secondary w-fit !h-7 !px-1.5 sm:!px-2 !text-[11px] shrink-0"
                   >
                     <IconPlus size={11} />
-                    <span>Add step</span>
+                    <span className="sm:hidden">Step</span>
+                    <span className="hidden sm:inline">Add step</span>
                   </button>
 
                   {/* Lane Reorder & Delete Controls */}

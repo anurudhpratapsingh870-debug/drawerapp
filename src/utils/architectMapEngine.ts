@@ -393,6 +393,16 @@ export function autoGenerateFlowsFromElements(
 }
 
 /**
+ * Strips repetitive vendor prefixes from compact schema icon grid tiles while
+ * preserving descriptive service names (e.g. "AWS Lambda" -> "Lambda").
+ */
+export function formatCompactSchemaIconLabel(name: string): string {
+  const trimmed = name.trim();
+  const stripped = trimmed.replace(/^(?:AWS|Amazon|Azure|Google Cloud|Google|OCI|K8s)\s+/i, '').trim();
+  return stripped || trimmed;
+}
+
+/**
  * Generates a structured Markdown Architecture Design Document (RFC)
  * directly from the live canvas elements, including a synced live diagram embed token.
  */
@@ -411,7 +421,18 @@ export function generateArchitectDesignDoc(
 
   const services = models.filter((m) => m.kind === 'Service' || m.kind === 'Gateway' || m.kind === 'Client');
   const stores = models.filter((m) => m.kind === 'Datastore' || m.kind === 'Cache' || m.kind === 'Event Bus' || m.kind === 'Storage');
+  const erdTables = models.filter((m) => m.kind === 'ERD Table');
   const boundaries = models.filter((m) => m.kind === 'Boundary');
+
+  const plural = (n: number, singular: string, pluralWord?: string) =>
+    `${n} ${n === 1 ? singular : pluralWord || `${singular}s`}`;
+
+  const breakdownParts: string[] = [];
+  if (services.length > 0) breakdownParts.push(`${plural(services.length, 'edge/compute service')}`);
+  if (stores.length > 0) breakdownParts.push(`${plural(stores.length, 'data & messaging store')}`);
+  if (erdTables.length > 0) breakdownParts.push(`${plural(erdTables.length, 'ERD table')}`);
+  if (boundaries.length > 0) breakdownParts.push(`${plural(boundaries.length, 'security boundary', 'security boundaries')}`);
+  const breakdownClause = breakdownParts.length > 0 ? ` (${breakdownParts.join(', ')})` : '';
 
   const flowLines = connectors
     .map((c) => {
@@ -434,10 +455,10 @@ export function generateArchitectDesignDoc(
     `# ${boardTitle || 'System Architecture Specification'}`,
     '',
     '> [!NOTE] Living Engineering RFC',
-    `> Synchronized with live Calque Architect topology (**${models.length} components**, **${connectors.length} explicit data flows**, **${passCount}/${rules.length} checks passing**).`,
+    `> Synchronized with live Calque Architect topology (**${plural(models.length, 'component')}**, **${plural(connectors.length, 'explicit data flow')}**, **${passCount}/${rules.length} checks passing**).`,
     '',
     '## 1. Executive Summary',
-    `This engineering specification documents **${models.length} architecture components** (${services.length} edge/compute, ${stores.length} data & messaging stores, ${boundaries.length} security boundaries) connected across **${connectors.length} explicit data flows**.`,
+    `This engineering specification documents **${plural(models.length, 'architecture component')}**${breakdownClause} connected across **${plural(connectors.length, 'explicit data flow')}**.`,
     '',
     ...(embedLine ? ['## 2. Live Architecture Diagram', embedLine, ''] : []),
     '## 3. Component Inventory',

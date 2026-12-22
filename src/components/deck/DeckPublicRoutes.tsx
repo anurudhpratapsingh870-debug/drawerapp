@@ -9,6 +9,7 @@ import {
 import { DeckSlideStage } from './DeckSlideStage';
 import { VelumStudioEmblem } from '../icons/VelumIcons';
 import { StudioSegmentedControl } from '../ui/StudioSegmentedControl';
+import { RouteUnavailableCard } from '../ui/RouteUnavailableCard';
 
 interface DeckLiveAudiencePageProps {
   sessionId: string;
@@ -280,30 +281,24 @@ export function DeckLiveAudiencePage({
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)] flex items-center justify-center p-6">
+      <main className="min-h-screen bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)] flex items-center justify-center p-6">
         <div className="font-mono text-[12px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
           Joining Live Session…
         </div>
-      </div>
+      </main>
     );
   }
 
   if (error || !session) {
     return (
-      <div className="min-h-screen bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)] flex flex-col items-center justify-center p-6 text-center gap-4">
-        <VelumStudioEmblem size={28} app="deck" />
-        <h1 className="text-[20px] font-bold">Live Session Unavailable</h1>
-        <p className="text-[13px] text-[var(--velum-ink-muted)] max-w-sm">
-          {error || 'This live audience session has ended or the link is invalid.'}
-        </p>
-        <button
-          type="button"
-          onClick={onBackHome}
-          className="calque-btn-primary !h-9 !px-4"
-        >
-          Return to Calque
-        </button>
-      </div>
+      <RouteUnavailableCard
+        eyebrow="404 · Live Session Unavailable"
+        title="Live Session Unavailable"
+        description={error || 'This live audience session has ended or the link is invalid.'}
+        actionLabel="Return to Calque"
+        onAction={onBackHome}
+        app="deck"
+      />
     );
   }
 
@@ -906,30 +901,24 @@ export function DeckReviewRoomPage({
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)] flex items-center justify-center p-6">
+      <main className="min-h-screen bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)] flex items-center justify-center p-6">
         <div className="font-mono text-[12px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
           Loading Review Room…
         </div>
-      </div>
+      </main>
     );
   }
 
   if (error || !room || !deckState || !activeSlide) {
     return (
-      <div className="min-h-screen bg-[var(--velum-canvas-bg)] text-[var(--velum-ink)] flex flex-col items-center justify-center p-6 text-center gap-4">
-        <VelumStudioEmblem size={28} app="deck" />
-        <h1 className="text-[20px] font-bold">Review Room Unavailable</h1>
-        <p className="text-[13px] text-[var(--velum-ink-muted)] max-w-sm">
-          {error || 'Publish a Review Room from Calque Deck to share this microsite.'}
-        </p>
-        <button
-          type="button"
-          onClick={onBackHome}
-          className="calque-btn-primary !h-9 !px-4"
-        >
-          Back to Calque
-        </button>
-      </div>
+      <RouteUnavailableCard
+        eyebrow="404 · Review Room Unavailable"
+        title="Review Room Unavailable"
+        description={error || 'Publish a Review Room from Calque Deck to share this microsite.'}
+        actionLabel="Back to Calque"
+        onAction={onBackHome}
+        app="deck"
+      />
     );
   }
 

@@ -89,11 +89,11 @@ export function SketchWebEmbedModal({
       aria-label="Embed web link on canvas"
       onClick={onClose}
       onPointerDown={(e) => e.stopPropagation()}
-      className="fixed inset-0 z-50 bg-[#0b0f19]/40 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[460px] rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[var(--velum-ink)] overflow-hidden"
+        className="w-full max-w-[460px] rounded-[16px] oc-command-dialog oc-floating-paper shadow-[0_12px_32px_rgba(0,0,0,0.18)] text-[var(--velum-ink)] overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-[var(--velum-border)] flex items-center justify-between gap-3">
           <div>

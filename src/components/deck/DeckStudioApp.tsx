@@ -75,7 +75,9 @@ import {
   DeckSlashCommandModal,
 } from './DeckModalsAndPanels';
 import { DeckAiCommandBar } from './DeckAiCommandBar';
+import { StudioBrandGraphButton } from '../studio/StudioBrandGraphButton';
 import { authorizedFetch } from '../../services/clientAuth';
+import { CalqueAiDots, CalqueAiOrb } from '../ui/VelumPrimitives';
 
 export interface DeckStudioAppProps {
   scene: SceneDocument;
@@ -742,7 +744,6 @@ export function DeckStudioApp({
       data-testid="deck-studio-app"
       className="h-screen w-screen overflow-hidden flex flex-col bg-[var(--velum-bg)] text-[var(--velum-ink)]"
     >
-      <h1 className="sr-only">Calque Deck — {scene.title}</h1>
       {/* DEDICATED CALQUE DECK TOP BAR (44px Unified Chrome) */}
       <StudioTopBar
         testId="deck-top-bar"
@@ -905,6 +906,12 @@ export function DeckStudioApp({
             <StudioSyncIndicator
               localSaveStatus={localSaveStatus}
               cloudSyncStatus={cloudSyncStatus}
+            />
+            <StudioBrandGraphButton
+              allScenes={allScenes}
+              currentStudio="deck"
+              onJumpToScene={onSwitchScene}
+              compact
             />
             <LinkedSuiteSwitcher scene={scene} allScenes={allScenes} onSwitchScene={onSwitchScene} />
 
@@ -1069,6 +1076,7 @@ export function DeckStudioApp({
 
       {/* MAIN BODY */}
       <main className="deck-no-print flex-1 min-h-0 flex overflow-hidden relative z-10">
+        <h1 className="sr-only">Calque Deck — {scene.title}</h1>
         {deckState.mode === 'analytics' ? (
           <DeckAnalyticsAndRoomView
             scene={scene}
@@ -1455,7 +1463,7 @@ export function DeckStudioApp({
             {/* CENTER STAGE (EDIT OR SPEAKER NOTES MODE) */}
             {activeSlide && (
               <div className="relative flex-1 min-w-0 flex flex-col overflow-hidden">
-              <div className={`flex-1 min-w-0 overflow-y-auto velum-thin-scroll bg-[var(--velum-canvas-bg)] p-4 sm:p-6 ${deckState.mode === 'notes' ? 'pb-36' : 'pb-28'} flex flex-col items-center gap-4`}>
+              <div className="flex-1 min-w-0 overflow-y-auto velum-thin-scroll bg-[var(--velum-canvas-bg)] p-4 sm:p-6 pb-6 flex flex-col items-center gap-4">
                 {/* Format Toggle (16:9 Fixed Slide vs Fluid Card Scroll) + Brand Kit quick info */}
                 <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
                   <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
@@ -1594,19 +1602,21 @@ export function DeckStudioApp({
                   </>
                 )}
               </div>
-              <DeckAiCommandBar
-                activeSlideTitle={activeSlide.title}
-                flaggedCount={readabilityIssues.length}
-                loading={copilotLoading}
-                error={copilotError}
-                pendingPatch={pendingAiPatch}
-                onSubmitPrompt={handleCopilotSubmit}
-                onAutoCondense={handleAutoCondenseDense}
-                onApplyPendingPatch={handleApplyPendingPatch}
-                onDiscardPendingPatch={() => setPendingAiPatch(null)}
-                onClearError={() => setCopilotError(null)}
-                inputRef={aiCommandInputRef}
-              />
+              <div className="shrink-0 border-t border-[var(--velum-border)] bg-[var(--velum-bg)]/95 px-3 sm:px-4 py-2 flex justify-center">
+                <DeckAiCommandBar
+                  activeSlideTitle={activeSlide.title}
+                  flaggedCount={readabilityIssues.length}
+                  loading={copilotLoading}
+                  error={copilotError}
+                  pendingPatch={pendingAiPatch}
+                  onSubmitPrompt={handleCopilotSubmit}
+                  onAutoCondense={handleAutoCondenseDense}
+                  onApplyPendingPatch={handleApplyPendingPatch}
+                  onDiscardPendingPatch={() => setPendingAiPatch(null)}
+                  onClearError={() => setCopilotError(null)}
+                  inputRef={aiCommandInputRef}
+                />
+              </div>
               </div>
             )}
 
@@ -1743,7 +1753,7 @@ export function DeckStudioApp({
       {/* INSERT LIVE CALQUE PORTAL MODAL */}
       {portalModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
           onClick={() => setPortalModalOpen(false)}
         >
           <div
@@ -1752,7 +1762,7 @@ export function DeckStudioApp({
             aria-labelledby="deck-portal-modal-title"
             data-testid="deck-portal-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden velum-animate-in"
+            className="w-full max-w-lg rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
           >
             <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
               <h2 id="deck-portal-modal-title" className="text-[14px] font-semibold">
@@ -1814,7 +1824,7 @@ export function DeckStudioApp({
       {/* AI STORYTELLER MODAL */}
       {aiModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
           onClick={() => setAiModalOpen(false)}
         >
           <div
@@ -1823,11 +1833,11 @@ export function DeckStudioApp({
             aria-labelledby="deck-ai-title"
             data-testid="deck-ai-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden velum-animate-in"
+            className="w-full max-w-lg rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden"
           >
             <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <IconSpark size={15} className="text-[var(--velum-accent-brand)]" />
+                <CalqueAiOrb stirring={aiGenerating} size={22} />
                 <h2 id="deck-ai-title" className="text-[14px] font-semibold">
                   AI Workspace Storyteller
                 </h2>
@@ -1902,7 +1912,13 @@ export function DeckStudioApp({
                   onClick={() => void handleRunGeminiStoryteller()}
                   className="calque-btn-primary !h-9 justify-center disabled:opacity-45"
                 >
-                  {aiGenerating ? 'Synthesizing…' : 'Generate with Gemini AI'}
+                  {aiGenerating ? (
+                    <span className="inline-flex items-center gap-2">
+                      Synthesizing <CalqueAiDots />
+                    </span>
+                  ) : (
+                    'Generate with Gemini AI'
+                  )}
                 </button>
                 <button
                   type="button"
@@ -1921,7 +1937,7 @@ export function DeckStudioApp({
       {/* EXPORT & IMPORT MODAL (.PPTX, HTML, PDF, MARKDOWN) */}
       {exportModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-4"
           onClick={() => setExportModalOpen(false)}
         >
           <div
@@ -1930,7 +1946,7 @@ export function DeckStudioApp({
             aria-labelledby="deck-export-title"
             data-testid="deck-export-modal"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[85vh] velum-animate-in"
+            className="w-full max-w-lg rounded-[10px] oc-command-dialog oc-floating-paper text-[var(--velum-ink)] shadow-[var(--shadow-l3)] overflow-hidden flex flex-col max-h-[85vh]"
           >
             <div className="px-5 py-3.5 border-b border-[var(--velum-border)] flex items-center justify-between">
               <h2 id="deck-export-title" className="text-[14px] font-semibold">

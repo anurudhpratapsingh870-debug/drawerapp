@@ -3,3 +3,5 @@ dist/
 .playwright-cli/
 .env
 .env.local
+.env.*
+!.env.example

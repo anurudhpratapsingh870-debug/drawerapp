@@ -1,5 +1,7 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { computeFloatingPanelPlacement, FloatingSide } from '../../utils/uiMotionEngine';
+import { playTactileSound } from '../../utils/tactileSound';
 
 export interface StudioPopoverProps {
   open: boolean;
@@ -15,9 +17,9 @@ export interface StudioPopoverProps {
 }
 
 interface PopoverCoords {
-  top?: number;
-  bottom?: number;
+  top: number;
   left: number;
+  side: FloatingSide;
 }
 
 export function StudioPopover({
@@ -35,40 +37,41 @@ export function StudioPopover({
   const triggerWrapRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
+  const prevOpenRef = useRef(open);
 
-  const computeCoords = () => {
+  useEffect(() => {
+    if (open && !prevOpenRef.current) {
+      playTactileSound('pop');
+    }
+    prevOpenRef.current = open;
+  }, [open]);
+
+  const computeCoords = useCallback(() => {
     const el = triggerWrapRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const gutter = 8;
     const estWidth = panelRef.current?.offsetWidth || 240;
     const estHeight = panelRef.current?.offsetHeight || 220;
-
-    let left = align === 'right' ? rect.right - estWidth : rect.left;
-    left = Math.max(gutter, Math.min(vw - estWidth - gutter, left));
-
-    const spaceBelow = vh - rect.bottom - gutter;
-    const spaceAbove = rect.top - gutter;
-    const placeTop =
-      side === 'top'
-        ? spaceAbove >= Math.min(140, estHeight) || spaceAbove > spaceBelow
-        : spaceBelow < Math.min(160, estHeight) && spaceAbove > spaceBelow;
-
-    if (placeTop) {
-      setCoords({ bottom: vh - rect.top + 6, left });
-    } else {
-      setCoords({ top: rect.bottom + 6, left });
-    }
-  };
+    const placement = computeFloatingPanelPlacement(
+      { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+      { width: estWidth, height: estHeight },
+      { width: window.innerWidth, height: window.innerHeight },
+      {
+        preferredSide: side,
+        align: align === 'right' ? 'end' : 'start',
+        offsetPx: 6,
+        marginPx: 8,
+      }
+    );
+    setCoords({ top: placement.top, left: placement.left, side: placement.side });
+  }, [align, side]);
 
   useLayoutEffect(() => {
     if (!open) return;
     computeCoords();
     const id = window.requestAnimationFrame(computeCoords);
     return () => window.cancelAnimationFrame(id);
-  }, [open, align, side, widthClass]);
+  }, [open, computeCoords, widthClass]);
 
   useEffect(() => {
     if (!open) return;
@@ -99,7 +102,7 @@ export function StudioPopover({
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('resize', onViewportChange);
     };
-  }, [open, onOpenChange]);
+  }, [open, onOpenChange, computeCoords]);
 
   return (
     <div ref={triggerWrapRef} className={`relative inline-flex ${className}`}>
@@ -112,14 +115,14 @@ export function StudioPopover({
             role="dialog"
             aria-label={ariaLabel}
             data-testid={testId}
+            data-side={coords?.side ?? side}
             onPointerDown={(e) => e.stopPropagation()}
             style={{
               position: 'fixed',
-              top: coords?.top !== undefined ? `${coords.top}px` : undefined,
-              bottom: coords?.bottom !== undefined ? `${coords.bottom}px` : undefined,
+              top: `${coords?.top ?? 8}px`,
               left: `${coords?.left ?? 8}px`,
             }}
-            className={`z-[95] max-h-[min(76vh,520px)] overflow-y-auto velum-thin-scroll rounded-[10px] bg-[var(--velum-surface)] border border-[var(--velum-border)] shadow-[var(--shadow-l3)] text-[var(--velum-ink)] p-1.5 velum-animate-in ${widthClass}`}
+            className={`oc-floating-paper oc-popover-panel z-[95] max-h-[min(76vh,520px)] overflow-y-auto velum-thin-scroll rounded-[10px] text-[var(--velum-ink)] p-1.5 ${widthClass}`}
           >
             {children}
           </div>,

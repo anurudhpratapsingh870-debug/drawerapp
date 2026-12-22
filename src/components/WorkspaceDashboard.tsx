@@ -26,6 +26,11 @@ import {
 import { TemplateStudioView } from './TemplateStudioView';
 import { SceneThumbnailSVG } from './SceneThumbnailSVG';
 import { VelumSelect } from './VelumSelect';
+import { OutcomeCommandPanel } from './workspace/OutcomeCommandPanel';
+import type { AiSpeedProfile } from '../utils/aiProviderLayer';
+import type { ProjectMemoryEntry } from '../utils/projectMemoryEngine';
+import type { ReusableWorkflowSkill } from '../utils/workflowSkillEngine';
+import { StudioBrandGraphButton } from './studio/StudioBrandGraphButton';
 import {
   IconFolder,
   IconFolderPlus,
@@ -70,7 +75,15 @@ import {
   EmptySearchIllustration,
   EmptySharedIllustration,
 } from './illustrations/VelumIllustrations';
-import { VelumButton, VelumDraftingPlate } from './ui/VelumPrimitives';
+import {
+  VelumButton,
+  VelumDraftingPlate,
+  CalqueCheckbox,
+  CalqueGlidingTabs,
+  CalqueSkeleton,
+} from './ui/VelumPrimitives';
+import { emitCalqueToast } from './ui/CalqueToast';
+import { playTactileSound } from '../utils/tactileSound';
 
 import {
   searchScenesDeep,
@@ -250,6 +263,20 @@ interface WorkspaceDashboardProps {
   }) => void;
   onPromoteScene?: (scene: SceneDocument, bridgeId: CrossAppBridgeId) => void;
   onCompileSelectedToDeck?: (sceneIds: string[]) => void;
+  onCommitScenes?: (scenes: SceneDocument[], openSceneId: string, openImmediately?: boolean) => void;
+  onApplyUpdatedScene?: (updated: SceneDocument) => void;
+  aiSpeedProfile?: AiSpeedProfile;
+  onChangeAiSpeedProfile?: (profile: AiSpeedProfile) => void;
+  cloudSyncEnabled?: boolean;
+  syncStatusLabel?: string;
+  memoryEntries?: ProjectMemoryEntry[];
+  onChangeMemoryEntries?: (
+    updater: ProjectMemoryEntry[] | ((prev: ProjectMemoryEntry[]) => ProjectMemoryEntry[])
+  ) => void;
+  customWorkflows?: ReusableWorkflowSkill[];
+  onChangeCustomWorkflows?: (
+    updater: ReusableWorkflowSkill[] | ((prev: ReusableWorkflowSkill[]) => ReusableWorkflowSkill[])
+  ) => void;
 }
 
 const TEMPLATE_OPTIONS: { id: VelumTemplateId; label: string; sector: string; description: string }[] = [
@@ -323,6 +350,16 @@ export function WorkspaceDashboard({
   onUpdatePolicies,
   onPromoteScene,
   onCompileSelectedToDeck,
+  onCommitScenes,
+  onApplyUpdatedScene,
+  aiSpeedProfile,
+  onChangeAiSpeedProfile,
+  cloudSyncEnabled = false,
+  syncStatusLabel,
+  memoryEntries,
+  onChangeMemoryEntries,
+  customWorkflows,
+  onChangeCustomWorkflows,
 }: WorkspaceDashboardProps) {
   const canEditWorkspace = activeMemberRole !== 'Viewer';
   const [selectedNav, setSelectedNav] = useState<
@@ -357,13 +394,21 @@ export function WorkspaceDashboard({
   const noticeTimerRef = React.useRef<number | null>(null);
   const showWorkspaceNotice = (
     text: string,
-    options?: { actionLabel?: string; onAction?: () => void; durationMs?: number }
+    options?: { actionLabel?: string; onAction?: () => void; durationMs?: number; tone?: 'info' | 'success' | 'warning' }
   ) => {
     if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
     setWorkspaceNotice({
       text,
       actionLabel: options?.actionLabel,
       onAction: options?.onAction,
+    });
+    playTactileSound(options?.tone === 'warning' ? 'error' : 'success');
+    emitCalqueToast({
+      message: text,
+      tone: options?.tone ?? 'success',
+      actionLabel: options?.actionLabel,
+      onAction: options?.onAction,
+      durationMs: options?.durationMs,
     });
     noticeTimerRef.current = window.setTimeout(() => {
       setWorkspaceNotice(null);
@@ -495,7 +540,10 @@ export function WorkspaceDashboard({
         window.dispatchEvent(new CustomEvent('calque-open-studio-copilot'));
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setShowWorkspacePalette((v) => !v);
+        setShowWorkspacePalette((v) => {
+          playTactileSound(!v ? 'pop' : 'click');
+          return !v;
+        });
       } else if (e.key === 'Escape') {
         setShowWorkspacePalette(false);
         setShowNewFolderForm(false);
@@ -686,10 +734,16 @@ export function WorkspaceDashboard({
   const handleCreateFolderSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newFolderName.trim()) {
+      playTactileSound('error');
       setFolderError('Collection name is required.');
       return;
     }
+    playTactileSound('success');
     onCreateFolder(newFolderName.trim(), newFolderParent || null);
+    emitCalqueToast({
+      message: `Created collection "${newFolderName.trim()}".`,
+      tone: 'success',
+    });
     setNewFolderName('');
     setNewFolderParent('');
     setFolderError('');
@@ -716,8 +770,7 @@ export function WorkspaceDashboard({
     a.download = `${scene.title.toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'velum_board'}.excalidraw`;
     a.click();
     URL.revokeObjectURL(url);
-    setWorkspaceNotice({ text: `Exported "${scene.title}" as .excalidraw JSON.` });
-    window.setTimeout(() => setWorkspaceNotice(null), 2600);
+    showWorkspaceNotice(`Exported "${scene.title}" as .excalidraw JSON.`, { durationMs: 2600 });
   };
 
   const handleImportBoardFile = (file: File) => {
@@ -802,6 +855,11 @@ export function WorkspaceDashboard({
     } catch {
       // ignore clipboard fallback
     }
+    playTactileSound('copy');
+    emitCalqueToast({
+      message: kind === 'embed' ? `Copied embed snippet for "${scene.title}".` : `Copied share link for "${scene.title}".`,
+      tone: 'success',
+    });
     setCopiedShareSceneId(`${scene.id}:${kind}`);
     window.setTimeout(() => setCopiedShareSceneId(null), 1800);
   };
@@ -888,7 +946,7 @@ export function WorkspaceDashboard({
               type="button"
               disabled={!canEditWorkspace}
               onClick={() => triggerNewCanvasModal('all')}
-              className="w-8 h-8 rounded-[8px] bg-[#4f46e5] hover:bg-[#4338ca] dark:bg-[#6366f1] dark:hover:bg-[#4f46e5] text-white flex items-center justify-center transition-all active:scale-[0.97] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="oc-btn-push t-raise w-8 h-8 rounded-[8px] bg-[var(--velum-accent-brand)] hover:bg-[var(--velum-accent-brand-hover)] text-[var(--velum-on-accent-brand)] flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               aria-label="New canvas"
               title={canEditWorkspace ? 'Create new board' : 'Viewer role cannot create boards'}
             >
@@ -1035,9 +1093,14 @@ export function WorkspaceDashboard({
                 <input
                   type="text"
                   value={newFolderName}
-                  onChange={(e) => setNewFolderName(e.target.value)}
+                  onChange={(e) => {
+                    setNewFolderName(e.target.value);
+                    if (folderError) setFolderError('');
+                  }}
                   placeholder="Collection name..."
-                  className="w-full px-2.5 py-1.5 text-xs rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] focus:outline-none focus:border-[var(--velum-accent)]"
+                  className={`w-full px-2.5 py-1.5 text-xs rounded-[8px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] focus:outline-none focus:border-[var(--velum-accent)] ${
+                    folderError ? 'oc-input-shake border-[var(--velum-danger)]' : ''
+                  }`}
                 />
                 <VelumSelect
                   compact
@@ -1272,7 +1335,7 @@ export function WorkspaceDashboard({
         className={
           selectedNav === 'templates'
             ? 'flex-1 min-w-0 h-[calc(100dvh-120px)] md:h-[calc(100dvh-64px)] overflow-hidden bg-[var(--velum-surface)] flex flex-col'
-            : 'flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0'
+            : 'flex-1 p-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0'
         }
       >
         {/* Persistent Enterprise Utility Strip visible on ALL Workspace Tabs */}
@@ -1315,7 +1378,7 @@ export function WorkspaceDashboard({
                 className="calque-btn-secondary"
                 title="AI Suite, Copilot, Cloud Infra & CI Tools"
               >
-                <IconSpark size={13} className="text-[#4f46e5] dark:text-[#818cf8]" />
+                <IconSpark size={13} className="text-[var(--velum-accent-brand)]" />
                 <span>AI &amp; Tools</span>
                 <IconChevronDown size={12} className={`transition-transform duration-150 ${toolsMenuOpen ? 'rotate-180' : ''}`} />
               </button>
@@ -1341,7 +1404,7 @@ export function WorkspaceDashboard({
                       }}
                       className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-[8px] text-left hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
                     >
-                      <IconSpark size={14} className="mt-0.5 text-[#4f46e5] dark:text-[#818cf8] shrink-0" />
+                      <IconSpark size={14} className="mt-0.5 text-[var(--velum-accent-brand)] shrink-0" />
                       <div className="min-w-0">
                         <div className="text-[12.5px] font-semibold text-[var(--velum-ink)]">AI Suite Pipeline</div>
                         <div className="text-[11px] text-[var(--velum-ink-muted)]">1 prompt into 4 linked studios</div>
@@ -1358,7 +1421,7 @@ export function WorkspaceDashboard({
                       className="w-full flex items-start justify-between gap-2 px-2.5 py-2 rounded-[8px] text-left hover:bg-[var(--velum-surface-muted)] transition-colors cursor-pointer"
                     >
                       <div className="flex items-start gap-2.5 min-w-0">
-                        <IconSpark size={14} className="mt-0.5 text-[#4f46e5] dark:text-[#818cf8] shrink-0" />
+                        <IconSpark size={14} className="mt-0.5 text-[var(--velum-accent-brand)] shrink-0" />
                         <div className="min-w-0">
                           <div className="text-[12.5px] font-semibold text-[var(--velum-ink)]">Studio Copilot</div>
                           <div className="text-[11px] text-[var(--velum-ink-muted)]">Audits, fixes &amp; expansions</div>
@@ -1700,8 +1763,11 @@ export function WorkspaceDashboard({
                               size="xs"
                               className="flex-1"
                               onClick={() => {
+                                playTactileSound('click');
                                 onRemoveCommunityPack?.(pack.id);
-                                setLibNotice(`Removed "${pack.name}" from your installed kits.`);
+                                const msg = `Removed "${pack.name}" from your installed kits.`;
+                                setLibNotice(msg);
+                                emitCalqueToast({ message: msg, tone: 'info' });
                               }}
                             >
                               <IconCheck size={12} className="text-[var(--velum-pine)]" />
@@ -1713,8 +1779,11 @@ export function WorkspaceDashboard({
                               size="xs"
                               className="flex-1"
                               onClick={() => {
+                                playTactileSound('success');
                                 onInstallCommunityPack?.(pack.id);
-                                setLibNotice(`Installed "${pack.name}" into your workspace library.`);
+                                const msg = `Installed "${pack.name}" into your workspace library.`;
+                                setLibNotice(msg);
+                                emitCalqueToast({ message: msg, tone: 'success' });
                               }}
                             >
                               <IconPlus size={12} />
@@ -2064,9 +2133,9 @@ export function WorkspaceDashboard({
           </div>
         ) : (
           /* WORKSPACE BOARDS VIEW */
-          <div className="space-y-3.5 max-w-[1180px] mx-auto">
+          <div className="space-y-2.5 sm:space-y-3.5 max-w-[1180px] mx-auto">
             {/* Clean Header & Primary Actions */}
-            <div className="flex flex-wrap items-end justify-between gap-3 pb-2.5 border-b border-[var(--velum-border)]">
+            <div className="flex flex-wrap items-end justify-between gap-2.5 sm:gap-3 pb-2 sm:pb-2.5 border-b border-[var(--velum-border)]">
               <div className="min-w-0">
                 {selectedNav === 'all' ? (
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -2109,8 +2178,11 @@ export function WorkspaceDashboard({
                       data-testid="overview-subapp-launcher-toggle"
                       aria-expanded={studioLauncherOpen}
                       aria-haspopup="menu"
-                      onClick={() => setStudioLauncherOpen((v) => !v)}
-                      className="calque-btn-secondary"
+                      onClick={() => {
+                        playTactileSound('pop');
+                        setStudioLauncherOpen((v) => !v);
+                      }}
+                      className="calque-btn-secondary t-raise"
                       title="Open or create a board in any of the 8 Calque studios"
                     >
                       <span>Studios</span>
@@ -2129,7 +2201,8 @@ export function WorkspaceDashboard({
                         <section
                           aria-label="Studio Quick Launch"
                           data-testid="overview-subapp-launcher"
-                          className="absolute right-0 top-10 z-50 w-[330px] sm:w-[440px] max-w-[calc(100vw-2rem)] rounded-[12px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] p-2.5"
+                          data-side="bottom"
+                          className="oc-floating-paper oc-popover-panel absolute right-0 top-10 z-50 w-[330px] sm:w-[440px] max-w-[calc(100vw-2rem)] rounded-[12px] p-2.5"
                         >
                           <div className="flex items-center justify-between px-1 pb-2 text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                             <span>Jump to Studio</span>
@@ -2243,19 +2316,55 @@ export function WorkspaceDashboard({
                     />
                   </label>
                 )}
-                <button
-                  type="button"
-                  data-testid="instant-new-scene-btn"
-                  disabled={!canEditWorkspace}
-                  title={canEditWorkspace ? 'Create a new board' : 'Viewer role cannot create boards'}
-                  onClick={() => canEditWorkspace && triggerNewCanvasModal('all')}
-                  className="calque-btn-primary active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <IconPlus size={14} />
-                  <span>New Board</span>
-                </button>
+                {selectedNav !== 'trash' && (
+                  <StudioBrandGraphButton
+                    allScenes={scenes}
+                    currentStudio="workspace"
+                    onJumpToScene={(id) => onOpenScene(id)}
+                    compact
+                  />
+                )}
+                {selectedNav !== 'trash' && (
+                  <button
+                    type="button"
+                    data-testid="instant-new-scene-btn"
+                    disabled={!canEditWorkspace}
+                    title={canEditWorkspace ? 'Create a new board' : 'Viewer role cannot create boards'}
+                    onClick={() => {
+                      if (!canEditWorkspace) return;
+                      playTactileSound('pop');
+                      triggerNewCanvasModal('all');
+                    }}
+                    className="calque-btn-primary oc-btn-push t-raise disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <IconPlus size={14} />
+                    <span>New Board</span>
+                  </button>
+                )}
               </div>
             </div>
+
+            {/* Outcome-First AI Workspace Entry */}
+            {selectedNav === 'all' && onCommitScenes && onApplyUpdatedScene && (
+              <OutcomeCommandPanel
+                scenes={scenes}
+                folderId={folders[0]?.id || 'folder_arch'}
+                author={user?.displayName || 'Workspace Lead'}
+                folderContexts={folderContexts}
+                canEditWorkspace={canEditWorkspace}
+                aiSpeedProfile={aiSpeedProfile}
+                onChangeAiSpeedProfile={onChangeAiSpeedProfile}
+                cloudSyncEnabled={cloudSyncEnabled}
+                syncStatusLabel={syncStatusLabel}
+                memoryEntries={memoryEntries}
+                onChangeMemoryEntries={onChangeMemoryEntries}
+                customWorkflows={customWorkflows}
+                onChangeCustomWorkflows={onChangeCustomWorkflows}
+                onCommitScenes={onCommitScenes}
+                onApplyUpdatedScene={onApplyUpdatedScene}
+                onOpenScene={(id) => onOpenScene(id)}
+              />
+            )}
 
             {/* Folder-Level Shared Notes Card */}
             {activeSelectedFolder && onUpdateFolderContext && (
@@ -2326,7 +2435,8 @@ export function WorkspaceDashboard({
               </div>
             )}
 
-            {/* Unified Clean Search & App Filter Strip */}
+            {/* Unified Clean Search & App Filter Strip (hidden on empty Trash) */}
+            {!(selectedNav === 'trash' && trashedCount === 0) && (
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
@@ -2346,39 +2456,22 @@ export function WorkspaceDashboard({
                   </div>
 
                   {/* Clean Segmented Filters across all 8 Studios */}
-                  <div
-                    role="tablist"
-                    aria-label="Filter boards by sub-app"
-                    className="calque-segment-track overflow-x-auto no-scrollbar max-w-full flex-nowrap"
-                  >
-                    {(
-                      [
-                        { id: 'all' as const, label: 'All' },
-                        ...SUB_APP_ORDER.map((id) => ({
-                          id,
-                          label: SUB_APP_DEFINITIONS[id].name,
-                        })),
-                      ]
-                    ).map((tab) => {
-                      const active = appFilter === tab.id;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          data-testid={`overview-filter-${tab.id}`}
-                          onClick={() => handleSelectAppFilter(tab.id)}
-                          className={`calque-segment-btn !h-7 ${
-                            active ? '!font-semibold' : ''
-                          }`}
-                          data-active={active ? 'true' : 'false'}
-                        >
-                          {tab.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <CalqueGlidingTabs
+                    ariaLabel="Filter boards by sub-app"
+                    size="sm"
+                    value={appFilter}
+                    onChange={(next) => handleSelectAppFilter(next as 'all' | SubAppId)}
+                    className="max-w-full overflow-x-auto no-scrollbar !p-1"
+                    buttonClassName="px-2.5 h-7 text-[12px]"
+                    items={[
+                      { id: 'all', label: 'All', testId: 'overview-filter-all' },
+                      ...SUB_APP_ORDER.map((id) => ({
+                        id,
+                        label: SUB_APP_DEFINITIONS[id].name,
+                        testId: `overview-filter-${id}`,
+                      })),
+                    ]}
+                  />
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
@@ -2387,8 +2480,11 @@ export function WorkspaceDashboard({
                       type="button"
                       data-testid="workspace-tags-toggle-btn"
                       aria-expanded={showTagFilters}
-                      onClick={() => setShowTagFilters((v) => !v)}
-                      className={`h-8 px-2.5 rounded-[7px] border text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                      onClick={() => {
+                        playTactileSound('click');
+                        setShowTagFilters((v) => !v);
+                      }}
+                      className={`t-raise h-8 px-2.5 rounded-[7px] border text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                         showTagFilters || selectedTagFilter || statusFilter !== 'all'
                           ? 'border-[var(--velum-accent-brand)]/40 bg-[var(--velum-accent-brand-soft)] text-[var(--velum-accent-brand)]'
                           : 'border-[var(--velum-border)] bg-[var(--velum-surface)] text-[var(--velum-ink-secondary)] hover:bg-[var(--velum-surface-muted)]'
@@ -2416,26 +2512,18 @@ export function WorkspaceDashboard({
                     ]}
                   />
 
-                  <div className="calque-segment-track">
-                    <button
-                      type="button"
-                      data-active={viewLayout === 'grid' ? 'true' : 'false'}
-                      aria-label="Grid layout"
-                      onClick={() => setViewLayout('grid')}
-                      className="calque-segment-btn !w-7 !px-0"
-                    >
-                      <IconGridView size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      data-active={viewLayout === 'list' ? 'true' : 'false'}
-                      aria-label="List layout"
-                      onClick={() => setViewLayout('list')}
-                      className="calque-segment-btn !w-7 !px-0"
-                    >
-                      <IconListView size={14} />
-                    </button>
-                  </div>
+                  <CalqueGlidingTabs
+                    ariaLabel="Board view layout"
+                    size="sm"
+                    value={viewLayout}
+                    onChange={(v) => setViewLayout(v as 'grid' | 'list')}
+                    className="!p-0.5 !rounded-[8px]"
+                    buttonClassName="!px-0 w-7 h-7"
+                    items={[
+                      { id: 'grid', label: <IconGridView size={14} />, ariaLabel: 'Grid layout' },
+                      { id: 'list', label: <IconListView size={14} />, ariaLabel: 'List layout' },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -2518,6 +2606,7 @@ export function WorkspaceDashboard({
                 </div>
               )}
             </div>
+            )}
 
             {selectedSceneIds.size > 0 && (
               <div
@@ -2539,7 +2628,8 @@ export function WorkspaceDashboard({
                     {bulkMoveOpen && (
                       <div
                         role="menu"
-                        className="absolute right-0 top-9 z-50 w-48 max-h-52 overflow-y-auto velum-thin-scroll rounded-[10px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+                        data-side="bottom"
+                        className="oc-floating-paper oc-popover-panel absolute right-0 top-9 z-50 w-48 max-h-52 overflow-y-auto velum-thin-scroll rounded-[10px] p-1.5 space-y-0.5 text-left"
                       >
                         {folders.map((f) => (
                           <button
@@ -2547,6 +2637,7 @@ export function WorkspaceDashboard({
                             type="button"
                             role="menuitem"
                             onClick={() => {
+                              playTactileSound('success');
                               selectedSceneIds.forEach((id) => onMoveSceneToFolder(id, f.id));
                               setBulkMoveOpen(false);
                               setSelectedSceneIds(new Set());
@@ -2572,7 +2663,8 @@ export function WorkspaceDashboard({
                       {bulkTagOpen && (
                         <div
                           data-testid="bulk-tag-popover"
-                          className="absolute right-0 top-9 z-50 w-56 rounded-[10px] velum-menu-surface p-2.5 space-y-2 text-left"
+                          data-side="bottom"
+                          className="oc-floating-paper oc-popover-panel absolute right-0 top-9 z-50 w-56 rounded-[10px] p-2.5 space-y-2 text-left"
                         >
                           <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--velum-ink-muted)]">
                             Add Tag to {selectedSceneIds.size} Boards
@@ -2695,11 +2787,22 @@ export function WorkspaceDashboard({
             )}
 
             {cloudLoading ? (
-              <div className="rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] py-20 flex flex-col items-center justify-center gap-3">
-                <VelumLoader size={88} />
-                <p className="text-xs font-medium text-[var(--velum-ink-muted)]">
-                  Syncing your Calque workspace...
-                </p>
+              <div className="rounded-[12px] border border-[var(--velum-border)] bg-[var(--velum-surface)] p-8 space-y-6">
+                <div className="flex flex-col items-center justify-center gap-3">
+                  <VelumLoader size={80} />
+                  <p className="text-xs font-medium text-[var(--velum-ink-muted)]">
+                    Syncing your Calque workspace...
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="rounded-[10px] border border-[var(--velum-border)] p-4 space-y-2.5">
+                      <CalqueSkeleton className="h-24 w-full" />
+                      <CalqueSkeleton className="h-4 w-3/4" />
+                      <CalqueSkeleton className="h-3 w-1/2" />
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : filteredScenes.length === 0 ? (
               <div className="rounded-[10px] border border-dashed border-[var(--velum-border-strong)] bg-[var(--velum-surface)] p-12 text-center flex flex-col items-center space-y-3">
@@ -2734,35 +2837,86 @@ export function WorkspaceDashboard({
                     ? 'Try a different keyword or clear the active filters.'
                     : 'Start from a clean blank canvas or pick a template from Trace, Huddle, or Schema.'}
                 </p>
-                {selectedNav !== 'trash' && selectedNav !== 'archived' && selectedNav !== 'shared' && (
-                  <div className="pt-1 flex items-center gap-2">
+                  {(searchQuery.trim() ||
+                  selectedTagFilter ||
+                  appFilter !== 'all' ||
+                  statusFilter !== 'all') && (
+                  <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
                     <VelumButton
                       variant="primary"
                       size="md"
-                      disabled={!canEditWorkspace}
-                      onClick={() => canEditWorkspace && triggerNewCanvasModal('all')}
+                      data-testid="workspace-empty-reset-btn"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setSelectedTagFilter(null);
+                        setStatusFilter('all');
+                        handleSelectAppFilter('all');
+                      }}
                     >
-                      <IconPlus size={15} />
-                      New Board
+                      Clear search &amp; filters
                     </VelumButton>
-                    <VelumButton
-                      variant="secondary"
-                      size="md"
-                      disabled={!canEditWorkspace}
-                      onClick={() => canEditWorkspace && handleInstantBlankScene()}
-                    >
-                      Blank Canvas
-                    </VelumButton>
+                    {canEditWorkspace &&
+                      selectedNav !== 'trash' &&
+                      selectedNav !== 'archived' &&
+                      selectedNav !== 'shared' && (
+                        <VelumButton
+                          variant="secondary"
+                          size="md"
+                          onClick={() => triggerNewCanvasModal('all')}
+                        >
+                          <IconPlus size={15} />
+                          New Board
+                        </VelumButton>
+                      )}
                   </div>
                 )}
-                {selectedNav === 'shared' && (
-                  <VelumButton variant="secondary" size="sm" onClick={() => setSelectedNav('all')}>
-                    Browse All Boards
-                  </VelumButton>
-                )}
+                {selectedNav !== 'trash' &&
+                  selectedNav !== 'archived' &&
+                  selectedNav !== 'shared' &&
+                  !(
+                    searchQuery.trim() ||
+                    selectedTagFilter ||
+                    appFilter !== 'all' ||
+                    statusFilter !== 'all'
+                  ) && (
+                    <div className="pt-1 flex items-center gap-2">
+                      <VelumButton
+                        variant="primary"
+                        size="md"
+                        disabled={!canEditWorkspace}
+                        onClick={() => canEditWorkspace && triggerNewCanvasModal('all')}
+                      >
+                        <IconPlus size={15} />
+                        New Board
+                      </VelumButton>
+                      <VelumButton
+                        variant="secondary"
+                        size="md"
+                        disabled={!canEditWorkspace}
+                        onClick={() => canEditWorkspace && handleInstantBlankScene()}
+                      >
+                        Blank Canvas
+                      </VelumButton>
+                    </div>
+                  )}
+                {selectedNav === 'shared' &&
+                  !(
+                    searchQuery.trim() ||
+                    selectedTagFilter ||
+                    appFilter !== 'all' ||
+                    statusFilter !== 'all'
+                  ) && (
+                    <VelumButton variant="secondary" size="sm" onClick={() => setSelectedNav('all')}>
+                      Browse All Boards
+                    </VelumButton>
+                  )}
               </div>
             ) : viewLayout === 'grid' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <>
+                <h2 className="sr-only">
+                  {selectedNav === 'all' ? 'Workspace Boards' : currentFolderName}
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {filteredScenes.map((scene) => {
                   const folderName = folders.find((f) => f.id === scene.folderId)?.name || 'Workspace';
                   const activeCount = scene.elements.filter((e) => !e.isDeleted).length;
@@ -2785,7 +2939,14 @@ export function WorkspaceDashboard({
                       key={scene.id}
                       draggable={editingSceneId !== scene.id}
                       onDragStart={(e) => handleSceneDragStart(e, scene.id)}
-                      className={`group rounded-[10px] bg-[var(--velum-surface)] border transition-colors duration-150 overflow-hidden flex flex-col ${
+                      onPointerMove={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        if (rect.width > 0 && rect.height > 0) {
+                          e.currentTarget.style.setProperty('--oc-gx', `${(((e.clientX - rect.left) / rect.width) * 100).toFixed(1)}%`);
+                          e.currentTarget.style.setProperty('--oc-gy', `${(((e.clientY - rect.top) / rect.height) * 100).toFixed(1)}%`);
+                        }
+                      }}
+                      className={`oc-card-glare group rounded-[12px] bg-[var(--velum-surface)] border transition-[border-color,transform] duration-150 overflow-hidden flex flex-col ${
                         isSelected
                           ? 'border-2 border-[var(--velum-accent-brand)]'
                           : isActive
@@ -2794,7 +2955,10 @@ export function WorkspaceDashboard({
                       }`}
                     >
                       <div
-                        onClick={() => onOpenScene(scene.id, focusElId)}
+                        onClick={() => {
+                          playTactileSound('pop');
+                          onOpenScene(scene.id, focusElId);
+                        }}
                         className="relative h-44 border-b border-[var(--velum-border)] cursor-pointer overflow-hidden bg-[var(--velum-surface-muted)]"
                       >
                         <SceneThumbnailSVG
@@ -2802,22 +2966,18 @@ export function WorkspaceDashboard({
                           backgroundColor="transparent"
                           theme={theme}
                         />
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleSceneSelection(scene.id);
-                          }}
-                          aria-label={`Select ${scene.title}`}
-                          aria-pressed={isSelected}
-                          className={`absolute top-3 left-3 w-7 h-7 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
-                            isSelected
-                              ? 'bg-[var(--velum-accent-brand)] border-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] opacity-100'
-                              : 'bg-[var(--velum-surface)]/95 border-[var(--velum-border)] text-transparent opacity-0 group-hover:opacity-100 focus:opacity-100'
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className={`absolute top-3 left-3 transition-opacity ${
+                            isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
                           }`}
                         >
-                          <IconCheck size={12} />
-                        </button>
+                          <CalqueCheckbox
+                            checked={isSelected}
+                            onChange={() => toggleSceneSelection(scene.id)}
+                            ariaLabel={`Select ${scene.title}`}
+                          />
+                        </div>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -3084,8 +3244,9 @@ export function WorkspaceDashboard({
                                   {cardMenuSceneId === scene.id && (
                                     <div
                                       role="menu"
+                                      data-side="top"
                                       aria-label={`Actions for ${scene.title}`}
-                                      className="absolute right-0 bottom-9 z-50 w-52 max-h-80 overflow-y-auto velum-thin-scroll rounded-[10px] velum-menu-surface p-1.5 space-y-0.5 text-left"
+                                      className="oc-floating-paper oc-popover-panel absolute right-0 bottom-9 z-50 w-52 max-h-80 overflow-y-auto velum-thin-scroll rounded-[10px] p-1.5 space-y-0.5 text-left"
                                     >
                                       {onPromoteScene && (
                                         <button
@@ -3231,6 +3392,7 @@ export function WorkspaceDashboard({
                   );
                 })}
               </div>
+              </>
             ) : (
               /* LIST VIEW */
               <div className="rounded-[10px] border border-[var(--velum-border-strong)] bg-[var(--velum-surface)] shadow-[var(--shadow-l1)] overflow-hidden divide-y divide-[var(--velum-border)]">
@@ -3250,19 +3412,11 @@ export function WorkspaceDashboard({
                       onDragStart={(e) => handleSceneDragStart(e, scene.id)}
                       className="p-3.5 flex items-center justify-between gap-4 hover:bg-[var(--velum-surface-muted)]/60 transition-colors"
                     >
-                      <button
-                        type="button"
-                        onClick={() => toggleSceneSelection(scene.id)}
-                        aria-label={`Select ${scene.title}`}
-                        aria-pressed={isSelected}
-                        className={`w-5 h-5 rounded-[6px] border flex items-center justify-center shrink-0 cursor-pointer ${
-                          isSelected
-                            ? 'bg-[var(--velum-accent)] border-[var(--velum-accent)] text-[var(--velum-on-accent)]'
-                            : 'border-[var(--velum-border-strong)] text-transparent hover:border-[var(--velum-accent)]'
-                        }`}
-                      >
-                        <IconCheck size={11} />
-                      </button>
+                      <CalqueCheckbox
+                        checked={isSelected}
+                        onChange={() => toggleSceneSelection(scene.id)}
+                        ariaLabel={`Select ${scene.title}`}
+                      />
 
                       <div
                         onClick={() => onOpenScene(scene.id, focusElId)}
@@ -3350,154 +3504,231 @@ export function WorkspaceDashboard({
       </main>
 
       {/* GLOBAL WORKSPACE COMMAND PALETTE (⌘K) */}
-      {showWorkspacePalette && (
-        <div
-          onClick={() => setShowWorkspacePalette(false)}
-          className="fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-start justify-center pt-16 sm:pt-20 p-3 sm:p-4"
-        >
+      {showWorkspacePalette && (() => {
+        const pq = paletteQuery.trim().toLowerCase();
+        const showAiSuite =
+          !pq ||
+          'ai suite pipeline 1 prompt 4 linked studios generate schema flow plan live deck'.includes(pq);
+        const showCopilot =
+          !pq ||
+          'studio ai copilot audit active board auto-heal bpmn ddl conflicts bridge'.includes(pq);
+        const deepHits = searchScenesDeep(
+          scenes.filter((s) => !s.isTrashed),
+          paletteQuery
+        ).slice(0, 6);
+        const studioMatches = onLaunchSubApp
+          ? SUB_APP_ORDER.filter((appId) => {
+              const def = SUB_APP_DEFINITIONS[appId];
+              return (
+                !pq ||
+                def.name.toLowerCase().includes(pq) ||
+                def.shortTagline.toLowerCase().includes(pq)
+              );
+            })
+          : [];
+        const blueprintMatches = TEMPLATE_OPTIONS.filter(
+          (t) =>
+            !pq ||
+            t.label.toLowerCase().includes(pq) ||
+            t.sector.toLowerCase().includes(pq)
+        );
+        const hasAnyPaletteMatches =
+          showAiSuite ||
+          showCopilot ||
+          deepHits.length > 0 ||
+          studioMatches.length > 0 ||
+          blueprintMatches.length > 0;
+
+        return (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="velum-animate-in w-full max-w-lg rounded-[10px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-[var(--shadow-l3)] overflow-hidden"
+            onClick={() => setShowWorkspacePalette(false)}
+            className="oc-command-overlay fixed inset-0 z-50 bg-[var(--overlay-scrim)] flex items-start justify-center pt-16 sm:pt-20 p-3 sm:p-4"
           >
-            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)]">
-              <IconSearch size={15} className="text-[var(--velum-ink-muted)]" />
-              <input
-                autoFocus
-                type="text"
-                value={paletteQuery}
-                onChange={(e) => setPaletteQuery(e.target.value)}
-                placeholder="Jump to scene, launch a blueprint, or switch section..."
-                className="flex-1 bg-transparent text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus-visible:outline-none"
-              />
-              <kbd className="px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border-strong)] border-b-2 bg-[var(--velum-surface)] font-mono-tabular text-[11px] text-[var(--velum-ink-secondary)]">Esc</kbd>
-            </div>
-            <div className="max-h-80 overflow-y-auto velum-thin-scroll p-2 space-y-1 text-xs">
-              <button
-                type="button"
-                data-testid="workspace-palette-ai-suite-btn"
-                onClick={() => {
-                  setShowWorkspacePalette(false);
-                  window.dispatchEvent(new CustomEvent('calque-open-suite-pipeline'));
-                }}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] text-left cursor-pointer hover:opacity-90 transition-opacity mb-1.5"
-              >
-                <div className="min-w-0">
-                  <div className="font-semibold">AI Suite Pipeline — 1 Prompt → 4 Linked Studios</div>
-                  <div className="text-[11px] opacity-80">Generate Schema, Flow, Plan &amp; Live Deck</div>
-                </div>
-                <span className="font-mono text-[11px] uppercase shrink-0">Run</span>
-              </button>
-              <button
-                type="button"
-                data-testid="workspace-palette-ai-copilot-btn"
-                onClick={() => {
-                  setShowWorkspacePalette(false);
-                  window.dispatchEvent(new CustomEvent('calque-open-studio-copilot'));
-                }}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-left cursor-pointer transition-colors mb-1.5"
-              >
-                <div className="min-w-0">
-                  <div className="font-semibold flex items-center gap-1.5">
-                    <span>Studio AI Copilot</span>
-                    <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[var(--velum-border-strong)] bg-[var(--velum-bg)] font-mono text-[11px]">⌘J</kbd>
-                  </div>
-                  <div className="text-[11px] text-[var(--velum-ink-muted)]">
-                    Audit active board, auto-heal BPMN/DDL/conflicts, and bridge architectures
-                  </div>
-                </div>
-                <span className="font-mono text-[11px] uppercase font-semibold text-[var(--velum-accent)] shrink-0">Open</span>
-              </button>
-              <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--velum-ink-muted)]">
-                Studio scenes &amp; deep object search
-              </div>
-              {searchScenesDeep(
-                scenes.filter((s) => !s.isTrashed),
-                paletteQuery
-              )
-                .slice(0, 6)
-                .map((hit) => (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Workspace command palette"
+              data-testid="workspace-command-palette"
+              onClick={(e) => e.stopPropagation()}
+              className="oc-command-dialog oc-floating-paper w-full max-w-lg rounded-[14px] overflow-hidden"
+            >
+              <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--velum-border)]">
+                <IconSearch size={15} className="text-[var(--velum-ink-muted)]" />
+                <input
+                  autoFocus
+                  type="text"
+                  data-testid="workspace-palette-input"
+                  value={paletteQuery}
+                  onChange={(e) => setPaletteQuery(e.target.value)}
+                  placeholder="Jump to scene, launch a blueprint, or switch section..."
+                  className="flex-1 bg-transparent text-[13px] text-[var(--velum-ink)] placeholder:text-[var(--velum-ink-muted)] focus:outline-none focus-visible:outline-none"
+                />
+                {paletteQuery && (
                   <button
-                    key={hit.scene.id}
                     type="button"
-                    onClick={() => {
-                      setShowWorkspacePalette(false);
-                      onOpenScene(hit.scene.id, hit.matchedElementId);
-                    }}
-                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-left transition-colors cursor-pointer"
+                    aria-label="Clear command search"
+                    onClick={() => setPaletteQuery('')}
+                    className="p-1 rounded-[5px] text-[var(--velum-ink-muted)] hover:text-[var(--velum-ink)] cursor-pointer"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium truncate">{hit.scene.title}</div>
-                      {hit.matchSource === 'element' && hit.matchSnippet && (
-                        <div className="text-[11px] text-[var(--velum-accent)] truncate">
-                          Match: &ldquo;{hit.matchSnippet}&rdquo;
-                        </div>
-                      )}
-                      {hit.matchSource === 'tag' && hit.matchSnippet && (
-                        <div className="text-[11px] text-[var(--velum-ink-muted)] truncate">
-                          Tag: {hit.matchSnippet}
-                        </div>
-                      )}
-                    </div>
-                    <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] shrink-0">
-                      {hit.matchedElementId ? 'Jump to node' : 'Open'}
-                    </span>
+                    <IconClose size={13} />
                   </button>
-                ))}
-              {onLaunchSubApp && (
-                <>
-                  <div className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-[var(--velum-ink-muted)]">
-                    Launch Calque studio (8 apps)
-                  </div>
-                  <div className="grid grid-cols-2 gap-1 px-1 pb-1">
-                    {SUB_APP_ORDER.filter((appId) => {
-                      const def = SUB_APP_DEFINITIONS[appId];
-                      const q = paletteQuery.trim().toLowerCase();
-                      return !q || def.name.toLowerCase().includes(q) || def.shortTagline.toLowerCase().includes(q);
-                    }).map((appId) => {
-                      const def = SUB_APP_DEFINITIONS[appId];
-                      return (
-                        <button
-                          key={appId}
-                          type="button"
-                          onClick={() => {
-                            setShowWorkspacePalette(false);
-                            onLaunchSubApp(appId);
-                          }}
-                          className="flex items-center gap-2 px-2.5 py-2 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-left transition-colors cursor-pointer"
-                        >
-                          <VelumStudioEmblem app={appId} size={15} />
-                          <span className="font-medium truncate">{def.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-              <div className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-[var(--velum-ink-muted)]">
-                Launch blueprint
+                )}
+                <kbd className="px-1.5 py-0.5 rounded-[6px] border border-[var(--velum-border-strong)] border-b-2 bg-[var(--velum-surface)] font-mono-tabular text-[11px] text-[var(--velum-ink-secondary)]">
+                  Esc
+                </kbd>
               </div>
-              {TEMPLATE_OPTIONS.filter(
-                (t) =>
-                  t.label.toLowerCase().includes(paletteQuery.toLowerCase()) ||
-                  t.sector.toLowerCase().includes(paletteQuery.toLowerCase())
-              ).map((tpl) => (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => {
-                    setShowWorkspacePalette(false);
-                    onCreateScene(tpl.label, folders[0]?.id || 'folder_arch', tpl.id);
-                  }}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-left transition-colors cursor-pointer"
-                >
-                  <span className="font-medium truncate">{tpl.label}</span>
-                  <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] shrink-0">{tpl.sector}</span>
-                </button>
-              ))}
+              <div className="max-h-80 overflow-y-auto velum-thin-scroll p-2 space-y-1 text-xs">
+                {!hasAnyPaletteMatches ? (
+                  <div
+                    data-testid="workspace-palette-empty"
+                    className="py-10 px-4 text-center space-y-2.5"
+                  >
+                    <p className="text-[13px] font-semibold text-[var(--velum-ink)]">
+                      No results for &ldquo;{paletteQuery.trim()}&rdquo;
+                    </p>
+                    <p className="text-[11.5px] text-[var(--velum-ink-muted)]">
+                      No boards, canvas text, studios, or templates matched your query.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setPaletteQuery('')}
+                      className="calque-btn-secondary !h-7 !px-3"
+                    >
+                      Clear search
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {showAiSuite && (
+                      <button
+                        type="button"
+                        data-testid="workspace-palette-ai-suite-btn"
+                        onClick={() => {
+                          setShowWorkspacePalette(false);
+                          window.dispatchEvent(new CustomEvent('calque-open-suite-pipeline'));
+                        }}
+                        className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] bg-[var(--velum-accent-brand)] text-[var(--velum-on-accent-brand)] text-left cursor-pointer hover:opacity-90 transition-opacity mb-1.5"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold">AI Suite Pipeline — 1 Prompt → 4 Linked Studios</div>
+                          <div className="text-[11px] opacity-80">Generate Schema, Flow, Plan &amp; Live Deck</div>
+                        </div>
+                        <span className="font-mono text-[11px] uppercase shrink-0">Run</span>
+                      </button>
+                    )}
+                    {showCopilot && (
+                      <button
+                        type="button"
+                        data-testid="workspace-palette-ai-copilot-btn"
+                        onClick={() => {
+                          setShowWorkspacePalette(false);
+                          window.dispatchEvent(new CustomEvent('calque-open-studio-copilot'));
+                        }}
+                        className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] bg-[var(--velum-surface)] text-[var(--velum-ink)] text-left cursor-pointer transition-colors mb-1.5"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold flex items-center gap-1.5">
+                            <span>Studio AI Copilot</span>
+                            <kbd className="px-1.5 py-0.2 rounded-[4px] border border-[var(--velum-border-strong)] bg-[var(--velum-bg)] font-mono text-[11px]">⌘J</kbd>
+                          </div>
+                          <div className="text-[11px] text-[var(--velum-ink-muted)]">
+                            Audit active board, auto-heal BPMN/DDL/conflicts, and bridge architectures
+                          </div>
+                        </div>
+                        <span className="font-mono text-[11px] uppercase font-semibold text-[var(--velum-accent)] shrink-0">Open</span>
+                      </button>
+                    )}
+                    {deepHits.length > 0 && (
+                      <>
+                        <div className="px-2.5 py-1 text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                          Studio scenes &amp; deep object search
+                        </div>
+                        {deepHits.map((hit) => (
+                          <button
+                            key={hit.scene.id}
+                            type="button"
+                            onClick={() => {
+                              setShowWorkspacePalette(false);
+                              onOpenScene(hit.scene.id, hit.matchedElementId);
+                            }}
+                            className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-left transition-colors cursor-pointer"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="font-medium truncate">{hit.scene.title}</div>
+                              {hit.matchSource === 'element' && hit.matchSnippet && (
+                                <div className="text-[11px] text-[var(--velum-accent)] truncate">
+                                  Match: &ldquo;{hit.matchSnippet}&rdquo;
+                                </div>
+                              )}
+                              {hit.matchSource === 'tag' && hit.matchSnippet && (
+                                <div className="text-[11px] text-[var(--velum-ink-muted)] truncate">
+                                  Tag: {hit.matchSnippet}
+                                </div>
+                              )}
+                            </div>
+                            <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] shrink-0">
+                              {hit.matchedElementId ? 'Jump to node' : 'Open'}
+                            </span>
+                          </button>
+                        ))}
+                      </>
+                    )}
+                    {studioMatches.length > 0 && (
+                      <>
+                        <div className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                          Launch Calque studio (8 apps)
+                        </div>
+                        <div className="grid grid-cols-2 gap-1 px-1 pb-1">
+                          {studioMatches.map((appId) => {
+                            const def = SUB_APP_DEFINITIONS[appId];
+                            return (
+                              <button
+                                key={appId}
+                                type="button"
+                                onClick={() => {
+                                  setShowWorkspacePalette(false);
+                                  onLaunchSubApp?.(appId);
+                                }}
+                                className="flex items-center gap-2 px-2.5 py-2 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-left transition-colors cursor-pointer"
+                              >
+                                <VelumStudioEmblem app={appId} size={15} />
+                                <span className="font-medium truncate">{def.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                    {blueprintMatches.length > 0 && (
+                      <>
+                        <div className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-[var(--velum-ink-muted)]">
+                          Launch blueprint
+                        </div>
+                        {blueprintMatches.map((tpl) => (
+                          <button
+                            key={tpl.id}
+                            type="button"
+                            onClick={() => {
+                              setShowWorkspacePalette(false);
+                              onCreateScene(tpl.label, folders[0]?.id || 'folder_arch', tpl.id);
+                            }}
+                            className="w-full flex items-center justify-between px-3 py-2 rounded-[8px] hover:bg-[var(--velum-accent-soft)] hover:text-[var(--velum-accent)] text-left transition-colors cursor-pointer"
+                          >
+                            <span className="font-medium truncate">{tpl.label}</span>
+                            <span className="font-mono-tabular text-[11px] text-[var(--velum-ink-muted)] shrink-0">
+                              {tpl.sector}
+                            </span>
+                          </button>
+                        ))}
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {onUpdateSceneShare && (
         <WorkspaceShareModal

@@ -7,6 +7,8 @@ import {
   traceMultiColorMarkerPaths,
 } from '../../utils/traceEngine';
 import { IconClose, IconImage, IconLayers, IconSpark, IconUpload } from '../icons/VelumIcons';
+import { CalqueCheckbox } from '../ui/VelumPrimitives';
+import { playTactileSound } from '../../utils/tactileSound';
 
 interface TraceReferenceModalProps {
   isOpen: boolean;
@@ -258,12 +260,12 @@ export function TraceReferenceModal({
       data-testid="trace-reference-modal"
       onPointerDown={onClose}
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-[#0c0e12]/45 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 oc-command-overlay flex items-center justify-center p-3 sm:p-5"
     >
       <div
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-[16px] bg-[var(--velum-surface)] border border-[var(--velum-border-strong)] shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden text-[var(--velum-ink)]"
+        className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-[16px] oc-command-dialog oc-floating-paper shadow-[0_12px_32px_rgba(0,0,0,0.18)] overflow-hidden text-[var(--velum-ink)]"
       >
         <div className="h-12 px-4 border-b border-[var(--velum-border)] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2">
@@ -520,15 +522,15 @@ export function TraceReferenceModal({
               <div className="space-y-1.5">
                 {bitmap && (
                   <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--velum-ink-secondary)]">
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={showCompareOverlay}
-                        onChange={(e) => setShowCompareOverlay(e.target.checked)}
-                        className="rounded accent-[var(--velum-accent)]"
-                      />
-                      <span>Overlay original photo</span>
-                    </label>
+                    <CalqueCheckbox
+                      checked={showCompareOverlay}
+                      onChange={(next) => {
+                        playTactileSound('tick');
+                        setShowCompareOverlay(next);
+                      }}
+                      label="Overlay original photo"
+                      className="text-[11px] text-[var(--velum-ink-secondary)]"
+                    />
                     <div className="inline-flex items-center gap-0.5 p-0.5 rounded-[6px] bg-[var(--velum-segment-track)]">
                       {([1, 2, 3] as const).map((z) => (
                         <button

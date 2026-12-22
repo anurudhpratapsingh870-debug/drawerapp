@@ -34,7 +34,7 @@
 | **`BUG-SYS-001`** | **Critical** — **Fixed** (`2c601bb`, `8c1867c`) | Before: `aria-allowed-attr` (`29` nodes) + Lighthouse a11y (`flow 82`, `schema 85`, `atlas 86`, `deck 86`, `plan 87`). After: **`0` critical nodes across all 6 studios**; Lighthouse A11y **`schema 85 → 91`**, **`flow 82 → 88`**. | Removed `aria-pressed` from `role="tab"` in shared `StudioSegmentedControl.tsx` (+ regression test `wave1Regressions.test.ts`). |
 | **`BUG-SYS-002`** | **Major** (axe: serious) — **Fixed** (`8a99491`, `c8ff757`) | Before: `aria-prohibited-attr` (`16` nodes across all studios L/D). After (`qa/_waves/wave3/axe-after.json`): **`0` violations across all 40 runs**. | Added explicit `role="status"` to shared `StudioSyncIndicator.tsx` chip (+ regression test `wave3Regressions.test.ts`). |
 | **`BUG-SYS-003`** | **Major** (axe: serious) — **Fixed** (`8a99491`, `7d96933`, `c8ff757`) | Before: `label-content-name-mismatch` (`70` nodes across landing, `/roadmap`, `/pricing`, `workspace`, `schema`, `huddle` L/D). After (`qa/_waves/wave3/axe-after.json`): **`0` violations across all 40 runs**. | Aligned visible button text with `aria-label` across marketing CTAs, Roadmap votes, Workspace Inbox, and Studio headers. |
-| **`BUG-SYS-004`** | **Minor** (axe: moderate) | `landmark-one-main` (`10`) & `region` (`172`) across landing, studio, and 3 public routes (`qa/_waves/wave3/axe-after.json`). | Pages lack a `<main>` landmark wrapper around primary workspace/canvas/doc content (queued for Wave 4). |
+| **`BUG-SYS-004`** | **Minor** (axe: moderate) — **Fixed** (Wave 4, no `.git`) | Before: `landmark-one-main` (`10`) & `region` (`172`). After (`qa/_waves/wave4/after/axe-summary.json`): **`0` violations across all 16 routes × Light & Dark = 32 scans (`axeSummary: {}`)**; Lighthouse A11y reached **`100`** on `home`, `home-mobile`, `workspace`, `schema`, `plan`, `huddle`, `frame`, `atlas`, `deck` (`flow: 96`). | Added `<main>` landmark wrappers across marketing pages (`MarketingViews.tsx`), workspace, studios, and public routes (`DeckPublicRoutes.tsx`). |
 | **`BUG-SYS-005`** | **Major** (axe: serious) — **Fixed** (`fc4845b`, `8a99491`, `7d96933`, `c8ff757`) | Before: `color-contrast` (`82` nodes across `atlas`, `/sketch` dark, `/` light, `schema` dark, `/pricing` dark, `deck`, `flow`, `trace`). After (`qa/_waves/wave3/axe-after.json`): **`0` `color-contrast` violations across all 40 Light/Dark scans**. | Raised semantic contrast tokens in `src/index.css` & `schema-eraser.css`, fixed Atlas palette (`atlasEngine.ts`), removed translucent `velum-ambient-sheen` on HeroInteractiveCanvas, and raised dark kicker/muted contrast. |
 | **`BUG-SYS-006`** | **Major** (Perf) — **Fixed** (`c7e208b`, `bc80500`, `e6d87eb`) | Prod `vite preview` before → after: `/` desktop `91→100` (`TBT 240→10ms`), `/` mobile `73→77` (`TBT 1,770→310ms`), `workspace` `88→97` (`LCP 1.9→1.2s`), `schema` `87→91` (`guestCalls 15→1`), `trace` `87→89` (`LCP 2.0→1.6s`), `huddle` `82→89`, `flow` `90→86` (`FCP 0.8→0.4s`, `UnusedJS 687→476KiB`). | Removed monolithic `studio-engines` chunk (`162 KiB` gzip → per-studio lazy chunks), added `15s` guest-auth retry cooldown (`clientAuth.ts`), capped WS exponential backoff (`collabClient.ts`), and preloaded active shell in `App.tsx`. *(Honest note: `before` preview ran a non-`NODE_ENV=production` `vendor-react` build at `126 KiB` gzip vs `66 KiB` in `after` `NODE_ENV=production`, contributing part of the byte/TBT drop alongside the chunk split & retry fixes.)* |
 
@@ -88,7 +88,39 @@
 | `frame` (`/app/frame`) | `86` | `100` (from `90`) | `0.5s` | `1.8s` | `180ms` | **`0`** (`scrollable-region-focusable: 0`) |
 | `deck` (`/app/deck`) | `90` | `100` (from `86`) | `0.4s` | `1.8s` | `130ms` | **`0`** |
 
-*Note: Across all 20 routes × Light & Dark (40 runs) in `qa/_waves/wave3/axe-after.json`: `color-contrast: 82 → 0`, `label-content-name-mismatch: 70 → 0`, `aria-prohibited-attr: 16 → 0`, `aria-allowed-role: 2 → 0`, `landmark-unique: 2 → 0`, `scrollable-region-focusable: 2 → 0`. Only Wave 4 structural notices (`landmark-one-main: 10`, `region: 172`, `heading-order: 4`) remain.*
+*Note: Across all 20 routes × Light & Dark (40 runs) in `qa/_waves/wave3/axe-after.json`: `color-contrast: 82 → 0`, `label-content-name-mismatch: 70 → 0`, `aria-prohibited-attr: 16 → 0`, `aria-allowed-role: 2 → 0`, `landmark-unique: 2 → 0`, `scrollable-region-focusable: 2 → 0`. Only Wave 4 structural notices (`landmark-one-main: 10`, `region: 172`, `heading-order: 4`) remained entering Wave 4.*
+
+### Wave 4 Production Lighthouse & `axe-core` Comparison (`vite preview`, `qa/_waves/wave4/after/`)
+
+| Route | Perf (W3 → W4) | A11y (W3 → W4) | FCP | LCP | TBT | Wave 4 `axe-core` Violations |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `/` (desktop) | `100 → 100` | `100 → 100` | `0.5s` | `0.5s` | `10ms` | **`0`** |
+| `/` (mobile) | `88 → 87` | `100 → 100` | `1.4s` | `1.4s` | `510ms` | **`0`** |
+| `/workspace` | `97 → 97` | `98 → 100` | `0.4s` | `1.2s` | `0ms` | **`0`** |
+| `schema` (`/app/architect`) | `88 → 90` | `98 → 100` | `0.5s` | `1.7s` | `140ms` | **`0`** |
+| `huddle` (`/app/workshop`) | `88 → 88` | `98 → 100` | `0.5s` | `1.7s` | `180ms` | **`0`** |
+| `plan` (`/app/plan`) | `— → 86` | `87 (base) → 100` | `0.5s` | `1.8s` | `170ms` | **`0`** |
+| `frame` (`/app/frame`) | `86 → 87` | `100 → 100` | `0.5s` | `1.8s` | `160ms` | **`0`** |
+| `flow` (`/app/flow`) | `86 → 87` | `96 → 96` | `0.7s` | `1.8s` | `140ms` | **`0`** |
+| `atlas` (`/app/atlas`) | `89 → 89` | `100 → 100` | `0.5s` | `1.8s` | `140ms` | **`0`** |
+| `deck` (`/app/deck`) | `90 → 90` | `100 → 100` | `0.4s` | `1.8s` | `130ms` | **`0`** |
+
+*Note: Real `axe-core` returned **`{}` (`0` total violations across all 16 routes × Light & Dark = 32 scans)** in `qa/_waves/wave4/after/axe-summary.json`. All `19/19` regression tests (`wave1–wave4Regressions.test.ts`) pass.*
+
+### Wave 5 Production Lighthouse & `axe-core` Final Check (`vite preview`, `qa/_waves/wave5/after/`)
+
+| Route | Perf | A11y | FCP | LCP | TBT | Wave 5 `axe-core` Violations |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `/` (desktop) | `100` | `100` | `0.5s` | `0.5s` | `20ms` | **`0`** |
+| `/workshop` | `98` | `100` | `0.5s` | `1.1s` | `0ms` | **`0`** |
+| `/workspace` | `97` | `100` | `0.5s` | `1.2s` | `0ms` | **`0`** |
+| `schema` (`/app/architect`) | `92` | `100` | `0.8s` | `1.6s` | `100ms` | **`0`** |
+| `plan` (`/app/plan`) | `88` | `100` | `0.7s` | `1.8s` | `140ms` | **`0`** |
+| `deck` (`/app/deck`) | `88` | `100` | `0.5s` | `1.9s` | `140ms` | **`0`** |
+| `atlas` (`/app/atlas`) | `86` | `100` | `0.4s` | `1.9s` | `180ms` | **`0`** |
+| `frame` (`/app/frame`) | `85` | `100` | `0.5s` | `1.8s` | `200ms` | **`0`** |
+
+*Note: Wave 5 `axe-core` returned **`{}` (`0` violations across every scanned route & theme)** in `qa/_waves/wave5/after/verify.json`. Full regression suite (`wave1–wave5Regressions.test.ts`): **`22/22` passing**.*
 
 ---
 
@@ -142,5 +174,5 @@ Strictly following your requested order — each wave on its own git branch with
   - 3d. Responsive & Modal Keyboard (`fc4845b`, `8a99491`, `926454f`): `BUG-TRC-003`, `BUG-HUD-004` clip, `BUG-LAND-001`, `BUG-WS-002`, `BUG-FRM-002`, `BUG-DCK-001`, `BUG-FLW-001`, `BUG-SCH-003`, `BUG-LAND-003`, `BUG-SCH-002`
   - 3e. Auth Boundary & Density (`5beeca9`): `BUG-WS-001`, `BUG-WS-006`
   - Regression tests: `src/utils/wave1Regressions.test.ts`, `wave2Regressions.test.ts`, `wave3Regressions.test.ts` (`14/14` passing). **Remaining: 40 open** (`0` Blocker/Critical, `0` Major, `31` Minor, `9` Polish).
-- **Wave 4 — Minors (Awaiting "go"):** `BUG-SYS-004` (`<main>` landmarks), `BUG-LAND-013`, `BUG-FRM-003`, `BUG-WS-004`, `BUG-WS-007`, `BUG-WS-008`, `BUG-WS-009`, `BUG-WS-011`, `BUG-WS-013`, `BUG-WS-014`, `BUG-SCH-005`, `BUG-SCH-007`, `BUG-SCH-009`, `BUG-SCH-010`, `BUG-SCH-011`, `BUG-HUD-002`, `BUG-HUD-003`, `BUG-HUD-005`, `BUG-PLN-001`, `BUG-PLN-003`, `BUG-FLW-002`, `BUG-FLW-003`, `BUG-FLW-004`, `BUG-ATL-001`, `BUG-DCK-003`, `BUG-LAND-005`, `BUG-LAND-006`, `BUG-LAND-008`, `BUG-LAND-009`, `BUG-LAND-010`, `BUG-LAND-011`.
-- **Wave 5 — Animation & Polish:** `BUG-FRM-004`, `BUG-LAND-012`, `BUG-WS-010`, `BUG-WS-012`, `BUG-SCH-004`, `BUG-SCH-006`, `BUG-PLN-002`, `BUG-ATL-002`, `BUG-DCK-004`, plus subtle `150–250ms` ease-out transition audit.
+- **Wave 4 — Minors (Done — no `.git` repo in snapshot):** **All 31 Minors fixed** (`60/69 Fixed`, `9` Polish remaining for Wave 5): `BUG-SYS-004`, `BUG-LAND-005/006/008/009/010/011/013`, `BUG-WS-004/007/008/009/011/013/014`, `BUG-SCH-005/007/009/010/011`, `BUG-HUD-002/003/005`, `BUG-PLN-001/003`, `BUG-FRM-003`, `BUG-FLW-002/003/004`, `BUG-ATL-001`, `BUG-DCK-003`. Regression tests: `src/utils/wave4Regressions.test.ts` (`19/19` total across waves 1–4). Evidence: `qa/_waves/wave4/after/`. **Remaining: 9 open** (`0` Blocker/Critical, `0` Major, `0` Minor, `9` Polish).
+- **Wave 5 — Animation & Polish (Done — no `.git` repo in snapshot):** **All 9 Polish bugs fixed** (`69/69 Fixed`, **`0` open**): `BUG-LAND-012`, `BUG-WS-010`, `BUG-WS-012`, `BUG-SCH-004`, `BUG-SCH-006`, `BUG-PLN-002`, `BUG-FRM-004`, `BUG-ATL-002`, `BUG-DCK-004`, plus `160ms` `--velum-ease` button transition alignment and verified global `@media (prefers-reduced-motion: reduce)` handling in `src/index.css`. Regression tests: `src/utils/wave5Regressions.test.ts` (`22/22` total across waves 1–5). Evidence: `qa/_waves/wave5/after/`. **Remaining: `0` open.**

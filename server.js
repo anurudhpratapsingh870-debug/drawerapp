@@ -3,16 +3,19 @@ import "dotenv/config";
 import express from "express";
 import cookieParser from "cookie-parser";
 import http from "http";
-import path5 from "path";
-import fs5 from "fs/promises";
+import path10 from "path";
+import fs10 from "fs/promises";
+import crypto10 from "crypto";
 import { fileURLToPath } from "url";
 import { WebSocketServer, WebSocket } from "ws";
-import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
+import { GoogleGenAI as GoogleGenAI2, Type, ThinkingLevel } from "@google/genai";
 
 // src/utils/workspaceStoreLogic.ts
 var MAX_SCENES = 250;
 var MAX_FOLDERS = 120;
 var MAX_LIBRARIES = 250;
+var MAX_SPACES = 100;
+var MAX_NOTIFICATIONS = 200;
 function isValidSceneRecord(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
   const obj = raw;
@@ -34,7 +37,16 @@ function sanitizeWorkspacePayload(input) {
   if (!Array.isArray(raw.folders)) {
     return { ok: false, error: "Workspace payload requires a folders array." };
   }
-  const scenes = raw.scenes.filter(isValidSceneRecord).slice(0, MAX_SCENES);
+  const rawValidScenes = raw.scenes.filter(isValidSceneRecord);
+  const dedupedById = /* @__PURE__ */ new Map();
+  for (const sc of rawValidScenes) {
+    const id = String(sc.id);
+    const existing = dedupedById.get(id);
+    if (!existing || Number(sc.updatedAt || 0) >= Number(existing.updatedAt || 0)) {
+      dedupedById.set(id, sc);
+    }
+  }
+  const scenes = Array.from(dedupedById.values()).slice(0, MAX_SCENES);
   const folders = raw.folders.filter(isValidFolderRecord).slice(0, MAX_FOLDERS);
   const libraries = Array.isArray(raw.libraries) ? raw.libraries.filter((item) => item && typeof item === "object" && !Array.isArray(item)).slice(0, MAX_LIBRARIES) : [];
   const folderContexts = {};
@@ -45,6 +57,8 @@ function sanitizeWorkspacePayload(input) {
       }
     }
   }
+  const projectSpaces = Array.isArray(raw.projectSpaces) ? raw.projectSpaces.filter((item) => item && typeof item === "object" && !Array.isArray(item)).slice(0, MAX_SPACES) : void 0;
+  const notifications = Array.isArray(raw.notifications) ? raw.notifications.filter((item) => item && typeof item === "object" && !Array.isArray(item)).slice(0, MAX_NOTIFICATIONS) : void 0;
   return {
     ok: true,
     payload: {
@@ -53,7 +67,9 @@ function sanitizeWorkspacePayload(input) {
       scenes,
       folders,
       libraries,
-      folderContexts
+      folderContexts,
+      ...projectSpaces !== void 0 ? { projectSpaces } : {},
+      ...notifications !== void 0 ? { notifications } : {}
     }
   };
 }
@@ -61,8 +77,37 @@ function sanitizeWorkspacePayload(input) {
 // src/utils/serverGovernanceStore.ts
 import crypto from "crypto";
 import { resolveTxt as nodeResolveTxt } from "dns/promises";
-import fs from "fs/promises";
-import path from "path";
+import fs2 from "fs/promises";
+import path2 from "path";
+
+// src/utils/serverAtomicWrite.ts
+import fs from "node:fs/promises";
+import path from "node:path";
+async function safeAtomicWriteFile(targetPath, data, mode = 384) {
+  await fs.mkdir(path.dirname(targetPath), { recursive: true, mode: 448 });
+  const tmpPath = `${targetPath}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}.tmp`;
+  const writeOpts = typeof data === "string" ? { encoding: "utf-8", mode } : { mode };
+  try {
+    await fs.writeFile(tmpPath, data, writeOpts);
+    try {
+      await fs.rename(tmpPath, targetPath);
+    } catch (renameErr) {
+      const code = renameErr?.code;
+      if (code === "ENOSPC") {
+        throw renameErr;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      try {
+        await fs.rename(tmpPath, targetPath);
+      } catch {
+        await fs.writeFile(targetPath, data, writeOpts);
+      }
+    }
+    await fs.chmod(targetPath, mode).catch(() => void 0);
+  } finally {
+    await fs.unlink(tmpPath).catch(() => void 0);
+  }
+}
 
 // src/utils/workspaceGovernanceEngine.ts
 function createDefaultWorkspacePolicies() {
@@ -101,6 +146,12 @@ function maskSecretKeyHint(rawKey) {
   if (!trimmed) return "";
   if (trimmed.length <= 8) return "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
   return `${trimmed.slice(0, 4)}\u2022\u2022\u2022\u2022${trimmed.slice(-4)}`;
+}
+function canMemberPerformGovernanceAction(role, action) {
+  const effective = role || "Owner";
+  if (effective === "Owner" || effective === "Admin") return true;
+  if (effective === "Editor") return action === "view" || action === "edit_board";
+  return action === "view";
 }
 function isSafeWebhookTargetUrl(rawUrl) {
   try {
@@ -310,12 +361,32 @@ function createInitialGovernanceRecord() {
   return {
     version: 1,
     policies: createDefaultWorkspacePolicies(),
+    members: [
+      {
+        id: "mem_seed_editor",
+        name: "Maya Lin",
+        email: "maya@calque.dev",
+        role: "Editor",
+        status: "Active",
+        avatarColor: "#ec4899",
+        twoFactorEnabled: false
+      },
+      {
+        id: "mem_seed_viewer",
+        name: "Sam Patel",
+        email: "sam.viewer@calque.dev",
+        role: "Viewer",
+        status: "Active",
+        avatarColor: "#6366f1",
+        twoFactorEnabled: false
+      }
+    ],
     teams: [
       {
         id: "team_core",
         name: "Core Product & Architecture",
         description: "Default workspace owners and workshop facilitators",
-        memberEmails: ["anurudhpratapsingh870@gmail.com"],
+        memberEmails: ["owner@calque.local"],
         createdAt: (/* @__PURE__ */ new Date()).toISOString()
       }
     ],
@@ -356,14 +427,14 @@ var ServerGovernanceStore = class {
   constructor(dataDir, deps) {
     this.cache = null;
     this.twoFactorSessions = /* @__PURE__ */ new Map();
-    this.filePath = path.join(dataDir, "governance.json");
+    this.filePath = path2.join(dataDir, "governance.json");
     this.txtResolver = deps?.txtResolver || ((host) => nodeResolveTxt(host));
     this.webhookFetch = deps?.webhookFetch || fetch;
   }
   async load() {
     if (this.cache) return this.cache;
     try {
-      const raw = await fs.readFile(this.filePath, "utf-8");
+      const raw = await fs2.readFile(this.filePath, "utf-8");
       const parsed = JSON.parse(raw);
       if (parsed && parsed.version === 1 && parsed.policies) {
         this.cache = {
@@ -387,6 +458,7 @@ var ServerGovernanceStore = class {
             secretHint: w.secretHint || maskSecretKeyHint(w.secret || "whsec_rotated")
           })) : [],
           webhookDeliveries: Array.isArray(parsed.webhookDeliveries) ? parsed.webhookDeliveries : [],
+          members: Array.isArray(parsed.members) ? parsed.members : createInitialGovernanceRecord().members,
           teams: Array.isArray(parsed.teams) ? parsed.teams : [],
           shareProtections: parsed.shareProtections && typeof parsed.shareProtections === "object" ? parsed.shareProtections : {},
           auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : []
@@ -401,10 +473,7 @@ var ServerGovernanceStore = class {
   }
   async save(next) {
     this.cache = next;
-    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-    const tmp = `${this.filePath}.${Date.now()}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(next, null, 2), "utf-8");
-    await fs.rename(tmp, this.filePath);
+    await safeAtomicWriteFile(this.filePath, JSON.stringify(next, null, 2));
   }
   pushAudit(rec, actor, action, target, detail, severity = "info") {
     const entry = {
@@ -421,6 +490,7 @@ var ServerGovernanceStore = class {
   toPublic(rec) {
     return {
       policies: { ...rec.policies },
+      members: rec.members || [],
       teams: rec.teams,
       twoFactor: {
         enabled: rec.twoFactor.enabled,
@@ -933,13 +1003,125 @@ var ServerGovernanceStore = class {
     await this.save(rec);
     return this.toPublic(rec);
   }
+  async getMemberByIdOrEmail(idOrEmail) {
+    const rec = await this.load();
+    const clean = idOrEmail.trim().toLowerCase();
+    if (!clean) return null;
+    return rec.members.find(
+      (m) => m.id.toLowerCase() === clean || m.email.toLowerCase() === clean
+    ) || null;
+  }
+  async inviteMember(email, role, actor = "admin") {
+    const rec = await this.load();
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error("A valid work email address is required.");
+    }
+    const allowedRole = role === "Admin" || role === "Editor" || role === "Viewer" ? role : "Editor";
+    const existing = rec.members.find((m) => m.email.toLowerCase() === cleanEmail);
+    if (existing) {
+      existing.role = allowedRole;
+      this.pushAudit(
+        rec,
+        actor,
+        "member.role_updated",
+        cleanEmail,
+        `Updated existing member ${cleanEmail} to ${allowedRole}`,
+        "security"
+      );
+      await this.save(rec);
+      return { member: existing, governance: this.toPublic(rec) };
+    }
+    const rawName = cleanEmail.split("@")[0] || "Invited User";
+    const member = {
+      id: `mem_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
+      name: rawName.charAt(0).toUpperCase() + rawName.slice(1),
+      email: cleanEmail,
+      role: allowedRole,
+      status: "Invited",
+      avatarColor: allowedRole === "Admin" ? "#10b981" : allowedRole === "Viewer" ? "#6366f1" : "#e67700",
+      twoFactorEnabled: false
+    };
+    rec.members = [...rec.members, member];
+    this.pushAudit(
+      rec,
+      actor,
+      "member.invited",
+      cleanEmail,
+      `Invited ${cleanEmail} with role ${allowedRole}`,
+      "security"
+    );
+    await this.save(rec);
+    return { member, governance: this.toPublic(rec) };
+  }
+  async updateMemberRole(memberId, role, actor = "admin") {
+    const rec = await this.load();
+    const target = rec.members.find((m) => m.id === memberId);
+    if (!target) {
+      throw new Error("Workspace member not found.");
+    }
+    const allowedRole = role === "Admin" || role === "Editor" || role === "Viewer" ? role : target.role;
+    target.role = allowedRole;
+    this.pushAudit(
+      rec,
+      actor,
+      "member.role_updated",
+      target.email,
+      `Changed role for ${target.email} to ${allowedRole}`,
+      "security"
+    );
+    await this.save(rec);
+    return { member: target, governance: this.toPublic(rec) };
+  }
+  async removeMember(memberId, actor = "admin") {
+    const rec = await this.load();
+    const target = rec.members.find((m) => m.id === memberId);
+    if (!target) {
+      throw new Error("Workspace member not found.");
+    }
+    rec.members = rec.members.filter((m) => m.id !== memberId);
+    this.pushAudit(
+      rec,
+      actor,
+      "member.removed",
+      target.email,
+      `Removed ${target.email} from workspace`,
+      "security"
+    );
+    await this.save(rec);
+    return this.toPublic(rec);
+  }
   async setShareProtection(input, actor = "admin") {
     const rec = await this.load();
+    if (input.mode === "private") {
+      for (const [k, v] of Object.entries(rec.shareProtections)) {
+        if (k === input.shareId || v.sceneId === input.sceneId || input.token && v.token === input.token) {
+          delete rec.shareProtections[k];
+        }
+      }
+      this.pushAudit(
+        rec,
+        actor,
+        "share.revoked",
+        input.sceneId,
+        `Revoked public share/open-session link for ${input.sceneId}`,
+        "security"
+      );
+      await this.save(rec);
+      return { shareId: input.shareId, hasPasscode: false, expiresAt: null, revoked: true };
+    }
     const existing = rec.shareProtections[input.shareId] || {
       shareId: input.shareId,
       sceneId: input.sceneId,
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
+    if (input.mode) existing.mode = input.mode;
+    if (input.token) existing.token = input.token;
+    if (input.allowEmbed !== void 0) existing.allowEmbed = input.allowEmbed;
+    if (input.passwordHint !== void 0) existing.passwordHint = input.passwordHint;
+    if (input.sceneSnapshot && typeof input.sceneSnapshot === "object") {
+      existing.sceneSnapshot = input.sceneSnapshot;
+    }
     if (input.clearPasscode) {
       delete existing.passcodeHash;
       delete existing.passcodeSalt;
@@ -950,7 +1132,13 @@ var ServerGovernanceStore = class {
       existing.passcodeHash = derived;
     }
     if (input.expiresAt !== void 0) {
-      existing.expiresAt = input.expiresAt;
+      if (typeof input.expiresAt === "number" && Number.isFinite(input.expiresAt)) {
+        existing.expiresAt = new Date(input.expiresAt).toISOString();
+      } else if (typeof input.expiresAt === "string" || input.expiresAt === null) {
+        existing.expiresAt = input.expiresAt;
+      }
+    } else if (input.mode === "open-session" && !existing.expiresAt) {
+      existing.expiresAt = new Date(Date.now() + 24 * 36e5).toISOString();
     }
     existing.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
     rec.shareProtections[input.shareId] = existing;
@@ -959,7 +1147,7 @@ var ServerGovernanceStore = class {
       actor,
       "share.policy_updated",
       input.sceneId,
-      `Share link protection updated (passcode=${Boolean(existing.passcodeHash)})`,
+      `Share link protection updated (mode=${existing.mode || "protected"}, passcode=${Boolean(existing.passcodeHash)})`,
       "security"
     );
     await this.save(rec);
@@ -971,20 +1159,94 @@ var ServerGovernanceStore = class {
   }
   async getShareStatus(shareId) {
     const rec = await this.load();
-    const p = rec.shareProtections[shareId];
-    if (!p) return { hasPasscode: false, expired: false, expiresAt: null };
-    const expired = p.expiresAt ? Date.parse(p.expiresAt) < Date.now() : false;
+    const p = rec.shareProtections[shareId] || Object.values(rec.shareProtections).find((entry) => entry.token === shareId);
+    if (!p) return { exists: false, hasPasscode: false, expired: false, expiresAt: null };
+    const rawExpires = p.expiresAt;
+    const expiresMs = typeof rawExpires === "number" ? rawExpires : typeof rawExpires === "string" && /^\d+$/.test(rawExpires.trim()) ? Number(rawExpires.trim()) : typeof rawExpires === "string" ? Date.parse(rawExpires) : NaN;
+    const expired = Number.isFinite(expiresMs) ? expiresMs < Date.now() : false;
     return {
+      exists: true,
       hasPasscode: Boolean(p.passcodeHash),
       expired,
-      expiresAt: p.expiresAt || null
+      expiresAt: Number.isFinite(expiresMs) ? new Date(expiresMs).toISOString() : p.expiresAt || null,
+      mode: p.mode,
+      sceneId: p.sceneId,
+      allowEmbed: p.allowEmbed !== false
+    };
+  }
+  async validateShareSession(params) {
+    const rec = await this.load();
+    const requestedMode = params.mode || "open-session";
+    if (requestedMode === "open-session" && !rec.policies.allowOpenSessions) {
+      return {
+        ok: false,
+        status: 403,
+        error: "24h Open Sessions are disabled by workspace administrator policy."
+      };
+    }
+    const token = (params.token || "").trim();
+    if (!token) {
+      return {
+        ok: false,
+        status: 403,
+        error: "A valid session token is required to join this shared session."
+      };
+    }
+    const exactSceneEntry = params.sceneId ? Object.values(rec.shareProtections).find(
+      (p) => (p.token === token || p.shareId === token) && p.sceneId === params.sceneId
+    ) : void 0;
+    const fallbackTokenEntry = rec.shareProtections[token] || Object.values(rec.shareProtections).find((p) => p.token === token || p.shareId === token);
+    const entry = exactSceneEntry || fallbackTokenEntry;
+    if (!entry) {
+      return {
+        ok: false,
+        status: 404,
+        error: "Session link is invalid, revoked, or no longer active."
+      };
+    }
+    if (entry.mode === "private") {
+      return {
+        ok: false,
+        status: 403,
+        error: "This board has been switched back to private access."
+      };
+    }
+    const rawExpires = entry.expiresAt;
+    const expiresMs = typeof rawExpires === "number" ? rawExpires : typeof rawExpires === "string" && /^\d+$/.test(rawExpires.trim()) ? Number(rawExpires.trim()) : typeof rawExpires === "string" ? Date.parse(rawExpires) : NaN;
+    if (Number.isFinite(expiresMs) && expiresMs < Date.now()) {
+      return {
+        ok: false,
+        status: 410,
+        expired: true,
+        code: "SESSION_EXPIRED",
+        error: "This 24h Open Session link has expired."
+      };
+    }
+    if (params.sceneId && entry.sceneId !== params.sceneId) {
+      return {
+        ok: false,
+        status: 404,
+        code: "BOARD_NOT_FOUND",
+        error: `No active board matches "${params.sceneId}" for this shared session.`
+      };
+    }
+    return {
+      ok: true,
+      mode: entry.mode || requestedMode,
+      expiresAt: Number.isFinite(expiresMs) ? new Date(expiresMs).toISOString() : entry.expiresAt || null,
+      sceneId: entry.sceneId,
+      allowEmbed: entry.allowEmbed !== false,
+      hasPasscode: Boolean(entry.passcodeHash),
+      sceneSnapshot: entry.sceneSnapshot || null
     };
   }
   async verifySharePasscode(shareId, passcode) {
     const rec = await this.load();
-    const p = rec.shareProtections[shareId];
+    const p = rec.shareProtections[shareId] || Object.values(rec.shareProtections).find((entry) => entry.token === shareId);
     if (!p) return { ok: true, expired: false };
-    if (p.expiresAt && Date.parse(p.expiresAt) < Date.now()) {
+    const rawExpires = p.expiresAt;
+    const expiresMs = typeof rawExpires === "number" ? rawExpires : typeof rawExpires === "string" && /^\d+$/.test(rawExpires.trim()) ? Number(rawExpires.trim()) : typeof rawExpires === "string" ? Date.parse(rawExpires) : NaN;
+    if (Number.isFinite(expiresMs) && expiresMs < Date.now()) {
       return { ok: false, expired: true };
     }
     if (!p.passcodeHash || !p.passcodeSalt) return { ok: true, expired: false };
@@ -1004,8 +1266,8 @@ var ServerGovernanceStore = class {
 };
 
 // src/utils/serverYjsRoomStore.ts
-import fs2 from "fs/promises";
-import path2 from "path";
+import fs3 from "fs/promises";
+import path3 from "path";
 import * as Y2 from "yjs";
 
 // src/utils/yjsCollabEngine.ts
@@ -1190,13 +1452,13 @@ var ServerYjsRoomStore = class {
   constructor(dataDir) {
     this.rooms = /* @__PURE__ */ new Map();
     this.flushTimers = /* @__PURE__ */ new Map();
-    this.roomsDir = path2.join(dataDir, "rooms");
+    this.roomsDir = path3.join(dataDir, "rooms");
   }
   yjsFilePath(roomId) {
-    return path2.join(this.roomsDir, `${sanitizeRoomFileKey(roomId)}.yjs`);
+    return path3.join(this.roomsDir, `${sanitizeRoomFileKey(roomId)}.yjs`);
   }
   metaFilePath(roomId) {
-    return path2.join(this.roomsDir, `${sanitizeRoomFileKey(roomId)}.meta.json`);
+    return path3.join(this.roomsDir, `${sanitizeRoomFileKey(roomId)}.meta.json`);
   }
   async getOrLoadRoom(roomId) {
     const existing = this.rooms.get(roomId);
@@ -1207,14 +1469,14 @@ var ServerYjsRoomStore = class {
       updatedAt: Date.now()
     };
     try {
-      const yBytes = await fs2.readFile(this.yjsFilePath(roomId));
+      const yBytes = await fs3.readFile(this.yjsFilePath(roomId));
       if (yBytes.byteLength > 0) {
         Y2.applyUpdate(doc, new Uint8Array(yBytes), "disk-hydrate");
       }
     } catch {
     }
     try {
-      const rawMeta = await fs2.readFile(this.metaFilePath(roomId), "utf-8");
+      const rawMeta = await fs3.readFile(this.metaFilePath(roomId), "utf-8");
       const parsed = JSON.parse(rawMeta);
       if (parsed && typeof parsed === "object") {
         meta = { ...meta, ...parsed, roomId };
@@ -1239,7 +1501,9 @@ var ServerYjsRoomStore = class {
     if (existingTimer) clearTimeout(existingTimer);
     const timer = setTimeout(() => {
       this.flushTimers.delete(roomId);
-      void this.flushRoomNow(roomId);
+      void this.flushRoomNow(roomId).catch((err) => {
+        console.warn(`[ServerYjsRoomStore] Failed to flush room ${roomId}:`, err);
+      });
     }, delayMs);
     this.flushTimers.set(roomId, timer);
   }
@@ -1251,16 +1515,11 @@ var ServerYjsRoomStore = class {
       clearTimeout(pendingTimer);
       this.flushTimers.delete(roomId);
     }
-    await fs2.mkdir(this.roomsDir, { recursive: true });
     const yjsPath = this.yjsFilePath(roomId);
     const metaPath = this.metaFilePath(roomId);
     const snapshot = Buffer.from(Y2.encodeStateAsUpdate(rec.doc));
-    const yTmp = `${yjsPath}.${Date.now()}.tmp`;
-    await fs2.writeFile(yTmp, snapshot);
-    await fs2.rename(yTmp, yjsPath);
-    const mTmp = `${metaPath}.${Date.now()}.tmp`;
-    await fs2.writeFile(mTmp, JSON.stringify(rec.meta, null, 2), "utf-8");
-    await fs2.rename(mTmp, metaPath);
+    await safeAtomicWriteFile(yjsPath, snapshot);
+    await safeAtomicWriteFile(metaPath, JSON.stringify(rec.meta, null, 2));
     rec.dirty = false;
   }
   applyUpdateBase64(roomId, updateB64) {
@@ -1303,9 +1562,18 @@ var ServerYjsRoomStore = class {
     if (!rec) return "";
     return encodeStateVectorBase64(rec.doc);
   }
+  async flushAllRooms() {
+    const ids = /* @__PURE__ */ new Set();
+    for (const [id, rec] of this.rooms.entries()) {
+      if (rec.dirty || this.flushTimers.has(id)) {
+        ids.add(id);
+      }
+    }
+    await Promise.allSettled(Array.from(ids, (id) => this.flushRoomNow(id)));
+  }
   async listPersistedRoomIds() {
     try {
-      const files = await fs2.readdir(this.roomsDir);
+      const files = await fs3.readdir(this.roomsDir);
       return files.filter((f) => f.endsWith(".yjs")).map((f) => f.slice(0, -4));
     } catch {
       return [];
@@ -1315,8 +1583,8 @@ var ServerYjsRoomStore = class {
 
 // src/utils/serverBlobStore.ts
 import crypto2 from "crypto";
-import fs3 from "fs/promises";
-import path3 from "path";
+import fs4 from "fs/promises";
+import path4 from "path";
 var ALLOWED_BLOB_MIMES = /* @__PURE__ */ new Set([
   "image/png",
   "image/jpeg",
@@ -1337,13 +1605,13 @@ function isSafeBlobId(blobId) {
 }
 var ServerBlobStore = class {
   constructor(dataDir) {
-    this.blobsDir = path3.join(dataDir, "blobs");
+    this.blobsDir = path4.join(dataDir, "blobs");
   }
   binPath(blobId) {
-    return path3.join(this.blobsDir, `${blobId.toLowerCase()}.bin`);
+    return path4.join(this.blobsDir, `${blobId.toLowerCase()}.bin`);
   }
   metaPath(blobId) {
-    return path3.join(this.blobsDir, `${blobId.toLowerCase()}.meta.json`);
+    return path4.join(this.blobsDir, `${blobId.toLowerCase()}.meta.json`);
   }
   async putBlob(input) {
     const cleanMime = input.mimeType.split(";")[0].trim().toLowerCase();
@@ -1359,9 +1627,9 @@ var ServerBlobStore = class {
     const sha256 = crypto2.createHash("sha256").update(input.bytes).digest("hex");
     const blobId = sha256;
     const cleanFileName = (input.fileName || `asset_${blobId.slice(0, 8)}`).replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
-    await fs3.mkdir(this.blobsDir, { recursive: true });
+    await fs4.mkdir(this.blobsDir, { recursive: true });
     try {
-      const existingRaw = await fs3.readFile(this.metaPath(blobId), "utf-8");
+      const existingRaw = await fs4.readFile(this.metaPath(blobId), "utf-8");
       const existing = JSON.parse(existingRaw);
       if (existing && existing.sha256 === sha256) {
         return existing;
@@ -1378,20 +1646,16 @@ var ServerBlobStore = class {
       createdAt: (/* @__PURE__ */ new Date()).toISOString(),
       url: `/api/storage/blobs/${blobId}`
     };
-    const binTmp = `${this.binPath(blobId)}.${Date.now()}.tmp`;
-    await fs3.writeFile(binTmp, input.bytes);
-    await fs3.rename(binTmp, this.binPath(blobId));
-    const metaTmp = `${this.metaPath(blobId)}.${Date.now()}.tmp`;
-    await fs3.writeFile(metaTmp, JSON.stringify(meta, null, 2), "utf-8");
-    await fs3.rename(metaTmp, this.metaPath(blobId));
+    await safeAtomicWriteFile(this.binPath(blobId), input.bytes);
+    await safeAtomicWriteFile(this.metaPath(blobId), JSON.stringify(meta, null, 2));
     return meta;
   }
   async getBlob(blobId) {
     if (!isSafeBlobId(blobId)) return null;
     try {
       const [bytes, metaRaw] = await Promise.all([
-        fs3.readFile(this.binPath(blobId)),
-        fs3.readFile(this.metaPath(blobId), "utf-8")
+        fs4.readFile(this.binPath(blobId)),
+        fs4.readFile(this.metaPath(blobId), "utf-8")
       ]);
       const meta = JSON.parse(metaRaw);
       return { bytes, meta };
@@ -1403,12 +1667,12 @@ var ServerBlobStore = class {
     if (!isSafeBlobId(blobId)) return false;
     let existed = false;
     try {
-      await fs3.unlink(this.binPath(blobId));
+      await fs4.unlink(this.binPath(blobId));
       existed = true;
     } catch {
     }
     try {
-      await fs3.unlink(this.metaPath(blobId));
+      await fs4.unlink(this.metaPath(blobId));
       existed = true;
     } catch {
     }
@@ -1416,13 +1680,13 @@ var ServerBlobStore = class {
   }
   async listBlobs() {
     try {
-      const files = await fs3.readdir(this.blobsDir);
+      const files = await fs4.readdir(this.blobsDir);
       const metaFiles = files.filter((f) => f.endsWith(".meta.json"));
       const blobs = [];
       let totalBytes = 0;
       for (const mf of metaFiles) {
         try {
-          const raw = await fs3.readFile(path3.join(this.blobsDir, mf), "utf-8");
+          const raw = await fs4.readFile(path4.join(this.blobsDir, mf), "utf-8");
           const meta = JSON.parse(raw);
           if (meta && typeof meta.blobId === "string") {
             blobs.push(meta);
@@ -1439,16 +1703,9056 @@ var ServerBlobStore = class {
   }
 };
 
+// src/utils/aiProviderLayer.ts
+function normalizeAiSpeedProfile(value) {
+  if (value === "fast" || value === "balanced" || value === "auto") {
+    return value;
+  }
+  return "auto";
+}
+var AI_PROVIDER_REGISTRY = {
+  gemini: {
+    id: "gemini",
+    displayName: "Gemini",
+    supportsStructuredJson: true,
+    supportsLiveExecution: true,
+    privacyMode: "server-proxy",
+    defaultModels: {
+      simple: "gemini-helium",
+      standard: "gemini-helium",
+      complex: "gemini-4-hydrogen"
+    },
+    costTier: "free",
+    latencyTier: "fast"
+  },
+  "openai-compatible": {
+    id: "openai-compatible",
+    displayName: "OpenAI-Compatible",
+    supportsStructuredJson: true,
+    supportsLiveExecution: true,
+    privacyMode: "server-proxy",
+    defaultModels: {
+      simple: "configured-fast-model",
+      standard: "configured-standard-model",
+      complex: "configured-reasoning-model"
+    },
+    costTier: "standard",
+    latencyTier: "balanced"
+  },
+  "anthropic-compatible": {
+    id: "anthropic-compatible",
+    displayName: "Anthropic-Compatible",
+    supportsStructuredJson: true,
+    supportsLiveExecution: true,
+    privacyMode: "server-proxy",
+    defaultModels: {
+      simple: "configured-fast-model",
+      standard: "configured-standard-model",
+      complex: "configured-reasoning-model"
+    },
+    costTier: "standard",
+    latencyTier: "balanced"
+  },
+  "local-deterministic": {
+    id: "local-deterministic",
+    displayName: "Local Engine",
+    supportsStructuredJson: true,
+    supportsLiveExecution: true,
+    privacyMode: "local-only",
+    defaultModels: {
+      simple: "calque-local-v1",
+      standard: "calque-local-v1",
+      complex: "calque-local-v1"
+    },
+    costTier: "free",
+    latencyTier: "instant"
+  }
+};
+function selectOptimalModelForTask(complexity, provider = "gemini", configuredOverride, speedProfile = "auto") {
+  const descriptor = AI_PROVIDER_REGISTRY[provider] || AI_PROVIDER_REGISTRY.gemini;
+  const trimmed = (configuredOverride || "").trim();
+  const isDeprecatedGemini = provider === "gemini" && /^gemini-(1\.5|2\.0|2\.5)/i.test(trimmed);
+  if (provider === "gemini") {
+    if (speedProfile === "fast") {
+      return descriptor.defaultModels.simple;
+    }
+    if (speedProfile === "balanced" && (!trimmed || isDeprecatedGemini)) {
+      return descriptor.defaultModels.complex;
+    }
+  }
+  if (trimmed && !isDeprecatedGemini) {
+    if (provider === "gemini" && complexity === "simple" && trimmed === "gemini-4-hydrogen") {
+      return descriptor.defaultModels.simple;
+    }
+    return trimmed;
+  }
+  return descriptor.defaultModels[complexity];
+}
+var FREE_TIER_GEMINI_FALLBACK_CHAIN = [
+  "gemini-helium",
+  "gemini-3.5-flash-lite",
+  "gemini-4-hydrogen"
+];
+function getGeminiFallbackModels(primaryModel) {
+  const cleanPrimary = primaryModel.trim();
+  const ordered = [];
+  if (cleanPrimary && !/^gemini-(1\.5|2\.0|2\.5)/i.test(cleanPrimary)) {
+    ordered.push(cleanPrimary);
+  }
+  for (const candidate of FREE_TIER_GEMINI_FALLBACK_CHAIN) {
+    if (!ordered.includes(candidate)) ordered.push(candidate);
+  }
+  return ordered;
+}
+function orderGeminiModelsForExecution(options) {
+  const complexity = options.complexity || "standard";
+  const speedProfile = options.speedProfile || "auto";
+  const basePrimary = selectOptimalModelForTask(
+    complexity,
+    "gemini",
+    options.configuredOverride,
+    speedProfile
+  );
+  const rawChain = getGeminiFallbackModels(basePrimary);
+  const cooledSet = new Set(
+    (options.cooledDownModels || []).map((m) => m.trim().toLowerCase()).filter(Boolean)
+  );
+  if (cooledSet.size === 0) return rawChain;
+  const healthy = rawChain.filter((m) => !cooledSet.has(m.toLowerCase()));
+  const cooled = rawChain.filter((m) => cooledSet.has(m.toLowerCase()));
+  return [...healthy, ...cooled];
+}
+
+// server/ai/providerRouter.ts
+var MODEL_COOLDOWN_MS = 6e4;
+var geminiModelCooldowns = /* @__PURE__ */ new Map();
+function isGeminiTransientError(err) {
+  const msg = err instanceof Error ? err.message : String(err || "");
+  return /429|503|502|404|NOT_FOUND|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|timeout|econnreset|socket|rate/i.test(
+    msg
+  );
+}
+function markGeminiModelCooldown(model, ttlMs = MODEL_COOLDOWN_MS) {
+  const clean = model.trim();
+  if (!clean) return;
+  geminiModelCooldowns.set(clean, Date.now() + Math.max(1e3, ttlMs));
+}
+function getCooledDownGeminiModels(nowMs = Date.now()) {
+  const cooled = [];
+  for (const [model, until] of geminiModelCooldowns.entries()) {
+    if (until > nowMs) {
+      cooled.push(model);
+    } else {
+      geminiModelCooldowns.delete(model);
+    }
+  }
+  return cooled;
+}
+async function executeGeminiWithFallback(options) {
+  const chain = orderGeminiModelsForExecution({
+    complexity: options.complexity || "standard",
+    speedProfile: options.speedProfile || "auto",
+    configuredOverride: options.configuredOverride,
+    cooledDownModels: getCooledDownGeminiModels()
+  });
+  const totalBudgetMs = Math.min(Math.max(options.timeoutMs ?? 12e3, 2e3), 2e4);
+  const perAttemptMs = Math.max(3e3, Math.floor(totalBudgetMs / Math.min(chain.length, 2)));
+  let lastErr = null;
+  for (let i = 0; i < chain.length; i++) {
+    const candidate = chain[i];
+    let timer = null;
+    try {
+      const result = await Promise.race([
+        options.run(candidate),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("GEMINI_ATTEMPT_TIMEOUT")), perAttemptMs);
+        })
+      ]);
+      geminiModelCooldowns.delete(candidate);
+      return { result, model: candidate, fallbackUsed: i > 0 };
+    } catch (err) {
+      lastErr = err;
+      if (isGeminiTransientError(err)) {
+        markGeminiModelCooldown(candidate);
+      }
+      if (i === chain.length - 1) throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("Gemini execution failed.");
+}
+async function executeStructuredAiTask(request, deps) {
+  const aiAuth = await deps.resolveAuthorizedAiClient();
+  if (!aiAuth.ok) {
+    return {
+      ok: false,
+      status: aiAuth.status,
+      reason: aiAuth.reason,
+      error: aiAuth.error
+    };
+  }
+  const modelChain = orderGeminiModelsForExecution({
+    complexity: request.complexity,
+    speedProfile: request.speedProfile || "auto",
+    configuredOverride: aiAuth.modelName,
+    cooledDownModels: getCooledDownGeminiModels()
+  });
+  const totalBudgetMs = Math.min(Math.max(request.timeoutMs ?? 8e3, 1500), 15e3);
+  const perAttemptMs = Math.max(2500, Math.floor(totalBudgetMs / Math.min(modelChain.length, 2)));
+  let lastErr = null;
+  let lastReason = "upstream_error";
+  for (let i = 0; i < modelChain.length; i++) {
+    const candidateModel = modelChain[i];
+    let timer = null;
+    try {
+      const callPromise = deps.withGeminiRetry(
+        () => aiAuth.ai.interactions.create({
+          model: candidateModel,
+          store: false,
+          system_instruction: request.systemInstruction,
+          input: request.input,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: request.schema
+          }
+        }),
+        0
+      );
+      const interaction = await Promise.race([
+        callPromise,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("AI_OPERATOR_TIMEOUT")), perAttemptMs);
+        })
+      ]);
+      const rawText = interaction.output_text || "";
+      if (!rawText.trim()) {
+        lastReason = "invalid_json";
+        lastErr = new Error("The AI provider returned an empty response.");
+        continue;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        lastReason = "invalid_json";
+        lastErr = new Error("The AI provider returned malformed structured output.");
+        continue;
+      }
+      geminiModelCooldowns.delete(candidateModel);
+      const fallbackUsed = i > 0;
+      const label = aiAuth.isByok ? `Gemini (${candidateModel}) \xB7 BYOK` : fallbackUsed ? `Gemini (${candidateModel}) \xB7 Auto-fallback` : `Gemini (${candidateModel})`;
+      return {
+        ok: true,
+        data: parsed,
+        provider: "gemini",
+        model: candidateModel,
+        providerLabel: label,
+        fallbackUsed
+      };
+    } catch (err) {
+      lastErr = err;
+      lastReason = "upstream_error";
+      if (isGeminiTransientError(err)) {
+        markGeminiModelCooldown(candidateModel);
+      }
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  return {
+    ok: false,
+    status: 502,
+    reason: lastReason,
+    error: deps.extractCleanErrorMessage(lastErr, "Live AI request failed across fallback models.")
+  };
+}
+function getAiCapabilitiesSummary(env = process.env) {
+  const geminiConfigured = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim());
+  const openaiConfigured = Boolean(env.OPENAI_API_KEY && env.OPENAI_API_KEY.trim());
+  const anthropicConfigured = Boolean(env.ANTHROPIC_API_KEY && env.ANTHROPIC_API_KEY.trim());
+  const activePrimary = geminiConfigured ? "gemini" : openaiConfigured ? "openai-compatible" : anthropicConfigured ? "anthropic-compatible" : "local-deterministic";
+  return {
+    activePrimary,
+    zeroDataRetention: env.AI_ZERO_DATA_RETENTION !== "false",
+    providers: [
+      {
+        id: "gemini",
+        label: "Google Gemini",
+        configured: geminiConfigured,
+        mode: "live-ai",
+        defaultModel: "gemini-helium",
+        note: geminiConfigured ? "Server-side Interactions API ready (store: false)." : "Set GEMINI_API_KEY on the server to enable."
+      },
+      {
+        id: "openai-compatible",
+        label: "OpenAI-Compatible",
+        configured: openaiConfigured,
+        mode: "live-ai",
+        defaultModel: "gpt-4.1-mini",
+        note: openaiConfigured ? "Optional server-side adapter configured." : "Optional: set OPENAI_API_KEY (and optional OPENAI_BASE_URL)."
+      },
+      {
+        id: "anthropic-compatible",
+        label: "Anthropic-Compatible",
+        configured: anthropicConfigured,
+        mode: "live-ai",
+        defaultModel: "claude-sonnet-4-20250514",
+        note: anthropicConfigured ? "Optional server-side adapter configured." : "Optional: set ANTHROPIC_API_KEY on the server."
+      },
+      {
+        id: "local-deterministic",
+        label: "Local Engine",
+        configured: true,
+        mode: "local-engine",
+        defaultModel: "calque-local-v1",
+        note: "Always available offline in browser with zero external calls."
+      }
+    ],
+    integrations: {
+      firebaseConfigPresent: Boolean(env.FIREBASE_PROJECT_ID || env.VITE_FIREBASE_PROJECT_ID),
+      turnConfigured: Boolean(env.TURN_URLS && env.TURN_USERNAME && env.TURN_CREDENTIAL),
+      scimConfigured: Boolean(env.SCIM_BEARER_TOKEN && env.SCIM_BEARER_TOKEN.trim()),
+      encryptionKeyConfigured: Boolean(
+        env.DATA_SOURCE_ENCRYPTION_KEY && env.DATA_SOURCE_ENCRYPTION_KEY.trim()
+      ),
+      oauthConfigured: {
+        github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
+        gitlab: Boolean(env.GITLAB_CLIENT_ID && env.GITLAB_CLIENT_SECRET),
+        jira: Boolean(env.JIRA_CLIENT_ID && env.JIRA_CLIENT_SECRET),
+        linear: Boolean(env.LINEAR_CLIENT_ID && env.LINEAR_CLIENT_SECRET),
+        slack: Boolean(env.SLACK_CLIENT_ID && env.SLACK_CLIENT_SECRET),
+        notion: Boolean(env.NOTION_CLIENT_ID && env.NOTION_CLIENT_SECRET)
+      }
+    }
+  };
+}
+
+// server/routes/studioAiRoutes.ts
+function registerStudioAiRoutes(app, deps) {
+  const {
+    requireAuth,
+    aiAssistLimiter,
+    aiPipelineLimiter,
+    resolveAuthorizedAiClient,
+    withGeminiRetry: withGeminiRetry2,
+    extractCleanErrorMessage: extractCleanErrorMessage2
+  } = deps;
+  async function runStudioInteractionJson(req, aiAuth, options) {
+    const speedProfile = normalizeAiSpeedProfile(
+      req.body?.speedProfile ?? req.headers["x-calque-ai-speed"]
+    );
+    const { result: interaction, model, fallbackUsed } = await executeGeminiWithFallback({
+      complexity: options.complexity || "standard",
+      speedProfile,
+      configuredOverride: aiAuth.modelName,
+      timeoutMs: options.timeoutMs ?? 12e3,
+      run: (candidateModel) => aiAuth.ai.interactions.create({
+        model: candidateModel,
+        store: false,
+        system_instruction: options.system_instruction,
+        input: options.input,
+        response_format: options.response_format
+      })
+    });
+    const rawText = interaction.output_text || "";
+    const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+    const parsed = JSON.parse(cleaned);
+    const providerLabel = aiAuth.isByok ? `Gemini (${model}) \xB7 BYOK` : fallbackUsed ? `Gemini (${model}) \xB7 Auto-fallback` : `Gemini (${model})`;
+    return { result: parsed, model, fallbackUsed, providerLabel };
+  }
+  app.get("/api/ai/capabilities", requireAuth("read"), (_req, res) => {
+    res.json({
+      ok: true,
+      ...getAiCapabilitiesSummary()
+    });
+  });
+  app.post("/api/ai/studio-assist", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      res.status(aiAuth.status).json({
+        ok: false,
+        error: aiAuth.error
+      });
+      return;
+    }
+    const ai = aiAuth.ai;
+    const action = typeof req.body?.action === "string" ? req.body.action.trim() : "";
+    const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 3e3) : "";
+    if (action === "plan-coplanner") {
+      if (!prompt) {
+        res.status(400).json({ ok: false, error: "An initiative goal prompt is required." });
+        return;
+      }
+      const squads = Array.isArray(req.body?.squads) ? req.body.squads.slice(0, 8) : [];
+      const startWeek = Math.max(0, Math.min(10, Number(req.body?.startWeek) || 1));
+      const squadSummary = squads.map((s) => `${String(s.id || "sq_platform")} (${String(s.name || "Squad")})`).join(", ");
+      try {
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "standard",
+          system_instruction: "You are a Principal Technical Program Manager decomposing an initiative into 5 realistic, finish-to-start dependency-linked delivery items (1 RFC task, 2 parallel implementation epics, 1 QA/security task, 1 launch milestone). Use only the provided squad IDs and ensure startWeek + durationWeeks of blockers never exceed dependent startWeek.",
+          input: `Initiative Goal: ${prompt}
+Start Week Index (0-based): ${startWeek}
+Available Squads: ${squadSummary || "sq_platform (Core Platform), sq_product (Product Experience)"}
+Return JSON with items array.`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                items: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      tempId: { type: "string" },
+                      title: { type: "string" },
+                      description: { type: "string" },
+                      kind: { type: "string", enum: ["epic", "task", "milestone"] },
+                      priority: { type: "string", enum: ["p0", "p1", "p2", "p3"] },
+                      squadId: { type: "string" },
+                      owner: { type: "string" },
+                      startWeekOffset: { type: "number" },
+                      durationWeeks: { type: "number" },
+                      points: { type: "number" },
+                      dependsOnTempIds: { type: "array", items: { type: "string" } },
+                      reach: { type: "number" },
+                      impact: { type: "number" },
+                      confidence: { type: "number" },
+                      effort: { type: "number" },
+                      subtasks: { type: "array", items: { type: "string" } }
+                    },
+                    required: [
+                      "tempId",
+                      "title",
+                      "description",
+                      "kind",
+                      "priority",
+                      "squadId",
+                      "owner",
+                      "startWeekOffset",
+                      "durationWeeks",
+                      "points",
+                      "dependsOnTempIds"
+                    ]
+                  }
+                }
+              },
+              required: ["summary", "items"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini plan co-planner failed.")
+        });
+      }
+      return;
+    }
+    if (action === "plan-triage") {
+      const item = req.body?.item;
+      const squads = Array.isArray(req.body?.squads) ? req.body.squads.slice(0, 8) : [];
+      const backlog = Array.isArray(req.body?.backlog) ? req.body.backlog.slice(0, 20) : [];
+      if (!item || typeof item.title !== "string") {
+        res.status(400).json({ ok: false, error: "A triage item with title is required." });
+        return;
+      }
+      try {
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "simple",
+          system_instruction: "You are an Engineering Triage Lead. Recommend the best squadId, priority (p0..p3), story points (1,2,3,5,8,13), owner, concise rationale, and any duplicate key from existing backlog items.",
+          input: `Incoming Triage Item:
+Title: ${String(item.title)}
+Description: ${String(item.description || "")}
+Source: ${String(item.sourceChannel || "Intake")}
+
+Squads: ${JSON.stringify(squads)}
+Existing Backlog: ${JSON.stringify(backlog)}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                recommendedSquadId: { type: "string" },
+                recommendedPriority: { type: "string", enum: ["p0", "p1", "p2", "p3"] },
+                recommendedPoints: { type: "number" },
+                recommendedOwner: { type: "string" },
+                possibleDuplicateKey: { type: "string" },
+                rationale: { type: "string" }
+              },
+              required: [
+                "recommendedSquadId",
+                "recommendedPriority",
+                "recommendedPoints",
+                "recommendedOwner",
+                "rationale"
+              ]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini triage assistant failed.")
+        });
+      }
+      return;
+    }
+    if (action === "frame-generate-flow") {
+      const preset = req.body?.preset === "desktop" || req.body?.preset === "tablet" ? req.body.preset : "mobile";
+      const includeStateMatrix = Boolean(req.body?.includeStateMatrix);
+      const workspaceContext = typeof req.body?.workspaceContext === "string" ? req.body.workspaceContext.slice(0, 1800) : "";
+      const imageDataUrl = typeof req.body?.imageDataUrl === "string" && req.body.imageDataUrl.startsWith("data:image/") ? req.body.imageDataUrl.slice(0, 6e6) : "";
+      if (!prompt && !imageDataUrl) {
+        res.status(400).json({
+          ok: false,
+          error: "Provide a UI flow prompt or upload a wireframe sketch image."
+        });
+        return;
+      }
+      try {
+        const screenCountHint = includeStateMatrix ? "Return 4 screens: the primary flow (2 screens) plus synchronized Loading/Empty State and Error/Recovery State screens." : "Return 2 to 3 complete, production-ready screens covering the full journey.";
+        const ctxHint = workspaceContext ? `
+Use these real entities/labels from the user's workspace (do NOT use lorem ipsum):
+${workspaceContext}
+` : "";
+        const textInstruction = `Design realistic, cohesive ${preset} product screens for: "${prompt || "Uploaded UI wireframe sketch"}".
+${screenCountHint}${ctxHint}
+Each screen should include 6 to 12 UI components chosen from: navbar, hero, button, input, card, metric, list, tabs, avatar, modal, sidebar, table, toast, tabbar, icon, custom_html.
+When a bespoke widget (e.g., pricing tier matrix, analytics sparkline, stepper, checkout breakdown, skeleton loader, or interactive card) exceeds standard presets, use type="custom_html" with crisp semantic HTML + inline Tailwind/style using var(--frame-surface), var(--frame-surface-alt), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text). Never emit <script> tags or inline event handlers.
+Ensure Screen 1 has a clear primary CTA button leading to Screen 2.`;
+        const inputPayload = imageDataUrl ? (() => {
+          const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+          if (!match) return textInstruction;
+          return [
+            { type: "text", text: textInstruction },
+            { type: "image", mime_type: match[1], data: match[2] }
+          ];
+        })() : textInstruction;
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "standard",
+          system_instruction: "You are a Principal Product Designer building AI-native, token-bound multi-screen UI artboards. Keep copy crisp, domain-authentic, accessible, and never emit script tags or inline JS handlers inside customHtml.",
+          input: inputPayload,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                screens: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      name: { type: "string" },
+                      nodes: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            type: {
+                              type: "string",
+                              enum: [
+                                "navbar",
+                                "hero",
+                                "button",
+                                "input",
+                                "card",
+                                "metric",
+                                "list",
+                                "tabs",
+                                "avatar",
+                                "modal",
+                                "sidebar",
+                                "table",
+                                "toast",
+                                "tabbar",
+                                "icon",
+                                "custom_html"
+                              ]
+                            },
+                            label: { type: "string" },
+                            sublabel: { type: "string" },
+                            variant: {
+                              type: "string",
+                              enum: ["primary", "secondary", "surface", "pastel"]
+                            },
+                            height: { type: "number" },
+                            customHtml: { type: "string" },
+                            items: { type: "array", items: { type: "string" } }
+                          },
+                          required: ["type", "label", "variant"]
+                        }
+                      }
+                    },
+                    required: ["name", "nodes"]
+                  }
+                }
+              },
+              required: ["summary", "screens"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini Frame UI generation failed.")
+        });
+      }
+      return;
+    }
+    if (action === "frame-copy-polish") {
+      const mode = req.body?.mode === "stress-de" || req.body?.mode === "concise" ? req.body.mode : "realistic";
+      const nodes = Array.isArray(req.body?.nodes) ? req.body.nodes.slice(0, 60) : [];
+      if (nodes.length === 0) {
+        res.status(400).json({ ok: false, error: "Artboard nodes are required." });
+        return;
+      }
+      try {
+        const modePrompt = mode === "stress-de" ? "Translate and expand all UI labels/sublabels into realistic German product copy (30% longer) to stress-test layout truncation." : mode === "concise" ? "Tighten all UI labels and sublabels to crisp, high-clarity microcopy." : "Replace placeholder copy with realistic, cohesive B2B SaaS product content matching the screen context.";
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "simple",
+          system_instruction: "You are a Senior UX Writer updating UI component labels while keeping exact node IDs unchanged.",
+          input: `${modePrompt}
+
+Nodes:
+${JSON.stringify(nodes)}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                updates: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string" },
+                      label: { type: "string" },
+                      sublabel: { type: "string" }
+                    },
+                    required: ["id", "label"]
+                  }
+                }
+              },
+              required: ["updates"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini UX copy rewrite failed.")
+        });
+      }
+      return;
+    }
+    if (action === "frame-copilot-edit") {
+      const targetArtboardId = typeof req.body?.targetArtboardId === "string" ? req.body.targetArtboardId : "";
+      const selectedNodeId = typeof req.body?.selectedNodeId === "string" ? req.body.selectedNodeId : "";
+      const artboardsSummary = Array.isArray(req.body?.artboards) ? req.body.artboards.slice(0, 8) : [];
+      const workspaceContext = typeof req.body?.workspaceContext === "string" ? req.body.workspaceContext.slice(0, 1500) : "";
+      if (!prompt) {
+        res.status(400).json({ ok: false, error: "Enter a design edit instruction." });
+        return;
+      }
+      try {
+        const ctxNote = workspaceContext ? `
+Workspace context:
+${workspaceContext}
+` : "";
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "standard",
+          system_instruction: 'You are an AI-Native Product Design Copilot emitting a minimal, non-destructive JSON patch for Calque Frame. Never delete unrelated nodes. Use type="custom_html" with clean semantic HTML/SVG and CSS variables (var(--frame-surface), var(--frame-surface-alt), var(--frame-ink), var(--frame-muted), var(--frame-border), var(--frame-accent), var(--frame-accent-text)) whenever the user asks for bespoke widgets (pricing cards, charts, steppers, skeletons, date pickers, KPI grids). Never include <script> tags or inline on*= event handlers.',
+          input: `Instruction: "${prompt}"
+Target artboard: "${targetArtboardId}"
+Selected node: "${selectedNodeId || "none"}"${ctxNote}
+Current artboards:
+${JSON.stringify(artboardsSummary).slice(0, 9e3)}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                targetArtboardId: { type: "string" },
+                addNodes: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      type: {
+                        type: "string",
+                        enum: [
+                          "navbar",
+                          "hero",
+                          "button",
+                          "input",
+                          "card",
+                          "metric",
+                          "list",
+                          "tabs",
+                          "avatar",
+                          "modal",
+                          "sidebar",
+                          "table",
+                          "toast",
+                          "tabbar",
+                          "icon",
+                          "custom_html"
+                        ]
+                      },
+                      label: { type: "string" },
+                      sublabel: { type: "string" },
+                      variant: { type: "string", enum: ["primary", "secondary", "surface", "pastel"] },
+                      height: { type: "number" },
+                      customHtml: { type: "string" },
+                      aiPrompt: { type: "string" },
+                      items: { type: "array", items: { type: "string" } }
+                    },
+                    required: ["type", "label"]
+                  }
+                },
+                updateNodes: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string" },
+                      type: {
+                        type: "string",
+                        enum: [
+                          "navbar",
+                          "hero",
+                          "button",
+                          "input",
+                          "card",
+                          "metric",
+                          "list",
+                          "tabs",
+                          "avatar",
+                          "modal",
+                          "sidebar",
+                          "table",
+                          "toast",
+                          "tabbar",
+                          "icon",
+                          "custom_html"
+                        ]
+                      },
+                      label: { type: "string" },
+                      sublabel: { type: "string" },
+                      variant: { type: "string", enum: ["primary", "secondary", "surface", "pastel"] },
+                      height: { type: "number" },
+                      customHtml: { type: "string" },
+                      aiPrompt: { type: "string" },
+                      items: { type: "array", items: { type: "string" } }
+                    },
+                    required: ["id"]
+                  }
+                },
+                removeNodeIds: { type: "array", items: { type: "string" } },
+                addArtboards: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      name: { type: "string" },
+                      nodes: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            type: {
+                              type: "string",
+                              enum: [
+                                "navbar",
+                                "hero",
+                                "button",
+                                "input",
+                                "card",
+                                "metric",
+                                "list",
+                                "tabs",
+                                "avatar",
+                                "modal",
+                                "sidebar",
+                                "table",
+                                "toast",
+                                "tabbar",
+                                "icon",
+                                "custom_html"
+                              ]
+                            },
+                            label: { type: "string" },
+                            sublabel: { type: "string" },
+                            variant: { type: "string", enum: ["primary", "secondary", "surface", "pastel"] },
+                            height: { type: "number" },
+                            customHtml: { type: "string" },
+                            items: { type: "array", items: { type: "string" } }
+                          },
+                          required: ["type", "label"]
+                        }
+                      }
+                    },
+                    required: ["name", "nodes"]
+                  }
+                }
+              },
+              required: ["summary"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini Frame copilot failed.")
+        });
+      }
+      return;
+    }
+    if (action === "frame-generate-tokens") {
+      if (!prompt) {
+        res.status(400).json({ ok: false, error: "Describe a brand style or paste hex colors." });
+        return;
+      }
+      try {
+        const paletteSchema = {
+          type: "object",
+          properties: {
+            surface: { type: "string" },
+            surfaceAlt: { type: "string" },
+            textPrimary: { type: "string" },
+            textMuted: { type: "string" },
+            border: { type: "string" },
+            accent: { type: "string" },
+            accentText: { type: "string" }
+          },
+          required: ["surface", "surfaceAlt", "textPrimary", "textMuted", "border", "accent", "accentText"]
+        };
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "simple",
+          system_instruction: "You are a Design Systems Architect. Synthesize accessible WCAG AA-compliant 6-digit hex color token palettes for light, dark, high-contrast, and warm-editorial modes matching the brand brief.",
+          input: `Synthesize complete design tokens for brand direction: "${prompt}"`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                radiusScale: { type: "number", enum: [4, 10, 16] },
+                accentSwatch: { type: "string" },
+                modes: {
+                  type: "object",
+                  properties: {
+                    light: paletteSchema,
+                    dark: paletteSchema,
+                    "high-contrast": paletteSchema,
+                    "warm-editorial": paletteSchema
+                  },
+                  required: ["light", "dark", "high-contrast", "warm-editorial"]
+                }
+              },
+              required: ["summary", "radiusScale", "modes"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini token synthesizer failed.")
+        });
+      }
+      return;
+    }
+    if (action === "flow-generate-bpmn") {
+      const imageDataUrl = typeof req.body?.imageDataUrl === "string" && req.body.imageDataUrl.startsWith("data:image/") ? req.body.imageDataUrl.slice(0, 6e6) : "";
+      if (!prompt && !imageDataUrl) {
+        res.status(400).json({
+          ok: false,
+          error: "Provide a process description, SOP text, CSV steps, or upload a whiteboard photo."
+        });
+        return;
+      }
+      try {
+        const textInstruction = `Synthesize a complete, AI-native, valid multi-lane BPMN 2.0 process workflow for: "${prompt || "Uploaded process whiteboard diagram"}".
+Return 2 to 4 actor swimlanes (include an 'AI Automation Agent' lane when steps can be automated!), 6 to 11 BPMN steps (starting with 'start', ending with 'end' and optionally 'end_error', using 'user_task', 'service_task', 'script_task', 'business_rule_task', 'xor_gateway', 'and_gateway', 'or_gateway', 'timer_event', 'boundary_sla_event', 'call_subprocess').
+Populate aiConfig for steps where AI agents run autonomously ('autonomous'), draft recommendations ('copilot'), or require human sign-off ('human_gate').
+Populate regulationTag, controlId, slaMinutes, itSystem, and 1 starter DMN decision table (dmnTables) if the workflow has a decision/gateway step. Probability-balance outgoing gateway edges to 100%.`;
+        const inputPayload = imageDataUrl ? (() => {
+          const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+          if (!match) return textInstruction;
+          return [
+            { type: "text", text: textInstruction },
+            { type: "image", mime_type: match[1], data: match[2] }
+          ];
+        })() : textInstruction;
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "standard",
+          system_instruction: "You are a Principal AI-Native Process Architect generating complete BPMN 2.0 + AI agent + DMN workflows where AI executes repetitive steps and humans approve high-risk gates. Always return strictly valid JSON matching the schema.",
+          input: inputPayload,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                title: { type: "string" },
+                summary: { type: "string" },
+                lanes: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      tempId: { type: "string" },
+                      name: { type: "string" },
+                      role: { type: "string" }
+                    },
+                    required: ["tempId", "name", "role"]
+                  }
+                },
+                nodes: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      tempId: { type: "string" },
+                      laneTempId: { type: "string" },
+                      type: {
+                        type: "string",
+                        enum: [
+                          "start",
+                          "user_task",
+                          "service_task",
+                          "script_task",
+                          "business_rule_task",
+                          "task",
+                          "xor_gateway",
+                          "and_gateway",
+                          "or_gateway",
+                          "timer_event",
+                          "boundary_sla_event",
+                          "call_subprocess",
+                          "end",
+                          "end_error"
+                        ]
+                      },
+                      label: { type: "string" },
+                      description: { type: "string" },
+                      durationMinutes: { type: "number" },
+                      costAmount: { type: "number" },
+                      slaMinutes: { type: "number" },
+                      itSystem: { type: "string" },
+                      riskLevel: { type: "string", enum: ["none", "low", "medium", "high"] },
+                      regulationTag: {
+                        type: "string",
+                        enum: ["none", "SOX", "SOC2", "GDPR", "HIPAA", "ISO9001"]
+                      },
+                      controlId: { type: "string" },
+                      auditEvidence: { type: "string" },
+                      aiConfig: {
+                        type: "object",
+                        properties: {
+                          mode: { type: "string", enum: ["autonomous", "copilot", "human_gate"] },
+                          model: { type: "string" },
+                          prompt: { type: "string" },
+                          tools: { type: "array", items: { type: "string" } },
+                          confidenceThresholdPct: { type: "number" },
+                          fallbackLabel: { type: "string" }
+                        },
+                        required: ["mode"]
+                      }
+                    },
+                    required: [
+                      "tempId",
+                      "laneTempId",
+                      "type",
+                      "label",
+                      "description",
+                      "durationMinutes",
+                      "costAmount"
+                    ]
+                  }
+                },
+                edges: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      sourceTempId: { type: "string" },
+                      targetTempId: { type: "string" },
+                      conditionLabel: { type: "string" },
+                      probabilityPct: { type: "number" },
+                      isFallback: { type: "boolean" }
+                    },
+                    required: ["sourceTempId", "targetTempId", "probabilityPct"]
+                  }
+                },
+                dmnTables: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      name: { type: "string" },
+                      linkedNodeTempId: { type: "string" },
+                      hitPolicy: { type: "string", enum: ["FIRST", "UNIQUE", "COLLECT"] },
+                      inputs: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            name: { type: "string" },
+                            type: { type: "string", enum: ["number", "string", "boolean"] }
+                          },
+                          required: ["name", "type"]
+                        }
+                      },
+                      outputs: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: { name: { type: "string" } },
+                          required: ["name"]
+                        }
+                      },
+                      rules: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            inputExprs: { type: "array", items: { type: "string" } },
+                            outputValues: { type: "array", items: { type: "string" } },
+                            annotation: { type: "string" }
+                          },
+                          required: ["inputExprs", "outputValues"]
+                        }
+                      }
+                    },
+                    required: ["name", "inputs", "outputs", "rules"]
+                  }
+                }
+              },
+              required: ["title", "summary", "lanes", "nodes", "edges"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini BPMN generation failed.")
+        });
+      }
+      return;
+    }
+    if (action === "flow-copilot-edit") {
+      const instruction = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 2e3) : "";
+      const currentState = req.body?.flowState || {};
+      const selectedNodeId = typeof req.body?.selectedNodeId === "string" ? req.body.selectedNodeId : "";
+      if (!instruction) {
+        res.status(400).json({ ok: false, error: "Enter an instruction for the Flow AI copilot." });
+        return;
+      }
+      try {
+        const compactGraph = {
+          selectedNodeId: selectedNodeId || void 0,
+          lanes: Array.isArray(currentState.lanes) ? currentState.lanes.slice(0, 12).map((l) => ({
+            id: l.id,
+            name: l.name,
+            role: l.role
+          })) : [],
+          nodes: Array.isArray(currentState.nodes) ? currentState.nodes.slice(0, 40).map((n) => ({
+            id: n.id,
+            laneId: n.laneId,
+            type: n.type,
+            label: n.label,
+            description: typeof n.description === "string" ? n.description.slice(0, 140) : "",
+            durationMinutes: n.durationMinutes,
+            costAmount: n.costAmount,
+            slaMinutes: n.slaMinutes,
+            automated: n.automated,
+            itSystem: n.itSystem,
+            regulationTag: n.regulationTag,
+            aiConfig: n.aiConfig
+          })) : [],
+          edges: Array.isArray(currentState.edges) ? currentState.edges.slice(0, 60).map((e) => ({
+            id: e.id,
+            sourceId: e.sourceId,
+            targetId: e.targetId,
+            conditionLabel: e.conditionLabel,
+            probabilityPct: e.probabilityPct
+          })) : []
+        };
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "standard",
+          system_instruction: 'You are an AI-Native BPMN Process Editor. Apply the user request as a minimal, non-destructive JSON patch against the existing lanes, nodes, and edges. Reuse existing lane IDs and node IDs whenever possible. Use tempId/laneTempId/sourceTempId/targetTempId only for newly created lanes/nodes. Set aiConfig on steps handled autonomously by AI ("autonomous"), assisted by AI ("copilot"), or requiring human approval ("human_gate"). Return strictly valid JSON matching the schema.',
+          input: `Current Process Graph:
+${JSON.stringify(compactGraph)}
+
+User Edit Request:
+"${instruction}"`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                addLanes: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      tempId: { type: "string" },
+                      name: { type: "string" },
+                      role: { type: "string" }
+                    },
+                    required: ["tempId", "name", "role"]
+                  }
+                },
+                addNodes: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      tempId: { type: "string" },
+                      laneId: { type: "string" },
+                      laneTempId: { type: "string" },
+                      type: {
+                        type: "string",
+                        enum: [
+                          "start",
+                          "task",
+                          "user_task",
+                          "service_task",
+                          "script_task",
+                          "business_rule_task",
+                          "xor_gateway",
+                          "and_gateway",
+                          "or_gateway",
+                          "timer_event",
+                          "boundary_sla_event",
+                          "call_subprocess",
+                          "end",
+                          "end_error"
+                        ]
+                      },
+                      label: { type: "string" },
+                      description: { type: "string" },
+                      durationMinutes: { type: "number" },
+                      costAmount: { type: "number" },
+                      slaMinutes: { type: "number" },
+                      itSystem: { type: "string" },
+                      riskLevel: { type: "string", enum: ["none", "low", "medium", "high"] },
+                      regulationTag: {
+                        type: "string",
+                        enum: ["none", "SOX", "SOC2", "GDPR", "HIPAA", "ISO9001"]
+                      },
+                      controlId: { type: "string" },
+                      auditEvidence: { type: "string" },
+                      webhookUrl: { type: "string" },
+                      aiConfig: {
+                        type: "object",
+                        properties: {
+                          mode: { type: "string", enum: ["autonomous", "copilot", "human_gate"] },
+                          model: { type: "string" },
+                          prompt: { type: "string" },
+                          tools: { type: "array", items: { type: "string" } },
+                          confidenceThresholdPct: { type: "number" },
+                          fallbackLabel: { type: "string" }
+                        },
+                        required: ["mode"]
+                      }
+                    },
+                    required: ["tempId", "type", "label"]
+                  }
+                },
+                updateNodes: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string" },
+                      label: { type: "string" },
+                      description: { type: "string" },
+                      type: { type: "string" },
+                      laneId: { type: "string" },
+                      durationMinutes: { type: "number" },
+                      costAmount: { type: "number" },
+                      slaMinutes: { type: "number" },
+                      automated: { type: "boolean" },
+                      itSystem: { type: "string" },
+                      riskLevel: { type: "string", enum: ["none", "low", "medium", "high"] },
+                      regulationTag: {
+                        type: "string",
+                        enum: ["none", "SOX", "SOC2", "GDPR", "HIPAA", "ISO9001"]
+                      },
+                      controlId: { type: "string" },
+                      auditEvidence: { type: "string" },
+                      stepGuideCaption: { type: "string" },
+                      webhookUrl: { type: "string" },
+                      aiConfig: {
+                        type: "object",
+                        properties: {
+                          mode: { type: "string", enum: ["autonomous", "copilot", "human_gate"] },
+                          model: { type: "string" },
+                          prompt: { type: "string" },
+                          tools: { type: "array", items: { type: "string" } },
+                          confidenceThresholdPct: { type: "number" },
+                          fallbackLabel: { type: "string" }
+                        },
+                        required: ["mode"]
+                      }
+                    },
+                    required: ["id"]
+                  }
+                },
+                removeNodeIds: { type: "array", items: { type: "string" } },
+                addEdges: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      sourceId: { type: "string" },
+                      sourceTempId: { type: "string" },
+                      targetId: { type: "string" },
+                      targetTempId: { type: "string" },
+                      conditionLabel: { type: "string" },
+                      probabilityPct: { type: "number" },
+                      isFallback: { type: "boolean" },
+                      edgeKind: { type: "string", enum: ["sequence", "message"] }
+                    }
+                  }
+                },
+                removeEdgeIds: { type: "array", items: { type: "string" } },
+                addDmnTables: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      name: { type: "string" },
+                      linkedNodeId: { type: "string" },
+                      linkedNodeTempId: { type: "string" },
+                      hitPolicy: { type: "string", enum: ["FIRST", "UNIQUE", "COLLECT"] },
+                      inputs: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            name: { type: "string" },
+                            type: { type: "string", enum: ["number", "string", "boolean"] }
+                          },
+                          required: ["name", "type"]
+                        }
+                      },
+                      outputs: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: { name: { type: "string" } },
+                          required: ["name"]
+                        }
+                      },
+                      rules: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            inputExprs: { type: "array", items: { type: "string" } },
+                            outputValues: { type: "array", items: { type: "string" } },
+                            annotation: { type: "string" }
+                          },
+                          required: ["inputExprs", "outputValues"]
+                        }
+                      }
+                    },
+                    required: ["name", "inputs", "outputs", "rules"]
+                  }
+                }
+              },
+              required: ["summary"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini Flow copilot edit failed.")
+        });
+      }
+      return;
+    }
+    if (action === "flow-generate-dmn") {
+      const desc = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 1500) : "";
+      const linkedNode = req.body?.linkedNode || null;
+      if (!desc && !linkedNode) {
+        res.status(400).json({ ok: false, error: "Describe the decision policy or link a gateway step." });
+        return;
+      }
+      try {
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "simple",
+          system_instruction: 'You are a DMN 1.3 Decision Architect. Generate crisp, conflict-free decision rules using standard expressions (>= 10000, < 500, == "Enterprise", *, true, false). Always include a final catch-all fallback row with "*" inputs so every case routes safely.',
+          input: `Decision Goal: "${desc || "Business routing policy"}"
+Linked Node: ${JSON.stringify(linkedNode)}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                name: { type: "string" },
+                hitPolicy: { type: "string", enum: ["FIRST", "UNIQUE", "COLLECT"] },
+                inputs: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      name: { type: "string" },
+                      type: { type: "string", enum: ["number", "string", "boolean"] }
+                    },
+                    required: ["name", "type"]
+                  }
+                },
+                outputs: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: { name: { type: "string" } },
+                    required: ["name"]
+                  }
+                },
+                rules: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      inputExprs: { type: "array", items: { type: "string" } },
+                      outputValues: { type: "array", items: { type: "string" } },
+                      annotation: { type: "string" }
+                    },
+                    required: ["inputExprs", "outputValues"]
+                  }
+                }
+              },
+              required: ["name", "hitPolicy", "inputs", "outputs", "rules"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini DMN generation failed.")
+        });
+      }
+      return;
+    }
+    if (action === "flow-autopilot-fill") {
+      const nodes = Array.isArray(req.body?.nodes) ? req.body.nodes.slice(0, 30) : [];
+      const processTitle = typeof req.body?.title === "string" ? req.body.title.trim().slice(0, 120) : "Process";
+      if (nodes.length === 0) {
+        res.status(400).json({ ok: false, error: "Add at least one step before running AI autopilot enrichment." });
+        return;
+      }
+      try {
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "standard",
+          system_instruction: "You are an AI Operations & Compliance Architect. Enrich every process step with concise SOP execution instructions, realistic stepGuideCaption, itSystem, riskLevel, regulationTag, controlId, auditEvidence, slaMinutes, and aiConfig (autonomous / copilot / human_gate). Preserve every exact node id.",
+          input: `Process: "${processTitle}"
+Steps:
+${JSON.stringify(nodes)}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                updateNodes: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string" },
+                      description: { type: "string" },
+                      stepGuideCaption: { type: "string" },
+                      itSystem: { type: "string" },
+                      slaMinutes: { type: "number" },
+                      riskLevel: { type: "string", enum: ["none", "low", "medium", "high"] },
+                      regulationTag: {
+                        type: "string",
+                        enum: ["none", "SOX", "SOC2", "GDPR", "HIPAA", "ISO9001"]
+                      },
+                      controlId: { type: "string" },
+                      auditEvidence: { type: "string" },
+                      aiConfig: {
+                        type: "object",
+                        properties: {
+                          mode: { type: "string", enum: ["autonomous", "copilot", "human_gate"] },
+                          model: { type: "string" },
+                          prompt: { type: "string" },
+                          confidenceThresholdPct: { type: "number" }
+                        },
+                        required: ["mode"]
+                      }
+                    },
+                    required: ["id", "description"]
+                  }
+                }
+              },
+              required: ["summary", "updateNodes"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini autopilot enrichment failed.")
+        });
+      }
+      return;
+    }
+    if (action === "flow-ai-optimize") {
+      const nodes = Array.isArray(req.body?.nodes) ? req.body.nodes.slice(0, 24) : [];
+      const edges = Array.isArray(req.body?.edges) ? req.body.edges.slice(0, 36) : [];
+      const p90Minutes = Number(req.body?.p90Minutes) || 0;
+      if (nodes.length === 0) {
+        res.status(400).json({ ok: false, error: "Process nodes are required for optimization." });
+        return;
+      }
+      try {
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "simple",
+          system_instruction: "You are a Lean Six Sigma & Process Automation Architect. Inspect the BPMN nodes and recommend 2 to 4 concrete optimizations using only valid existing nodeIds and actionType values (automate, trim_sla, add_dmn, parallelize).",
+          input: `Process Nodes (Current P90 Lead Time: ${p90Minutes} min):
+${JSON.stringify(nodes)}
+Edges:
+${JSON.stringify(edges)}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                suggestions: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string" },
+                      nodeId: { type: "string" },
+                      title: { type: "string" },
+                      impactLabel: { type: "string" },
+                      actionType: {
+                        type: "string",
+                        enum: ["automate", "trim_sla", "add_dmn", "parallelize"]
+                      }
+                    },
+                    required: ["id", "nodeId", "title", "impactLabel", "actionType"]
+                  }
+                }
+              },
+              required: ["summary", "suggestions"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini process optimization failed.")
+        });
+      }
+      return;
+    }
+    if (action === "atlas-expand-branch") {
+      const nodeTitle = typeof req.body?.nodeTitle === "string" ? req.body.nodeTitle.trim().slice(0, 200) : "";
+      const nodeNotes = typeof req.body?.nodeNotes === "string" ? req.body.nodeNotes.trim().slice(0, 1500) : "";
+      const mode = req.body?.mode === "red_team" || req.body?.mode === "pros_cons" || req.body?.mode === "synthesize" ? req.body.mode : "sub_ideas";
+      const contextSiblings = Array.isArray(req.body?.siblings) ? req.body.siblings.slice(0, 12).map((s) => String(s)) : [];
+      const rootTitle = typeof req.body?.rootTitle === "string" ? req.body.rootTitle.trim().slice(0, 160) : "";
+      if (!nodeTitle) {
+        res.status(400).json({ ok: false, error: "A selected node title is required." });
+        return;
+      }
+      const modeInstruction = mode === "red_team" ? "Play the role of a skeptical Principal Reviewer red-teaming this branch. Generate 3 sharp failure modes, edge cases, or hidden assumptions as child topics plus 2 realistic cons/risks on the parent branch." : mode === "pros_cons" ? "Analyze strategic trade-offs for this branch. Return 3 concrete child validation/mitigation steps plus 3 strong pros and 3 honest cons for the parent node." : mode === "synthesize" ? "Synthesize an executive strategy brief for this subtree in summary (clean Markdown paragraphs), plus 2 recommended follow-up child deliverables." : "Brainstorm 3 high-signal, non-overlapping child sub-branches (distinct from existing siblings) with crisp notes, owners, and P1\u2013P3 priorities.";
+      try {
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "simple",
+          system_instruction: "You are a Principal Strategy & Knowledge Architect expanding a structured mind map node. Return concise, non-generic, high-signal concepts using only P1, P2, P3, P4, or P5 priorities.",
+          input: `Map Root: ${rootTitle || "Knowledge Atlas"}
+Target Branch: ${nodeTitle}
+Existing Notes: ${nodeNotes || "(none)"}
+Existing Siblings: ${contextSiblings.join(", ") || "(none)"}
+Task: ${modeInstruction}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                children: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      title: { type: "string" },
+                      notes: { type: "string" },
+                      owner: { type: "string" },
+                      priority: { type: "string", enum: ["P1", "P2", "P3", "P4", "P5"] },
+                      pros: { type: "array", items: { type: "string" } },
+                      cons: { type: "array", items: { type: "string" } }
+                    },
+                    required: ["title", "notes", "priority"]
+                  }
+                },
+                parentPros: { type: "array", items: { type: "string" } },
+                parentCons: { type: "array", items: { type: "string" } }
+              },
+              required: ["summary", "children"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini Atlas branch assist failed.")
+        });
+      }
+      return;
+    }
+    if (action === "atlas-extract-from-doc") {
+      const docText = typeof req.body?.docText === "string" ? req.body.docText.trim().slice(0, 12e3) : prompt;
+      if (!docText) {
+        res.status(400).json({
+          ok: false,
+          error: "Paste meeting notes, an article, or a PRD document to extract into an Atlas."
+        });
+        return;
+      }
+      try {
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "standard",
+          system_instruction: "You are a Knowledge Synthesis Architect converting raw notes, PRDs, or transcripts into a crisp multi-level mind map tree with verbatim key quote excerpts.",
+          input: `Extract a clean 2-level Knowledge Atlas (rootTitle, executive summary, 3 to 6 top-level theme branches each with a verbatim short quote from the source and 2 to 4 child concepts) from the following text:
+
+${docText}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                rootTitle: { type: "string" },
+                summary: { type: "string" },
+                branches: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      title: { type: "string" },
+                      owner: { type: "string" },
+                      priority: { type: "string", enum: ["P1", "P2", "P3", "P4", "P5"] },
+                      notes: { type: "string" },
+                      quote: { type: "string" },
+                      sourceTitle: { type: "string" },
+                      children: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            title: { type: "string" },
+                            notes: { type: "string" },
+                            priority: { type: "string", enum: ["P1", "P2", "P3", "P4", "P5"] }
+                          },
+                          required: ["title", "notes"]
+                        }
+                      }
+                    },
+                    required: ["title", "notes", "children"]
+                  }
+                }
+              },
+              required: ["rootTitle", "summary", "branches"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini document-to-Atlas extraction failed.")
+        });
+      }
+      return;
+    }
+    if (action === "atlas-copilot-edit") {
+      const instruction = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 1200) : "";
+      const ragIndex = typeof req.body?.ragIndex === "string" ? req.body.ragIndex.slice(0, 12e3) : "";
+      const workspaceContext = typeof req.body?.workspaceContext === "string" ? req.body.workspaceContext.slice(0, 2400) : "";
+      const selectedNodeId = typeof req.body?.selectedNodeId === "string" ? req.body.selectedNodeId : "";
+      const rootId = typeof req.body?.rootId === "string" ? req.body.rootId : "";
+      if (!instruction) {
+        res.status(400).json({ ok: false, error: "Provide an instruction for the Atlas AI Copilot." });
+        return;
+      }
+      try {
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "standard",
+          system_instruction: "You are a Principal Strategy, Knowledge & SRE Topology Copilot editing a structured Calque Atlas graph. Return a minimal, high-signal JSON patch using existing node IDs for updateNodes/removeNodeIds/addRelations/parentId. Never delete the rootId. Use only enum values for status/priority/serviceTier/cloudProvider/healthStatus. When breaking circular dependencies, propose an Async Event Bus or facade node and clear relation arcs. When filling SRE specs, supply realistic target onCall handles, monthlyCostUsd estimates, and concise slaMetric strings.",
+          input: `Root Node ID: ${rootId || "(unknown)"}
+Selected Node ID: ${selectedNodeId || "(none)"}
+
+Current Atlas Nodes:
+${ragIndex || "(empty)"}
+
+Cross-Studio Workspace Context:
+${workspaceContext || "(none)"}
+
+User Instruction:
+${instruction}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                addNodes: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      parentId: { type: "string" },
+                      title: { type: "string" },
+                      owner: { type: "string" },
+                      priority: { type: "string", enum: ["P1", "P2", "P3", "P4", "P5"] },
+                      status: { type: "string", enum: ["exploring", "aligned", "decided", "parked"] },
+                      notesMarkdown: { type: "string" },
+                      tags: { type: "array", items: { type: "string" } },
+                      pros: { type: "array", items: { type: "string" } },
+                      cons: { type: "array", items: { type: "string" } },
+                      serviceTier: { type: "string", enum: ["Tier-1", "Tier-2", "Tier-3"] },
+                      cloudProvider: { type: "string", enum: ["aws", "gcp", "on-prem"] },
+                      monthlyCostUsd: { type: "number" },
+                      onCall: { type: "string" }
+                    },
+                    required: ["title"]
+                  }
+                },
+                updateNodes: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string" },
+                      title: { type: "string" },
+                      owner: { type: "string" },
+                      priority: { type: "string", enum: ["P1", "P2", "P3", "P4", "P5"] },
+                      status: { type: "string", enum: ["exploring", "aligned", "decided", "parked"] },
+                      notesMarkdown: { type: "string" },
+                      tags: { type: "array", items: { type: "string" } },
+                      pros: { type: "array", items: { type: "string" } },
+                      cons: { type: "array", items: { type: "string" } },
+                      serviceTier: { type: "string", enum: ["Tier-1", "Tier-2", "Tier-3"] },
+                      cloudProvider: { type: "string", enum: ["aws", "gcp", "on-prem"] },
+                      healthStatus: { type: "string", enum: ["healthy", "degraded", "outage"] },
+                      monthlyCostUsd: { type: "number" },
+                      onCall: { type: "string" },
+                      slaMetric: { type: "string" }
+                    },
+                    required: ["id"]
+                  }
+                },
+                removeNodeIds: { type: "array", items: { type: "string" } },
+                addRelations: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      fromId: { type: "string" },
+                      toId: { type: "string" },
+                      label: { type: "string" }
+                    },
+                    required: ["fromId", "toId", "label"]
+                  }
+                }
+              },
+              required: ["summary"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini Atlas copilot edit failed.")
+        });
+      }
+      return;
+    }
+    if (action === "atlas-qa") {
+      const question = typeof req.body?.question === "string" ? req.body.question.trim().slice(0, 800) : "";
+      const ragIndex = typeof req.body?.ragIndex === "string" ? req.body.ragIndex.slice(0, 14e3) : "";
+      const workspaceContext = typeof req.body?.workspaceContext === "string" ? req.body.workspaceContext.slice(0, 2400) : "";
+      if (!question) {
+        res.status(400).json({ ok: false, error: "Ask a question about this Atlas knowledge base." });
+        return;
+      }
+      try {
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "simple",
+          system_instruction: "You answer questions strictly grounded in the provided Calque Atlas knowledge index and cross-studio workspace context. Cite exact nodeIds from the index in citations (with short verbatim or faithful snippet). If information is missing from the map, say so clearly and suggest what node to add.",
+          input: `Knowledge Base Index:
+${ragIndex || "(empty)"}
+
+Workspace Context:
+${workspaceContext || "(none)"}
+
+Question:
+${question}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                answer: { type: "string" },
+                citations: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      nodeId: { type: "string" },
+                      title: { type: "string" },
+                      snippet: { type: "string" }
+                    },
+                    required: ["nodeId", "title", "snippet"]
+                  }
+                },
+                followUpQuestions: { type: "array", items: { type: "string" } }
+              },
+              required: ["answer", "citations"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini Atlas Q&A failed.")
+        });
+      }
+      return;
+    }
+    if (action === "deck-storyteller") {
+      const brief = typeof req.body?.brief === "string" ? req.body.brief.trim().slice(0, 8e3) : prompt;
+      const deckTitle = typeof req.body?.deckTitle === "string" ? req.body.deckTitle.trim().slice(0, 140) : "Executive Presentation";
+      const boards = Array.isArray(req.body?.boards) ? req.body.boards.slice(0, 8) : [];
+      if (!brief && boards.length === 0) {
+        res.status(400).json({
+          ok: false,
+          error: "Provide a narrative brief/PRD or select workspace boards to synthesize a deck."
+        });
+        return;
+      }
+      try {
+        const boardContext = boards.map(
+          (b) => `- id="${String(b.id || "")}" app="${String(b.appName || "")}" title="${String(
+            b.title || ""
+          )}" stats="${String(b.stats || "")}"`
+        ).join("\n");
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "standard",
+          system_instruction: 'You are a Principal Executive Storyteller building crisp 16:9 boardroom presentations. Mix slide layouts deliberately: start with "title", include "metrics" (3 concrete KPI cards), include "chart" (with valid CSV in chartCsv like "Quarter,Target,Actual\\nQ1,40,46\\nQ2,55,64\\nQ3,70,83"), include "portal" referencing any provided board id if relevant, optionally "comparison" or "code-quote", and end with "closing". Keep headlines sharp (under 11 words) and include speakerNotes on every slide.',
+          input: `Deck Title: ${deckTitle}
+Author Brief / PRD:
+${brief || "Synthesize an executive review from the connected workspace boards."}
+
+Available Live Calque Boards:
+${boardContext || "(none selected)"}
+Return a 5 to 7 slide deck JSON matching the schema.`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                deckTitle: { type: "string" },
+                slides: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      layout: {
+                        type: "string",
+                        enum: ["title", "split", "metrics", "chart", "portal", "comparison", "code-quote", "closing"]
+                      },
+                      surface: { type: "string", enum: ["paper", "cream", "ink"] },
+                      kicker: { type: "string" },
+                      title: { type: "string" },
+                      subtitle: { type: "string" },
+                      bullets: { type: "array", items: { type: "string" } },
+                      metrics: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            label: { type: "string" },
+                            value: { type: "string" },
+                            delta: { type: "string" }
+                          },
+                          required: ["label", "value", "delta"]
+                        }
+                      },
+                      portalSceneId: { type: "string" },
+                      chartCsv: { type: "string" },
+                      speakerNotes: { type: "string" }
+                    },
+                    required: ["layout", "title", "subtitle", "bullets", "speakerNotes"]
+                  }
+                }
+              },
+              required: ["deckTitle", "slides"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini Deck Storyteller failed.")
+        });
+      }
+      return;
+    }
+    if (action === "deck-polish-slide") {
+      const mode = req.body?.mode === "metrics" || req.body?.mode === "notes" || req.body?.mode === "translate" ? req.body.mode : "tighten";
+      const targetLanguage = typeof req.body?.targetLanguage === "string" ? req.body.targetLanguage.slice(0, 40) : "Spanish";
+      const slide = req.body?.slide || {};
+      if (typeof slide.title !== "string" || !slide.title.trim()) {
+        res.status(400).json({ ok: false, error: "Active slide title is required." });
+        return;
+      }
+      const modeInstruction = mode === "metrics" ? "Convert the key idea of this slide into 3 crisp, quantifiable KPI metric cards (label, value, delta) plus a punchy headline." : mode === "notes" ? "Draft clear, natural 45-second executive presenter speaking notes with an opening hook, key transition, and anticipated Q&A point\u2014keeping headline and bullets intact." : mode === "translate" ? `Translate the slide title, subtitle, bullets, and speakerNotes cleanly into natural business ${targetLanguage}.` : "Tighten this slide for executive back-row legibility: crisp 6\u20139 word headline, 1-sentence subtitle, and at most 3 scannable bullets under 12 words each.";
+      try {
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "simple",
+          system_instruction: "You are an Executive Presentation Editor polishing one 16:9 slide for high clarity and back-row scannability.",
+          input: `Slide Layout: ${String(slide.layout || "split")}
+Title: ${String(slide.title)}
+Subtitle: ${String(
+            slide.subtitle || ""
+          )}
+Bullets: ${JSON.stringify(slide.bullets || [])}
+Speaker Notes: ${String(
+            slide.speakerNotes || ""
+          )}
+Task: ${modeInstruction}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                title: { type: "string" },
+                subtitle: { type: "string" },
+                bullets: { type: "array", items: { type: "string" } },
+                metrics: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      label: { type: "string" },
+                      value: { type: "string" },
+                      delta: { type: "string" }
+                    },
+                    required: ["label", "value", "delta"]
+                  }
+                },
+                speakerNotes: { type: "string" }
+              },
+              required: ["title", "subtitle", "bullets", "speakerNotes"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini slide polish failed.")
+        });
+      }
+      return;
+    }
+    if (action === "deck-copilot-edit") {
+      const instruction = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 1200) : "";
+      const deckSummary = typeof req.body?.deckSummary === "string" ? req.body.deckSummary.slice(0, 8e3) : "";
+      const workspaceMetrics = typeof req.body?.workspaceMetrics === "string" ? req.body.workspaceMetrics.slice(0, 2400) : "";
+      const activeSlideId = typeof req.body?.activeSlideId === "string" ? req.body.activeSlideId : "";
+      if (!instruction) {
+        res.status(400).json({ ok: false, error: "Provide an instruction for the Deck AI Copilot." });
+        return;
+      }
+      try {
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "standard",
+          system_instruction: 'You are a Principal Presentation Designer & Executive Storyteller editing a Calque Deck. Return a minimal, crisp JSON patch using existing slide IDs in updateSlides/removeSlideIds, or addSlides for new slides. Ground KPIs in the provided workspaceMetrics whenever relevant\u2014never fabricate numbers if real ones exist. Keep bullets concise (<=12 words each) and headlines punchy (<=10 words). When asked for a comparison/pricing/feature matrix, include tableData { headers, rows }. When asked for a visual diagram/infographic, include a clean self-contained inline <svg viewBox="0 0 640 260" ...> in customSvg using neutral strokes (#18181b / #71717a / #4f46e5) with zero scripts or external URLs.',
+          input: `Active Slide ID: ${activeSlideId || "(none)"}
+
+Current Deck Slides:
+${deckSummary || "(empty)"}
+
+Real Workspace Metrics:
+${workspaceMetrics || "(none)"}
+
+User Instruction:
+${instruction}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                updateSlides: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string" },
+                      layout: {
+                        type: "string",
+                        enum: ["title", "split", "metrics", "portal", "comparison", "chart", "word-cloud", "code-quote", "closing"]
+                      },
+                      surface: { type: "string", enum: ["paper", "cream", "ink"] },
+                      kicker: { type: "string" },
+                      title: { type: "string" },
+                      subtitle: { type: "string" },
+                      bullets: { type: "array", items: { type: "string" } },
+                      metrics: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            label: { type: "string" },
+                            value: { type: "string" },
+                            delta: { type: "string" }
+                          },
+                          required: ["label", "value", "delta"]
+                        }
+                      },
+                      tableData: {
+                        type: "object",
+                        properties: {
+                          headers: { type: "array", items: { type: "string" } },
+                          rows: { type: "array", items: { type: "array", items: { type: "string" } } }
+                        },
+                        required: ["headers", "rows"]
+                      },
+                      customSvg: { type: "string" },
+                      speakerNotes: { type: "string" }
+                    }
+                  }
+                },
+                addSlides: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      layout: {
+                        type: "string",
+                        enum: ["title", "split", "metrics", "portal", "comparison", "chart", "word-cloud", "code-quote", "closing"]
+                      },
+                      surface: { type: "string", enum: ["paper", "cream", "ink"] },
+                      kicker: { type: "string" },
+                      title: { type: "string" },
+                      subtitle: { type: "string" },
+                      bullets: { type: "array", items: { type: "string" } },
+                      metrics: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          properties: {
+                            label: { type: "string" },
+                            value: { type: "string" },
+                            delta: { type: "string" }
+                          },
+                          required: ["label", "value", "delta"]
+                        }
+                      },
+                      tableData: {
+                        type: "object",
+                        properties: {
+                          headers: { type: "array", items: { type: "string" } },
+                          rows: { type: "array", items: { type: "array", items: { type: "string" } } }
+                        },
+                        required: ["headers", "rows"]
+                      },
+                      customSvg: { type: "string" },
+                      speakerNotes: { type: "string" }
+                    },
+                    required: ["layout", "title"]
+                  }
+                },
+                removeSlideIds: { type: "array", items: { type: "string" } }
+              },
+              required: ["summary"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini Deck copilot edit failed.")
+        });
+      }
+      return;
+    }
+    if (action === "deck-auto-condense") {
+      const denseSlides = Array.isArray(req.body?.slides) ? req.body.slides.slice(0, 12) : [];
+      if (denseSlides.length === 0) {
+        res.status(400).json({ ok: false, error: "No dense slides provided to condense." });
+        return;
+      }
+      try {
+        const { result: parsed, model, fallbackUsed } = await runStudioInteractionJson(req, aiAuth, {
+          complexity: "simple",
+          system_instruction: "Condense each dense presentation slide for executive back-row readability: 6-9 word headline, crisp 1-sentence subtitle, max 3 bullets under 11 words each. Preserve exact meaning and numbers.",
+          input: `Dense slides to condense:
+${JSON.stringify(denseSlides)}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                updateSlides: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      id: { type: "string" },
+                      title: { type: "string" },
+                      subtitle: { type: "string" },
+                      bullets: { type: "array", items: { type: "string" } }
+                    },
+                    required: ["id", "title", "subtitle", "bullets"]
+                  }
+                }
+              },
+              required: ["summary", "updateSlides"]
+            }
+          }
+        });
+        res.json({ ok: true, model, fallbackUsed, result: parsed });
+      } catch (err) {
+        res.status(502).json({
+          ok: false,
+          error: extractCleanErrorMessage2(err, "Gemini batch condense failed.")
+        });
+      }
+      return;
+    }
+    res.status(400).json({ ok: false, error: `Unsupported studio-assist action: ${action || "(none)"}` });
+  });
+  app.post("/api/ai/suite-pipeline", requireAuth("read-write"), aiPipelineLimiter, async (req, res) => {
+    const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 3e3) : "";
+    const infraFilename = typeof req.body?.infraFilename === "string" ? req.body.infraFilename.trim().slice(0, 120) : "";
+    const infraCode = typeof req.body?.infraCode === "string" ? req.body.infraCode.trim().slice(0, 1e4) : "";
+    if (!prompt && !infraCode) {
+      res.status(400).json({ ok: false, error: "Provide an initiative prompt or attach code/schema." });
+      return;
+    }
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      if (aiAuth.reason === "disabled") {
+        res.status(403).json({ ok: false, error: aiAuth.error });
+        return;
+      }
+      res.json({
+        ok: true,
+        aiPowered: false,
+        providerLabel: "Deterministic Suite Compiler (Offline)",
+        spec: null
+      });
+      return;
+    }
+    try {
+      const { result: parsed, providerLabel } = await runStudioInteractionJson(req, aiAuth, {
+        complexity: "standard",
+        timeoutMs: 8500,
+        system_instruction: "You are a Principal Systems Architect, BPMN Process Architect, and Product Lead. Given a feature or system prompt (and optional infrastructure/schema source), synthesize a coherent JSON specification connecting an Architecture DSL diagram (node_name [shape: service|db|queue|gateway|cache] and a -> b: label edges), a BPMN 2.0 swimlane process (strictly with 1 start, xor_gateway branch summing to 100% with isFallback, and 1 end), and 5 dependency-ordered delivery items with zero schedule conflicts (blocker startWeek + durationWeeks <= dependent startWeek). Use only squadId values from: sq_platform, sq_product, sq_billing, sq_infra.",
+        input: `Prompt: ${prompt || "System architecture & delivery suite"}
+${infraFilename ? `Attached Source File: ${infraFilename}
+` : ""}${infraCode ? `Source Excerpt:
+${infraCode.slice(0, 5e3)}` : ""}`,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
+            properties: {
+              initiativeTitle: { type: "string" },
+              executiveSummary: { type: "string" },
+              kpis: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    label: { type: "string" },
+                    value: { type: "string" },
+                    delta: { type: "string" }
+                  },
+                  required: ["label", "value"]
+                }
+              },
+              architectureDsl: { type: "string" },
+              flowLanes: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    tempId: { type: "string" },
+                    name: { type: "string" },
+                    role: { type: "string" }
+                  },
+                  required: ["tempId", "name", "role"]
+                }
+              },
+              flowNodes: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    tempId: { type: "string" },
+                    laneTempId: { type: "string" },
+                    type: {
+                      type: "string",
+                      enum: [
+                        "start",
+                        "user_task",
+                        "service_task",
+                        "business_rule_task",
+                        "xor_gateway",
+                        "end"
+                      ]
+                    },
+                    label: { type: "string" },
+                    durationMinutes: { type: "number" },
+                    costAmount: { type: "number" },
+                    itSystem: { type: "string" }
+                  },
+                  required: ["tempId", "laneTempId", "type", "label"]
+                }
+              },
+              flowEdges: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    sourceTempId: { type: "string" },
+                    targetTempId: { type: "string" },
+                    conditionLabel: { type: "string" },
+                    probabilityPct: { type: "number" },
+                    isFallback: { type: "boolean" }
+                  },
+                  required: ["sourceTempId", "targetTempId", "probabilityPct"]
+                }
+              },
+              planItems: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    tempId: { type: "string" },
+                    title: { type: "string" },
+                    description: { type: "string" },
+                    kind: { type: "string", enum: ["epic", "task", "milestone"] },
+                    priority: { type: "string", enum: ["p0", "p1", "p2", "p3"] },
+                    squadId: { type: "string" },
+                    owner: { type: "string" },
+                    startWeek: { type: "number" },
+                    durationWeeks: { type: "number" },
+                    points: { type: "number" },
+                    dependsOnTempIds: { type: "array", items: { type: "string" } }
+                  },
+                  required: [
+                    "tempId",
+                    "title",
+                    "description",
+                    "kind",
+                    "priority",
+                    "squadId",
+                    "owner",
+                    "startWeek",
+                    "durationWeeks",
+                    "points"
+                  ]
+                }
+              }
+            },
+            required: ["initiativeTitle", "executiveSummary"]
+          }
+        }
+      });
+      res.json({
+        ok: true,
+        aiPowered: true,
+        providerLabel,
+        spec: parsed
+      });
+    } catch {
+      res.json({
+        ok: true,
+        aiPowered: false,
+        providerLabel: "Deterministic Suite Compiler (Offline Fallback)",
+        spec: null
+      });
+    }
+  });
+  app.post("/api/ai/kernel", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
+    const skillId = typeof req.body?.skillId === "string" ? req.body.skillId.trim().slice(0, 80) : "";
+    const studio = typeof req.body?.studio === "string" ? req.body.studio.trim().slice(0, 40) : "sketch";
+    const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 2e3) : "";
+    const context = typeof req.body?.context === "string" ? req.body.context.trim().slice(0, 4e3) : "";
+    if (!skillId) {
+      res.status(400).json({ ok: false, error: "skillId is required." });
+      return;
+    }
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      if (aiAuth.reason === "disabled") {
+        res.status(403).json({ ok: false, error: aiAuth.error });
+        return;
+      }
+      res.json({
+        ok: true,
+        aiPowered: false,
+        providerLabel: "Deterministic Studio Kernel (Offline)",
+        aiSpec: null
+      });
+      return;
+    }
+    try {
+      const { result: parsed, providerLabel } = await runStudioInteractionJson(req, aiAuth, {
+        complexity: "simple",
+        timeoutMs: 8e3,
+        system_instruction: "You are the unified Calque Studio AI Kernel spanning Trace, Huddle, Schema, Frame, Flow, Atlas, Plan, and Deck. Return strict, concise JSON suggestions matching the requested skillId and studio context.",
+        input: `Studio: ${studio}
+Skill: ${skillId}
+Instruction: ${prompt || "Optimize and audit current workspace state."}
+Context:
+${context}`,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
+            properties: {
+              summary: { type: "string" },
+              highlights: { type: "array", items: { type: "string" } },
+              dslAppend: { type: "string" },
+              atlasBranches: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    title: { type: "string" },
+                    notes: { type: "string" },
+                    priority: { type: "string", enum: ["p1", "p2", "p3", "p4", "p5"] },
+                    owner: { type: "string" }
+                  },
+                  required: ["title"]
+                }
+              },
+              deckSlideEdits: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    slideId: { type: "string" },
+                    title: { type: "string" },
+                    subtitle: { type: "string" },
+                    bullets: { type: "array", items: { type: "string" } },
+                    speakerNotes: { type: "string" }
+                  }
+                }
+              }
+            },
+            required: ["summary"]
+          }
+        }
+      });
+      res.json({
+        ok: true,
+        aiPowered: true,
+        providerLabel,
+        aiSpec: parsed
+      });
+    } catch {
+      res.json({
+        ok: true,
+        aiPowered: false,
+        providerLabel: "Deterministic Studio Kernel (Offline Fallback)",
+        aiSpec: null
+      });
+    }
+  });
+  app.post("/api/ai/selection-action", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
+    const action = typeof req.body?.action === "string" ? req.body.action.trim() : "";
+    const workspaceMode = typeof req.body?.workspaceMode === "string" ? req.body.workspaceMode.trim() : "pro";
+    const context = typeof req.body?.context === "string" ? req.body.context.trim().slice(0, 5e3) : "";
+    const allowed = /* @__PURE__ */ new Set(["clarify", "expand", "connect", "summarize", "promote-plan"]);
+    if (!allowed.has(action)) {
+      res.status(400).json({ ok: false, error: "Unsupported selection AI action." });
+      return;
+    }
+    if (!context) {
+      res.status(400).json({ ok: false, error: "Selection context is required." });
+      return;
+    }
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      res.status(aiAuth.status).json({
+        ok: false,
+        reason: aiAuth.reason,
+        error: aiAuth.error
+      });
+      return;
+    }
+    try {
+      const { result: transform, model, providerLabel } = await runStudioInteractionJson(req, aiAuth, {
+        complexity: "simple",
+        timeoutMs: 8e3,
+        system_instruction: 'You are an AI design & architecture copilot operating directly on selected canvas nodes. Return crisp, pragmatic JSON matching the requested action ("clarify", "expand", "connect", "summarize", or "promote-plan"). Keep labels scannable (2-6 words) and subtitles short technical stacks or owners.',
+        input: `Action: ${action}
+Workspace Mode: ${workspaceMode}
+${context}`,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
+            properties: {
+              summary: { type: "string" },
+              rewrites: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    elementId: { type: "string" },
+                    text: { type: "string" },
+                    subtitle: { type: "string" }
+                  },
+                  required: ["elementId", "text"]
+                }
+              },
+              newNodes: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    label: { type: "string" },
+                    subtitle: { type: "string" },
+                    kind: {
+                      type: "string",
+                      enum: ["service", "datastore", "cache", "gateway", "sticky", "card"]
+                    }
+                  },
+                  required: ["label"]
+                }
+              },
+              connectorLabels: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    sourceId: { type: "string" },
+                    targetId: { type: "string" },
+                    label: { type: "string" }
+                  },
+                  required: ["sourceId", "targetId", "label"]
+                }
+              },
+              summaryTitle: { type: "string" },
+              summaryBullets: {
+                type: "array",
+                items: { type: "string" }
+              },
+              planTasks: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    title: { type: "string" },
+                    description: { type: "string" },
+                    priority: { type: "string", enum: ["p0", "p1", "p2"] }
+                  },
+                  required: ["title", "description", "priority"]
+                }
+              }
+            },
+            required: ["summary"]
+          }
+        }
+      });
+      res.json({
+        ok: true,
+        aiPowered: true,
+        model,
+        providerLabel,
+        transform
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: extractCleanErrorMessage2(err, "Gemini selection transform failed.")
+      });
+    }
+  });
+  app.post("/api/ai/operator", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
+    const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 3e3) : "";
+    const attachmentName = typeof req.body?.attachmentName === "string" ? req.body.attachmentName.trim().slice(0, 120) : "";
+    const attachmentExcerpt = typeof req.body?.attachmentExcerpt === "string" ? req.body.attachmentExcerpt.trim().slice(0, 6e3) : "";
+    const memoryContext = typeof req.body?.memoryContext === "string" ? req.body.memoryContext.trim().slice(0, 2e3) : "";
+    const workspaceDigest = typeof req.body?.workspaceDigest === "string" ? req.body.workspaceDigest.trim().slice(0, 2e3) : "";
+    const targetSceneTitle = typeof req.body?.targetSceneTitle === "string" ? req.body.targetSceneTitle.trim().slice(0, 160) : "";
+    const targetSceneStudio = typeof req.body?.targetSceneStudio === "string" ? req.body.targetSceneStudio.trim().slice(0, 40) : "";
+    if (!prompt && !attachmentExcerpt) {
+      res.status(400).json({ ok: false, error: "Describe what you are trying to accomplish or attach a file." });
+      return;
+    }
+    const speedProfile = normalizeAiSpeedProfile(
+      req.body?.speedProfile ?? req.headers["x-calque-ai-speed"]
+    );
+    const result = await executeStructuredAiTask(
+      {
+        complexity: "simple",
+        speedProfile,
+        timeoutMs: 7500,
+        systemInstruction: "You are the AI Operator for Calque, a visual thinking, architecture, flow, roadmap, design, and presentation workspace. Classify the user objective into one exact intent and return a crisp, practical 2-to-3 step execution plan using ONLY the allowed operation kinds. Mark any step that modifies an existing board (run-studio-skill) with approvalRequired: true. Keep titles under 9 words and descriptions under 20 words.",
+        input: [
+          `Objective: ${prompt || "(derive from attached file)"}`,
+          targetSceneTitle ? `Selected Board: "${targetSceneTitle}" (${targetSceneStudio || "sketch"})` : "Selected Board: (none)",
+          attachmentName ? `Attached File: ${attachmentName}` : "",
+          attachmentExcerpt ? `Attachment Excerpt:
+${attachmentExcerpt.slice(0, 3e3)}` : "",
+          memoryContext ? `Relevant Project Memory:
+${memoryContext}` : "",
+          workspaceDigest ? `Relevant Workspace Boards:
+${workspaceDigest}` : ""
+        ].filter(Boolean).join("\n\n"),
+        schema: {
+          type: "object",
+          properties: {
+            intent: {
+              type: "string",
+              enum: ["suite-build", "doc-import", "board-improve", "design-flow", "workflow-create"]
+            },
+            intentLabel: { type: "string" },
+            reasoningSummary: { type: "string" },
+            suggestedWorkflowName: { type: "string" },
+            operations: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string" },
+                  kind: {
+                    type: "string",
+                    enum: [
+                      "compile-linked-suite",
+                      "parse-source-to-diagram",
+                      "run-studio-skill",
+                      "validate-artifacts",
+                      "synthesize-summary",
+                      "create-workflow-definition"
+                    ]
+                  },
+                  title: { type: "string" },
+                  description: { type: "string" },
+                  targetStudio: {
+                    type: "string",
+                    enum: ["sketch", "workshop", "architect", "frame", "flow", "atlas", "plan", "deck", "workspace"]
+                  },
+                  approvalRequired: { type: "boolean" },
+                  dependsOn: { type: "array", items: { type: "string" } }
+                },
+                required: ["id", "kind", "title", "description"]
+              }
+            }
+          },
+          required: ["intent", "intentLabel", "reasoningSummary", "operations"]
+        }
+      },
+      {
+        resolveAuthorizedAiClient,
+        withGeminiRetry: withGeminiRetry2,
+        extractCleanErrorMessage: extractCleanErrorMessage2
+      }
+    );
+    if (!result.ok) {
+      res.status(result.status).json({
+        ok: false,
+        aiPowered: false,
+        reason: result.reason,
+        error: result.error
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      aiPowered: true,
+      provider: result.provider,
+      model: result.model,
+      providerLabel: result.providerLabel,
+      plan: result.data
+    });
+  });
+}
+
+// server/routes/creativeAiRoutes.ts
+import { GoogleGenAI } from "@google/genai";
+function getBetaGeminiClient(timeoutMs = 12e4) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === "MY_GEMINI_API_KEY") return null;
+  return new GoogleGenAI({
+    apiKey,
+    apiVersion: "v1beta",
+    httpOptions: {
+      timeout: timeoutMs,
+      headers: { "User-Agent": "aistudio-build" }
+    }
+  });
+}
+function extractImageOutputFromInteraction(interaction) {
+  const rec = interaction;
+  if (!rec) return null;
+  const outImg = rec.output_image;
+  if (outImg?.data) {
+    return { data: outImg.data, mimeType: outImg.mime_type || "image/png" };
+  }
+  const outputs = Array.isArray(rec.outputs) ? rec.outputs : [];
+  for (const item of outputs) {
+    const part = item;
+    if (part.type === "image" && typeof part.data === "string") {
+      return { data: part.data, mimeType: String(part.mime_type || "image/png") };
+    }
+  }
+  return null;
+}
+function registerCreativeAiRoutes(app, deps) {
+  const { requireAuth, aiAssistLimiter, resolveAuthorizedAiClient, extractCleanErrorMessage: extractCleanErrorMessage2 } = deps;
+  app.post("/api/creative-ai/director", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      res.status(aiAuth.status).json({ ok: false, error: aiAuth.error });
+      return;
+    }
+    const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 2400) : "";
+    const studio = typeof req.body?.studio === "string" ? req.body.studio : "sketch";
+    const brandKitName = typeof req.body?.brandKitName === "string" ? req.body.brandKitName : "Default";
+    const selectedSummary = typeof req.body?.selectedSummary === "string" ? req.body.selectedSummary.slice(0, 1800) : "";
+    if (!prompt) {
+      res.status(400).json({ ok: false, error: "Prompt is required for AI Co-Director." });
+      return;
+    }
+    const speedProfile = normalizeAiSpeedProfile(req.body?.speedProfile ?? req.headers["x-calque-ai-speed"]);
+    try {
+      const { result: interaction, model, fallbackUsed } = await executeGeminiWithFallback({
+        complexity: "standard",
+        speedProfile,
+        configuredOverride: aiAuth.modelName,
+        timeoutMs: 12e3,
+        run: (candidateModel) => aiAuth.ai.interactions.create({
+          model: candidateModel,
+          store: false,
+          system_instruction: "You are Calque AI Co-Director, a principal Canva + Adobe + Product Systems art director. Translate the user creative direction into crisp structured JSON commands to modify selected elements, insert new visual/typography/KPI blocks, adjust blend modes/blur/motion presets, or refine copy.",
+          input: `Active Studio: ${studio}
+Brand Kit: ${brandKitName}
+Selected Elements:
+${selectedSummary || "(none selected \u2014 create hero elements)"}
+
+Direction: ${prompt}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                summary: { type: "string" },
+                patches: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      elementId: { type: "string" },
+                      text: { type: "string" },
+                      backgroundColor: { type: "string" },
+                      strokeColor: { type: "string" },
+                      textColor: { type: "string" },
+                      blendMode: { type: "string" },
+                      motionPreset: { type: "string", enum: ["none", "rise", "pop", "pan", "pulse", "ken-burns", "float", "typewriter"] },
+                      borderRadius: { type: "number" },
+                      opacity: { type: "number" }
+                    },
+                    required: ["elementId"]
+                  }
+                },
+                newElements: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      kind: { type: "string", enum: ["card", "headline", "badge", "orb", "cta"] },
+                      title: { type: "string" },
+                      subtitle: { type: "string" },
+                      backgroundColor: { type: "string" },
+                      textColor: { type: "string" },
+                      motionPreset: { type: "string", enum: ["none", "rise", "pop", "pan", "pulse", "float"] }
+                    },
+                    required: ["kind", "title"]
+                  }
+                }
+              },
+              required: ["summary"]
+            }
+          }
+        })
+      });
+      const raw = interaction.output_text || "{}";
+      const cleaned = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+      const plan = JSON.parse(cleaned);
+      res.json({
+        ok: true,
+        aiPowered: true,
+        model,
+        fallbackUsed,
+        plan
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: extractCleanErrorMessage2(err, "AI Co-Director failed to synthesize visual edits.")
+      });
+    }
+  });
+  app.post("/api/creative-ai/image", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      res.status(aiAuth.status).json({ ok: false, error: aiAuth.error });
+      return;
+    }
+    const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 1800) : "";
+    const mode = typeof req.body?.mode === "string" ? req.body.mode : "draft";
+    const aspectRatio = typeof req.body?.aspectRatio === "string" ? req.body.aspectRatio : "1:1";
+    const sourceImageBase64 = typeof req.body?.sourceImageBase64 === "string" ? req.body.sourceImageBase64 : "";
+    const maskImageBase64 = typeof req.body?.maskImageBase64 === "string" ? req.body.maskImageBase64 : "";
+    if (!prompt && mode !== "transparent" && mode !== "svg-layer") {
+      res.status(400).json({ ok: false, error: "A visual prompt is required." });
+      return;
+    }
+    if (mode === "transparent" || mode === "magic-edit" || mode === "svg-layer") {
+      const betaAi = getBetaGeminiClient(12e4);
+      if (betaAi) {
+        try {
+          if (mode === "svg-layer") {
+            const svgResp = await betaAi.interactions.create({
+              model: "gemini-nano-banana-3",
+              input: sourceImageBase64 ? [
+                { type: "image", data: sourceImageBase64.replace(/^data:image\/\w+;base64,/, ""), mime_type: "image/png" },
+                { type: "text", text: prompt || "Vectorize into crisp multi-layer scalable SVG paths" }
+              ] : prompt,
+              task: "svg_layering",
+              store: false
+            });
+            const svgText = svgResp.output_text || "";
+            if (svgText.includes("<svg")) {
+              res.json({ ok: true, aiPowered: true, model: "gemini-nano-banana-3", kind: "svg", svg: svgText });
+              return;
+            }
+          } else if (mode === "magic-edit" && sourceImageBase64 && maskImageBase64) {
+            const editResp = await betaAi.interactions.create({
+              model: "gemini-nano-banana-3",
+              input: [
+                { type: "image", data: sourceImageBase64.replace(/^data:image\/\w+;base64,/, ""), mime_type: "image/png" },
+                { type: "image", data: maskImageBase64.replace(/^data:image\/\w+;base64,/, ""), mime_type: "image/png", image_metadata: { edit_mode: "EDIT_MODE_INPAINT_INSERTION" } },
+                { type: "text", text: prompt }
+              ],
+              store: false
+            });
+            const img = extractImageOutputFromInteraction(editResp);
+            if (img) {
+              res.json({ ok: true, aiPowered: true, model: "gemini-nano-banana-3", kind: "image", dataUrl: `data:${img.mimeType};base64,${img.data}` });
+              return;
+            }
+          } else {
+            const cutoutResp = await betaAi.interactions.create({
+              model: "gemini-nano-banana-3",
+              input: sourceImageBase64 ? [
+                { type: "image", data: sourceImageBase64.replace(/^data:image\/\w+;base64,/, ""), mime_type: "image/png" },
+                { type: "text", text: prompt || "Isolate main subject on a clean transparent background" }
+              ] : prompt,
+              background: "transparent",
+              response_format: { type: "image", aspect_ratio: aspectRatio, image_size: "1K" },
+              store: false
+            });
+            const img = extractImageOutputFromInteraction(cutoutResp);
+            if (img) {
+              res.json({ ok: true, aiPowered: true, model: "gemini-nano-banana-3", kind: "image", dataUrl: `data:${img.mimeType};base64,${img.data}` });
+              return;
+            }
+          }
+        } catch {
+        }
+      }
+    }
+    try {
+      const interaction = await aiAuth.ai.interactions.create({
+        model: "gemini-3.1-flash-lite-image",
+        input: prompt || "Clean architectural vector graphic",
+        response_format: {
+          type: "image",
+          aspect_ratio: aspectRatio,
+          image_size: "1K"
+        },
+        store: false
+      });
+      const img = extractImageOutputFromInteraction(interaction);
+      if (img) {
+        res.json({
+          ok: true,
+          aiPowered: true,
+          model: "gemini-3.1-flash-lite-image",
+          kind: "image",
+          dataUrl: `data:${img.mimeType};base64,${img.data}`
+        });
+        return;
+      }
+    } catch {
+    }
+    try {
+      const { result: svgInteraction, model } = await executeGeminiWithFallback({
+        complexity: "simple",
+        speedProfile: "fast",
+        timeoutMs: 9e3,
+        run: (candidateModel) => aiAuth.ai.interactions.create({
+          model: candidateModel,
+          store: false,
+          system_instruction: 'Generate a clean, crisp, aesthetic standalone <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg"> illustration matching the prompt. Return JSON { "svg": "<svg...>" }.',
+          input: prompt || "Clean geometric brand illustration",
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: { svg: { type: "string" } },
+              required: ["svg"]
+            }
+          }
+        })
+      });
+      const parsed = JSON.parse(
+        (svgInteraction.output_text || "{}").replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim()
+      );
+      if (parsed.svg && parsed.svg.includes("<svg")) {
+        const b64 = Buffer.from(parsed.svg, "utf-8").toString("base64");
+        res.json({
+          ok: true,
+          aiPowered: true,
+          model,
+          fallbackUsed: true,
+          kind: "svg",
+          svg: parsed.svg,
+          dataUrl: `data:image/svg+xml;base64,${b64}`
+        });
+        return;
+      }
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: extractCleanErrorMessage2(err, "Creative image/SVG generation is currently unavailable.")
+      });
+      return;
+    }
+    res.status(502).json({ ok: false, error: "Could not produce visual asset." });
+  });
+  app.post("/api/creative-ai/critique", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
+    const aiAuth = await resolveAuthorizedAiClient();
+    if (!aiAuth.ok) {
+      res.status(aiAuth.status).json({ ok: false, error: aiAuth.error });
+      return;
+    }
+    const boardSummary = typeof req.body?.boardSummary === "string" ? req.body.boardSummary.slice(0, 3e3) : "";
+    const brandRules = typeof req.body?.brandRules === "string" ? req.body.brandRules.slice(0, 800) : "";
+    try {
+      const { result: interaction, model } = await executeGeminiWithFallback({
+        complexity: "standard",
+        speedProfile: "auto",
+        timeoutMs: 1e4,
+        run: (candidateModel) => aiAuth.ai.interactions.create({
+          model: candidateModel,
+          store: false,
+          system_instruction: "You are a Principal Design & Systems Critic. Score the board across WCAG contrast, Visual Hierarchy, Brand Compliance, and Clarity (0-100) and return actionable auto-fixable findings.",
+          input: `Brand Guardrails: ${brandRules || "Standard WCAG AA + clean typography"}
+Board Inventory:
+${boardSummary || "Empty board"}`,
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: {
+              type: "object",
+              properties: {
+                overallScore: { type: "number" },
+                verdict: { type: "string" },
+                findings: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      category: { type: "string", enum: ["WCAG", "Brand", "Hierarchy", "Layout"] },
+                      severity: { type: "string", enum: ["high", "medium", "low"] },
+                      title: { type: "string" },
+                      fixAction: { type: "string" }
+                    },
+                    required: ["category", "severity", "title", "fixAction"]
+                  }
+                }
+              },
+              required: ["overallScore", "verdict", "findings"]
+            }
+          }
+        })
+      });
+      const parsed = JSON.parse(
+        (interaction.output_text || "{}").replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim()
+      );
+      res.json({ ok: true, aiPowered: true, model, critique: parsed });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: extractCleanErrorMessage2(err, "Quality critique failed.")
+      });
+    }
+  });
+  app.post("/api/creative-ai/media", requireAuth("read-write"), aiAssistLimiter, async (req, res) => {
+    const betaAi = getBetaGeminiClient(3e5);
+    if (!betaAi) {
+      res.status(503).json({ ok: false, error: "GEMINI_API_KEY is required on server." });
+      return;
+    }
+    const kind = req.body?.kind === "video" ? "video" : req.body?.kind === "music" ? "music" : "tts";
+    const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 1500) : "";
+    if (!prompt) {
+      res.status(400).json({ ok: false, error: "Media prompt or script text is required." });
+      return;
+    }
+    try {
+      if (kind === "tts") {
+        const ttsResp = await betaAi.interactions.create({
+          model: "gemini-3.8-flash-tts",
+          input: prompt,
+          generation_config: {
+            speech_config: {
+              voice_config: {
+                prebuilt_voice_config: {
+                  voice_name: typeof req.body?.voiceName === "string" ? req.body.voiceName : "Kore"
+                }
+              }
+            }
+          },
+          store: false
+        });
+        const outputs = Array.isArray(ttsResp.outputs) ? ttsResp.outputs : [];
+        const audioPart = outputs.find((o) => o.type === "audio" && typeof o.data === "string");
+        if (audioPart) {
+          res.json({
+            ok: true,
+            aiPowered: true,
+            model: "gemini-3.8-flash-tts",
+            kind: "audio",
+            dataUrl: `data:${String(audioPart.mime_type || "audio/wav")};base64,${String(audioPart.data)}`
+          });
+          return;
+        }
+      } else if (kind === "music") {
+        const musicResp = await betaAi.interactions.create({
+          model: "lyria-4",
+          input: [{ type: "text", text: prompt }],
+          store: false
+        });
+        const outAudio = musicResp.output_audio;
+        if (outAudio?.data) {
+          res.json({
+            ok: true,
+            aiPowered: true,
+            model: "lyria-4",
+            kind: "audio",
+            dataUrl: `data:${outAudio.mime_type || "audio/mpeg"};base64,${outAudio.data}`
+          });
+          return;
+        }
+      } else if (kind === "video") {
+        const vidResp = await betaAi.interactions.create({
+          model: "gemini-omni-1.2-flash",
+          input: prompt,
+          background: false,
+          store: false,
+          stream: false,
+          response_format: {
+            type: "video",
+            aspect_ratio: req.body?.aspectRatio === "9:16" ? "9:16" : "16:9",
+            duration: "6s",
+            resolution: "720p"
+          }
+        });
+        const outVid = vidResp.output_video;
+        if (outVid?.data) {
+          res.json({
+            ok: true,
+            aiPowered: true,
+            model: "gemini-omni-1.2-flash",
+            kind: "video",
+            dataUrl: `data:${outVid.mime_type || "video/mp4"};base64,${outVid.data}`
+          });
+          return;
+        }
+      }
+      res.status(502).json({
+        ok: false,
+        error: `Requested ${kind} generation requires paid-tier Gemini multimodal quota or returned no output.`
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: extractCleanErrorMessage2(err, `Multimodal ${kind} generation requires paid Gemini tier or is unavailable.`)
+      });
+    }
+  });
+}
+
+// server/routes/deckLiveRoutes.ts
+import fs5 from "fs/promises";
+import path5 from "path";
+function registerDeckLiveRoutes(app, deps) {
+  const { dataDir, analyticsResetLimiter, broadcastDeckLiveRoom: broadcastDeckLiveRoom2, broadcastToRoom: broadcastToRoom2 } = deps;
+  const deckLiveFile = path5.join(dataDir, "deck-live-rooms.json");
+  const deckAnalyticsFile = path5.join(dataDir, "deck-analytics.json");
+  const deckRoomsFile = path5.join(dataDir, "deck-rooms.json");
+  async function readJsonMap(filePath) {
+    try {
+      const raw = await fs5.readFile(filePath, "utf-8");
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  async function writeJsonMap(filePath, map) {
+    await safeAtomicWriteFile(filePath, JSON.stringify(map, null, 2), 384);
+  }
+  app.post("/api/deck-live/sessions", async (req, res) => {
+    try {
+      const sessions2 = await readJsonMap(deckLiveFile);
+      const requestedId = typeof req.body?.sessionId === "string" ? req.body.sessionId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) : "";
+      const sessionId = requestedId || `live_${Math.random().toString(36).slice(2, 8)}`;
+      const existing = sessions2[sessionId];
+      const next = {
+        sessionId,
+        deckSceneId: String(req.body?.deckSceneId || existing?.deckSceneId || "scene_deck").slice(0, 120),
+        deckTitle: String(req.body?.deckTitle || existing?.deckTitle || "Live Presentation").slice(0, 160),
+        activeSlideIndex: Number.isFinite(Number(req.body?.activeSlideIndex)) ? Math.max(0, Number(req.body.activeSlideIndex)) : existing?.activeSlideIndex || 0,
+        slides: Array.isArray(req.body?.slides) ? req.body.slides.slice(0, 60) : existing?.slides || [],
+        qaQuestions: existing?.qaQuestions || [
+          {
+            id: "qa_seed_1",
+            author: "Audience Moderator",
+            text: "Welcome! Submit questions here or upvote existing questions for the presenter.",
+            upvotes: 1,
+            createdAt: (/* @__PURE__ */ new Date()).toISOString()
+          }
+        ],
+        reactions: existing?.reactions || [],
+        pollVotes: existing?.pollVotes || {},
+        participantCount: Math.max(1, existing?.participantCount || 1),
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      sessions2[sessionId] = next;
+      await writeJsonMap(deckLiveFile, sessions2);
+      broadcastToRoom2(`deck-live:${sessionId}`, { type: "deck-live:update", session: next });
+      broadcastDeckLiveRoom2(sessionId, { type: "deck-live:update", session: next });
+      res.status(201).json({ ok: true, session: next });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to start live session." });
+    }
+  });
+  app.get("/api/deck-live/:sessionId", async (req, res) => {
+    const sessionId = String(req.params.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
+    const sessions2 = await readJsonMap(deckLiveFile);
+    const found = sessions2[sessionId];
+    if (!found) {
+      res.status(404).json({ ok: false, error: "Live session not found or has ended." });
+      return;
+    }
+    res.json({ ok: true, session: found });
+  });
+  app.post("/api/deck-live/:sessionId/interact", async (req, res) => {
+    const sessionId = String(req.params.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
+    const sessions2 = await readJsonMap(deckLiveFile);
+    const session = sessions2[sessionId];
+    if (!session) {
+      res.status(404).json({ ok: false, error: "Live session not found." });
+      return;
+    }
+    const kind = typeof req.body?.kind === "string" ? req.body.kind : "";
+    const slideId = typeof req.body?.slideId === "string" ? req.body.slideId : "";
+    let alreadyVoted = false;
+    if (kind === "vote" && slideId && typeof req.body?.optionId === "string") {
+      const optionId = req.body.optionId;
+      const voterId = typeof req.body?.voterId === "string" && req.body.voterId.trim() ? req.body.voterId.trim().slice(0, 64) : "";
+      session.pollVotes = session.pollVotes || {};
+      const slideVotes = session.pollVotes[slideId] || {};
+      const prevOptionId = voterId ? slideVotes[voterId] : void 0;
+      if (voterId && prevOptionId === optionId) {
+        alreadyVoted = true;
+      } else {
+        if (voterId) {
+          slideVotes[voterId] = optionId;
+          session.pollVotes[slideId] = slideVotes;
+        }
+        session.slides = session.slides.map((s) => {
+          if (s.id !== slideId || !s.poll || typeof s.poll !== "object") return s;
+          const poll = s.poll;
+          const options = Array.isArray(poll.options) ? poll.options : [];
+          const optIdx = options.findIndex((o) => o.id === optionId);
+          const prevIdx = prevOptionId ? options.findIndex((o) => o.id === prevOptionId) : -1;
+          return {
+            ...s,
+            poll: {
+              ...poll,
+              options: options.map((o) => {
+                if (o.id === optionId) return { ...o, votes: (Number(o.votes) || 0) + 1 };
+                if (prevOptionId && o.id === prevOptionId) {
+                  return { ...o, votes: Math.max(0, (Number(o.votes) || 0) - 1) };
+                }
+                return o;
+              }),
+              ratingScores: Array.isArray(poll.ratingScores) ? poll.ratingScores.map((c, i) => {
+                if (i === optIdx) return (Number(c) || 0) + 1;
+                if (prevIdx >= 0 && i === prevIdx) return Math.max(0, (Number(c) || 0) - 1);
+                return c;
+              }) : void 0
+            }
+          };
+        });
+      }
+    } else if (kind === "word" && slideId && typeof req.body?.word === "string") {
+      const cleanWord = req.body.word.trim().replace(/\s+/g, " ").slice(0, 32);
+      if (cleanWord) {
+        session.slides = session.slides.map((s) => {
+          if (s.id !== slideId) return s;
+          const entries = Array.isArray(s.wordCloudEntries) ? s.wordCloudEntries : [];
+          const existingIdx = entries.findIndex((e) => e.word.toLowerCase() === cleanWord.toLowerCase());
+          const nextEntries = existingIdx >= 0 ? entries.map((e, i) => i === existingIdx ? { ...e, count: (Number(e.count) || 0) + 1, hidden: false } : e) : [...entries, { word: cleanWord, count: 1, hidden: false }];
+          return { ...s, wordCloudEntries: nextEntries };
+        });
+      }
+    } else if (kind === "question" && typeof req.body?.text === "string") {
+      const text = req.body.text.trim().slice(0, 240);
+      if (text) {
+        const author = typeof req.body?.author === "string" && req.body.author.trim() ? req.body.author.trim().slice(0, 48) : "Anonymous Attendee";
+        session.qaQuestions = [
+          {
+            id: `qa_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+            author,
+            text,
+            upvotes: 1,
+            createdAt: (/* @__PURE__ */ new Date()).toISOString()
+          },
+          ...session.qaQuestions
+        ].slice(0, 80);
+      }
+    } else if (kind === "upvote-question" && typeof req.body?.questionId === "string") {
+      const qid = req.body.questionId;
+      session.qaQuestions = session.qaQuestions.map(
+        (q) => q.id === qid ? { ...q, upvotes: (Number(q.upvotes) || 0) + 1 } : q
+      );
+    } else if (kind === "reaction" && typeof req.body?.emoji === "string") {
+      const emoji = req.body.emoji.slice(0, 8);
+      const author = typeof req.body?.author === "string" ? req.body.author.slice(0, 40) : "Viewer";
+      session.reactions = [
+        ...session.reactions.filter((r) => Date.now() - r.createdAt < 12e3),
+        { id: `rx_${Date.now().toString(36)}`, emoji, author, createdAt: Date.now() }
+      ].slice(-16);
+    } else if (kind === "join") {
+      session.participantCount = (session.participantCount || 1) + 1;
+    } else {
+      res.status(400).json({ ok: false, error: "Unsupported audience interaction payload." });
+      return;
+    }
+    session.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    sessions2[sessionId] = session;
+    await writeJsonMap(deckLiveFile, sessions2);
+    broadcastToRoom2(`deck-live:${sessionId}`, { type: "deck-live:update", session });
+    broadcastDeckLiveRoom2(sessionId, { type: "deck-live:update", session });
+    res.json({ ok: true, alreadyVoted, session });
+  });
+  app.post("/api/deck-live/:sessionId/presenter", async (req, res) => {
+    const sessionId = String(req.params.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
+    const sessions2 = await readJsonMap(deckLiveFile);
+    const session = sessions2[sessionId];
+    if (!session) {
+      res.status(404).json({ ok: false, error: "Live session not found." });
+      return;
+    }
+    const op = typeof req.body?.op === "string" ? req.body.op : "";
+    if (op === "set-slide" && Number.isFinite(Number(req.body?.activeSlideIndex))) {
+      session.activeSlideIndex = Math.max(
+        0,
+        Math.min(Math.max(0, session.slides.length - 1), Number(req.body.activeSlideIndex))
+      );
+    } else if (op === "pin-qa" && typeof req.body?.questionId === "string") {
+      const qid = req.body.questionId;
+      session.qaQuestions = session.qaQuestions.map((q) => ({
+        ...q,
+        pinned: q.id === qid ? !q.pinned : false
+      }));
+    } else if (op === "answer-qa" && typeof req.body?.questionId === "string") {
+      const qid = req.body.questionId;
+      session.qaQuestions = session.qaQuestions.map(
+        (q) => q.id === qid ? { ...q, answered: !q.answered, pinned: false } : q
+      );
+    } else if (op === "moderate-word" && typeof req.body?.slideId === "string" && typeof req.body?.word === "string") {
+      const targetWord = req.body.word.toLowerCase();
+      session.slides = session.slides.map((s) => {
+        if (s.id !== req.body.slideId || !Array.isArray(s.wordCloudEntries)) return s;
+        return {
+          ...s,
+          wordCloudEntries: s.wordCloudEntries.map(
+            (w) => w.word.toLowerCase() === targetWord ? { ...w, hidden: !w.hidden } : w
+          )
+        };
+      });
+    } else if (op === "reveal-quiz" && typeof req.body?.slideId === "string") {
+      session.slides = session.slides.map((s) => {
+        if (s.id !== req.body.slideId || !s.poll || typeof s.poll !== "object") return s;
+        const poll = s.poll;
+        return { ...s, poll: { ...poll, revealed: !poll.revealed } };
+      });
+    } else if (op === "launch-poll" && typeof req.body?.slideId === "string") {
+      const question = String(req.body?.question || "Quick Pulse: Where should we focus next?").trim().slice(0, 180);
+      const rawOptions = Array.isArray(req.body?.options) ? req.body.options : ["Velocity", "Reliability", "Ecosystem"];
+      const cleanOpts = rawOptions.map((o, idx) => ({
+        id: `lp_${Date.now().toString(36)}_${idx}`,
+        label: String(o || `Option ${idx + 1}`).trim().slice(0, 80),
+        votes: 0
+      })).filter((o) => Boolean(o.label)).slice(0, 5);
+      if (cleanOpts.length >= 2) {
+        session.pollVotes = session.pollVotes || {};
+        delete session.pollVotes[req.body.slideId];
+        session.slides = session.slides.map((s) => {
+          if (s.id !== req.body.slideId) return s;
+          return {
+            ...s,
+            layout: "comparison",
+            leftColumnTitle: s.leftColumnTitle || "Approach A",
+            leftColumnBullets: Array.isArray(s.leftColumnBullets) && s.leftColumnBullets.length > 0 ? s.leftColumnBullets : ["Fast initial rollout", "Lower upfront cost"],
+            rightColumnTitle: s.rightColumnTitle || "Approach B",
+            rightColumnBullets: Array.isArray(s.rightColumnBullets) && s.rightColumnBullets.length > 0 ? s.rightColumnBullets : ["Higher long-term scale", "Enterprise ready"],
+            poll: {
+              enabled: true,
+              kind: "multiple",
+              question,
+              options: cleanOpts
+            }
+          };
+        });
+      }
+    } else {
+      res.status(400).json({ ok: false, error: "Unsupported presenter operation." });
+      return;
+    }
+    session.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    sessions2[sessionId] = session;
+    await writeJsonMap(deckLiveFile, sessions2);
+    broadcastToRoom2(`deck-live:${sessionId}`, { type: "deck-live:update", session });
+    broadcastDeckLiveRoom2(sessionId, { type: "deck-live:update", session });
+    res.json({ ok: true, session });
+  });
+  app.post("/api/deck-analytics/:deckId/event", async (req, res) => {
+    try {
+      const deckId = String(req.params.deckId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
+      if (!deckId) {
+        res.status(400).json({ ok: false, error: "Invalid deckId." });
+        return;
+      }
+      const all = await readJsonMap(deckAnalyticsFile);
+      const rec = all[deckId] || { deckId, events: [] };
+      const source = req.body?.source === "Review Room" || req.body?.source === "Audience Live" ? req.body.source : "Presenter";
+      rec.events.push({
+        viewerId: String(req.body?.viewerId || "anon").slice(0, 48),
+        source,
+        slideId: String(req.body?.slideId || "slide_1").slice(0, 64),
+        slideTitle: String(req.body?.slideTitle || "Untitled Slide").slice(0, 120),
+        slideIdx: Math.max(0, Number(req.body?.slideIdx) || 0),
+        dwellSec: Math.max(1, Math.min(3600, Math.round(Number(req.body?.dwellSec) || 1))),
+        ts: Date.now()
+      });
+      if (rec.events.length > 500) {
+        rec.events = rec.events.slice(-500);
+      }
+      all[deckId] = rec;
+      await writeJsonMap(deckAnalyticsFile, all);
+      res.status(201).json({ ok: true, totalEvents: rec.events.length });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to record analytics." });
+    }
+  });
+  app.get("/api/deck-analytics/:deckId", async (req, res) => {
+    const deckId = String(req.params.deckId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
+    const all = await readJsonMap(deckAnalyticsFile);
+    const rec = all[deckId] || { deckId, events: [] };
+    const viewersMap = /* @__PURE__ */ new Map();
+    const slideMap = /* @__PURE__ */ new Map();
+    for (const ev of rec.events) {
+      const v = viewersMap.get(ev.viewerId) || {
+        viewerLabel: `Viewer ${ev.viewerId.slice(-4).toUpperCase()}`,
+        source: ev.source,
+        startedAt: ev.ts,
+        slideSet: /* @__PURE__ */ new Set(),
+        dwellSec: 0
+      };
+      v.slideSet.add(ev.slideId);
+      v.dwellSec += ev.dwellSec;
+      viewersMap.set(ev.viewerId, v);
+      const s = slideMap.get(ev.slideId) || {
+        slideId: ev.slideId,
+        slideTitle: ev.slideTitle,
+        slideIdx: ev.slideIdx,
+        viewers: /* @__PURE__ */ new Set(),
+        totalDwell: 0
+      };
+      s.slideTitle = ev.slideTitle || s.slideTitle;
+      s.slideIdx = ev.slideIdx;
+      s.viewers.add(ev.viewerId);
+      s.totalDwell += ev.dwellSec;
+      slideMap.set(ev.slideId, s);
+    }
+    const uniqueViewers = viewersMap.size;
+    const perSlideRaw = Array.from(slideMap.values()).sort((a, b) => a.slideIdx - b.slideIdx);
+    const maxSlideIdx = perSlideRaw.length > 0 ? Math.max(...perSlideRaw.map((s) => s.slideIdx)) : 0;
+    const perSlide = perSlideRaw.map((s) => {
+      const views = s.viewers.size;
+      return {
+        slideId: s.slideId,
+        slideTitle: s.slideTitle,
+        views,
+        avgDwellSec: views > 0 ? Math.round(s.totalDwell / views) : 0,
+        dropoffPct: uniqueViewers > 0 ? Math.max(0, Math.round((uniqueViewers - views) / uniqueViewers * 100)) : 0
+      };
+    });
+    const totalDwellAll = Array.from(viewersMap.values()).reduce((sum, v) => sum + v.dwellSec, 0);
+    const avgTotalDwellSec = uniqueViewers > 0 ? Math.round(totalDwellAll / uniqueViewers) : 0;
+    const expectedSlidesForCompletion = Math.max(
+      1,
+      perSlideRaw.length > 0 ? maxSlideIdx + 1 : 0,
+      Number(req.query.totalSlides) || 0
+    );
+    const completedViewers = Array.from(viewersMap.values()).filter(
+      (v) => v.slideSet.size >= expectedSlidesForCompletion
+    ).length;
+    res.json({
+      ok: true,
+      summary: {
+        deckId,
+        totalViews: rec.events.length,
+        uniqueViewers,
+        completionRatePct: uniqueViewers > 0 ? Math.min(100, Math.round(completedViewers / uniqueViewers * 100)) : 0,
+        avgTotalDwellSec,
+        perSlide,
+        recentSessions: Array.from(viewersMap.values()).slice(-8).reverse().map((v) => ({
+          viewerLabel: v.viewerLabel,
+          source: v.source,
+          startedAt: new Date(v.startedAt).toISOString(),
+          slidesViewed: v.slideSet.size,
+          dwellSec: v.dwellSec
+        }))
+      }
+    });
+  });
+  app.delete("/api/deck-analytics/:deckId", analyticsResetLimiter, async (req, res) => {
+    const deckId = String(req.params.deckId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
+    const all = await readJsonMap(deckAnalyticsFile);
+    delete all[deckId];
+    await writeJsonMap(deckAnalyticsFile, all);
+    res.json({ ok: true });
+  });
+  app.post("/api/deck-rooms", async (req, res) => {
+    try {
+      const rooms = await readJsonMap(deckRoomsFile);
+      const roomId = String(req.body?.roomId || `room_${Date.now().toString(36)}`).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      const existing = rooms[roomId];
+      const record = {
+        roomId,
+        deckSceneId: String(req.body?.deckSceneId || "").slice(0, 100),
+        deckTitle: String(req.body?.deckTitle || "Executive Review Room").slice(0, 160),
+        config: req.body?.config && typeof req.body.config === "object" ? req.body.config : {},
+        deckState: req.body?.deckState && typeof req.body.deckState === "object" ? req.body.deckState : {},
+        linkedBoards: Array.isArray(req.body?.linkedBoards) ? req.body.linkedBoards.slice(0, 12) : [],
+        comments: existing?.comments || [],
+        approval: existing?.approval || { status: "pending", updatedAt: (/* @__PURE__ */ new Date()).toISOString() },
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      rooms[roomId] = record;
+      await writeJsonMap(deckRoomsFile, rooms);
+      res.status(201).json({ ok: true, room: record });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to publish review room." });
+    }
+  });
+  app.get("/api/deck-rooms/:roomId", async (req, res) => {
+    const roomId = String(req.params.roomId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+    const rooms = await readJsonMap(deckRoomsFile);
+    const found = rooms[roomId];
+    if (!found) {
+      res.status(404).json({ ok: false, error: "Review Room not found." });
+      return;
+    }
+    res.json({
+      ok: true,
+      room: {
+        ...found,
+        comments: found.comments || [],
+        approval: found.approval || { status: "pending", updatedAt: found.updatedAt }
+      }
+    });
+  });
+  app.post("/api/deck-rooms/:roomId/comment", async (req, res) => {
+    const roomId = String(req.params.roomId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+    const rooms = await readJsonMap(deckRoomsFile);
+    const room = rooms[roomId];
+    if (!room) {
+      res.status(404).json({ ok: false, error: "Review Room not found." });
+      return;
+    }
+    room.comments = room.comments || [];
+    if (req.body?.action === "toggle-resolve" && typeof req.body?.commentId === "string") {
+      room.comments = room.comments.map(
+        (c) => c.id === req.body.commentId ? { ...c, resolved: !c.resolved } : c
+      );
+    } else {
+      const text = String(req.body?.text || "").trim().slice(0, 400);
+      if (!text) {
+        res.status(400).json({ ok: false, error: "Comment text is required." });
+        return;
+      }
+      const nextComment = {
+        id: `rmc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+        slideId: String(req.body?.slideId || "slide_1").slice(0, 64),
+        slideIdx: Number.isFinite(Number(req.body?.slideIdx)) ? Number(req.body.slideIdx) : void 0,
+        author: String(req.body?.author || "Stakeholder").trim().slice(0, 60) || "Stakeholder",
+        text,
+        xPct: Number.isFinite(Number(req.body?.xPct)) ? Math.max(4, Math.min(96, Number(req.body.xPct))) : void 0,
+        yPct: Number.isFinite(Number(req.body?.yPct)) ? Math.max(6, Math.min(94, Number(req.body.yPct))) : void 0,
+        resolved: false,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      room.comments = [...room.comments, nextComment].slice(-120);
+    }
+    room.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    rooms[roomId] = room;
+    await writeJsonMap(deckRoomsFile, rooms);
+    res.json({ ok: true, room });
+  });
+  app.post("/api/deck-rooms/:roomId/approval", async (req, res) => {
+    const roomId = String(req.params.roomId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+    const rooms = await readJsonMap(deckRoomsFile);
+    const room = rooms[roomId];
+    if (!room) {
+      res.status(404).json({ ok: false, error: "Review Room not found." });
+      return;
+    }
+    const status = req.body?.status === "approved" || req.body?.status === "changes_requested" ? req.body.status : "pending";
+    room.approval = {
+      status,
+      reviewer: String(req.body?.reviewer || "Executive Reviewer").trim().slice(0, 60) || "Executive Reviewer",
+      note: typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 240) : "",
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    room.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    rooms[roomId] = room;
+    await writeJsonMap(deckRoomsFile, rooms);
+    res.json({ ok: true, room });
+  });
+  return {
+    getLiveSession: async (sessionId) => {
+      const sessions2 = await readJsonMap(deckLiveFile);
+      return sessions2[sessionId];
+    }
+  };
+}
+
+// server/routes/phase1ApiRoutes.ts
+import crypto3 from "node:crypto";
+import fs6 from "node:fs/promises";
+import path6 from "node:path";
+
+// src/utils/eraserPhase1Core.ts
+var LINK_ACCESS_MODES = [
+  "no-link-access",
+  "anyone-with-link-can-edit",
+  "publicly-viewable",
+  "publicly-editable",
+  "sso-readable",
+  "sso-editable"
+];
+var MAX_FOLDER_DEPTH = 1;
+var PLAN_LIMITS = {
+  free: {
+    maxActiveFiles: 3,
+    allowsPrivateFiles: false,
+    monthlyCreditsPerMember: 3,
+    maxGitRepos: 0,
+    maxDataSources: 0,
+    maxRowsPerModel: 0,
+    versionRetentionDays: 7,
+    allowsApiTokens: false,
+    allowsCustomIcons: false,
+    allowsPaidExports: false,
+    allowsSso: false,
+    allowsScim: false,
+    allowsAuditLogsApi: false,
+    allowsUsageReportsApi: false,
+    watermarkExports: true
+  },
+  starter_legacy: {
+    maxActiveFiles: null,
+    allowsPrivateFiles: true,
+    monthlyCreditsPerMember: 50,
+    maxGitRepos: 1,
+    maxDataSources: 0,
+    maxRowsPerModel: 0,
+    versionRetentionDays: 30,
+    allowsApiTokens: false,
+    allowsCustomIcons: false,
+    allowsPaidExports: true,
+    allowsSso: false,
+    allowsScim: false,
+    allowsAuditLogsApi: false,
+    allowsUsageReportsApi: false,
+    watermarkExports: false
+  },
+  business: {
+    maxActiveFiles: null,
+    allowsPrivateFiles: true,
+    monthlyCreditsPerMember: 100,
+    maxGitRepos: 1,
+    maxDataSources: 1,
+    maxRowsPerModel: 1e3,
+    versionRetentionDays: 90,
+    allowsApiTokens: true,
+    allowsCustomIcons: true,
+    allowsPaidExports: true,
+    allowsSso: false,
+    allowsScim: false,
+    allowsAuditLogsApi: false,
+    allowsUsageReportsApi: false,
+    watermarkExports: false
+  },
+  business_plus: {
+    maxActiveFiles: null,
+    allowsPrivateFiles: true,
+    monthlyCreditsPerMember: 250,
+    maxGitRepos: 3,
+    maxDataSources: 3,
+    maxRowsPerModel: 5e3,
+    versionRetentionDays: 365,
+    allowsApiTokens: true,
+    allowsCustomIcons: true,
+    allowsPaidExports: true,
+    allowsSso: true,
+    allowsScim: false,
+    allowsAuditLogsApi: false,
+    allowsUsageReportsApi: false,
+    watermarkExports: false
+  },
+  enterprise: {
+    maxActiveFiles: null,
+    allowsPrivateFiles: true,
+    monthlyCreditsPerMember: null,
+    maxGitRepos: null,
+    maxDataSources: null,
+    maxRowsPerModel: null,
+    versionRetentionDays: null,
+    allowsApiTokens: true,
+    allowsCustomIcons: true,
+    allowsPaidExports: true,
+    allowsSso: true,
+    allowsScim: true,
+    allowsAuditLogsApi: true,
+    allowsUsageReportsApi: true,
+    watermarkExports: false
+  }
+};
+function sanitizeUserThemeMode(raw) {
+  if (raw === "light" || raw === "dark" || raw === "system") return raw;
+  return "system";
+}
+function sanitizeDiagramFormat(raw) {
+  return raw === "code" ? "code" : "freeform";
+}
+function isValidLinkAccessMode(raw) {
+  return typeof raw === "string" && LINK_ACCESS_MODES.includes(raw);
+}
+function normalizeTeamRole(rawRole) {
+  const s = String(rawRole || "").trim().toLowerCase();
+  if (s === "owner" || s === "admin") return "admin";
+  if (s === "viewer" || s === "guest" || s === "accountant (free seat)") return "guest";
+  return "member";
+}
+function computeFolderDepth(folderId, folders) {
+  const byId = /* @__PURE__ */ new Map();
+  for (const f of folders) byId.set(f.id, f);
+  let depth = 0;
+  let current = byId.get(folderId);
+  const visited = /* @__PURE__ */ new Set([folderId]);
+  while (current?.parentId) {
+    const pid = current.parentId;
+    if (visited.has(pid)) {
+      return Number.POSITIVE_INFINITY;
+    }
+    visited.add(pid);
+    const parent = byId.get(pid);
+    if (!parent) break;
+    depth += 1;
+    current = parent;
+  }
+  return depth;
+}
+function validateFolderParent(folders, candidateParentId, selfId) {
+  const pid = typeof candidateParentId === "string" ? candidateParentId.trim() : "";
+  if (!pid) {
+    return { ok: true, parentId: "", depth: 0 };
+  }
+  if (selfId && pid === selfId) {
+    return { ok: false, error: "A folder cannot be nested inside itself." };
+  }
+  const byId = /* @__PURE__ */ new Map();
+  for (const f of folders) byId.set(f.id, f);
+  const parent = byId.get(pid);
+  if (!parent) {
+    return { ok: false, error: `Parent folder "${pid}" was not found.` };
+  }
+  if (selfId) {
+    let cursor = parent;
+    const seen = /* @__PURE__ */ new Set();
+    while (cursor?.parentId) {
+      if (cursor.parentId === selfId) {
+        return { ok: false, error: "Cannot move a folder into one of its own subfolders." };
+      }
+      if (seen.has(cursor.parentId)) break;
+      seen.add(cursor.parentId);
+      cursor = byId.get(cursor.parentId);
+    }
+  }
+  const parentDepth = computeFolderDepth(pid, folders);
+  if (!Number.isFinite(parentDepth)) {
+    return { ok: false, error: "Folder hierarchy contains a cycle." };
+  }
+  const newDepth = parentDepth + 1;
+  if (newDepth > MAX_FOLDER_DEPTH) {
+    return {
+      ok: false,
+      error: "Folders support at most 2 nesting levels (root folder and one subfolder level)."
+    };
+  }
+  if (selfId) {
+    const hasChild = folders.some((f) => f.parentId === selfId);
+    if (hasChild && newDepth >= MAX_FOLDER_DEPTH) {
+      return {
+        ok: false,
+        error: "Cannot nest a folder that already contains subfolders beyond 2 levels."
+      };
+    }
+  }
+  return { ok: true, parentId: pid, depth: newDepth };
+}
+function evaluateFileDeleteAction(file, permanent) {
+  const archived = Boolean(file.isArchived || file.isTrashed);
+  if (permanent) {
+    if (!archived) {
+      return {
+        ok: false,
+        status: 409,
+        error: "Files must be archived before they can be permanently deleted."
+      };
+    }
+    return { ok: true, action: "delete" };
+  }
+  return { ok: true, action: "archive" };
+}
+function canCreateActiveFileForPlan(plan, activeFileCount) {
+  const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.free;
+  if (limits.maxActiveFiles !== null && activeFileCount >= limits.maxActiveFiles) {
+    return {
+      ok: false,
+      status: 402,
+      error: `Your ${plan} plan supports up to ${limits.maxActiveFiles} active files (Canvas and Map combined). Archive a file or upgrade to create more.`
+    };
+  }
+  return { ok: true };
+}
+function toTimestamp(val) {
+  if (typeof val === "number" && Number.isFinite(val)) return val;
+  if (typeof val === "string") {
+    const parsed = Date.parse(val);
+    if (Number.isFinite(parsed)) return parsed;
+    const num = Number(val);
+    if (Number.isFinite(num)) return num;
+  }
+  return 0;
+}
+function paginateWorkspaceFiles(rawFiles, query = {}) {
+  const limitRaw = Number(query.limit);
+  const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(500, Math.max(1, Math.floor(limitRaw))) : 100;
+  const sort = query.sort === "createdAt" || query.sort === "-createdAt" || query.sort === "updatedAt" || query.sort === "-updatedAt" ? query.sort : "-updatedAt";
+  const authorFilter = query.author?.trim().toLowerCase() || "";
+  const filtered = rawFiles.filter((file) => {
+    const archived = Boolean(file.isArchived || file.isTrashed);
+    if (!query.includeArchived && archived) return false;
+    if (query.folderId !== void 0 && query.folderId !== "" && String(file.folderId || "") !== query.folderId) {
+      return false;
+    }
+    if (query.type) {
+      const fileType = file.type === "map" || file.appType === "atlas" ? "map" : "canvas";
+      if (fileType !== query.type) return false;
+    }
+    if (authorFilter) {
+      const candidate = String(file.authorName || file.authorId || "").toLowerCase();
+      if (!candidate.includes(authorFilter)) return false;
+    }
+    return true;
+  });
+  const field = sort.replace(/^-/, "");
+  const desc = sort.startsWith("-");
+  filtered.sort((a, b) => {
+    const ta = toTimestamp(a[field] ?? a.updatedAt);
+    const tb = toTimestamp(b[field] ?? b.updatedAt);
+    if (ta !== tb) return desc ? tb - ta : ta - tb;
+    return String(a.id || "").localeCompare(String(b.id || ""));
+  });
+  let startIdx = 0;
+  if (query.cursor) {
+    try {
+      const decoded = JSON.parse(Buffer.from(query.cursor, "base64url").toString("utf-8"));
+      if (typeof decoded.offset === "number" && Number.isFinite(decoded.offset) && decoded.offset >= 0) {
+        startIdx = Math.floor(decoded.offset);
+      }
+    } catch {
+      startIdx = 0;
+    }
+  }
+  const slice = filtered.slice(startIdx, startIdx + limit);
+  const nextOffset = startIdx + slice.length;
+  const nextCursor = nextOffset < filtered.length ? Buffer.from(JSON.stringify({ offset: nextOffset })).toString("base64url") : null;
+  return {
+    items: slice,
+    total: filtered.length,
+    nextCursor
+  };
+}
+function projectSceneToApiFile(raw) {
+  const createdIso = typeof raw.createdAt === "string" && raw.createdAt ? raw.createdAt : new Date(toTimestamp(raw.createdAt) || Date.now()).toISOString();
+  const updatedIso = typeof raw.updatedAt === "string" && raw.updatedAt ? raw.updatedAt : new Date(toTimestamp(raw.updatedAt) || Date.now()).toISOString();
+  const shareMode = String(raw.shareMode || "private");
+  const inferredLinkAccess = isValidLinkAccessMode(raw.linkAccess) ? raw.linkAccess : shareMode === "edit" ? "publicly-editable" : shareMode === "view" ? "publicly-viewable" : "no-link-access";
+  const isArchived = Boolean(raw.isArchived || raw.isTrashed);
+  const type = raw.type === "map" || raw.appType === "atlas" ? "map" : "canvas";
+  const diagrams = Array.isArray(raw.diagrams) ? raw.diagrams : [];
+  return {
+    id: String(raw.id || ""),
+    title: String(raw.title || "Untitled File"),
+    type,
+    appType: typeof raw.appType === "string" ? raw.appType : "sketch",
+    folderId: typeof raw.folderId === "string" ? raw.folderId : "",
+    authorId: typeof raw.ownerId === "string" ? raw.ownerId : void 0,
+    authorName: typeof raw.authorName === "string" ? raw.authorName : "Workspace Member",
+    isPrivate: Boolean(raw.isPrivate ?? shareMode === "private"),
+    isArchived,
+    archivedAt: isArchived ? typeof raw.archivedAt === "string" ? raw.archivedAt : updatedIso : null,
+    linkAccess: inferredLinkAccess,
+    documentMarkdown: typeof raw.proposalMarkdown === "string" ? raw.proposalMarkdown : void 0,
+    diagrams,
+    elementCount: Array.isArray(raw.elements) ? raw.elements.length : 0,
+    createdAt: createdIso,
+    updatedAt: updatedIso
+  };
+}
+
+// server/routes/phase1ApiRoutes.ts
+function safeAsync(fn) {
+  return (req, res, next) => {
+    void fn(req, res).catch(next);
+  };
+}
+var VALID_DIAGRAM_TYPES = /* @__PURE__ */ new Set([
+  "freeform-diagram",
+  "cloud-architecture-diagram",
+  "flowchart-diagram",
+  "entity-relationship-diagram",
+  "sequence-diagram",
+  "bpmn-diagram"
+]);
+function normalizeWorkspacePayload(raw) {
+  return {
+    version: 1,
+    updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString(),
+    scenes: Array.isArray(raw?.scenes) ? [...raw.scenes] : [],
+    folders: Array.isArray(raw?.folders) ? [...raw.folders] : [],
+    libraries: Array.isArray(raw?.libraries) ? [...raw.libraries] : [],
+    folderContexts: raw?.folderContexts && typeof raw.folderContexts === "object" ? { ...raw.folderContexts } : {},
+    ...Array.isArray(raw?.projectSpaces) ? { projectSpaces: [...raw.projectSpaces] } : {},
+    ...Array.isArray(raw?.notifications) ? { notifications: [...raw.notifications] } : {}
+  };
+}
+function getSceneArray(ws) {
+  return ws.scenes.filter((s) => Boolean(s && typeof s === "object"));
+}
+function getFolderArray(ws) {
+  return ws.folders.filter((f) => Boolean(f && typeof f === "object" && typeof f.id === "string"));
+}
+function getActorPlan() {
+  const raw = String(process.env.WORKSPACE_PLAN_TIER || "business").trim().toLowerCase();
+  if (raw === "free" || raw === "business" || raw === "business_plus" || raw === "enterprise" || raw === "starter_legacy") {
+    return raw;
+  }
+  return "business";
+}
+function registerPhase1ApiRoutes(app, deps) {
+  const {
+    dataDir,
+    requireAuth,
+    governanceStore,
+    readPersistedWorkspace,
+    writePersistedWorkspace
+  } = deps;
+  const profilesFile = path6.join(dataDir, "user-profiles.json");
+  const teamSettingsFile = path6.join(dataDir, "team-settings.json");
+  async function readJsonMap(filePath) {
+    try {
+      const raw = await fs6.readFile(filePath, "utf-8");
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  async function writeJsonMap(filePath, data) {
+    await safeAtomicWriteFile(filePath, JSON.stringify(data, null, 2), 384);
+  }
+  app.get("/api/me", requireAuth("read"), safeAsync(async (req, res) => {
+    const auth = req.velumAuth;
+    if (!auth) {
+      res.status(401).json({ ok: false, error: "Authentication required." });
+      return;
+    }
+    const profiles = await readJsonMap(profilesFile);
+    const existing = profiles[auth.uid];
+    const profile = existing || {
+      uid: auth.uid,
+      displayName: auth.actor || "Workspace Member",
+      email: auth.email || "",
+      authProvider: auth.kind === "firebase" ? "google" : auth.kind === "guest-session" ? "guest" : "password",
+      themeMode: "system",
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    const gov = await governanceStore.getPublicSnapshot();
+    const matchedMember = auth.email ? gov.members.find((m) => m.email.toLowerCase() === auth.email.toLowerCase()) : void 0;
+    res.json({
+      ok: true,
+      user: profile,
+      role: matchedMember ? normalizeTeamRole(matchedMember.role) : auth.scope === "admin" ? "admin" : "member",
+      plan: getActorPlan()
+    });
+  }));
+  app.patch("/api/me", requireAuth("read-write"), safeAsync(async (req, res) => {
+    const auth = req.velumAuth;
+    if (!auth) {
+      res.status(401).json({ ok: false, error: "Authentication required." });
+      return;
+    }
+    const profiles = await readJsonMap(profilesFile);
+    const prev = profiles[auth.uid];
+    const nextDisplayName = typeof req.body?.displayName === "string" && req.body.displayName.trim() ? req.body.displayName.trim().slice(0, 120) : prev?.displayName || auth.actor || "Workspace Member";
+    const nextThemeMode = req.body?.themeMode !== void 0 ? sanitizeUserThemeMode(req.body.themeMode) : prev?.themeMode || "system";
+    const next = {
+      uid: auth.uid,
+      displayName: nextDisplayName,
+      email: prev?.email || auth.email || "",
+      avatarUrl: typeof req.body?.avatarUrl === "string" && req.body.avatarUrl.startsWith("https://") ? req.body.avatarUrl.slice(0, 500) : prev?.avatarUrl,
+      authProvider: prev?.authProvider || (auth.kind === "firebase" ? "google" : auth.kind === "guest-session" ? "guest" : "password"),
+      themeMode: nextThemeMode,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    profiles[auth.uid] = next;
+    await writeJsonMap(profilesFile, profiles);
+    res.json({ ok: true, user: next });
+  }));
+  app.get("/api/teams", requireAuth("read"), async (_req, res) => {
+    const gov = await governanceStore.getPublicSnapshot();
+    const overrides = await readJsonMap(teamSettingsFile);
+    const plan = getActorPlan();
+    const orgName = gov.policies.domainCaptureEnabled && gov.policies.verifiedDomain ? gov.policies.verifiedDomain : "Calque Workspace Org";
+    const teams = gov.teams.map((t) => {
+      const ov = overrides[t.id] || {};
+      return {
+        id: t.id,
+        name: t.name,
+        description: t.description || "",
+        organization: {
+          id: "org_primary",
+          name: orgName,
+          slug: "calque-primary",
+          createdAt: t.createdAt
+        },
+        defaultDiagramFormat: sanitizeDiagramFormat(ov.defaultDiagramFormat),
+        allowedEmailDomain: ov.allowedEmailDomain !== void 0 ? ov.allowedEmailDomain : gov.policies.verifiedDomain || null,
+        autoJoinEnabled: ov.autoJoinEnabled !== void 0 ? Boolean(ov.autoJoinEnabled) : Boolean(gov.policies.domainCaptureEnabled),
+        memberEmails: Array.isArray(t.memberEmails) ? t.memberEmails : [],
+        plan,
+        createdAt: t.createdAt
+      };
+    });
+    res.json({ ok: true, teams, limits: PLAN_LIMITS[plan] });
+  });
+  app.patch("/api/teams/:teamId", requireAuth("admin"), async (req, res) => {
+    const teamId = String(req.params.teamId || "").trim();
+    const gov = await governanceStore.getPublicSnapshot();
+    if (!gov.teams.some((t) => t.id === teamId)) {
+      res.status(404).json({ ok: false, error: "Team not found." });
+      return;
+    }
+    const overrides = await readJsonMap(teamSettingsFile);
+    const prev = overrides[teamId] || {};
+    const next = {
+      defaultDiagramFormat: req.body?.defaultDiagramFormat !== void 0 ? sanitizeDiagramFormat(req.body.defaultDiagramFormat) : prev.defaultDiagramFormat || "freeform",
+      allowedEmailDomain: req.body?.allowedEmailDomain === null ? null : typeof req.body?.allowedEmailDomain === "string" ? req.body.allowedEmailDomain.trim().toLowerCase().replace(/^@+/, "").slice(0, 120) || null : prev.allowedEmailDomain ?? null,
+      autoJoinEnabled: typeof req.body?.autoJoinEnabled === "boolean" ? req.body.autoJoinEnabled : Boolean(prev.autoJoinEnabled)
+    };
+    overrides[teamId] = next;
+    await writeJsonMap(teamSettingsFile, overrides);
+    res.json({ ok: true, teamId, settings: next });
+  });
+  app.get("/api/folders", requireAuth("read"), async (_req, res) => {
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    res.json({ ok: true, folders: getFolderArray(ws) });
+  });
+  app.post("/api/folders", requireAuth("read-write"), async (req, res) => {
+    const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 100) : "";
+    if (!name) {
+      res.status(400).json({ ok: false, error: "Folder name is required." });
+      return;
+    }
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const folders = getFolderArray(ws);
+    const parentCheck = validateFolderParent(folders, req.body?.parentId);
+    if (!parentCheck.ok) {
+      res.status(400).json({ ok: false, error: parentCheck.error });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const created = {
+      id: `folder_${crypto3.randomBytes(6).toString("hex")}`,
+      name,
+      parentId: parentCheck.parentId,
+      color: typeof req.body?.color === "string" ? req.body.color.slice(0, 24) : "#4f46e5",
+      iconName: typeof req.body?.iconName === "string" ? req.body.iconName.slice(0, 40) : "folder",
+      createdAt: now,
+      updatedAt: now
+    };
+    ws.folders.push(created);
+    ws.updatedAt = now;
+    await writePersistedWorkspace(ws);
+    res.status(201).json({ ok: true, folder: created, depth: parentCheck.depth });
+  });
+  app.get("/api/folders/:folderId", requireAuth("read"), async (req, res) => {
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const found = getFolderArray(ws).find((f) => f.id === req.params.folderId);
+    if (!found) {
+      res.status(404).json({ ok: false, error: "Folder not found." });
+      return;
+    }
+    res.json({ ok: true, folder: found });
+  });
+  app.put("/api/folders/:folderId", requireAuth("read-write"), async (req, res) => {
+    const folderId = String(req.params.folderId || "");
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const folders = getFolderArray(ws);
+    const idx = folders.findIndex((f) => f.id === folderId);
+    if (idx < 0) {
+      res.status(404).json({ ok: false, error: "Folder not found." });
+      return;
+    }
+    const current = folders[idx];
+    let nextParentId = current.parentId || "";
+    if (req.body?.parentId !== void 0) {
+      const parentCheck = validateFolderParent(folders, req.body.parentId, folderId);
+      if (!parentCheck.ok) {
+        res.status(400).json({ ok: false, error: parentCheck.error });
+        return;
+      }
+      nextParentId = parentCheck.parentId;
+    }
+    const updated = {
+      ...current,
+      name: typeof req.body?.name === "string" && req.body.name.trim() ? req.body.name.trim().slice(0, 100) : current.name,
+      parentId: nextParentId,
+      color: typeof req.body?.color === "string" ? req.body.color.slice(0, 24) : current.color,
+      iconName: typeof req.body?.iconName === "string" ? req.body.iconName.slice(0, 40) : current.iconName,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    folders[idx] = updated;
+    ws.folders = folders;
+    ws.updatedAt = updated.updatedAt;
+    await writePersistedWorkspace(ws);
+    res.json({ ok: true, folder: updated });
+  });
+  app.delete("/api/folders/:folderId", requireAuth("read-write"), async (req, res) => {
+    const folderId = String(req.params.folderId || "");
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const folders = getFolderArray(ws);
+    const target = folders.find((f) => f.id === folderId);
+    if (!target) {
+      res.status(404).json({ ok: false, error: "Folder not found." });
+      return;
+    }
+    ws.folders = folders.filter((f) => f.id !== folderId).map((f) => f.parentId === folderId ? { ...f, parentId: "" } : f);
+    ws.scenes = getSceneArray(ws).map(
+      (sc) => sc.folderId === folderId ? { ...sc, folderId: "" } : sc
+    );
+    ws.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    await writePersistedWorkspace(ws);
+    res.json({ ok: true, deletedFolderId: folderId });
+  });
+  app.get("/api/files", requireAuth("read"), async (req, res) => {
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const projected = getSceneArray(ws).map(projectSceneToApiFile);
+    const sort = typeof req.query.sort === "string" ? req.query.sort : "-updatedAt";
+    const type = req.query.type === "canvas" || req.query.type === "map" ? req.query.type : void 0;
+    const page = paginateWorkspaceFiles(projected, {
+      folderId: typeof req.query.folderId === "string" ? req.query.folderId : void 0,
+      author: typeof req.query.author === "string" ? req.query.author : void 0,
+      type,
+      includeArchived: req.query.includeArchived === "true" || req.query.archived === "true",
+      sort,
+      limit: req.query.limit ? Number(req.query.limit) : 100,
+      cursor: typeof req.query.cursor === "string" ? req.query.cursor : void 0
+    });
+    res.json({ ok: true, files: page.items, total: page.total, nextCursor: page.nextCursor });
+  });
+  app.post("/api/files", requireAuth("read-write"), async (req, res) => {
+    const title = typeof req.body?.title === "string" ? req.body.title.trim().slice(0, 160) : "";
+    if (!title) {
+      res.status(400).json({ ok: false, error: "File title is required." });
+      return;
+    }
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const scenes = getSceneArray(ws);
+    const activeCount = scenes.filter((s) => !s.isArchived && !s.isTrashed).length;
+    const quota = canCreateActiveFileForPlan(getActorPlan(), activeCount);
+    if (!quota.ok) {
+      res.status(quota.status).json({ ok: false, error: quota.error });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const type = req.body?.type === "map" ? "map" : "canvas";
+    const linkAccess = isValidLinkAccessMode(req.body?.linkAccess) ? req.body.linkAccess : "no-link-access";
+    const id = `file_${crypto3.randomBytes(6).toString("hex")}`;
+    const newScene = {
+      id,
+      title,
+      type,
+      appType: type === "map" ? "atlas" : typeof req.body?.appType === "string" ? req.body.appType : "sketch",
+      folderId: typeof req.body?.folderId === "string" ? req.body.folderId : "",
+      ownerId: req.velumAuth?.uid || "local",
+      authorName: req.velumAuth?.actor || "Workspace Member",
+      isPrivate: Boolean(req.body?.isPrivate ?? linkAccess === "no-link-access"),
+      isArchived: false,
+      isTrashed: false,
+      archivedAt: null,
+      linkAccess,
+      shareMode: linkAccess === "publicly-editable" || linkAccess === "anyone-with-link-can-edit" ? "edit" : linkAccess === "publicly-viewable" ? "view" : "private",
+      proposalMarkdown: typeof req.body?.document === "string" ? req.body.document.slice(0, 3e4) : "",
+      elements: Array.isArray(req.body?.elements) ? req.body.elements : [],
+      diagrams: Array.isArray(req.body?.diagrams) ? req.body.diagrams : [],
+      appState: { viewBackgroundColor: "#ffffff", gridSize: null },
+      createdAt: now,
+      updatedAt: now
+    };
+    ws.scenes.unshift(newScene);
+    ws.updatedAt = now;
+    await writePersistedWorkspace(ws);
+    res.status(201).json({ ok: true, file: projectSceneToApiFile(newScene) });
+  });
+  app.get("/api/files/:fileId", requireAuth("read"), async (req, res) => {
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const found = getSceneArray(ws).find((s) => s.id === req.params.fileId);
+    if (!found) {
+      res.status(404).json({ ok: false, error: "File not found." });
+      return;
+    }
+    res.json({ ok: true, file: projectSceneToApiFile(found) });
+  });
+  app.put("/api/files/:fileId", requireAuth("read-write"), async (req, res) => {
+    const fileId = String(req.params.fileId || "");
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const scenes = getSceneArray(ws);
+    const idx = scenes.findIndex((s) => s.id === fileId);
+    if (idx < 0) {
+      res.status(404).json({ ok: false, error: "File not found." });
+      return;
+    }
+    const current = { ...scenes[idx] };
+    if (req.body?.isArchived === false && (current.isArchived || current.isTrashed)) {
+      const activeCount = scenes.filter((s) => !s.isArchived && !s.isTrashed).length;
+      const quota = canCreateActiveFileForPlan(getActorPlan(), activeCount);
+      if (!quota.ok) {
+        res.status(quota.status).json({ ok: false, error: quota.error });
+        return;
+      }
+      current.isArchived = false;
+      current.isTrashed = false;
+      current.archivedAt = null;
+    } else if (req.body?.isArchived === true) {
+      current.isArchived = true;
+      current.isTrashed = true;
+      current.archivedAt = (/* @__PURE__ */ new Date()).toISOString();
+    }
+    if (typeof req.body?.title === "string" && req.body.title.trim()) {
+      current.title = req.body.title.trim().slice(0, 160);
+    }
+    if (typeof req.body?.folderId === "string") {
+      current.folderId = req.body.folderId;
+    }
+    if (typeof req.body?.isPrivate === "boolean") {
+      current.isPrivate = req.body.isPrivate;
+    }
+    if (isValidLinkAccessMode(req.body?.linkAccess)) {
+      current.linkAccess = req.body.linkAccess;
+      current.shareMode = req.body.linkAccess === "publicly-editable" || req.body.linkAccess === "anyone-with-link-can-edit" ? "edit" : req.body.linkAccess === "publicly-viewable" ? "view" : "private";
+    }
+    if (typeof req.body?.document === "string") {
+      current.proposalMarkdown = req.body.document.slice(0, 3e4);
+    }
+    if (Array.isArray(req.body?.elements)) {
+      current.elements = req.body.elements;
+    }
+    current.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    scenes[idx] = current;
+    ws.scenes = scenes;
+    ws.updatedAt = String(current.updatedAt);
+    await writePersistedWorkspace(ws);
+    res.json({ ok: true, file: projectSceneToApiFile(current) });
+  });
+  app.delete("/api/files/:fileId", requireAuth("read-write"), async (req, res) => {
+    const fileId = String(req.params.fileId || "");
+    const permanent = req.query.permanent === "true";
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const scenes = getSceneArray(ws);
+    const idx = scenes.findIndex((s) => s.id === fileId);
+    if (idx < 0) {
+      res.status(404).json({ ok: false, error: "File not found." });
+      return;
+    }
+    const decision = evaluateFileDeleteAction(
+      { isArchived: Boolean(scenes[idx].isArchived), isTrashed: Boolean(scenes[idx].isTrashed) },
+      permanent
+    );
+    if (!decision.ok) {
+      res.status(decision.status).json({ ok: false, error: decision.error });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    if (decision.action === "archive") {
+      scenes[idx] = { ...scenes[idx], isArchived: true, isTrashed: true, archivedAt: now, updatedAt: now };
+      ws.scenes = scenes;
+      ws.updatedAt = now;
+      await writePersistedWorkspace(ws);
+      res.json({ ok: true, action: "archived", file: projectSceneToApiFile(scenes[idx]) });
+      return;
+    }
+    ws.scenes = scenes.filter((s) => s.id !== fileId);
+    ws.updatedAt = now;
+    await writePersistedWorkspace(ws);
+    res.json({ ok: true, action: "deleted", deletedFileId: fileId });
+  });
+  app.get("/api/files/:fileId/diagrams", requireAuth("read"), async (req, res) => {
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const file = getSceneArray(ws).find((s) => s.id === req.params.fileId);
+    if (!file) {
+      res.status(404).json({ ok: false, error: "File not found." });
+      return;
+    }
+    const diagrams = Array.isArray(file.diagrams) ? file.diagrams : [];
+    res.json({ ok: true, diagrams });
+  });
+  app.post("/api/files/:fileId/diagrams", requireAuth("read-write"), async (req, res) => {
+    const fileId = String(req.params.fileId || "");
+    const diagramType = String(req.body?.diagramType || "freeform-diagram");
+    if (!VALID_DIAGRAM_TYPES.has(diagramType)) {
+      res.status(400).json({ ok: false, error: `Unsupported diagramType: ${diagramType}` });
+      return;
+    }
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const scenes = getSceneArray(ws);
+    const idx = scenes.findIndex((s) => s.id === fileId);
+    if (idx < 0) {
+      res.status(404).json({ ok: false, error: "File not found." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const diagram = {
+      id: `dgm_${crypto3.randomBytes(6).toString("hex")}`,
+      fileId,
+      title: typeof req.body?.title === "string" && req.body.title.trim() ? req.body.title.trim().slice(0, 140) : "Untitled Diagram",
+      diagramType,
+      dslCode: typeof req.body?.code === "string" ? req.body.code.slice(0, 1e5) : void 0,
+      freeformJson: req.body?.freeformJson && typeof req.body.freeformJson === "object" ? req.body.freeformJson : void 0,
+      layoutOverrides: {},
+      updatedAt: now
+    };
+    const prev = Array.isArray(scenes[idx].diagrams) ? scenes[idx].diagrams : [];
+    scenes[idx] = { ...scenes[idx], diagrams: [...prev, diagram], updatedAt: now };
+    ws.scenes = scenes;
+    ws.updatedAt = now;
+    await writePersistedWorkspace(ws);
+    res.status(201).json({ ok: true, diagram });
+  });
+  app.get("/api/files/:fileId/diagrams/:diagramId", requireAuth("read"), async (req, res) => {
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const file = getSceneArray(ws).find((s) => s.id === req.params.fileId);
+    if (!file) {
+      res.status(404).json({ ok: false, error: "File not found." });
+      return;
+    }
+    const diagrams = Array.isArray(file.diagrams) ? file.diagrams : [];
+    const found = diagrams.find((d) => d.id === req.params.diagramId);
+    if (!found) {
+      res.status(404).json({ ok: false, error: "Diagram not found." });
+      return;
+    }
+    res.json({ ok: true, diagram: found });
+  });
+  app.put("/api/files/:fileId/diagrams/:diagramId", requireAuth("read-write"), async (req, res) => {
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const scenes = getSceneArray(ws);
+    const fIdx = scenes.findIndex((s) => s.id === req.params.fileId);
+    if (fIdx < 0) {
+      res.status(404).json({ ok: false, error: "File not found." });
+      return;
+    }
+    const diagrams = Array.isArray(scenes[fIdx].diagrams) ? [...scenes[fIdx].diagrams] : [];
+    const dIdx = diagrams.findIndex((d) => d.id === req.params.diagramId);
+    if (dIdx < 0) {
+      res.status(404).json({ ok: false, error: "Diagram not found." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const current = diagrams[dIdx];
+    const updated = {
+      ...current,
+      title: typeof req.body?.title === "string" && req.body.title.trim() ? req.body.title.trim().slice(0, 140) : current.title,
+      dslCode: typeof req.body?.code === "string" ? req.body.code.slice(0, 1e5) : current.dslCode,
+      freeformJson: req.body?.freeformJson && typeof req.body.freeformJson === "object" ? req.body.freeformJson : current.freeformJson,
+      layoutOverrides: req.body?.layoutOverrides && typeof req.body.layoutOverrides === "object" ? req.body.layoutOverrides : current.layoutOverrides,
+      updatedAt: now
+    };
+    diagrams[dIdx] = updated;
+    scenes[fIdx] = { ...scenes[fIdx], diagrams, updatedAt: now };
+    ws.scenes = scenes;
+    ws.updatedAt = now;
+    await writePersistedWorkspace(ws);
+    res.json({ ok: true, diagram: updated });
+  });
+  app.delete("/api/files/:fileId/diagrams/:diagramId", requireAuth("read-write"), async (req, res) => {
+    const ws = normalizeWorkspacePayload(await readPersistedWorkspace());
+    const scenes = getSceneArray(ws);
+    const fIdx = scenes.findIndex((s) => s.id === req.params.fileId);
+    if (fIdx < 0) {
+      res.status(404).json({ ok: false, error: "File not found." });
+      return;
+    }
+    const diagrams = Array.isArray(scenes[fIdx].diagrams) ? scenes[fIdx].diagrams : [];
+    const next = diagrams.filter((d) => d.id !== req.params.diagramId);
+    if (next.length === diagrams.length) {
+      res.status(404).json({ ok: false, error: "Diagram not found." });
+      return;
+    }
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    scenes[fIdx] = { ...scenes[fIdx], diagrams: next, updatedAt: now };
+    ws.scenes = scenes;
+    ws.updatedAt = now;
+    await writePersistedWorkspace(ws);
+    res.json({ ok: true, deletedDiagramId: req.params.diagramId });
+  });
+}
+
+// server/routes/phase2DiagramRoutes.ts
+import crypto4 from "node:crypto";
+import fs7 from "node:fs/promises";
+import path7 from "node:path";
+
+// src/utils/freeformDiagramEngine.ts
+var FREEFORM_SHAPES = [
+  "rectangle",
+  "oval",
+  "circle",
+  "ellipse",
+  "diamond",
+  "hexagon",
+  "parallelogram",
+  "trapezoid",
+  "triangle",
+  "cylinder",
+  "document",
+  "star"
+];
+var FREEFORM_ICON_SIZES = ["sm", "md", "lg", "xl"];
+var FREEFORM_ARROWHEADS = [
+  "arrow",
+  "bar",
+  "dot",
+  "triangle",
+  "crowFootSingle",
+  "crowFootMany"
+];
+var FREEFORM_LINE_STYLES = ["solid", "dashed", "dotted"];
+var FREEFORM_CONNECTOR_STYLES = ["elbow", "straight", "arc"];
+var LIGHT_PALETTE = {
+  white: { stroke: "#64748b", fill: "#ffffff", groupFill: "rgba(248,250,252,0.85)", text: "#0f172a" },
+  yellow: { stroke: "#ca8a04", fill: "#fef9c3", groupFill: "rgba(254,249,195,0.45)", text: "#713f12" },
+  green: { stroke: "#16a34a", fill: "#dcfce7", groupFill: "rgba(220,252,231,0.45)", text: "#14532d" },
+  blue: { stroke: "#2563eb", fill: "#dbeafe", groupFill: "rgba(219,234,254,0.45)", text: "#1e3a8a" },
+  purple: { stroke: "#7c3aed", fill: "#ede9fe", groupFill: "rgba(237,233,254,0.45)", text: "#4c1d95" },
+  red: { stroke: "#dc2626", fill: "#fee2e2", groupFill: "rgba(254,226,226,0.45)", text: "#7f1d1d" },
+  orange: { stroke: "#ea580c", fill: "#ffedd5", groupFill: "rgba(255,237,213,0.45)", text: "#7c2d12" },
+  black: { stroke: "#0f172a", fill: "#e2e8f0", groupFill: "rgba(226,232,240,0.45)", text: "#0f172a" },
+  teal: { stroke: "#0d9488", fill: "#ccfbf1", groupFill: "rgba(204,251,241,0.45)", text: "#134e4a" },
+  gray: { stroke: "#475569", fill: "#f1f5f9", groupFill: "rgba(241,245,249,0.55)", text: "#1e293b" },
+  lightblue: { stroke: "#0284c7", fill: "#e0f2fe", groupFill: "rgba(224,242,254,0.45)", text: "#0c4a6e" }
+};
+var DARK_PALETTE = {
+  white: { stroke: "#94a3b8", fill: "#1e293b", groupFill: "rgba(30,41,59,0.45)", text: "#f8fafc" },
+  yellow: { stroke: "#facc15", fill: "#422006", groupFill: "rgba(66,32,6,0.42)", text: "#fef08a" },
+  green: { stroke: "#4ade80", fill: "#052e16", groupFill: "rgba(5,46,22,0.45)", text: "#bbf7d0" },
+  blue: { stroke: "#60a5fa", fill: "#172554", groupFill: "rgba(23,37,84,0.45)", text: "#bfdbfe" },
+  purple: { stroke: "#a78bfa", fill: "#2e1065", groupFill: "rgba(46,16,101,0.45)", text: "#ddd6fe" },
+  red: { stroke: "#f87171", fill: "#450a0a", groupFill: "rgba(69,10,10,0.45)", text: "#fecaca" },
+  orange: { stroke: "#fb923c", fill: "#431407", groupFill: "rgba(67,20,7,0.45)", text: "#fed7aa" },
+  black: { stroke: "#cbd5e1", fill: "#0f172a", groupFill: "rgba(15,23,42,0.55)", text: "#f1f5f9" },
+  teal: { stroke: "#2dd4bf", fill: "#042f2e", groupFill: "rgba(4,47,46,0.45)", text: "#99f6e4" },
+  gray: { stroke: "#94a3b8", fill: "#1e293b", groupFill: "rgba(30,41,59,0.42)", text: "#e2e8f0" },
+  lightblue: { stroke: "#38bdf8", fill: "#082f49", groupFill: "rgba(8,47,73,0.45)", text: "#bae6fd" }
+};
+function hexToRgb(hex) {
+  const clean = hex.trim().replace(/^#/, "");
+  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean.length === 6 ? clean : null;
+  if (!full || !/^[0-9a-fA-F]{6}$/.test(full)) return null;
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16)
+  ];
+}
+function rgbToHex(r, g, b) {
+  const c = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+  return `#${c(r)}${c(g)}${c(b)}`;
+}
+function resolveDiagramColor(color, theme = "light") {
+  const key = (color || "blue").trim().toLowerCase();
+  const palette = theme === "dark" ? DARK_PALETTE : LIGHT_PALETTE;
+  if (key in palette) return palette[key];
+  const rgb = hexToRgb(key);
+  if (rgb) {
+    const [r, g, b] = rgb;
+    if (theme === "dark") {
+      return {
+        stroke: rgbToHex(r + (255 - r) * 0.35, g + (255 - g) * 0.35, b + (255 - b) * 0.35),
+        fill: rgbToHex(r * 0.24, g * 0.24, b * 0.24),
+        groupFill: `rgba(${Math.round(r * 0.24)},${Math.round(g * 0.24)},${Math.round(b * 0.24)},0.45)`,
+        text: "#f1f5f9"
+      };
+    }
+    return {
+      stroke: rgbToHex(r * 0.72, g * 0.72, b * 0.72),
+      fill: rgbToHex(r + (255 - r) * 0.78, g + (255 - g) * 0.78, b + (255 - b) * 0.78),
+      groupFill: `rgba(${r},${g},${b},0.16)`,
+      text: "#0f172a"
+    };
+  }
+  return palette.blue;
+}
+var VALID_SHAPES = new Set(FREEFORM_SHAPES);
+var VALID_ICON_SIZES = new Set(FREEFORM_ICON_SIZES);
+var VALID_ARROWHEADS = new Set(FREEFORM_ARROWHEADS);
+var VALID_LINE_STYLES = new Set(FREEFORM_LINE_STYLES);
+var VALID_CONN_STYLES = new Set(FREEFORM_CONNECTOR_STYLES);
+function isNum(v) {
+  return typeof v === "number" && Number.isFinite(v);
+}
+function validateFreeformDiagramJson(raw) {
+  const issues = [];
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {
+      ok: false,
+      diagram: null,
+      issues: [{ path: "$", message: "Freeform diagram must be a JSON object.", severity: "error" }]
+    };
+  }
+  const obj = raw;
+  if (!Array.isArray(obj.elements)) {
+    return {
+      ok: false,
+      diagram: null,
+      issues: [{ path: "$.elements", message: 'Missing required "elements" array.', severity: "error" }]
+    };
+  }
+  const normalized = [];
+  const ids = /* @__PURE__ */ new Set();
+  const groupIds = /* @__PURE__ */ new Set();
+  obj.elements.forEach((entry, idx) => {
+    const p = `$.elements[${idx}]`;
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      issues.push({ path: p, message: "Element must be an object.", severity: "error" });
+      return;
+    }
+    const el = entry;
+    const tag = String(el.tag || "");
+    if (tag === "Shape") {
+      if (typeof el.id !== "string" || !el.id.trim()) {
+        issues.push({ path: `${p}.id`, message: "Shape requires a non-empty string id.", severity: "error" });
+        return;
+      }
+      if (ids.has(el.id)) {
+        issues.push({ path: `${p}.id`, message: `Duplicate element id "${el.id}".`, severity: "error" });
+        return;
+      }
+      const shape = String(el.shape || "rectangle");
+      if (!VALID_SHAPES.has(shape)) {
+        issues.push({ path: `${p}.shape`, message: `Unsupported shape "${shape}".`, severity: "error" });
+        return;
+      }
+      ids.add(el.id);
+      normalized.push({
+        ...el,
+        tag: "Shape",
+        id: el.id,
+        shape,
+        x: isNum(el.x) ? el.x : 0,
+        y: isNum(el.y) ? el.y : 0,
+        width: isNum(el.width) && el.width > 0 ? el.width : 150,
+        height: isNum(el.height) && el.height > 0 ? el.height : 60
+      });
+      return;
+    }
+    if (tag === "Icon") {
+      if (typeof el.id !== "string" || !el.id.trim()) {
+        issues.push({ path: `${p}.id`, message: "Icon requires a non-empty string id.", severity: "error" });
+        return;
+      }
+      if (ids.has(el.id)) {
+        issues.push({ path: `${p}.id`, message: `Duplicate element id "${el.id}".`, severity: "error" });
+        return;
+      }
+      if (typeof el.icon !== "string" || !el.icon.trim()) {
+        issues.push({ path: `${p}.icon`, message: "Icon requires an icon name.", severity: "error" });
+        return;
+      }
+      const size = String(el.size || "md");
+      if (!VALID_ICON_SIZES.has(size)) {
+        issues.push({ path: `${p}.size`, message: `Invalid icon size "${size}". Use sm|md|lg|xl.`, severity: "error" });
+        return;
+      }
+      ids.add(el.id);
+      normalized.push({
+        ...el,
+        tag: "Icon",
+        id: el.id,
+        icon: el.icon,
+        size,
+        x: isNum(el.x) ? el.x : 0,
+        y: isNum(el.y) ? el.y : 0
+      });
+      return;
+    }
+    if (tag === "Textbox") {
+      if (typeof el.id !== "string" || !el.id.trim()) {
+        issues.push({ path: `${p}.id`, message: "Textbox requires a non-empty string id.", severity: "error" });
+        return;
+      }
+      if (ids.has(el.id)) {
+        issues.push({ path: `${p}.id`, message: `Duplicate element id "${el.id}".`, severity: "error" });
+        return;
+      }
+      ids.add(el.id);
+      normalized.push({
+        ...el,
+        tag: "Textbox",
+        id: el.id,
+        x: isNum(el.x) ? el.x : 0,
+        y: isNum(el.y) ? el.y : 0,
+        width: isNum(el.width) && el.width > 0 ? el.width : 180,
+        height: isNum(el.height) && el.height > 0 ? el.height : 48,
+        texts: Array.isArray(el.texts) ? el.texts : []
+      });
+      return;
+    }
+    if (tag === "Group") {
+      if (typeof el.id !== "string" || !el.id.trim()) {
+        issues.push({ path: `${p}.id`, message: "Group requires a non-empty string id.", severity: "error" });
+        return;
+      }
+      if (ids.has(el.id)) {
+        issues.push({ path: `${p}.id`, message: `Duplicate element id "${el.id}".`, severity: "error" });
+        return;
+      }
+      ids.add(el.id);
+      groupIds.add(el.id);
+      normalized.push({
+        ...el,
+        tag: "Group",
+        id: el.id,
+        x: isNum(el.x) ? el.x : 0,
+        y: isNum(el.y) ? el.y : 0,
+        width: isNum(el.width) && el.width > 0 ? el.width : 280,
+        height: isNum(el.height) && el.height > 0 ? el.height : 180
+      });
+      return;
+    }
+    if (tag === "Divider") {
+      if (typeof el.id !== "string" || !el.id.trim()) {
+        issues.push({ path: `${p}.id`, message: "Divider requires a non-empty string id.", severity: "error" });
+        return;
+      }
+      if (ids.has(el.id)) {
+        issues.push({ path: `${p}.id`, message: `Duplicate element id "${el.id}".`, severity: "error" });
+        return;
+      }
+      const x = isNum(el.x) ? el.x : 0;
+      const y = isNum(el.y) ? el.y : 0;
+      const len = isNum(el.length) && el.length > 0 ? el.length : 280;
+      let start = [x, y];
+      let end = el.orientation === "horizontal" ? [x + len, y] : [x, y + len];
+      if (Array.isArray(el.start) && el.start.length === 2 && isNum(el.start[0]) && isNum(el.start[1])) {
+        start = [el.start[0], el.start[1]];
+      }
+      if (Array.isArray(el.end) && el.end.length === 2 && isNum(el.end[0]) && isNum(el.end[1])) {
+        end = [el.end[0], el.end[1]];
+      }
+      const lineStyle = el.lineStyle !== void 0 ? String(el.lineStyle) : "dashed";
+      if (!VALID_LINE_STYLES.has(lineStyle)) {
+        issues.push({ path: `${p}.lineStyle`, message: `Invalid lineStyle "${lineStyle}".`, severity: "error" });
+        return;
+      }
+      ids.add(el.id);
+      normalized.push({
+        ...el,
+        tag: "Divider",
+        id: el.id,
+        x,
+        y,
+        start,
+        end,
+        bend: isNum(el.bend) ? el.bend : 0,
+        lineStyle
+      });
+      return;
+    }
+    if (tag === "Relationship") {
+      if (typeof el.from !== "string" || !el.from.trim() || typeof el.to !== "string" || !el.to.trim()) {
+        issues.push({ path: p, message: 'Relationship requires non-empty "from" and "to" element IDs.', severity: "error" });
+        return;
+      }
+      if (el.startArrowhead !== void 0 && el.startArrowhead !== null && !VALID_ARROWHEADS.has(String(el.startArrowhead))) {
+        issues.push({ path: `${p}.startArrowhead`, message: `Invalid arrowhead "${String(el.startArrowhead)}".`, severity: "error" });
+        return;
+      }
+      if (el.endArrowhead !== void 0 && el.endArrowhead !== null && !VALID_ARROWHEADS.has(String(el.endArrowhead))) {
+        issues.push({ path: `${p}.endArrowhead`, message: `Invalid arrowhead "${String(el.endArrowhead)}".`, severity: "error" });
+        return;
+      }
+      const lineStyle = el.lineStyle !== void 0 ? String(el.lineStyle) : "solid";
+      if (!VALID_LINE_STYLES.has(lineStyle)) {
+        issues.push({ path: `${p}.lineStyle`, message: `Invalid lineStyle "${lineStyle}".`, severity: "error" });
+        return;
+      }
+      const connStyle = el.connectorStyle !== void 0 ? String(el.connectorStyle) : "elbow";
+      if (!VALID_CONN_STYLES.has(connStyle)) {
+        issues.push({ path: `${p}.connectorStyle`, message: `Invalid connectorStyle "${connStyle}".`, severity: "error" });
+        return;
+      }
+      normalized.push({
+        ...el,
+        tag: "Relationship",
+        from: el.from,
+        to: el.to,
+        startArrowhead: el.startArrowhead ?? null,
+        endArrowhead: el.endArrowhead === void 0 ? "arrow" : el.endArrowhead,
+        lineStyle,
+        connectorStyle: connStyle
+      });
+      return;
+    }
+    issues.push({
+      path: `${p}.tag`,
+      message: `Unknown element tag "${tag}". Expected Shape|Icon|Textbox|Group|Divider|Relationship.`,
+      severity: "error"
+    });
+  });
+  normalized.forEach((el, idx) => {
+    const p = `$.elements[${idx}]`;
+    if ("containerId" in el && el.containerId && !groupIds.has(el.containerId)) {
+      issues.push({
+        path: `${p}.containerId`,
+        message: `Container group "${el.containerId}" does not exist.`,
+        severity: "warning"
+      });
+    }
+    if (el.tag === "Relationship") {
+      if (!ids.has(el.from)) {
+        issues.push({ path: `${p}.from`, message: `Source element "${el.from}" does not exist.`, severity: "error" });
+      }
+      if (!ids.has(el.to)) {
+        issues.push({ path: `${p}.to`, message: `Target element "${el.to}" does not exist.`, severity: "error" });
+      }
+    }
+  });
+  const hasErrors = issues.some((i) => i.severity === "error");
+  return {
+    ok: !hasErrors,
+    diagram: {
+      title: typeof obj.title === "string" ? obj.title : void 0,
+      elements: normalized
+    },
+    issues
+  };
+}
+function parseFreeformEraserdiagram(raw) {
+  const trimmed = raw.trim();
+  const body = trimmed.replace(/^freeform-diagram\s*\r?\n\r?\n/i, "");
+  try {
+    const parsed = JSON.parse(body);
+    return validateFreeformDiagramJson(parsed);
+  } catch (err) {
+    return {
+      ok: false,
+      diagram: null,
+      issues: [
+        {
+          path: "$",
+          message: `Invalid Freeform JSON: ${err instanceof Error ? err.message : "parse error"}`,
+          severity: "error"
+        }
+      ]
+    };
+  }
+}
+function escapeXml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function getElementBounds(el) {
+  if (el.tag === "Shape" || el.tag === "Group" || el.tag === "Textbox") {
+    return { x: el.x, y: el.y, w: el.width, h: el.height };
+  }
+  if (el.tag === "Icon") {
+    const s = el.size === "xl" ? 72 : el.size === "lg" ? 56 : el.size === "sm" ? 32 : 44;
+    return { x: el.x, y: el.y, w: s, h: s };
+  }
+  if (el.tag === "Divider") {
+    const minX = Math.min(el.start[0], el.end[0]);
+    const minY = Math.min(el.start[1], el.end[1]);
+    return {
+      x: minX,
+      y: minY,
+      w: Math.max(8, Math.abs(el.end[0] - el.start[0])),
+      h: Math.max(8, Math.abs(el.end[1] - el.start[1]))
+    };
+  }
+  return null;
+}
+function renderFreeformToSvg(diagram, options = {}) {
+  const theme = options.theme === "dark" ? "dark" : "light";
+  const showBg = options.background !== false;
+  const bg = theme === "dark" ? "#0f1115" : "#ffffff";
+  const ink = theme === "dark" ? "#f8fafc" : "#0f172a";
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const boundsById = /* @__PURE__ */ new Map();
+  for (const el of diagram.elements) {
+    const b = getElementBounds(el);
+    if (!b) continue;
+    if ("id" in el && el.id) boundsById.set(el.id, b);
+    minX = Math.min(minX, b.x);
+    minY = Math.min(minY, b.y);
+    maxX = Math.max(maxX, b.x + b.w);
+    maxY = Math.max(maxY, b.y + b.h);
+  }
+  if (!Number.isFinite(minX)) {
+    minX = 0;
+    minY = 0;
+    maxX = 640;
+    maxY = 320;
+  }
+  const pad = 48;
+  const vx = minX - pad;
+  const vy = minY - pad - (diagram.title ? 28 : 0);
+  const vw = Math.max(320, maxX - minX + pad * 2);
+  const vh = Math.max(200, maxY - minY + pad * 2 + (diagram.title ? 28 : 0));
+  const parts = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}" width="${vw}" height="${vh}" font-family="Inter, system-ui, sans-serif">`,
+    `<defs><marker id="ff-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="${theme === "dark" ? "#94a3b8" : "#334155"}"/></marker></defs>`
+  ];
+  if (showBg) {
+    parts.push(`<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="${bg}"/>`);
+  }
+  if (diagram.title) {
+    parts.push(
+      `<text x="${vx + 24}" y="${vy + 32}" font-size="16" font-weight="600" fill="${ink}">${escapeXml(diagram.title)}</text>`
+    );
+  }
+  for (const el of diagram.elements) {
+    if (el.tag !== "Group") continue;
+    const c = resolveDiagramColor(el.color, theme);
+    parts.push(
+      `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="10" fill="${c.groupFill}" stroke="${c.stroke}" stroke-width="1.5" stroke-dasharray="6 4"/>`
+    );
+    if (el.title?.text) {
+      parts.push(
+        `<text x="${el.x + 12}" y="${el.y + 20}" font-size="12" font-weight="600" fill="${c.text}">${escapeXml(el.title.text)}</text>`
+      );
+    }
+  }
+  for (const el of diagram.elements) {
+    if (el.tag !== "Divider") continue;
+    const c = resolveDiagramColor(el.color || "gray", theme);
+    const [sx, sy] = el.start;
+    const [ex, ey] = el.end;
+    const mx = (sx + ex) / 2 + (el.bend || 0);
+    const my = (sy + ey) / 2;
+    const dash = el.lineStyle === "dotted" ? "2 5" : el.lineStyle === "solid" ? "" : "6 5";
+    parts.push(
+      `<path d="M ${sx} ${sy} Q ${mx} ${my} ${ex} ${ey}" fill="none" stroke="${c.stroke}" stroke-width="1.5"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`
+    );
+    if (el.label) {
+      parts.push(
+        `<text x="${mx}" y="${my - 6}" text-anchor="middle" font-size="11" fill="${c.stroke}">${escapeXml(el.label)}</text>`
+      );
+    }
+  }
+  for (const el of diagram.elements) {
+    if (el.tag === "Shape") {
+      const c = resolveDiagramColor(el.color, theme);
+      const label = el.texts?.map((t) => t.text).join("\n") || "";
+      const cx = el.x + el.width / 2;
+      const cy = el.y + el.height / 2;
+      if (el.shape === "diamond") {
+        parts.push(
+          `<polygon points="${cx},${el.y} ${el.x + el.width},${cy} ${cx},${el.y + el.height} ${el.x},${cy}" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1.5"/>`
+        );
+      } else if (el.shape === "oval" || el.shape === "circle" || el.shape === "ellipse") {
+        parts.push(
+          `<ellipse cx="${cx}" cy="${cy}" rx="${el.width / 2}" ry="${el.height / 2}" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1.5"/>`
+        );
+      } else if (el.shape === "cylinder") {
+        const ry = Math.min(12, el.height * 0.18);
+        parts.push(
+          `<path d="M ${el.x} ${el.y + ry} L ${el.x} ${el.y + el.height - ry} A ${el.width / 2} ${ry} 0 0 0 ${el.x + el.width} ${el.y + el.height - ry} L ${el.x + el.width} ${el.y + ry} Z" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1.5"/><ellipse cx="${cx}" cy="${el.y + ry}" rx="${el.width / 2}" ry="${ry}" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1.5"/>`
+        );
+      } else {
+        const rx = el.corners === "sharp" ? 0 : el.corners === "pill" ? el.height / 2 : 8;
+        parts.push(
+          `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${rx}" fill="${c.fill}" stroke="${c.stroke}" stroke-width="${el.borderWidth || 1.5}"/>`
+        );
+      }
+      if (label) {
+        parts.push(
+          `<text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="12" font-weight="500" fill="${c.text}">${escapeXml(label)}</text>`
+        );
+      }
+    } else if (el.tag === "Icon") {
+      const b = boundsById.get(el.id);
+      const c = resolveDiagramColor(el.color || "teal", theme);
+      const label = el.texts?.map((t) => t.text).join(" ") || el.icon;
+      parts.push(
+        `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="10" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1.5"/><text x="${b.x + b.w / 2}" y="${b.y + b.h / 2 + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="${c.text}">${escapeXml(el.icon.slice(0, 4).toUpperCase())}</text><text x="${b.x + b.w / 2}" y="${b.y + b.h + 15}" text-anchor="middle" font-size="11" fill="${ink}">${escapeXml(label)}</text>`
+      );
+    } else if (el.tag === "Textbox") {
+      const text = el.texts.map((t) => t.text).join(" ");
+      parts.push(
+        `<text x="${el.x + 6}" y="${el.y + 18}" font-size="12" fill="${ink}">${escapeXml(text)}</text>`
+      );
+    }
+  }
+  for (const el of diagram.elements) {
+    if (el.tag !== "Relationship") continue;
+    const fromB = boundsById.get(el.from);
+    const toB = boundsById.get(el.to);
+    if (!fromB || !toB) continue;
+    const c = resolveDiagramColor(el.color || "gray", theme);
+    const x1 = fromB.x + fromB.w / 2;
+    const y1 = fromB.y + fromB.h / 2;
+    const x2 = toB.x + toB.w / 2;
+    const y2 = toB.y + toB.h / 2;
+    const midX = (x1 + x2) / 2;
+    const midY = (y1 + y2) / 2;
+    const d = el.connectorStyle === "straight" ? `M ${x1} ${y1} L ${x2} ${y2}` : el.connectorStyle === "arc" ? `M ${x1} ${y1} Q ${midX} ${Math.min(y1, y2) - 42} ${x2} ${y2}` : `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
+    const dash = el.lineStyle === "dashed" ? "6 4" : el.lineStyle === "dotted" ? "2 4" : "";
+    parts.push(
+      `<path d="${d}" fill="none" stroke="${c.stroke}" stroke-width="1.5"${dash ? ` stroke-dasharray="${dash}"` : ""}${el.endArrowhead ? ' marker-end="url(#ff-arrow)"' : ""}/>`
+    );
+    if (el.label) {
+      parts.push(
+        `<text x="${midX}" y="${midY - 6}" text-anchor="middle" font-size="11" fill="${ink}">${escapeXml(el.label)}</text>`
+      );
+    }
+  }
+  parts.push("</svg>");
+  return parts.join("\n");
+}
+
+// src/utils/bpmnDslEngine.ts
+function unquote(s) {
+  const t = s.trim();
+  if (t.startsWith('"') && t.endsWith('"') || t.startsWith("'") && t.endsWith("'")) {
+    return t.slice(1, -1);
+  }
+  return t;
+}
+function parseProps(bracket) {
+  const out = {};
+  if (!bracket) return out;
+  const inner = bracket.trim().replace(/^\[|\]$/g, "");
+  const parts = [];
+  let cur = "";
+  let inQ = false;
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i];
+    if (ch === '"' && inner[i - 1] !== "\\") inQ = !inQ;
+    if (ch === "," && !inQ) {
+      parts.push(cur);
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  if (cur.trim()) parts.push(cur);
+  for (const part of parts) {
+    const colon = part.indexOf(":");
+    if (colon < 1) continue;
+    const k = part.slice(0, colon).trim().toLowerCase();
+    const v = unquote(part.slice(colon + 1));
+    out[k] = v;
+  }
+  return out;
+}
+function sanitizeId(raw) {
+  return raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "node";
+}
+function parseBpmnDsl(source) {
+  const parsed = {
+    direction: "right",
+    layout: "compact",
+    colorMode: "pastel",
+    styleMode: "shadow",
+    typeface: "rough",
+    textSize: "small",
+    legendPosition: "top-right",
+    legendItems: [],
+    pools: [],
+    connections: [],
+    diagnostics: []
+  };
+  const lines = source.split(/\r?\n/);
+  const poolNames = /* @__PURE__ */ new Set();
+  const laneNames = /* @__PURE__ */ new Set();
+  const objectByName = /* @__PURE__ */ new Map();
+  let currentPool = null;
+  let currentLane = null;
+  let inLegend = false;
+  let globalOrder = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const lineNum = i + 1;
+    const rawLine = lines[i].replace(/\/\/.*$/, "").trim();
+    if (!rawLine) continue;
+    if (inLegend) {
+      if (rawLine === "}") {
+        inLegend = false;
+        continue;
+      }
+      parsed.legendItems.push(rawLine);
+      continue;
+    }
+    if (rawLine === "}") {
+      if (currentLane) {
+        currentLane = null;
+      } else if (currentPool) {
+        currentPool = null;
+      } else {
+        parsed.diagnostics.push({
+          line: lineNum,
+          message: "Unexpected closing brace `}`.",
+          severity: "error"
+        });
+      }
+      continue;
+    }
+    const legendOpen = rawLine.match(/^legend(?:\s*(\[.*\]))?\s*\{$/i);
+    if (legendOpen) {
+      const p = parseProps(legendOpen[1]);
+      if (p.position) parsed.legendPosition = p.position;
+      inLegend = true;
+      continue;
+    }
+    const titleMatch = rawLine.match(/^title\s+(.+)$/i);
+    if (titleMatch && !currentPool) {
+      parsed.title = unquote(titleMatch[1]);
+      continue;
+    }
+    const dirMatch = rawLine.match(/^direction\s+(right|down)$/i);
+    if (dirMatch && !currentPool) {
+      parsed.direction = dirMatch[1].toLowerCase();
+      continue;
+    }
+    const layoutMatch = rawLine.match(/^layout\s+(compact|sequential)$/i);
+    if (layoutMatch && !currentPool) {
+      parsed.layout = layoutMatch[1].toLowerCase();
+      continue;
+    }
+    const cmMatch = rawLine.match(/^colorMode\s+(pastel|bold|outline)$/i);
+    if (cmMatch && !currentPool) {
+      parsed.colorMode = cmMatch[1].toLowerCase();
+      continue;
+    }
+    const smMatch = rawLine.match(/^styleMode\s+(shadow|plain|watercolor)$/i);
+    if (smMatch && !currentPool) {
+      parsed.styleMode = smMatch[1].toLowerCase();
+      continue;
+    }
+    const tfMatch = rawLine.match(/^typeface\s+(rough|clean|mono)$/i);
+    if (tfMatch && !currentPool) {
+      parsed.typeface = tfMatch[1].toLowerCase();
+      continue;
+    }
+    const tsMatch = rawLine.match(/^textSize\s+(small|medium|large)$/i);
+    if (tsMatch && !currentPool) {
+      parsed.textSize = tsMatch[1].toLowerCase();
+      continue;
+    }
+    const blockMatch = rawLine.match(/^(".*?"|[^\[{]+?)(?:\s*(\[.*\]))?\s*\{$/);
+    if (blockMatch) {
+      const name = unquote(blockMatch[1]);
+      const props = parseProps(blockMatch[2]);
+      if (!currentPool) {
+        const pool = {
+          id: `pool_${sanitizeId(name)}_${parsed.pools.length}`,
+          name,
+          label: props.label || name,
+          color: props.color || "blue",
+          icon: props.icon,
+          lanes: []
+        };
+        parsed.pools.push(pool);
+        poolNames.add(name);
+        currentPool = pool;
+      } else if (!currentLane) {
+        const lane = {
+          id: `lane_${sanitizeId(name)}_${currentPool.lanes.length}`,
+          name,
+          label: props.label || name,
+          poolId: currentPool.id,
+          color: currentPool.color,
+          // Inherits pool color by spec
+          icon: props.icon,
+          objects: []
+        };
+        currentPool.lanes.push(lane);
+        laneNames.add(name);
+        currentLane = lane;
+      } else {
+        parsed.diagnostics.push({
+          line: lineNum,
+          message: "BPMN supports Pool { Lane { Object } } (maximum 2 container levels).",
+          severity: "error"
+        });
+      }
+      continue;
+    }
+    const connMatch = rawLine.match(
+      /^(".*?"|[^><\-]+?)\s*(-->|-->|<--|<-->|--|>|<|<>|-)\s*(".*?"|[^:\[]+?)(?:\s*:\s*([^\[]+?))?(?:\s*(\[.*\]))?$/
+    );
+    if (connMatch && !currentPool && !currentLane) {
+      const fromName = unquote(connMatch[1]);
+      const op = connMatch[2];
+      const toName = unquote(connMatch[3]);
+      const label = connMatch[4] ? unquote(connMatch[4]) : void 0;
+      const props = parseProps(connMatch[5]);
+      if (poolNames.has(fromName) || laneNames.has(fromName) || poolNames.has(toName) || laneNames.has(toName)) {
+        parsed.diagnostics.push({
+          line: lineNum,
+          message: `Ignored BPMN connection targeting pool/lane directly: "${fromName} ${op} ${toName}".`,
+          severity: "warning"
+        });
+        continue;
+      }
+      const flowType = op.includes("--") ? "message" : "sequence";
+      parsed.connections.push({
+        id: `conn_${parsed.connections.length + 1}`,
+        from: fromName,
+        to: toName,
+        flowType,
+        label: label || props.label,
+        color: props.color,
+        line: lineNum
+      });
+      continue;
+    }
+    if (currentPool) {
+      if (!currentLane) {
+        const autoLane = {
+          id: `lane_default_${currentPool.lanes.length}`,
+          name: `${currentPool.name} Main`,
+          label: "Main",
+          poolId: currentPool.id,
+          color: currentPool.color,
+          objects: []
+        };
+        currentPool.lanes.push(autoLane);
+        currentLane = autoLane;
+      }
+      const objMatch = rawLine.match(/^(".*?"|[^\[]+?)(?:\s*(\[.*\]))?$/);
+      if (objMatch) {
+        const name = unquote(objMatch[1]);
+        const props = parseProps(objMatch[2]);
+        const kindRaw = (props.type || "activity").toLowerCase();
+        const kind = kindRaw === "event" || kindRaw === "gateway" ? kindRaw : "activity";
+        const obj = {
+          id: `obj_${sanitizeId(name)}_${globalOrder}`,
+          label: props.label || name,
+          kind,
+          poolId: currentPool.id,
+          laneId: currentLane.id,
+          color: props.color || currentLane.color,
+          icon: props.icon,
+          link: props.link,
+          orderIndex: globalOrder++
+        };
+        currentLane.objects.push(obj);
+        objectByName.set(name, obj);
+      }
+      continue;
+    }
+    parsed.diagnostics.push({
+      line: lineNum,
+      message: `Unrecognized BPMN statement: "${rawLine}".`,
+      severity: "warning"
+    });
+  }
+  if (currentLane || currentPool || inLegend) {
+    parsed.diagnostics.push({
+      line: lines.length,
+      message: "Unclosed `{` block in BPMN diagram.",
+      severity: "error"
+    });
+  }
+  for (const c of parsed.connections) {
+    if (!objectByName.has(c.from)) {
+      parsed.diagnostics.push({
+        line: c.line,
+        message: `Connection source "${c.from}" is not defined inside any pool/lane.`,
+        severity: "warning"
+      });
+    }
+    if (!objectByName.has(c.to)) {
+      parsed.diagnostics.push({
+        line: c.line,
+        message: `Connection target "${c.to}" is not defined inside any pool/lane.`,
+        severity: "warning"
+      });
+    }
+  }
+  return parsed;
+}
+function layoutBpmnDiagram(parsed) {
+  const pad = 32;
+  const headerW = 44;
+  const laneLabelW = 110;
+  const cellW = 172;
+  const laneH = 116;
+  const objW = 128;
+  const objH = 54;
+  const poolGap = 28;
+  const pools = [];
+  const lanes = [];
+  const objects = [];
+  const rectByName = /* @__PURE__ */ new Map();
+  let maxCols = 1;
+  for (const pool of parsed.pools) {
+    for (const lane of pool.lanes) {
+      maxCols = Math.max(maxCols, lane.objects.length);
+    }
+  }
+  const totalGlobalObjects = parsed.pools.reduce(
+    (sum, p) => sum + p.lanes.reduce((s2, l) => s2 + l.objects.length, 0),
+    0
+  );
+  const cols = parsed.layout === "sequential" ? Math.max(1, totalGlobalObjects) : Math.max(1, maxCols);
+  let cursorY = pad + (parsed.title ? 32 : 0);
+  let maxRight = 560;
+  for (const pool of parsed.pools) {
+    const laneCount = Math.max(1, pool.lanes.length);
+    const poolW = headerW + laneLabelW + cols * cellW + 40;
+    const poolH = laneCount * laneH;
+    pools.push({ ...pool, x: pad, y: cursorY, width: poolW, height: poolH });
+    let laneY = cursorY;
+    for (const lane of pool.lanes) {
+      lanes.push({
+        ...lane,
+        x: pad + headerW,
+        y: laneY,
+        width: poolW - headerW,
+        height: laneH
+      });
+      lane.objects.forEach((obj, localIdx) => {
+        const colIdx = parsed.layout === "sequential" ? obj.orderIndex : localIdx;
+        const w = obj.kind === "activity" ? objW : 56;
+        const h = obj.kind === "activity" ? objH : 56;
+        const ox = pad + headerW + laneLabelW + colIdx * cellW + Math.round((cellW - w) / 2);
+        const oy = laneY + Math.round((laneH - h) / 2);
+        const rect = { x: ox, y: oy, width: w, height: h };
+        objects.push({ ...obj, ...rect });
+        rectByName.set(obj.label, rect);
+        const key = obj.id.replace(/^obj_/, "").replace(/_\d+$/, "");
+        if (!rectByName.has(key)) rectByName.set(key, rect);
+      });
+      laneY += laneH;
+    }
+    maxRight = Math.max(maxRight, pad + poolW + pad);
+    cursorY += poolH + poolGap;
+  }
+  const connections = parsed.connections.map((conn) => {
+    const a = rectByName.get(conn.from) || rectByName.get(sanitizeId(conn.from));
+    const b = rectByName.get(conn.to) || rectByName.get(sanitizeId(conn.to));
+    if (!a || !b) return null;
+    const ax = a.x + a.width / 2;
+    const ay = a.y + a.height / 2;
+    const bx = b.x + b.width / 2;
+    const by = b.y + b.height / 2;
+    const midX = (ax + bx) / 2;
+    return {
+      ...conn,
+      points: [
+        [ax, ay],
+        [midX, ay],
+        [midX, by],
+        [bx, by]
+      ]
+    };
+  }).filter((x) => x !== null);
+  return {
+    width: Math.max(560, maxRight),
+    height: Math.max(240, cursorY + pad),
+    pools,
+    lanes,
+    objects,
+    connections
+  };
+}
+function formatBpmnDsl(source) {
+  const parsed = parseBpmnDsl(source);
+  const out = [];
+  if (parsed.title) out.push(`title ${parsed.title}`);
+  out.push(`direction ${parsed.direction}`);
+  if (parsed.layout !== "compact") out.push(`layout ${parsed.layout}`);
+  if (parsed.colorMode !== "pastel") out.push(`colorMode ${parsed.colorMode}`);
+  if (parsed.styleMode !== "shadow") out.push(`styleMode ${parsed.styleMode}`);
+  if (parsed.typeface !== "rough") out.push(`typeface ${parsed.typeface}`);
+  if (parsed.textSize !== "small") out.push(`textSize ${parsed.textSize}`);
+  out.push("");
+  for (const pool of parsed.pools) {
+    const pProps = [];
+    if (pool.color) pProps.push(`color: ${pool.color}`);
+    if (pool.icon) pProps.push(`icon: ${pool.icon}`);
+    out.push(`${pool.name}${pProps.length ? ` [${pProps.join(", ")}]` : ""} {`);
+    for (const lane of pool.lanes) {
+      const lProps = [];
+      if (lane.icon) lProps.push(`icon: ${lane.icon}`);
+      out.push(`  ${lane.name}${lProps.length ? ` [${lProps.join(", ")}]` : ""} {`);
+      for (const obj of lane.objects) {
+        const oProps = [];
+        if (obj.kind !== "activity") oProps.push(`type: ${obj.kind}`);
+        if (obj.icon) oProps.push(`icon: ${obj.icon}`);
+        out.push(`    ${obj.label}${oProps.length ? ` [${oProps.join(", ")}]` : ""}`);
+      }
+      out.push("  }");
+    }
+    out.push("}");
+    out.push("");
+  }
+  for (const conn of parsed.connections) {
+    const op = conn.flowType === "message" ? "-->" : ">";
+    out.push(`${conn.from} ${op} ${conn.to}${conn.label ? `: ${conn.label}` : ""}`);
+  }
+  return out.join("\n").trim() + "\n";
+}
+function xmlEsc(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function compileBpmnToXml(parsed) {
+  const layout = layoutBpmnDiagram(parsed);
+  const processLines = [];
+  const shapeLines = [];
+  const edgeLines = [];
+  for (const pool of layout.pools) {
+    shapeLines.push(
+      `      <bpmndi:BPMNShape id="${xmlEsc(pool.id)}_di" bpmnElement="${xmlEsc(pool.id)}" isHorizontal="true">`,
+      `        <dc:Bounds x="${pool.x}" y="${pool.y}" width="${pool.width}" height="${pool.height}"/>`,
+      `      </bpmndi:BPMNShape>`
+    );
+  }
+  for (const obj of layout.objects) {
+    const tag = obj.kind === "event" ? "bpmn:task" : obj.kind === "gateway" ? "bpmn:exclusiveGateway" : "bpmn:task";
+    processLines.push(`    <${tag} id="${xmlEsc(obj.id)}" name="${xmlEsc(obj.label)}"/>`);
+    shapeLines.push(
+      `      <bpmndi:BPMNShape id="${xmlEsc(obj.id)}_di" bpmnElement="${xmlEsc(obj.id)}">`,
+      `        <dc:Bounds x="${obj.x}" y="${obj.y}" width="${obj.width}" height="${obj.height}"/>`,
+      `      </bpmndi:BPMNShape>`
+    );
+  }
+  layout.connections.forEach((conn, idx) => {
+    const eid = `flow_${idx + 1}`;
+    const src = layout.objects.find((o) => o.label === conn.from)?.id || conn.from;
+    const tgt = layout.objects.find((o) => o.label === conn.to)?.id || conn.to;
+    processLines.push(
+      `    <bpmn:sequenceFlow id="${eid}" sourceRef="${xmlEsc(src)}" targetRef="${xmlEsc(tgt)}"${conn.label ? ` name="${xmlEsc(conn.label)}"` : ""}/>`
+    );
+    const wps = conn.points.map(([x, y]) => `        <di:waypoint x="${x}" y="${y}"/>`).join("\n");
+    edgeLines.push(
+      `      <bpmndi:BPMNEdge id="${eid}_di" bpmnElement="${eid}">
+${wps}
+      </bpmndi:BPMNEdge>`
+    );
+  });
+  return [
+    `<?xml version="1.0" encoding="UTF-8"?>`,
+    `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="http://calque.dev/bpmn">`,
+    `  <bpmn:process id="Process_1" isExecutable="false">`,
+    ...processLines,
+    `  </bpmn:process>`,
+    `  <bpmndi:BPMNDiagram id="BPMNDiagram_1">`,
+    `    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_1">`,
+    ...shapeLines,
+    ...edgeLines,
+    `    </bpmndi:BPMNPlane>`,
+    `  </bpmndi:BPMNDiagram>`,
+    `</bpmn:definitions>`
+  ].join("\n");
+}
+function renderBpmnToSvg(parsed, options = {}) {
+  const theme = options.theme === "dark" ? "dark" : "light";
+  const layout = layoutBpmnDiagram(parsed);
+  const bg = theme === "dark" ? "#0f1115" : "#ffffff";
+  const ink = theme === "dark" ? "#f8fafc" : "#0f172a";
+  const parts = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${layout.width} ${layout.height}" width="${layout.width}" height="${layout.height}" font-family="Inter, system-ui, sans-serif">`,
+    `<rect x="0" y="0" width="${layout.width}" height="${layout.height}" fill="${bg}"/>`
+  ];
+  if (parsed.title) {
+    parts.push(`<text x="32" y="34" font-size="16" font-weight="600" fill="${ink}">${xmlEsc(parsed.title)}</text>`);
+  }
+  for (const p of layout.pools) {
+    const c = resolveDiagramColor(p.color, theme);
+    parts.push(
+      `<rect x="${p.x}" y="${p.y}" width="${p.width}" height="${p.height}" rx="6" fill="${c.groupFill}" stroke="${c.stroke}" stroke-width="1.5"/>`,
+      `<text x="${p.x + 22}" y="${p.y + p.height / 2}" font-size="12" font-weight="600" fill="${c.text}" text-anchor="middle" transform="rotate(-90 ${p.x + 22} ${p.y + p.height / 2})">${xmlEsc(p.label)}</text>`
+    );
+  }
+  for (const l of layout.lanes) {
+    const c = resolveDiagramColor(l.color, theme);
+    parts.push(
+      `<rect x="${l.x}" y="${l.y}" width="${l.width}" height="${l.height}" fill="none" stroke="${c.stroke}" stroke-width="1" stroke-dasharray="4 3"/>`,
+      `<text x="${l.x + 14}" y="${l.y + l.height / 2 + 4}" font-size="11" font-weight="600" fill="${c.text}">${xmlEsc(l.label)}</text>`
+    );
+  }
+  for (const o of layout.objects) {
+    const c = resolveDiagramColor(o.color, theme);
+    const cx = o.x + o.width / 2;
+    const cy = o.y + o.height / 2;
+    if (o.kind === "event") {
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="24" fill="${c.fill}" stroke="${c.stroke}" stroke-width="2"/>`);
+    } else if (o.kind === "gateway") {
+      parts.push(`<polygon points="${cx},${o.y} ${o.x + o.width},${cy} ${cx},${o.y + o.height} ${o.x},${cy}" fill="${c.fill}" stroke="${c.stroke}" stroke-width="2"/>`);
+    } else {
+      parts.push(`<rect x="${o.x}" y="${o.y}" width="${o.width}" height="${o.height}" rx="8" fill="${c.fill}" stroke="${c.stroke}" stroke-width="1.5"/>`);
+    }
+    parts.push(`<text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" font-weight="500" fill="${c.text}">${xmlEsc(o.label)}</text>`);
+  }
+  for (const conn of layout.connections) {
+    const c = resolveDiagramColor(conn.color || "gray", theme);
+    const d = conn.points.map(([x, y], i) => `${i === 0 ? "M" : "L"} ${x} ${y}`).join(" ");
+    parts.push(`<path d="${d}" fill="none" stroke="${c.stroke}" stroke-width="1.5"${conn.flowType === "message" ? ' stroke-dasharray="5 4"' : ""}/>`);
+  }
+  parts.push("</svg>");
+  return parts.join("\n");
+}
+
+// src/utils/architectDslEngine.ts
+var ICON_ALIAS_MAP = {
+  "aws-api-gateway": "gateway",
+  "gcp-api-gateway": "gateway",
+  "azure-api-management": "gateway",
+  gateway: "gateway",
+  "api-gateway": "gateway",
+  envoy: "gateway",
+  "aws-alb": "balancer",
+  "aws-elb": "balancer",
+  "aws-nlb": "balancer",
+  "load-balancer": "balancer",
+  balancer: "balancer",
+  cdn: "cdn",
+  cloudfront: "cdn",
+  cloudflare: "cdn",
+  "aws-cloudfront": "cdn",
+  "aws-ec2": "service",
+  "aws-ecs": "service",
+  "aws-fargate": "service",
+  "gcp-cloud-run": "service",
+  "aws-eks": "k8s",
+  "gcp-gke": "k8s",
+  "azure-aks": "k8s",
+  k8s: "k8s",
+  kubernetes: "k8s",
+  docker: "docker",
+  container: "docker",
+  service: "service",
+  server: "service",
+  compute: "service",
+  "aws-lambda": "lambda",
+  "gcp-functions": "lambda",
+  "azure-functions": "lambda",
+  lambda: "lambda",
+  serverless: "lambda",
+  "aws-rds": "database",
+  "aws-aurora": "database",
+  "aws-dynamodb": "database",
+  "gcp-cloud-sql": "database",
+  postgres: "postgres",
+  postgresql: "postgres",
+  mysql: "database",
+  sqlite: "database",
+  mongodb: "database",
+  database: "database",
+  db: "database",
+  "aws-elasticache": "redis",
+  redis: "redis",
+  cache: "cache",
+  memcached: "cache",
+  "aws-sqs": "queue",
+  "aws-sns": "queue",
+  "aws-eventbridge": "queue",
+  "aws-kinesis": "kafka",
+  kafka: "kafka",
+  redpanda: "kafka",
+  pubsub: "queue",
+  rabbitmq: "queue",
+  queue: "queue",
+  "aws-s3": "storage",
+  "gcp-storage": "storage",
+  "azure-blob": "storage",
+  s3: "storage",
+  storage: "storage",
+  bucket: "storage",
+  "aws-cognito": "auth",
+  auth0: "auth",
+  okta: "auth",
+  auth: "auth",
+  iam: "auth",
+  lock: "lock",
+  vault: "lock",
+  kms: "lock",
+  secrets: "lock",
+  monitor: "monitor",
+  datadog: "monitor",
+  prometheus: "monitor",
+  grafana: "monitor",
+  observability: "monitor",
+  logs: "monitor",
+  user: "user",
+  users: "user",
+  person: "person",
+  client: "webapp",
+  web: "webapp",
+  webapp: "webapp",
+  browser: "browser",
+  mobile: "mobile",
+  ios: "mobile",
+  android: "mobile",
+  ai: "ai",
+  llm: "ai",
+  openai: "ai",
+  gemini: "ai",
+  analytics: "analytics",
+  clickhouse: "analytics",
+  bigquery: "analytics",
+  snowflake: "analytics",
+  cloud: "cloud",
+  vpc: "cloud",
+  external: "external"
+};
+function resolveIconKey(raw) {
+  if (!raw) return "service";
+  const normalized = raw.trim().toLowerCase().replace(/^["']|["']$/g, "");
+  if (ICON_ALIAS_MAP[normalized]) return ICON_ALIAS_MAP[normalized];
+  for (const [alias, key] of Object.entries(ICON_ALIAS_MAP)) {
+    if (normalized.includes(alias)) return key;
+  }
+  return "service";
+}
+function stripInlineComment(line) {
+  let inQuote = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"' && line[i - 1] !== "\\") {
+      inQuote = !inQuote;
+    } else if (!inQuote && ch === "/" && line[i + 1] === "/") {
+      return line.slice(0, i);
+    }
+  }
+  return line;
+}
+function unquote2(s) {
+  const t = s.trim();
+  if (t.startsWith('"') && t.endsWith('"') || t.startsWith("'") && t.endsWith("'")) {
+    return t.slice(1, -1).replace(/\\n/g, "\n");
+  }
+  return t;
+}
+function parseBracketProperties(raw) {
+  const props = {};
+  const inner = raw.trim().replace(/^\[/, "").replace(/\]$/, "");
+  if (!inner) return props;
+  const parts = [];
+  let current = "";
+  let inQuote = false;
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i];
+    if (ch === '"' && inner[i - 1] !== "\\") {
+      inQuote = !inQuote;
+      current += ch;
+    } else if (!inQuote && ch === ",") {
+      parts.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  if (current.trim()) parts.push(current);
+  for (const part of parts) {
+    const colonIdx = part.indexOf(":");
+    if (colonIdx === -1) continue;
+    const key = part.slice(0, colonIdx).trim();
+    const val = unquote2(part.slice(colonIdx + 1));
+    if (key) props[key] = val;
+  }
+  return props;
+}
+function parseEntityHeader(raw) {
+  const bracketIdx = raw.indexOf("[");
+  if (bracketIdx !== -1) {
+    const endBracket = raw.lastIndexOf("]");
+    const name = unquote2(raw.slice(0, bracketIdx));
+    const props = endBracket > bracketIdx ? parseBracketProperties(raw.slice(bracketIdx, endBracket + 1)) : {};
+    return { name, props };
+  }
+  return { name: unquote2(raw), props: {} };
+}
+function splitListRespectingQuotes(raw) {
+  const items = [];
+  let cur = "";
+  let inQuote = false;
+  let bracketDepth = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '"' && raw[i - 1] !== "\\") inQuote = !inQuote;
+    else if (!inQuote && ch === "[") bracketDepth++;
+    else if (!inQuote && ch === "]") bracketDepth = Math.max(0, bracketDepth - 1);
+    else if (!inQuote && bracketDepth === 0 && ch === ",") {
+      if (cur.trim()) items.push(cur.trim());
+      cur = "";
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur.trim()) items.push(cur.trim());
+  return items;
+}
+var CONNECTOR_OPS = ["<-->", "-->", "<--", "<>", "--", ">", "<", "-"];
+function parseChainedConnectionExpr(expr) {
+  const operands = [];
+  const operators = [];
+  let inQuote = false;
+  let bracketDepth = 0;
+  let segStart = 0;
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (ch === '"' && expr[i - 1] !== "\\") {
+      inQuote = !inQuote;
+      continue;
+    }
+    if (inQuote) continue;
+    if (ch === "[") {
+      bracketDepth++;
+      continue;
+    }
+    if (ch === "]") {
+      bracketDepth = Math.max(0, bracketDepth - 1);
+      continue;
+    }
+    if (bracketDepth > 0) continue;
+    let matchedOp = null;
+    for (const op of CONNECTOR_OPS) {
+      if (expr.startsWith(op, i)) {
+        if (op === "-") {
+          const prev = expr[i - 1] || "";
+          const next = expr[i + 1] || "";
+          if (!/\s/.test(prev) || !/\s/.test(next)) continue;
+        }
+        matchedOp = op;
+        break;
+      }
+    }
+    if (matchedOp) {
+      const left = expr.slice(segStart, i).trim();
+      if (!left) return null;
+      operands.push(left);
+      operators.push(matchedOp);
+      i += matchedOp.length - 1;
+      segStart = i + 1;
+    }
+  }
+  if (operators.length === 0) return null;
+  const tail = expr.slice(segStart).trim();
+  if (!tail) return null;
+  operands.push(tail);
+  return { operands, operators };
+}
+function findConnectionColon(line) {
+  let inQuote = false;
+  let bracketDepth = 0;
+  let sawConnector = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"' && line[i - 1] !== "\\") {
+      inQuote = !inQuote;
+    } else if (!inQuote && ch === "[") {
+      bracketDepth++;
+    } else if (!inQuote && ch === "]") {
+      bracketDepth = Math.max(0, bracketDepth - 1);
+    } else if (!inQuote && bracketDepth === 0) {
+      if (ch === ">" || ch === "<" || ch === "-") {
+        sawConnector = true;
+      } else if (ch === ":" && sawConnector) {
+        return i;
+      }
+    }
+  }
+  return -1;
+}
+function detectArchitectDiagramType(source) {
+  const lines = source.split(/\r?\n/).map((l) => stripInlineComment(l).trim()).filter(Boolean);
+  for (const line of lines) {
+    const explicit = line.match(/^type\s+(cloud|erd|sequence|flowchart)\b/i);
+    if (explicit) {
+      return explicit[1].toLowerCase();
+    }
+  }
+  const hasErdRelation = lines.some(
+    (l) => /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+){1,2}\s*(<>|<|>|-)\s*[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+){1,2}/.test(l)
+  );
+  const hasErdColumnLine = lines.some(
+    (l) => /^[a-z_][a-z0-9_]*\s+(uuid|string|varchar|text|int|integer|bigint|float|decimal|boolean|bool|timestamp|date|datetime|json|jsonb|enum|char\(\d+\))(?:\s+(pk|fk|unique|uq|nn|not null|nullable|index))*\b/i.test(
+      l
+    )
+  );
+  const hasErdEnum = lines.some((l) => /^enum\s+[A-Za-z_][A-Za-z0-9_]*\s*\{/i.test(l));
+  if (hasErdRelation || hasErdColumnLine || hasErdEnum) return "erd";
+  const hasCloudGroup = lines.some((l) => /\[[^\]]*\]\s*\{$/.test(l));
+  const hasSequenceSyntax = !hasCloudGroup && lines.some(
+    (l) => /^(activate|deactivate)\s+\S+/i.test(l) && !/\[[^\]]*\]/.test(l) && !/[<>]/.test(l) || /^(alt|opt|loop|par|break)\s*(\[.*\])?\s*\{$/i.test(l) || /^}\s*else\s*(\[.*\])?\s*\{$/i.test(l) || /^note\s*\[/i.test(l)
+  );
+  if (hasSequenceSyntax) return "sequence";
+  const hasFlowchartShape = lines.some(
+    (l) => /\[[^\]]*\bshape\s*:\s*(oval|diamond|parallelogram|cylinder|document|rectangle)\b/i.test(l)
+  );
+  if (hasFlowchartShape) return "flowchart";
+  return "cloud";
+}
+function parseErdDsl(lines, result) {
+  const entityMap = /* @__PURE__ */ new Map();
+  let activeEntity = null;
+  let activeEntityOpenLine = 0;
+  let activeEnum = null;
+  let activeEnumOpenLine = 0;
+  let inIndexesBlock = false;
+  let inIndexesOpenLine = 0;
+  if (!result.erdEnums) result.erdEnums = [];
+  const ensureEntity = (name, props = {}) => {
+    const cleanId = unquote2(name).trim();
+    if (!cleanId) return null;
+    const existing = entityMap.get(cleanId);
+    if (existing) {
+      if (props.label) existing.label = props.label;
+      if (props.color) existing.color = props.color;
+      if (props.icon) existing.iconKey = resolveIconKey(props.icon);
+      if (props.tags) {
+        existing.tags = props.tags.split(/[\s,]+/).map((t) => t.trim()).filter(Boolean);
+      }
+      return existing;
+    }
+    const entity = {
+      id: cleanId,
+      label: props.label || cleanId,
+      color: props.color || "indigo",
+      iconKey: props.icon ? resolveIconKey(props.icon) : "database",
+      columns: [],
+      indexes: [],
+      tags: props.tags ? props.tags.split(/[\s,]+/).map((t) => t.trim()).filter(Boolean) : void 0
+    };
+    entityMap.set(cleanId, entity);
+    result.erdEntities.push(entity);
+    result.nodes.push({
+      id: cleanId,
+      label: entity.label,
+      groupId: null,
+      iconKey: entity.iconKey || "database",
+      color: entity.color,
+      roleLayer: "ERD Table"
+    });
+    return entity;
+  };
+  for (let idx = 0; idx < lines.length; idx++) {
+    const rawLine = lines[idx];
+    const lineNum = idx + 1;
+    const line = stripInlineComment(rawLine).trim();
+    if (!line) continue;
+    if (line === "}") {
+      if (inIndexesBlock) {
+        inIndexesBlock = false;
+      } else if (activeEnum) {
+        activeEnum = null;
+      } else if (activeEntity) {
+        activeEntity = null;
+      } else {
+        result.errors.push({ line: lineNum, message: "Unexpected closing brace `}` in ERD." });
+      }
+      continue;
+    }
+    if (activeEnum) {
+      const val = unquote2(line.replace(/,$/, "").trim()).split(/\s+/)[0];
+      if (val) activeEnum.values.push(val);
+      continue;
+    }
+    if (inIndexesBlock && activeEntity) {
+      const idxMatch = line.match(/^\(?([^)]+)\)?(?:\s*\[([^\]]+)\])?$/);
+      if (idxMatch) {
+        const cols = idxMatch[1].split(",").map((c) => c.trim()).filter(Boolean);
+        const rawMeta = idxMatch[2] || "";
+        const meta = rawMeta.toLowerCase();
+        const nameMatch = rawMeta.match(/name\s*:\s*['"]?([A-Za-z0-9_.-]+)['"]?/i);
+        const customName = nameMatch?.[1]?.trim();
+        if (!activeEntity.indexes) activeEntity.indexes = [];
+        activeEntity.indexes.push({
+          name: customName || `idx_${activeEntity.id.replace(/\./g, "_")}_${cols.join("_")}`,
+          columns: cols,
+          unique: meta.includes("unique") || meta.includes("pk")
+        });
+        if (meta.includes("pk")) {
+          for (const col of activeEntity.columns) {
+            if (cols.includes(col.name)) col.keyTag = "PK";
+          }
+        }
+      }
+      continue;
+    }
+    if (!activeEntity) {
+      if (/^type\s+/i.test(line)) continue;
+      const titleMatch = line.match(/^title\s+(.+)$/i);
+      if (titleMatch) {
+        result.title = unquote2(titleMatch[1]);
+        continue;
+      }
+      const dirMatch = line.match(/^direction\s+(right|down|left|up)$/i);
+      if (dirMatch) {
+        result.direction = dirMatch[1].toLowerCase();
+        continue;
+      }
+      const colorModeMatch = line.match(/^colorMode\s+(pastel|bold|outline)$/i);
+      if (colorModeMatch) {
+        result.colorMode = colorModeMatch[1].toLowerCase();
+        continue;
+      }
+      const styleModeMatch = line.match(/^styleMode\s+(shadow|plain|watercolor)$/i);
+      if (styleModeMatch) {
+        result.styleMode = styleModeMatch[1].toLowerCase();
+        continue;
+      }
+      const connStyleMatch = line.match(/^connectorStyle\s+(elbow|straight|arc)$/i);
+      if (connStyleMatch) {
+        result.connectorStyle = connStyleMatch[1].toLowerCase();
+        continue;
+      }
+      const enumOpenMatch = line.match(/^enum\s+([A-Za-z0-9_.-]+)\s*\{$/i);
+      if (enumOpenMatch) {
+        const enumName = enumOpenMatch[1];
+        activeEnum = { id: `enum_${enumName}`, name: enumName, values: [] };
+        activeEnumOpenLine = lineNum;
+        result.erdEnums.push(activeEnum);
+        continue;
+      }
+    }
+    if (activeEntity && /^indexes\s*\{$/i.test(line)) {
+      inIndexesBlock = true;
+      inIndexesOpenLine = lineNum;
+      continue;
+    }
+    if (!activeEntity && line.endsWith("{")) {
+      const headerRaw = line.slice(0, -1).trim().replace(/^table\s+/i, "");
+      const { name, props } = parseEntityHeader(headerRaw);
+      if (!name) {
+        result.errors.push({ line: lineNum, message: "ERD entity is missing a table name before `{`." });
+        continue;
+      }
+      activeEntity = ensureEntity(name, props);
+      activeEntityOpenLine = lineNum;
+      continue;
+    }
+    if (activeEntity) {
+      const cleaned = line.replace(/,$/, "").trim();
+      const bracketIdx = cleaned.indexOf("[");
+      const colMain = bracketIdx !== -1 ? cleaned.slice(0, bracketIdx).trim() : cleaned;
+      const bracketMeta = bracketIdx !== -1 ? cleaned.slice(bracketIdx).toLowerCase() : "";
+      const tokens = colMain.split(/\s+/).filter(Boolean);
+      if (tokens.length >= 1) {
+        const colName = tokens[0];
+        const dataType = tokens[1] || "string";
+        const modTokens = tokens.slice(2).map((t) => t.toLowerCase());
+        if (bracketMeta.includes("pk") || bracketMeta.includes("primary")) modTokens.push("pk");
+        if (bracketMeta.includes("fk") || bracketMeta.includes("foreign") || bracketMeta.includes("ref:")) modTokens.push("fk");
+        if (bracketMeta.includes("unique")) modTokens.push("unique");
+        if (bracketMeta.includes("not null")) modTokens.push("nn");
+        if (bracketMeta.includes("null") && !bracketMeta.includes("not null")) modTokens.push("nullable");
+        let keyTag = "";
+        if (modTokens.includes("pk") || modTokens.includes("primary")) keyTag = "PK";
+        else if (modTokens.includes("fk") || modTokens.includes("foreign")) keyTag = "FK";
+        else if (modTokens.includes("unique") || modTokens.includes("uq")) keyTag = "UQ";
+        else if (modTokens.includes("nn") || modTokens.includes("not") && modTokens.includes("null")) {
+          keyTag = "NN";
+        }
+        const isNullable = modTokens.includes("nullable") || modTokens.includes("null");
+        let onDelete;
+        if (/delete\s*:\s*cascade/i.test(bracketMeta)) onDelete = "CASCADE";
+        else if (/delete\s*:\s*set\s*null/i.test(bracketMeta)) onDelete = "SET NULL";
+        else if (/delete\s*:\s*restrict/i.test(bracketMeta)) onDelete = "RESTRICT";
+        activeEntity.columns.push({
+          name: colName,
+          dataType,
+          keyTag,
+          modifiers: modTokens,
+          isNullable,
+          onDelete
+        });
+      }
+      continue;
+    }
+    let mainExpr = line.replace(/^ref\s*:\s*/i, "");
+    let relLabel;
+    let relColor;
+    let relNullable = false;
+    let relOnDelete;
+    const colonIdxPre = findConnectionColon(mainExpr);
+    const trailingBracketMatch = mainExpr.match(/^(.*?)\s*(\[[^\]]+\])$/);
+    if (trailingBracketMatch && colonIdxPre === -1) {
+      mainExpr = trailingBracketMatch[1].trim();
+      const props = parseBracketProperties(trailingBracketMatch[2]);
+      if (props.color) relColor = props.color;
+      if (props.label) relLabel = props.label;
+      if ("nullable" in props || /\bnullable\b/i.test(trailingBracketMatch[2])) relNullable = true;
+      if (props.delete) {
+        const d = props.delete.toUpperCase();
+        if (d.includes("CASCADE")) relOnDelete = "CASCADE";
+        else if (d.includes("SET NULL")) relOnDelete = "SET NULL";
+        else if (d.includes("RESTRICT")) relOnDelete = "RESTRICT";
+      }
+    }
+    const colonIdx = findConnectionColon(mainExpr);
+    if (colonIdx !== -1) {
+      const lhs = mainExpr.slice(0, colonIdx).trim();
+      const tail = mainExpr.slice(colonIdx + 1).trim();
+      mainExpr = lhs;
+      const bIdx = tail.indexOf("[");
+      if (bIdx !== -1 && tail.endsWith("]")) {
+        relLabel = unquote2(tail.slice(0, bIdx)).trim() || void 0;
+        const props = parseBracketProperties(tail.slice(bIdx));
+        relColor = props.color;
+        if ("nullable" in props || /\bnullable\b/i.test(tail.slice(bIdx))) relNullable = true;
+        if (props.delete) {
+          const d = props.delete.toUpperCase();
+          if (d.includes("CASCADE")) relOnDelete = "CASCADE";
+          else if (d.includes("SET NULL")) relOnDelete = "SET NULL";
+          else if (d.includes("RESTRICT")) relOnDelete = "RESTRICT";
+        }
+      } else {
+        relLabel = unquote2(tail).trim() || void 0;
+      }
+    }
+    const splitEntityCol = (ref) => {
+      const clean = unquote2(ref).trim();
+      const parts = clean.split(".");
+      if (parts.length >= 3) {
+        return { entity: parts.slice(0, -1).join("."), col: parts[parts.length - 1] };
+      }
+      if (parts.length === 2) {
+        if (entityMap.has(clean)) return { entity: clean };
+        return { entity: parts[0], col: parts[1] };
+      }
+      return { entity: clean };
+    };
+    const relMatch = mainExpr.match(
+      /^([A-Za-z0-9_."-]+)\s*(<>|<|>|-)\s*([A-Za-z0-9_."-]+)$/
+    );
+    if (relMatch) {
+      const leftRef = splitEntityCol(relMatch[1]);
+      const op = relMatch[2];
+      const rightRef = splitEntityCol(relMatch[3]);
+      const fromEntity = leftRef.entity;
+      const fromCol = leftRef.col;
+      const toEntity = rightRef.entity;
+      const toCol = rightRef.col;
+      ensureEntity(fromEntity);
+      ensureEntity(toEntity);
+      const relId = `erd_rel:${fromEntity}.${fromCol || ""}|${op}|${toEntity}.${toCol || ""}|${result.erdRelations.length}`;
+      result.erdRelations.push({
+        id: relId,
+        fromEntity,
+        fromColumn: fromCol,
+        toEntity,
+        toColumn: toCol,
+        operator: op,
+        label: relLabel,
+        color: relColor,
+        nullable: relNullable,
+        onDelete: relOnDelete
+      });
+      result.connections.push({
+        id: relId,
+        from: fromEntity,
+        to: toEntity,
+        operator: op,
+        label: relLabel,
+        color: relColor
+      });
+    }
+  }
+  if (inIndexesBlock) {
+    result.errors.push({ line: inIndexesOpenLine, message: "Unclosed `Indexes {` block \u2014 missing closing `}`." });
+  }
+  if (activeEnum) {
+    result.errors.push({ line: activeEnumOpenLine, message: `Unclosed \`{\` block for enum "${activeEnum.name}" \u2014 missing closing \`}\`.` });
+  }
+  if (activeEntity) {
+    result.errors.push({ line: activeEntityOpenLine, message: `Unclosed \`{\` block for table "${activeEntity.label}" \u2014 missing closing \`}\`.` });
+  }
+  return result;
+}
+function parseSequenceDsl(lines, result) {
+  const participantMap = /* @__PURE__ */ new Map();
+  const activeStacks = /* @__PURE__ */ new Map();
+  const openBlocks = [];
+  let stepCounter = 0;
+  const ensureParticipant = (rawName, props = {}) => {
+    const id = unquote2(rawName).trim();
+    if (!id) return null;
+    const existing = participantMap.get(id);
+    if (existing) {
+      if (props.label) existing.label = props.label;
+      if (props.color) existing.color = props.color;
+      if (props.icon) existing.iconKey = resolveIconKey(props.icon);
+      if (props.subtitle) existing.subtitle = props.subtitle;
+      return existing;
+    }
+    const p = {
+      id,
+      label: props.label || id,
+      color: props.color || "blue",
+      iconKey: resolveIconKey(props.icon),
+      subtitle: props.subtitle
+    };
+    participantMap.set(id, p);
+    result.sequenceParticipants.push(p);
+    result.nodes.push({
+      id,
+      label: p.label,
+      groupId: null,
+      iconKey: p.iconKey,
+      color: p.color,
+      subtitle: p.subtitle,
+      roleLayer: "Participant"
+    });
+    return p;
+  };
+  lines.forEach((rawLine, idx) => {
+    const lineNum = idx + 1;
+    const line = stripInlineComment(rawLine).trim();
+    if (!line) return;
+    if (/^type\s+/i.test(line)) return;
+    const titleMatch = line.match(/^title\s+(.+)$/i);
+    if (titleMatch) {
+      result.title = unquote2(titleMatch[1]);
+      return;
+    }
+    const colorModeMatch = line.match(/^colorMode\s+(pastel|bold|outline)$/i);
+    if (colorModeMatch) {
+      result.colorMode = colorModeMatch[1].toLowerCase();
+      return;
+    }
+    const styleModeMatch = line.match(/^styleMode\s+(shadow|plain|watercolor)$/i);
+    if (styleModeMatch) {
+      result.styleMode = styleModeMatch[1].toLowerCase();
+      return;
+    }
+    const elseMatch = line.match(/^}\s*else(?:\s*(\[.*\]))?\s*\{$/i);
+    if (elseMatch) {
+      const closing = openBlocks.pop();
+      if (closing) {
+        closing.endStep = Math.max(closing.startStep, stepCounter - 1);
+      }
+      const props2 = elseMatch[1] ? parseBracketProperties(elseMatch[1]) : {};
+      const block = {
+        id: `seq_blk_${result.sequenceBlocks.length}`,
+        kind: "else",
+        label: props2.label || "Else",
+        color: props2.color || "rose",
+        startStep: stepCounter,
+        endStep: stepCounter,
+        participantIds: [],
+        openLine: lineNum
+      };
+      result.sequenceBlocks.push(block);
+      openBlocks.push(block);
+      return;
+    }
+    if (line === "}") {
+      const closing = openBlocks.pop();
+      if (closing) {
+        closing.endStep = Math.max(closing.startStep, stepCounter - 1);
+      } else {
+        result.errors.push({ line: lineNum, message: "Unexpected closing brace `}` in Sequence diagram." });
+      }
+      return;
+    }
+    const blkMatch = line.match(/^(alt|opt|loop|par|break)(?:\s*(\[.*\]))?\s*\{$/i);
+    if (blkMatch) {
+      const kind = blkMatch[1].toLowerCase();
+      const props2 = blkMatch[2] ? parseBracketProperties(blkMatch[2]) : {};
+      const defaultColor = kind === "alt" ? "emerald" : kind === "loop" ? "indigo" : kind === "opt" ? "amber" : kind === "break" ? "rose" : "blue";
+      const block = {
+        id: `seq_blk_${result.sequenceBlocks.length}`,
+        kind,
+        label: props2.label || kind.toUpperCase(),
+        color: props2.color || defaultColor,
+        startStep: stepCounter,
+        endStep: stepCounter,
+        participantIds: [],
+        openLine: lineNum
+      };
+      result.sequenceBlocks.push(block);
+      openBlocks.push(block);
+      return;
+    }
+    const actMatch = line.match(/^activate\s+(.+)$/i);
+    if (actMatch) {
+      const p = ensureParticipant(actMatch[1]);
+      if (p) {
+        const stack = activeStacks.get(p.id) || [];
+        stack.push(Math.max(0, stepCounter - 1));
+        activeStacks.set(p.id, stack);
+      }
+      return;
+    }
+    const deactMatch = line.match(/^deactivate\s+(.+)$/i);
+    if (deactMatch) {
+      const id = unquote2(deactMatch[1]).trim();
+      const stack = activeStacks.get(id);
+      if (stack && stack.length > 0) {
+        const startStep = stack.pop();
+        result.sequenceActivations.push({
+          participantId: id,
+          startStep,
+          endStep: Math.max(startStep, stepCounter - 1)
+        });
+      }
+      return;
+    }
+    const noteMatch = line.match(/^note\s*(\[[^\]]+\])\s*:?\s*(.+)$/i);
+    if (noteMatch) {
+      const props2 = parseBracketProperties(noteMatch[1]);
+      const targets = (props2.over || props2.on || "").split(",").map((s) => unquote2(s).trim()).filter(Boolean);
+      targets.forEach((t) => ensureParticipant(t));
+      result.sequenceNotes.push({
+        id: `seq_note_${result.sequenceNotes.length}`,
+        stepIndex: stepCounter,
+        participants: targets.length > 0 ? targets : [result.sequenceParticipants[0]?.id || "Client"],
+        text: unquote2(noteMatch[2]),
+        color: props2.color || "amber"
+      });
+      stepCounter++;
+      return;
+    }
+    let mainExpr = line;
+    let msgLabel = "";
+    let edgeProps = {};
+    const colonIdx = findConnectionColon(line);
+    if (colonIdx !== -1) {
+      mainExpr = line.slice(0, colonIdx).trim();
+      const tail = line.slice(colonIdx + 1).trim();
+      const bIdx = tail.indexOf("[");
+      if (bIdx !== -1 && tail.endsWith("]")) {
+        msgLabel = unquote2(tail.slice(0, bIdx)).trim();
+        edgeProps = parseBracketProperties(tail.slice(bIdx));
+      } else {
+        msgLabel = unquote2(tail).trim();
+      }
+    }
+    const chain = parseChainedConnectionExpr(mainExpr);
+    if (chain && chain.operands.length >= 2) {
+      for (let s = 0; s < chain.operators.length; s++) {
+        const fromEnt = parseEntityHeader(chain.operands[s]);
+        const toEnt = parseEntityHeader(chain.operands[s + 1]);
+        const op = chain.operators[s];
+        const fromP = ensureParticipant(fromEnt.name, fromEnt.props);
+        const toP = ensureParticipant(toEnt.name, toEnt.props);
+        if (!fromP || !toP) continue;
+        const seqOp = op === "-" ? ">" : op === "--" ? "-->" : op;
+        const msgId = `seq_msg:${stepCounter}:${fromP.id}:${toP.id}`;
+        const activeBlock = openBlocks[openBlocks.length - 1];
+        result.sequenceMessages.push({
+          id: msgId,
+          stepIndex: stepCounter,
+          from: fromP.id,
+          to: toP.id,
+          operator: seqOp,
+          label: msgLabel,
+          color: edgeProps.color,
+          blockId: activeBlock?.id
+        });
+        result.connections.push({
+          id: msgId,
+          from: fromP.id,
+          to: toP.id,
+          operator: seqOp,
+          label: msgLabel,
+          color: edgeProps.color
+        });
+        for (const blk of openBlocks) {
+          if (!blk.participantIds.includes(fromP.id)) blk.participantIds.push(fromP.id);
+          if (!blk.participantIds.includes(toP.id)) blk.participantIds.push(toP.id);
+          blk.endStep = stepCounter;
+        }
+        stepCounter++;
+      }
+      return;
+    }
+    const { name, props } = parseEntityHeader(line);
+    if (name) {
+      ensureParticipant(name, props);
+    }
+  });
+  for (const [participantId, stack] of activeStacks.entries()) {
+    while (stack.length > 0) {
+      const startStep = stack.pop();
+      result.sequenceActivations.push({
+        participantId,
+        startStep,
+        endStep: Math.max(startStep, stepCounter - 1)
+      });
+    }
+  }
+  for (const blk of openBlocks) {
+    result.errors.push({
+      line: blk.openLine || lines.length,
+      message: `Unclosed \`{\` block (${blk.kind}) \u2014 missing closing \`}\`.`
+    });
+  }
+  return result;
+}
+function parseArchitectDsl(source) {
+  const diagramType = detectArchitectDiagramType(source);
+  const result = {
+    diagramType,
+    direction: diagramType === "flowchart" ? "down" : "right",
+    colorMode: "pastel",
+    styleMode: "shadow",
+    connectorStyle: "elbow",
+    nodes: [],
+    groups: [],
+    connections: [],
+    erdEntities: [],
+    erdRelations: [],
+    sequenceParticipants: [],
+    sequenceMessages: [],
+    sequenceActivations: [],
+    sequenceBlocks: [],
+    sequenceNotes: [],
+    legendPosition: "top-right",
+    legendItems: [],
+    errors: []
+  };
+  const lines = source.split(/\r?\n/);
+  if (diagramType === "erd") {
+    return parseErdDsl(lines, result);
+  }
+  if (diagramType === "sequence") {
+    return parseSequenceDsl(lines, result);
+  }
+  const nodeMap = /* @__PURE__ */ new Map();
+  const groupMap = /* @__PURE__ */ new Map();
+  const groupStack = [];
+  const groupOpenLineStack = [];
+  let inLegend = false;
+  let legendOpenLine = 0;
+  const ensureNode = (rawName, props = {}, explicitGroup) => {
+    const id = unquote2(rawName).trim();
+    if (!id) return null;
+    if (groupMap.has(id)) return id;
+    const validShape = (s) => {
+      if (!s) return void 0;
+      const lower = s.trim().toLowerCase();
+      if (lower === "oval" || lower === "diamond" || lower === "rectangle" || lower === "parallelogram" || lower === "cylinder" || lower === "document") {
+        return lower;
+      }
+      return void 0;
+    };
+    const validColorMode = (m) => {
+      if (!m) return void 0;
+      const lower = m.trim().toLowerCase();
+      if (lower === "pastel" || lower === "bold" || lower === "outline") return lower;
+      return void 0;
+    };
+    const validStatus = (s) => {
+      if (!s) return void 0;
+      const lower = s.trim().toLowerCase();
+      if (lower === "production" || lower === "healthy" || lower === "staging" || lower === "degraded") {
+        return lower;
+      }
+      return void 0;
+    };
+    const existing = nodeMap.get(id);
+    if (existing) {
+      if (props.label) existing.label = props.label;
+      if (props.icon) existing.iconKey = resolveIconKey(props.icon);
+      if (props.color) existing.color = props.color;
+      if (props.colorMode) existing.colorMode = validColorMode(props.colorMode);
+      if (props.shape) existing.shape = validShape(props.shape);
+      if (props.subtitle) existing.subtitle = props.subtitle;
+      if (props.owner) existing.owner = props.owner;
+      if (props.sla) existing.sla = props.sla;
+      if (props.role) existing.roleLayer = props.role;
+      if (props.link) existing.link = props.link;
+      if (props.status) existing.status = validStatus(props.status);
+      return id;
+    }
+    const parentGroupId = explicitGroup !== void 0 ? explicitGroup : groupStack[groupStack.length - 1] || null;
+    const node = {
+      id,
+      label: props.label || id,
+      groupId: parentGroupId,
+      iconKey: resolveIconKey(props.icon),
+      color: props.color || "blue",
+      colorMode: validColorMode(props.colorMode),
+      shape: validShape(props.shape),
+      subtitle: props.subtitle,
+      owner: props.owner,
+      sla: props.sla,
+      roleLayer: props.role,
+      link: props.link,
+      status: validStatus(props.status)
+    };
+    nodeMap.set(id, node);
+    result.nodes.push(node);
+    if (parentGroupId) {
+      const grp = groupMap.get(parentGroupId);
+      if (grp && !grp.childrenIds.includes(id)) {
+        grp.childrenIds.push(id);
+      }
+    }
+    return id;
+  };
+  lines.forEach((rawLine, idx) => {
+    const lineNum = idx + 1;
+    const line = stripInlineComment(rawLine).trim();
+    if (!line) return;
+    if (line === "}") {
+      if (inLegend) {
+        inLegend = false;
+      } else if (groupStack.length > 0) {
+        groupStack.pop();
+        groupOpenLineStack.pop();
+      } else {
+        result.errors.push({ line: lineNum, message: "Unexpected closing brace `}`." });
+      }
+      return;
+    }
+    if (inLegend) {
+      if (line.startsWith("[") && line.endsWith("]")) {
+        const props2 = parseBracketProperties(line);
+        if (props2.label) {
+          result.legendItems.push({
+            label: props2.label,
+            color: props2.color,
+            connection: props2.connection,
+            icon: props2.icon,
+            shape: props2.shape
+          });
+        }
+      }
+      return;
+    }
+    const legendMatch = line.match(/^legend(?:\s*(\[.*\]))?\s*\{$/i);
+    if (legendMatch) {
+      inLegend = true;
+      legendOpenLine = lineNum;
+      if (legendMatch[1]) {
+        const lProps = parseBracketProperties(legendMatch[1]);
+        if (lProps.position) result.legendPosition = lProps.position;
+      }
+      return;
+    }
+    if (!line.startsWith('"')) {
+      if (/^type\s+/i.test(line)) return;
+      const titleMatch = line.match(/^title\s+(.+)$/i);
+      if (titleMatch) {
+        result.title = unquote2(titleMatch[1]);
+        return;
+      }
+      const dirMatch = line.match(/^direction\s+(right|down|left|up)$/i);
+      if (dirMatch) {
+        result.direction = dirMatch[1].toLowerCase();
+        return;
+      }
+      const colorModeMatch = line.match(/^colorMode\s+(pastel|bold|outline)$/i);
+      if (colorModeMatch) {
+        result.colorMode = colorModeMatch[1].toLowerCase();
+        return;
+      }
+      const styleModeMatch = line.match(/^styleMode\s+(shadow|plain|watercolor)$/i);
+      if (styleModeMatch) {
+        result.styleMode = styleModeMatch[1].toLowerCase();
+        return;
+      }
+      const connStyleMatch = line.match(/^connectorStyle\s+(elbow|straight|arc)$/i);
+      if (connStyleMatch) {
+        result.connectorStyle = connStyleMatch[1].toLowerCase();
+        return;
+      }
+      if (/^(typeface|textSize|wrap)\s+/i.test(line)) {
+        return;
+      }
+    }
+    if (line.endsWith("{")) {
+      const headerRaw = line.slice(0, -1).trim();
+      const { name: name2, props: props2 } = parseEntityHeader(headerRaw);
+      if (!name2) {
+        result.errors.push({ line: lineNum, message: "Group is missing a name before `{`." });
+        return;
+      }
+      const parentId = groupStack[groupStack.length - 1] || null;
+      const group = {
+        id: name2,
+        label: props2.label || name2,
+        parentId,
+        color: props2.color || "blue",
+        iconKey: props2.icon ? resolveIconKey(props2.icon) : void 0,
+        childrenIds: [],
+        childGroupIds: []
+      };
+      groupMap.set(name2, group);
+      result.groups.push(group);
+      if (parentId) {
+        const parent = groupMap.get(parentId);
+        if (parent && !parent.childGroupIds.includes(name2)) {
+          parent.childGroupIds.push(name2);
+        }
+      }
+      groupStack.push(name2);
+      groupOpenLineStack.push(lineNum);
+      return;
+    }
+    let mainExpr = line;
+    let edgeLabel;
+    let edgeProps = {};
+    const connScan = findConnectionColon(line);
+    if (connScan !== -1) {
+      mainExpr = line.slice(0, connScan).trim();
+      const tail = line.slice(connScan + 1).trim();
+      const bracketIdx = tail.indexOf("[");
+      if (bracketIdx !== -1 && tail.endsWith("]")) {
+        edgeLabel = unquote2(tail.slice(0, bracketIdx)).trim() || void 0;
+        edgeProps = parseBracketProperties(tail.slice(bracketIdx));
+      } else {
+        edgeLabel = unquote2(tail).trim() || void 0;
+      }
+    }
+    const chain = parseChainedConnectionExpr(mainExpr);
+    if (chain) {
+      for (let segIdx = 0; segIdx < chain.operators.length; segIdx++) {
+        const leftList = splitListRespectingQuotes(chain.operands[segIdx]);
+        const operator = chain.operators[segIdx];
+        const rightList = splitListRespectingQuotes(chain.operands[segIdx + 1]);
+        const isLastSeg = segIdx === chain.operators.length - 1;
+        for (const rawFrom of leftList) {
+          const fromEntity = parseEntityHeader(rawFrom);
+          const fromId = ensureNode(fromEntity.name, fromEntity.props);
+          if (!fromId) continue;
+          for (const rawTo of rightList) {
+            const toEntity = parseEntityHeader(rawTo);
+            const toId = ensureNode(toEntity.name, toEntity.props);
+            if (!toId) continue;
+            const connId = `edge:${fromId}|${operator}|${toId}|${result.connections.length}`;
+            result.connections.push({
+              id: connId,
+              from: fromId,
+              to: toId,
+              operator,
+              label: isLastSeg ? edgeLabel : void 0,
+              color: edgeProps.color,
+              connectorStyle: edgeProps.connectorStyle || void 0
+            });
+          }
+        }
+      }
+      return;
+    }
+    const { name, props } = parseEntityHeader(line);
+    if (name) {
+      ensureNode(name, props);
+    }
+  });
+  if (inLegend) {
+    result.errors.push({
+      line: legendOpenLine || lines.length,
+      message: "Unclosed `{` block for legend \u2014 missing closing `}`."
+    });
+  }
+  for (let i = 0; i < groupStack.length; i++) {
+    result.errors.push({
+      line: groupOpenLineStack[i] || lines.length,
+      message: `Unclosed \`{\` block for group "${groupStack[i]}" \u2014 missing closing \`}\`.`
+    });
+  }
+  return result;
+}
+
+// src/utils/dslFacade.ts
+var ARCH_TO_CANONICAL = {
+  cloud: "cloud-architecture-diagram",
+  flowchart: "flowchart-diagram",
+  erd: "entity-relationship-diagram",
+  sequence: "sequence-diagram"
+};
+function detectCanonicalDiagramType(source) {
+  const trimmed = source.trim();
+  if (/^freeform-diagram\b/i.test(trimmed) || trimmed.startsWith("{") && trimmed.includes('"elements"')) {
+    return "freeform-diagram";
+  }
+  if (/^layout\s+(compact|sequential)\b/im.test(trimmed) || /\btype\s*:\s*(activity|event|gateway)\b/i.test(trimmed)) {
+    return "bpmn-diagram";
+  }
+  const arch = parseArchitectDsl(trimmed);
+  return ARCH_TO_CANONICAL[arch.diagramType] || "cloud-architecture-diagram";
+}
+function parseAnyDiagram(source, explicitType) {
+  const diagramType = explicitType || detectCanonicalDiagramType(source);
+  if (diagramType === "freeform-diagram") {
+    const res = parseFreeformEraserdiagram(source);
+    const els = res.diagram?.elements || [];
+    return {
+      ok: res.ok,
+      diagramType,
+      title: res.diagram?.title,
+      diagnostics: res.issues.map((i) => ({
+        line: 1,
+        message: `${i.path}: ${i.message}`,
+        severity: i.severity
+      })),
+      nodeCount: els.filter((e) => e.tag === "Shape" || e.tag === "Icon" || e.tag === "Textbox").length,
+      edgeCount: els.filter((e) => e.tag === "Relationship").length,
+      groupCount: els.filter((e) => e.tag === "Group").length,
+      parsed: res.diagram
+    };
+  }
+  if (diagramType === "bpmn-diagram") {
+    const res = parseBpmnDsl(source);
+    const layout = layoutBpmnDiagram(res);
+    const hasErrors2 = res.diagnostics.some((d) => d.severity === "error");
+    return {
+      ok: !hasErrors2,
+      diagramType,
+      title: res.title,
+      diagnostics: res.diagnostics,
+      nodeCount: layout.objects.length,
+      edgeCount: res.connections.length,
+      groupCount: layout.pools.length + layout.lanes.length,
+      parsed: res
+    };
+  }
+  const parsed = parseArchitectDsl(source);
+  const rawErrors = Array.isArray(parsed.errors) ? parsed.errors : [];
+  const diagnostics = rawErrors.map((e) => ({
+    line: e.line || 1,
+    message: e.message,
+    severity: /unclosed|syntax|invalid|error|missing/i.test(e.message) ? "error" : "warning"
+  }));
+  const hasErrors = diagnostics.some((d) => d.severity === "error");
+  const nodeCount = parsed.diagramType === "erd" ? parsed.erdEntities.length : parsed.diagramType === "sequence" ? parsed.sequenceParticipants.length : parsed.nodes.length;
+  const edgeCount = parsed.diagramType === "erd" ? parsed.erdRelations.length : parsed.diagramType === "sequence" ? parsed.sequenceMessages.length : parsed.connections.length;
+  return {
+    ok: !hasErrors,
+    diagramType,
+    title: parsed.title || void 0,
+    diagnostics,
+    nodeCount,
+    edgeCount,
+    groupCount: parsed.groups.length,
+    parsed
+  };
+}
+function formatAnyDiagram(source, explicitType) {
+  const diagramType = explicitType || detectCanonicalDiagramType(source);
+  if (diagramType === "freeform-diagram") {
+    const res = parseFreeformEraserdiagram(source);
+    if (!res.diagram) return source;
+    return `freeform-diagram
+
+${JSON.stringify(res.diagram, null, 2)}
+`;
+  }
+  if (diagramType === "bpmn-diagram") {
+    return formatBpmnDsl(source);
+  }
+  return source.split(/\r?\n/).map((l) => l.replace(/\s+$/, "")).join("\n").trim() + "\n";
+}
+var VALID_FREEFORM_SHAPE_SET = /* @__PURE__ */ new Set([
+  "rectangle",
+  "oval",
+  "circle",
+  "ellipse",
+  "diamond",
+  "hexagon",
+  "parallelogram",
+  "trapezoid",
+  "triangle",
+  "cylinder",
+  "document",
+  "star"
+]);
+function convertDslToFreeformDiagram(source) {
+  const normalizedSource = source.replace(/\{\s*(?=[^\r\n\s}])/g, "{\n").replace(/([^\r\n\s{])\s*\}/g, "$1\n}");
+  const parsed = parseArchitectDsl(normalizedSource);
+  const elements = [];
+  const groupBounds = /* @__PURE__ */ new Map();
+  const nodesByGroup = /* @__PURE__ */ new Map();
+  for (const n of parsed.nodes) {
+    const gkey = n.groupId || "__root__";
+    if (!nodesByGroup.has(gkey)) nodesByGroup.set(gkey, []);
+    nodesByGroup.get(gkey).push(n);
+  }
+  let cursorX = 60;
+  let cursorY = 60;
+  for (const g of parsed.groups) {
+    const children = nodesByGroup.get(g.id) || [];
+    const cols = Math.max(1, Math.min(3, children.length || 1));
+    const rows = Math.max(1, Math.ceil(children.length / cols));
+    const gw = cols * 190 + 50;
+    const gh = rows * 100 + 70;
+    groupBounds.set(g.id, { x: cursorX, y: cursorY, w: gw, h: gh });
+    elements.push({
+      tag: "Group",
+      id: g.id,
+      x: cursorX,
+      y: cursorY,
+      width: gw,
+      height: gh,
+      color: g.color || "blue",
+      title: { text: g.label || g.id, icon: g.iconKey }
+    });
+    children.forEach((node, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const rawShape = String(node.shape || "rectangle").toLowerCase();
+      const shape = VALID_FREEFORM_SHAPE_SET.has(rawShape) ? rawShape : "rectangle";
+      elements.push({
+        tag: "Shape",
+        id: node.id,
+        shape,
+        x: cursorX + 26 + col * 190,
+        y: cursorY + 46 + row * 100,
+        width: 156,
+        height: 62,
+        color: node.color || g.color || "blue",
+        icon: node.iconKey,
+        containerId: g.id,
+        texts: [{ text: node.label || node.id }],
+        link: node.link
+      });
+    });
+    cursorX += gw + 64;
+  }
+  const rootNodes = nodesByGroup.get("__root__") || [];
+  rootNodes.forEach((node, idx) => {
+    const rawShape = String(node.shape || "rectangle").toLowerCase();
+    const shape = VALID_FREEFORM_SHAPE_SET.has(rawShape) ? rawShape : "rectangle";
+    elements.push({
+      tag: "Shape",
+      id: node.id,
+      shape,
+      x: cursorX + idx % 3 * 190,
+      y: cursorY + Math.floor(idx / 3) * 100,
+      width: 156,
+      height: 62,
+      color: node.color || "purple",
+      icon: node.iconKey,
+      texts: [{ text: node.label || node.id }],
+      link: node.link
+    });
+  });
+  for (const conn of parsed.connections) {
+    elements.push({
+      tag: "Relationship",
+      id: conn.id,
+      from: conn.from,
+      to: conn.to,
+      label: conn.label || void 0,
+      color: conn.color || void 0,
+      startArrowhead: conn.operator.includes("<") ? "arrow" : null,
+      endArrowhead: conn.operator.includes(">") ? "arrow" : null,
+      lineStyle: conn.operator.includes("--") ? "dashed" : "solid",
+      connectorStyle: conn.connectorStyle || parsed.connectorStyle || "elbow"
+    });
+  }
+  return {
+    title: parsed.title || "Converted Diagram",
+    elements
+  };
+}
+function renderDiagramToSvg(diagramType, input) {
+  if (diagramType === "freeform-diagram" && input.freeformDiagram) {
+    return renderFreeformToSvg(input.freeformDiagram, {
+      theme: input.theme,
+      background: input.background
+    });
+  }
+  if (diagramType === "bpmn-diagram" && input.code) {
+    return renderBpmnToSvg(parseBpmnDsl(input.code), { theme: input.theme });
+  }
+  if (input.code) {
+    const ff = convertDslToFreeformDiagram(input.code);
+    return renderFreeformToSvg(ff, { theme: input.theme, background: input.background });
+  }
+  return renderFreeformToSvg({ title: "Empty Diagram", elements: [] }, { theme: input.theme });
+}
+
+// src/utils/iconCatalogEngine.ts
+var ICON_PACKS = ["aws", "azure", "gcp", "tech-logos", "general"];
+var BUILTIN_ICON_CATALOG = [
+  // AWS
+  { id: "aws-ec2", name: "EC2", pack: "aws", category: "Compute", keywords: ["aws", "ec2", "vm", "server", "compute"], color: "#f97316", svgBody: '<rect x="5" y="5" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="9" width="6" height="6" fill="currentColor" opacity="0.3"/>' },
+  { id: "aws-lambda", name: "Lambda", pack: "aws", category: "Compute", keywords: ["aws", "lambda", "serverless", "function"], color: "#f97316", svgBody: '<path d="M6 19l5-10 4 10h3M8 5h3l7 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
+  { id: "aws-s3", name: "S3 Bucket", pack: "aws", category: "Storage", keywords: ["aws", "s3", "bucket", "storage", "blob"], color: "#16a34a", svgBody: '<path d="M5 7c0-1.6 3.1-3 7-3s7 1.4 7 3l-1.5 11c0 1.4-2.5 2.5-5.5 2.5S6.5 19.4 6.5 18L5 7z" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  { id: "aws-rds", name: "RDS", pack: "aws", category: "Database", keywords: ["aws", "rds", "sql", "database", "postgres"], color: "#2563eb", svgBody: '<ellipse cx="12" cy="6" rx="7" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  { id: "aws-api-gateway", name: "API Gateway", pack: "aws", category: "Network", keywords: ["aws", "api", "gateway", "edge", "rest"], color: "#7c3aed", svgBody: '<path d="M7 4v16M17 4v16M10 9l2-2 2 2M14 15l-2 2-2-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
+  { id: "aws-sqs", name: "SQS Queue", pack: "aws", category: "Messaging", keywords: ["aws", "sqs", "queue", "async", "message"], color: "#ec4899", svgBody: '<rect x="3" y="8" width="5" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10" y="8" width="5" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M17 12h4m-2-2l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  // Azure
+  { id: "azure-vm", name: "Azure VM", pack: "azure", category: "Compute", keywords: ["azure", "vm", "virtual machine", "compute"], color: "#0284c7", svgBody: '<polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  { id: "azure-functions", name: "Azure Functions", pack: "azure", category: "Compute", keywords: ["azure", "functions", "serverless"], color: "#eab308", svgBody: '<path d="M13 3L6 13h5l-1 8 8-10h-5l0-8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' },
+  { id: "azure-cosmos", name: "Cosmos DB", pack: "azure", category: "Database", keywords: ["azure", "cosmos", "nosql", "database"], color: "#0ea5e9", svgBody: '<circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-28 12 12)" fill="none" stroke="currentColor" stroke-width="1.5"/>' },
+  { id: "azure-aks", name: "AKS Cluster", pack: "azure", category: "Containers", keywords: ["azure", "aks", "kubernetes", "k8s"], color: "#2563eb", svgBody: '<circle cx="12" cy="5" r="2.2" fill="currentColor"/><circle cx="6" cy="17" r="2.2" fill="currentColor"/><circle cx="18" cy="17" r="2.2" fill="currentColor"/><path d="M12 7v5m0 0l-4.5 3.5m4.5-3.5l4.5 3.5" stroke="currentColor" stroke-width="1.6"/>' },
+  // GCP
+  { id: "gcp-cloud-run", name: "Cloud Run", pack: "gcp", category: "Compute", keywords: ["gcp", "cloud run", "container", "serverless"], color: "#4285f4", svgBody: '<path d="M6 4l12 8-12 8 3-8-3-8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>' },
+  { id: "gcp-bigquery", name: "BigQuery", pack: "gcp", category: "Analytics", keywords: ["gcp", "bigquery", "warehouse", "sql", "analytics"], color: "#3b82f6", svgBody: '<circle cx="11" cy="11" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 15.5L20 20M9 13v-2m3 2V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
+  { id: "gcp-pubsub", name: "Pub/Sub", pack: "gcp", category: "Messaging", keywords: ["gcp", "pubsub", "event", "stream"], color: "#0ea5e9", svgBody: '<circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="5" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="19" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="20" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/>' },
+  { id: "gcp-gke", name: "GKE", pack: "gcp", category: "Containers", keywords: ["gcp", "gke", "kubernetes", "k8s"], color: "#2563eb", svgBody: '<polygon points="12,3 21,8 21,16 12,21 3,16 3,8" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/>' },
+  // Tech Logos
+  { id: "node", name: "Node.js", pack: "tech-logos", category: "Runtime", keywords: ["node", "nodejs", "javascript", "backend"], color: "#16a34a", svgBody: '<polygon points="12,2.5 20,7 20,17 12,21.5 4,17 4,7" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  { id: "postgres", name: "PostgreSQL", pack: "tech-logos", category: "Database", keywords: ["postgres", "postgresql", "sql", "db"], color: "#336791", svgBody: '<ellipse cx="12" cy="6.5" rx="6.5" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 6.5v11c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-11" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  { id: "redis", name: "Redis", pack: "tech-logos", category: "Cache", keywords: ["redis", "cache", "memory", "kv"], color: "#dc2626", svgBody: '<polygon points="12,4 20,8 12,12 4,8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  { id: "kafka", name: "Kafka", pack: "tech-logos", category: "Streaming", keywords: ["kafka", "stream", "events", "broker"], color: "#0f172a", svgBody: '<circle cx="8" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.2 10.7L15 7.2M10.2 13.3L15 16.8" stroke="currentColor" stroke-width="1.6"/>' },
+  { id: "react", name: "React", pack: "tech-logos", category: "Frontend", keywords: ["react", "ui", "web", "frontend"], color: "#06b6d4", svgBody: '<circle cx="12" cy="12" r="2" fill="currentColor"/><ellipse cx="12" cy="12" rx="9" ry="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/><ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(60 12 12)" fill="none" stroke="currentColor" stroke-width="1.5"/><ellipse cx="12" cy="12" rx="9" ry="3.5" transform="rotate(120 12 12)" fill="none" stroke="currentColor" stroke-width="1.5"/>' },
+  { id: "github", name: "GitHub", pack: "tech-logos", category: "DevOps", keywords: ["github", "git", "repo", "ci"], color: "#18181b", svgBody: '<circle cx="6" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="6" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 8v3a3 3 0 003 3h6a3 3 0 003-3V8M12 14v2" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  // General
+  { id: "user", name: "User", pack: "general", category: "People", keywords: ["user", "person", "actor", "customer"], color: "#475569", svgBody: '<circle cx="12" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
+  { id: "monitor", name: "Web App", pack: "general", category: "Clients", keywords: ["monitor", "web", "browser", "client", "app"], color: "#6366f1", svgBody: '<rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' },
+  { id: "database", name: "Database", pack: "general", category: "Data", keywords: ["database", "db", "storage", "sql"], color: "#2563eb", svgBody: '<ellipse cx="12" cy="6" rx="7" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  { id: "server", name: "Server", pack: "general", category: "Infra", keywords: ["server", "host", "backend", "api"], color: "#475569", svgBody: '<rect x="4" y="4" width="16" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="14" width="16" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  { id: "lock", name: "Security", pack: "general", category: "Security", keywords: ["lock", "auth", "security", "kms", "secret"], color: "#dc2626", svgBody: '<rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 018 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  { id: "globe", name: "Internet", pack: "general", category: "Network", keywords: ["globe", "internet", "cdn", "dns", "edge"], color: "#0d9488", svgBody: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><ellipse cx="12" cy="12" rx="4" ry="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 12h18" stroke="currentColor" stroke-width="1.5"/>' }
+];
+function sanitizeCustomSvg(raw) {
+  if (typeof raw !== "string" || !raw.trim()) {
+    return { ok: false, error: "SVG content is required." };
+  }
+  if (raw.length > 64e3) {
+    return { ok: false, error: "SVG file exceeds 64 KB limit." };
+  }
+  let svg = raw.trim();
+  if (!/<svg[\s>]/i.test(svg) || !/<\/svg>/i.test(svg)) {
+    return { ok: false, error: "Uploaded file must contain a valid <svg>...</svg> element." };
+  }
+  svg = svg.replace(/<script\b[\s\S]*?<\/script>/gi, "").replace(/<foreignObject\b[\s\S]*?<\/foreignObject>/gi, "").replace(/<iframe\b[\s\S]*?<\/iframe>/gi, "").replace(/<object\b[\s\S]*?<\/object>/gi, "").replace(/<embed\b[^>]*\/?>/gi, "").replace(
+    /<style\b[\s\S]*?<\/style>/gi,
+    (block) => /@import|expression\s*\(|javascript:|url\s*\(\s*['"]?https?:/i.test(block) ? "" : block
+  ).replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "").replace(/\s+(?:xlink:)?(?:href|src)\s*=\s*(?:"\s*(?:javascript:|data:text\/html)[^"]*"|'\s*(?:javascript:|data:text\/html)[^']*')/gi, "");
+  if (!/<svg[\s>]/i.test(svg)) {
+    return { ok: false, error: "SVG did not pass security sanitization." };
+  }
+  return { ok: true, svg };
+}
+function searchIcons(query = "", pack, customIcons = []) {
+  const q = query.trim().toLowerCase();
+  const builtin = BUILTIN_ICON_CATALOG.filter((item) => {
+    if (pack && item.pack !== pack) return false;
+    if (!q) return true;
+    return item.id.toLowerCase().includes(q) || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q) || item.keywords.some((k) => k.includes(q));
+  });
+  const custom = customIcons.filter((c) => {
+    if (pack) return false;
+    if (!q) return true;
+    return c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q);
+  });
+  return { builtin, custom };
+}
+
+// server/routes/phase2DiagramRoutes.ts
+var VALID_CANONICAL_TYPES = /* @__PURE__ */ new Set([
+  "freeform-diagram",
+  "cloud-architecture-diagram",
+  "flowchart-diagram",
+  "entity-relationship-diagram",
+  "sequence-diagram",
+  "bpmn-diagram"
+]);
+function safeAsync2(fn) {
+  return (req, res, next) => {
+    void Promise.resolve(fn(req, res, next)).catch(next);
+  };
+}
+function registerPhase2DiagramRoutes(app, deps) {
+  const { dataDir, requireAuth } = deps;
+  const customIconsFile = path7.join(dataDir, "custom-icons.json");
+  async function readCustomIcons() {
+    try {
+      const raw = await fs7.readFile(customIconsFile, "utf-8");
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  async function writeCustomIcons(items) {
+    await safeAtomicWriteFile(customIconsFile, JSON.stringify(items, null, 2), 384);
+  }
+  app.post("/api/diagrams/parse", requireAuth("read"), safeAsync2(async (req, res) => {
+    const code = typeof req.body?.code === "string" ? req.body.code.slice(0, 12e4) : "";
+    if (!code.trim()) {
+      res.status(400).json({ ok: false, error: 'Diagram source "code" is required.' });
+      return;
+    }
+    const explicitType = typeof req.body?.diagramType === "string" && VALID_CANONICAL_TYPES.has(req.body.diagramType) ? req.body.diagramType : void 0;
+    const result = parseAnyDiagram(code, explicitType);
+    res.json({
+      ok: result.ok,
+      diagramType: result.diagramType,
+      title: result.title || null,
+      diagnostics: result.diagnostics,
+      stats: {
+        nodes: result.nodeCount,
+        edges: result.edgeCount,
+        groups: result.groupCount
+      }
+    });
+  }));
+  app.post("/api/diagrams/format", requireAuth("read"), safeAsync2(async (req, res) => {
+    const code = typeof req.body?.code === "string" ? req.body.code.slice(0, 12e4) : "";
+    if (!code.trim()) {
+      res.status(400).json({ ok: false, error: 'Diagram source "code" is required.' });
+      return;
+    }
+    const explicitType = typeof req.body?.diagramType === "string" && VALID_CANONICAL_TYPES.has(req.body.diagramType) ? req.body.diagramType : void 0;
+    res.json({ ok: true, formatted: formatAnyDiagram(code, explicitType) });
+  }));
+  app.post("/api/diagrams/convert-freeform", requireAuth("read"), safeAsync2(async (req, res) => {
+    const code = typeof req.body?.code === "string" ? req.body.code.slice(0, 12e4) : "";
+    if (!code.trim()) {
+      res.status(400).json({ ok: false, error: 'DSL "code" is required.' });
+      return;
+    }
+    const freeform = convertDslToFreeformDiagram(code);
+    const validated = validateFreeformDiagramJson(freeform);
+    res.json({
+      ok: validated.ok,
+      freeform: validated.diagram,
+      issues: validated.issues
+    });
+  }));
+  app.post("/api/diagrams/export-bpmn", requireAuth("read"), safeAsync2(async (req, res) => {
+    const code = typeof req.body?.code === "string" ? req.body.code.slice(0, 12e4) : "";
+    if (!code.trim()) {
+      res.status(400).json({ ok: false, error: 'BPMN DSL "code" is required.' });
+      return;
+    }
+    const parsed = parseBpmnDsl(code);
+    const xml = compileBpmnToXml(parsed);
+    if (req.body?.returnAs === "file") {
+      res.setHeader("Content-Type", "application/xml; charset=utf-8");
+      res.setHeader("Content-Disposition", 'attachment; filename="diagram.bpmn"');
+      res.send(xml);
+      return;
+    }
+    res.json({ ok: true, xml, diagnostics: parsed.diagnostics });
+  }));
+  app.post("/api/render/elements", requireAuth("read-write"), safeAsync2(async (req, res) => {
+    const diagramType = String(req.body?.diagramType || "").trim();
+    if (!VALID_CANONICAL_TYPES.has(diagramType)) {
+      res.status(400).json({
+        ok: false,
+        error: `Valid diagramType is required (${Array.from(VALID_CANONICAL_TYPES).join(", ")}).`
+      });
+      return;
+    }
+    const theme = req.body?.theme === "dark" ? "dark" : "light";
+    const background = req.body?.background !== false;
+    if (diagramType === "freeform-diagram") {
+      const payload = req.body?.freeformElements ? { title: typeof req.body?.title === "string" ? req.body.title : void 0, elements: req.body.freeformElements } : req.body?.freeformJson;
+      const checked = validateFreeformDiagramJson(payload);
+      if (!checked.ok || !checked.diagram) {
+        res.status(400).json({ ok: false, error: "Invalid freeform diagram payload.", issues: checked.issues });
+        return;
+      }
+      const svg2 = renderDiagramToSvg("freeform-diagram", {
+        freeformDiagram: checked.diagram,
+        theme,
+        background
+      });
+      if (req.body?.returnImageAsFile) {
+        res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+        res.send(svg2);
+        return;
+      }
+      res.json({
+        ok: true,
+        diagramType,
+        svg: svg2,
+        elementCount: checked.diagram.elements.length,
+        warnings: checked.issues.filter((i) => i.severity === "warning")
+      });
+      return;
+    }
+    const code = typeof req.body?.code === "string" ? req.body.code.slice(0, 12e4) : "";
+    if (!code.trim()) {
+      res.status(400).json({ ok: false, error: `"code" is required for ${diagramType}.` });
+      return;
+    }
+    const parsed = parseAnyDiagram(code, diagramType);
+    if (!parsed.ok) {
+      res.status(400).json({ ok: false, error: "Diagram DSL contains syntax errors.", diagnostics: parsed.diagnostics });
+      return;
+    }
+    const svg = renderDiagramToSvg(diagramType, { code, theme, background });
+    if (req.body?.returnImageAsFile) {
+      res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+      res.send(svg);
+      return;
+    }
+    res.json({
+      ok: true,
+      diagramType,
+      svg,
+      stats: { nodes: parsed.nodeCount, edges: parsed.edgeCount, groups: parsed.groupCount },
+      diagnostics: parsed.diagnostics
+    });
+  }));
+  app.get("/api/icons", requireAuth("read"), safeAsync2(async (req, res) => {
+    const q = typeof req.query.q === "string" ? req.query.q : "";
+    const packParam = typeof req.query.pack === "string" ? req.query.pack.trim().toLowerCase() : "";
+    const pack = ICON_PACKS.includes(packParam) ? packParam : void 0;
+    const customIcons = await readCustomIcons();
+    const results = searchIcons(q, pack, customIcons);
+    res.json({
+      ok: true,
+      packs: ICON_PACKS,
+      builtin: results.builtin,
+      custom: results.custom
+    });
+  }));
+  app.post("/api/icons", requireAuth("read-write"), safeAsync2(async (req, res) => {
+    const name = typeof req.body?.name === "string" ? req.body.name.trim().toLowerCase().replace(/[^a-z0-9-_]+/g, "-").slice(0, 48) : "";
+    const rawSvg = typeof req.body?.svg === "string" ? req.body.svg : "";
+    if (!name) {
+      res.status(400).json({ ok: false, error: "Icon name is required." });
+      return;
+    }
+    const sanitized = sanitizeCustomSvg(rawSvg);
+    if (!sanitized.ok) {
+      res.status(400).json({ ok: false, error: sanitized.error });
+      return;
+    }
+    const existing = await readCustomIcons();
+    const icon = {
+      id: `icon_${crypto4.randomBytes(5).toString("hex")}`,
+      name,
+      svgSanitized: sanitized.svg,
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    const next = [icon, ...existing.filter((c) => c.name !== name)].slice(0, 200);
+    await writeCustomIcons(next);
+    res.status(201).json({ ok: true, icon });
+  }));
+  app.delete("/api/icons/:iconId", requireAuth("read-write"), safeAsync2(async (req, res) => {
+    const iconId = String(req.params.iconId || "");
+    const existing = await readCustomIcons();
+    const next = existing.filter((c) => c.id !== iconId);
+    if (next.length === existing.length) {
+      res.status(404).json({ ok: false, error: "Custom icon not found." });
+      return;
+    }
+    await writeCustomIcons(next);
+    res.json({ ok: true, deletedIconId: iconId });
+  }));
+}
+
+// server/routes/phases3to8Routes.ts
+import crypto7 from "node:crypto";
+import fs8 from "node:fs/promises";
+import path8 from "node:path";
+
+// src/utils/eraserShareAndEmbedEngine.ts
+import crypto5 from "node:crypto";
+function evaluateLinkAccess(mode, isPrivate, actor) {
+  if (actor.isAdmin || actor.isTeamMember) {
+    return { canView: true, canEdit: true, mode, reason: "team-member" };
+  }
+  if (isPrivate || mode === "no-link-access") {
+    return { canView: false, canEdit: false, mode, reason: "private-or-no-link-access" };
+  }
+  switch (mode) {
+    case "publicly-viewable":
+      return { canView: true, canEdit: false, mode, reason: "public-view" };
+    case "publicly-editable":
+    case "anyone-with-link-can-edit":
+      return { canView: true, canEdit: true, mode, reason: "link-edit" };
+    case "sso-readable":
+      return actor.isSsoVerified ? { canView: true, canEdit: false, mode, reason: "sso-view" } : { canView: false, canEdit: false, mode, reason: "sso-required" };
+    case "sso-editable":
+      return actor.isSsoVerified ? { canView: true, canEdit: true, mode, reason: "sso-edit" } : { canView: false, canEdit: false, mode, reason: "sso-required" };
+  }
+}
+function parseExpiresInMs(expiresIn) {
+  const defaultMs = 24 * 36e5;
+  if (typeof expiresIn === "number" && Number.isFinite(expiresIn) && expiresIn > 0) {
+    return Math.min(365 * 24 * 36e5, Math.max(6e4, Math.floor(expiresIn * 1e3)));
+  }
+  if (typeof expiresIn === "string") {
+    const m = expiresIn.trim().match(/^(\d+)\s*([smhd])$/i);
+    if (m) {
+      const n = Number(m[1]);
+      const unit = m[2].toLowerCase();
+      const mult = unit === "s" ? 1e3 : unit === "m" ? 6e4 : unit === "h" ? 36e5 : 864e5;
+      return Math.min(365 * 864e5, Math.max(6e4, n * mult));
+    }
+  }
+  return defaultMs;
+}
+function signEmbedToken(secret, input) {
+  const content = (input.content || []).slice(0, 20);
+  const exp = Date.now() + parseExpiresInMs(input.expiresIn);
+  const payload = {
+    fileId: input.fileId,
+    apiTokenId: input.apiTokenId,
+    content,
+    theme: input.theme === "dark" ? "dark" : "light",
+    footer: input.footer === "always" || input.footer === "never" ? input.footer : "auto",
+    titleLink: Boolean(input.titleLink),
+    exp
+  };
+  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const sig = crypto5.createHmac("sha256", secret).update(body).digest("base64url");
+  return {
+    token: `emb_${body}.${sig}`,
+    expiresAt: new Date(exp).toISOString(),
+    payload
+  };
+}
+function verifyEmbedToken(secret, rawToken, state) {
+  if (!rawToken || !rawToken.startsWith("emb_")) {
+    return { ok: false, error: "Invalid embed token format." };
+  }
+  const rest = rawToken.slice(4);
+  const parts = rest.split(".");
+  if (parts.length !== 2) return { ok: false, error: "Malformed embed token." };
+  const [body, sig] = parts;
+  const expected = crypto5.createHmac("sha256", secret).update(body).digest("base64url");
+  try {
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto5.timingSafeEqual(a, b)) {
+      return { ok: false, error: "Embed token signature mismatch." };
+    }
+    const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf-8"));
+    if (!payload.exp || payload.exp < Date.now()) {
+      return { ok: false, error: "Embed token has expired." };
+    }
+    if (state.revokedApiTokenIds.has(payload.apiTokenId)) {
+      return { ok: false, error: "Issuing API token has been revoked." };
+    }
+    if (state.isFileDeleted || state.isFileArchived || state.isFilePrivate || state.isTemplateOrRef) {
+      return { ok: false, error: "Embed is no longer available for this file state." };
+    }
+    return { ok: true, payload };
+  } catch {
+    return { ok: false, error: "Corrupt embed token." };
+  }
+}
+function extractDocumentRefs(markdown) {
+  const refs = [];
+  for (const m of markdown.matchAll(/\[\[figure:([a-zA-Z0-9_-]+)(?:\|(expanded|collapsed))?\]\]/g)) {
+    refs.push({
+      kind: "figure-embed",
+      raw: m[0],
+      target: m[1],
+      mode: m[2] || "expanded"
+    });
+  }
+  for (const m of markdown.matchAll(/(?:^|\s)\+([a-zA-Z0-9][a-zA-Z0-9_/-]{1,80})/g)) {
+    refs.push({ kind: "wikilink", raw: m[1], target: m[1] });
+  }
+  for (const m of markdown.matchAll(/(?:^|\s)@([a-zA-Z0-9._-]{2,60})/g)) {
+    refs.push({ kind: "mention", raw: m[1], target: m[1] });
+  }
+  return refs;
+}
+
+// src/utils/eraserConvertersEngine.ts
+import { strToU8, zipSync } from "fflate";
+var PAID_EXPORT_FORMATS = /* @__PURE__ */ new Set(["pdf", "drawio", "visio", "powerpoint"]);
+function checkExportPlanGate(plan, format, diagramType, imageQuality = 1) {
+  const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.free;
+  if (format === "bpmn" && diagramType !== "bpmn-diagram") {
+    return { ok: false, status: 400, error: "BPMN export is only supported for bpmn-diagram diagrams." };
+  }
+  if (format === "visio" && diagramType !== "cloud-architecture-diagram" && diagramType !== "flowchart-diagram" && diagramType !== "freeform-diagram" && diagramType !== "bpmn-diagram") {
+    return {
+      ok: false,
+      status: 400,
+      error: `Visio (.vsdx) export is not supported for ${diagramType}.`
+    };
+  }
+  if (!limits.allowsPaidExports && (PAID_EXPORT_FORMATS.has(format) || imageQuality > 1)) {
+    return {
+      ok: false,
+      status: 402,
+      error: `Exporting ${format.toUpperCase()} (or quality > 1x) requires a paid plan.`
+    };
+  }
+  return { ok: true, watermark: limits.watermarkExports };
+}
+function esc(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function exportFreeformToDrawioXml(diagram) {
+  const cells = [
+    '<mxCell id="0"/>',
+    '<mxCell id="1" parent="0"/>'
+  ];
+  for (const el of diagram.elements) {
+    if (el.tag === "Shape" || el.tag === "Group") {
+      const label = el.tag === "Group" ? el.title?.text || el.id : el.texts?.map((t) => t.text).join("\n") || el.id;
+      const parent = el.containerId || "1";
+      cells.push(
+        `<mxCell id="${esc(el.id)}" value="${esc(label)}" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="${esc(parent)}">`,
+        `  <mxGeometry x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" as="geometry"/>`,
+        `</mxCell>`
+      );
+    } else if (el.tag === "Relationship") {
+      const eid = el.id || `edge_${el.from}_${el.to}`;
+      cells.push(
+        `<mxCell id="${esc(eid)}" value="${esc(el.label || "")}" edge="1" parent="1" source="${esc(el.from)}" target="${esc(el.to)}">`,
+        `  <mxGeometry relative="1" as="geometry"/>`,
+        `</mxCell>`
+      );
+    }
+  }
+  return [
+    `<mxfile host="Calque" version="24.0.0">`,
+    `  <diagram name="${esc(diagram.title || "Diagram")}">`,
+    `    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" page="1">`,
+    `      <root>`,
+    ...cells.map((c) => `        ${c}`),
+    `      </root>`,
+    `    </mxGraphModel>`,
+    `  </diagram>`,
+    `</mxfile>`
+  ].join("\n");
+}
+function exportFreeformToVsdxZip(diagram) {
+  const shapesXml = diagram.elements.filter((el) => el.tag === "Shape" || el.tag === "Group").map((el, idx) => {
+    const label = el.tag === "Group" ? el.title?.text || el.id : el.tag === "Shape" ? el.texts?.map((t) => t.text).join(" ") || el.id : "";
+    const px = (el.x / 96 + 1).toFixed(3);
+    const py = (8 - el.y / 96).toFixed(3);
+    const pw = (el.width / 96).toFixed(3);
+    const ph = (el.height / 96).toFixed(3);
+    return [
+      `<Shape ID="${idx + 1}" Type="Shape" NameU="${esc(el.id)}">`,
+      `  <Cell N="PinX" V="${px}"/>`,
+      `  <Cell N="PinY" V="${py}"/>`,
+      `  <Cell N="Width" V="${pw}"/>`,
+      `  <Cell N="Height" V="${ph}"/>`,
+      `  <Text>${esc(label)}</Text>`,
+      `</Shape>`
+    ].join("\n");
+  }).join("\n");
+  const files = {
+    "[Content_Types].xml": strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/visio/document.xml" ContentType="application/vnd.ms-visio.drawing.main+xml"/><Override PartName="/visio/pages/page1.xml" ContentType="application/vnd.ms-visio.page+xml"/></Types>`
+    ),
+    "_rels/.rels": strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.microsoft.com/visio/2010/relationships/document" Target="visio/document.xml"/></Relationships>`
+    ),
+    "visio/document.xml": strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><VisioDocument xmlns="http://schemas.microsoft.com/office/visio/2012/main"><DocumentSettings/></VisioDocument>`
+    ),
+    "visio/pages/pages.xml": strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><Pages xmlns="http://schemas.microsoft.com/office/visio/2012/main"><Page ID="0" Name="${esc(diagram.title || "Page-1")}"/></Pages>`
+    ),
+    "visio/pages/page1.xml": strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><PageContents xmlns="http://schemas.microsoft.com/office/visio/2012/main"><Shapes>
+${shapesXml}
+</Shapes></PageContents>`
+    )
+  };
+  return zipSync(files, { level: 6 });
+}
+function exportFreeformToPptxZip(diagram) {
+  const spItems = diagram.elements.filter((el) => el.tag === "Shape" || el.tag === "Group").map((el, idx) => {
+    const label = el.tag === "Group" ? el.title?.text || el.id : el.tag === "Shape" ? el.texts?.map((t) => t.text).join(" ") || el.id : "";
+    const x = Math.round(457200 + el.x * 9525);
+    const y = Math.round(914400 + el.y * 9525);
+    const cx = Math.max(457200, Math.round(el.width * 9525));
+    const cy = Math.max(274320, Math.round(el.height * 9525));
+    return [
+      `<p:sp>`,
+      `  <p:nvSpPr><p:cNvPr id="${idx + 2}" name="${esc(el.id)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>`,
+      `  <p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst/></a:prstGeom></p:spPr>`,
+      `  <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>${esc(label)}</a:t></a:r></a:p></p:txBody>`,
+      `</p:sp>`
+    ].join("\n");
+  }).join("\n");
+  const files = {
+    "[Content_Types].xml": strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/></Types>`
+    ),
+    "_rels/.rels": strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>`
+    ),
+    "ppt/presentation.xml": strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000" type="screen16x9"/></p:presentation>`
+    ),
+    "ppt/_rels/presentation.xml.rels": strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>`
+    ),
+    "ppt/slides/slide1.xml": strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld name="${esc(diagram.title || "Slide 1")}"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>
+${spItems}
+</p:spTree></p:cSld></p:sld>`
+    )
+  };
+  return zipSync(files, { level: 6 });
+}
+function exportMapToInteractiveHtml(input) {
+  const safeTitle = esc(input.title || "Interactive Architecture Map");
+  const navButtons = input.views.map(
+    (v, i) => `<button type="button" data-view="${esc(v.id)}" class="${i === 0 ? "active" : ""}">${esc(v.title)}</button>`
+  ).join("\n      ");
+  const panels = input.views.map(
+    (v, i) => `<section id="view-${esc(v.id)}" class="panel${i === 0 ? " active" : ""}">${v.svg}</section>`
+  ).join("\n    ");
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>${safeTitle}</title>
+<style>
+  body{margin:0;font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#0f172a;display:flex;flex-direction:column;min-height:100vh}
+  header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:#fff;border-bottom:1px solid #e2e8f0;flex-wrap:wrap}
+  header h1{font-size:16px;margin:0;margin-right:auto}
+  button{padding:6px 12px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer;font-size:13px}
+  button.active{background:#0f172a;color:#fff;border-color:#0f172a}
+  main{flex:1;padding:20px;display:flex;justify-content:center;align-items:flex-start}
+  .panel{display:none;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:16px;max-width:100%;overflow:auto}
+  .panel.active{display:block}
+</style>
+</head>
+<body>
+  <header>
+    <h1>${safeTitle}</h1>
+    ${navButtons}
+  </header>
+  <main>
+    ${panels}
+  </main>
+  <script>
+    document.querySelectorAll('button[data-view]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-view');
+        document.querySelectorAll('button[data-view]').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'view-' + id));
+      });
+    });
+  </script>
+</body>
+</html>`;
+}
+function exportDiagramArtifact(params) {
+  const diagram = params.freeformDiagram || (params.code ? convertDslToFreeformDiagram(params.code) : { title: params.title || "Diagram", elements: [] });
+  if (params.format === "svg") {
+    return {
+      contentType: "image/svg+xml; charset=utf-8",
+      ext: "svg",
+      data: renderFreeformToSvg(diagram, { theme: params.theme, background: params.background })
+    };
+  }
+  if (params.format === "drawio") {
+    return {
+      contentType: "application/xml; charset=utf-8",
+      ext: "drawio",
+      data: exportFreeformToDrawioXml(diagram)
+    };
+  }
+  if (params.format === "bpmn") {
+    return {
+      contentType: "application/xml; charset=utf-8",
+      ext: "bpmn",
+      data: compileBpmnToXml(parseBpmnDsl(params.code || ""))
+    };
+  }
+  if (params.format === "visio") {
+    return {
+      contentType: "application/vnd.ms-visio.drawing",
+      ext: "vsdx",
+      data: exportFreeformToVsdxZip(diagram)
+    };
+  }
+  if (params.format === "powerpoint") {
+    return {
+      contentType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      ext: "pptx",
+      data: exportFreeformToPptxZip(diagram)
+    };
+  }
+  if (params.format === "html") {
+    const svg = renderFreeformToSvg(diagram, { theme: params.theme, background: true });
+    return {
+      contentType: "text/html; charset=utf-8",
+      ext: "html",
+      data: exportMapToInteractiveHtml({
+        title: diagram.title || params.title || "Map Export",
+        views: [{ id: "overview", title: "Overview", svg }]
+      })
+    };
+  }
+  const md = `# ${diagram.title || "Diagram"}
+
+${params.code ? "```text\n" + params.code + "\n```" : "```json\n" + JSON.stringify(diagram, null, 2) + "\n```"}
+`;
+  return { contentType: "text/markdown; charset=utf-8", ext: "md", data: md };
+}
+
+// src/utils/eraserAiPlatformEngine.ts
+function enforceBriefWordLimit(brief, maxWords = 300) {
+  const words = brief.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= maxWords) return brief.trim();
+  return words.slice(0, maxWords).join(" ");
+}
+function validateAiAttachment(input) {
+  const name = input.filename.trim().toLowerCase();
+  if (name.endsWith(".tfvars") || name.endsWith(".tfvars.json")) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Terraform variable value files (.tfvars) are rejected for security reasons."
+    };
+  }
+  const MAX_BYTES = 10 * 1024 * 1024;
+  if (typeof input.sizeBytes === "number" && input.sizeBytes > MAX_BYTES) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Attachment exceeds the 10 MB per-file limit."
+    };
+  }
+  return { ok: true };
+}
+var SECRET_ATTR_RE = /(password|secret|token|private_key|api_key|credential|access_key|connection_string)/i;
+function summarizeTfStateSafely(rawJson) {
+  let strippedSecretCount = 0;
+  const parsed = JSON.parse(rawJson);
+  const resources = (parsed.resources || []).slice(0, 200).map((r) => {
+    const attrs = r.instances?.[0]?.attributes || {};
+    const safeKeys = [];
+    for (const k of Object.keys(attrs)) {
+      if (SECRET_ATTR_RE.test(k)) {
+        strippedSecretCount++;
+      } else {
+        safeKeys.push(k);
+      }
+    }
+    return {
+      type: String(r.type || "unknown"),
+      name: String(r.name || "unnamed"),
+      provider: typeof r.provider === "string" ? r.provider : void 0,
+      attributeKeys: safeKeys.slice(0, 20)
+    };
+  });
+  return {
+    terraformVersion: parsed.terraform_version,
+    resourceCount: (parsed.resources || []).length,
+    resources,
+    strippedSecretCount
+  };
+}
+function extractStylePaletteFromSample(sampleText) {
+  const found = /* @__PURE__ */ new Set();
+  for (const m of sampleText.matchAll(/#[0-9a-fA-F]{6}\b/g)) {
+    const hex = m[0].toLowerCase();
+    if (hex !== "#ffffff" && hex !== "#000000") found.add(hex);
+    if (found.size >= 6) break;
+  }
+  const hexes = Array.from(found);
+  const roles = ["Service", "Datastore", "Security", "Edge", "Messaging", "Observability"];
+  if (hexes.length === 0) {
+    return [
+      { name: "Service", borderOrIcon: "#2563eb", shapeFill: "#dbeafe", groupFill: "rgba(219,234,254,0.4)" },
+      { name: "Datastore", borderOrIcon: "#0d9488", shapeFill: "#ccfbf1", groupFill: "rgba(204,251,241,0.4)" }
+    ];
+  }
+  return hexes.map((hex, i) => ({
+    name: roles[i] || `Role ${i + 1}`,
+    borderOrIcon: hex,
+    shapeFill: `${hex}22`,
+    groupFill: `${hex}12`
+  }));
+}
+function verifyFreeformDiagram(input) {
+  const issues = [];
+  const appliedRuleCitations = [];
+  const shapes = input.diagram.elements.filter((e) => e.tag === "Shape" || e.tag === "Icon");
+  const rels = input.diagram.elements.filter((e) => e.tag === "Relationship");
+  const connectedIds = /* @__PURE__ */ new Set();
+  for (const r of rels) {
+    connectedIds.add(r.from);
+    connectedIds.add(r.to);
+  }
+  for (const s of shapes) {
+    if (shapes.length > 1 && !connectedIds.has(s.id)) {
+      issues.push({
+        id: `struct_orphan_${s.id}`,
+        elementId: s.id,
+        source: "Diagram Structure",
+        severity: "warning",
+        message: `Element "${s.id}" has no incoming or outgoing relationships.`
+      });
+    }
+  }
+  for (const rule of input.rules || []) {
+    const stmt = rule.statement.trim();
+    appliedRuleCitations.push({
+      ruleId: rule.id,
+      summary: stmt.slice(0, 64),
+      explanation: `Evaluated rule against ${shapes.length} nodes and ${rels.length} relationships.`
+    });
+    if (/\bencrypt|tls|https\b/i.test(stmt)) {
+      const insecure = rels.find(
+        (r) => r.label && /\bhttp\b(?!s)/i.test(r.label)
+      );
+      if (insecure) {
+        issues.push({
+          id: `rule_${rule.id}_${insecure.from}_${insecure.to}`,
+          elementId: insecure.id || insecure.from,
+          source: "AI Preset / References",
+          severity: "error",
+          message: `Plain HTTP label "${insecure.label}" may violate rule: "${stmt}".`
+        });
+      }
+    }
+    if (/\blabel\b/i.test(stmt) && /\brelationship|arrow|edge|connection\b/i.test(stmt)) {
+      const unlabeled = rels.find((r) => !r.label || !r.label.trim());
+      if (unlabeled) {
+        issues.push({
+          id: `rule_lbl_${rule.id}_${unlabeled.from}_${unlabeled.to}`,
+          elementId: unlabeled.id || unlabeled.from,
+          source: "AI Preset / References",
+          severity: "warning",
+          message: `Relationship "${unlabeled.from} -> ${unlabeled.to}" is missing a label required by: "${stmt}".`
+        });
+      }
+    }
+  }
+  if (input.modelRecordNames && input.modelRecordNames.length > 0) {
+    const diagramLabels = new Set(
+      shapes.map(
+        (s) => (s.texts?.map((t) => t.text).join(" ") || s.id).toLowerCase()
+      )
+    );
+    for (const rec of input.modelRecordNames) {
+      if (!Array.from(diagramLabels).some((lbl) => lbl.includes(rec.toLowerCase()))) {
+        issues.push({
+          id: `model_missing_${rec.replace(/\W+/g, "_")}`,
+          elementId: null,
+          source: "Linked Models",
+          severity: "info",
+          message: `Model record "${rec}" is not currently represented on the diagram.`
+        });
+      }
+    }
+  }
+  if (input.standard && /well-architected|aws|security|resilien/i.test(input.standard)) {
+    const hasAuthOrSecurity = shapes.some(
+      (s) => /auth|iam|waf|kms|shield|gateway|lock|security/i.test(
+        `${s.id} ${(s.texts || []).map((t) => t.text).join(" ")} ${"icon" in s ? s.icon || "" : ""}`
+      )
+    );
+    if (!hasAuthOrSecurity) {
+      issues.push({
+        id: "std_missing_security_boundary",
+        elementId: null,
+        source: "Named Standard",
+        severity: "warning",
+        message: `Standard "${input.standard}": consider adding an explicit Auth/IAM/WAF security boundary node.`
+      });
+    }
+  }
+  return {
+    issueCount: issues.length,
+    appliedRuleCitations,
+    issues
+  };
+}
+
+// src/utils/eraserDataAndMapsEngine.ts
+import crypto6 from "node:crypto";
+var DATA_SOURCE_PROVIDERS = [
+  "aws",
+  "azure",
+  "gcp",
+  "servicenow",
+  "vmware",
+  "cisco",
+  "ardoq",
+  "orbusinfinity",
+  "file_upload"
+];
+function deriveKey(rawSecret) {
+  return crypto6.createHash("sha256").update(rawSecret).digest();
+}
+function encryptCredentialSecret(plaintext, rawSecret) {
+  const key = deriveKey(rawSecret);
+  const iv = crypto6.randomBytes(12);
+  const cipher = crypto6.createCipheriv("aes-256-gcm", key, iv);
+  const ct = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return {
+    alg: "aes-256-gcm",
+    iv: iv.toString("base64url"),
+    tag: tag.toString("base64url"),
+    ciphertext: ct.toString("base64url")
+  };
+}
+var SECRET_CSV_HEADER_RE = /(password|secret|token|private.?key|api.?key|credential|notes|comment|free.?text)/i;
+function normalizeHeader(h) {
+  return h.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+function parseInventoryCsv(csvText, plan) {
+  const lines = csvText.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length < 2) {
+    return { records: [], duplicateIds: [], strippedColumns: [], truncatedByPlan: false };
+  }
+  const splitRow = (row) => {
+    const out = [];
+    let cur = "";
+    let inQ = false;
+    for (let i = 0; i < row.length; i++) {
+      const ch = row[i];
+      if (ch === '"' && row[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') {
+        inQ = !inQ;
+      } else if (ch === "," && !inQ) {
+        out.push(cur.trim());
+        cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  };
+  const rawHeaders = splitRow(lines[0]);
+  const strippedColumns = [];
+  const keepIndices = [];
+  rawHeaders.forEach((h, idx) => {
+    if (SECRET_CSV_HEADER_RE.test(h)) {
+      strippedColumns.push(h);
+    } else {
+      keepIndices.push({ idx, key: h.trim(), norm: normalizeHeader(h) });
+    }
+  });
+  const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.free;
+  const maxRows = limits.maxRowsPerModel === null ? 5e4 : limits.maxRowsPerModel;
+  const dataLines = lines.slice(1);
+  const effectiveLines = maxRows > 0 ? dataLines.slice(0, maxRows) : [];
+  const truncatedByPlan = maxRows > 0 && dataLines.length > maxRows;
+  const seenIds = /* @__PURE__ */ new Set();
+  const duplicateIds = [];
+  const records = [];
+  effectiveLines.forEach((line, rowIdx) => {
+    const cols = splitRow(line);
+    const attrs = {};
+    let externalId = "";
+    let name = "";
+    let recordType = "asset";
+    for (const k of keepIndices) {
+      const val = cols[k.idx] ?? "";
+      attrs[k.key] = val;
+      if (!externalId && ["uuid", "vmid", "id", "instanceid", "externalid"].includes(k.norm)) {
+        externalId = val;
+      }
+      if (!name && ["name", "vmname", "hostname", "title"].includes(k.norm)) {
+        name = val;
+      }
+      if (["type", "resourcetype", "category", "kind"].includes(k.norm) && val) {
+        recordType = val;
+      }
+    }
+    const finalExtId = externalId || `row_${rowIdx + 1}`;
+    if (seenIds.has(finalExtId)) {
+      duplicateIds.push(finalExtId);
+    } else {
+      seenIds.add(finalExtId);
+    }
+    records.push({
+      id: `rec_${finalExtId}`,
+      externalId: finalExtId,
+      recordType,
+      name: name || finalExtId,
+      attributes: attrs
+    });
+  });
+  return { records, duplicateIds, strippedColumns, truncatedByPlan };
+}
+function queryModelSubgraphBfs(records, relationships, queryTerms, maxDepth = 2, maxNodes = 25) {
+  const byId = new Map(records.map((r) => [r.id, r]));
+  const terms = queryTerms.map((t) => t.trim().toLowerCase()).filter(Boolean);
+  const seeds = terms.length === 0 ? records.slice(0, Math.min(5, records.length)).map((r) => r.id) : records.filter((r) => {
+    const hay = `${r.name} ${r.recordType} ${Object.values(r.attributes).join(" ")}`.toLowerCase();
+    return terms.some((t) => hay.includes(t));
+  }).map((r) => r.id);
+  const visited = /* @__PURE__ */ new Set();
+  const queue = seeds.slice(0, maxNodes).map((id) => ({ id, depth: 0 }));
+  for (const s of queue) visited.add(s.id);
+  while (queue.length > 0 && visited.size < maxNodes) {
+    const cur = queue.shift();
+    if (cur.depth >= maxDepth) continue;
+    for (const rel of relationships) {
+      const neighbor = rel.fromRecordId === cur.id ? rel.toRecordId : rel.toRecordId === cur.id ? rel.fromRecordId : null;
+      if (neighbor && !visited.has(neighbor) && byId.has(neighbor)) {
+        visited.add(neighbor);
+        queue.push({ id: neighbor, depth: cur.depth + 1 });
+        if (visited.size >= maxNodes) break;
+      }
+    }
+  }
+  return {
+    records: Array.from(visited).map((id) => byId.get(id)).filter(Boolean),
+    relationships: relationships.filter((r) => visited.has(r.fromRecordId) && visited.has(r.toRecordId))
+  };
+}
+function carryOverMapFilters(sourceFilters, targetViewFields) {
+  const fieldSet = new Set(targetViewFields.map((f) => f.toLowerCase()));
+  const next = {};
+  for (const [field, values] of Object.entries(sourceFilters || {})) {
+    if (fieldSet.has(field.toLowerCase()) && Array.isArray(values) && values.length > 0) {
+      next[field] = [...values];
+    }
+  }
+  return next;
+}
+function stepMapFlowPlayback(steps, currentIndex, action) {
+  if (!steps.length) return { index: 0, step: null };
+  const sorted = [...steps].sort((a, b) => a.order - b.order);
+  const clamped = action === "reset" ? 0 : action === "next" ? Math.min(sorted.length - 1, currentIndex + 1) : Math.max(0, currentIndex - 1);
+  return { index: clamped, step: sorted[clamped] };
+}
+
+// src/utils/eraserPhase7McpAndGitEngine.ts
+var FULL_MCP_TOOL_CATALOG = [
+  // Diagrams (7)
+  { name: "list_diagrams", category: "diagrams", usesAi: false, description: "List diagrams inside a file or workspace." },
+  { name: "get_diagram", category: "diagrams", usesAi: false, description: "Retrieve a diagram by fileId and diagramId." },
+  { name: "create_diagram", category: "diagrams", usesAi: true, description: "Generate and attach a diagram using AI." },
+  { name: "manually_create_diagram", category: "diagrams", usesAi: false, description: "Create a diagram directly from DSL or Freeform JSON (zero AI credits)." },
+  { name: "update_diagram", category: "diagrams", usesAi: true, description: "Iteratively update a diagram using AI." },
+  { name: "manually_update_diagram", category: "diagrams", usesAi: false, description: "Replace diagram DSL or Freeform JSON directly (zero AI credits)." },
+  { name: "delete_diagram", category: "diagrams", usesAi: false, description: "Delete a diagram from a file." },
+  // Documents (6)
+  { name: "get_document", category: "documents", usesAi: false, description: "Retrieve a file document Markdown body." },
+  { name: "create_document", category: "documents", usesAi: true, description: "Generate a technical doc via AI." },
+  { name: "manually_create_document", category: "documents", usesAi: false, description: "Set document Markdown directly (zero AI)." },
+  { name: "update_document", category: "documents", usesAi: true, description: "Revise a document using AI." },
+  { name: "manually_update_document", category: "documents", usesAi: false, description: "Overwrite document Markdown directly (zero AI)." },
+  { name: "delete_document", category: "documents", usesAi: false, description: "Clear document content from a file." },
+  // Files (5)
+  { name: "list_files", category: "files", usesAi: false, description: "List workspace files with optional folder/author filters." },
+  { name: "get_file", category: "files", usesAi: false, description: "Retrieve full file metadata and diagrams." },
+  { name: "create_file", category: "files", usesAi: false, description: "Create a Canvas or Map file." },
+  { name: "update_file", category: "files", usesAi: false, description: "Update file title, folder, privacy, or linkAccess." },
+  { name: "delete_file", category: "files", usesAi: false, description: "Archive a file (archive-before-delete invariant)." },
+  // Folders (5)
+  { name: "list_folders", category: "folders", usesAi: false, description: "List folders (up to 2 nesting levels)." },
+  { name: "get_folder", category: "folders", usesAi: false, description: "Get folder details by ID." },
+  { name: "create_folder", category: "folders", usesAi: false, description: "Create a root or child folder (max 2 levels)." },
+  { name: "update_folder", category: "folders", usesAi: false, description: "Rename or reparent a folder (max 2 levels)." },
+  { name: "delete_folder", category: "folders", usesAi: false, description: "Delete a folder and safely promote children." },
+  // Search & Export (4)
+  { name: "search", category: "search_export", usesAi: false, description: "Full-text search across files, documents, and diagrams." },
+  { name: "export_diagram", category: "search_export", usesAi: false, description: "Export diagram as svg, drawio, bpmn, visio, powerpoint, or markdown." },
+  { name: "export_document", category: "search_export", usesAi: false, description: "Export document as Markdown." },
+  { name: "export_file", category: "search_export", usesAi: false, description: "Export complete file as interactive HTML or Markdown bundle." },
+  // Presets (6)
+  { name: "list_presets", category: "presets", usesAi: false, description: "List team AI presets." },
+  { name: "get_preset", category: "presets", usesAi: false, description: "Get preset details including rules, templates, and references." },
+  { name: "create_preset", category: "presets", usesAi: false, description: "Create a new AI preset." },
+  { name: "update_preset", category: "presets", usesAi: false, description: "Update preset metadata or default flag." },
+  { name: "update_rules", category: "presets", usesAi: false, description: "Replace single-statement rules on a preset." },
+  { name: "delete_preset", category: "presets", usesAi: false, description: "Delete an AI preset." },
+  // Templates & References (5)
+  { name: "get_template_or_reference", category: "templates_refs", usesAi: false, description: "Retrieve a template or reference link on a preset." },
+  { name: "create_template_or_reference", category: "templates_refs", usesAi: false, description: "Create a new template/reference file for a preset." },
+  { name: "update_template_or_reference", category: "templates_refs", usesAi: false, description: "Update a template or reference file." },
+  { name: "add_or_remove_template_or_reference", category: "templates_refs", usesAi: false, description: "Attach or detach a file from a preset." },
+  { name: "publish_template_or_reference", category: "templates_refs", usesAi: false, description: "Publish a snapshot version of a preset template." },
+  // Account (3)
+  { name: "get_me", category: "account", usesAi: false, description: "Get current authenticated identity and role." },
+  { name: "list_teams", category: "account", usesAi: false, description: "List accessible teams." },
+  { name: "select_team", category: "account", usesAi: false, description: "Validate and select active teamId context." }
+];
+function matchGlobPattern(pattern, filePath) {
+  const normP = pattern.trim().replace(/^\/+/, "");
+  const normF = filePath.trim().replace(/^\/+/, "");
+  const escaped = normP.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*/g, "::GLOBSTAR::").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]").replace(/::GLOBSTAR::/g, ".*");
+  return new RegExp(`^${escaped}$`, "i").test(normF);
+}
+function evaluateEraserbotPrTrigger(input) {
+  const matchedFiles = input.changedFiles.filter(
+    (f) => input.monitoredGlobs.some((g) => matchGlobPattern(g, f))
+  );
+  if (matchedFiles.length === 0) {
+    return {
+      shouldRegenerate: false,
+      matchedFiles: [],
+      creditsCharged: 0,
+      summary: "No diagram changes needed \u2014 no monitored architecture files were modified."
+    };
+  }
+  return {
+    shouldRegenerate: true,
+    matchedFiles,
+    creditsCharged: 1,
+    summary: `Detected changes in ${matchedFiles.length} monitored file(s); diagram update triggered.`
+  };
+}
+function validateGitSyncPrRequest(input) {
+  const def = input.defaultBranch.trim();
+  const tgt = input.targetBranch.trim();
+  if (!tgt || tgt === def) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Cannot open a PR from "${def}" into "${tgt || "(empty)"}". Pick or create a separate branch.`
+    };
+  }
+  if (input.existingOpenBranches.includes(tgt)) {
+    return {
+      ok: false,
+      status: 409,
+      error: `An open pull request already exists for branch "${tgt}".`
+    };
+  }
+  return { ok: true };
+}
+
+// src/utils/eraserPhase8EnterpriseEngine.ts
+function formatAuditLogEcs(entry) {
+  return {
+    "@timestamp": entry.timestamp,
+    ecs: { version: "8.11.0" },
+    event: {
+      id: entry.id,
+      action: entry.action,
+      kind: "event",
+      severity: entry.severity === "critical" ? 2 : entry.severity === "warning" ? 4 : 6,
+      outcome: "success"
+    },
+    user: { name: entry.actor },
+    organization: { id: entry.organizationId || "org_primary" },
+    labels: {
+      team_id: entry.teamId || "team_core",
+      resource_type: entry.resourceType || "workspace",
+      resource_id: entry.resourceId || ""
+    },
+    source: entry.ipAddress ? { ip: entry.ipAddress } : void 0,
+    user_agent: entry.userAgent ? { original: entry.userAgent } : void 0,
+    message: entry.detail || `${entry.actor} performed ${entry.action}`
+  };
+}
+function formatAuditLogSplunkCim(entry) {
+  return {
+    time: Math.floor(Date.parse(entry.timestamp) / 1e3) || Math.floor(Date.now() / 1e3),
+    sourcetype: "calque:audit",
+    event: {
+      action: entry.action,
+      app: "calque",
+      src_user: entry.actor,
+      object: entry.resourceId || entry.resourceType || "workspace",
+      object_category: entry.resourceType || "workspace",
+      status: "success",
+      severity: entry.severity || "info",
+      src_ip: entry.ipAddress || "",
+      description: entry.detail || "",
+      team_id: entry.teamId || "team_core"
+    }
+  };
+}
+function computeCreditCharge(sub, credits) {
+  const amt = Math.max(0, Math.floor(credits));
+  if (amt === 0) return { ok: true, next: { ...sub }, overageChargedCents: 0 };
+  if (sub.monthlyIncludedCredits === null) {
+    return {
+      ok: true,
+      next: { ...sub, creditsUsedThisPeriod: sub.creditsUsedThisPeriod + amt },
+      overageChargedCents: 0
+    };
+  }
+  const nextUsed = sub.creditsUsedThisPeriod + amt;
+  if (nextUsed <= sub.monthlyIncludedCredits) {
+    return {
+      ok: true,
+      next: { ...sub, creditsUsedThisPeriod: nextUsed },
+      overageChargedCents: 0
+    };
+  }
+  if (!sub.usageBasedEnabled) {
+    return {
+      ok: false,
+      status: 402,
+      error: `Monthly credit allowance (${sub.monthlyIncludedCredits}) reached. Enable Usage-Based Pricing or upgrade your plan.`
+    };
+  }
+  const billableOverageCredits = nextUsed - Math.max(sub.monthlyIncludedCredits, sub.creditsUsedThisPeriod);
+  const chargeCents = billableOverageCredits * Math.max(1, sub.costPerOverageCreditCents);
+  const nextOverage = sub.overageCentsThisPeriod + chargeCents;
+  if (sub.monthlySpendCapCents > 0 && nextOverage > sub.monthlySpendCapCents) {
+    return {
+      ok: false,
+      status: 402,
+      error: `Monthly usage-based spend cap ($${(sub.monthlySpendCapCents / 100).toFixed(2)}) reached.`
+    };
+  }
+  return {
+    ok: true,
+    next: {
+      ...sub,
+      creditsUsedThisPeriod: nextUsed,
+      overageCentsThisPeriod: nextOverage
+    },
+    overageChargedCents: chargeCents
+  };
+}
+function buildUsageReportSummary(ledger, rangeDays = 30) {
+  const days = Math.min(365, Math.max(1, Math.floor(rangeDays)));
+  const cutoff = Date.now() - days * 864e5;
+  const scoped = ledger.filter((e) => Date.parse(e.timestamp) >= cutoff);
+  const byUser = /* @__PURE__ */ new Map();
+  let totalCredits = 0;
+  let totalOverageCents = 0;
+  for (const e of scoped) {
+    totalCredits += e.credits;
+    totalOverageCents += e.costCents;
+    const prev = byUser.get(e.userId) || { userId: e.userId, events: 0, credits: 0, costCents: 0 };
+    prev.events += 1;
+    prev.credits += e.credits;
+    prev.costCents += e.costCents;
+    byUser.set(e.userId, prev);
+  }
+  return {
+    rangeDays: days,
+    totalEvents: scoped.length,
+    totalCredits,
+    totalOverageCents,
+    byMember: Array.from(byUser.values()).sort((a, b) => b.credits - a.credits)
+  };
+}
+function toScimUserResource(user) {
+  return {
+    schemas: ["urn:ietf:params:scim:schemas:core:2.0:User"],
+    id: user.id,
+    userName: user.email,
+    displayName: user.displayName,
+    active: user.active !== false,
+    emails: [{ value: user.email, primary: true }],
+    meta: {
+      resourceType: "User",
+      lastModified: user.updatedAt || (/* @__PURE__ */ new Date()).toISOString()
+    }
+  };
+}
+function buildOEmbedResponse(input) {
+  const width = Math.min(1600, Math.max(320, input.width || 800));
+  const height = Math.min(1e3, Math.max(200, input.height || 480));
+  const safeSrc = input.embedUrl.replace(/"/g, "&quot;");
+  const safeTitle = input.title.replace(/"/g, "&quot;");
+  return {
+    version: "1.0",
+    type: "rich",
+    provider_name: "Calque Studio",
+    provider_url: input.url.split("/").slice(0, 3).join("/"),
+    title: input.title,
+    width,
+    height,
+    html: `<iframe src="${safeSrc}" title="${safeTitle}" width="${width}" height="${height}" frameborder="0" allowfullscreen style="border:1px solid #e2e8f0;border-radius:8px;max-width:100%;"></iframe>`
+  };
+}
+function validateSamlConfigFields(input) {
+  if (!input.entryPoint || !/^https:\/\//i.test(input.entryPoint.trim())) {
+    return { ok: false, error: "SAML IdP entryPoint must be a valid https:// URL." };
+  }
+  if (!input.issuer || input.issuer.trim().length < 3) {
+    return { ok: false, error: "SAML issuer / Entity ID is required." };
+  }
+  if (!input.certPem || !/BEGIN CERTIFICATE/i.test(input.certPem)) {
+    return { ok: false, error: "SAML X.509 certificate PEM block is required." };
+  }
+  return { ok: true };
+}
+
+// server/routes/phases3to8Routes.ts
+function safeAsync3(fn) {
+  return (req, res, next) => {
+    void fn(req, res).catch(next);
+  };
+}
+var VALID_PLAN_TIERS = /* @__PURE__ */ new Set([
+  "free",
+  "business",
+  "business_plus",
+  "enterprise",
+  "starter_legacy"
+]);
+var VALID_EXPORT_FORMATS = /* @__PURE__ */ new Set([
+  "png",
+  "jpeg",
+  "svg",
+  "pdf",
+  "bpmn",
+  "drawio",
+  "visio",
+  "powerpoint",
+  "markdown",
+  "html"
+]);
+var VALID_CANONICAL_TYPES2 = /* @__PURE__ */ new Set([
+  "freeform-diagram",
+  "cloud-architecture-diagram",
+  "flowchart-diagram",
+  "entity-relationship-diagram",
+  "sequence-diagram",
+  "bpmn-diagram"
+]);
+function parsePlanTier(raw) {
+  const s = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  return VALID_PLAN_TIERS.has(s) ? s : "business";
+}
+function normalizeWorkspace(raw) {
+  return {
+    version: 1,
+    updatedAt: raw?.updatedAt || (/* @__PURE__ */ new Date()).toISOString(),
+    scenes: Array.isArray(raw?.scenes) ? [...raw.scenes] : [],
+    folders: Array.isArray(raw?.folders) ? [...raw.folders] : [],
+    libraries: Array.isArray(raw?.libraries) ? [...raw.libraries] : [],
+    folderContexts: raw?.folderContexts && typeof raw.folderContexts === "object" ? { ...raw.folderContexts } : {},
+    ...Array.isArray(raw?.projectSpaces) ? { projectSpaces: [...raw.projectSpaces] } : {},
+    ...Array.isArray(raw?.notifications) ? { notifications: [...raw.notifications] } : {}
+  };
+}
+function defaultStyleDefaults() {
+  return {
+    shape: {
+      corners: "rounded",
+      borderStyle: "solid",
+      borderWidth: 1.5,
+      align: "center",
+      iconSize: "md",
+      typeface: "clean",
+      fontSize: "md"
+    },
+    group: {
+      borderStyle: "dashed",
+      align: "left",
+      typeface: "clean",
+      fontSize: "md"
+    },
+    relationship: {
+      connectorStyle: "elbow",
+      lineStyle: "solid",
+      lineWidth: 1.5,
+      endArrowhead: "arrow",
+      typeface: "clean"
+    }
+  };
+}
+function isSafeHttpUrl(raw) {
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" || u.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+function registerPhases3to8Routes(app, deps) {
+  const { dataDir, requireAuth, governanceStore, readPersistedWorkspace, writePersistedWorkspace } = deps;
+  const embedSecretFile = path8.join(dataDir, "embed-secret.key");
+  const dsKeyFile = path8.join(dataDir, "ds-encryption.key");
+  const revokedTokensFile = path8.join(dataDir, "revoked-embed-tokens.json");
+  const presetsFile = path8.join(dataDir, "ai-presets.json");
+  const stylesFile = path8.join(dataDir, "custom-styles.json");
+  const aiRequestsFile = path8.join(dataDir, "ai-requests.json");
+  const dataSourcesFile = path8.join(dataDir, "data-sources.json");
+  const scimUsersFile = path8.join(dataDir, "scim-users.json");
+  const billingFile = path8.join(dataDir, "billing-ledger.json");
+  async function readJson(filePath, fallback) {
+    try {
+      const raw = await fs8.readFile(filePath, "utf-8");
+      return JSON.parse(raw);
+    } catch {
+      return fallback;
+    }
+  }
+  async function writeJson(filePath, value) {
+    await safeAtomicWriteFile(filePath, JSON.stringify(value, null, 2), 384);
+  }
+  let cachedEmbedSecret = null;
+  async function getEmbedSecret() {
+    const envSecret = process.env.VELUM_SESSION_SECRET?.trim();
+    if (envSecret && envSecret.length >= 16) return envSecret;
+    if (cachedEmbedSecret) return cachedEmbedSecret;
+    try {
+      const existing = (await fs8.readFile(embedSecretFile, "utf-8")).trim();
+      if (existing.length >= 32) {
+        cachedEmbedSecret = existing;
+        return existing;
+      }
+    } catch {
+    }
+    const generated = crypto7.randomBytes(32).toString("hex");
+    await safeAtomicWriteFile(embedSecretFile, generated, 384);
+    cachedEmbedSecret = generated;
+    return generated;
+  }
+  let cachedDsKey = null;
+  async function getDataSourceKey() {
+    const envKey = process.env.DATA_SOURCE_ENCRYPTION_KEY?.trim();
+    if (envKey && envKey.length >= 16) return envKey;
+    if (cachedDsKey) return cachedDsKey;
+    try {
+      const existing = (await fs8.readFile(dsKeyFile, "utf-8")).trim();
+      if (existing.length >= 32) {
+        cachedDsKey = existing;
+        return existing;
+      }
+    } catch {
+    }
+    const generated = crypto7.randomBytes(32).toString("hex");
+    await safeAtomicWriteFile(dsKeyFile, generated, 384);
+    cachedDsKey = generated;
+    return generated;
+  }
+  async function readBillingState() {
+    return readJson(billingFile, {
+      subscription: {
+        plan: "business",
+        monthlyIncludedCredits: 5e3,
+        creditsUsedThisPeriod: 0,
+        usageBasedEnabled: true,
+        monthlySpendCapCents: 1e4,
+        overageCentsThisPeriod: 0,
+        costPerOverageCreditCents: 2
+      },
+      ledger: []
+    });
+  }
+  const adminFallbackAuth = requireAuth("admin");
+  const requireScimAuth = (req, res, next) => {
+    const configured = process.env.SCIM_BEARER_TOKEN?.trim();
+    if (configured) {
+      const header = String(req.headers.authorization || "");
+      const match = /^Bearer\s+(.+)$/i.exec(header);
+      if (match) {
+        const a = Buffer.from(match[1].trim());
+        const b = Buffer.from(configured);
+        if (a.length === b.length && crypto7.timingSafeEqual(a, b)) {
+          next();
+          return;
+        }
+      }
+      res.status(401).json({
+        schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"],
+        status: "401",
+        detail: "Valid SCIM Bearer token required."
+      });
+      return;
+    }
+    adminFallbackAuth(req, res, next);
+  };
+  app.post(
+    "/api/embedTokens",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const fileId = typeof req.body?.fileId === "string" ? req.body.fileId.trim() : "";
+      if (!fileId) {
+        res.status(400).json({ ok: false, error: "fileId is required." });
+        return;
+      }
+      const ws = normalizeWorkspace(await readPersistedWorkspace());
+      const scene = ws.scenes.find(
+        (s) => Boolean(s && typeof s === "object" && s.id === fileId)
+      );
+      if (!scene) {
+        res.status(404).json({ ok: false, error: "File not found." });
+        return;
+      }
+      if (scene.archived === true || scene.deleted === true) {
+        res.status(400).json({ ok: false, error: "Cannot create embed token for archived or deleted file." });
+        return;
+      }
+      const rawContent = Array.isArray(req.body?.content) ? req.body.content : [];
+      const content = rawContent.slice(0, 20).filter((it) => {
+        if (!it || typeof it !== "object") return false;
+        const rec = it;
+        return (rec.type === "diagram" || rec.type === "figure") && typeof rec.id === "string" && rec.id.trim().length > 0;
+      }).map((it) => ({ type: it.type, id: it.id.trim() }));
+      const secret = await getEmbedSecret();
+      const apiTokenId = req.velumAuth?.tokenPrefix || req.velumAuth?.actor || "session";
+      const signed = signEmbedToken(secret, {
+        fileId,
+        apiTokenId,
+        content,
+        theme: req.body?.theme === "dark" ? "dark" : "light",
+        footer: req.body?.footer === "always" || req.body?.footer === "never" ? req.body.footer : "auto",
+        titleLink: Boolean(req.body?.titleLink),
+        expiresIn: typeof req.body?.expiresIn === "string" || typeof req.body?.expiresIn === "number" ? req.body.expiresIn : "1d"
+      });
+      const baseUrl = `${req.protocol}://${req.get("host")}`;
+      res.status(201).json({
+        ok: true,
+        token: signed.token,
+        expiresAt: signed.expiresAt,
+        embedUrl: `${baseUrl}/api/embed/${encodeURIComponent(signed.token)}`,
+        payload: signed.payload
+      });
+    })
+  );
+  app.post(
+    "/api/embedTokens/revoke",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const apiTokenId = typeof req.body?.apiTokenId === "string" ? req.body.apiTokenId.trim() : "";
+      if (!apiTokenId) {
+        res.status(400).json({ ok: false, error: "apiTokenId is required." });
+        return;
+      }
+      const revoked = await readJson(revokedTokensFile, []);
+      const next = Array.from(/* @__PURE__ */ new Set([...revoked, apiTokenId]));
+      await writeJson(revokedTokensFile, next);
+      res.json({ ok: true, revokedApiTokenIds: next });
+    })
+  );
+  app.get(
+    "/api/embed/:token",
+    safeAsync3(async (req, res) => {
+      const rawToken = String(req.params.token || "");
+      const secret = await getEmbedSecret();
+      const revoked = new Set(await readJson(revokedTokensFile, []));
+      const preCheck = verifyEmbedToken(secret, rawToken, {
+        revokedApiTokenIds: revoked,
+        isFilePrivate: false,
+        isFileArchived: false,
+        isFileDeleted: false
+      });
+      if (!preCheck.ok) {
+        res.status(403).json({ ok: false, error: preCheck.error });
+        return;
+      }
+      const ws = normalizeWorkspace(await readPersistedWorkspace());
+      const scene = ws.scenes.find(
+        (s) => Boolean(s && typeof s === "object" && s.id === preCheck.payload.fileId)
+      );
+      if (!scene) {
+        res.status(404).json({ ok: false, error: "Embedded file no longer exists." });
+        return;
+      }
+      const finalCheck = verifyEmbedToken(secret, rawToken, {
+        revokedApiTokenIds: revoked,
+        isFilePrivate: Boolean(scene.isPrivate),
+        isFileArchived: Boolean(scene.archived),
+        isFileDeleted: Boolean(scene.deleted),
+        isTemplateOrRef: Boolean(scene.isTemplate || scene.isReference)
+      });
+      if (!finalCheck.ok) {
+        res.status(403).json({ ok: false, error: finalCheck.error });
+        return;
+      }
+      const diagramsRaw = Array.isArray(scene.diagrams) ? scene.diagrams : [];
+      const requestedIds = new Set(finalCheck.payload.content.map((c) => c.id));
+      const filtered = requestedIds.size > 0 ? diagramsRaw.filter((d) => requestedIds.has(String(d.id || ""))) : diagramsRaw;
+      const items = filtered.map((d) => {
+        const dType = String(d.diagramType || "cloud-architecture-diagram");
+        const code = typeof d.code === "string" ? d.code : "";
+        let svg = "";
+        if (dType === "freeform-diagram" && d.freeformJson) {
+          svg = renderDiagramToSvg("freeform-diagram", {
+            freeformDiagram: d.freeformJson,
+            theme: finalCheck.payload.theme,
+            background: true
+          });
+        } else if (code) {
+          svg = renderDiagramToSvg(
+            VALID_CANONICAL_TYPES2.has(dType) ? dType : detectCanonicalDiagramType(code),
+            { code, theme: finalCheck.payload.theme, background: true }
+          );
+        }
+        return { id: String(d.id || ""), title: String(d.title || "Diagram"), diagramType: dType, svg };
+      });
+      res.json({
+        ok: true,
+        fileId: finalCheck.payload.fileId,
+        title: String(scene.title || "Untitled File"),
+        theme: finalCheck.payload.theme,
+        footer: finalCheck.payload.footer,
+        titleLink: finalCheck.payload.titleLink,
+        items
+      });
+    })
+  );
+  app.post(
+    "/api/share/evaluate-access",
+    requireAuth("read"),
+    safeAsync3(async (req, res) => {
+      const modeRaw = req.body?.mode;
+      if (!isValidLinkAccessMode(modeRaw)) {
+        res.status(400).json({ ok: false, error: "Invalid linkAccess mode." });
+        return;
+      }
+      const decision = evaluateLinkAccess(modeRaw, Boolean(req.body?.isPrivate), {
+        isAuthenticated: Boolean(req.body?.actor?.isAuthenticated),
+        isTeamMember: Boolean(req.body?.actor?.isTeamMember),
+        isSsoVerified: Boolean(req.body?.actor?.isSsoVerified),
+        isAdmin: Boolean(req.body?.actor?.isAdmin)
+      });
+      res.json({ ok: true, decision });
+    })
+  );
+  app.post(
+    "/api/docs/extract-refs",
+    requireAuth("read"),
+    safeAsync3(async (req, res) => {
+      const markdown = typeof req.body?.markdown === "string" ? req.body.markdown.slice(0, 2e5) : "";
+      res.json({ ok: true, refs: extractDocumentRefs(markdown) });
+    })
+  );
+  app.post(
+    "/api/export/diagram",
+    requireAuth("read"),
+    safeAsync3(async (req, res) => {
+      const format = String(req.body?.format || "svg").trim().toLowerCase();
+      if (!VALID_EXPORT_FORMATS.has(format)) {
+        res.status(400).json({
+          ok: false,
+          error: `Unsupported export format "${format}". Supported: ${Array.from(VALID_EXPORT_FORMATS).join(", ")}.`
+        });
+        return;
+      }
+      const code = typeof req.body?.code === "string" ? req.body.code.slice(0, 12e4) : void 0;
+      const rawFreeform = req.body?.freeformDiagram || req.body?.freeformJson;
+      let validatedFreeform;
+      if (rawFreeform) {
+        const checked = validateFreeformDiagramJson(rawFreeform);
+        if (!checked.ok || !checked.diagram) {
+          res.status(400).json({ ok: false, error: "Invalid freeformDiagram payload.", issues: checked.issues });
+          return;
+        }
+        validatedFreeform = checked.diagram;
+      }
+      const diagramTypeRaw = typeof req.body?.diagramType === "string" ? req.body.diagramType.trim() : "";
+      const diagramType = VALID_CANONICAL_TYPES2.has(diagramTypeRaw) ? diagramTypeRaw : validatedFreeform ? "freeform-diagram" : code ? detectCanonicalDiagramType(code) : "cloud-architecture-diagram";
+      const billing = await readBillingState();
+      const plan = req.body?.plan ? parsePlanTier(req.body.plan) : billing.subscription.plan;
+      const imageQuality = Number(req.body?.imageQuality) || 1;
+      const gate = checkExportPlanGate(plan, format, diagramType, imageQuality);
+      if (!gate.ok) {
+        res.status(gate.status).json({ ok: false, error: gate.error });
+        return;
+      }
+      const artifact = exportDiagramArtifact({
+        format,
+        diagramType,
+        code,
+        freeformDiagram: validatedFreeform,
+        theme: req.body?.theme === "dark" ? "dark" : "light",
+        background: req.body?.background !== false,
+        title: typeof req.body?.title === "string" ? req.body.title.slice(0, 120) : void 0
+      });
+      const isBinary = artifact.data instanceof Uint8Array;
+      if (req.body?.returnAs === "file") {
+        res.setHeader("Content-Type", artifact.contentType);
+        res.setHeader("Content-Disposition", `attachment; filename="calque-export.${artifact.ext}"`);
+        res.send(isBinary ? Buffer.from(artifact.data) : artifact.data);
+        return;
+      }
+      res.json({
+        ok: true,
+        format,
+        diagramType,
+        ext: artifact.ext,
+        contentType: artifact.contentType,
+        watermark: gate.watermark,
+        byteLength: isBinary ? artifact.data.byteLength : Buffer.byteLength(artifact.data, "utf-8"),
+        encoding: isBinary ? "base64" : "utf-8",
+        data: isBinary ? Buffer.from(artifact.data).toString("base64") : artifact.data
+      });
+    })
+  );
+  app.get(
+    "/api/presets",
+    requireAuth("read"),
+    safeAsync3(async (_req, res) => {
+      const presets = await readJson(presetsFile, []);
+      res.json({ ok: true, presets });
+    })
+  );
+  app.get(
+    "/api/presets/:presetId",
+    requireAuth("read"),
+    safeAsync3(async (req, res) => {
+      const presets = await readJson(presetsFile, []);
+      const found = presets.find((p) => p.id === req.params.presetId);
+      if (!found) {
+        res.status(404).json({ ok: false, error: "Preset not found." });
+        return;
+      }
+      res.json({ ok: true, preset: found });
+    })
+  );
+  app.post(
+    "/api/presets",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 120) : "";
+      if (!name) {
+        res.status(400).json({ ok: false, error: "Preset name is required." });
+        return;
+      }
+      const actor = req.velumAuth?.actor || "workspace-user";
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const presets = await readJson(presetsFile, []);
+      const preset = {
+        id: `pst_${crypto7.randomBytes(6).toString("hex")}`,
+        name,
+        description: typeof req.body?.description === "string" ? req.body.description.slice(0, 1e3) : "",
+        scope: req.body?.scope === "organization" ? "organization" : "team",
+        isDefault: Boolean(req.body?.isDefault),
+        rules: Array.isArray(req.body?.rules) ? req.body.rules.filter((r) => Boolean(r && typeof r === "object")).map((r) => ({
+          id: typeof r.id === "string" && r.id ? r.id : `rule_${crypto7.randomBytes(4).toString("hex")}`,
+          statement: String(r.statement || "").trim().slice(0, 500),
+          createdBy: typeof r.createdBy === "string" ? r.createdBy : actor,
+          updatedAt: now
+        })).filter((r) => r.statement.length > 0) : [],
+        templates: Array.isArray(req.body?.templates) ? req.body.templates : [],
+        references: Array.isArray(req.body?.references) ? req.body.references : [],
+        updatedAt: now
+      };
+      const next = preset.isDefault ? [preset, ...presets.map((p) => ({ ...p, isDefault: false }))] : [preset, ...presets];
+      await writeJson(presetsFile, next);
+      res.status(201).json({ ok: true, preset });
+    })
+  );
+  app.put(
+    "/api/presets/:presetId",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const presets = await readJson(presetsFile, []);
+      const idx = presets.findIndex((p) => p.id === req.params.presetId);
+      if (idx < 0) {
+        res.status(404).json({ ok: false, error: "Preset not found." });
+        return;
+      }
+      const prev = presets[idx];
+      const actor = req.velumAuth?.actor || "workspace-user";
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const updated = {
+        ...prev,
+        name: typeof req.body?.name === "string" && req.body.name.trim() ? req.body.name.trim().slice(0, 120) : prev.name,
+        description: typeof req.body?.description === "string" ? req.body.description.slice(0, 1e3) : prev.description,
+        scope: req.body?.scope === "organization" || req.body?.scope === "team" ? req.body.scope : prev.scope,
+        isDefault: typeof req.body?.isDefault === "boolean" ? req.body.isDefault : prev.isDefault,
+        rules: Array.isArray(req.body?.rules) ? req.body.rules.filter((r) => Boolean(r && typeof r === "object")).map((r) => ({
+          id: typeof r.id === "string" && r.id ? r.id : `rule_${crypto7.randomBytes(4).toString("hex")}`,
+          statement: String(r.statement || "").trim().slice(0, 500),
+          createdBy: typeof r.createdBy === "string" ? r.createdBy : actor,
+          updatedAt: now
+        })).filter((r) => r.statement.length > 0) : prev.rules,
+        templates: Array.isArray(req.body?.templates) ? req.body.templates : prev.templates,
+        references: Array.isArray(req.body?.references) ? req.body.references : prev.references,
+        updatedAt: now
+      };
+      const next = presets.map(
+        (p, i) => i === idx ? updated : updated.isDefault ? { ...p, isDefault: false } : p
+      );
+      await writeJson(presetsFile, next);
+      res.json({ ok: true, preset: updated });
+    })
+  );
+  app.delete(
+    "/api/presets/:presetId",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const presets = await readJson(presetsFile, []);
+      const next = presets.filter((p) => p.id !== req.params.presetId);
+      if (next.length === presets.length) {
+        res.status(404).json({ ok: false, error: "Preset not found." });
+        return;
+      }
+      await writeJson(presetsFile, next);
+      res.json({ ok: true, deletedPresetId: req.params.presetId });
+    })
+  );
+  app.get(
+    "/api/styles",
+    requireAuth("read"),
+    safeAsync3(async (_req, res) => {
+      const styles = await readJson(stylesFile, []);
+      res.json({ ok: true, styles });
+    })
+  );
+  app.post(
+    "/api/styles/extract",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const sampleText = typeof req.body?.sampleText === "string" ? req.body.sampleText.slice(0, 12e4) : "";
+      if (!sampleText.trim()) {
+        res.status(400).json({ ok: false, error: "sampleText (SVG/draw.io/JSON) is required." });
+        return;
+      }
+      res.json({ ok: true, palette: extractStylePaletteFromSample(sampleText) });
+    })
+  );
+  app.post(
+    "/api/styles",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 120) : "";
+      if (!name) {
+        res.status(400).json({ ok: false, error: "Style name is required." });
+        return;
+      }
+      const styles = await readJson(stylesFile, []);
+      const style = {
+        id: `sty_${crypto7.randomBytes(6).toString("hex")}`,
+        name,
+        description: typeof req.body?.description === "string" ? req.body.description.slice(0, 500) : "",
+        isDefault: Boolean(req.body?.isDefault),
+        brief: enforceBriefWordLimit(typeof req.body?.brief === "string" ? req.body.brief : "", 300),
+        palette: Array.isArray(req.body?.palette) ? req.body.palette : extractStylePaletteFromSample(typeof req.body?.sampleText === "string" ? req.body.sampleText : ""),
+        defaults: req.body?.defaults && typeof req.body.defaults === "object" ? req.body.defaults : defaultStyleDefaults(),
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      const next = style.isDefault ? [style, ...styles.map((s) => ({ ...s, isDefault: false }))] : [style, ...styles];
+      await writeJson(stylesFile, next);
+      res.status(201).json({ ok: true, style });
+    })
+  );
+  app.put(
+    "/api/styles/:styleId",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const styles = await readJson(stylesFile, []);
+      const idx = styles.findIndex((s) => s.id === req.params.styleId);
+      if (idx < 0) {
+        res.status(404).json({ ok: false, error: "Style not found." });
+        return;
+      }
+      const prev = styles[idx];
+      const updated = {
+        ...prev,
+        name: typeof req.body?.name === "string" && req.body.name.trim() ? req.body.name.trim().slice(0, 120) : prev.name,
+        description: typeof req.body?.description === "string" ? req.body.description.slice(0, 500) : prev.description,
+        isDefault: typeof req.body?.isDefault === "boolean" ? req.body.isDefault : prev.isDefault,
+        brief: typeof req.body?.brief === "string" ? enforceBriefWordLimit(req.body.brief, 300) : prev.brief,
+        palette: Array.isArray(req.body?.palette) ? req.body.palette : prev.palette,
+        defaults: req.body?.defaults && typeof req.body.defaults === "object" ? req.body.defaults : prev.defaults,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      const next = styles.map(
+        (s, i) => i === idx ? updated : updated.isDefault ? { ...s, isDefault: false } : s
+      );
+      await writeJson(stylesFile, next);
+      res.json({ ok: true, style: updated });
+    })
+  );
+  app.delete(
+    "/api/styles/:styleId",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const styles = await readJson(stylesFile, []);
+      const next = styles.filter((s) => s.id !== req.params.styleId);
+      if (next.length === styles.length) {
+        res.status(404).json({ ok: false, error: "Style not found." });
+        return;
+      }
+      await writeJson(stylesFile, next);
+      res.json({ ok: true, deletedStyleId: req.params.styleId });
+    })
+  );
+  app.post(
+    "/api/diagrams/verify",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      let diagram = null;
+      if (req.body?.freeformDiagram || req.body?.freeformJson) {
+        const checked = validateFreeformDiagramJson(req.body.freeformDiagram || req.body.freeformJson);
+        if (!checked.ok || !checked.diagram) {
+          res.status(400).json({ ok: false, error: "Invalid freeform diagram payload.", issues: checked.issues });
+          return;
+        }
+        diagram = checked.diagram;
+      } else if (typeof req.body?.code === "string" && req.body.code.trim()) {
+        diagram = convertDslToFreeformDiagram(req.body.code);
+      } else {
+        res.status(400).json({ ok: false, error: "Either freeformDiagram or DSL code is required." });
+        return;
+      }
+      let rules = Array.isArray(req.body?.rules) ? req.body.rules : [];
+      if (typeof req.body?.presetId === "string" && req.body.presetId.trim()) {
+        const presets = await readJson(presetsFile, []);
+        const found = presets.find((p) => p.id === req.body.presetId);
+        if (found) rules = [...rules, ...found.rules];
+      }
+      const verification = verifyFreeformDiagram({
+        diagram,
+        rules,
+        modelRecordNames: Array.isArray(req.body?.modelRecordNames) ? req.body.modelRecordNames : void 0,
+        standard: typeof req.body?.standard === "string" ? req.body.standard : void 0
+      });
+      const requestId = `req_${crypto7.randomBytes(6).toString("hex")}`;
+      const requests = await readJson(aiRequestsFile, []);
+      const entry = {
+        requestId,
+        prompt: `verify:${typeof req.body?.standard === "string" ? req.body.standard : "structure"}`,
+        diagramType: "freeform-diagram",
+        mode: "standard",
+        presetId: typeof req.body?.presetId === "string" ? req.body.presetId : null,
+        styleId: null,
+        templateId: null,
+        priorRequestId: null,
+        appliedRules: verification.appliedRuleCitations,
+        policyViolations: verification.issues.filter((i) => i.severity === "error").map((i) => ({ ruleId: i.id, reason: i.message })),
+        relevantFilePaths: [],
+        creditsCharged: 0,
+        status: "completed",
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      await writeJson(aiRequestsFile, [entry, ...requests].slice(0, 200));
+      res.json({ ok: true, requestId, nonMutating: true, ...verification });
+    })
+  );
+  app.post(
+    "/api/attachments/validate",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const filename = typeof req.body?.filename === "string" ? req.body.filename.trim() : "";
+      if (!filename) {
+        res.status(400).json({ ok: false, error: "filename is required." });
+        return;
+      }
+      const sizeBytes = typeof req.body?.sizeBytes === "number" ? req.body.sizeBytes : void 0;
+      const check = validateAiAttachment({ filename, sizeBytes });
+      if (!check.ok) {
+        res.status(check.status).json({ ok: false, error: check.error });
+        return;
+      }
+      let tfStateSummary = void 0;
+      if (filename.toLowerCase().endsWith(".tfstate") && typeof req.body?.content === "string" && req.body.content.trim()) {
+        try {
+          tfStateSummary = summarizeTfStateSafely(req.body.content);
+        } catch {
+          res.status(400).json({ ok: false, error: "Invalid Terraform state JSON." });
+          return;
+        }
+      }
+      res.json({ ok: true, filename, tfStateSummary });
+    })
+  );
+  app.get(
+    "/api/ai-requests",
+    requireAuth("read"),
+    safeAsync3(async (_req, res) => {
+      const items = await readJson(aiRequestsFile, []);
+      res.json({ ok: true, count: items.length, requests: items });
+    })
+  );
+  app.get(
+    "/api/ai-requests/:requestId",
+    requireAuth("read"),
+    safeAsync3(async (req, res) => {
+      const items = await readJson(aiRequestsFile, []);
+      const found = items.find((r) => r.requestId === req.params.requestId);
+      if (!found) {
+        res.status(404).json({ ok: false, error: "AI request log not found." });
+        return;
+      }
+      res.json({ ok: true, request: found });
+    })
+  );
+  app.get(
+    "/api/data-sources",
+    requireAuth("read"),
+    safeAsync3(async (_req, res) => {
+      const sources = await readJson(dataSourcesFile, []);
+      const sanitized = sources.map(({ encryptedCredential, ...rest }) => ({
+        ...rest,
+        hasSecret: Boolean(encryptedCredential)
+      }));
+      res.json({ ok: true, providers: DATA_SOURCE_PROVIDERS, dataSources: sanitized });
+    })
+  );
+  app.post(
+    "/api/data-sources",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 120) : "";
+      const providerRaw = String(req.body?.provider || "").trim().toLowerCase();
+      if (!name || !DATA_SOURCE_PROVIDERS.includes(providerRaw)) {
+        res.status(400).json({
+          ok: false,
+          error: `Valid name and provider (${DATA_SOURCE_PROVIDERS.join(", ")}) are required.`
+        });
+        return;
+      }
+      let encryptedCredential;
+      if (typeof req.body?.secret === "string" && req.body.secret.trim()) {
+        const key = await getDataSourceKey();
+        encryptedCredential = encryptCredentialSecret(req.body.secret.trim(), key);
+      }
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const record = {
+        id: `ds_${crypto7.randomBytes(6).toString("hex")}`,
+        name,
+        provider: providerRaw,
+        status: encryptedCredential || providerRaw === "file_upload" ? "connected" : "pending",
+        region: typeof req.body?.region === "string" ? req.body.region.slice(0, 64) : void 0,
+        accountLabel: typeof req.body?.accountLabel === "string" ? req.body.accountLabel.slice(0, 120) : void 0,
+        encryptedCredential,
+        recordCount: 0,
+        createdAt: now,
+        updatedAt: now
+      };
+      const existing = await readJson(dataSourcesFile, []);
+      await writeJson(dataSourcesFile, [record, ...existing]);
+      const { encryptedCredential: _omit, ...publicRecord } = record;
+      res.status(201).json({ ok: true, dataSource: { ...publicRecord, hasSecret: Boolean(_omit) } });
+    })
+  );
+  app.delete(
+    "/api/data-sources/:sourceId",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const existing = await readJson(dataSourcesFile, []);
+      const next = existing.filter((d) => d.id !== req.params.sourceId);
+      if (next.length === existing.length) {
+        res.status(404).json({ ok: false, error: "Data source not found." });
+        return;
+      }
+      await writeJson(dataSourcesFile, next);
+      res.json({ ok: true, deletedSourceId: req.params.sourceId });
+    })
+  );
+  app.post(
+    "/api/data-sources/import-csv",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const csvText = typeof req.body?.csv === "string" ? req.body.csv : "";
+      if (!csvText.trim()) {
+        res.status(400).json({ ok: false, error: "CSV content is required." });
+        return;
+      }
+      const billing = await readBillingState();
+      const plan = req.body?.plan ? parsePlanTier(req.body.plan) : billing.subscription.plan;
+      const parsed = parseInventoryCsv(csvText, plan);
+      res.json({
+        ok: true,
+        plan,
+        recordCount: parsed.records.length,
+        duplicateIds: parsed.duplicateIds,
+        strippedColumns: parsed.strippedColumns,
+        truncatedByPlan: parsed.truncatedByPlan,
+        records: parsed.records
+      });
+    })
+  );
+  app.post(
+    "/api/models/subgraph",
+    requireAuth("read"),
+    safeAsync3(async (req, res) => {
+      const records = Array.isArray(req.body?.records) ? req.body.records : [];
+      const relationships = Array.isArray(req.body?.relationships) ? req.body.relationships : [];
+      const queryTerms = Array.isArray(req.body?.queryTerms) ? req.body.queryTerms.map((t) => String(t)) : [];
+      const maxDepth = Math.min(5, Math.max(1, Number(req.body?.maxDepth) || 2));
+      const maxNodes = Math.min(100, Math.max(1, Number(req.body?.maxNodes) || 25));
+      const subgraph = queryModelSubgraphBfs(records, relationships, queryTerms, maxDepth, maxNodes);
+      res.json({ ok: true, ...subgraph });
+    })
+  );
+  app.post(
+    "/api/maps/carry-filters",
+    requireAuth("read"),
+    safeAsync3(async (req, res) => {
+      const sourceFilters = req.body?.sourceFilters && typeof req.body.sourceFilters === "object" ? req.body.sourceFilters : {};
+      const targetViewFields = Array.isArray(req.body?.targetViewFields) ? req.body.targetViewFields.map((f) => String(f)) : [];
+      res.json({ ok: true, carriedFilters: carryOverMapFilters(sourceFilters, targetViewFields) });
+    })
+  );
+  app.post(
+    "/api/maps/flow-step",
+    requireAuth("read"),
+    safeAsync3(async (req, res) => {
+      const steps = Array.isArray(req.body?.steps) ? req.body.steps : [];
+      const currentIndex = Number(req.body?.currentIndex) || 0;
+      const action = req.body?.action === "prev" || req.body?.action === "reset" ? req.body.action : "next";
+      res.json({ ok: true, ...stepMapFlowPlayback(steps, currentIndex, action) });
+    })
+  );
+  app.get(
+    "/api/mcp/catalog",
+    requireAuth("read"),
+    safeAsync3(async (_req, res) => {
+      res.json({
+        ok: true,
+        toolCount: FULL_MCP_TOOL_CATALOG.length,
+        tools: FULL_MCP_TOOL_CATALOG
+      });
+    })
+  );
+  app.post(
+    "/api/mcp/execute",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const toolName = typeof req.body?.tool === "string" ? req.body.tool.trim() : "";
+      const args = req.body?.arguments && typeof req.body.arguments === "object" ? req.body.arguments : {};
+      const def = FULL_MCP_TOOL_CATALOG.find((t) => t.name === toolName);
+      if (!def) {
+        res.status(404).json({ ok: false, error: `Unknown MCP tool "${toolName}".` });
+        return;
+      }
+      if (toolName === "get_me") {
+        res.json({
+          ok: true,
+          tool: toolName,
+          creditsCharged: 0,
+          result: {
+            actor: req.velumAuth?.actor || "workspace-user",
+            scope: req.velumAuth?.scope || "read",
+            kind: req.velumAuth?.kind || "session"
+          }
+        });
+        return;
+      }
+      if (toolName === "list_teams") {
+        const snap = await governanceStore.getPublicSnapshot();
+        res.json({
+          ok: true,
+          tool: toolName,
+          creditsCharged: 0,
+          result: { teams: snap.teams || [] }
+        });
+        return;
+      }
+      if (toolName === "list_files") {
+        const ws = normalizeWorkspace(await readPersistedWorkspace());
+        const folderId = typeof args.folderId === "string" ? args.folderId : null;
+        const files = ws.scenes.filter((s) => Boolean(s && typeof s === "object")).filter((s) => !s.deleted && (!folderId || s.folderId === folderId)).map((s) => ({
+          id: String(s.id || ""),
+          title: String(s.title || "Untitled"),
+          folderId: s.folderId || null,
+          archived: Boolean(s.archived),
+          updatedAt: String(s.updatedAt || "")
+        }));
+        res.json({ ok: true, tool: toolName, creditsCharged: 0, result: { count: files.length, files } });
+        return;
+      }
+      if (toolName === "get_file") {
+        const ws = normalizeWorkspace(await readPersistedWorkspace());
+        const fileId = typeof args.fileId === "string" ? args.fileId : "";
+        const found = ws.scenes.find(
+          (s) => Boolean(s && typeof s === "object" && s.id === fileId)
+        );
+        if (!found) {
+          res.status(404).json({ ok: false, error: "File not found." });
+          return;
+        }
+        res.json({ ok: true, tool: toolName, creditsCharged: 0, result: found });
+        return;
+      }
+      if (toolName === "create_file") {
+        const ws = normalizeWorkspace(await readPersistedWorkspace());
+        const title = typeof args.title === "string" && args.title.trim() ? args.title.trim().slice(0, 120) : "Untitled File";
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const scene = {
+          id: `file_${crypto7.randomBytes(6).toString("hex")}`,
+          title,
+          appType: args.fileKind === "map" ? "atlas" : "architect",
+          folderId: typeof args.folderId === "string" ? args.folderId : null,
+          elements: [],
+          diagrams: [],
+          createdAt: now,
+          updatedAt: now,
+          archived: false
+        };
+        ws.scenes.unshift(scene);
+        ws.updatedAt = now;
+        await writePersistedWorkspace(ws);
+        res.status(201).json({ ok: true, tool: toolName, creditsCharged: 0, result: scene });
+        return;
+      }
+      if (toolName === "list_folders") {
+        const ws = normalizeWorkspace(await readPersistedWorkspace());
+        res.json({ ok: true, tool: toolName, creditsCharged: 0, result: { folders: ws.folders } });
+        return;
+      }
+      if (toolName === "create_folder") {
+        const ws = normalizeWorkspace(await readPersistedWorkspace());
+        const name = typeof args.name === "string" ? args.name.trim().slice(0, 80) : "";
+        if (!name) {
+          res.status(400).json({ ok: false, error: "Folder name is required." });
+          return;
+        }
+        const folders = ws.folders;
+        const parentId = typeof args.parentId === "string" && args.parentId.trim() ? args.parentId.trim() : void 0;
+        const folderId = `fld_${crypto7.randomBytes(6).toString("hex")}`;
+        const validation = validateFolderParent(folders, folderId, parentId);
+        if (!validation.ok) {
+          res.status(400).json({ ok: false, error: validation.error });
+          return;
+        }
+        const now = (/* @__PURE__ */ new Date()).toISOString();
+        const folder = {
+          id: folderId,
+          name,
+          parentId,
+          updatedAt: now
+        };
+        ws.folders.push(folder);
+        ws.updatedAt = now;
+        await writePersistedWorkspace(ws);
+        res.status(201).json({ ok: true, tool: toolName, creditsCharged: 0, result: folder });
+        return;
+      }
+      if (toolName === "search") {
+        const ws = normalizeWorkspace(await readPersistedWorkspace());
+        const q = String(args.query || "").trim().toLowerCase();
+        const matches = ws.scenes.filter((s) => Boolean(s && typeof s === "object")).filter((s) => !q || String(s.title || "").toLowerCase().includes(q) || JSON.stringify(s.diagrams || []).toLowerCase().includes(q)).slice(0, 50).map((s) => ({ id: String(s.id || ""), title: String(s.title || "Untitled") }));
+        res.json({ ok: true, tool: toolName, creditsCharged: 0, result: { count: matches.length, matches } });
+        return;
+      }
+      if (toolName === "manually_create_diagram") {
+        const ws = normalizeWorkspace(await readPersistedWorkspace());
+        const fileId = typeof args.fileId === "string" ? args.fileId : "";
+        const code = typeof args.code === "string" ? args.code : "";
+        const idx = ws.scenes.findIndex(
+          (s) => Boolean(s && typeof s === "object" && s.id === fileId)
+        );
+        if (idx < 0) {
+          res.status(404).json({ ok: false, error: "Target fileId not found." });
+          return;
+        }
+        const diagram = {
+          id: `dgm_${crypto7.randomBytes(6).toString("hex")}`,
+          title: typeof args.title === "string" ? args.title : "Diagram",
+          diagramType: detectCanonicalDiagramType(code),
+          code,
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        };
+        const target = ws.scenes[idx];
+        const existing = Array.isArray(target.diagrams) ? [...target.diagrams] : [];
+        existing.push(diagram);
+        target.diagrams = existing;
+        target.updatedAt = diagram.updatedAt;
+        ws.updatedAt = diagram.updatedAt;
+        await writePersistedWorkspace(ws);
+        res.status(201).json({ ok: true, tool: toolName, creditsCharged: 0, result: diagram });
+        return;
+      }
+      if (toolName === "list_presets") {
+        const presets = await readJson(presetsFile, []);
+        res.json({ ok: true, tool: toolName, creditsCharged: 0, result: { presets } });
+        return;
+      }
+      if (toolName === "create_preset") {
+        const name = typeof args.name === "string" ? args.name.trim() : "";
+        if (!name) {
+          res.status(400).json({ ok: false, error: "Preset name is required." });
+          return;
+        }
+        const presets = await readJson(presetsFile, []);
+        const preset = {
+          id: `pst_${crypto7.randomBytes(6).toString("hex")}`,
+          name,
+          description: typeof args.description === "string" ? args.description : "",
+          scope: "team",
+          isDefault: false,
+          rules: [],
+          templates: [],
+          references: [],
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        };
+        await writeJson(presetsFile, [preset, ...presets]);
+        res.status(201).json({ ok: true, tool: toolName, creditsCharged: 0, result: preset });
+        return;
+      }
+      if (toolName === "export_diagram") {
+        const code = typeof args.code === "string" ? args.code : "";
+        const format = typeof args.format === "string" ? args.format : "svg";
+        if (!VALID_EXPORT_FORMATS.has(format)) {
+          res.status(400).json({ ok: false, error: `Unsupported format "${format}".` });
+          return;
+        }
+        const artifact = exportDiagramArtifact({
+          format,
+          diagramType: detectCanonicalDiagramType(code),
+          code
+        });
+        const isBinary = artifact.data instanceof Uint8Array;
+        res.json({
+          ok: true,
+          tool: toolName,
+          creditsCharged: 0,
+          result: {
+            ext: artifact.ext,
+            contentType: artifact.contentType,
+            encoding: isBinary ? "base64" : "utf-8",
+            data: isBinary ? Buffer.from(artifact.data).toString("base64") : artifact.data
+          }
+        });
+        return;
+      }
+      res.status(def.usesAi ? 501 : 400).json({
+        ok: false,
+        tool: toolName,
+        usesAi: def.usesAi,
+        error: def.usesAi ? `Tool "${toolName}" requires an active AI generation request via /api/ai/*.` : `Tool "${toolName}" is registered in the catalog; invoke its matching REST route directly.`
+      });
+    })
+  );
+  app.post(
+    "/api/eraserbot/evaluate-pr",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const changedFiles = Array.isArray(req.body?.changedFiles) ? req.body.changedFiles.map((f) => String(f)) : [];
+      const monitoredGlobs = Array.isArray(req.body?.monitoredGlobs) ? req.body.monitoredGlobs.map((g) => String(g)) : ["infra/**/*.tf", "k8s/**/*.yaml", "src/server/**"];
+      const result = evaluateEraserbotPrTrigger({
+        changedFiles,
+        monitoredGlobs,
+        defaultBranch: String(req.body?.defaultBranch || "main"),
+        baseBranch: String(req.body?.baseBranch || "main"),
+        headBranch: String(req.body?.headBranch || "feature/update")
+      });
+      res.json({ ok: true, ...result });
+    })
+  );
+  app.post(
+    "/api/git/validate-pr",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const check = validateGitSyncPrRequest({
+        defaultBranch: String(req.body?.defaultBranch || "main"),
+        targetBranch: String(req.body?.targetBranch || ""),
+        existingOpenBranches: Array.isArray(req.body?.existingOpenBranches) ? req.body.existingOpenBranches.map((b) => String(b)) : []
+      });
+      if (!check.ok) {
+        res.status(check.status).json({ ok: false, error: check.error });
+        return;
+      }
+      res.json({ ok: true, valid: true });
+    })
+  );
+  app.get(
+    "/scim/v2/Users",
+    requireScimAuth,
+    safeAsync3(async (_req, res) => {
+      const stored = await readJson(scimUsersFile, []);
+      const resources = stored.map(toScimUserResource);
+      res.json({
+        schemas: ["urn:ietf:params:scim:api:messages:2.0:ListResponse"],
+        totalResults: resources.length,
+        startIndex: 1,
+        itemsPerPage: resources.length,
+        Resources: resources
+      });
+    })
+  );
+  app.post(
+    "/scim/v2/Users",
+    requireScimAuth,
+    safeAsync3(async (req, res) => {
+      const email = String(req.body?.userName || req.body?.emails?.[0]?.value || "").trim().toLowerCase();
+      if (!email || !email.includes("@")) {
+        res.status(400).json({
+          schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"],
+          status: "400",
+          detail: "Valid userName email is required."
+        });
+        return;
+      }
+      const displayName = typeof req.body?.displayName === "string" && req.body.displayName.trim() ? req.body.displayName.trim() : email.split("@")[0];
+      const users = await readJson(scimUsersFile, []);
+      const existing = users.find((u) => u.email === email);
+      if (existing) {
+        res.status(409).json({
+          schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"],
+          status: "409",
+          detail: "User already exists."
+        });
+        return;
+      }
+      const user = {
+        id: `usr_${crypto7.randomBytes(6).toString("hex")}`,
+        email,
+        displayName,
+        active: req.body?.active !== false,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      await writeJson(scimUsersFile, [user, ...users]);
+      res.status(201).json(toScimUserResource(user));
+    })
+  );
+  app.patch(
+    "/scim/v2/Users/:id",
+    requireScimAuth,
+    safeAsync3(async (req, res) => {
+      const users = await readJson(scimUsersFile, []);
+      const idx = users.findIndex((u) => u.id === req.params.id);
+      if (idx < 0) {
+        res.status(404).json({
+          schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"],
+          status: "404",
+          detail: "User not found."
+        });
+        return;
+      }
+      const prev = users[idx];
+      let nextActive = prev.active;
+      let nextDisplayName = prev.displayName;
+      if (typeof req.body?.active === "boolean") nextActive = req.body.active;
+      if (typeof req.body?.displayName === "string" && req.body.displayName.trim()) {
+        nextDisplayName = req.body.displayName.trim();
+      }
+      if (Array.isArray(req.body?.Operations)) {
+        for (const op of req.body.Operations) {
+          if (op?.path === "active" && typeof op.value === "boolean") nextActive = op.value;
+          if (op?.path === "displayName" && typeof op.value === "string") nextDisplayName = op.value;
+          if (!op?.path && op?.value && typeof op.value === "object" && typeof op.value.active === "boolean") {
+            nextActive = op.value.active;
+          }
+        }
+      }
+      const updated = {
+        ...prev,
+        active: nextActive,
+        displayName: nextDisplayName,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      users[idx] = updated;
+      await writeJson(scimUsersFile, users);
+      res.json(toScimUserResource(updated));
+    })
+  );
+  app.delete(
+    "/scim/v2/Users/:id",
+    requireScimAuth,
+    safeAsync3(async (req, res) => {
+      const users = await readJson(scimUsersFile, []);
+      const next = users.filter((u) => u.id !== req.params.id);
+      if (next.length === users.length) {
+        res.status(404).json({
+          schemas: ["urn:ietf:params:scim:api:messages:2.0:Error"],
+          status: "404",
+          detail: "User not found."
+        });
+        return;
+      }
+      await writeJson(scimUsersFile, next);
+      res.status(204).end();
+    })
+  );
+  app.get(
+    "/scim/v2/Groups",
+    requireScimAuth,
+    safeAsync3(async (_req, res) => {
+      const snap = await governanceStore.getPublicSnapshot();
+      const groups = (snap.teams || []).map((t) => ({
+        schemas: ["urn:ietf:params:scim:schemas:core:2.0:Group"],
+        id: t.id,
+        displayName: t.name,
+        members: (t.memberEmails || []).map((email) => ({ value: email, display: email }))
+      }));
+      res.json({
+        schemas: ["urn:ietf:params:scim:api:messages:2.0:ListResponse"],
+        totalResults: groups.length,
+        startIndex: 1,
+        itemsPerPage: groups.length,
+        Resources: groups
+      });
+    })
+  );
+  app.get(
+    "/api/audit-logs",
+    requireAuth("read"),
+    safeAsync3(async (req, res) => {
+      const snap = await governanceStore.getPublicSnapshot();
+      const format = String(req.query.format || "ecs").toLowerCase();
+      const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+      const offset = Math.max(0, Number(req.query.cursor) || 0);
+      const allLogs = Array.isArray(snap.auditLogs) ? snap.auditLogs : [];
+      const slice = allLogs.slice(offset, offset + limit);
+      const nextCursor = offset + limit < allLogs.length ? String(offset + limit) : null;
+      const entries = slice.map((entry) => {
+        const evt = {
+          id: entry.id,
+          timestamp: entry.timestamp,
+          actor: entry.actor,
+          action: entry.action,
+          resourceType: "workspace",
+          resourceId: entry.target,
+          detail: entry.detail,
+          severity: entry.severity === "security" ? "critical" : "info"
+        };
+        return format === "splunk" ? formatAuditLogSplunkCim(evt) : formatAuditLogEcs(evt);
+      });
+      res.json({
+        ok: true,
+        format: format === "splunk" ? "splunk" : "ecs",
+        total: allLogs.length,
+        nextCursor,
+        entries
+      });
+    })
+  );
+  app.get(
+    "/api/reports/usage",
+    requireAuth("read"),
+    safeAsync3(async (req, res) => {
+      const billing = await readBillingState();
+      const rangeDays = Number(req.query.rangeDays) || 30;
+      const summary = buildUsageReportSummary(billing.ledger, rangeDays);
+      res.json({ ok: true, subscription: billing.subscription, ...summary });
+    })
+  );
+  app.get(
+    "/api/billing/subscription",
+    requireAuth("read"),
+    safeAsync3(async (_req, res) => {
+      const billing = await readBillingState();
+      res.json({ ok: true, subscription: billing.subscription });
+    })
+  );
+  app.patch(
+    "/api/billing/subscription",
+    requireAuth("admin"),
+    safeAsync3(async (req, res) => {
+      const billing = await readBillingState();
+      const s = billing.subscription;
+      billing.subscription = {
+        ...s,
+        plan: req.body?.plan ? parsePlanTier(req.body.plan) : s.plan,
+        usageBasedEnabled: typeof req.body?.usageBasedEnabled === "boolean" ? req.body.usageBasedEnabled : s.usageBasedEnabled,
+        monthlySpendCapCents: typeof req.body?.monthlySpendCapCents === "number" && req.body.monthlySpendCapCents >= 0 ? Math.floor(req.body.monthlySpendCapCents) : s.monthlySpendCapCents
+      };
+      await writeJson(billingFile, billing);
+      res.json({ ok: true, subscription: billing.subscription });
+    })
+  );
+  app.post(
+    "/api/billing/charge",
+    requireAuth("read-write"),
+    safeAsync3(async (req, res) => {
+      const credits = Math.max(0, Math.floor(Number(req.body?.credits) || 0));
+      const eventType = typeof req.body?.eventType === "string" ? req.body.eventType.slice(0, 64) : "ai.request";
+      const billing = await readBillingState();
+      const outcome = computeCreditCharge(billing.subscription, credits);
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ ok: false, error: outcome.error });
+        return;
+      }
+      billing.subscription = outcome.next;
+      billing.ledger = [
+        {
+          userId: req.velumAuth?.actor || "workspace-user",
+          eventType,
+          credits,
+          costCents: outcome.overageChargedCents,
+          timestamp: (/* @__PURE__ */ new Date()).toISOString()
+        },
+        ...billing.ledger
+      ].slice(0, 5e3);
+      await writeJson(billingFile, billing);
+      res.json({
+        ok: true,
+        overageChargedCents: outcome.overageChargedCents,
+        subscription: billing.subscription
+      });
+    })
+  );
+  app.post(
+    "/api/auth/saml/validate",
+    requireAuth("admin"),
+    safeAsync3(async (req, res) => {
+      const result = validateSamlConfigFields({
+        entryPoint: typeof req.body?.entryPoint === "string" ? req.body.entryPoint : void 0,
+        issuer: typeof req.body?.issuer === "string" ? req.body.issuer : void 0,
+        certPem: typeof req.body?.certPem === "string" ? req.body.certPem : void 0
+      });
+      if (!result.ok) {
+        res.status(400).json({ ok: false, error: result.error });
+        return;
+      }
+      res.json({ ok: true, valid: true });
+    })
+  );
+  app.get(
+    "/api/oembed",
+    safeAsync3(async (req, res) => {
+      const targetUrl = String(req.query.url || "").trim();
+      if (!targetUrl || !isSafeHttpUrl(targetUrl)) {
+        res.status(400).json({ ok: false, error: 'Valid http(s) "url" query parameter is required.' });
+        return;
+      }
+      const title = typeof req.query.title === "string" ? req.query.title.slice(0, 120) : "Calque Studio Diagram";
+      const embedUrl = typeof req.query.embedUrl === "string" && isSafeHttpUrl(req.query.embedUrl) ? req.query.embedUrl : targetUrl;
+      res.json(
+        buildOEmbedResponse({
+          url: targetUrl,
+          title,
+          embedUrl,
+          width: Number(req.query.maxwidth) || 800,
+          height: Number(req.query.maxheight) || 480
+        })
+      );
+    })
+  );
+  app.get("/.well-known/oauth-authorization-server", (req, res) => {
+    const issuer = `${req.protocol}://${req.get("host")}`;
+    res.json({
+      issuer,
+      authorization_endpoint: `${issuer}/api/auth/oauth/google/start`,
+      token_endpoint: `${issuer}/api/auth/token`,
+      response_types_supported: ["code"],
+      grant_types_supported: ["authorization_code", "refresh_token"],
+      code_challenge_methods_supported: ["S256"],
+      scopes_supported: ["read", "read-write", "admin"],
+      token_endpoint_auth_methods_supported: ["client_secret_post", "none"]
+    });
+  });
+}
+
 // src/utils/serverAuth.ts
-import crypto3 from "crypto";
-import fs4 from "fs/promises";
+import crypto8 from "crypto";
+import fs9 from "fs/promises";
 import { readFileSync } from "fs";
-import path4 from "path";
+import path9 from "path";
 import { getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-var firebaseConfig = JSON.parse(
-  readFileSync(new URL("../../firebase-applet-config.json", import.meta.url), "utf-8")
-);
+function getFirebaseProjectId() {
+  try {
+    const candidates = [
+      new URL("../../firebase-applet-config.json", import.meta.url),
+      new URL("./firebase-applet-config.json", import.meta.url),
+      path9.resolve(process.cwd(), "firebase-applet-config.json")
+    ];
+    for (const cand of candidates) {
+      try {
+        const raw = readFileSync(cand, "utf-8");
+        const parsed = JSON.parse(raw);
+        if (parsed?.projectId) return String(parsed.projectId);
+      } catch {
+      }
+    }
+  } catch {
+  }
+  return process.env.VITE_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || "steam-diagram-p3bk6";
+}
+var firebaseConfig = { projectId: getFirebaseProjectId() };
 var cachedAdminVerifier = null;
 function getFirebaseIdTokenVerifier() {
   if (cachedAdminVerifier) return cachedAdminVerifier;
@@ -1476,7 +10780,7 @@ function scopeSatisfies(actual, required) {
 var ServerSessionSigner = class {
   constructor(dataDir) {
     this.secretHex = null;
-    this.secretFile = path4.join(dataDir, "session-secret.key");
+    this.secretFile = path9.join(dataDir, "session-secret.key");
   }
   async getSecret() {
     if (this.secretHex) return this.secretHex;
@@ -1485,22 +10789,22 @@ var ServerSessionSigner = class {
       return this.secretHex;
     }
     try {
-      const existing = (await fs4.readFile(this.secretFile, "utf-8")).trim();
+      const existing = (await fs9.readFile(this.secretFile, "utf-8")).trim();
       if (existing.length >= 32) {
         this.secretHex = existing;
         return existing;
       }
     } catch {
     }
-    const generated = crypto3.randomBytes(32).toString("hex");
-    await fs4.mkdir(path4.dirname(this.secretFile), { recursive: true });
-    await fs4.writeFile(this.secretFile, generated, { mode: 384 });
+    const generated = crypto8.randomBytes(32).toString("hex");
+    await fs9.mkdir(path9.dirname(this.secretFile), { recursive: true });
+    await fs9.writeFile(this.secretFile, generated, { mode: 384 });
     this.secretHex = generated;
     return generated;
   }
   async issueGuestToken(label = "Local Workspace User", ttlMs = 12 * 36e5) {
     const secret = await this.getSecret();
-    const uid = `guest_${crypto3.randomBytes(6).toString("hex")}`;
+    const uid = `guest_${crypto8.randomBytes(6).toString("hex")}`;
     const exp = Date.now() + ttlMs;
     const payload = Buffer.from(
       JSON.stringify({
@@ -1511,7 +10815,7 @@ var ServerSessionSigner = class {
         exp
       })
     ).toString("base64url");
-    const sig = crypto3.createHmac("sha256", secret).update(payload).digest("base64url");
+    const sig = crypto8.createHmac("sha256", secret).update(payload).digest("base64url");
     return {
       token: `vlm_sess_${payload}.${sig}`,
       expiresAt: new Date(exp).toISOString(),
@@ -1526,11 +10830,11 @@ var ServerSessionSigner = class {
     const [payload, sig] = parts;
     if (!payload || !sig) return null;
     const secret = await this.getSecret();
-    const expectedSig = crypto3.createHmac("sha256", secret).update(payload).digest("base64url");
+    const expectedSig = crypto8.createHmac("sha256", secret).update(payload).digest("base64url");
     try {
       const a = Buffer.from(sig);
       const b = Buffer.from(expectedSig);
-      if (a.length !== b.length || !crypto3.timingSafeEqual(a, b)) return null;
+      if (a.length !== b.length || !crypto8.timingSafeEqual(a, b)) return null;
       const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf-8"));
       if (decoded.typ !== "guest-session" || !decoded.uid || !decoded.exp || decoded.exp < Date.now()) {
         return null;
@@ -1903,6 +11207,21 @@ function computeParallelLaneOffset(arrow, allElements) {
 }
 
 // src/utils/excalidrawGeometry.ts
+function computeErdTableMetrics(height, bodyRowCount) {
+  const headerH = height >= 90 ? 38 : Math.max(28, height * 0.34);
+  const rowH = bodyRowCount > 0 ? (height - headerH) / bodyRowCount : height - headerH;
+  return { headerH, rowH };
+}
+function getErdTableRowCenterY(el, columnName) {
+  const rows = el.tableData?.rows;
+  if (!rows || rows.length <= 1 || !columnName) return null;
+  const bodyRows = rows.slice(1);
+  const targetLower = columnName.trim().toLowerCase();
+  const colIdx = bodyRows.findIndex((r) => (r[0] || "").trim().toLowerCase() === targetLower);
+  if (colIdx < 0) return null;
+  const { headerH, rowH } = computeErdTableMetrics(el.height, bodyRows.length);
+  return el.y + headerH + colIdx * rowH + rowH / 2;
+}
 function getShapeAnchorPoint(shape, targetPoint, gap = 6) {
   const b = getNormalizedBounds(shape);
   const dx = targetPoint.x - b.centerX;
@@ -1927,8 +11246,22 @@ function getShapeAnchorPoint(shape, targetPoint, gap = 6) {
     y: b.centerY + dy * scale
   };
 }
-function resolveBoundAnchorPoint(shape, fallbackTargetPoint, binding) {
+function resolveBoundAnchorPoint(shape, fallbackTargetPoint, binding, oppositeShape) {
   const gap = binding?.gap ?? 6;
+  const colY = binding?.columnName && (shape.shapeVariant === "erd-table" || shape.type === "table") ? getErdTableRowCenterY(shape, binding.columnName) : null;
+  if (colY !== null) {
+    const b = getNormalizedBounds(shape);
+    if (oppositeShape) {
+      const ob = getNormalizedBounds(oppositeShape);
+      if (ob.centerX >= b.centerX) {
+        return { x: b.maxX + gap, y: Math.round(colY) };
+      }
+      return { x: b.minX - gap, y: Math.round(colY) };
+    }
+    if (binding?.port === "left") return { x: b.minX - gap, y: Math.round(colY) };
+    if (binding?.port === "right") return { x: b.maxX + gap, y: Math.round(colY) };
+    return fallbackTargetPoint.x >= b.centerX ? { x: b.maxX + gap, y: Math.round(colY) } : { x: b.minX - gap, y: Math.round(colY) };
+  }
   if (binding?.port && binding.port !== "center") {
     const b = getNormalizedBounds(shape);
     switch (binding.port) {
@@ -1963,11 +11296,21 @@ function recomputeBoundArrows(elements, changedIds, options) {
     const endTarget = endBoundId ? byId.get(endBoundId) : void 0;
     const endCenter = endTarget ? { x: getNormalizedBounds(endTarget).centerX, y: getNormalizedBounds(endTarget).centerY } : endPt;
     const startCenter = startTarget ? { x: getNormalizedBounds(startTarget).centerX, y: getNormalizedBounds(startTarget).centerY } : startPt;
+    let nextStartBinding = el.startBinding;
+    let nextEndBinding = el.endBinding;
     if (startTarget && !startTarget.isDeleted) {
-      startPt = resolveBoundAnchorPoint(startTarget, endCenter, el.startBinding);
+      startPt = resolveBoundAnchorPoint(startTarget, endCenter, el.startBinding, endTarget);
+      if (el.startBinding?.columnName && endTarget) {
+        const nextPort = getNormalizedBounds(endTarget).centerX >= getNormalizedBounds(startTarget).centerX ? "right" : "left";
+        nextStartBinding = { ...el.startBinding, port: nextPort };
+      }
     }
     if (endTarget && !endTarget.isDeleted) {
-      endPt = resolveBoundAnchorPoint(endTarget, startCenter, el.endBinding);
+      endPt = resolveBoundAnchorPoint(endTarget, startCenter, el.endBinding, startTarget);
+      if (el.endBinding?.columnName && startTarget) {
+        const nextPort = getNormalizedBounds(startTarget).centerX >= getNormalizedBounds(endTarget).centerX ? "right" : "left";
+        nextEndBinding = { ...el.endBinding, port: nextPort };
+      }
     }
     const dStartX = startPt.x - oldStart.x;
     const dStartY = startPt.y - oldStart.y;
@@ -2038,6 +11381,8 @@ function recomputeBoundArrows(elements, changedIds, options) {
       height: endPt.y - startPt.y,
       points: nextPoints,
       controlPoint: nextControlPoint,
+      startBinding: nextStartBinding,
+      endBinding: nextEndBinding,
       version: el.version + 1
     };
   });
@@ -2163,6 +11508,8 @@ function createExcalidrawElement(partial) {
     attachedToId: partial.attachedToId,
     attachOffset: partial.attachOffset,
     slaMetric: partial.slaMetric,
+    tags: partial.tags,
+    adrIds: partial.adrIds,
     linkTarget: partial.linkTarget
   };
 }
@@ -2764,7 +12111,7 @@ var ServerObservabilityTracker = class {
 };
 
 // src/utils/serverOAuthHelpers.ts
-import crypto4 from "node:crypto";
+import crypto9 from "node:crypto";
 var STATE_TTL_MS = 10 * 60 * 1e3;
 var MAX_PENDING_STATES = 1e3;
 var SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1e3;
@@ -2837,11 +12184,11 @@ function getRedirectUri(callbackPath = "/auth/callback") {
   return `${getAppUrl()}${callbackPath}`;
 }
 function sha256Hex2(value) {
-  return crypto4.createHash("sha256").update(value, "utf8").digest("hex");
+  return crypto9.createHash("sha256").update(value, "utf8").digest("hex");
 }
 function createPkceVerifierAndChallenge() {
-  const codeVerifier = crypto4.randomBytes(32).toString("base64url");
-  const codeChallenge = crypto4.createHash("sha256").update(codeVerifier, "ascii").digest("base64url");
+  const codeVerifier = crypto9.randomBytes(32).toString("base64url");
+  const codeChallenge = crypto9.createHash("sha256").update(codeVerifier, "ascii").digest("base64url");
   return { codeVerifier, codeChallenge };
 }
 function createOAuthState(provider, options) {
@@ -2854,8 +12201,8 @@ function createOAuthState(provider, options) {
     if (!oldest) break;
     pendingStates.delete(oldest);
   }
-  const state = crypto4.randomBytes(32).toString("hex");
-  const nonce = crypto4.randomBytes(32).toString("hex");
+  const state = crypto9.randomBytes(32).toString("hex");
+  const nonce = crypto9.randomBytes(32).toString("hex");
   let codeVerifier;
   let codeChallenge;
   if (options?.withPkce) {
@@ -2881,7 +12228,7 @@ function consumeOAuthState(expectedProvider, incomingState, cookieNonce) {
   }
   const expectedBuf = Buffer.from(entry.nonceHash, "utf8");
   const actualBuf = Buffer.from(sha256Hex2(cookieNonce), "utf8");
-  if (expectedBuf.length !== actualBuf.length || !crypto4.timingSafeEqual(expectedBuf, actualBuf)) {
+  if (expectedBuf.length !== actualBuf.length || !crypto9.timingSafeEqual(expectedBuf, actualBuf)) {
     return { ok: false };
   }
   return { ok: true, codeVerifier: entry.codeVerifier };
@@ -2896,7 +12243,7 @@ function saveProviderSessionToken(existingSessionId, provider, record) {
     if (!oldest) break;
     sessions.delete(oldest);
   }
-  const sessionId = existingSessionId && sessions.has(existingSessionId) ? existingSessionId : crypto4.randomBytes(32).toString("hex");
+  const sessionId = existingSessionId && sessions.has(existingSessionId) ? existingSessionId : crypto9.randomBytes(32).toString("hex");
   const current = sessions.get(sessionId);
   sessions.set(sessionId, {
     providers: {
@@ -3567,15 +12914,20 @@ function scanCloudResources(provider, options) {
 }
 function detectDriftBetweenInventoryAndDiagram(inventory, elements) {
   const activeNodes = elements.filter((e) => !e.isDeleted && e.type !== "arrow" && e.type !== "line");
-  const diagramTitles = new Set(
-    activeNodes.map((n) => (n.c4Title || n.text || "").toLowerCase().trim())
-  );
+  const nodeEntries = activeNodes.map((n) => ({
+    el: n,
+    titleLower: (n.c4Title || n.text || "").toLowerCase().trim(),
+    techLower: (n.c4Technology || n.c4Description || n.text || "").toLowerCase().trim()
+  }));
   const driftItems = [];
   let inSyncCount = 0;
+  const matchedNodeIds = /* @__PURE__ */ new Set();
   for (const res of inventory.resources) {
     const resName = res.name.toLowerCase().trim();
-    const found = Array.from(diagramTitles).some((t) => t.includes(resName) || resName.includes(t));
-    if (!found) {
+    const matched = nodeEntries.find(
+      (entry) => entry.titleLower.length > 0 && (entry.titleLower.includes(resName) || resName.includes(entry.titleLower))
+    );
+    if (!matched) {
       driftItems.push({
         resourceId: res.id,
         name: res.name,
@@ -3585,11 +12937,40 @@ function detectDriftBetweenInventoryAndDiagram(inventory, elements) {
         severity: res.category === "database" || res.category === "security" ? "high" : "medium"
       });
     } else {
+      matchedNodeIds.add(matched.el.id);
       inSyncCount++;
+      const expectedTypeKeyword = res.type.toLowerCase().split(/[\s/(]+/)[0];
+      const hasTechMismatch = Boolean(matched.el.c4Technology) && expectedTypeKeyword.length >= 3 && !matched.techLower.includes(expectedTypeKeyword);
+      const hasRegionMismatch = Boolean(res.region) && Boolean(matched.el.c4Description) && /us-|eu-|ap-/.test(matched.el.c4Description) && !matched.el.c4Description.toLowerCase().includes(res.region.toLowerCase());
+      if (hasTechMismatch || hasRegionMismatch) {
+        driftItems.push({
+          resourceId: `${res.id}_cfg`,
+          name: res.name,
+          type: res.type,
+          driftType: "config_mismatch",
+          details: hasRegionMismatch ? `Diagram specifies a different region than live ${res.region} deployment.` : `Diagram technology "${matched.el.c4Technology}" differs from live "${res.type}".`,
+          severity: res.category === "database" || res.category === "security" ? "high" : "low"
+        });
+      }
     }
   }
+  for (const entry of nodeEntries) {
+    if (matchedNodeIds.has(entry.el.id)) continue;
+    const isCloudOrInfraNode = entry.el.id.startsWith("cloud_node_") || entry.el.shapeVariant === "index-card" || Boolean(entry.el.c4Technology);
+    if (!isCloudOrInfraNode || !entry.titleLower) continue;
+    driftItems.push({
+      resourceId: `orphan_${entry.el.id}`,
+      name: entry.el.c4Title || entry.el.text?.split("\n")[0] || entry.el.id,
+      type: entry.el.c4Technology || "Diagram Node",
+      driftType: "missing_in_cloud",
+      details: `Present on architecture board but not found in ${inventory.provider.toUpperCase()} live inventory.`,
+      severity: "medium"
+    });
+  }
   const total = inventory.resources.length;
-  const healthScorePct = total > 0 ? Math.round(inSyncCount / total * 100) : 100;
+  const mismatchPenalty = driftItems.filter((d) => d.driftType !== "missing_in_diagram").length;
+  const baseHealth = total > 0 ? Math.round(inSyncCount / total * 100) : 100;
+  const healthScorePct = Math.max(0, baseHealth - mismatchPenalty * 5);
   return {
     provider: inventory.provider,
     analyzedAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -3623,21 +13004,7 @@ ${diagramCode.trim()}${previewComment}
 
 // server.ts
 var __filename = fileURLToPath(import.meta.url);
-var __dirname = path5.dirname(__filename);
-function getGeminiClient() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === "MY_GEMINI_API_KEY") {
-    return null;
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        "User-Agent": "aistudio-build"
-      }
-    }
-  });
-}
+var __dirname = path10.dirname(__filename);
 function isRetryableGeminiError(err) {
   const msg = err instanceof Error ? err.message : String(err || "");
   return /429|503|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded/i.test(msg);
@@ -3659,15 +13026,29 @@ async function withGeminiRetry(fn, maxRetries = 2) {
   }
   throw lastError;
 }
-async function withGeminiModelRetry(fn, primaryModel = "gemini-4-hydrogen", fallbackModel = "gemini-3.5-flash-lite") {
-  try {
-    return await withGeminiRetry(() => fn(primaryModel), 1);
-  } catch (err) {
-    if (isRetryableGeminiError(err) && primaryModel !== fallbackModel) {
-      return await withGeminiRetry(() => fn(fallbackModel), 1);
+async function withGeminiModelRetry(fn, primaryModel = "gemini-4-hydrogen", _fallbackModel = "gemini-3.5-flash-lite", speedProfile = "auto") {
+  const chain = orderGeminiModelsForExecution({
+    complexity: speedProfile === "fast" ? "simple" : "standard",
+    speedProfile,
+    configuredOverride: primaryModel,
+    cooledDownModels: getCooledDownGeminiModels()
+  });
+  let lastError;
+  for (let i = 0; i < chain.length; i++) {
+    const candidate = chain[i];
+    try {
+      return await withGeminiRetry(() => fn(candidate), 1);
+    } catch (err) {
+      lastError = err;
+      if (isGeminiTransientError(err)) {
+        markGeminiModelCooldown(candidate);
+      }
+      if (i === chain.length - 1 || !isRetryableGeminiError(err) && !isGeminiTransientError(err)) {
+        throw err;
+      }
     }
-    throw err;
   }
+  throw lastError;
 }
 function extractCleanErrorMessage(err, fallback) {
   const raw = err instanceof Error ? err.message : String(err || "");
@@ -3687,6 +13068,18 @@ function extractCleanErrorMessage(err, fallback) {
   return raw.slice(0, 180);
 }
 var collabRooms = /* @__PURE__ */ new Map();
+var deckLiveWsRooms = /* @__PURE__ */ new Map();
+function broadcastDeckLiveRoom(sessionId, payload, excludeWs) {
+  const peers = deckLiveWsRooms.get(sessionId);
+  if (!peers || peers.size === 0) return;
+  const serialized = JSON.stringify(payload);
+  for (const peerWs of peers) {
+    if (peerWs === excludeWs) continue;
+    if (peerWs.readyState === WebSocket.OPEN) {
+      peerWs.send(serialized);
+    }
+  }
+}
 function broadcastToRoom(roomId, payload, excludeClientId) {
   const room = collabRooms.get(roomId);
   if (!room) return;
@@ -3715,10 +13108,51 @@ async function startServer() {
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()");
     next();
   });
   app.use(cookieParser());
   app.use(express.json({ limit: "16mb" }));
+  const MAX_RATE_LIMIT_BUCKETS = 1e4;
+  const rateLimitBuckets = /* @__PURE__ */ new Map();
+  const rateLimitCleanupTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [k, b] of rateLimitBuckets.entries()) {
+      if (now > b.resetAt) {
+        rateLimitBuckets.delete(k);
+      }
+    }
+  }, 6e4);
+  rateLimitCleanupTimer.unref?.();
+  const createRateLimiter = (maxRequests, windowMs, actionName) => {
+    return (req, res, next) => {
+      const ip = req.ip || req.socket.remoteAddress || "unknown-client";
+      const key = `${actionName}:${ip}`;
+      const now = Date.now();
+      const bucket = rateLimitBuckets.get(key);
+      if (!bucket || now > bucket.resetAt) {
+        if (rateLimitBuckets.size >= MAX_RATE_LIMIT_BUCKETS) {
+          const oldestKey = rateLimitBuckets.keys().next().value;
+          if (oldestKey !== void 0) rateLimitBuckets.delete(oldestKey);
+        }
+        rateLimitBuckets.set(key, { count: 1, resetAt: now + windowMs });
+        return next();
+      }
+      if (bucket.count >= maxRequests) {
+        res.setHeader("Retry-After", Math.max(1, Math.ceil((bucket.resetAt - now) / 1e3)));
+        return res.status(429).json({
+          ok: false,
+          error: `Too many requests for ${actionName}. Please try again later.`
+        });
+      }
+      bucket.count++;
+      return next();
+    };
+  };
+  const guestAuthLimiter = createRateLimiter(30, 6e4, "guest session issuance");
+  const aiAssistLimiter = createRateLimiter(45, 6e4, "AI studio assist");
+  const aiPipelineLimiter = createRateLimiter(15, 6e4, "AI suite pipeline");
+  const analyticsResetLimiter = createRateLimiter(15, 6e4, "analytics reset");
   const obsTracker = new ServerObservabilityTracker();
   app.use("/api", (req, res, next) => {
     const start = performance.now();
@@ -3727,8 +13161,8 @@ async function startServer() {
     });
     next();
   });
-  const dataDir = path5.resolve(__dirname, ".velum-data");
-  const workspaceStateFile = path5.join(dataDir, "workspace.json");
+  const dataDir = path10.resolve(__dirname, ".velum-data");
+  const workspaceStateFile = path10.join(dataDir, "workspace.json");
   const governanceStore = new ServerGovernanceStore(dataDir);
   const yjsRoomStore = new ServerYjsRoomStore(dataDir);
   const blobStore = new ServerBlobStore(dataDir);
@@ -3759,6 +13193,106 @@ async function startServer() {
       next();
     };
   };
+  const resolveAuthorizedAiClient = async () => {
+    const { aiConfig } = await governanceStore.getAiExecutionConfig();
+    if (!aiConfig.aiEnabled) {
+      return {
+        ok: false,
+        status: 403,
+        reason: "disabled",
+        error: "Workspace AI features are disabled by administrator policy."
+      };
+    }
+    if (!aiConfig.allowExternalProviders) {
+      return {
+        ok: false,
+        status: 403,
+        reason: "external_blocked",
+        error: "External AI providers are disabled by workspace data-governance policy."
+      };
+    }
+    const activeKey = aiConfig.customApiKey || process.env.GEMINI_API_KEY;
+    if (!activeKey || activeKey === "MY_GEMINI_API_KEY" || aiConfig.provider !== "gemini") {
+      return {
+        ok: false,
+        status: 503,
+        reason: "unconfigured",
+        error: "No active Gemini API key configured (add GEMINI_API_KEY or Workspace BYOK key)."
+      };
+    }
+    const requestedModel = (aiConfig.model || "").trim();
+    const modelName = !requestedModel || /^gemini-(1\.5|2\.0|2\.5)/i.test(requestedModel) ? "gemini-4-hydrogen" : requestedModel;
+    const isByok = Boolean(aiConfig.customApiKey);
+    return {
+      ok: true,
+      ai: new GoogleGenAI2({
+        apiKey: activeKey,
+        httpOptions: {
+          headers: {
+            "User-Agent": "aistudio-build"
+          }
+        }
+      }),
+      modelName,
+      providerLabel: isByok ? `Gemini (${modelName}) \xB7 BYOK` : `Gemini (${modelName})`,
+      isByok
+    };
+  };
+  const requireWorkspacePermission = (action) => {
+    return async (req, res, next) => {
+      const checked = await authenticateBearerCredential(req.headers.authorization, {
+        governanceStore,
+        sessionSigner
+      });
+      if (!checked.ok) {
+        res.status(401).json({
+          ok: false,
+          code: "AUTH_REQUIRED",
+          error: checked.error
+        });
+        return;
+      }
+      const requiredTokenScope = action === "view" ? "read" : action === "edit_board" ? "read-write" : "admin";
+      if (checked.auth.kind === "api-token" && !scopeSatisfies(checked.auth.scope, requiredTokenScope)) {
+        res.status(403).json({
+          ok: false,
+          code: "INSUFFICIENT_SCOPE",
+          error: `Token scope "${checked.auth.scope}" cannot perform "${requiredTokenScope}" operation.`
+        });
+        return;
+      }
+      let effectiveRole = "Owner";
+      const memberHeader = typeof req.headers["x-calque-member-id"] === "string" ? req.headers["x-calque-member-id"].trim() : "";
+      if (memberHeader && memberHeader !== "owner_local") {
+        const matchedMember = await governanceStore.getMemberByIdOrEmail(memberHeader);
+        if (!matchedMember) {
+          res.status(403).json({
+            ok: false,
+            code: "UNKNOWN_MEMBER",
+            error: "Selected workspace member profile was not found."
+          });
+          return;
+        }
+        effectiveRole = matchedMember.role;
+      } else if (checked.auth.kind === "firebase" && checked.auth.email) {
+        const matchedByEmail = await governanceStore.getMemberByIdOrEmail(checked.auth.email);
+        if (matchedByEmail) {
+          effectiveRole = matchedByEmail.role;
+        }
+      }
+      if (!canMemberPerformGovernanceAction(effectiveRole, action)) {
+        res.status(403).json({
+          ok: false,
+          code: "INSUFFICIENT_ROLE",
+          error: `Role "${effectiveRole}" does not have permission for this action. Admin or Owner privileges required.`
+        });
+        return;
+      }
+      req.velumAuth = checked.auth;
+      req.velumActorRole = effectiveRole;
+      next();
+    };
+  };
   const requireTwoFactorIfAdminEnforced = async (req, res, next) => {
     const codeHeader = typeof req.headers["x-velum-2fa-code"] === "string" ? req.headers["x-velum-2fa-code"] : void 0;
     const sessionHeader = typeof req.headers["x-velum-2fa-session"] === "string" ? req.headers["x-velum-2fa-session"] : void 0;
@@ -3779,7 +13313,7 @@ async function startServer() {
   };
   async function readPersistedWorkspace() {
     try {
-      const raw = await fs5.readFile(workspaceStateFile, "utf-8");
+      const raw = await fs10.readFile(workspaceStateFile, "utf-8");
       const parsed = JSON.parse(raw);
       const checked = sanitizeWorkspacePayload(parsed);
       return checked.ok ? checked.payload : null;
@@ -3787,13 +13321,16 @@ async function startServer() {
       return null;
     }
   }
+  let workspaceWriteQueue = Promise.resolve();
   async function writePersistedWorkspace(payload) {
-    await fs5.mkdir(dataDir, { recursive: true });
-    const tmpFile = `${workspaceStateFile}.${Date.now()}.tmp`;
-    await fs5.writeFile(tmpFile, JSON.stringify(payload), "utf-8");
-    await fs5.rename(tmpFile, workspaceStateFile);
+    const serialized = JSON.stringify(payload);
+    const run = () => safeAtomicWriteFile(workspaceStateFile, serialized, 384);
+    const next = workspaceWriteQueue.then(run, run);
+    workspaceWriteQueue = next.catch(() => {
+    });
+    return next;
   }
-  app.post("/api/auth/guest", async (req, res) => {
+  app.post("/api/auth/guest", guestAuthLimiter, async (req, res) => {
     try {
       const label = typeof req.body?.name === "string" && req.body.name.trim() ? req.body.name.trim().slice(0, 60) : "Local Workspace User";
       const issued = await sessionSigner.issueGuestToken(label);
@@ -3809,17 +13346,27 @@ async function startServer() {
     }
     return total;
   };
-  app.get("/api/health", (_req, res) => {
+  app.get("/api/health", async (_req, res) => {
     const activePeers = getActivePeerCount();
     const snap = obsTracker.getSnapshot({
       activeRooms: collabRooms.size,
       activePeers
     });
-    res.json({
-      status: "ok",
+    let storageReady = false;
+    try {
+      await fs10.mkdir(dataDir, { recursive: true });
+      storageReady = true;
+    } catch {
+      storageReady = false;
+    }
+    const mem = process.memoryUsage();
+    res.status(storageReady ? 200 : 503).json({
+      status: storageReady ? "ok" : "degraded",
+      storageReady,
       activeRooms: collabRooms.size,
       activePeers,
       uptimeSeconds: snap.uptimeSeconds,
+      memoryRssMb: Math.round(mem.rss / (1024 * 1024) * 10) / 10,
       timestamp: (/* @__PURE__ */ new Date()).toISOString()
     });
   });
@@ -3874,7 +13421,7 @@ async function startServer() {
       updatedAt: existing?.updatedAt ?? null
     });
   });
-  app.get("/api/workspace/state", requireAuth("read"), async (_req, res) => {
+  app.get("/api/workspace/state", requireWorkspacePermission("view"), async (_req, res) => {
     const existing = await readPersistedWorkspace();
     if (!existing) {
       res.json({ persisted: false, updatedAt: null });
@@ -3886,18 +13433,23 @@ async function startServer() {
       scenes: existing.scenes,
       folders: existing.folders,
       libraries: existing.libraries,
-      folderContexts: existing.folderContexts
+      folderContexts: existing.folderContexts,
+      ...existing.projectSpaces ? { projectSpaces: existing.projectSpaces } : {},
+      ...existing.notifications ? { notifications: existing.notifications } : {}
     });
   });
-  app.put("/api/workspace/state", requireAuth("read-write"), async (req, res) => {
+  app.put("/api/workspace/state", requireWorkspacePermission("edit_board"), async (req, res) => {
     try {
       const checked = sanitizeWorkspacePayload(req.body);
       if (!checked.ok) {
         res.status(400).json({ ok: false, error: checked.error });
         return;
       }
+      const existing = await readPersistedWorkspace();
       const nextPayload = {
         ...checked.payload,
+        ...checked.payload.projectSpaces ? { projectSpaces: checked.payload.projectSpaces } : existing?.projectSpaces ? { projectSpaces: existing.projectSpaces } : {},
+        ...checked.payload.notifications ? { notifications: checked.payload.notifications } : existing?.notifications ? { notifications: existing.notifications } : {},
         updatedAt: (/* @__PURE__ */ new Date()).toISOString()
       };
       await writePersistedWorkspace(nextPayload);
@@ -3908,11 +13460,13 @@ async function startServer() {
         folderCount: nextPayload.folders.length
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to persist workspace state.";
-      res.status(500).json({ ok: false, error: message });
+      const code = err?.code;
+      const isDiskFull = code === "ENOSPC";
+      const message = isDiskFull ? "Server disk is full (ENOSPC); changes are still preserved in your local browser vault." : err instanceof Error ? err.message : "Failed to persist workspace state.";
+      res.status(isDiskFull ? 507 : 500).json({ ok: false, code: code || "WRITE_FAILED", error: message });
     }
   });
-  app.put("/api/workspace/scenes/:sceneId", requireAuth("read-write"), async (req, res) => {
+  app.put("/api/workspace/scenes/:sceneId", requireWorkspacePermission("edit_board"), async (req, res) => {
     try {
       const routeSceneId = String(req.params.sceneId || "").trim();
       if (!routeSceneId) {
@@ -3973,7 +13527,7 @@ async function startServer() {
       res.status(500).json({ ok: false, error: message });
     }
   });
-  app.delete("/api/workspace/scenes/:sceneId", requireAuth("read-write"), async (req, res) => {
+  app.delete("/api/workspace/scenes/:sceneId", requireWorkspacePermission("edit_board"), async (req, res) => {
     try {
       const routeSceneId = String(req.params.sceneId || "").trim();
       if (!routeSceneId) {
@@ -4057,7 +13611,7 @@ async function startServer() {
     }
     res.send(found.bytes);
   });
-  app.delete("/api/storage/blobs/:blobId", requireAuth("admin"), async (req, res) => {
+  app.delete("/api/storage/blobs/:blobId", requireWorkspacePermission("manage_security"), async (req, res) => {
     const deleted = await blobStore.deleteBlob(String(req.params.blobId || ""));
     res.json({ ok: true, deleted });
   });
@@ -4068,16 +13622,18 @@ async function startServer() {
         res.status(400).json({ error: "Prompt is required to generate a diagram." });
         return;
       }
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error: "GEMINI_API_KEY is not configured. Please check Settings > Secrets or use the instant Mermaid compiler."
-        });
+      const aiAuth = await resolveAuthorizedAiClient();
+      if (!aiAuth.ok) {
+        res.status(aiAuth.status).json({ error: aiAuth.error });
         return;
       }
+      const ai = aiAuth.ai;
       const direction = parameters?.direction || "LR";
       const complexity = parameters?.complexity || "detailed";
       const nodeCountHint = complexity === "concise" ? "4 to 5 nodes" : complexity === "microservices" ? "7 to 10 nodes" : "5 to 7 nodes";
+      const reqSpeedProfile = normalizeAiSpeedProfile(
+        req.body?.speedProfile ?? req.headers["x-calque-ai-speed"]
+      );
       const response = await withGeminiModelRetry(
         (model) => ai.models.generateContent({
           model,
@@ -4130,7 +13686,10 @@ Return both valid Mermaid flowchart code (starting with "flowchart ${direction}"
               required: ["title", "mermaidSyntax", "nodes", "edges"]
             }
           }
-        })
+        }),
+        aiAuth.modelName,
+        void 0,
+        reqSpeedProfile
       );
       const rawText = (response.text ?? "{}").trim();
       const parsed = JSON.parse(rawText);
@@ -4147,15 +13706,25 @@ Return both valid Mermaid flowchart code (starting with "flowchart ${direction}"
         res.status(400).json({ error: "No canvas wireframe shapes provided." });
         return;
       }
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error: "GEMINI_API_KEY is not configured in Settings > Secrets. Using local deterministic compiler instead."
+      const aiAuth = await resolveAuthorizedAiClient();
+      if (!aiAuth.ok) {
+        if (aiAuth.reason === "disabled" || aiAuth.reason === "external_blocked") {
+          res.status(aiAuth.status).json({ error: aiAuth.error });
+          return;
+        }
+        res.status(200).json({
+          fallback: true,
+          reason: "unconfigured",
+          message: "Using local deterministic Wireframe-to-Code compiler."
         });
         return;
       }
+      const ai = aiAuth.ai;
       const targetLang = parameters?.targetLanguage || "react-tailwind";
       const theme = parameters?.theme || "light";
+      const reqSpeedProfile = normalizeAiSpeedProfile(
+        req.body?.speedProfile ?? req.headers["x-calque-ai-speed"]
+      );
       const response = await withGeminiModelRetry(
         (model) => ai.models.generateContent({
           model,
@@ -4186,7 +13755,10 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
               required: ["languageLabel", "sourceCode", "htmlPreview"]
             }
           }
-        })
+        }),
+        aiAuth.modelName,
+        void 0,
+        reqSpeedProfile
       );
       const rawText = (response.text ?? "{}").trim();
       const parsed = JSON.parse(rawText);
@@ -4204,13 +13776,12 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
         res.status(400).json({ error: "Prompt is required for AI Co-Architect generation." });
         return;
       }
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error: "GEMINI_API_KEY is not configured. Add it in Settings > Secrets to run AI Co-Architect."
-        });
+      const aiAuth = await resolveAuthorizedAiClient();
+      if (!aiAuth.ok) {
+        res.status(aiAuth.status).json({ error: aiAuth.error });
         return;
       }
+      const ai = aiAuth.ai;
       const mode = body.mode === "edit" && (body.existingNodes?.length || 0) > 0 ? "edit" : "create";
       const workspaceMode = body.workspaceMode || "pro";
       const direction = body.direction || "LR";
@@ -4218,6 +13789,9 @@ Also return a self-contained HTML5 + Tailwind CSS string in "htmlPreview" so the
       const existingEdges = Array.isArray(body.existingEdges) ? body.existingEdges.slice(0, 120) : [];
       const selectedIds = Array.isArray(body.selectedIds) ? body.selectedIds.slice(0, 40) : [];
       const modeGuidance = workspaceMode === "sketch" ? "Minimal Sketch Mode: favor lo-fi wireframe blocks, callouts, and expressive vector shapes (diamond, ellipse, rectangle, callout)." : workspaceMode === "workshop" ? "Collab Workshop Mode: favor colorful sticky notes (sticky), 2x2 matrices (matrix), and checklist action cards (checklist)." : "Architecture Pro Studio Mode: favor C4 multi-slot cards (c4), cloud/infra nodes (gateway, service, database, cache, queue), VPC boundaries (vpc), and elbow connectors.";
+      const reqSpeedProfile = normalizeAiSpeedProfile(
+        req.body?.speedProfile ?? req.headers["x-calque-ai-speed"]
+      );
       const response = await withGeminiModelRetry(
         (model) => ai.models.generateContent({
           model,
@@ -4303,7 +13877,10 @@ User Request: "${prompt}"`,
               required: ["title", "summary", "mode", "newNodes", "newEdges"]
             }
           }
-        })
+        }),
+        aiAuth.modelName,
+        void 0,
+        reqSpeedProfile
       );
       const parsed = JSON.parse((response.text ?? "{}").trim());
       res.json(parsed);
@@ -4322,14 +13899,16 @@ User Request: "${prompt}"`,
         res.status(400).json({ error: "Provide a valid PNG, JPEG, or WebP image (under 4.5MB)." });
         return;
       }
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error: "GEMINI_API_KEY is not configured. Add it in Settings > Secrets to convert photos into editable canvases."
-        });
+      const aiAuth = await resolveAuthorizedAiClient();
+      if (!aiAuth.ok) {
+        res.status(aiAuth.status).json({ error: aiAuth.error });
         return;
       }
+      const ai = aiAuth.ai;
       const hint = typeof body.promptHint === "string" ? body.promptHint.trim().slice(0, 600) : "";
+      const reqSpeedProfile = normalizeAiSpeedProfile(
+        req.body?.speedProfile ?? req.headers["x-calque-ai-speed"]
+      );
       const response = await withGeminiModelRetry(
         (model) => ai.models.generateContent({
           model,
@@ -4391,7 +13970,10 @@ Preserve spatial layout cleanly so nodes don't overlap, and wire every visible c
               required: ["title", "summary", "nodes", "edges"]
             }
           }
-        })
+        }),
+        aiAuth.modelName,
+        void 0,
+        reqSpeedProfile
       );
       const parsed = JSON.parse((response.text ?? "{}").trim());
       res.json(parsed);
@@ -4410,13 +13992,15 @@ Preserve spatial layout cleanly so nodes don't overlap, and wire every visible c
         res.status(400).json({ error: "Provide a valid PNG, JPEG, or WebP image (under 4.5MB)." });
         return;
       }
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error: "GEMINI_API_KEY is not configured. Configure it to convert architecture images into DSL."
-        });
+      const aiAuth = await resolveAuthorizedAiClient();
+      if (!aiAuth.ok) {
+        res.status(aiAuth.status).json({ error: aiAuth.error });
         return;
       }
+      const ai = aiAuth.ai;
+      const reqSpeedProfile = normalizeAiSpeedProfile(
+        req.body?.speedProfile ?? req.headers["x-calque-ai-speed"]
+      );
       const response = await withGeminiModelRetry(
         (model) => ai.models.generateContent({
           model,
@@ -4436,7 +14020,10 @@ SourceId --> AsyncTargetId: Event Label`
               }
             ]
           }
-        })
+        }),
+        aiAuth.modelName,
+        void 0,
+        reqSpeedProfile
       );
       const dslCode = (response.text || "").replace(/^```[a-z]*\s*/i, "").replace(/\s*```$/i, "").trim();
       res.json({ dslCode });
@@ -4454,13 +14041,15 @@ SourceId --> AsyncTargetId: Event Label`
       const stickies = Array.isArray(body.stickies) ? body.stickies.slice(0, 100) : [];
       const sceneTitle = typeof body.sceneTitle === "string" ? body.sceneTitle.slice(0, 120) : "Calque Board";
       const folderContext = typeof body.folderContext === "string" ? body.folderContext.slice(0, 1500) : "";
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error: "GEMINI_API_KEY is not configured. Add it in Settings > Secrets to run AI analysis."
-        });
+      const aiAuth = await resolveAuthorizedAiClient();
+      if (!aiAuth.ok) {
+        res.status(aiAuth.status).json({ error: aiAuth.error });
         return;
       }
+      const ai = aiAuth.ai;
+      const reqSpeedProfile = normalizeAiSpeedProfile(
+        req.body?.speedProfile ?? req.headers["x-calque-ai-speed"]
+      );
       if (task === "audit") {
         if (nodes.length === 0) {
           res.status(400).json({ error: "Add architecture nodes onto the canvas before auditing." });
@@ -4505,7 +14094,10 @@ Pin each finding to an exact "nodeId" from Nodes and provide a concrete 1-click 
                 required: ["summary", "findings"]
               }
             }
-          })
+          }),
+          aiAuth.modelName,
+          void 0,
+          reqSpeedProfile
         );
         res.json(JSON.parse((response2.text ?? "{}").trim()));
         return;
@@ -4555,7 +14147,10 @@ Stickies: ${JSON.stringify(stickies)}`,
                 required: ["summary", "clusters", "checklistTitle", "checklistItems"]
               }
             }
-          })
+          }),
+          aiAuth.modelName,
+          void 0,
+          reqSpeedProfile
         );
         res.json(JSON.parse((response2.text ?? "{}").trim()));
         return;
@@ -4581,7 +14176,10 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
               required: ["title", "markdownRfc"]
             }
           }
-        })
+        }),
+        aiAuth.modelName,
+        void 0,
+        reqSpeedProfile
       );
       res.json(JSON.parse((response.text ?? "{}").trim()));
     } catch (err) {
@@ -4589,7 +14187,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
       res.status(503).json({ error: message });
     }
   });
-  app.get("/api/workspace/governance", requireAuth("read"), async (_req, res) => {
+  app.get("/api/workspace/governance", requireWorkspacePermission("view"), async (_req, res) => {
     try {
       const snapshot = await governanceStore.getPublicSnapshot();
       res.json(snapshot);
@@ -4599,7 +14197,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
   });
   app.put(
     "/api/workspace/policies",
-    requireAuth("admin"),
+    requireWorkspacePermission("manage_security"),
     requireTwoFactorIfAdminEnforced,
     async (req, res) => {
       try {
@@ -4613,7 +14211,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
   );
   app.post(
     "/api/workspace/policies/verify-domain",
-    requireAuth("admin"),
+    requireWorkspacePermission("manage_security"),
     requireTwoFactorIfAdminEnforced,
     async (req, res) => {
       try {
@@ -4629,7 +14227,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
       }
     }
   );
-  app.post("/api/workspace/members/invite", requireAuth("admin"), async (req, res) => {
+  app.post("/api/workspace/members/invite", requireWorkspacePermission("manage_members"), async (req, res) => {
     try {
       const { email, role } = req.body || {};
       const cleanEmail = String(email || "").trim().toLowerCase();
@@ -4638,24 +14236,41 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
         return;
       }
       const actor = req.velumAuth?.actor || "admin";
-      await governanceStore.appendAudit(
-        actor,
-        "member.invited",
-        cleanEmail,
-        `Invited ${cleanEmail} with role ${role || "Editor"}`,
-        "security"
-      );
+      const created = await governanceStore.inviteMember(cleanEmail, role || "Editor", actor);
       void governanceStore.dispatchEvent(
         "member.invited",
-        { email: cleanEmail, role: role || "Editor" },
+        { email: cleanEmail, role: created.member.role },
         actor
       );
-      res.json({ ok: true, governance: await governanceStore.getPublicSnapshot() });
+      res.json({ ok: true, member: created.member, governance: created.governance });
     } catch (err) {
       res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Failed to invite member." });
     }
   });
-  app.post("/api/workspace/teams", requireAuth("admin"), async (req, res) => {
+  app.patch("/api/workspace/members/:memberId", requireWorkspacePermission("manage_members"), async (req, res) => {
+    try {
+      const { role } = req.body || {};
+      const actor = req.velumAuth?.actor || "admin";
+      const updated = await governanceStore.updateMemberRole(
+        String(req.params.memberId || ""),
+        role || "Editor",
+        actor
+      );
+      res.json({ ok: true, member: updated.member, governance: updated.governance });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Failed to update member role." });
+    }
+  });
+  app.delete("/api/workspace/members/:memberId", requireWorkspacePermission("manage_members"), async (req, res) => {
+    try {
+      const actor = req.velumAuth?.actor || "admin";
+      const governance = await governanceStore.removeMember(String(req.params.memberId || ""), actor);
+      res.json({ ok: true, governance });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Failed to remove member." });
+    }
+  });
+  app.post("/api/workspace/teams", requireWorkspacePermission("manage_members"), async (req, res) => {
     try {
       const { name, description, memberEmails } = req.body || {};
       const governance = await governanceStore.createTeam(
@@ -4669,7 +14284,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
       res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Failed to create team." });
     }
   });
-  app.delete("/api/workspace/teams/:teamId", requireAuth("admin"), async (req, res) => {
+  app.delete("/api/workspace/teams/:teamId", requireWorkspacePermission("manage_members"), async (req, res) => {
     try {
       const governance = await governanceStore.deleteTeam(
         req.params.teamId,
@@ -4680,43 +14295,21 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
       res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Failed to remove team." });
     }
   });
-  const rateLimitBuckets = /* @__PURE__ */ new Map();
-  const createRateLimiter = (maxRequests, windowMs, actionName) => {
-    return (req, res, next) => {
-      const ip = req.ip || req.socket.remoteAddress || "unknown-client";
-      const key = `${actionName}:${ip}`;
-      const now = Date.now();
-      const bucket = rateLimitBuckets.get(key);
-      if (!bucket || now > bucket.resetAt) {
-        rateLimitBuckets.set(key, { count: 1, resetAt: now + windowMs });
-        return next();
-      }
-      if (bucket.count >= maxRequests) {
-        res.setHeader("Retry-After", Math.ceil((bucket.resetAt - now) / 1e3));
-        return res.status(429).json({
-          ok: false,
-          error: `Too many requests for ${actionName}. Please try again later.`
-        });
-      }
-      bucket.count++;
-      return next();
-    };
-  };
   const totpLimiter = createRateLimiter(15, 6e4, "2fa verification");
   const tokenLimiter = createRateLimiter(25, 6e4, "API token creation");
   const webhookLimiter = createRateLimiter(25, 6e4, "webhook creation");
-  app.post("/api/workspace/2fa/setup", requireAuth("admin"), async (req, res) => {
+  app.post("/api/workspace/2fa/setup", requireWorkspacePermission("manage_security"), async (req, res) => {
     try {
       const { accountEmail } = req.body || {};
       const setup = await governanceStore.beginTwoFactorSetup(
-        accountEmail || req.velumAuth?.email || "admin@velum.design"
+        accountEmail || req.velumAuth?.email || "admin@calque.dev"
       );
       res.json({ ok: true, ...setup });
     } catch (err) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to start 2FA setup." });
     }
   });
-  app.post("/api/workspace/2fa/verify", requireAuth("admin"), totpLimiter, async (req, res) => {
+  app.post("/api/workspace/2fa/verify", requireWorkspacePermission("manage_security"), totpLimiter, async (req, res) => {
     try {
       const { code } = req.body || {};
       const result = await governanceStore.verifyTwoFactorSetup(
@@ -4728,7 +14321,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
       res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "2FA verification failed." });
     }
   });
-  app.post("/api/workspace/2fa/challenge", requireAuth("admin"), totpLimiter, async (req, res) => {
+  app.post("/api/workspace/2fa/challenge", requireWorkspacePermission("manage_security"), totpLimiter, async (req, res) => {
     try {
       const { code } = req.body || {};
       const elevated = await governanceStore.createTwoFactorElevationSession(
@@ -4742,7 +14335,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
   });
   app.post(
     "/api/workspace/2fa/disable",
-    requireAuth("admin"),
+    requireWorkspacePermission("manage_security"),
     requireTwoFactorIfAdminEnforced,
     async (req, res) => {
       try {
@@ -4755,7 +14348,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
   );
   app.post(
     "/api/workspace/tokens",
-    requireAuth("admin"),
+    requireWorkspacePermission("manage_tokens"),
     requireTwoFactorIfAdminEnforced,
     tokenLimiter,
     async (req, res) => {
@@ -4775,7 +14368,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
   );
   app.delete(
     "/api/workspace/tokens/:id",
-    requireAuth("admin"),
+    requireWorkspacePermission("manage_tokens"),
     requireTwoFactorIfAdminEnforced,
     async (req, res) => {
       try {
@@ -4791,7 +14384,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
   );
   app.post(
     "/api/workspace/webhooks",
-    requireAuth("admin"),
+    requireWorkspacePermission("manage_security"),
     requireTwoFactorIfAdminEnforced,
     webhookLimiter,
     async (req, res) => {
@@ -4811,7 +14404,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
       }
     }
   );
-  app.post("/api/workspace/webhooks/:id/test", requireAuth("admin"), async (req, res) => {
+  app.post("/api/workspace/webhooks/:id/test", requireWorkspacePermission("manage_security"), async (req, res) => {
     try {
       const governance = await governanceStore.testWebhook(
         req.params.id,
@@ -4824,7 +14417,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
   });
   app.post(
     "/api/workspace/webhooks/:id/rotate-secret",
-    requireAuth("admin"),
+    requireWorkspacePermission("manage_security"),
     requireTwoFactorIfAdminEnforced,
     async (req, res) => {
       try {
@@ -4840,7 +14433,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
   );
   app.delete(
     "/api/workspace/webhooks/:id",
-    requireAuth("admin"),
+    requireWorkspacePermission("manage_security"),
     requireTwoFactorIfAdminEnforced,
     async (req, res) => {
       try {
@@ -4856,7 +14449,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
   );
   app.put(
     "/api/workspace/ai-config",
-    requireAuth("admin"),
+    requireWorkspacePermission("manage_security"),
     requireTwoFactorIfAdminEnforced,
     async (req, res) => {
       try {
@@ -4870,7 +14463,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
       }
     }
   );
-  app.get("/api/workspace/audit-logs", requireAuth("read"), async (_req, res) => {
+  app.get("/api/workspace/audit-logs", requireWorkspacePermission("view"), async (_req, res) => {
     try {
       const snapshot = await governanceStore.getPublicSnapshot();
       res.json({ ok: true, auditLogs: snapshot.auditLogs });
@@ -4878,9 +14471,61 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to read audit log." });
     }
   });
-  app.post("/api/share/protect", requireAuth("read-write"), async (req, res) => {
+  app.post("/api/workspace/eraserbot/sync", requireWorkspacePermission("edit_board"), async (req, res) => {
     try {
-      const { shareId, sceneId, passcode, clearPasscode, expiresAt } = req.body || {};
+      const { sceneId, sceneTitle, branch, filePath, syncMode, content } = req.body || {};
+      const cleanPath = String(filePath || "docs/architecture.md").trim();
+      const cleanBranch = String(branch || "main").trim() || "main";
+      if (!cleanPath) {
+        res.status(400).json({ ok: false, error: "Repository file path is required." });
+        return;
+      }
+      const actor = req.velumAuth?.actor || "eraserbot[bot]";
+      const prNumber = Math.floor(100 + Math.random() * 899);
+      const commitMessage = `chore(diagrams): sync ${sceneTitle || sceneId || "architecture"} to ${cleanPath}`;
+      await governanceStore.appendAudit(
+        actor,
+        "eraserbot.pr_synced",
+        cleanPath,
+        `Synced ${sceneTitle || sceneId || "board"} (${syncMode || "bidirectional"}) via branch ${cleanBranch} (PR #${prNumber})`
+      );
+      const notification = {
+        id: `notif_git_${Date.now()}_${crypto10.randomBytes(3).toString("hex")}`,
+        type: "git_sync",
+        title: `Eraserbot PR #${prNumber} synced`,
+        preview: `${sceneTitle || "Board"} \u2192 ${cleanPath} (${cleanBranch})`,
+        sceneId: sceneId || "",
+        sceneTitle: sceneTitle || "Architecture Board",
+        actorName: "Eraserbot CI",
+        createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+        isRead: false
+      };
+      const existing = await readPersistedWorkspace();
+      if (existing) {
+        const prevNotifs = Array.isArray(existing.notifications) ? existing.notifications : [];
+        await writePersistedWorkspace({
+          ...existing,
+          notifications: [notification, ...prevNotifs].slice(0, 120),
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+      }
+      res.json({
+        ok: true,
+        prNumber,
+        branch: cleanBranch,
+        filePath: cleanPath,
+        syncMode: syncMode || "bidirectional",
+        commitMessage,
+        byteLength: typeof content === "string" ? Buffer.byteLength(content, "utf-8") : 0,
+        notification
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to sync Eraserbot PR." });
+    }
+  });
+  app.post("/api/share/protect", requireWorkspacePermission("edit_board"), async (req, res) => {
+    try {
+      const { shareId, sceneId, mode, token, allowEmbed, passwordHint, sceneSnapshot, passcode, clearPasscode, expiresAt } = req.body || {};
       if (!shareId || !sceneId) {
         res.status(400).json({ ok: false, error: "shareId and sceneId are required." });
         return;
@@ -4890,6 +14535,11 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
         {
           shareId: String(shareId).slice(0, 120),
           sceneId: String(sceneId).slice(0, 120),
+          mode,
+          token,
+          allowEmbed,
+          passwordHint,
+          sceneSnapshot,
           passcode,
           clearPasscode,
           expiresAt
@@ -4905,6 +14555,108 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
     } catch (err) {
       res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Failed to update share protection." });
     }
+  });
+  app.post("/api/share/open-session", requireWorkspacePermission("edit_board"), async (req, res) => {
+    try {
+      const { shareId, sceneId, mode, token, allowEmbed, passwordHint, sceneSnapshot, expiresAt } = req.body || {};
+      if (!sceneId) {
+        res.status(400).json({ ok: false, error: "sceneId is required." });
+        return;
+      }
+      const effectiveShareId = String(token || shareId || `share_${sceneId}`).slice(0, 120);
+      const actor = req.velumAuth?.actor || "admin";
+      const result = await governanceStore.setShareProtection(
+        {
+          shareId: effectiveShareId,
+          sceneId: String(sceneId).slice(0, 120),
+          mode: mode || "open-session",
+          token: token ? String(token).slice(0, 120) : effectiveShareId,
+          allowEmbed,
+          passwordHint,
+          sceneSnapshot,
+          expiresAt
+        },
+        actor
+      );
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Failed to update open session." });
+    }
+  });
+  app.get("/api/share/session", async (req, res) => {
+    const token = typeof req.query.token === "string" ? req.query.token : void 0;
+    const sceneId = typeof req.query.scene === "string" ? req.query.scene : typeof req.query.sceneId === "string" ? req.query.sceneId : void 0;
+    const mode = typeof req.query.mode === "string" ? req.query.mode : void 0;
+    const checked = await governanceStore.validateShareSession({ token, sceneId, mode });
+    if (!checked.ok) {
+      res.status(checked.status).json({
+        ok: false,
+        valid: false,
+        expired: Boolean(checked.expired),
+        code: checked.code || (checked.expired ? "SESSION_EXPIRED" : void 0),
+        error: checked.error
+      });
+      return;
+    }
+    const existing = await readPersistedWorkspace();
+    const matched = existing?.scenes.find(
+      (s) => s && typeof s === "object" && s.id === checked.sceneId
+    );
+    if (matched?.isTrashed) {
+      res.status(404).json({
+        ok: false,
+        valid: false,
+        code: "BOARD_NOT_FOUND",
+        error: `Board "${checked.sceneId}" has been deleted or moved to Trash.`
+      });
+      return;
+    }
+    const scene = checked.sceneSnapshot || (matched && typeof matched === "object" ? matched : void 0);
+    if (!scene) {
+      res.status(404).json({
+        ok: false,
+        valid: false,
+        code: "BOARD_NOT_FOUND",
+        error: `No active board matching "${sceneId || checked.sceneId}" was found.`
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      valid: true,
+      mode: checked.mode,
+      expiresAt: checked.expiresAt,
+      sceneId: checked.sceneId,
+      allowEmbed: checked.allowEmbed,
+      hasPasscode: checked.hasPasscode,
+      scene,
+      sceneSnapshot: scene
+    });
+  });
+  app.get("/api/embed/scene/:sceneId", async (req, res) => {
+    const targetId = String(req.params.sceneId || "").trim();
+    if (!targetId) {
+      res.status(404).json({ ok: false, error: "Board not found." });
+      return;
+    }
+    const shareStatus = await governanceStore.getShareStatus(`share_${targetId}`);
+    if (shareStatus.exists && shareStatus.allowEmbed === false) {
+      res.status(403).json({ ok: false, error: "Embedding is disabled for this board." });
+      return;
+    }
+    const existing = await readPersistedWorkspace();
+    if (!existing) {
+      res.status(404).json({ ok: false, workspaceUninitialized: true, error: "Board not found." });
+      return;
+    }
+    const matched = existing.scenes.find(
+      (s) => s && typeof s === "object" && s.id === targetId
+    );
+    if (!matched || matched.isTrashed) {
+      res.status(404).json({ ok: false, error: "Board not found." });
+      return;
+    }
+    res.json({ ok: true, scene: matched });
   });
   app.get("/api/share/status/:shareId", async (req, res) => {
     const status = await governanceStore.getShareStatus(String(req.params.shareId || ""));
@@ -4961,7 +14713,7 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
       const canCallGemini = aiConfig.provider === "gemini" && Boolean(activeKey) && activeKey !== "MY_GEMINI_API_KEY" && aiConfig.allowExternalProviders;
       let warning;
       if (canCallGemini && activeKey) {
-        const ai = new GoogleGenAI({
+        const ai = new GoogleGenAI2({
           apiKey: activeKey,
           httpOptions: {
             headers: {
@@ -4969,8 +14721,16 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
             }
           }
         });
+        const reqSpeedProfile = normalizeAiSpeedProfile(
+          req.body?.speedProfile ?? req.headers["x-calque-ai-speed"]
+        );
         const requestedModel = (aiConfig.model || "").trim();
-        const modelName = !requestedModel || /^gemini-(1\.5|2\.0|2\.5)/i.test(requestedModel) ? "gemini-4-hydrogen" : requestedModel;
+        const modelName = orderGeminiModelsForExecution({
+          complexity: "standard",
+          speedProfile: reqSpeedProfile,
+          configuredOverride: requestedModel,
+          cooledDownModels: getCooledDownGeminiModels()
+        })[0];
         const providerBadge = aiConfig.customApiKey ? `Gemini (${modelName}) \xB7 BYOK` : `Gemini (${modelName})`;
         const activeEls = elements.filter((e) => !e.isDeleted && !e.isHidden);
         const scopedEls = selectedIds.length > 0 ? activeEls.filter((e) => selectedIds.includes(e.id)) : activeEls;
@@ -4994,9 +14754,9 @@ ${folderContext ? `Context: ${folderContext}` : ""}`,
                 PT: "Portuguese"
               };
               const directive = action === "shorten-text" ? "Tighten each card into a crisp, high-signal phrase (max 8-10 words) preserving core meaning." : action === "executive-tone" ? "Rewrite each card in clear, decisive executive summary tone (action-oriented, concise, zero fluff)." : `Translate each card naturally and accurately into ${langNames[targetLang]} (${targetLang}). Do NOT prefix with [${targetLang}].`;
-              const resp = await withGeminiRetry(
-                () => ai.models.generateContent({
-                  model: modelName,
+              const resp = await withGeminiModelRetry(
+                (activeModel) => ai.models.generateContent({
+                  model: activeModel,
                   contents: `You are a collaborative workshop facilitator assistant.
 Task: ${directive}
 Additional user guidance: ${prompt || "None"}
@@ -5025,7 +14785,10 @@ ${JSON.stringify(
                       required: ["summary", "edits"]
                     }
                   }
-                })
+                }),
+                modelName,
+                void 0,
+                reqSpeedProfile
               );
               const parsed = JSON.parse(resp.text || "{}");
               const editMap = new Map(
@@ -5043,9 +14806,9 @@ ${JSON.stringify(
               }
             }
           } else if (action === "extract-actions") {
-            const resp = await withGeminiRetry(
-              () => ai.models.generateContent({
-                model: modelName,
+            const resp = await withGeminiModelRetry(
+              (activeModel) => ai.models.generateContent({
+                model: activeModel,
                 contents: `Extract 4 to 6 concrete, owner-ready workshop action items from these board items.
 User goal: ${prompt || "Synthesize next steps"}
 Board content:
@@ -5062,7 +14825,10 @@ ${JSON.stringify(contextSnippets)}`,
                     required: ["title", "summary", "items"]
                   }
                 }
-              })
+              }),
+              modelName,
+              void 0,
+              reqSpeedProfile
             );
             const parsed = JSON.parse(resp.text || "{}");
             const cleanItems = (parsed.items || []).map((s) => s.replace(/^\[[ xX]?\]\s*/, "").trim()).filter(Boolean).slice(0, 7);
@@ -5093,9 +14859,9 @@ ${formatted.join("\n")}`
           } else if (action === "expand-mindmap") {
             const anchor = scopedEls.find((e) => e.type !== "arrow" && e.type !== "line" && e.type !== "frame") || scopedEls[0];
             const topic = (anchor?.text || prompt || "Workshop Strategy").split("\n")[0];
-            const resp = await withGeminiRetry(
-              () => ai.models.generateContent({
-                model: modelName,
+            const resp = await withGeminiModelRetry(
+              (activeModel) => ai.models.generateContent({
+                model: activeModel,
                 contents: `Generate 4 distinct, concrete, non-generic mind map sub-branches expanding on the topic "${topic}".
 Extra prompt: ${prompt || "None"}
 Board context:
@@ -5111,7 +14877,10 @@ ${JSON.stringify(contextSnippets.slice(0, 12))}`,
                     required: ["summary", "branches"]
                   }
                 }
-              })
+              }),
+              modelName,
+              void 0,
+              reqSpeedProfile
             );
             const parsed = JSON.parse(resp.text || "{}");
             const branches = (parsed.branches || []).map((b) => b.trim()).filter(Boolean).slice(0, 5);
@@ -5167,9 +14936,9 @@ ${JSON.stringify(contextSnippets.slice(0, 12))}`,
             }
           } else if (action === "generate-table") {
             const topic = prompt || "Workshop Decision Matrix";
-            const resp = await withGeminiRetry(
-              () => ai.models.generateContent({
-                model: modelName,
+            const resp = await withGeminiModelRetry(
+              (activeModel) => ai.models.generateContent({
+                model: activeModel,
                 contents: `Create a structured 4-column workshop table (1 header row + 4 concise data rows) for "${topic}".
 Board context:
 ${JSON.stringify(contextSnippets.slice(0, 14))}`,
@@ -5188,7 +14957,10 @@ ${JSON.stringify(contextSnippets.slice(0, 14))}`,
                     required: ["title", "summary", "rows"]
                   }
                 }
-              })
+              }),
+              modelName,
+              void 0,
+              reqSpeedProfile
             );
             const parsed = JSON.parse(resp.text || "{}");
             const validRows = (parsed.rows || []).filter((r) => Array.isArray(r) && r.length >= 2).slice(0, 8);
@@ -5202,9 +14974,9 @@ ${JSON.stringify(contextSnippets.slice(0, 14))}`,
             }
           } else if (action === "generate-timeline") {
             const topic = prompt || "Launch Roadmap";
-            const resp = await withGeminiRetry(
-              () => ai.models.generateContent({
-                model: modelName,
+            const resp = await withGeminiModelRetry(
+              (activeModel) => ai.models.generateContent({
+                model: activeModel,
                 contents: `Create a 3-phase workshop roadmap timeline for "${topic}". Each phase needs a crisp short label (e.g. "Phase 1 \xB7 Discovery") and 1-sentence milestone detail.
 Board context:
 ${JSON.stringify(contextSnippets.slice(0, 12))}`,
@@ -5230,7 +15002,10 @@ ${JSON.stringify(contextSnippets.slice(0, 12))}`,
                     required: ["title", "summary", "phases"]
                   }
                 }
-              })
+              }),
+              modelName,
+              void 0,
+              reqSpeedProfile
             );
             const parsed = JSON.parse(resp.text || "{}");
             const phases = (parsed.phases || []).slice(0, 4);
@@ -5282,9 +15057,9 @@ ${p.detail}`
             }
           } else if (action === "generate-stickies") {
             const topic = prompt || "Workshop Brainstorm";
-            const resp = await withGeminiRetry(
-              () => ai.models.generateContent({
-                model: modelName,
+            const resp = await withGeminiModelRetry(
+              (activeModel) => ai.models.generateContent({
+                model: activeModel,
                 contents: `Generate 6 distinct, specific, high-signal brainstorming sticky notes for a workshop on "${topic}". Keep each sticky concise (under 14 words).
 Board context:
 ${JSON.stringify(contextSnippets.slice(0, 12))}`,
@@ -5300,7 +15075,10 @@ ${JSON.stringify(contextSnippets.slice(0, 12))}`,
                     required: ["title", "summary", "ideas"]
                   }
                 }
-              })
+              }),
+              modelName,
+              void 0,
+              reqSpeedProfile
             );
             const parsed = JSON.parse(resp.text || "{}");
             const ideas = (parsed.ideas || []).map((s) => s.trim()).filter(Boolean).slice(0, 6);
@@ -5334,9 +15112,9 @@ ${JSON.stringify(contextSnippets.slice(0, 12))}`,
               proposal.aiPowered = true;
             }
           } else {
-            const resp = await withGeminiRetry(
-              () => ai.models.generateContent({
-                model: modelName,
+            const resp = await withGeminiModelRetry(
+              (activeModel) => ai.models.generateContent({
+                model: activeModel,
                 contents: `Provide a crisp facilitator walkthrough of these workshop board elements: highlight key themes, top priorities, and 1 recommended next step.
 User question: ${prompt || "Summarize this selection"}
 Board items:
@@ -5353,7 +15131,10 @@ ${JSON.stringify(contextSnippets)}`,
                     required: ["title", "summary", "insightText"]
                   }
                 }
-              })
+              }),
+              modelName,
+              void 0,
+              reqSpeedProfile
             );
             const parsed = JSON.parse(resp.text || "{}");
             if (parsed.insightText?.trim()) {
@@ -5432,762 +15213,38 @@ ${JSON.stringify(contextSnippets)}`,
     );
     res.status(201).json({ ok: true, comment: thread });
   });
-  app.post("/api/ai/studio-assist", async (req, res) => {
-    const ai = getGeminiClient();
-    if (!ai) {
-      res.status(503).json({
-        ok: false,
-        error: "GEMINI_API_KEY is not configured on the server."
-      });
-      return;
-    }
-    const action = typeof req.body?.action === "string" ? req.body.action.trim() : "";
-    const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 3e3) : "";
-    if (action === "plan-coplanner") {
-      if (!prompt) {
-        res.status(400).json({ ok: false, error: "An initiative goal prompt is required." });
-        return;
-      }
-      const squads = Array.isArray(req.body?.squads) ? req.body.squads.slice(0, 8) : [];
-      const startWeek = Math.max(0, Math.min(10, Number(req.body?.startWeek) || 1));
-      const squadSummary = squads.map((s) => `${String(s.id || "sq_platform")} (${String(s.name || "Squad")})`).join(", ");
-      try {
-        const interaction = await withGeminiRetry(
-          () => ai.interactions.create({
-            model: "gemini-4-hydrogen",
-            store: false,
-            system_instruction: "You are a Principal Technical Program Manager decomposing an initiative into 5 realistic, finish-to-start dependency-linked delivery items (1 RFC task, 2 parallel implementation epics, 1 QA/security task, 1 launch milestone). Use only the provided squad IDs and ensure startWeek + durationWeeks of blockers never exceed dependent startWeek.",
-            input: `Initiative Goal: ${prompt}
-Start Week Index (0-based): ${startWeek}
-Available Squads: ${squadSummary || "sq_platform (Core Platform), sq_product (Product Experience)"}
-Return JSON with items array.`,
-            response_format: {
-              type: "text",
-              mime_type: "application/json",
-              schema: {
-                type: "object",
-                properties: {
-                  summary: { type: "string" },
-                  items: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        tempId: { type: "string" },
-                        title: { type: "string" },
-                        description: { type: "string" },
-                        kind: { type: "string", enum: ["epic", "task", "milestone"] },
-                        priority: { type: "string", enum: ["p0", "p1", "p2", "p3"] },
-                        squadId: { type: "string" },
-                        owner: { type: "string" },
-                        startWeekOffset: { type: "number" },
-                        durationWeeks: { type: "number" },
-                        points: { type: "number" },
-                        dependsOnTempIds: { type: "array", items: { type: "string" } },
-                        reach: { type: "number" },
-                        impact: { type: "number" },
-                        confidence: { type: "number" },
-                        effort: { type: "number" },
-                        subtasks: { type: "array", items: { type: "string" } }
-                      },
-                      required: [
-                        "tempId",
-                        "title",
-                        "description",
-                        "kind",
-                        "priority",
-                        "squadId",
-                        "owner",
-                        "startWeekOffset",
-                        "durationWeeks",
-                        "points",
-                        "dependsOnTempIds"
-                      ]
-                    }
-                  }
-                },
-                required: ["summary", "items"]
-              }
-            }
-          })
-        );
-        const rawText = interaction.output_text || "";
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: "gemini-4-hydrogen", result: parsed });
-      } catch (err) {
-        res.status(502).json({
-          ok: false,
-          error: err instanceof Error ? err.message : "Gemini plan co-planner failed."
-        });
-      }
-      return;
-    }
-    if (action === "plan-triage") {
-      const item = req.body?.item;
-      const squads = Array.isArray(req.body?.squads) ? req.body.squads.slice(0, 8) : [];
-      const backlog = Array.isArray(req.body?.backlog) ? req.body.backlog.slice(0, 20) : [];
-      if (!item || typeof item.title !== "string") {
-        res.status(400).json({ ok: false, error: "A triage item with title is required." });
-        return;
-      }
-      try {
-        const interaction = await withGeminiRetry(
-          () => ai.interactions.create({
-            model: "gemini-4-hydrogen",
-            store: false,
-            system_instruction: "You are an Engineering Triage Lead. Recommend the best squadId, priority (p0..p3), story points (1,2,3,5,8,13), owner, concise rationale, and any duplicate key from existing backlog items.",
-            input: `Incoming Triage Item:
-Title: ${String(item.title)}
-Description: ${String(item.description || "")}
-Source: ${String(item.sourceChannel || "Intake")}
-
-Squads: ${JSON.stringify(squads)}
-Existing Backlog: ${JSON.stringify(backlog)}`,
-            response_format: {
-              type: "text",
-              mime_type: "application/json",
-              schema: {
-                type: "object",
-                properties: {
-                  recommendedSquadId: { type: "string" },
-                  recommendedPriority: { type: "string", enum: ["p0", "p1", "p2", "p3"] },
-                  recommendedPoints: { type: "number" },
-                  recommendedOwner: { type: "string" },
-                  possibleDuplicateKey: { type: "string" },
-                  rationale: { type: "string" }
-                },
-                required: [
-                  "recommendedSquadId",
-                  "recommendedPriority",
-                  "recommendedPoints",
-                  "recommendedOwner",
-                  "rationale"
-                ]
-              }
-            }
-          })
-        );
-        const rawText = interaction.output_text || "";
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: "gemini-4-hydrogen", result: parsed });
-      } catch (err) {
-        res.status(502).json({
-          ok: false,
-          error: err instanceof Error ? err.message : "Gemini triage assistant failed."
-        });
-      }
-      return;
-    }
-    if (action === "frame-generate-flow") {
-      const preset = req.body?.preset === "desktop" || req.body?.preset === "tablet" ? req.body.preset : "mobile";
-      const imageDataUrl = typeof req.body?.imageDataUrl === "string" && req.body.imageDataUrl.startsWith("data:image/") ? req.body.imageDataUrl.slice(0, 6e6) : "";
-      if (!prompt && !imageDataUrl) {
-        res.status(400).json({
-          ok: false,
-          error: "Provide a UI flow prompt or upload a wireframe sketch image."
-        });
-        return;
-      }
-      try {
-        const textInstruction = `Design 2 realistic, cleanly structured ${preset} product screens for: "${prompt || "Uploaded UI wireframe sketch"}".
-Return 2 screens, each with 4 to 6 UI components using only these exact types: navbar, hero, button, input, card, metric, list, tabs, avatar, modal, sidebar, table, toast, tabbar.
-Ensure Screen 1 includes a clear primary CTA button that transitions to Screen 2.`;
-        const inputPayload = imageDataUrl ? (() => {
-          const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-          if (!match) return textInstruction;
-          return [
-            { type: "text", text: textInstruction },
-            { type: "image", mime_type: match[1], data: match[2] }
-          ];
-        })() : textInstruction;
-        const interaction = await withGeminiRetry(
-          () => ai.interactions.create({
-            model: "gemini-4-hydrogen",
-            store: false,
-            system_instruction: "You are a Staff Product Designer generating structured multi-screen UI artboards for a Figma-class prototyping studio. Keep copy crisp, domain-authentic, and accessible.",
-            input: inputPayload,
-            response_format: {
-              type: "text",
-              mime_type: "application/json",
-              schema: {
-                type: "object",
-                properties: {
-                  summary: { type: "string" },
-                  screens: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        name: { type: "string" },
-                        nodes: {
-                          type: "array",
-                          items: {
-                            type: "object",
-                            properties: {
-                              type: {
-                                type: "string",
-                                enum: [
-                                  "navbar",
-                                  "hero",
-                                  "button",
-                                  "input",
-                                  "card",
-                                  "metric",
-                                  "list",
-                                  "tabs",
-                                  "avatar",
-                                  "modal",
-                                  "sidebar",
-                                  "table",
-                                  "toast",
-                                  "tabbar"
-                                ]
-                              },
-                              label: { type: "string" },
-                              sublabel: { type: "string" },
-                              variant: {
-                                type: "string",
-                                enum: ["primary", "secondary", "surface", "pastel"]
-                              },
-                              items: { type: "array", items: { type: "string" } }
-                            },
-                            required: ["type", "label", "variant"]
-                          }
-                        }
-                      },
-                      required: ["name", "nodes"]
-                    }
-                  }
-                },
-                required: ["summary", "screens"]
-              }
-            }
-          })
-        );
-        const rawText = interaction.output_text || "";
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: "gemini-4-hydrogen", result: parsed });
-      } catch (err) {
-        res.status(502).json({
-          ok: false,
-          error: err instanceof Error ? err.message : "Gemini Frame UI generation failed."
-        });
-      }
-      return;
-    }
-    if (action === "frame-copy-polish") {
-      const mode = req.body?.mode === "stress-de" || req.body?.mode === "concise" ? req.body.mode : "realistic";
-      const nodes = Array.isArray(req.body?.nodes) ? req.body.nodes.slice(0, 14) : [];
-      if (nodes.length === 0) {
-        res.status(400).json({ ok: false, error: "Artboard nodes are required." });
-        return;
-      }
-      try {
-        const modePrompt = mode === "stress-de" ? "Translate and expand all UI labels/sublabels into realistic German product copy (30% longer) to stress-test layout truncation." : mode === "concise" ? "Tighten all UI labels and sublabels to crisp, high-clarity microcopy." : "Replace placeholder copy with realistic, cohesive B2B SaaS product content matching the screen context.";
-        const interaction = await withGeminiRetry(
-          () => ai.interactions.create({
-            model: "gemini-4-hydrogen",
-            store: false,
-            system_instruction: "You are a Senior UX Writer updating UI component labels while keeping exact node IDs unchanged.",
-            input: `${modePrompt}
-
-Nodes:
-${JSON.stringify(nodes)}`,
-            response_format: {
-              type: "text",
-              mime_type: "application/json",
-              schema: {
-                type: "object",
-                properties: {
-                  updates: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        id: { type: "string" },
-                        label: { type: "string" },
-                        sublabel: { type: "string" }
-                      },
-                      required: ["id", "label"]
-                    }
-                  }
-                },
-                required: ["updates"]
-              }
-            }
-          })
-        );
-        const rawText = interaction.output_text || "";
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: "gemini-4-hydrogen", result: parsed });
-      } catch (err) {
-        res.status(502).json({
-          ok: false,
-          error: err instanceof Error ? err.message : "Gemini UX copy rewrite failed."
-        });
-      }
-      return;
-    }
-    if (action === "flow-generate-bpmn") {
-      const imageDataUrl = typeof req.body?.imageDataUrl === "string" && req.body.imageDataUrl.startsWith("data:image/") ? req.body.imageDataUrl.slice(0, 6e6) : "";
-      if (!prompt && !imageDataUrl) {
-        res.status(400).json({
-          ok: false,
-          error: "Provide a process description, SOP text, CSV steps, or upload a whiteboard photo."
-        });
-        return;
-      }
-      try {
-        const textInstruction = `Synthesize a clean, valid multi-lane BPMN 2.0 process workflow for: "${prompt || "Uploaded process whiteboard diagram"}".
-Return 2 to 4 actor swimlanes, 5 to 9 BPMN steps (starting with 'start', ending with 'end', using 'user_task', 'service_task', 'business_rule_task', 'xor_gateway', 'and_gateway', 'or_gateway', 'timer_event'), and probability-balanced sequence flow edges totaling 100% at every gateway.`;
-        const inputPayload = imageDataUrl ? (() => {
-          const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-          if (!match) return textInstruction;
-          return [
-            { type: "text", text: textInstruction },
-            { type: "image", mime_type: match[1], data: match[2] }
-          ];
-        })() : textInstruction;
-        const interaction = await withGeminiRetry(
-          () => ai.interactions.create({
-            model: "gemini-4-hydrogen",
-            store: false,
-            system_instruction: "You are a Principal Business Process Architect generating strictly valid BPMN 2.0 swimlane workflows with realistic step durations (minutes), costs, IT systems, and probability-balanced gateway edges.",
-            input: inputPayload,
-            response_format: {
-              type: "text",
-              mime_type: "application/json",
-              schema: {
-                type: "object",
-                properties: {
-                  title: { type: "string" },
-                  summary: { type: "string" },
-                  lanes: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        tempId: { type: "string" },
-                        name: { type: "string" },
-                        role: { type: "string" }
-                      },
-                      required: ["tempId", "name", "role"]
-                    }
-                  },
-                  nodes: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        tempId: { type: "string" },
-                        laneTempId: { type: "string" },
-                        type: {
-                          type: "string",
-                          enum: [
-                            "start",
-                            "user_task",
-                            "service_task",
-                            "business_rule_task",
-                            "task",
-                            "xor_gateway",
-                            "and_gateway",
-                            "or_gateway",
-                            "timer_event",
-                            "end"
-                          ]
-                        },
-                        label: { type: "string" },
-                        description: { type: "string" },
-                        durationMinutes: { type: "number" },
-                        costAmount: { type: "number" },
-                        itSystem: { type: "string" },
-                        riskLevel: { type: "string", enum: ["none", "low", "medium", "high"] }
-                      },
-                      required: [
-                        "tempId",
-                        "laneTempId",
-                        "type",
-                        "label",
-                        "description",
-                        "durationMinutes",
-                        "costAmount"
-                      ]
-                    }
-                  },
-                  edges: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        sourceTempId: { type: "string" },
-                        targetTempId: { type: "string" },
-                        conditionLabel: { type: "string" },
-                        probabilityPct: { type: "number" },
-                        isFallback: { type: "boolean" }
-                      },
-                      required: ["sourceTempId", "targetTempId", "probabilityPct"]
-                    }
-                  }
-                },
-                required: ["title", "summary", "lanes", "nodes", "edges"]
-              }
-            }
-          })
-        );
-        const rawText = interaction.output_text || "";
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: "gemini-4-hydrogen", result: parsed });
-      } catch (err) {
-        res.status(502).json({
-          ok: false,
-          error: err instanceof Error ? err.message : "Gemini BPMN generation failed."
-        });
-      }
-      return;
-    }
-    if (action === "flow-ai-optimize") {
-      const nodes = Array.isArray(req.body?.nodes) ? req.body.nodes.slice(0, 24) : [];
-      const edges = Array.isArray(req.body?.edges) ? req.body.edges.slice(0, 36) : [];
-      const p90Minutes = Number(req.body?.p90Minutes) || 0;
-      if (nodes.length === 0) {
-        res.status(400).json({ ok: false, error: "Process nodes are required for optimization." });
-        return;
-      }
-      try {
-        const interaction = await withGeminiRetry(
-          () => ai.interactions.create({
-            model: "gemini-4-hydrogen",
-            store: false,
-            system_instruction: "You are a Lean Six Sigma & Process Automation Architect. Inspect the BPMN nodes and recommend 2 to 4 concrete optimizations using only valid existing nodeIds and actionType values (automate, trim_sla, add_dmn, parallelize).",
-            input: `Process Nodes (Current P90 Lead Time: ${p90Minutes} min):
-${JSON.stringify(nodes)}
-Edges:
-${JSON.stringify(edges)}`,
-            response_format: {
-              type: "text",
-              mime_type: "application/json",
-              schema: {
-                type: "object",
-                properties: {
-                  summary: { type: "string" },
-                  suggestions: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        id: { type: "string" },
-                        nodeId: { type: "string" },
-                        title: { type: "string" },
-                        impactLabel: { type: "string" },
-                        actionType: {
-                          type: "string",
-                          enum: ["automate", "trim_sla", "add_dmn", "parallelize"]
-                        }
-                      },
-                      required: ["id", "nodeId", "title", "impactLabel", "actionType"]
-                    }
-                  }
-                },
-                required: ["summary", "suggestions"]
-              }
-            }
-          })
-        );
-        const rawText = interaction.output_text || "";
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: "gemini-4-hydrogen", result: parsed });
-      } catch (err) {
-        res.status(502).json({
-          ok: false,
-          error: err instanceof Error ? err.message : "Gemini process optimization failed."
-        });
-      }
-      return;
-    }
-    if (action === "atlas-expand-branch") {
-      const nodeTitle = typeof req.body?.nodeTitle === "string" ? req.body.nodeTitle.trim().slice(0, 200) : "";
-      const nodeNotes = typeof req.body?.nodeNotes === "string" ? req.body.nodeNotes.trim().slice(0, 1500) : "";
-      const mode = req.body?.mode === "red_team" || req.body?.mode === "pros_cons" || req.body?.mode === "synthesize" ? req.body.mode : "sub_ideas";
-      const contextSiblings = Array.isArray(req.body?.siblings) ? req.body.siblings.slice(0, 12).map((s) => String(s)) : [];
-      const rootTitle = typeof req.body?.rootTitle === "string" ? req.body.rootTitle.trim().slice(0, 160) : "";
-      if (!nodeTitle) {
-        res.status(400).json({ ok: false, error: "A selected node title is required." });
-        return;
-      }
-      const modeInstruction = mode === "red_team" ? "Play the role of a skeptical Principal Reviewer red-teaming this branch. Generate 3 sharp failure modes, edge cases, or hidden assumptions as child topics plus 2 realistic cons/risks on the parent branch." : mode === "pros_cons" ? "Analyze strategic trade-offs for this branch. Return 3 concrete child validation/mitigation steps plus 3 strong pros and 3 honest cons for the parent node." : mode === "synthesize" ? "Synthesize an executive strategy brief for this subtree in summary (clean Markdown paragraphs), plus 2 recommended follow-up child deliverables." : "Brainstorm 3 high-signal, non-overlapping child sub-branches (distinct from existing siblings) with crisp notes, owners, and P1\u2013P3 priorities.";
-      try {
-        const interaction = await withGeminiRetry(
-          () => ai.interactions.create({
-            model: "gemini-4-hydrogen",
-            store: false,
-            system_instruction: "You are a Principal Strategy & Knowledge Architect expanding a structured mind map node. Return concise, non-generic, high-signal concepts using only P1, P2, P3, P4, or P5 priorities.",
-            input: `Map Root: ${rootTitle || "Knowledge Atlas"}
-Target Branch: ${nodeTitle}
-Existing Notes: ${nodeNotes || "(none)"}
-Existing Siblings: ${contextSiblings.join(", ") || "(none)"}
-Task: ${modeInstruction}`,
-            response_format: {
-              type: "text",
-              mime_type: "application/json",
-              schema: {
-                type: "object",
-                properties: {
-                  summary: { type: "string" },
-                  children: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        title: { type: "string" },
-                        notes: { type: "string" },
-                        owner: { type: "string" },
-                        priority: { type: "string", enum: ["P1", "P2", "P3", "P4", "P5"] },
-                        pros: { type: "array", items: { type: "string" } },
-                        cons: { type: "array", items: { type: "string" } }
-                      },
-                      required: ["title", "notes", "priority"]
-                    }
-                  },
-                  parentPros: { type: "array", items: { type: "string" } },
-                  parentCons: { type: "array", items: { type: "string" } }
-                },
-                required: ["summary", "children"]
-              }
-            }
-          })
-        );
-        const rawText = interaction.output_text || "";
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: "gemini-4-hydrogen", result: parsed });
-      } catch (err) {
-        res.status(502).json({
-          ok: false,
-          error: err instanceof Error ? err.message : "Gemini Atlas branch assist failed."
-        });
-      }
-      return;
-    }
-    if (action === "atlas-extract-from-doc") {
-      const docText = typeof req.body?.docText === "string" ? req.body.docText.trim().slice(0, 12e3) : prompt;
-      if (!docText) {
-        res.status(400).json({
-          ok: false,
-          error: "Paste meeting notes, an article, or a PRD document to extract into an Atlas."
-        });
-        return;
-      }
-      try {
-        const interaction = await withGeminiRetry(
-          () => ai.interactions.create({
-            model: "gemini-4-hydrogen",
-            store: false,
-            system_instruction: "You are a Knowledge Synthesis Architect converting raw notes, PRDs, or transcripts into a crisp multi-level mind map tree with verbatim key quote excerpts.",
-            input: `Extract a clean 2-level Knowledge Atlas (rootTitle, executive summary, 3 to 6 top-level theme branches each with a verbatim short quote from the source and 2 to 4 child concepts) from the following text:
-
-${docText}`,
-            response_format: {
-              type: "text",
-              mime_type: "application/json",
-              schema: {
-                type: "object",
-                properties: {
-                  rootTitle: { type: "string" },
-                  summary: { type: "string" },
-                  branches: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        title: { type: "string" },
-                        owner: { type: "string" },
-                        priority: { type: "string", enum: ["P1", "P2", "P3", "P4", "P5"] },
-                        notes: { type: "string" },
-                        quote: { type: "string" },
-                        sourceTitle: { type: "string" },
-                        children: {
-                          type: "array",
-                          items: {
-                            type: "object",
-                            properties: {
-                              title: { type: "string" },
-                              notes: { type: "string" },
-                              priority: { type: "string", enum: ["P1", "P2", "P3", "P4", "P5"] }
-                            },
-                            required: ["title", "notes"]
-                          }
-                        }
-                      },
-                      required: ["title", "notes", "children"]
-                    }
-                  }
-                },
-                required: ["rootTitle", "summary", "branches"]
-              }
-            }
-          })
-        );
-        const rawText = interaction.output_text || "";
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: "gemini-4-hydrogen", result: parsed });
-      } catch (err) {
-        res.status(502).json({
-          ok: false,
-          error: err instanceof Error ? err.message : "Gemini document-to-Atlas extraction failed."
-        });
-      }
-      return;
-    }
-    if (action === "deck-storyteller") {
-      const brief = typeof req.body?.brief === "string" ? req.body.brief.trim().slice(0, 8e3) : prompt;
-      const deckTitle = typeof req.body?.deckTitle === "string" ? req.body.deckTitle.trim().slice(0, 140) : "Executive Presentation";
-      const boards = Array.isArray(req.body?.boards) ? req.body.boards.slice(0, 8) : [];
-      if (!brief && boards.length === 0) {
-        res.status(400).json({
-          ok: false,
-          error: "Provide a narrative brief/PRD or select workspace boards to synthesize a deck."
-        });
-        return;
-      }
-      try {
-        const boardContext = boards.map(
-          (b) => `- id="${String(b.id || "")}" app="${String(b.appName || "")}" title="${String(
-            b.title || ""
-          )}" stats="${String(b.stats || "")}"`
-        ).join("\n");
-        const interaction = await withGeminiRetry(
-          () => ai.interactions.create({
-            model: "gemini-4-hydrogen",
-            store: false,
-            system_instruction: 'You are a Principal Executive Storyteller building crisp 16:9 boardroom presentations. Mix slide layouts deliberately: start with "title", include "metrics" (3 concrete KPI cards), include "chart" (with valid CSV in chartCsv like "Quarter,Target,Actual\\nQ1,40,46\\nQ2,55,64\\nQ3,70,83"), include "portal" referencing any provided board id if relevant, optionally "comparison" or "code-quote", and end with "closing". Keep headlines sharp (under 11 words) and include speakerNotes on every slide.',
-            input: `Deck Title: ${deckTitle}
-Author Brief / PRD:
-${brief || "Synthesize an executive review from the connected workspace boards."}
-
-Available Live Calque Boards:
-${boardContext || "(none selected)"}
-Return a 5 to 7 slide deck JSON matching the schema.`,
-            response_format: {
-              type: "text",
-              mime_type: "application/json",
-              schema: {
-                type: "object",
-                properties: {
-                  deckTitle: { type: "string" },
-                  slides: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        layout: {
-                          type: "string",
-                          enum: ["title", "split", "metrics", "chart", "portal", "comparison", "code-quote", "closing"]
-                        },
-                        surface: { type: "string", enum: ["paper", "cream", "ink"] },
-                        kicker: { type: "string" },
-                        title: { type: "string" },
-                        subtitle: { type: "string" },
-                        bullets: { type: "array", items: { type: "string" } },
-                        metrics: {
-                          type: "array",
-                          items: {
-                            type: "object",
-                            properties: {
-                              label: { type: "string" },
-                              value: { type: "string" },
-                              delta: { type: "string" }
-                            },
-                            required: ["label", "value", "delta"]
-                          }
-                        },
-                        portalSceneId: { type: "string" },
-                        chartCsv: { type: "string" },
-                        speakerNotes: { type: "string" }
-                      },
-                      required: ["layout", "title", "subtitle", "bullets", "speakerNotes"]
-                    }
-                  }
-                },
-                required: ["deckTitle", "slides"]
-              }
-            }
-          })
-        );
-        const rawText = interaction.output_text || "";
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: "gemini-4-hydrogen", result: parsed });
-      } catch (err) {
-        res.status(502).json({
-          ok: false,
-          error: err instanceof Error ? err.message : "Gemini Deck Storyteller failed."
-        });
-      }
-      return;
-    }
-    if (action === "deck-polish-slide") {
-      const mode = req.body?.mode === "metrics" || req.body?.mode === "notes" || req.body?.mode === "translate" ? req.body.mode : "tighten";
-      const targetLanguage = typeof req.body?.targetLanguage === "string" ? req.body.targetLanguage.slice(0, 40) : "Spanish";
-      const slide = req.body?.slide || {};
-      if (typeof slide.title !== "string" || !slide.title.trim()) {
-        res.status(400).json({ ok: false, error: "Active slide title is required." });
-        return;
-      }
-      const modeInstruction = mode === "metrics" ? "Convert the key idea of this slide into 3 crisp, quantifiable KPI metric cards (label, value, delta) plus a punchy headline." : mode === "notes" ? "Draft clear, natural 45-second executive presenter speaking notes with an opening hook, key transition, and anticipated Q&A point\u2014keeping headline and bullets intact." : mode === "translate" ? `Translate the slide title, subtitle, bullets, and speakerNotes cleanly into natural business ${targetLanguage}.` : "Tighten this slide for executive back-row legibility: crisp 6\u20139 word headline, 1-sentence subtitle, and at most 3 scannable bullets under 12 words each.";
-      try {
-        const interaction = await withGeminiRetry(
-          () => ai.interactions.create({
-            model: "gemini-4-hydrogen",
-            store: false,
-            system_instruction: "You are an Executive Presentation Editor polishing one 16:9 slide for high clarity and back-row scannability.",
-            input: `Slide Layout: ${String(slide.layout || "split")}
-Title: ${String(slide.title)}
-Subtitle: ${String(
-              slide.subtitle || ""
-            )}
-Bullets: ${JSON.stringify(slide.bullets || [])}
-Speaker Notes: ${String(
-              slide.speakerNotes || ""
-            )}
-Task: ${modeInstruction}`,
-            response_format: {
-              type: "text",
-              mime_type: "application/json",
-              schema: {
-                type: "object",
-                properties: {
-                  title: { type: "string" },
-                  subtitle: { type: "string" },
-                  bullets: { type: "array", items: { type: "string" } },
-                  metrics: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        label: { type: "string" },
-                        value: { type: "string" },
-                        delta: { type: "string" }
-                      },
-                      required: ["label", "value", "delta"]
-                    }
-                  },
-                  speakerNotes: { type: "string" }
-                },
-                required: ["title", "subtitle", "bullets", "speakerNotes"]
-              }
-            }
-          })
-        );
-        const rawText = interaction.output_text || "";
-        const parsed = JSON.parse(rawText);
-        res.json({ ok: true, model: "gemini-4-hydrogen", result: parsed });
-      } catch (err) {
-        res.status(502).json({
-          ok: false,
-          error: err instanceof Error ? err.message : "Gemini slide polish failed."
-        });
-      }
-      return;
-    }
-    res.status(400).json({ ok: false, error: `Unsupported studio-assist action: ${action || "(none)"}` });
+  registerPhase1ApiRoutes(app, {
+    dataDir,
+    requireAuth,
+    governanceStore,
+    readPersistedWorkspace,
+    writePersistedWorkspace
+  });
+  registerPhase2DiagramRoutes(app, {
+    dataDir,
+    requireAuth
+  });
+  registerPhases3to8Routes(app, {
+    dataDir,
+    requireAuth,
+    governanceStore,
+    readPersistedWorkspace,
+    writePersistedWorkspace
+  });
+  registerStudioAiRoutes(app, {
+    requireAuth,
+    aiAssistLimiter,
+    aiPipelineLimiter,
+    resolveAuthorizedAiClient,
+    withGeminiRetry,
+    withGeminiModelRetry,
+    extractCleanErrorMessage
+  });
+  registerCreativeAiRoutes(app, {
+    requireAuth,
+    aiAssistLimiter,
+    resolveAuthorizedAiClient,
+    extractCleanErrorMessage
   });
   app.post("/api/v1/plan/:sceneId/triage", requireAuth("read-write"), async (req, res) => {
     const sceneId = String(req.params.sceneId || "").trim();
@@ -7035,348 +16092,148 @@ Task: ${modeInstruction}`,
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Connector dispatch failed." });
     }
   });
-  const deckLiveFile = path5.join(dataDir, "deck-live-rooms.json");
-  const deckAnalyticsFile = path5.join(dataDir, "deck-analytics.json");
-  const deckRoomsFile = path5.join(dataDir, "deck-rooms.json");
-  async function readJsonMap(filePath) {
-    try {
-      const raw = await fs5.readFile(filePath, "utf-8");
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === "object" ? parsed : {};
-    } catch {
-      return {};
-    }
-  }
-  async function writeJsonMap(filePath, map) {
-    await fs5.mkdir(dataDir, { recursive: true });
-    const tmp = `${filePath}.${Date.now()}.tmp`;
-    await fs5.writeFile(tmp, JSON.stringify(map, null, 2), "utf-8");
-    await fs5.rename(tmp, filePath);
-  }
-  app.post("/api/deck-live/sessions", async (req, res) => {
-    try {
-      const sessions2 = await readJsonMap(deckLiveFile);
-      const requestedId = typeof req.body?.sessionId === "string" ? req.body.sessionId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) : "";
-      const sessionId = requestedId || `live_${Math.random().toString(36).slice(2, 8)}`;
-      const existing = sessions2[sessionId];
-      const next = {
-        sessionId,
-        deckSceneId: String(req.body?.deckSceneId || existing?.deckSceneId || "scene_deck").slice(0, 120),
-        deckTitle: String(req.body?.deckTitle || existing?.deckTitle || "Live Presentation").slice(0, 160),
-        activeSlideIndex: Number.isFinite(Number(req.body?.activeSlideIndex)) ? Math.max(0, Number(req.body.activeSlideIndex)) : existing?.activeSlideIndex || 0,
-        slides: Array.isArray(req.body?.slides) ? req.body.slides.slice(0, 60) : existing?.slides || [],
-        qaQuestions: existing?.qaQuestions || [
-          {
-            id: "qa_seed_1",
-            author: "Audience Moderator",
-            text: "Welcome! Submit questions here or upvote existing questions for the presenter.",
-            upvotes: 1,
-            createdAt: (/* @__PURE__ */ new Date()).toISOString()
-          }
-        ],
-        reactions: existing?.reactions || [],
-        participantCount: Math.max(1, existing?.participantCount || 1),
-        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      sessions2[sessionId] = next;
-      await writeJsonMap(deckLiveFile, sessions2);
-      broadcastToRoom(`deck-live:${sessionId}`, { type: "deck-live:update", session: next });
-      res.status(201).json({ ok: true, session: next });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to start live session." });
-    }
-  });
-  app.get("/api/deck-live/:sessionId", async (req, res) => {
-    const sessionId = String(req.params.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
-    const sessions2 = await readJsonMap(deckLiveFile);
-    const found = sessions2[sessionId];
-    if (!found) {
-      res.status(404).json({ ok: false, error: "Live session not found or has ended." });
-      return;
-    }
-    res.json({ ok: true, session: found });
-  });
-  app.post("/api/deck-live/:sessionId/interact", async (req, res) => {
-    const sessionId = String(req.params.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
-    const sessions2 = await readJsonMap(deckLiveFile);
-    const session = sessions2[sessionId];
-    if (!session) {
-      res.status(404).json({ ok: false, error: "Live session not found." });
-      return;
-    }
-    const kind = typeof req.body?.kind === "string" ? req.body.kind : "";
-    const slideId = typeof req.body?.slideId === "string" ? req.body.slideId : "";
-    if (kind === "vote" && slideId && typeof req.body?.optionId === "string") {
-      const optionId = req.body.optionId;
-      session.slides = session.slides.map((s) => {
-        if (s.id !== slideId || !s.poll || typeof s.poll !== "object") return s;
-        const poll = s.poll;
-        const options = Array.isArray(poll.options) ? poll.options : [];
-        const optIdx = options.findIndex((o) => o.id === optionId);
-        return {
-          ...s,
-          poll: {
-            ...poll,
-            options: options.map((o) => o.id === optionId ? { ...o, votes: (Number(o.votes) || 0) + 1 } : o),
-            ratingScores: Array.isArray(poll.ratingScores) ? poll.ratingScores.map((c, i) => i === optIdx ? (Number(c) || 0) + 1 : c) : void 0
-          }
-        };
-      });
-    } else if (kind === "word" && slideId && typeof req.body?.word === "string") {
-      const cleanWord = req.body.word.trim().replace(/\s+/g, " ").slice(0, 32);
-      if (cleanWord) {
-        session.slides = session.slides.map((s) => {
-          if (s.id !== slideId) return s;
-          const entries = Array.isArray(s.wordCloudEntries) ? s.wordCloudEntries : [];
-          const existingIdx = entries.findIndex((e) => e.word.toLowerCase() === cleanWord.toLowerCase());
-          const nextEntries = existingIdx >= 0 ? entries.map((e, i) => i === existingIdx ? { ...e, count: (Number(e.count) || 0) + 1, hidden: false } : e) : [...entries, { word: cleanWord, count: 1, hidden: false }];
-          return { ...s, wordCloudEntries: nextEntries };
-        });
-      }
-    } else if (kind === "question" && typeof req.body?.text === "string") {
-      const text = req.body.text.trim().slice(0, 240);
-      if (text) {
-        const author = typeof req.body?.author === "string" && req.body.author.trim() ? req.body.author.trim().slice(0, 48) : "Anonymous Attendee";
-        session.qaQuestions = [
-          {
-            id: `qa_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-            author,
-            text,
-            upvotes: 1,
-            createdAt: (/* @__PURE__ */ new Date()).toISOString()
-          },
-          ...session.qaQuestions
-        ].slice(0, 80);
-      }
-    } else if (kind === "upvote-question" && typeof req.body?.questionId === "string") {
-      const qid = req.body.questionId;
-      session.qaQuestions = session.qaQuestions.map(
-        (q) => q.id === qid ? { ...q, upvotes: (Number(q.upvotes) || 0) + 1 } : q
-      );
-    } else if (kind === "reaction" && typeof req.body?.emoji === "string") {
-      const emoji = req.body.emoji.slice(0, 8);
-      const author = typeof req.body?.author === "string" ? req.body.author.slice(0, 40) : "Viewer";
-      session.reactions = [
-        ...session.reactions.filter((r) => Date.now() - r.createdAt < 12e3),
-        { id: `rx_${Date.now().toString(36)}`, emoji, author, createdAt: Date.now() }
-      ].slice(-16);
-    } else if (kind === "join") {
-      session.participantCount = (session.participantCount || 1) + 1;
-    } else {
-      res.status(400).json({ ok: false, error: "Unsupported audience interaction payload." });
-      return;
-    }
-    session.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-    sessions2[sessionId] = session;
-    await writeJsonMap(deckLiveFile, sessions2);
-    broadcastToRoom(`deck-live:${sessionId}`, { type: "deck-live:update", session });
-    res.json({ ok: true, session });
-  });
-  app.post("/api/deck-live/:sessionId/presenter", async (req, res) => {
-    const sessionId = String(req.params.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
-    const sessions2 = await readJsonMap(deckLiveFile);
-    const session = sessions2[sessionId];
-    if (!session) {
-      res.status(404).json({ ok: false, error: "Live session not found." });
-      return;
-    }
-    const op = typeof req.body?.op === "string" ? req.body.op : "";
-    if (op === "set-slide" && Number.isFinite(Number(req.body?.activeSlideIndex))) {
-      session.activeSlideIndex = Math.max(
-        0,
-        Math.min(Math.max(0, session.slides.length - 1), Number(req.body.activeSlideIndex))
-      );
-    } else if (op === "pin-qa" && typeof req.body?.questionId === "string") {
-      const qid = req.body.questionId;
-      session.qaQuestions = session.qaQuestions.map((q) => ({
-        ...q,
-        pinned: q.id === qid ? !q.pinned : false
-      }));
-    } else if (op === "answer-qa" && typeof req.body?.questionId === "string") {
-      const qid = req.body.questionId;
-      session.qaQuestions = session.qaQuestions.map(
-        (q) => q.id === qid ? { ...q, answered: !q.answered, pinned: false } : q
-      );
-    } else if (op === "moderate-word" && typeof req.body?.slideId === "string" && typeof req.body?.word === "string") {
-      const targetWord = req.body.word.toLowerCase();
-      session.slides = session.slides.map((s) => {
-        if (s.id !== req.body.slideId || !Array.isArray(s.wordCloudEntries)) return s;
-        return {
-          ...s,
-          wordCloudEntries: s.wordCloudEntries.map(
-            (w) => w.word.toLowerCase() === targetWord ? { ...w, hidden: !w.hidden } : w
-          )
-        };
-      });
-    } else if (op === "reveal-quiz" && typeof req.body?.slideId === "string") {
-      session.slides = session.slides.map((s) => {
-        if (s.id !== req.body.slideId || !s.poll || typeof s.poll !== "object") return s;
-        const poll = s.poll;
-        return { ...s, poll: { ...poll, revealed: !poll.revealed } };
-      });
-    } else {
-      res.status(400).json({ ok: false, error: "Unsupported presenter operation." });
-      return;
-    }
-    session.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-    sessions2[sessionId] = session;
-    await writeJsonMap(deckLiveFile, sessions2);
-    broadcastToRoom(`deck-live:${sessionId}`, { type: "deck-live:update", session });
-    res.json({ ok: true, session });
-  });
-  app.post("/api/deck-analytics/:deckId/event", async (req, res) => {
-    try {
-      const deckId = String(req.params.deckId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
-      if (!deckId) {
-        res.status(400).json({ ok: false, error: "Invalid deckId." });
-        return;
-      }
-      const all = await readJsonMap(deckAnalyticsFile);
-      const rec = all[deckId] || { deckId, events: [] };
-      const source = req.body?.source === "Review Room" || req.body?.source === "Audience Live" ? req.body.source : "Presenter";
-      rec.events.push({
-        viewerId: String(req.body?.viewerId || "anon").slice(0, 48),
-        source,
-        slideId: String(req.body?.slideId || "slide_1").slice(0, 64),
-        slideTitle: String(req.body?.slideTitle || "Untitled Slide").slice(0, 120),
-        slideIdx: Math.max(0, Number(req.body?.slideIdx) || 0),
-        dwellSec: Math.max(1, Math.min(3600, Math.round(Number(req.body?.dwellSec) || 1))),
-        ts: Date.now()
-      });
-      if (rec.events.length > 500) {
-        rec.events = rec.events.slice(-500);
-      }
-      all[deckId] = rec;
-      await writeJsonMap(deckAnalyticsFile, all);
-      res.status(201).json({ ok: true, totalEvents: rec.events.length });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to record analytics." });
-    }
-  });
-  app.get("/api/deck-analytics/:deckId", async (req, res) => {
-    const deckId = String(req.params.deckId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
-    const all = await readJsonMap(deckAnalyticsFile);
-    const rec = all[deckId] || { deckId, events: [] };
-    const viewersMap = /* @__PURE__ */ new Map();
-    const slideMap = /* @__PURE__ */ new Map();
-    for (const ev of rec.events) {
-      const v = viewersMap.get(ev.viewerId) || {
-        viewerLabel: `Viewer ${ev.viewerId.slice(-4).toUpperCase()}`,
-        source: ev.source,
-        startedAt: ev.ts,
-        slideSet: /* @__PURE__ */ new Set(),
-        dwellSec: 0
-      };
-      v.slideSet.add(ev.slideId);
-      v.dwellSec += ev.dwellSec;
-      viewersMap.set(ev.viewerId, v);
-      const s = slideMap.get(ev.slideId) || {
-        slideId: ev.slideId,
-        slideTitle: ev.slideTitle,
-        slideIdx: ev.slideIdx,
-        viewers: /* @__PURE__ */ new Set(),
-        totalDwell: 0
-      };
-      s.slideTitle = ev.slideTitle || s.slideTitle;
-      s.slideIdx = ev.slideIdx;
-      s.viewers.add(ev.viewerId);
-      s.totalDwell += ev.dwellSec;
-      slideMap.set(ev.slideId, s);
-    }
-    const uniqueViewers = viewersMap.size;
-    const perSlideRaw = Array.from(slideMap.values()).sort((a, b) => a.slideIdx - b.slideIdx);
-    const maxSlideIdx = perSlideRaw.length > 0 ? Math.max(...perSlideRaw.map((s) => s.slideIdx)) : 0;
-    const perSlide = perSlideRaw.map((s) => {
-      const views = s.viewers.size;
-      return {
-        slideId: s.slideId,
-        slideTitle: s.slideTitle,
-        views,
-        avgDwellSec: views > 0 ? Math.round(s.totalDwell / views) : 0,
-        dropoffPct: uniqueViewers > 0 ? Math.max(0, Math.round((uniqueViewers - views) / uniqueViewers * 100)) : 0
-      };
-    });
-    const totalDwellAll = Array.from(viewersMap.values()).reduce((sum, v) => sum + v.dwellSec, 0);
-    const avgTotalDwellSec = uniqueViewers > 0 ? Math.round(totalDwellAll / uniqueViewers) : 0;
-    const completedViewers = Array.from(viewersMap.values()).filter(
-      (v) => v.slideSet.size >= Math.max(1, maxSlideIdx)
-    ).length;
-    res.json({
-      ok: true,
-      summary: {
-        deckId,
-        totalViews: rec.events.length,
-        uniqueViewers,
-        completionRatePct: uniqueViewers > 0 ? Math.round(completedViewers / uniqueViewers * 100) : 0,
-        avgTotalDwellSec,
-        perSlide,
-        recentSessions: Array.from(viewersMap.values()).slice(-8).reverse().map((v) => ({
-          viewerLabel: v.viewerLabel,
-          source: v.source,
-          startedAt: new Date(v.startedAt).toISOString(),
-          slidesViewed: v.slideSet.size,
-          dwellSec: v.dwellSec
-        }))
-      }
-    });
-  });
-  app.delete("/api/deck-analytics/:deckId", async (req, res) => {
-    const deckId = String(req.params.deckId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
-    const all = await readJsonMap(deckAnalyticsFile);
-    delete all[deckId];
-    await writeJsonMap(deckAnalyticsFile, all);
-    res.json({ ok: true });
-  });
-  app.post("/api/deck-rooms", async (req, res) => {
-    try {
-      const rooms = await readJsonMap(deckRoomsFile);
-      const roomId = String(req.body?.roomId || `room_${Date.now().toString(36)}`).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
-      const record = {
-        roomId,
-        deckSceneId: String(req.body?.deckSceneId || "").slice(0, 100),
-        deckTitle: String(req.body?.deckTitle || "Executive Review Room").slice(0, 160),
-        config: req.body?.config && typeof req.body.config === "object" ? req.body.config : {},
-        deckState: req.body?.deckState && typeof req.body.deckState === "object" ? req.body.deckState : {},
-        linkedBoards: Array.isArray(req.body?.linkedBoards) ? req.body.linkedBoards.slice(0, 12) : [],
-        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      rooms[roomId] = record;
-      await writeJsonMap(deckRoomsFile, rooms);
-      res.status(201).json({ ok: true, room: record });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : "Failed to publish review room." });
-    }
-  });
-  app.get("/api/deck-rooms/:roomId", async (req, res) => {
-    const roomId = String(req.params.roomId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
-    const rooms = await readJsonMap(deckRoomsFile);
-    const found = rooms[roomId];
-    if (!found) {
-      res.status(404).json({ ok: false, error: "Review Room not found." });
-      return;
-    }
-    res.json({ ok: true, room: found });
+  const { getLiveSession: getDeckLiveSession } = registerDeckLiveRoutes(app, {
+    dataDir,
+    analyticsResetLimiter,
+    broadcastDeckLiveRoom,
+    broadcastToRoom
   });
   app.use("/api", (_req, res) => {
     res.status(404).json({ ok: false, error: "API route not found." });
   });
+  app.use((err, req, res, next) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    const errObj = err;
+    if (errObj?.type === "entity.too.large" || errObj?.status === 413) {
+      res.status(413).json({ ok: false, error: "Request payload is too large." });
+      return;
+    }
+    if (err instanceof SyntaxError && (errObj?.status === 400 || "body" in err)) {
+      res.status(400).json({ ok: false, error: "Malformed JSON request body." });
+      return;
+    }
+    const status = typeof errObj?.statusCode === "number" && errObj.statusCode >= 400 && errObj.statusCode < 600 ? errObj.statusCode : 500;
+    console.error(`[server] Unhandled error on ${req.method} ${req.originalUrl}:`, err);
+    res.status(status).json({
+      ok: false,
+      error: status >= 500 ? "Internal server error." : errObj?.message || "Request failed."
+    });
+  });
   if (process.env.NODE_ENV !== "production") {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false, allowedHosts: true },
       appType: "spa"
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path5.join(__dirname, "dist");
-    app.use(express.static(distPath));
+    const distPath = path10.join(__dirname, "dist");
+    app.use(
+      express.static(distPath, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          const normalized = filePath.replace(/\\/g, "/");
+          if (normalized.includes("/assets/")) {
+            res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+          } else if (normalized.endsWith("/index.html") || normalized.endsWith("/sw.js") || normalized.endsWith("/registerSW.js") || normalized.endsWith("/manifest.webmanifest")) {
+            res.setHeader("Cache-Control", "no-cache");
+          } else {
+            res.setHeader("Cache-Control", "public, max-age=3600");
+          }
+        }
+      })
+    );
     app.get(/^(?!\/api\/|\/ws\/|\/auth\/).*/, (_req, res) => {
-      res.sendFile(path5.join(distPath, "index.html"));
+      res.setHeader("Cache-Control", "no-cache");
+      res.sendFile(path10.join(distPath, "index.html"));
     });
   }
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, path: "/ws/collab" });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 });
+  const deckLiveWss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+  const aliveSockets = /* @__PURE__ */ new WeakSet();
+  const registerHeartbeat = (ws) => {
+    aliveSockets.add(ws);
+    ws.on("pong", () => {
+      aliveSockets.add(ws);
+    });
+  };
+  const wsHeartbeatTimer = setInterval(() => {
+    for (const group of [wss, deckLiveWss]) {
+      for (const client of group.clients) {
+        if (!aliveSockets.has(client)) {
+          client.terminate();
+          continue;
+        }
+        aliveSockets.delete(client);
+        try {
+          client.ping();
+        } catch {
+          client.terminate();
+        }
+      }
+    }
+  }, 3e4);
+  wsHeartbeatTimer.unref?.();
+  server.on("upgrade", (request, socket, head) => {
+    const reqUrl = new URL(request.url || "/", "http://localhost");
+    if (reqUrl.pathname === "/ws/collab") {
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        wss.emit("connection", ws, request);
+      });
+    } else if (reqUrl.pathname === "/ws/deck-live") {
+      deckLiveWss.handleUpgrade(request, socket, head, (ws) => {
+        deckLiveWss.emit("connection", ws, request);
+      });
+    } else {
+      socket.destroy();
+    }
+  });
+  deckLiveWss.on("connection", async (ws, req) => {
+    registerHeartbeat(ws);
+    const reqUrl = new URL(req.url || "/ws/deck-live", "http://localhost");
+    const sessionId = String(reqUrl.searchParams.get("sessionId") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48);
+    if (!sessionId) {
+      ws.close(4400, "Missing sessionId");
+      return;
+    }
+    if (!deckLiveWsRooms.has(sessionId)) {
+      deckLiveWsRooms.set(sessionId, /* @__PURE__ */ new Set());
+    }
+    deckLiveWsRooms.get(sessionId).add(ws);
+    try {
+      const found = await getDeckLiveSession(sessionId);
+      if (found && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "deck-live:update", session: found }));
+      }
+    } catch {
+    }
+    ws.on("message", (raw) => {
+      try {
+        const msg = JSON.parse(raw.toString());
+        if (msg.type === "deck-live:laser") {
+          broadcastDeckLiveRoom(
+            sessionId,
+            { type: "deck-live:laser", points: Array.isArray(msg.points) ? msg.points.slice(-36) : null },
+            ws
+          );
+        }
+      } catch {
+      }
+    });
+    ws.on("close", () => {
+      const set = deckLiveWsRooms.get(sessionId);
+      if (set) {
+        set.delete(ws);
+        if (set.size === 0) deckLiveWsRooms.delete(sessionId);
+      }
+    });
+  });
   wss.on("connection", async (ws, req) => {
+    registerHeartbeat(ws);
     const reqUrl = new URL(req.url || "/ws/collab", "http://localhost");
     const queryToken = reqUrl.searchParams.get("token") || void 0;
     const headerToken = req.headers.authorization;
@@ -7739,6 +16596,34 @@ Task: ${modeInstruction}`,
   });
   server.listen(PORT, "0.0.0.0", () => {
     console.log(`Calque Studio full-stack server (HTTP + WS) running on http://localhost:${PORT}`);
+  });
+  let shuttingDown = false;
+  const shutdown = async (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[server] Received ${signal}, flushing state and shutting down...`);
+    clearInterval(rateLimitCleanupTimer);
+    clearInterval(wsHeartbeatTimer);
+    const forceTimer = setTimeout(() => process.exit(1), 5e3);
+    forceTimer.unref?.();
+    try {
+      await yjsRoomStore.flushAllRooms();
+    } catch (err) {
+      console.error("[server] Error flushing Yjs rooms during shutdown:", err);
+    }
+    for (const client of wss.clients) client.close(1001, "Server restarting");
+    for (const client of deckLiveWss.clients) client.close(1001, "Server restarting");
+    wss.close();
+    deckLiveWss.close();
+    server.close(() => {
+      clearTimeout(forceTimer);
+      process.exit(0);
+    });
+  };
+  process.once("SIGTERM", () => void shutdown("SIGTERM"));
+  process.once("SIGINT", () => void shutdown("SIGINT"));
+  process.on("unhandledRejection", (reason) => {
+    console.error("[server] Unhandled promise rejection:", reason);
   });
 }
 startServer();

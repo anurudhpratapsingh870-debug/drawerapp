@@ -3818,7 +3818,7 @@ export const CANVAS_TEMPLATES: CanvasTemplateDefinition[] = [
     category: 'blank',
     categoryLabel: 'Blank',
     subcategory: 'Freeform',
-    description: 'Clean infinite vellum sheet ready for freehand sketching or custom diagrams.',
+    description: 'Clean infinite Calque canvas ready for freehand sketching or custom diagrams.',
     tags: ['Canvas', 'Blank', 'Freeform'],
     synonyms: ['empty', 'new', 'whiteboard', 'sheet', 'scratch'],
     featured: true,

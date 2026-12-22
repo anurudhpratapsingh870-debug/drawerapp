@@ -26,6 +26,9 @@ import {
   generateTerraformHcl,
   serializeElementsToSchemaDocument,
 } from '../utils/schemaEngine';
+import { CalqueGlidingTabs, CalqueSwitch } from './ui/VelumPrimitives';
+import { playTactileSound } from '../utils/tactileSound';
+import { emitCalqueToast } from './ui/CalqueToast';
 
 export interface SmartExportConfig {
   region: 'all' | 'selection' | 'frame';
@@ -168,11 +171,11 @@ export function SmartExportModal({
       role="dialog"
       aria-modal="true"
       aria-label="Export and Vault Backup"
-      className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4"
+      className="oc-command-overlay fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[492px] max-h-[90dvh] flex flex-col rounded-[14px] border border-[var(--velum-border)] bg-[var(--velum-surface)] shadow-2xl text-[var(--velum-ink)] overflow-hidden velum-animate-in select-none"
+        className="oc-command-dialog oc-floating-paper w-full max-w-[492px] max-h-[90dvh] flex flex-col rounded-[14px] shadow-2xl text-[var(--velum-ink)] overflow-hidden select-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Clean Editorial Sans Header */}
@@ -256,7 +259,7 @@ export function SmartExportModal({
             <div
               role="tablist"
               aria-label="Export region"
-              className="grid grid-cols-3 gap-1 p-1 rounded-[8px] bg-[var(--velum-segment-track)]/90"
+              className="oc-sliding-tabs grid grid-cols-3 gap-1 p-1 rounded-[8px] bg-[var(--velum-segment-track)]/90 border border-[var(--velum-border)]"
             >
               {(
                 [
@@ -276,8 +279,11 @@ export function SmartExportModal({
                     role="tab"
                     aria-selected={active}
                     disabled={disabled}
-                    onClick={() => setRegion(opt.id)}
-                    className={`h-8 px-1.5 sm:px-2.5 rounded-[8px] text-[11.5px] sm:text-[12px] font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer truncate ${
+                    onClick={() => {
+                      if (!active) playTactileSound('nav');
+                      setRegion(opt.id);
+                    }}
+                    className={`h-8 px-1.5 sm:px-2.5 rounded-[7px] text-[11.5px] sm:text-[12px] font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer truncate ${
                       active
                         ? 'bg-[var(--velum-segment-active)] text-[var(--velum-ink)] shadow-[var(--velum-shadow-xs)] font-semibold'
                         : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)]'
@@ -311,25 +317,18 @@ export function SmartExportModal({
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.15fr_auto] gap-3.5 sm:gap-4 items-end">
             <div className="space-y-1.5">
               <div className="text-[12px] font-medium text-[var(--velum-ink-secondary)]">Scale</div>
-              <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-[8px] bg-[var(--velum-segment-track)]/90">
-                {([1, 2, 3] as const).map((s) => {
-                  const active = scale === s;
-                  return (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setScale(s)}
-                      className={`h-7 rounded-[8px] text-[12px] font-mono-tabular transition-all cursor-pointer ${
-                        active
-                          ? 'bg-[var(--velum-segment-active)] text-[var(--velum-accent)] font-semibold shadow-[var(--velum-shadow-xs)]'
-                          : 'text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] font-medium'
-                      }`}
-                    >
-                      {s === 2 ? '2× HD' : `${s}×`}
-                    </button>
-                  );
-                })}
-              </div>
+              <CalqueGlidingTabs<'1' | '2' | '3'>
+                ariaLabel="Export scale"
+                value={String(scale) as '1' | '2' | '3'}
+                onChange={(v) => setScale(Number(v) as 1 | 2 | 3)}
+                className="w-full grid grid-cols-3 !p-0.5 !rounded-[8px]"
+                buttonClassName="h-7 rounded-[6px] text-[12px] font-mono-tabular"
+                items={[
+                  { id: '1', label: '1×' },
+                  { id: '2', label: '2× HD' },
+                  { id: '3', label: '3×' },
+                ]}
+              />
             </div>
 
             <div className="space-y-2 pb-1">
@@ -358,22 +357,12 @@ export function SmartExportModal({
               <span className="text-[12px] font-medium text-[var(--velum-ink-secondary)] whitespace-nowrap">
                 Transparent
               </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={transparent}
-                aria-label="Transparent background"
-                onClick={() => setTransparent((v) => !v)}
-                className={`relative inline-flex h-[22px] w-[38px] items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                  transparent ? 'bg-[var(--velum-accent)]' : 'bg-[var(--velum-border-strong)]'
-                }`}
-              >
-                <span
-                  className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-xs transition-transform duration-150 ${
-                    transparent ? 'translate-x-[19px]' : 'translate-x-[3px]'
-                  }`}
-                />
-              </button>
+              <CalqueSwitch
+                checked={transparent}
+                onChange={setTransparent}
+                ariaLabel="Transparent background"
+                size="sm"
+              />
             </div>
           </div>
 
@@ -382,16 +371,24 @@ export function SmartExportModal({
             <div className="grid grid-cols-1 sm:grid-cols-[1.25fr_1fr] gap-2">
               <button
                 type="button"
-                onClick={() => onExportPNG(cfg)}
-                className="h-10 px-4 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[13px] font-semibold inline-flex items-center justify-center gap-2 shadow-[var(--velum-shadow-xs)] transition-colors cursor-pointer whitespace-nowrap"
+                onClick={() => {
+                  playTactileSound('success');
+                  onExportPNG(cfg);
+                  emitCalqueToast({ title: `Exporting PNG (${scale}×)`, kind: 'success' });
+                }}
+                className="t-raise oc-btn-push h-10 px-4 rounded-[8px] bg-[var(--velum-accent)] hover:bg-[var(--velum-accent-hover)] text-[var(--velum-on-accent)] text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <IconDownload size={16} />
                 <span>Download PNG ({scale}×)</span>
               </button>
               <button
                 type="button"
-                onClick={() => onCopyPNG(cfg)}
-                className="h-10 px-3.5 rounded-[8px] bg-[var(--velum-surface-muted)]/90 hover:bg-[var(--velum-border)]/75 text-[var(--velum-ink)] text-[12.5px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                onClick={() => {
+                  playTactileSound('copy');
+                  onCopyPNG(cfg);
+                  emitCalqueToast({ title: 'Copied PNG to clipboard', kind: 'success' });
+                }}
+                className="t-raise h-10 px-3.5 rounded-[8px] bg-[var(--velum-surface-muted)]/90 hover:bg-[var(--velum-border)]/75 text-[var(--velum-ink)] text-[12.5px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <IconCopy size={14} className="text-[var(--velum-ink-secondary)]" />
                 <span>Copy PNG</span>
@@ -403,8 +400,11 @@ export function SmartExportModal({
                 <button
                   type="button"
                   data-testid="export-jpg-btn"
-                  onClick={() => onExportJPG(cfg)}
-                  className="h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  onClick={() => {
+                    playTactileSound('success');
+                    onExportJPG(cfg);
+                  }}
+                  className="t-raise h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <IconDownload size={13} className="opacity-75 shrink-0" />
                   <span>JPG ({scale}×)</span>
@@ -412,16 +412,23 @@ export function SmartExportModal({
               )}
               <button
                 type="button"
-                onClick={() => onExportSVG(cfg)}
-                className="h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                onClick={() => {
+                  playTactileSound('success');
+                  onExportSVG(cfg);
+                }}
+                className="t-raise h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <IconVectorCurve size={14} className="opacity-75 shrink-0" />
                 <span>SVG</span>
               </button>
               <button
                 type="button"
-                onClick={() => onCopySVG(cfg)}
-                className="h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                onClick={() => {
+                  playTactileSound('copy');
+                  onCopySVG(cfg);
+                  emitCalqueToast({ title: 'Copied SVG markup', kind: 'success' });
+                }}
+                className="t-raise h-9 px-2.5 rounded-[8px] border border-[var(--velum-border)] hover:border-[var(--velum-border-strong)] hover:bg-[var(--velum-surface-muted)]/60 text-[var(--velum-ink-secondary)] hover:text-[var(--velum-ink)] text-[12px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <IconCode size={14} className="opacity-75 shrink-0" />
                 <span>Copy SVG</span>

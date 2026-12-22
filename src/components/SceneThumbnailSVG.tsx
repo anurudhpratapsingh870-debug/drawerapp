@@ -65,6 +65,7 @@ export function SceneThumbnailSVG({
     <svg
       viewBox={`${vx} ${vy} ${vw} ${vh}`}
       className={className}
+      data-theme={theme}
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label="Scene preview thumbnail"
